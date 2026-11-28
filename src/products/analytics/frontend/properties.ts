@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api'
 
-export type Property = { id: string; name: string; kind: 'site' | 'app'; domains: string[]; public_key: string; require_consent: boolean; autocapture: boolean; replay_sample: number; replay_mask_text: boolean; created_at: string }
+export type Property = { id: string; name: string; kind: 'site' | 'app'; domains: string[]; public_key: string; require_consent: boolean; autocapture: boolean; replay_sample: number; replay_mask_text: boolean; excluded_ips: string[]; created_at: string }
 const SELECTED = 'otto-analytics-property'
-type Patch = Partial<Pick<Property, 'name' | 'kind' | 'domains' | 'require_consent' | 'autocapture' | 'replay_sample' | 'replay_mask_text'>>
+type Patch = Partial<Pick<Property, 'name' | 'kind' | 'domains' | 'require_consent' | 'autocapture' | 'replay_sample' | 'replay_mask_text' | 'excluded_ips'>>
 
 /** Os sites e apps da empresa e o escolhido nas telas (lembrado neste navegador). */
 export function useProperties() {

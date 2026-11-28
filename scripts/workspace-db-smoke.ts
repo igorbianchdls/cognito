@@ -194,6 +194,11 @@ async function main() {
     const v = await ok('analytics_verificar_instalacao', { site_id: siteId }); assert.equal(v.funcionando, true); assert.equal(v.eventos_24h >= 2, true)
     const f = await ok('analytics_funil', { site_id: siteId, passos: [{ evento: '$pageview', pagina: '/precos' }, { evento: 'assinou' }] })
     assert.deepEqual(f.passos.map((x: { pessoas: number }) => x.pessoas), [2, 2])
+    const canais = await ok('analytics_ranking', { site_id: siteId, campo: 'canal' })
+    assert.deepEqual(canais.itens.map((i: { valor: string }) => i.valor).sort(), ['Busca orgânica', 'Direto', 'Social orgânico'])
+    const loja = await ok('analytics_relatorio', { site_id: siteId, relatorio: 'canais', segmento: [{ campo: 'cidade', valor: '—' }] }); assert.ok(Array.isArray(loja.linhas))
+    const at = await ok('analytics_relatorio', { site_id: siteId, relatorio: 'atribuicao', conversao: 'assinou' })
+    assert.equal(at.linhas.reduce((n: number, l: { conversoes: number }) => n + l.conversoes, 0), 2)
   })
 
   await check('Analytics: outra empresa não vê o site', async () => {

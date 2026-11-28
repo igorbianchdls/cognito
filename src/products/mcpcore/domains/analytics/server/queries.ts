@@ -1,6 +1,7 @@
 // Postgres SQL for the Analytics tools (eventos em analytics.events_people; a pessoa já junta visitante e usuário). The assistant never writes SQL: it picks from fixed dimensions, measures and
 // operators, values always go as query parameters, and property keys are checked against a strict pattern.
 import { PluginError } from '../../../shared/contracts'
+import { canalSql } from '@/products/analytics/server/motor'
 
 export const TZ = 'America/Sao_Paulo'
 export const SCOPE = 'property_id = @p::uuid AND "timestamp" >= @de::timestamptz AND "timestamp" < @ate::timestamptz'
@@ -9,7 +10,8 @@ export const DIMENSIONS = {
   pagina: 'path', host: 'host', origem: "COALESCE(utm_source, referrer_host, '(direto)')", site_de_origem: "COALESCE(referrer_host, '(direto)')",
   campanha: "COALESCE(utm_campaign, '(sem campanha)')", fonte_utm: "COALESCE(utm_source, '(nenhuma)')", meio_utm: "COALESCE(utm_medium, '(nenhum)')",
   conteudo_utm: "COALESCE(utm_content, '(nenhum)')", aparelho: "COALESCE(device, 'outro')", navegador: "COALESCE(browser, 'Outro')",
-  sistema: "COALESCE(os, 'Outro')", pais: "COALESCE(country, '—')", regiao: "COALESCE(region, '—')", idioma: "COALESCE(language, '—')", evento: 'event',
+  sistema: "COALESCE(os, 'Outro')", pais: "COALESCE(country, '—')", regiao: "COALESCE(region, '—')", cidade: "COALESCE(city, '—')", idioma: "COALESCE(language, '—')", evento: 'event',
+  canal: canalSql('events_people'),
 } as const
 export type Dimension = keyof typeof DIMENSIONS
 export const DIMENSION_NAMES = Object.keys(DIMENSIONS) as [Dimension, ...Dimension[]]

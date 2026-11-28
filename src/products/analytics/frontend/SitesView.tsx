@@ -21,18 +21,20 @@ function snippet(p: Property) {
   return `<script async src="${ORIGIN}/otto.js" data-key="${p.public_key}"${p.require_consent ? ' data-consent="required"' : ''}></script>`
 }
 
-type Valores = { name: string; kind: 'site' | 'app'; domains: string[]; require_consent: boolean; autocapture: boolean; replay_sample: number; replay_mask_text: boolean }
+type Valores = { name: string; kind: 'site' | 'app'; domains: string[]; require_consent: boolean; autocapture: boolean; replay_sample: number; replay_mask_text: boolean; excluded_ips: string[] }
 function Editor({ initial, onSave, onCancel, saving }: { initial?: Property; onSave: (v: Valores) => void; onCancel?: () => void; saving: boolean }) {
   const [auto, setAuto] = useState(initial?.autocapture ?? true)
   const [amostra, setAmostra] = useState(initial?.replay_sample ?? 0)
   const [mascarar, setMascarar] = useState(initial?.replay_mask_text ?? true)
+  const [ips, setIps] = useState(initial?.excluded_ips?.join(', ') ?? '')
+  const listaIps = [...new Set(ips.split(/[\s,;]+/).map(x => x.trim()).filter(x => /^[0-9a-fA-F:.]{3,45}$/.test(x)))]
   const [name, setName] = useState(initial?.name ?? '')
   const [kind, setKind] = useState<'site' | 'app'>(initial?.kind ?? 'site')
   const [domains, setDomains] = useState(initial?.domains.join(', ') ?? '')
   const [consent, setConsent] = useState(initial?.require_consent ?? false)
   const parsed = cleanDomains(domains)
   return (
-    <form className="grid gap-3" onSubmit={e => { e.preventDefault(); if (name.trim()) onSave({ name: name.trim(), kind, domains: parsed, require_consent: consent, autocapture: auto, replay_sample: amostra, replay_mask_text: mascarar }) }}>
+    <form className="grid gap-3" onSubmit={e => { e.preventDefault(); if (name.trim()) onSave({ name: name.trim(), kind, domains: parsed, require_consent: consent, autocapture: auto, replay_sample: amostra, replay_mask_text: mascarar, excluded_ips: listaIps }) }}>
       <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
         <label className="grid gap-1 text-[13px] text-[#555]">Nome
           <input required maxLength={80} value={name} onChange={e => setName(e.target.value)} placeholder="Site da loja" className="h-10 rounded-lg border border-[#e2e2e2] px-3 text-[14px] text-[#111]" />
@@ -61,6 +63,10 @@ function Editor({ initial, onSave, onCancel, saving }: { initial?: Property; onS
         {amostra ? <label className="flex items-start gap-2"><input type="checkbox" checked={mascarar} onChange={e => setMascarar(e.target.checked)} className="mt-0.5" /><span>Esconder todo o texto da página na gravação (recomendado se o site mostra dados pessoais). Sem isso, use <code>data-otto-mask</code> nos trechos sensíveis.</span></label> : null}
         <span className="text-[12px] text-[#888]">As gravações ficam guardadas por 30 dias. Com consentimento pedido, só gravam depois de <code>otto.consent(true)</code>.</span>
       </div>
+      <label className="grid gap-1 text-[13px] text-[#555]">Não contar a própria equipe (IPs)
+        <input value={ips} onChange={e => setIps(e.target.value)} placeholder="200.100.50.10, 2804:…" className="h-10 rounded-lg border border-[#e2e2e2] px-3 text-[14px] text-[#111]" aria-label="IPs da equipe" />
+        <span className="text-[12px] text-[#888]">O IP só é comparado na chegada, nunca guardado. Ou abra o site uma vez com <code>?otto_ignorar=1</code> em cada navegador da equipe.</span>
+      </label>
       <div className="flex gap-2">
         <button type="submit" disabled={saving} className="h-10 rounded-lg bg-[#111] px-4 text-[14px] font-medium text-white disabled:opacity-60">{initial ? 'Salvar' : 'Cadastrar'}</button>
         {onCancel ? <button type="button" onClick={onCancel} className="h-10 rounded-lg border border-[#e2e2e2] px-4 text-[14px] text-[#333]">Cancelar</button> : null}
@@ -95,7 +101,7 @@ export function SitesView() {
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <h2 className="text-[16px] font-semibold text-[#111]">{p.name} <span className="ml-1 rounded-full bg-[#f3f3f3] px-2 py-0.5 text-[12px] font-medium text-[#555]">{p.kind === 'app' ? 'App' : 'Site'}</span></h2>
-                      <p className="mt-1 text-[13px] text-[#6b6b6b]">{p.domains.length ? p.domains.join(', ') : 'Qualquer domínio'}{p.require_consent ? ' · pede consentimento' : ''}{p.autocapture ? ' · cliques automáticos' : ''}{p.replay_sample ? ` · grava ${p.replay_sample}% das sessões` : ''}</p>
+                      <p className="mt-1 text-[13px] text-[#6b6b6b]">{p.domains.length ? p.domains.join(', ') : 'Qualquer domínio'}{p.require_consent ? ' · pede consentimento' : ''}{p.autocapture ? ' · cliques automáticos' : ''}{p.replay_sample ? ` · grava ${p.replay_sample}% das sessões` : ''}{p.excluded_ips?.length ? ` · ${p.excluded_ips.length} IP(s) da equipe fora` : ''}</p>
                       <Instalacao id={p.id} />
                     </div>
                     <div className="flex gap-2">
@@ -111,7 +117,7 @@ export function SitesView() {
                       <button type="button" onClick={() => { void navigator.clipboard?.writeText(snippet(p)); setCopied(p.id); setTimeout(() => setCopied(null), 1500) }}
                         className="shrink-0 rounded-lg border border-[#e2e2e2] px-3 text-[13px] text-[#333]">{copied === p.id ? 'Copiado' : 'Copiar'}</button>
                     </div>
-                    <p className="mt-2 text-[12px] text-[#888]">Flags: <code>otto.flag(&apos;nova-home&apos;)</code> · Eventos próprios: <code>otto.track(&apos;criou_conta&apos;, {'{ plano: \'pro\' }'})</code> · ligar ao usuário logado: <code>otto.identify(&apos;id-do-usuario&apos;)</code></p>
+                    <p className="mt-2 text-[12px] text-[#888]">Loja: <code>otto.compra({'{ pedido, valor, itens }'})</code>, <code>otto.produto(item)</code>, <code>otto.carrinho(item)</code> · Flags: <code>otto.flag(&apos;nova-home&apos;)</code> · Eventos próprios: <code>otto.track(&apos;criou_conta&apos;, {'{ plano: \'pro\' }'})</code> · ligar ao usuário logado: <code>otto.identify(&apos;id-do-usuario&apos;)</code></p>
                   </div>
                 </div>
               )}

@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { PluginError } from '../../../shared/contracts'
 import type { Member } from '../../editor/server/database'
 import { executar, funil as rodarFunil } from '@/products/analytics/server/motor'
+import { relatorio as relatorioWeb } from '@/products/analytics/server/web'
 import { consulta as consultaSchema } from '@/products/analytics/shared/consulta'
 import { company, confirmed, tool, uuid, type ToolContext, type WorkspaceTool } from '../../workspace/context'
 import {
@@ -502,7 +503,26 @@ const insights = tool({
   }),
 })
 
+const webReport = tool({
+  name: 'analytics_relatorio', title: 'Relatório de marketing', write: false,
+  description: 'Relatórios no estilo Google Analytics, por sessão: canais (Busca orgânica, Social pago, E-mail, Direto…) com engajamento, conversões e receita; '
+    + 'loja (pedidos, receita, ticket médio, conversão); produtos; atribuição de conversões por canal (último clique não direto, primeiro clique ou linear) e caminhos de canais até a conversão; '
+    + 'engajamento e totais com novos e recorrentes; cidades; buscas feitas no site; links externos e downloads; tempo real (últimos 30 minutos). Aceita filtros de segmento.',
+  schema: z.object({ ...base(), site_id: siteId(), ...dates(),
+    relatorio: z.enum(['totais', 'canais', 'origens', 'campanhas', 'loja', 'produtos', 'atribuicao', 'caminhos-canais', 'novos', 'cidades', 'buscas', 'saidas', 'paginas', 'entradas', 'tempo-real']).describe('Qual relatório.'),
+    modelo: z.enum(['ultimo', 'primeiro', 'linear']).default('ultimo').describe('Para atribuição: modelo de crédito.'),
+    conversao: event('Para atribuição: o evento de conversão. Padrão: compra.').default('compra'),
+    segmento: z.array(z.object({ campo: z.enum(['canal', 'origem', 'utm_campaign', 'utm_source', 'utm_medium', 'pagina', 'aparelho', 'navegador', 'sistema', 'pais', 'regiao', 'cidade', 'idioma']).describe('Campo do segmento.'),
+      valor: z.string().max(200).describe('Valor exato, ex.: Busca orgânica, mobile, São Paulo.') }).strict()).max(5).default([]).describe('Mostrar só as visitas com estes valores (todos valem).') }).strict(),
+  run: (input, ctx) => withProperty(ctx, input.site_id, async (p, _q, db) => {
+    const per = period(input.de, input.ate)
+    const linhas = await relatorioWeb(db, input.relatorio, { ids: [p.id], de: per.de, ate: per.ate, filtros: input.segmento.map(s => ({ campo: s.campo, op: 'igual' as const, valor: s.valor })) },
+      { modelo: input.modelo, conversao: input.conversao })
+    return { site: p.name, periodo: label(per), relatorio: input.relatorio, linhas, link: `${ctx.origin}/analytics` }
+  }),
+})
+
 export const analyticsTools: WorkspaceTool[] = [
-  listSites, summary, trend, compare, ranking, campaigns, pages, paths, retention, visitor, recent, eventProps, funnel, insights,
+  listSites, summary, trend, compare, ranking, campaigns, pages, paths, retention, visitor, recent, eventProps, funnel, insights, webReport,
   createSite, editSite, verify, codeFor, campaignLink, defineEvent, createGoal, editGoal,
 ]
