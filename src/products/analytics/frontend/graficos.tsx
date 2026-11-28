@@ -3,7 +3,7 @@
 // Como cada resultado aparece: linha/área/barras (várias séries e o período anterior tracejado), número com variação,
 // tabela, funil em barras, retenção em tabela de calor e caminhos passo a passo.
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { rotuloPeriodo, type ResultadoCaminhos, type ResultadoFunil, type ResultadoRetencao, type ResultadoTendencia } from '../shared/consulta'
+import { rotuloPeriodo, type ResultadoCaminhos, type ResultadoCiclo, type ResultadoFrequencia, type ResultadoFunil, type ResultadoRetencao, type ResultadoTendencia } from '../shared/consulta'
 
 export const CORES = ['#2a78d6', '#e8590c', '#2f9e44', '#9c36b5', '#e03131', '#0c8599', '#f08c00', '#5c7cfa', '#a61e4d', '#495057']
 export const fmt = (n: number | null | undefined) => n == null ? '—' : n.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
@@ -137,4 +137,33 @@ export function Barras({ dados, chave, valor, altura = 180, sufixo = '' }: { dad
       <Bar dataKey={valor} fill="#2a78d6" radius={[4, 4, 0, 0]} />
     </BarChart>
   </ResponsiveContainer></div>
+}
+
+/** Ciclo de vida: novos, que continuaram e que voltaram para cima; dormentes para baixo. */
+export function GraficoCiclo({ r, intervalo, altura = 280 }: { r: ResultadoCiclo; intervalo: string; altura?: number }) {
+  const dados = r.periodos.map(p => ({ ...p, rotulo: rotuloPeriodo(p.periodo, intervalo) }))
+  const series: [string, string, string][] = [['novos', 'Novos', '#2f9e44'], ['continuaram', 'Continuaram', '#2a78d6'], ['voltaram', 'Voltaram', '#9c36b5'], ['dormentes', 'Dormentes', '#e03131']]
+  return <div style={{ height: altura }} role="img" aria-label="Ciclo de vida">
+    <ResponsiveContainer width="100%" height="100%"><BarChart data={dados} stackOffset="sign" margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
+      <CartesianGrid vertical={false} stroke="#f0f0f0" />
+      <XAxis dataKey="rotulo" tick={{ fontSize: 11, fill: '#888' }} axisLine={false} tickLine={false} minTickGap={16} />
+      <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#888' }} axisLine={false} tickLine={false} width={40} />
+      <Tooltip {...tooltip} formatter={(v, n) => [fmt(Math.abs(Number(v))), String(n)]} />
+      <Legend wrapperStyle={{ fontSize: 12 }} />
+      {series.map(([k, nome, cor]) => <Bar key={k} dataKey={k} name={nome} stackId="a" fill={cor} />)}
+    </BarChart></ResponsiveContainer>
+  </div>
+}
+
+/** Frequência ("stickiness"): quantos fizeram em 1, 2, 3… dias do período. */
+export function GraficoFrequencia({ r, altura = 260 }: { r: ResultadoFrequencia; altura?: number }) {
+  return <div style={{ height: altura }} role="img" aria-label="Frequência por dias">
+    <ResponsiveContainer width="100%" height="100%"><BarChart data={r.dias.map(d => ({ ...d, rotulo: `${d.dias} ${d.dias === 1 ? 'dia' : 'dias'}` }))} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
+      <CartesianGrid vertical={false} stroke="#f0f0f0" />
+      <XAxis dataKey="rotulo" tick={{ fontSize: 11, fill: '#888' }} axisLine={false} tickLine={false} minTickGap={8} />
+      <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#888' }} axisLine={false} tickLine={false} width={40} />
+      <Tooltip {...tooltip} formatter={(v, _n, i) => [`${fmt(Number(v))} (${(i.payload as { pct: number }).pct}%)`, 'Pessoas']} />
+      <Bar dataKey="pessoas" fill="#2a78d6" radius={[4, 4, 0, 0]} />
+    </BarChart></ResponsiveContainer>
+  </div>
 }

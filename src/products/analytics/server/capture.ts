@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { EventRow } from './bigquery'
 
-export type Property = { id: string; workspace_id: string; domains: string[] }
+export type Property = { id: string; workspace_id: string; domains: string[]; kind?: string }
 
 const text = (max: number) => z.string().max(max).optional().nullable()
 const eventSchema = z.object({
@@ -12,6 +12,7 @@ const eventSchema = z.object({
   t: z.string().max(40).optional(),                                // when it happened in the browser (ISO)
   d: z.string().min(1).max(100),                                    // visitor id
   u: text(200),                                                     // signed-in user id, when known
+  g: text(200),                                                     // the customer company (B2B account), when known
   s: text(100),                                                     // session id
   url: text(2000), title: text(300), ref: text(2000),
   sw: z.number().int().min(0).max(20000).optional(), lang: text(20),
@@ -25,7 +26,8 @@ export const MAX_BODY = 64 * 1024
 /** The site sending must be one of the property's domains (or a subdomain). A property without domains accepts any. */
 export function originAllowed(property: Property, origin: string | null) {
   if (!property.domains.length) return true
-  if (!origin) return false
+  // Apps (celular, servidor) não mandam Origin; para um "app", a chave basta.
+  if (!origin) return property.kind === 'app'
   let host: string
   try { host = new URL(origin).hostname.toLowerCase() } catch { return false }
   return property.domains.some(d => { const domain = d.toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, ''); return host === domain || host.endsWith('.' + domain) })
@@ -60,7 +62,7 @@ export function toRows(property: Property, batch: Batch, context: { ua: string; 
     return {
       event_id: randomUUID(), property_id: property.id, workspace_id: property.workspace_id, event: e.e,
       timestamp: when.toISOString(), received_at: now.toISOString(),
-      distinct_id: e.d, user_id: e.u ?? null, session_id: e.s ?? null,
+      distinct_id: e.d, user_id: e.u ?? null, group_id: e.g ?? null, session_id: e.s ?? null,
       url: e.url ?? null, host: page.host, path: page.path, title: e.title ?? null,
       referrer: e.ref ?? null, referrer_host: from.host && from.host !== page.host ? from.host : null,
       utm_source: utm('source'), utm_medium: utm('medium'), utm_campaign: utm('campaign'), utm_content: utm('content'), utm_term: utm('term'),

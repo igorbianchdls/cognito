@@ -4,7 +4,8 @@
  * otto.flag('chave') → true/false/'variante' · otto.onFlags(function (flags) { … })
  * Loja: otto.produto(item) · otto.carrinho(item) · otto.checkout({ valor, itens }) · otto.compra({ pedido, valor, itens })
  *   (item = { id, nome, preco, quantidade }). Links para outros sites e downloads são medidos sozinhos.
- * Para não contar a sua própria equipe: abra o site uma vez com ?otto_ignorar=1 (e ?otto_ignorar=0 para voltar).
+ * Contas (B2B): otto.empresa('id-da-empresa', { nome: 'Acme', plano: 'pro' }). Erros de JavaScript vão como $erro.
+ * Pesquisas e ações criadas no Otto aparecem sozinhas. Para não contar a sua própria equipe: abra o site uma vez com ?otto_ignorar=1 (e ?otto_ignorar=0 para voltar).
  * Cliques, rolagem e (se o site ligar) a gravação da sessão são automáticos; data-otto-ignore num elemento o deixa de fora
  * e data-otto-mask esconde o texto dele na gravação. Campos de senha e cartão nunca são gravados.
  * Sem IP, respeita "não rastrear". Com data-consent="required", o visitante só ganha um id guardado depois de otto.consent(true).
@@ -20,7 +21,7 @@
   var endpoint = base + '/api/analytics/eventos'
   var needConsent = script.getAttribute('data-consent') === 'required'
   var dnt = n.doNotTrack === '1' || w.doNotTrack === '1' || n.globalPrivacyControl === true
-  var queue = [], timer = null, memoryId = null, userId = null
+  var queue = [], timer = null, memoryId = null, userId = null, groupId = null
 
   var store = {
     get: function (k) { try { return localStorage.getItem(k) } catch (_e) { return null } },
@@ -62,7 +63,7 @@
   function track(event, props, at) {
     if (dnt || !event) return
     queue.push({
-      e: String(event).slice(0, 120), t: new Date().toISOString(), d: visitor(), u: userId || store.get('otto_user') || undefined, s: session(),
+      e: String(event).slice(0, 120), t: new Date().toISOString(), d: visitor(), u: userId || store.get('otto_user') || undefined, g: groupId || store.get('otto_empresa') || undefined, s: session(),
       url: at || location.href, title: at ? undefined : d.title, ref: d.referrer || undefined, sw: w.screen ? screen.width : undefined, lang: n.language,
       p: props && typeof props === 'object' ? props : undefined
     })
@@ -133,6 +134,13 @@
     if (dnt) return
     var link = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null
     if (link) saida(link)
+    // Ações criadas pela barra no Otto: clicar num elemento vira um evento com nome.
+    if (config && config.acoes && ev.target && ev.target.closest) config.acoes.forEach(function (a) {
+      if (a.pagina && a.pagina !== location.pathname) return
+      var alvo = null
+      try { alvo = ev.target.closest(a.seletor) } catch (_e) { /* seletor inválido */ }
+      if (alvo) track(a.evento, { acao: true })
+    })
     if (!config || !config.autocaptura) return
     var t = ev.target && ev.target.closest ? ev.target.closest('a,button,input,select,textarea,label,[role=button],[data-otto]') || ev.target : null
     if (!t || !t.tagName || (t.closest && t.closest('[data-otto-ignore]'))) return
@@ -156,14 +164,14 @@
   function cached() { try { return JSON.parse(sessionStorage.getItem('otto_cfg') || 'null') } catch (_e) { return null } }
   function decide() {
     var c = cached()
-    if (c) { config = c; applyFlags(c.flags); maybeRecord(c.gravacao) }
+    if (c) { config = c; applyFlags(c.flags); maybeRecord(c.gravacao); pesquisas() }
     var body = JSON.stringify({ k: key, d: visitor(), u: userId || store.get('otto_user') || undefined, url: location.href, lang: n.language })
     fetch(base + '/api/analytics/decidir', { method: 'POST', body: body, headers: { 'content-type': 'text/plain' }, credentials: 'omit' })
       .then(function (r) { return r.ok ? r.json() : null })
       .then(function (r) {
         if (!r) { if (!flagsReady) applyFlags({}); return }
         try { sessionStorage.setItem('otto_cfg', JSON.stringify(r)) } catch (_e) { /* bloqueado */ }
-        config = r; applyFlags(r.flags); maybeRecord(r.gravacao)
+        config = r; applyFlags(r.flags); maybeRecord(r.gravacao); pesquisas()
       })
       .catch(function () { if (!flagsReady) applyFlags({}) })
   }
@@ -204,13 +212,123 @@
         maskInputOptions: { password: true, email: true, tel: true }, sampling: { mousemove: 50, scroll: 150, input: 'last' }, recordCanvas: false, collectFonts: false
       })
     } catch (_e) { return }
+    // Console e rede junto da gravação (eventos próprios do rrweb), sem corpo das requisições nem parâmetros da URL.
+    var custom = rr.addCustomEvent || (w.rrwebRecord && w.rrwebRecord.record && w.rrwebRecord.record.addCustomEvent)
+    if (custom) {
+      ;['error', 'warn'].forEach(function (nivel) {
+        var orig = console[nivel]
+        console[nivel] = function () {
+          try { custom('console', { nivel: nivel, texto: Array.prototype.map.call(arguments, function (a) { try { return typeof a === 'string' ? a : (a && a.message) || JSON.stringify(a) } catch (_e) { return String(a) } }).join(' ').slice(0, 500) }) } catch (_e) { /* ok */ }
+          return orig.apply(console, arguments)
+        }
+      })
+      var limpa = function (u) { try { var x = new URL(u, location.href); return x.origin + x.pathname } catch (_e) { return String(u).split('?')[0] } }
+      if (w.fetch) {
+        var f0 = w.fetch
+        w.fetch = function (input, init) {
+          var url = typeof input === 'string' ? input : (input && input.url) || '', metodo = (init && init.method) || (input && input.method) || 'GET', t0 = Date.now()
+          var p = f0.apply(this, arguments)
+          if (url.indexOf(base + '/api/analytics') === 0) return p
+          p.then(function (res) { try { custom('rede', { metodo: metodo, url: limpa(url), status: res.status, ms: Date.now() - t0 }) } catch (_e) { /* ok */ } },
+            function () { try { custom('rede', { metodo: metodo, url: limpa(url), status: 0, ms: Date.now() - t0 }) } catch (_e) { /* ok */ } })
+          return p
+        }
+      }
+      if (w.XMLHttpRequest) {
+        var open0 = XMLHttpRequest.prototype.open, send0 = XMLHttpRequest.prototype.send
+        XMLHttpRequest.prototype.open = function (m, u) { this.__otto = { metodo: m, url: u }; return open0.apply(this, arguments) }
+        XMLHttpRequest.prototype.send = function () {
+          var x = this, info = x.__otto, t0 = Date.now()
+          if (info && String(info.url).indexOf(base + '/api/analytics') !== 0) x.addEventListener('loadend', function () { try { custom('rede', { metodo: info.metodo, url: limpa(info.url), status: x.status, ms: Date.now() - t0 }) } catch (_e) { /* ok */ } })
+          return send0.apply(this, arguments)
+        }
+      }
+    }
     setInterval(function () { send(false) }, 5000)
     w.addEventListener('pagehide', function () { send(true) })
     d.addEventListener('visibilitychange', function () { if (d.visibilityState === 'hidden') send(true) })
   }
 
+  // ---------- erros de JavaScript ----------
+  var erros = 0, vistos = {}
+  function erro(tipo, mensagem, arquivo, linha, coluna, pilha) {
+    if (dnt || erros >= 10) return
+    var chave = tipo + mensagem + arquivo
+    if (vistos[chave]) return
+    vistos[chave] = true; erros++
+    track('$erro', { tipo: tipo, mensagem: String(mensagem || 'Erro').slice(0, 500), arquivo: arquivo ? String(arquivo).replace(/[?#].*$/, '').slice(0, 300) : undefined,
+      linha: linha || undefined, coluna: coluna || undefined, pilha: pilha ? String(pilha).slice(0, 2000) : undefined })
+  }
+  w.addEventListener('error', function (ev) {
+    if (ev && ev.target && ev.target !== w && ev.target.tagName) return // recurso que não carregou (imagem, script de terceiros)
+    if (ev.filename && ev.filename.indexOf('otto') >= 0 && ev.filename.indexOf(base) === 0) return
+    erro('erro', ev.message, ev.filename, ev.lineno, ev.colno, ev.error && ev.error.stack)
+  })
+  w.addEventListener('unhandledrejection', function (ev) {
+    var motivo = ev && ev.reason
+    erro('promessa', motivo && motivo.message ? motivo.message : String(motivo), null, null, null, motivo && motivo.stack)
+  })
+
+  // ---------- pesquisas ----------
+  var pesquisaAberta = false
+  function pesquisas() {
+    if (dnt || pesquisaAberta || !config || !config.pesquisas || !config.pesquisas.length) return
+    for (var i = 0; i < config.pesquisas.length; i++) {
+      var p = config.pesquisas[i], alvo = p.alvo || {}
+      if (store.get('otto_pesquisa_' + p.id)) continue
+      if (alvo.so_identificados && !(userId || store.get('otto_user'))) continue
+      if (alvo.paginas && alvo.paginas.length && !alvo.paginas.some(function (x) { return location.pathname.indexOf(x) >= 0 })) continue
+      if (hash(visitor() + p.id) >= (alvo.amostra || 100)) continue
+      pesquisaAberta = true
+      setTimeout(mostrarPesquisa.bind(null, p), (alvo.atraso_s == null ? 5 : alvo.atraso_s) * 1000)
+      return
+    }
+  }
+  function mostrarPesquisa(p) {
+    var host = d.createElement('div'), raiz = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host
+    host.setAttribute('data-otto-pesquisa', p.id); host.setAttribute('data-otto-ignore', '')
+    d.body.appendChild(host)
+    var respostas = {}, atual = 0
+    var fim = function (tipo) { store.set('otto_pesquisa_' + p.id, tipo); track(tipo === 'respondida' ? 'pesquisa_respondida' : 'pesquisa_fechada', tipo === 'respondida' ? { pesquisa: p.id, respostas: respostas } : { pesquisa: p.id }); flush(false) }
+    var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] }) }
+    var estilo = '<style>.c{position:fixed;right:20px;bottom:20px;z-index:2147483647;width:320px;max-width:calc(100vw - 40px);background:#fff;color:#111;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.18);font:14px/1.4 system-ui,-apple-system,sans-serif;padding:16px}'
+      + '.x{position:absolute;top:8px;right:10px;border:0;background:none;font-size:18px;color:#888;cursor:pointer}.t{font-weight:600;margin:0 22px 12px 0}.n{display:flex;flex-wrap:wrap;gap:4px}'
+      + '.n button,.o{border:1px solid #ddd;background:#fff;border-radius:8px;padding:6px 0;min-width:24px;flex:1;cursor:pointer;font:inherit}.n button:hover,.o:hover{background:#f3f3f3}.o{display:block;width:100%;text-align:left;padding:8px 10px;margin-bottom:6px}'
+      + '.l{display:flex;justify-content:space-between;font-size:11px;color:#888;margin-top:4px}textarea{width:100%;box-sizing:border-box;min-height:70px;border:1px solid #ddd;border-radius:8px;padding:8px;font:inherit}'
+      + '.e{margin-top:10px;width:100%;border:0;border-radius:8px;background:#111;color:#fff;padding:9px;font:inherit;font-weight:600;cursor:pointer}.ok{text-align:center;padding:10px 0}</style>'
+    function render() {
+      var q = p.perguntas[atual]
+      if (!q) { raiz.innerHTML = estilo + '<div class="c" role="dialog"><p class="ok">Obrigado pela resposta!</p></div>'; setTimeout(function () { host.remove() }, 2500); fim('respondida'); return }
+      var corpo = ''
+      if (q.tipo === 'nps' || q.tipo === 'escala') {
+        var ini = q.tipo === 'nps' ? 0 : 1, max = q.tipo === 'nps' ? 10 : (q.max || 5), b = ''
+        for (var v = ini; v <= max; v++) b += '<button type="button" data-v="' + v + '">' + v + '</button>'
+        corpo = '<div class="n">' + b + '</div><div class="l"><span>' + (q.tipo === 'nps' ? 'Nada provável' : 'Ruim') + '</span><span>' + (q.tipo === 'nps' ? 'Muito provável' : 'Ótimo') + '</span></div>'
+      } else if (q.tipo === 'escolha') corpo = q.opcoes.map(function (o) { return '<button type="button" class="o" data-v="' + esc(o) + '">' + esc(o) + '</button>' }).join('')
+      else corpo = '<textarea aria-label="Sua resposta" maxlength="1000"></textarea><button type="button" class="e">Enviar</button>'
+      raiz.innerHTML = estilo + '<div class="c" role="dialog" aria-label="Pesquisa"><button type="button" class="x" aria-label="Fechar">×</button><p class="t">' + esc(q.texto) + '</p>' + corpo + '</div>'
+      raiz.querySelector('.x').onclick = function () { host.remove(); fim('fechada') }
+      var proximo = function (v) { respostas[atual] = v; atual++; render() }
+      Array.prototype.forEach.call(raiz.querySelectorAll('[data-v]'), function (b) { b.onclick = function () { proximo(q.tipo === 'escolha' ? b.getAttribute('data-v') : Number(b.getAttribute('data-v'))) } })
+      var enviar = raiz.querySelector('.e')
+      if (enviar) enviar.onclick = function () { var t = raiz.querySelector('textarea').value.trim(); if (t) proximo(t) }
+    }
+    render()
+    track('pesquisa_vista', { pesquisa: p.id })
+  }
+
+  // ---------- barra do Otto sobre o site (aberta pelo Otto com um token de 2 horas) ----------
+  var barra = /[#&]otto_barra=([\w.-]+)/.exec(location.hash)
+  try { if (barra) sessionStorage.setItem('otto_barra', barra[1]); barra = barra ? barra[1] : sessionStorage.getItem('otto_barra') } catch (_e) { barra = barra && barra[1] }
+  if (barra) {
+    w.__ottoBarra = { base: base, token: barra }
+    var tb = d.createElement('script'); tb.src = base + '/otto-barra.js'; tb.async = true; d.head.appendChild(tb)
+  }
+
   var api = {
     __loaded: true,
+    /** A empresa-cliente (B2B) desta pessoa: os próximos eventos vão com a conta. */
+    empresa: function (id, dados) { if (!id) return; groupId = String(id).slice(0, 200); store.set('otto_empresa', groupId); track('$empresa', dados || {}) },
     /** O valor da flag para este visitante (false enquanto as flags não chegaram; use onFlags para esperar). */
     flag: function (k) {
       var v = flags[k]
@@ -233,7 +351,7 @@
       else { store.set('otto_consent', '0'); store.del('otto_id'); store.del('otto_user') }
     },
     /** Signing out: the next visits start as a new visitor. */
-    reset: function () { userId = null; memoryId = null; store.del('otto_id'); store.del('otto_user') }
+    reset: function () { userId = null; memoryId = null; groupId = null; store.del('otto_id'); store.del('otto_user'); store.del('otto_empresa') }
   }
   // Calls made before the script loaded (window.otto = window.otto || [] ; otto.push(['track', …])).
   var early = Array.isArray(w.otto) ? w.otto : []

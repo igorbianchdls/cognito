@@ -1,7 +1,8 @@
 // O motor de consultas do Analytics no Postgres: tendência, funil, retenção, caminhos, pessoas, coortes e os dados do
 // mapa de calor. As telas e o conector do Otto usam as mesmas funções; quando os eventos forem para o BigQuery, só este
 // arquivo muda. Tudo roda como a pessoa (as regras de acesso valem) e com parâmetros: campos vêm de uma lista fechada.
-import { CAMPOS, TODOS, type Consulta, type ConsultaCaminhos, type ConsultaFunil, type ConsultaRetencao, type ConsultaTendencia,
+import { CAMPOS, TODOS, type Consulta, type ConsultaCaminhos, type ConsultaCiclo, type ConsultaFrequencia, type ConsultaFunil, type ConsultaRetencao, type ConsultaTendencia,
+  type ResultadoCiclo, type ResultadoFrequencia,
   type DefinicaoCoorte, type Filtro, type PassoFunil, type Resultado, type ResultadoTendencia } from '../shared/consulta'
 import { AnalyticsError, type Db } from './pg'
 
@@ -32,7 +33,7 @@ const COLUNAS: Record<keyof typeof CAMPOS, string> = {
   evento: 'e.event', pagina: 'e.path', titulo: 'e.title', host: 'e.host', url: 'e.url',
   origem: "COALESCE(e.utm_source, NULLIF(e.referrer_host, e.host), '(direto)')", referrer: 'e.referrer_host',
   utm_source: 'e.utm_source', utm_medium: 'e.utm_medium', utm_campaign: 'e.utm_campaign', utm_content: 'e.utm_content', utm_term: 'e.utm_term',
-  aparelho: 'e.device', navegador: 'e.browser', sistema: 'e.os', pais: 'e.country', regiao: 'e.region', cidade: 'e.city', idioma: 'e.language', usuario: 'e.user_id',
+  aparelho: 'e.device', navegador: 'e.browser', sistema: 'e.os', pais: 'e.country', regiao: 'e.region', cidade: 'e.city', idioma: 'e.language', usuario: 'e.user_id', empresa: 'e.group_id',
   canal: canalSql('e'),
 }
 const INTERVALO = { hora: 'hour', dia: 'day', semana: 'week', mes: 'month' } as const
@@ -148,12 +149,12 @@ async function seriesTendencia(db: Db, c: ConsultaTendencia, propertyId: string,
     const q = new Sql(), prop = q.p(propertyId)
     const quebra = c.quebra ? `COALESCE(${campoSql(c.quebra, q)}, '(vazio)')` : `''`
     const sql = `SELECT to_char(date_trunc(${q.p(INTERVALO[c.intervalo])}, e."timestamp" AT TIME ZONE '${TZ}'), 'YYYY-MM-DD"T"HH24:MI') AS periodo, ${quebra} AS quebra,
-        count(*)::int AS total, count(DISTINCT e.person)::int AS pessoas, count(DISTINCT e.session_id)::int AS sessoes
+        count(*)::int AS total, count(DISTINCT e.person)::int AS pessoas, count(DISTINCT e.session_id)::int AS sessoes, count(DISTINCT e.group_id)::int AS contas
       FROM analytics.events_people e
       WHERE e.property_id = ${prop} AND e."timestamp" >= ${q.p(de.toISOString())} AND e."timestamp" < ${q.p(ate.toISOString())}${eventoSql(s.evento, q)}
         ${filtrosSql(c.filtros, q, prop, coortes)}${filtrosSql(s.filtros, q, prop, coortes)}
       GROUP BY 1, 2`
-    const rows = await db.query<{ periodo: string; quebra: string; total: number; pessoas: number; sessoes: number }>(sql, q.params)
+    const rows = await db.query<{ periodo: string; quebra: string; total: number; pessoas: number; sessoes: number; contas: number }>(sql, q.params)
     const nome = s.nome || (s.evento === TODOS ? 'Todos os eventos' : s.evento === '$pageview' ? 'Páginas vistas' : s.evento)
     const porQuebra = new Map<string, Map<string, number>>()
     for (const r of rows) {
@@ -169,7 +170,7 @@ async function seriesTendencia(db: Db, c: ConsultaTendencia, propertyId: string,
     if (s.metrica !== 'total') {
       const q2 = new Sql(), p2 = q2.p(propertyId)
       const qb = c.quebra ? `COALESCE(${campoSql(c.quebra, q2)}, '(vazio)')` : `''`
-      const totais = await db.query<{ quebra: string; n: number }>(`SELECT ${qb} AS quebra, count(DISTINCT ${s.metrica === 'pessoas' ? 'e.person' : 'e.session_id'})::int AS n
+      const totais = await db.query<{ quebra: string; n: number }>(`SELECT ${qb} AS quebra, count(DISTINCT ${s.metrica === 'pessoas' ? 'e.person' : s.metrica === 'contas' ? 'e.group_id' : 'e.session_id'})::int AS n
         FROM analytics.events_people e WHERE e.property_id = ${p2} AND e."timestamp" >= ${q2.p(de.toISOString())} AND e."timestamp" < ${q2.p(ate.toISOString())}${eventoSql(s.evento, q2)}
         ${filtrosSql(c.filtros, q2, p2, coortes)}${filtrosSql(s.filtros, q2, p2, coortes)} GROUP BY 1`, q2.params)
       const t = new Map(totais.map(r => [r.quebra, r.n]))
@@ -192,7 +193,8 @@ export async function tendencia(db: Db, c: ConsultaTendencia, propertyId: string
 
 // ---------------------------------------------------------------- funil
 
-export async function funil(db: Db, c: ConsultaFunil, propertyId: string) {
+/** As CTEs do funil: ev (eventos do período mais a janela) e p1..pN (quem chegou em cada passo, com os horários). */
+async function funilCte(db: Db, c: ConsultaFunil, propertyId: string) {
   const { de, ate } = janela(c.de, c.ate)
   const coortes = await coortesUsadas(db, propertyId, c)
   const q = new Sql(), prop = q.p(propertyId), pDe = q.p(de.toISOString()), pAte = q.p(ate.toISOString()), w = q.p(c.janela_dias)
@@ -207,6 +209,12 @@ export async function funil(db: Db, c: ConsultaFunil, propertyId: string) {
     sql += `, p${i + 1} AS (SELECT p.person, ${ant}, min(e."timestamp") AS t${i + 1} FROM p${i} p JOIN ev e ON e.person = p.person AND ${cond(i)}
       AND e."timestamp" > p.t${i} AND e."timestamp" <= p.t1 + make_interval(days => ${w}) GROUP BY p.person, ${ant})`
   }
+  return { sql, q }
+}
+
+export async function funil(db: Db, c: ConsultaFunil, propertyId: string) {
+  const { sql: cte, q } = await funilCte(db, c, propertyId)
+  let sql = cte
   const cols = c.passos.map((_, i) => `count(p${i + 1}.person)::int AS n${i + 1}` + (i ? `, percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM p${i + 1}.t${i + 1} - p${i + 1}.t${i})) AS m${i + 1}` : '')).join(', ')
   const joins = c.passos.slice(1).map((_, i) => ` LEFT JOIN p${i + 2} ON p${i + 2}.person = p1.person`).join('')
   sql += ` SELECT p1.quebra, ${cols} FROM p1${joins} GROUP BY ROLLUP (p1.quebra) ORDER BY n1 DESC`
@@ -294,7 +302,77 @@ export async function executar(db: Db, c: Consulta, propertyId: string): Promise
     case 'funil': return funil(db, c, propertyId)
     case 'retencao': return retencao(db, c, propertyId)
     case 'caminhos': return caminhos(db, c, propertyId)
+    case 'ciclo': return ciclo(db, c, propertyId)
+    case 'frequencia': return frequencia(db, c, propertyId)
   }
+}
+
+/**
+ * Correlação no funil: entre quem entrou no primeiro passo, os eventos e páginas mais ligados a converter (chegar ao
+ * último passo) e a desistir. Chance relativa = quanto mais comum entre quem converteu do que entre quem desistiu.
+ */
+export async function correlacaoFunil(db: Db, c: ConsultaFunil, propertyId: string) {
+  const { sql: cte, q } = await funilCte(db, c, propertyId)
+  const ultimo = `p${c.passos.length}`, passos = q.p(c.passos.map(p => p.evento))
+  const rows = await db.query<{ item: string; ok: number; falha: number; total_ok: number; total_falha: number }>(`${cte},
+      conv AS (SELECT p1.person, ${ultimo}.person IS NOT NULL AS ok, p1.t1 FROM p1 LEFT JOIN ${ultimo} ON ${ultimo}.person = p1.person),
+      itens AS (SELECT DISTINCT cv.person, cv.ok, CASE WHEN e.event = '$pageview' THEN 'Viu ' || COALESCE(e.path, '?') ELSE e.event END AS item
+        FROM conv cv JOIN ev e ON e.person = cv.person AND e."timestamp" >= cv.t1
+        WHERE (e.event = '$pageview' OR e.event NOT LIKE '$%') AND NOT (e.event = ANY(${passos}::text[]) AND e.event <> '$pageview'))
+    SELECT i.item, (count(*) FILTER (WHERE i.ok))::int AS ok, (count(*) FILTER (WHERE NOT i.ok))::int AS falha,
+      (SELECT count(*) FILTER (WHERE ok) FROM conv)::int AS total_ok, (SELECT count(*) FILTER (WHERE NOT ok) FROM conv)::int AS total_falha
+    FROM itens i GROUP BY 1 HAVING count(*) >= 2 ORDER BY 2 DESC LIMIT 300`, q.params)
+  const total = { ok: rows[0]?.total_ok ?? 0, falha: rows[0]?.total_falha ?? 0 }
+  const todos = rows.map(r => {
+    const chance = ((r.ok + 0.5) / (total.ok - r.ok + 0.5)) / ((r.falha + 0.5) / (total.falha - r.falha + 0.5))
+    return { item: r.item, convertidos: r.ok, desistentes: r.falha, pct_convertidos: total.ok ? Math.round(r.ok / total.ok * 1000) / 10 : 0,
+      pct_desistentes: total.falha ? Math.round(r.falha / total.falha * 1000) / 10 : 0, chance: Math.round(chance * 10) / 10 }
+  })
+  // O que quase todo mundo fez (nos dois grupos) não separa ninguém.
+  const itens = todos.filter(i => !(i.pct_convertidos >= 90 && i.pct_desistentes >= 90))
+  return { convertidos: total.ok, desistentes: total.falha,
+    ajudam: itens.filter(i => i.chance > 1.2 && i.convertidos >= 1).sort((a, b) => b.chance - a.chance).slice(0, 10),
+    atrapalham: itens.filter(i => i.chance < 0.8 && i.desistentes >= 1).sort((a, b) => a.chance - b.chance).slice(0, 10) }
+}
+
+/** Ciclo de vida: em cada período, quem é novo, quem continuou, quem voltou depois de sumir e quem ficou dormente. */
+export async function ciclo(db: Db, c: ConsultaCiclo, propertyId: string): Promise<ResultadoCiclo> {
+  const { de, ate } = janela(c.de, c.ate)
+  const lista = await rotulos(db, c.intervalo, de, ate)
+  const q = new Sql(), prop = q.p(propertyId), int = q.p(INTERVALO[c.intervalo])
+  const coortes = await coortesUsadas(db, propertyId, c)
+  const periodo = `to_char(date_trunc(${int}, e."timestamp" AT TIME ZONE '${TZ}'), 'YYYY-MM-DD"T"HH24:MI')`
+  const rows = await db.query<{ person: string; periodo: string; primeiro: string }>(`WITH a AS (
+      SELECT e.person, ${periodo} AS periodo FROM analytics.events_people e WHERE e.property_id = ${prop}${eventoSql(c.evento, q)}${filtrosSql(c.filtros, q, prop, coortes)}
+        AND e."timestamp" >= ${q.p(de.toISOString())}::timestamptz - ('1 ' || ${int})::interval AND e."timestamp" < ${q.p(ate.toISOString())} GROUP BY 1, 2),
+    f AS (SELECT e.person, min(${periodo}) AS primeiro FROM analytics.events_people e WHERE e.property_id = ${prop}${eventoSql(c.evento, q)}
+        AND e."timestamp" >= now() - interval '400 days' AND e.person IN (SELECT person FROM a) GROUP BY 1)
+    SELECT a.person, a.periodo, f.primeiro FROM a JOIN f USING (person)`, q.params)
+  const ativos = new Map<string, Set<string>>(), primeiro = new Map<string, string>()
+  for (const r of rows) { (ativos.get(r.periodo) ?? ativos.set(r.periodo, new Set()).get(r.periodo)!).add(r.person); primeiro.set(r.person, r.primeiro) }
+  const anteriorDe = (i: number) => i > 0 ? lista[i - 1] : [...ativos.keys()].filter(p => p < lista[0]).sort().at(-1) ?? ''
+  const resultado = lista.map((p, i) => {
+    const agora = ativos.get(p) ?? new Set<string>(), antes = ativos.get(anteriorDe(i)) ?? new Set<string>()
+    let novos = 0, continuaram = 0, voltaram = 0
+    for (const pessoa of agora) { if (primeiro.get(pessoa) === p) novos++; else if (antes.has(pessoa)) continuaram++; else voltaram++ }
+    let dormentes = 0
+    for (const pessoa of antes) if (!agora.has(pessoa)) dormentes++
+    return { periodo: p, novos, continuaram, voltaram, dormentes: -dormentes }
+  })
+  return { tipo: 'ciclo', periodos: resultado }
+}
+
+/** Frequência ("stickiness"): quantas pessoas fizeram o evento em 1, 2, 3… dias de cada semana (ou mês). */
+export async function frequencia(db: Db, c: ConsultaFrequencia, propertyId: string): Promise<ResultadoFrequencia> {
+  const { de, ate } = janela(c.de, c.ate)
+  const q = new Sql(), prop = q.p(propertyId), int = q.p(c.intervalo === 'mes' ? 'month' : 'week')
+  const coortes = await coortesUsadas(db, propertyId, c)
+  const rows = await db.query<{ dias: number; pessoas: number }>(`SELECT dias, count(*)::int AS pessoas FROM (
+      SELECT e.person, date_trunc(${int}, e."timestamp" AT TIME ZONE '${TZ}') AS p, count(DISTINCT (e."timestamp" AT TIME ZONE '${TZ}')::date)::int AS dias
+      FROM analytics.events_people e WHERE e.property_id = ${prop}${eventoSql(c.evento, q)}${filtrosSql(c.filtros, q, prop, coortes)}
+        AND e."timestamp" >= ${q.p(de.toISOString())} AND e."timestamp" < ${q.p(ate.toISOString())} GROUP BY 1, 2) s GROUP BY 1 ORDER BY 1`, q.params)
+  const max = c.intervalo === 'mes' ? 31 : 7, total = rows.reduce((n, r) => n + r.pessoas, 0)
+  return { tipo: 'frequencia', dias: Array.from({ length: max }, (_, i) => { const n = rows.find(r => r.dias === i + 1)?.pessoas ?? 0; return { dias: i + 1, pessoas: n, pct: total ? Math.round(n / total * 1000) / 10 : 0 } }) }
 }
 
 // ---------------------------------------------------------------- catálogo (para os seletores das telas)

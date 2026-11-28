@@ -3,6 +3,7 @@
 // não vê). A empresa vem do contexto e o site precisa ser dela.
 import { z } from 'zod'
 import { consulta, definicaoCoorte } from '../shared/consulta'
+import { acaoSchema, alvoPesquisa, pergunta } from './produto'
 import { AnalyticsError, type Contexto, type Db } from './pg'
 
 const regraFlag = z.discriminatedUnion('tipo', [
@@ -59,6 +60,16 @@ const RECURSOS: Record<string, Recurso> = {
     colunas: "id, alert_id, property_id, to_char(dia, 'YYYY-MM-DD') AS dia, valor::float8 AS valor, texto, created_at",
     criar: z.object({}).strict(),
   },
+  pesquisas: {
+    tabela: 'surveys', doSite: true, ordem: 'created_at DESC',
+    colunas: 'id, property_id, name, perguntas, alvo, ativo, created_at, updated_at',
+    criar: z.object({ name: z.string().trim().min(1).max(120), perguntas: z.array(pergunta()).min(1).max(5), alvo: alvoPesquisa().default({}), ativo: z.boolean().default(false) }).strict(),
+  },
+  acoes: {
+    tabela: 'actions', doSite: true, ordem: 'created_at',
+    colunas: 'id, property_id, evento, seletor, pagina, texto, created_at',
+    criar: acaoSchema,
+  },
   experimentos: {
     tabela: 'experiments', doSite: true, ordem: 'created_at DESC',
     colunas: 'id, property_id, flag_id, name, hypothesis, goal_event, status, started_at, ended_at, winner, created_at, updated_at',
@@ -74,7 +85,7 @@ export function recurso(nome: string) {
   return r
 }
 
-const jsonb = new Set(['query', 'items', 'rules', 'variants'])
+const jsonb = new Set(['query', 'items', 'rules', 'variants', 'perguntas', 'alvo'])
 const valor = (k: string, v: unknown) => jsonb.has(k) && v !== null ? JSON.stringify(v) : v
 
 export async function listar(db: Db, nome: string, propriedade?: string | null) {

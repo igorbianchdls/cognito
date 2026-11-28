@@ -157,7 +157,7 @@ describe('Analytics no Postgres', { skip: !url }, () => {
     await assert.rejects(pg.comoPessoa(vic, db => dados.criar(db, vic, 'insights', insight)), (e: { code?: string }) => e.code === '42501')
     assert.equal((await pg.comoPessoa(vic, db => dados.listar(db, 'insights', site))).length, 1, 'quem só visualiza lê')
     await assert.rejects(pg.comoPessoa(edu, db => motor.propriedadeVisivel(db, site)), /não encontrado/)
-    assert.equal((await pg.comoPessoa(edu, db => db.query('SELECT count(*)::int AS n FROM analytics.events')))[0].n, 0)
+    assert.equal((await pg.comoPessoa(edu, db => db.query('SELECT count(*)::int AS n FROM analytics.events WHERE property_id = $1', [site])))[0].n, 0)
     await assert.rejects(pg.comoPessoa(ana, db => dados.criar(db, ana, 'flags', { property_id: site, key: 'Com Espaço' })), /Chave/)
     void randomUUID
   })

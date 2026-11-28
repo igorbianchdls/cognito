@@ -4,9 +4,9 @@
 // nome e põe num painel. Também serve para abrir e alterar um insight salvo.
 import { useRouter } from 'next/navigation'
 import { useEffect, useState, type ReactNode } from 'react'
-import type { Consulta, ConsultaCaminhos, ConsultaFunil, ConsultaRetencao, ConsultaTendencia, Resultado } from '../shared/consulta'
+import type { Consulta, ConsultaCaminhos, ConsultaCiclo, ConsultaFrequencia, ConsultaFunil, ConsultaRetencao, ConsultaTendencia, Resultado } from '../shared/consulta'
 import { api, apagar, salvar, useConsulta, useLista } from './api'
-import { Caminhos, GraficoFunil, GraficoTendencia, TabelaRetencao, type Visual } from './graficos'
+import { Caminhos, GraficoCiclo, GraficoFrequencia, GraficoFunil, GraficoTendencia, TabelaRetencao, type Visual } from './graficos'
 import { diasDe, limpar, noPeriodo, nova, TIPOS, type Insight, type Painel } from './insights'
 import { CampoSelect, EventoSelect, FiltrosEditor } from './seletores'
 import { Card, campoCls, Notice, Periodo, perigo, primario, secundario, Tela } from './ui'
@@ -23,7 +23,7 @@ function Tendencia({ site, c, set }: { site: string; c: ConsultaTendencia; set: 
           <span className="grid size-5 place-items-center rounded bg-[#eef4fc] text-[11px] font-semibold text-[#2a78d6]">{String.fromCharCode(65 + i)}</span>
           <EventoSelect site={site} value={s.evento} onChange={evento => set({ ...c, series: c.series.map((x, k) => k === i ? { ...x, evento } : x) })} />
           <select aria-label="Métrica" value={s.metrica} onChange={e => set({ ...c, series: c.series.map((x, k) => k === i ? { ...x, metrica: e.target.value as 'total' } : x) })} className={campoCls}>
-            <option value="total">Total</option><option value="pessoas">Pessoas</option><option value="sessoes">Sessões</option></select>
+            <option value="total">Total</option><option value="pessoas">Pessoas</option><option value="sessoes">Sessões</option><option value="contas">Contas (empresas)</option></select>
           {c.series.length > 1 ? <button type="button" aria-label="Tirar série" onClick={() => set({ ...c, series: c.series.filter((_, k) => k !== i) })} className="ml-auto grid size-7 place-items-center rounded-md text-[#999] hover:bg-[#f3f3f3]">×</button> : null}
         </div>
         <FiltrosEditor site={site} filtros={s.filtros} onChange={filtros => set({ ...c, series: c.series.map((x, k) => k === i ? { ...x, filtros } : x) })} />
@@ -103,7 +103,40 @@ export function Resultado({ r, c, visual, altura, compacto }: { r: Resultado; c:
   if (r.tipo === 'tendencia') return <GraficoTendencia r={r} intervalo={(c as ConsultaTendencia).intervalo ?? 'dia'} visual={visual} altura={altura} />
   if (r.tipo === 'funil') return <GraficoFunil r={r} compacto={compacto} />
   if (r.tipo === 'retencao') return <TabelaRetencao r={r} intervalo={(c as ConsultaRetencao).intervalo} />
+  if (r.tipo === 'ciclo') return <GraficoCiclo r={r} intervalo={(c as ConsultaCiclo).intervalo} altura={altura} />
+  if (r.tipo === 'frequencia') return <GraficoFrequencia r={r} altura={altura} />
   return <Caminhos r={r} />
+}
+
+function EventoIntervalo({ site, c, set, intervalos }: { site: string; c: ConsultaCiclo | ConsultaFrequencia; set: (c: ConsultaCiclo | ConsultaFrequencia) => void; intervalos: [string, string][] }) {
+  return <Secao titulo={c.tipo === 'ciclo' ? 'Quem fez' : 'Em quantos dias fizeram'}>
+    <EventoSelect site={site} value={c.evento} onChange={evento => set({ ...c, evento })} />
+    <select aria-label="Intervalo" value={c.intervalo} onChange={e => set({ ...c, intervalo: e.target.value } as typeof c)} className={campoCls}>
+      {intervalos.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+    <p className="text-[12px] text-[#888]">{c.tipo === 'ciclo' ? 'Novos: primeira vez. Continuaram: também no período anterior. Voltaram: sumiram e voltaram. Dormentes: estavam no anterior e não neste.' : 'Mostra se o uso vira hábito: quantas pessoas fizeram em 1, 2, 3… dias diferentes de cada período.'}</p>
+  </Secao>
+}
+
+type Correlacao = { convertidos: number; desistentes: number; ajudam: { item: string; chance: number; pct_convertidos: number; pct_desistentes: number }[]; atrapalham: { item: string; chance: number; pct_convertidos: number; pct_desistentes: number }[] }
+/** Abaixo do funil: o que quem converte faz a mais, e o que quem desiste faz a mais. */
+function CorrelacaoFunil({ site, c }: { site: string; c: ConsultaFunil }) {
+  const [r, setR] = useState<Correlacao | null>(null)
+  const [erro, setErro] = useState<string | null>(null)
+  const chave = JSON.stringify(c)
+  useEffect(() => {
+    let vivo = true
+    const t = setTimeout(() => api<Correlacao>('correlacao', { json: { propriedade: site, consulta: JSON.parse(chave) } }).then(x => { if (vivo) { setR(x); setErro(null) } }).catch(e => { if (vivo) setErro((e as Error).message) }), 500)
+    return () => { vivo = false; clearTimeout(t) }
+  }, [site, chave])
+  const lista = (titulo: string, itens: Correlacao['ajudam'], cor: string) => <div><p className="mb-1.5 text-[12px] font-semibold uppercase tracking-wide text-[#888]">{titulo}</p>
+    {!itens.length ? <p className="text-[12.5px] text-[#999]">Nada que se destaque.</p> : <ul className="grid gap-1">{itens.map(i => <li key={i.item} className="flex items-center justify-between gap-2 text-[13px]">
+      <span className="min-w-0 truncate" title={i.item}>{i.item}</span><span className="shrink-0 tabular-nums text-[12px] text-[#666]">{i.pct_convertidos}% × {i.pct_desistentes}% <b className={cor}>{i.chance}×</b></span></li>)}</ul>}</div>
+  return <Card className="mt-4" title="O que separa quem converte de quem desiste">
+    {erro ? <p className="text-[13px] text-[#a33]">{erro}</p> : !r ? <div className="h-24 animate-pulse rounded-xl bg-[#f5f5f5]" /> : !r.convertidos || !r.desistentes
+      ? <p className="text-[13px] text-[#888]">Precisa de gente que converteu e de gente que desistiu no período para comparar.</p>
+      : <div className="grid gap-4 md:grid-cols-2" data-correlacao>{lista('Ligados a converter', r.ajudam, 'text-[#2f9e44]')}{lista('Ligados a desistir', r.atrapalham, 'text-[#e03131]')}
+        <p className="text-[11.5px] text-[#999] md:col-span-2">% de quem converteu × % de quem desistiu que fez; o número final é quantas vezes mais comum entre quem converteu. Correlação, não causa.</p></div>}
+  </Card>
 }
 
 function Construtor({ site, inicial }: { site: string; inicial?: Insight }) {
@@ -158,7 +191,10 @@ function Construtor({ site, inicial }: { site: string; inicial?: Insight }) {
     <div className="grid items-start gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
       <Card className="grid gap-3">
         {c.tipo === 'tendencia' ? <Tendencia site={site} c={c} set={setC} /> : c.tipo === 'funil' ? <Funil site={site} c={c} set={setC} />
-          : c.tipo === 'retencao' ? <Retencao site={site} c={c} set={setC} /> : <CaminhosEd c={c} set={setC} />}
+          : c.tipo === 'retencao' ? <Retencao site={site} c={c} set={setC} />
+          : c.tipo === 'ciclo' ? <EventoIntervalo site={site} c={c} set={x => setC(x)} intervalos={[['dia', 'Por dia'], ['semana', 'Por semana'], ['mes', 'Por mês']]} />
+          : c.tipo === 'frequencia' ? <EventoIntervalo site={site} c={c} set={x => setC(x)} intervalos={[['semana', 'Dias de cada semana'], ['mes', 'Dias de cada mês']]} />
+          : <CaminhosEd c={c} set={setC} />}
         <Secao titulo="Filtros de tudo"><FiltrosEditor site={site} filtros={c.filtros} onChange={filtros => setC({ ...c, filtros } as Consulta)} /></Secao>
       </Card>
       <Card className="min-w-0">
@@ -170,6 +206,7 @@ function Construtor({ site, inicial }: { site: string; inicial?: Insight }) {
         <div className={`transition-opacity ${carregando ? 'opacity-50' : ''}`} aria-busy={carregando} data-resultado>
           {erro ? <Notice tone="error">{erro}</Notice> : !resultado || resultado.tipo !== c.tipo ? <div className="h-64 animate-pulse rounded-xl bg-[#f5f5f5]" /> : <Resultado r={resultado} c={c} visual={visual} />}
         </div>
+        {c.tipo === 'funil' ? <CorrelacaoFunil site={site} c={limpar(c) as ConsultaFunil} /> : null}
       </Card>
     </div>
   </div>

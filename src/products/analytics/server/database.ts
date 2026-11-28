@@ -16,7 +16,7 @@ export type PublicProperty = Property & { autocapture: boolean; replay_sample: n
 export async function propertyByKey(key: string): Promise<PublicProperty | null> {
   const hit = cache.get(key)
   if (hit && hit.until > Date.now()) return hit.property
-  const { rows } = await getPool().query('SELECT id, workspace_id, domains, autocapture, replay_sample, replay_mask_text, excluded_ips FROM analytics.properties WHERE public_key = $1', [key])
+  const { rows } = await getPool().query('SELECT id, workspace_id, domains, kind, autocapture, replay_sample, replay_mask_text, excluded_ips FROM analytics.properties WHERE public_key = $1', [key])
   const property = (rows[0] as PublicProperty | undefined) ?? null
   if (cache.size > 1000) cache.clear()
   cache.set(key, { property, until: Date.now() + 60000 })

@@ -24,9 +24,13 @@ export async function POST(request: Request) {
   let pagina: string | null = null
   try { pagina = p.data.url ? new URL(p.data.url).pathname : null } catch { /* sem página */ }
   try {
-    const flags = await doServidor(db => flagsDoVisitante(db, e.site.id, { distinct_id: p.data.d, user_id: p.data.u, pais: request.headers.get('x-vercel-ip-country'),
-      aparelho: agente.device, navegador: agente.browser, sistema: agente.os, idioma: p.data.lang?.slice(0, 2) ?? null, pagina }))
-    return responder(200, e.origin, { flags, autocaptura: e.site.autocapture, gravacao: { amostra: e.site.replay_sample, mascarar: e.site.replay_mask_text } })
+    const { flags, pesquisas, acoes } = await doServidor(async db => ({
+      flags: await flagsDoVisitante(db, e.site.id, { distinct_id: p.data.d, user_id: p.data.u, pais: request.headers.get('x-vercel-ip-country'),
+        aparelho: agente.device, navegador: agente.browser, sistema: agente.os, idioma: p.data.lang?.slice(0, 2) ?? null, pagina }),
+      pesquisas: await db.query('SELECT id, perguntas, alvo FROM analytics.surveys WHERE property_id = $1 AND ativo ORDER BY created_at LIMIT 5', [e.site.id]),
+      acoes: await db.query('SELECT evento, seletor, pagina FROM analytics.actions WHERE property_id = $1 LIMIT 200', [e.site.id]),
+    }))
+    return responder(200, e.origin, { flags, pesquisas, acoes, autocaptura: e.site.autocapture, gravacao: { amostra: e.site.replay_sample, mascarar: e.site.replay_mask_text } })
   } catch (error) {
     console.error(JSON.stringify({ scope: 'analytics', code: 'DECIDE_FAILED', message: (error as Error).message }))
     return responder(200, e.origin, { flags: {}, autocaptura: e.site.autocapture, gravacao: { amostra: 0, mascarar: true } })

@@ -7,13 +7,15 @@ import type { Visual } from './graficos'
 export type Insight = { id: string; property_id: string; name: string; description: string; query: Consulta; view: Visual; created_at: string; updated_at: string }
 export type Painel = { id: string; property_id: string; name: string; items: { insight_id: string; largura: 1 | 2 }[]; created_at: string }
 
-export const TIPOS = { tendencia: 'Tendência', funil: 'Funil', retencao: 'Retenção', caminhos: 'Caminhos' } as const
+export const TIPOS = { tendencia: 'Tendência', funil: 'Funil', retencao: 'Retenção', caminhos: 'Caminhos', ciclo: 'Ciclo de vida', frequencia: 'Frequência' } as const
 
 export function nova(tipo: Consulta['tipo'], dias = 30): Consulta {
   const p = ultimosDias(dias)
   if (tipo === 'funil') return { tipo, passos: [{ evento: '$pageview', filtros: [] }, { evento: '$autocapture', filtros: [] }], janela_dias: 7, filtros: [], ...p }
   if (tipo === 'retencao') return { tipo, inicial: { evento: '$pageview', filtros: [] }, retorno: { evento: '$pageview', filtros: [] }, intervalo: 'semana', periodos: 8, filtros: [], ...p }
   if (tipo === 'caminhos') return { tipo, direcao: 'depois', passos: 4, filtros: [], ...p }
+  if (tipo === 'ciclo') return { tipo, evento: '$pageview', intervalo: 'semana', filtros: [], ...p }
+  if (tipo === 'frequencia') return { tipo, evento: '$pageview', intervalo: 'semana', filtros: [], ...p }
   return { tipo: 'tendencia', series: [{ evento: '$pageview', metrica: 'pessoas', filtros: [] }], intervalo: 'dia', filtros: [], comparar: false, ...p }
 }
 
@@ -32,6 +34,7 @@ export function limpar(c: Consulta): Consulta {
     case 'funil': return { ...c, filtros: fs(c.filtros), passos: c.passos.map(s => ({ ...s, filtros: fs(s.filtros) })) }
     case 'retencao': return { ...c, filtros: fs(c.filtros), inicial: { ...c.inicial, filtros: fs(c.inicial.filtros) }, retorno: { ...c.retorno, filtros: fs(c.retorno.filtros) } }
     case 'caminhos': return { ...c, filtros: fs(c.filtros), pagina: c.pagina?.trim() || undefined }
+    case 'ciclo': case 'frequencia': return { ...c, filtros: fs(c.filtros) }
   }
 }
 
@@ -42,5 +45,7 @@ export function resumo(c: Consulta) {
     case 'funil': return `${c.passos.length} passos em até ${c.janela_dias} dias`
     case 'retencao': return `Retenção por ${c.intervalo}, ${c.periodos} períodos`
     case 'caminhos': return c.pagina ? `${c.direcao === 'depois' ? 'Depois de' : 'Antes de'} ${c.pagina}` : 'A partir do início da sessão'
+    case 'ciclo': return `Ciclo de vida de ${c.evento} por ${c.intervalo}`
+    case 'frequencia': return `Dias com ${c.evento} por ${c.intervalo}`
   }
 }

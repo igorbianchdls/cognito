@@ -8,10 +8,10 @@ export const CAMPOS = {
   evento: 'Evento', pagina: 'Página', titulo: 'Título da página', host: 'Domínio', url: 'URL',
   origem: 'Origem', referrer: 'Site de origem', utm_source: 'UTM source', utm_medium: 'UTM medium', utm_campaign: 'UTM campaign',
   utm_content: 'UTM content', utm_term: 'UTM term', aparelho: 'Aparelho', navegador: 'Navegador', sistema: 'Sistema',
-  pais: 'País', regiao: 'Região', cidade: 'Cidade', idioma: 'Idioma', usuario: 'Usuário identificado', canal: 'Canal',
+  pais: 'País', regiao: 'Região', cidade: 'Cidade', idioma: 'Idioma', usuario: 'Usuário identificado', canal: 'Canal', empresa: 'Conta (empresa)',
 } as const
 export type Campo = keyof typeof CAMPOS | `prop:${string}`
-export const campo = () => z.string().regex(/^(evento|pagina|titulo|host|url|origem|referrer|utm_source|utm_medium|utm_campaign|utm_content|utm_term|aparelho|navegador|sistema|pais|regiao|cidade|idioma|usuario|canal|prop:[A-Za-z0-9_$.:-]{1,64})$/, 'Campo desconhecido.')
+export const campo = () => z.string().regex(/^(evento|pagina|titulo|host|url|origem|referrer|utm_source|utm_medium|utm_campaign|utm_content|utm_term|aparelho|navegador|sistema|pais|regiao|cidade|idioma|usuario|canal|empresa|prop:[A-Za-z0-9_$.:-]{1,64})$/, 'Campo desconhecido.')
 export const rotuloCampo = (c: string) => c.startsWith('prop:') ? c.slice(5) : CAMPOS[c as keyof typeof CAMPOS] ?? c
 
 export const OPERADORES = { igual: 'é', diferente: 'não é', contem: 'contém', nao_contem: 'não contém', existe: 'existe', nao_existe: 'não existe', maior: 'maior que', menor: 'menor que' } as const
@@ -32,7 +32,7 @@ const periodo = {
 
 export const tendencia = z.object({
   tipo: z.literal('tendencia'),
-  series: z.array(z.object({ evento: nomeEvento(), metrica: z.enum(['total', 'pessoas', 'sessoes']).default('total'), nome: z.string().max(80).optional(), filtros: filtros() }).strict()).min(1).max(5),
+  series: z.array(z.object({ evento: nomeEvento(), metrica: z.enum(['total', 'pessoas', 'sessoes', 'contas']).default('total'), nome: z.string().max(80).optional(), filtros: filtros() }).strict()).min(1).max(5),
   intervalo: z.enum(['hora', 'dia', 'semana', 'mes']).default('dia'),
   quebra: campo().optional(),
   filtros: filtros(),
@@ -68,12 +68,30 @@ export const caminhos = z.object({
   ...periodo,
 }).strict()
 
-export const consulta = z.discriminatedUnion('tipo', [tendencia, funil, retencao, caminhos])
+export const ciclo = z.object({
+  tipo: z.literal('ciclo'),
+  evento: nomeEvento(),
+  intervalo: z.enum(['dia', 'semana', 'mes']).default('semana'),
+  filtros: filtros(),
+  ...periodo,
+}).strict()
+
+export const frequencia = z.object({
+  tipo: z.literal('frequencia'),
+  evento: nomeEvento(),
+  intervalo: z.enum(['semana', 'mes']).default('semana'),
+  filtros: filtros(),
+  ...periodo,
+}).strict()
+
+export const consulta = z.discriminatedUnion('tipo', [tendencia, funil, retencao, caminhos, ciclo, frequencia])
 export type Consulta = z.infer<typeof consulta>
 export type ConsultaTendencia = z.infer<typeof tendencia>
 export type ConsultaFunil = z.infer<typeof funil>
 export type ConsultaRetencao = z.infer<typeof retencao>
 export type ConsultaCaminhos = z.infer<typeof caminhos>
+export type ConsultaCiclo = z.infer<typeof ciclo>
+export type ConsultaFrequencia = z.infer<typeof frequencia>
 
 // ---------- coortes ----------
 export const regraCoorte = z.discriminatedUnion('tipo', [
@@ -94,7 +112,9 @@ export type PassoFunil = { nome: string; pessoas: number; conversao: number; do_
 export type ResultadoFunil = { tipo: 'funil'; passos: PassoFunil[]; quebras: { quebra: string; passos: PassoFunil[] }[] }
 export type ResultadoRetencao = { tipo: 'retencao'; rotulos: string[]; coortes: { inicio: string; tamanho: number; valores: (number | null)[] }[] }
 export type ResultadoCaminhos = { tipo: 'caminhos'; inicio: { pagina: string; sessoes: number }[]; ligacoes: { passo: number; de: string; para: string; sessoes: number }[] }
-export type Resultado = ResultadoTendencia | ResultadoFunil | ResultadoRetencao | ResultadoCaminhos
+export type ResultadoCiclo = { tipo: 'ciclo'; periodos: { periodo: string; novos: number; continuaram: number; voltaram: number; dormentes: number }[] }
+export type ResultadoFrequencia = { tipo: 'frequencia'; dias: { dias: number; pessoas: number; pct: number }[] }
+export type Resultado = ResultadoTendencia | ResultadoFunil | ResultadoRetencao | ResultadoCaminhos | ResultadoCiclo | ResultadoFrequencia
 
 /** Rótulo de período legível: "28/11", "28/11 14h", "sem. 24/11", "nov/26". */
 export function rotuloPeriodo(p: string, intervalo: string) {

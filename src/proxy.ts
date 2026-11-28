@@ -7,6 +7,10 @@ const isPublicRoute = createRouteMatcher([
   // Também do otto.js nos sites: flags e gravações (a leitura das gravações confere a sessão no handler).
   '/api/analytics/decidir',
   '/api/analytics/gravacoes',
+  '/api/analytics/barra',
+  '/otto-barra.js',
+  // SDK para apps (arquivo estático .mjs, que o filtro de arquivos do matcher não pega).
+  '/sdk/(.*)',
   '/otto-replay.js',
   '/api/inbox/webhook/(.*)',
   '/api/inbox/vendas/(.*)',

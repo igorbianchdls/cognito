@@ -3,7 +3,7 @@
 import type { EventRow } from './bigquery'
 import { doServidor } from './pg'
 
-const COLS = ['event_id uuid', 'property_id uuid', 'workspace_id text', 'event text', '"timestamp" timestamptz', 'received_at timestamptz', 'distinct_id text', 'user_id text',
+const COLS = ['event_id uuid', 'property_id uuid', 'workspace_id text', 'event text', '"timestamp" timestamptz', 'received_at timestamptz', 'distinct_id text', 'user_id text', 'group_id text',
   'session_id text', 'url text', 'host text', 'path text', 'title text', 'referrer text', 'referrer_host text', 'utm_source text', 'utm_medium text', 'utm_campaign text',
   'utm_content text', 'utm_term text', 'device text', 'browser text', 'os text', 'country text', 'region text', 'city text', 'screen_width int', 'language text', 'properties jsonb']
 const NOMES = COLS.map(c => c.split(' ')[0]).join(', ')
@@ -18,5 +18,21 @@ export async function gravarEventos(rows: EventRow[]) {
     if (unicos.length) await db.query(`INSERT INTO analytics.identities (property_id, workspace_id, distinct_id, user_id)
       SELECT property_id, workspace_id, distinct_id, user_id FROM jsonb_to_recordset($1::jsonb) AS x(property_id uuid, workspace_id text, distinct_id text, user_id text)
       ON CONFLICT (property_id, distinct_id) DO UPDATE SET user_id = excluded.user_id, updated_at = now()`, [JSON.stringify(unicos)])
+    // Contas (B2B): otto.empresa(id, { nome, … }) manda $empresa com os dados; qualquer evento com conta a cria.
+    const porConta = new Map<string, { property_id: string; workspace_id: string; group_id: string; name: string | null; props: Record<string, unknown> }>()
+    for (const r of rows.filter(x => x.group_id)) {
+      const chave = `${r.property_id}:${r.group_id}`, atual = porConta.get(chave) ?? { property_id: r.property_id, workspace_id: r.workspace_id, group_id: String(r.group_id), name: null, props: {} }
+      if (r.event === '$empresa' && r.properties) {
+        const p = JSON.parse(String(r.properties)) as Record<string, unknown>
+        atual.props = { ...atual.props, ...p }
+        if (typeof p.nome === 'string') atual.name = p.nome.slice(0, 200)
+      }
+      porConta.set(chave, atual)
+    }
+    const contas = [...porConta.values()]
+    if (contas.length) await db.query(`INSERT INTO analytics.groups (property_id, workspace_id, group_id, name, props)
+      SELECT property_id, workspace_id, group_id, name, props FROM jsonb_to_recordset($1::jsonb) AS x(property_id uuid, workspace_id text, group_id text, name text, props jsonb)
+      ON CONFLICT (property_id, group_id) DO UPDATE SET name = COALESCE(excluded.name, analytics.groups.name),
+        props = analytics.groups.props || excluded.props, updated_at = now()`, [JSON.stringify(contas)])
   })
 }
