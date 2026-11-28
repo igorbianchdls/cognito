@@ -31,6 +31,8 @@ describe('Analytics na tela', () => {
   before(async () => {
     const sufixo = Date.now().toString(36)
     site = await api('dados/sites', { json: { name: `Loja ${sufixo}`, domains: ['localhost'], autocapture: true, replay_sample: 100, replay_mask_text: false } })
+    await api('dados/pesquisas', { json: { property_id: site.id, name: 'NPS da loja', ativo: true, alvo: { paginas: ['/precos'], atraso_s: 0, amostra: 100, so_identificados: false },
+      perguntas: [{ tipo: 'nps', texto: 'Recomendaria a loja?' }, { tipo: 'texto', texto: 'O que falta?' }] } })
     await api('dados/flags', { json: { property_id: site.id, key: 'nova-home', name: 'Home nova', enabled: true, rollout: 100, variants: [{ key: 'controle', peso: 50 }, { key: 'nova', peso: 50 }] } })
     servidor = createServer((req, res) => {
       const rotas = {
@@ -60,6 +62,18 @@ describe('Analytics na tela', () => {
       await p.waitForURL(/precos/)
       await p.waitForFunction(() => window.otto && window.otto.__loaded)
       await p.click('button.assinar')
+      if (!i) {
+        // Pesquisa (aparece sozinha em /precos), conta B2B, erro de JS, console e rede com a gravação ligada.
+        await p.locator('[data-otto-pesquisa] button[data-v="9"]').click()
+        await p.locator('[data-otto-pesquisa] textarea').fill('Mais relatórios')
+        await p.locator('[data-otto-pesquisa] button.e').click()
+        await p.locator('[data-otto-pesquisa]').getByText('Obrigado').waitFor()
+        await p.evaluate(() => window.otto.empresa('loja-teste', { nome: 'Loja Teste Ltda', plano: 'pro' }))
+        await p.waitForFunction(() => window.rrwebRecord, null, { timeout: 15000 })
+        await p.waitForTimeout(300)
+        await p.evaluate(() => { console.error('Falha no pagamento'); fetch('/api-inexistente').catch(() => undefined); setTimeout(() => { throw new Error('quebrou no teste') }, 0) })
+        await p.waitForTimeout(800)
+      }
       if (i) for (let k = 0; k < 3; k++) await p.click('button.duvida', { delay: 10 })
       await p.evaluate(() => window.otto.identify('cliente-' + (navigator.userAgent.includes('iPhone') ? 'cel' : 'pc'), { plano: 'pro' }))
       await p.mouse.wheel(0, 1500); await p.waitForTimeout(6500) // a gravação manda a cada 5 s
@@ -240,6 +254,79 @@ describe('Analytics na tela', () => {
     await p.goto(`${URL_APP}/analytics/relatorio`)
     await p.locator('[data-relatorio]').getByText('Visitantes', { exact: true }).waitFor()
     await foto('20-relatorio'); assert.deepEqual(erros, []); await ctx.close()
+  })
+
+  test('produto: pesquisa, conta, erros, SQL, explorações, novos insights e gravação com console e rede', async () => {
+    const { p, ctx, erros, foto } = await tela('/analytics/pesquisas')
+    await p.locator('[data-pesquisa]').getByRole('button', { name: 'Resultados' }).click()
+    await p.locator('[data-nps]').filter({ hasText: '100' }).waitFor()
+    await p.locator('[data-resultados]').getByText('Mais relatórios').waitFor()
+    await foto('21-pesquisa')
+    await p.goto(`${URL_APP}/analytics/contas`)
+    await p.locator('[data-conta]').filter({ hasText: 'Loja Teste Ltda' }).click()
+    await p.locator('[data-conta-nome]').filter({ hasText: 'Loja Teste Ltda' }).waitFor()
+    await foto('22-conta')
+    await p.goto(`${URL_APP}/analytics/erros`)
+    await p.locator('[data-erro]').filter({ hasText: 'quebrou no teste' }).waitFor()
+    await foto('23-erros')
+    await p.goto(`${URL_APP}/analytics/sql`)
+    await p.getByRole('button', { name: /Rodar/ }).click()
+    await p.locator('[data-sql-status]').filter({ hasText: 'linha' }).waitFor()
+    await foto('24-sql')
+    await p.goto(`${URL_APP}/analytics/exploracoes`)
+    await p.getByRole('button', { name: 'Cruzar' }).click()
+    await p.locator('[data-sobreposicao]').waitFor()
+    await foto('25-sobreposicao')
+    await p.getByRole('tab', { name: 'Previsão de compra' }).click()
+    await p.getByRole('button', { name: 'Calcular' }).click()
+    await p.locator('[data-previsao]').first().waitFor()
+    await p.goto(`${URL_APP}/analytics/insights/novo`)
+    await p.getByRole('tab', { name: 'Ciclo de vida' }).click()
+    await p.locator('[data-resultado] [aria-label="Ciclo de vida"]').waitFor()
+    await p.getByRole('tab', { name: 'Frequência' }).click()
+    await p.locator('[data-resultado] [aria-label="Frequência por dias"]').waitFor()
+    await p.getByRole('tab', { name: 'Funil' }).click()
+    await p.getByText('O que separa quem converte de quem desiste').waitFor()
+    await foto('26-correlacao')
+    // A gravação da sessão com console e rede.
+    const lista = (await api(`gravacoes?propriedade=${site.id}`)).gravacoes
+    let sessao = null
+    for (const g of lista) { const c = await api(`gravacoes?propriedade=${site.id}&sessao=${encodeURIComponent(g.sessao)}`); if (c.eventos.some(e => e.type === 5 && e.data?.tag === 'console')) { sessao = g.sessao; break } }
+    assert.ok(sessao, 'uma gravação com o console')
+    await p.goto(`${URL_APP}/analytics/gravacoes?sessao=${encodeURIComponent(sessao)}`)
+    await p.getByRole('tab', { name: /Console/ }).click()
+    await p.locator('[data-console]').getByText('Falha no pagamento').waitFor()
+    await p.getByRole('tab', { name: /Rede/ }).click()
+    await p.locator('[data-rede]').getByText(/api-inexistente/).waitFor()
+    await foto('27-gravacao-console'); assert.deepEqual(erros, []); await ctx.close()
+  })
+
+  test('barra sobre o site (mapa e ação) e SDK de app', async () => {
+    const { token } = await api('barra/token', { json: { propriedade: site.id } })
+    const ctx = await navegador.newContext({ viewport: { width: 1280, height: 800 }, userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36' })
+    const p = await ctx.newPage()
+    await p.goto(`${LOJA}/precos#otto_barra=${token}`)
+    await p.locator('#otto-barra button[data-a="mapa"]').click()
+    await p.locator('body > canvas[data-otto-ignore]').waitFor({ state: 'attached' })
+    p.once('dialog', d => d.accept('clicou_duvidas'))
+    await p.locator('#otto-barra button[data-a="acao"]').click()
+    await p.click('button.duvida')
+    await p.waitForTimeout(800)
+    if (FOTOS) await p.screenshot({ path: `${FOTOS}/28-barra.png` })
+    const acoes = (await api(`dados/acoes?propriedade=${site.id}`)).itens
+    assert.ok(acoes.some(a => a.evento === 'clicou_duvidas' && a.seletor.includes('button.duvida')), JSON.stringify(acoes))
+    await ctx.close()
+    // App (React Native, Expo…): sem navegador e sem domínio; a chave basta.
+    const app = await api('dados/sites', { json: { name: `App ${Date.now().toString(36)}`, kind: 'app' } })
+    const { criarOtto } = await import(new URL('../../public/sdk/otto-app.mjs', import.meta.url).href)
+    const otto = criarOtto({ chave: app.public_key, api: URL_APP, app: 'lojaapp', versao: '2.0.0', plataforma: 'android', intervaloMs: 50 })
+    otto.tela('Carrinho'); otto.track('abriu_app'); otto.identify('cliente-app')
+    await new Promise(r => setTimeout(r, 300)); await otto.enviar()
+    let eventos = []
+    for (let k = 0; k < 20 && eventos.length < 3; k++) { eventos = (await api(`catalogo?propriedade=${app.id}&tipo=eventos`)).eventos.map(e => e.evento); await new Promise(r => setTimeout(r, 300)) }
+    assert.deepEqual(eventos.sort(), ['$identify', '$pageview', 'abriu_app'])
+    const [ap] = (await api(`relatorios?propriedade=${app.id}&relatorio=aparelhos&de=${new Date(Date.now() - 86400000).toISOString()}&ate=${new Date(Date.now() + 60000).toISOString()}`)).linhas
+    assert.equal(ap.nome, 'mobile')
   })
 
   test('sites: instalação confirmada e celular sem rolagem lateral', async () => {
