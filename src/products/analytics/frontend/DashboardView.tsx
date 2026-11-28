@@ -230,7 +230,10 @@ function Loja({ r, site, days }: { r: R; site: string; days: number }) {
       {([['Receita', l ? moeda(l.receita) : '—'], ['Pedidos', l ? num(l.pedidos) : '—'], ['Ticket médio', l ? moeda(l.ticket_medio) : '—'], ['Taxa de conversão', l?.taxa_conversao != null ? `${num(l.taxa_conversao)}%` : '—']] as [string, string][])
         .map(([k, v]) => <Card key={k} className="p-4"><p className="text-[12.5px] text-[#6b6b6b]">{k}</p><p className="mt-1 text-[24px] font-semibold tabular-nums text-[#111]" data-loja>{v}</p></Card>)}
     </div>
-    {site !== 'todos' ? <Card title="Funil de compra">{funil.resultado?.tipo === 'funil' ? <GraficoFunil r={funil.resultado} /> : <div className="h-40 animate-pulse rounded-xl bg-[#f5f5f5]" />}</Card> : null}
+    {site !== 'todos' ? <Card title="Funil de compra">{funil.erro ? <p className="text-[13px] text-[#a33]">{funil.erro}</p> : funil.resultado?.tipo === 'funil' ? <>
+      <GraficoFunil r={funil.resultado} />
+      {!funil.resultado.passos[0].pessoas && l?.pedidos ? <p className="mt-3 text-[12.5px] text-[#888]">As compras chegam, mas os passos antes delas não: chame <code>otto.produto(item)</code> na página do produto, <code>otto.carrinho(item)</code> ao adicionar e <code>otto.checkout(…)</code> ao iniciar o pagamento.</p> : null}
+    </> : <div className="h-40 animate-pulse rounded-xl bg-[#f5f5f5]" />}</Card> : null}
     <div className="grid gap-4 md:grid-cols-2">
       <Tabela titulo="Produtos" nome="produtos" linhas={produtos.rows} colunas={[{ k: 'produto', rotulo: 'Produto' }, { k: 'receita', rotulo: 'Receita', tipo: 'moeda', barra: true }, { k: 'vendidos', rotulo: 'Vendidos' }, { k: 'carrinho', rotulo: 'No carrinho' }, { k: 'visualizacoes', rotulo: 'Viram' }]} />
       <Tabela titulo="Receita por canal" nome="receita-canal" linhas={canais.rows?.filter(c => Number(c.receita) > 0) ?? null} vazio="Sem receita no período." colunas={[{ k: 'canal', rotulo: 'Canal' }, { k: 'receita', rotulo: 'Receita', tipo: 'moeda', barra: true }, { k: 'conversoes', rotulo: 'Sessões com compra' }]} />
