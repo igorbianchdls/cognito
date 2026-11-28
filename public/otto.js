@@ -272,7 +272,7 @@
   // ---------- pesquisas ----------
   var pesquisaAberta = false
   function pesquisas() {
-    if (dnt || pesquisaAberta || !config || !config.pesquisas || !config.pesquisas.length) return
+    if (dnt || pesquisaAberta || w.__ottoBarra || !config || !config.pesquisas || !config.pesquisas.length) return
     for (var i = 0; i < config.pesquisas.length; i++) {
       var p = config.pesquisas[i], alvo = p.alvo || {}
       if (store.get('otto_pesquisa_' + p.id)) continue

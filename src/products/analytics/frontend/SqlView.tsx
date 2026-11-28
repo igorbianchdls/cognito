@@ -43,7 +43,7 @@ function Editor({ site }: { site: string }) {
       {!r.linhas.length ? <p className="p-4 text-[13px] text-[#888]">Nenhuma linha.</p> : <div className="max-h-[520px] overflow-auto"><table className="w-full text-[12.5px]" data-sql>
         <thead className="sticky top-0 bg-white"><tr>{r.colunas.map(c => <th key={c} className="border-b border-[#eee] px-3 py-2 text-left font-medium text-[#666]">{c}</th>)}</tr></thead>
         <tbody>{r.linhas.map((l, i) => <tr key={i} className="border-t border-[#f5f5f5]">{r.colunas.map(c => { const v = l[c]; return <td key={c} className="max-w-[320px] truncate px-3 py-1.5 font-mono text-[#222]" title={typeof v === 'object' ? JSON.stringify(v) : String(v ?? '')}>
-          {v == null ? <span className="text-[#bbb]">null</span> : typeof v === 'object' ? JSON.stringify(v) : String(v)}</td> })}</tr>)}</tbody>
+          {v == null ? <span className="text-[#bbb]">null</span> : typeof v === 'object' ? JSON.stringify(v) : String(v).replace(/^(\d{4}-\d{2}-\d{2})T00:00:00(\.000)?Z$/, '$1')}</td> })}</tr>)}</tbody>
       </table></div>}
     </Card> : null}
   </div>

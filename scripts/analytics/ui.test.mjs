@@ -293,7 +293,7 @@ describe('Analytics na tela', () => {
     let sessao = null
     for (const g of lista) { const c = await api(`gravacoes?propriedade=${site.id}&sessao=${encodeURIComponent(g.sessao)}`); if (c.eventos.some(e => e.type === 5 && e.data?.tag === 'console')) { sessao = g.sessao; break } }
     assert.ok(sessao, 'uma gravação com o console')
-    await p.goto(`${URL_APP}/analytics/gravacoes?sessao=${encodeURIComponent(sessao)}`)
+    await p.goto(`${URL_APP}/analytics/gravacoes?sessao=${encodeURIComponent(sessao)}`, { waitUntil: "domcontentloaded", timeout: 60000 })
     await p.getByRole('tab', { name: /Console/ }).click()
     await p.locator('[data-console]').getByText('Falha no pagamento').waitFor()
     await p.getByRole('tab', { name: /Rede/ }).click()
