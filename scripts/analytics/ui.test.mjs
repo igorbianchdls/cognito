@@ -34,8 +34,8 @@ describe('Analytics na tela', () => {
     await api('dados/flags', { json: { property_id: site.id, key: 'nova-home', name: 'Home nova', enabled: true, rollout: 100, variants: [{ key: 'controle', peso: 50 }, { key: 'nova', peso: 50 }] } })
     servidor = createServer((req, res) => {
       const rotas = {
-        '/': pagina('Início', '<h1>Loja de teste</h1><p id="flag">…</p><button class="ver-precos" onclick="location.href=\'/precos\'">Ver preços</button><div class="alto"></div>', site.public_key),
-        '/precos': pagina('Preços', '<h1>Preços</h1><button class="assinar" onclick="otto.track(\'assinou\', { plano: \'pro\', valor: 99 })">Assinar</button><button class="duvida">Dúvidas</button><div class="alto"></div>', site.public_key),
+        '/': pagina('Início', '<h1>Loja de teste</h1><p id="flag">…</p><button class="ver-precos" onclick="location.href=\'/precos\'">Ver preços</button> <a class="zap" href="https://wa.me/5511999" onclick="return false">WhatsApp</a> <a class="pdf" href="/catalogo.pdf" onclick="return false">Catálogo</a><div class="alto"></div>', site.public_key),
+        '/precos': pagina('Preços', '<h1>Preços</h1><button class="assinar" onclick="otto.track(\'assinou\', { plano: \'pro\', valor: 99 }); otto.compra({ pedido: String(Date.now()), valor: 99, itens: [{ id: \'pro\', nome: \'Plano Pro\', preco: 99, quantidade: 1 }] })">Assinar</button><button class="duvida">Dúvidas</button><div class="alto"></div>', site.public_key),
       }
       const html = rotas[req.url.split('?')[0]]
       res.writeHead(html ? 200 : 404, { 'content-type': 'text/html; charset=utf-8' }); res.end(html ?? 'não')
@@ -54,6 +54,8 @@ describe('Analytics na tela', () => {
       assert.ok(['controle', 'nova'].includes(flag), `flag com variante (${flag})`)
       await p.waitForTimeout(1500)
       await p.mouse.wheel(0, 900); await p.waitForTimeout(300)
+      await p.click('a.zap'); await p.click('a.pdf')
+      if (!i) { await p.evaluate(() => history.pushState(null, '', '/?q=plano+pro')); await p.waitForTimeout(300) }
       await p.click('button.ver-precos')
       await p.waitForURL(/precos/)
       await p.waitForFunction(() => window.otto && window.otto.__loaded)
@@ -71,7 +73,7 @@ describe('Analytics na tela', () => {
     assert.ok(inst.eventos_ultimo_dia >= 10, `eventos chegaram (${inst.eventos_ultimo_dia})`)
     const { eventos } = await api(`catalogo?propriedade=${site.id}&tipo=eventos`)
     const nomes = eventos.map(e => e.evento)
-    for (const e of ['$pageview', '$autocapture', '$pageleave', '$identify', '$flag', 'assinou', '$rageclick']) assert.ok(nomes.includes(e), `chegou ${e} (${nomes.join(', ')})`)
+    for (const e of ['$pageview', '$autocapture', '$pageleave', '$identify', '$flag', 'assinou', '$rageclick', 'compra', '$link_externo', '$download']) assert.ok(nomes.includes(e), `chegou ${e} (${nomes.join(', ')})`)
     const g = await api(`gravacoes?propriedade=${site.id}`)
     assert.ok(g.gravacoes.length >= 2, `gravações (${g.gravacoes.length})`)
   })
@@ -180,6 +182,64 @@ describe('Analytics na tela', () => {
     await p.locator('[data-resultado-exp]').waitFor()
     await p.getByText(/poucas pessoas/).waitFor()
     await foto('10-experimento'); assert.deepEqual(erros, []); await ctx.close()
+  })
+
+  test('visão geral (GA): abas, segmento, anotação e loja', async () => {
+    const { p, ctx, erros, foto } = await tela('/analytics')
+    await p.locator('[data-total]').first().waitFor()
+    await p.waitForFunction(() => [...document.querySelectorAll('[data-total]')].some(e => e.textContent.includes('198,00')))
+    await p.getByRole('button', { name: '+ Anotação' }).click()
+    await p.getByLabel('Texto da anotação').fill('Campanha de Natal')
+    await p.getByRole('button', { name: 'Anotar' }).click()
+    await p.locator('[data-anotacao]').filter({ hasText: 'Campanha de Natal' }).waitFor()
+    await foto('12-geral-ga')
+    await p.getByRole('tab', { name: 'Aquisição' }).click()
+    await p.locator('[data-tabela="canais"]').getByText('Busca orgânica').waitFor()
+    await p.locator('[data-tabela="canais"]').getByText('Social orgânico').waitFor()
+    await foto('13-aquisicao')
+    await p.getByRole('tab', { name: 'Comportamento' }).click()
+    await p.locator('[data-tabela="buscas"]').getByText('plano pro').waitFor()
+    await p.locator('[data-tabela="saidas"]').getByText(/wa\.me/).waitFor()
+    await p.locator('[data-tabela="saidas"]').getByText(/catalogo\.pdf/).waitFor()
+    await foto('14-comportamento')
+    await p.getByRole('tab', { name: 'Loja' }).click()
+    await p.waitForFunction(() => [...document.querySelectorAll('[data-loja]')].some(e => e.textContent === '2'))
+    await p.locator('[data-tabela="produtos"]').getByText('Plano Pro').waitFor()
+    await foto('15-loja')
+    await p.getByRole('tab', { name: 'Atribuição' }).click()
+    await p.locator('[data-tabela="atribuicao-ultimo"]').getByText('Busca orgânica').waitFor()
+    await p.getByRole('button', { name: 'Linear' }).click()
+    await p.locator('[data-tabela="atribuicao-linear"]').waitFor()
+    await foto('16-atribuicao')
+    await p.getByRole('tab', { name: 'Público' }).click()
+    await p.locator('[data-tabela="novos-recorrentes"]').waitFor()
+    // Segmento: só celular.
+    await p.getByRole('button', { name: /Segmento/ }).click()
+    await p.getByRole('button', { name: '+ Filtro' }).click()
+    await p.locator('[data-filtro]').getByLabel('Campo').selectOption('aparelho')
+    await p.locator('[data-filtro]').getByLabel('Valor').fill('mobile')
+    await p.locator('[data-tabela="aparelhos"]').getByText('desktop').waitFor({ state: 'detached' })
+    await foto('17-segmento'); assert.deepEqual(erros, []); await ctx.close()
+  })
+
+  test('tempo real, alertas e relatório da semana', async () => {
+    const { p, ctx, erros, foto } = await tela('/analytics/tempo-real')
+    await p.locator('[data-tempo-real]').waitFor()
+    await p.getByText('/precos').first().waitFor()
+    await foto('18-tempo-real')
+    await p.goto(`${URL_APP}/analytics/alertas`)
+    await p.getByRole('button', { name: 'Novo alerta' }).click()
+    await p.getByLabel('Nome do alerta').fill('Poucas visitas')
+    await p.getByLabel('Condição').selectOption('abaixo')
+    await p.getByLabel('Valor').fill('100')
+    await p.getByRole('button', { name: 'Salvar alerta' }).click()
+    await p.locator('[data-alerta]').getByText('Poucas visitas').waitFor()
+    await p.getByRole('button', { name: 'Verificar agora' }).click()
+    await p.getByText(/conferido/).waitFor()
+    await foto('19-alertas')
+    await p.goto(`${URL_APP}/analytics/relatorio`)
+    await p.locator('[data-relatorio]').getByText('Visitantes').waitFor()
+    await foto('20-relatorio'); assert.deepEqual(erros, []); await ctx.close()
   })
 
   test('sites: instalação confirmada e celular sem rolagem lateral', async () => {
