@@ -23,7 +23,7 @@
   function carregar(cb) {
     fetch(cfg.base + '/api/analytics/barra?t=' + encodeURIComponent(cfg.token) + '&pagina=' + encodeURIComponent(location.pathname) + '&aparelho=' + aparelho, { credentials: 'omit' })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.erro || 'Falhou'); return j }) })
-      .then(function (j) { dados = j; raiz.querySelector('[data-n]').textContent = j.acoes.length + ' ações'; cb && cb() })
+      .then(function (j) { dados = j; raiz.querySelector('[data-n]').textContent = j.acoes.length + ' ações'; if (cb) cb() })
       .catch(function (e) { dizer(e.message, 6000) })
   }
 

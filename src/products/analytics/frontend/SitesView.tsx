@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useLeitura } from './api'
+import { api, useLeitura } from './api'
 import { cleanDomains, useProperties, type Property } from './properties'
 import { haQuanto } from './ui'
 
@@ -105,13 +105,25 @@ export function SitesView() {
                       <Instalacao id={p.id} />
                     </div>
                     <div className="flex gap-2">
+                      {p.kind === 'site' && p.domains.length ? <button type="button" onClick={async () => {
+                        try { const { token } = await api<{ token: string }>('barra/token', { json: { propriedade: p.id } }); window.open(`https://${p.domains[0]}/#otto_barra=${token}`, '_blank', 'noopener') }
+                        catch (e) { setMessage((e as Error).message) } }} className="h-9 rounded-lg border border-[#e2e2e2] px-3 text-[13px] text-[#333]" title="Mapa de calor por cima do site e criar eventos clicando">Abrir barra no site</button> : null}
                       <button type="button" onClick={() => setEditing(p.id)} className="h-9 rounded-lg border border-[#e2e2e2] px-3 text-[13px] text-[#333]">Editar</button>
                       <button type="button" onClick={() => { if (confirm(`Excluir "${p.name}"? Os eventos, gravações, insights e flags dele serão apagados.`)) void run(() => props.remove(p.id)) }}
                         className="h-9 rounded-lg border border-[#f0d4d4] px-3 text-[13px] text-[#a33]">Excluir</button>
                     </div>
                   </div>
+                  {p.kind === 'app' ? <div>
+                    <p className="mb-1 text-[13px] text-[#555]">No app (React Native, Expo, Electron ou Node), baixe <a href="/sdk/otto-app.mjs" className="font-medium text-[#2a78d6] underline" download>otto-app.mjs</a> e:</p>
+                    <pre className="overflow-x-auto rounded-lg bg-[#111] px-3 py-2.5 text-[12px] text-[#eaeaea]" data-sdk-app>{`import { criarOtto } from './otto-app.mjs'
+const otto = criarOtto({ chave: '${p.public_key}', api: '${ORIGIN}', app: 'meuapp', versao: '1.0.0', plataforma: 'android', armazenamento: AsyncStorage })
+otto.tela('Início')            // cada tela aberta
+otto.identify('usuario-42')    // depois do login
+otto.track('assinou', { plano: 'pro' })`}</pre>
+                    <p className="mt-2 text-[12px] text-[#888]">Apps não mandam domínio: a chave basta. Telas viram páginas (<code>app://meuapp/Tela</code>) e o aparelho vem do celular.</p>
+                  </div> : null}
                   <div>
-                    <p className="mb-1 text-[13px] text-[#555]">Cole antes de <code>&lt;/head&gt;</code> em todas as páginas:</p>
+                    <p className="mb-1 text-[13px] text-[#555]">{p.kind === 'app' ? 'Se o app também tiver uma versão web, cole' : 'Cole'} antes de <code>&lt;/head&gt;</code> em todas as páginas:</p>
                     <div className="flex items-stretch gap-2">
                       <pre className="min-w-0 flex-1 overflow-x-auto rounded-lg bg-[#111] px-3 py-2.5 text-[12px] text-[#eaeaea]">{snippet(p)}</pre>
                       <button type="button" onClick={() => { void navigator.clipboard?.writeText(snippet(p)); setCopied(p.id); setTimeout(() => setCopied(null), 1500) }}

@@ -238,8 +238,8 @@
         var open0 = XMLHttpRequest.prototype.open, send0 = XMLHttpRequest.prototype.send
         XMLHttpRequest.prototype.open = function (m, u) { this.__otto = { metodo: m, url: u }; return open0.apply(this, arguments) }
         XMLHttpRequest.prototype.send = function () {
-          var x = this, info = x.__otto, t0 = Date.now()
-          if (info && String(info.url).indexOf(base + '/api/analytics') !== 0) x.addEventListener('loadend', function () { try { custom('rede', { metodo: info.metodo, url: limpa(info.url), status: x.status, ms: Date.now() - t0 }) } catch (_e) { /* ok */ } })
+          var info = this.__otto, t0 = Date.now()
+          if (info && String(info.url).indexOf(base + '/api/analytics') !== 0) this.addEventListener('loadend', function (ev) { try { custom('rede', { metodo: info.metodo, url: limpa(info.url), status: ev.target.status, ms: Date.now() - t0 }) } catch (_e) { /* ok */ } })
           return send0.apply(this, arguments)
         }
       }

@@ -72,6 +72,7 @@ function Reprodutor({ site, sessao, voltar }: { site: string; sessao: string; vo
   const [t, setT] = useState(0)
   const [vel, setVel] = useState(1)
   const [pular, setPular] = useState(true)
+  const [painel, setPainel] = useState<'eventos' | 'console' | 'rede'>('eventos')
   useEffect(() => {
     let vivo = true
     Promise.all([api<Completa>(`gravacoes?propriedade=${site}&sessao=${encodeURIComponent(sessao)}`), carregarRrweb()]).then(([d]) => { if (vivo) setDados(d) }).catch(e => { if (vivo) setErro((e as Error).message) })
@@ -96,6 +97,10 @@ function Reprodutor({ site, sessao, voltar }: { site: string; sessao: string; vo
   const total = dados && dados.eventos.length > 1 ? dados.eventos[dados.eventos.length - 1].timestamp - dados.eventos[0].timestamp : 0
   const ir = (ms: number) => { const r = rep.current; if (!r) return; const alvo = Math.max(0, Math.min(total, ms)); if (tocando) r.play(alvo); else r.pause(alvo); setT(alvo) }
   const inicio = dados?.eventos[0]?.timestamp ?? 0
+  // Console e rede: eventos próprios (tipo 5) que o otto.js grava junto.
+  const proprios = (dados?.eventos ?? []).filter(e => e.type === 5) as unknown as { timestamp: number; data: { tag: string; payload: Record<string, unknown> } }[]
+  const consoles = proprios.filter(e => e.data?.tag === 'console').map(e => ({ ms: e.timestamp - inicio, nivel: String(e.data.payload.nivel), texto: String(e.data.payload.texto ?? '') }))
+  const rede = proprios.filter(e => e.data?.tag === 'rede').map(e => ({ ms: e.timestamp - inicio, metodo: String(e.data.payload.metodo ?? 'GET'), url: String(e.data.payload.url ?? ''), status: Number(e.data.payload.status ?? 0), ms_req: Number(e.data.payload.ms ?? 0) }))
   const mmss = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
   return <div className="grid gap-3">
     <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={voltar} className={secundario}>← Gravações</button>
@@ -121,8 +126,17 @@ function Reprodutor({ site, sessao, voltar }: { site: string; sessao: string; vo
           </div>
         </div>
       </Card>
-      <Card title="Na sessão" className="max-h-[70vh] overflow-auto">
-        {!dados ? <p className="text-[13px] text-[#888]">Carregando…</p> : !dados.marcos.length ? <p className="text-[13px] text-[#888]">Sem eventos.</p> : <ol className="grid gap-0.5">{dados.marcos.map((m, i) => {
+      <Card className="max-h-[70vh] overflow-auto">
+        <div role="tablist" aria-label="Painel da sessão" className="mb-2 flex gap-1">{(['eventos', 'console', 'rede'] as const).map(a => <button key={a} type="button" role="tab" aria-selected={painel === a} onClick={() => setPainel(a)}
+          className={`h-7 rounded-md px-2.5 text-[12.5px] font-medium ${painel === a ? 'bg-[#111] text-white' : 'text-[#555] hover:bg-[#f3f3f3]'}`}>{a === 'eventos' ? 'Na sessão' : a === 'console' ? `Console${consoles.length ? ` (${consoles.length})` : ''}` : `Rede${rede.length ? ` (${rede.length})` : ''}`}</button>)}</div>
+        {painel === 'console' ? (!consoles.length ? <p className="text-[13px] text-[#888]">Nenhum erro ou aviso no console.</p> : <ol className="grid gap-1" data-console>{consoles.map((c, i) => <li key={i}>
+          <button type="button" onClick={() => ir(c.ms)} className={`flex w-full items-baseline gap-2 rounded-md px-1.5 py-1 text-left font-mono text-[11.5px] hover:bg-[#f5f7fa] ${c.nivel === 'error' ? 'text-[#c92a2a]' : 'text-[#9a6200]'}`}>
+            <span className="w-10 shrink-0 tabular-nums text-[#999]">{mmss(c.ms)}</span><span className="min-w-0 break-words">{c.texto}</span></button></li>)}</ol>)
+        : painel === 'rede' ? (!rede.length ? <p className="text-[13px] text-[#888]">Nenhuma requisição registrada.</p> : <ol className="grid gap-0.5" data-rede>{rede.map((x, i) => <li key={i}>
+          <button type="button" onClick={() => ir(x.ms)} className="flex w-full items-baseline gap-2 rounded-md px-1.5 py-1 text-left text-[11.5px] hover:bg-[#f5f7fa]">
+            <span className="w-10 shrink-0 tabular-nums text-[#999]">{mmss(x.ms)}</span><span className={`w-9 shrink-0 font-semibold tabular-nums ${x.status >= 400 || !x.status ? 'text-[#c92a2a]' : 'text-[#2f7a3a]'}`}>{x.status || 'falhou'}</span>
+            <span className="w-10 shrink-0 text-[#666]">{x.metodo}</span><span className="min-w-0 truncate font-mono text-[#333]" title={x.url}>{x.url.replace(/^https?:\/\//, '')}</span><span className="shrink-0 tabular-nums text-[#999]">{x.ms_req} ms</span></button></li>)}</ol>)
+        : !dados ? <p className="text-[13px] text-[#888]">Carregando…</p> : !dados.marcos.length ? <p className="text-[13px] text-[#888]">Sem eventos.</p> : <ol className="grid gap-0.5">{dados.marcos.map((m, i) => {
           const ms = new Date(m.quando).getTime() - inicio
           return <li key={i}><button type="button" onClick={() => ir(ms)} className="flex w-full items-baseline gap-2 rounded-md px-1.5 py-1 text-left text-[12.5px] hover:bg-[#f5f7fa]">
             <span className="w-10 shrink-0 tabular-nums text-[11.5px] text-[#999]">{mmss(Math.max(0, ms))}</span>

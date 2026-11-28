@@ -1,5 +1,6 @@
 // The sections of the Otto menu and the shortcuts of "Novo". Each ERP item shows only to profiles with its capability.
 import {
+  IconBuildingSkyscraper, IconBugFilled, IconCompassFilled, IconDatabase, IconMessageQuestion,
   IconActivity, IconBellRingingFilled, IconFileAnalyticsFilled,
   IconBulbFilled, IconFlagFilled, IconFlameFilled, IconLayoutDashboardFilled, IconPlayerPlayFilled, IconUsers, IconUsersGroup,
   IconArchiveFilled, IconArrowsExchange, IconArticleFilled, IconBasketFilled, IconBookFilled, IconBriefcaseFilled,
@@ -50,9 +51,14 @@ export const sections: Section[] = [
       { title: "Painéis", url: "/analytics/paineis", icon: IconLayoutDashboardFilled },
       { title: "Pessoas", url: "/analytics/pessoas", icon: IconUsers },
       { title: "Coortes", url: "/analytics/coortes", icon: IconUsersGroup },
+      { title: "Contas", url: "/analytics/contas", icon: IconBuildingSkyscraper },
+      { title: "Explorações", url: "/analytics/exploracoes", icon: IconCompassFilled },
       { title: "Mapa de calor", url: "/analytics/mapa", icon: IconFlameFilled },
       { title: "Gravações", url: "/analytics/gravacoes", icon: IconPlayerPlayFilled },
       { title: "Flags e testes", url: "/analytics/flags", icon: IconFlagFilled },
+      { title: "Pesquisas", url: "/analytics/pesquisas", icon: IconMessageQuestion },
+      { title: "Erros", url: "/analytics/erros", icon: IconBugFilled },
+      { title: "SQL", url: "/analytics/sql", icon: IconDatabase },
       { title: "Alertas", url: "/analytics/alertas", icon: IconBellRingingFilled },
       { title: "Relatório da semana", url: "/analytics/relatorio", icon: IconFileAnalyticsFilled },
       { title: "Eventos", url: "/analytics/eventos", icon: IconBoltFilled },
