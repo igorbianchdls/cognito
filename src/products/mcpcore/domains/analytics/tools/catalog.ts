@@ -5,6 +5,7 @@ import { PluginError } from '../../../shared/contracts'
 import type { Member } from '../../editor/server/database'
 import { executar, funil as rodarFunil } from '@/products/analytics/server/motor'
 import { relatorio as relatorioWeb } from '@/products/analytics/server/web'
+import { resultadoPesquisa, rodarSqlEm } from '@/products/analytics/server/produto'
 import { consulta as consultaSchema } from '@/products/analytics/shared/consulta'
 import { company, confirmed, tool, uuid, type ToolContext, type WorkspaceTool } from '../../workspace/context'
 import {
@@ -522,7 +523,32 @@ const webReport = tool({
   }),
 })
 
+const sqlTool = tool({
+  name: 'analytics_sql', title: 'Consulta SQL nos eventos', write: false,
+  description: 'Roda um SELECT (ou WITH) sobre as tabelas `eventos` (event, "timestamp", person, distinct_id, user_id, group_id, session_id, path, url, title, utm_source, utm_medium, utm_campaign, '
+    + 'referrer_host, device, browser, os, country, region, city, properties jsonb) e `contas` (conta, nome, dados) do site. Só leitura, 15 segundos, até 1000 linhas. Use quando as outras ferramentas não respondem a pergunta.',
+  schema: z.object({ ...base(), site_id: siteId(), sql: z.string().min(1).max(20000).describe('A consulta: um SELECT ou WITH, sem ponto e vírgula. Ex.: SELECT path, count(*) FROM eventos WHERE event = \'$pageview\' GROUP BY 1 ORDER BY 2 DESC LIMIT 10') }).strict(),
+  run: (input, ctx) => withProperty(ctx, input.site_id, async (p, _q, db) => {
+    const r = await rodarSqlEm(db, p.id, input.sql)
+    return { site: p.name, colunas: r.colunas, linhas: r.linhas.slice(0, 200), total: r.total, cortado: r.total > 200 }
+  }),
+})
+
+const surveysTool = tool({
+  name: 'analytics_pesquisas', title: 'Pesquisas e respostas', write: false,
+  description: 'Sem pesquisa_id: as pesquisas do site (NPS, notas, escolhas, texto), ligadas ou não. Com pesquisa_id: os resultados (NPS, promotores e detratores, médias, contagens das escolhas e as respostas escritas).',
+  schema: z.object({ ...base(), site_id: siteId(), pesquisa_id: uuid('Pesquisa (da lista).').optional() }).strict(),
+  run: (input, ctx) => withProperty(ctx, input.site_id, async (p, _q, db) => {
+    if (!input.pesquisa_id) return { site: p.name, pesquisas: (await db.query<{ id: string; name: string; ativo: boolean; perguntas: unknown[] }>('SELECT id, name, ativo, perguntas FROM analytics.surveys WHERE property_id = $1 ORDER BY created_at DESC', [p.id]))
+      .map(s => ({ id: s.id, nome: s.name, ligada: s.ativo, perguntas: s.perguntas.length })), link: `${ctx.origin}/analytics/pesquisas` }
+    const [s] = await db.query('SELECT id FROM analytics.surveys WHERE id = $1 AND property_id = $2', [input.pesquisa_id, p.id])
+    if (!s) throw new PluginError('NOT_FOUND', 'Pesquisa não encontrada neste site.', 404)
+    return { site: p.name, ...(await resultadoPesquisa(db, input.pesquisa_id)), link: `${ctx.origin}/analytics/pesquisas` }
+  }),
+})
+
 export const analyticsTools: WorkspaceTool[] = [
+  sqlTool, surveysTool,
   listSites, summary, trend, compare, ranking, campaigns, pages, paths, retention, visitor, recent, eventProps, funnel, insights, webReport,
   createSite, editSite, verify, codeFor, campaignLink, defineEvent, createGoal, editGoal,
 ]

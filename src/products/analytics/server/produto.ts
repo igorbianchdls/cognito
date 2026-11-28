@@ -85,37 +85,52 @@ export async function conta(db: Db, propertyId: string, id: string) {
  * com 15 s de teto e no máximo 1000 linhas devolvidas.
  */
 export async function rodarSql(ctx: Contexto, propertyId: string, texto: string) {
+  // Transação só de leitura desde o início, como a pessoa (as regras de acesso valem).
+  const client = await getPool().connect()
+  const db: Db = { query: async (q, p) => (await client.query(q, p)).rows }
+  try {
+    await client.query('BEGIN READ ONLY')
+    await client.query("SELECT set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: ctx.userId, role: 'authenticated', o: { id: ctx.orgId } })])
+    await client.query("SELECT set_config('role', 'authenticated', true)")
+    return await rodarSqlEm(db, propertyId, texto)
+  } finally {
+    await client.query('ROLLBACK').catch(() => undefined)
+    client.release()
+  }
+}
+
+/**
+ * O mesmo, dentro de uma transação que já roda como a pessoa (o conector): num ponto de salvamento que sempre volta
+ * atrás, no papel analytics_sql (só lê eventos, identidades e contas) e sem caminho de busca.
+ */
+export async function rodarSqlEm(db: Db, propertyId: string, texto: string) {
   const sql = texto.trim().replace(/;+\s*$/, '')
   if (!sql) throw new AnalyticsError('Escreva a consulta.')
   if (sql.length > 20000) throw new AnalyticsError('Consulta grande demais.')
   if (/;/.test(sql.replace(/'(?:[^']|'')*'/g, ''))) throw new AnalyticsError('Uma consulta por vez (sem ";").')
   if (!/^(select|with)\b/i.test(sql)) throw new AnalyticsError('Só consultas de leitura (SELECT ou WITH).')
+  if (!/^[0-9a-f-]{36}$/i.test(propertyId)) throw new AnalyticsError('Site inválido.')
   const base = `eventos AS (SELECT * FROM analytics.events_people WHERE property_id = '${propertyId}'::uuid), contas AS (SELECT group_id AS conta, name AS nome, props AS dados, first_seen FROM analytics.groups WHERE property_id = '${propertyId}'::uuid)`
   const final = /^with\b/i.test(sql) ? sql.replace(/^with\s+(recursive\s+)?/i, (_m, r) => `WITH ${r ?? ''}${base}, `) : `WITH ${base} ${sql}`
-  if (!/^[0-9a-f-]{36}$/i.test(propertyId)) throw new AnalyticsError('Site inválido.')
   const inicio = Date.now()
-  // Transação só de leitura desde o início, como a pessoa (as regras de acesso) e no papel que só lê eventos e contas.
-  const client = await getPool().connect()
+  await db.query('SAVEPOINT otto_sql')
   try {
-    await client.query('BEGIN READ ONLY')
-    await client.query("SELECT set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: ctx.userId, role: 'authenticated', o: { id: ctx.orgId } })])
-    await client.query("SELECT set_config('role', 'authenticated', true)")
-    await client.query("SET LOCAL statement_timeout = '15s'")
-    await client.query('SET LOCAL role analytics_sql')
-    await client.query("SET LOCAL search_path = ''")
-    const { rows: linhas } = await client.query(final) as { rows: Record<string, unknown>[] }
-    await client.query('ROLLBACK')
+    await db.query("SET LOCAL statement_timeout = '15s'")
+    await db.query('SET LOCAL role analytics_sql')
+    await db.query("SET LOCAL search_path = ''")
+    const linhas = await db.query<Record<string, unknown>>(final)
     return { colunas: linhas[0] ? Object.keys(linhas[0]) : [], linhas: linhas.slice(0, 1000), total: linhas.length, cortado: linhas.length > 1000, ms: Date.now() - inicio }
   } catch (e) {
-    await client.query('ROLLBACK').catch(() => undefined)
-    const err = e as { code?: string; message?: string; position?: string }
+    const err = e as { code?: string; message?: string }
     if (err.code === '57014') throw new AnalyticsError('A consulta passou de 15 segundos.')
     if (err.code === '42501') throw new AnalyticsError('Sem acesso: no SQL só dá para ler eventos e contas.')
     if (err.code === '25006') throw new AnalyticsError('Só consultas de leitura.')
     if (err.code && /^(42|22|21|0A|2B)/.test(err.code)) throw new AnalyticsError(`Erro no SQL: ${err.message?.slice(0, 300)}`)
     throw e
   } finally {
-    client.release()
+    // Sempre volta atrás: desfaz o papel, o tempo e qualquer coisa que a consulta tenha tentado mudar.
+    // (ROLLBACK TO SAVEPOINT também desfaz os SET LOCAL de papel, tempo e caminho.)
+    await db.query('ROLLBACK TO SAVEPOINT otto_sql').catch(() => undefined)
   }
 }
 

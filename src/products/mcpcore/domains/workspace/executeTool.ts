@@ -6,6 +6,7 @@ import { selectCompany, PluginError, type PluginPrincipal } from '../../shared/c
 import type { PluginConfig } from '../../shared/config'
 import { reserveExecution, finishExecution } from '../../audit/executionRepository'
 import { AnalyticsUnavailable } from '@/products/analytics/server/bigquery'
+import { AnalyticsError } from '@/products/analytics/server/pg'
 import { asMember, type Connect } from '../editor/server/database'
 import { driveTools } from '../drive/tools/catalog'
 import { analyticsTools } from '../analytics/tools/catalog'
@@ -25,6 +26,8 @@ type Audit = { reserve: typeof reserveExecution; finish: typeof finishExecution 
 function publicError(error: unknown): PluginError {
   if (error instanceof PluginError) return error
   if (error instanceof AnalyticsUnavailable) return new PluginError('ANALYTICS_UNAVAILABLE', error.message, 503)
+  // Erros de regra do motor do Analytics (consulta inválida, SQL recusado…): mensagem para a pessoa, como entrada inválida.
+  if (error instanceof AnalyticsError) return new PluginError(error.status === 404 ? 'NOT_FOUND' : 'INVALID_INPUT', error.message, error.status === 404 ? 404 : 422)
   if (error instanceof z.ZodError) {
     const fields = error.issues.slice(0, 8).map(issue => ({ campo: issue.path.join('.') || '(argumentos)', motivo: issue.message }))
     return new PluginError('INVALID_INPUT', 'Parâmetros inválidos: ' + fields.map(f => `${f.campo} (${f.motivo})`).join('; '), 400, undefined, fields)
