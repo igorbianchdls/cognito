@@ -45,7 +45,11 @@ export async function POST(request: Request) {
   if (!property) return answer(404, origin, { erro: 'Chave desconhecida.' })
   if (!originAllowed(property, origin)) return answer(403, origin, { erro: 'Este site não está nos domínios da propriedade.' })
 
-  const rows = toRows(property, parsed.data, { ua, country: request.headers.get('x-vercel-ip-country'), region: request.headers.get('x-vercel-ip-country-region') })
+  // Tráfego da própria equipe: o IP só é comparado aqui, nunca guardado.
+  if (ip && (property as { excluded_ips?: string[] }).excluded_ips?.includes(ip)) return answer(204, origin)
+  const cidade = request.headers.get('x-vercel-ip-city')
+  const rows = toRows(property, parsed.data, { ua, country: request.headers.get('x-vercel-ip-country'), region: request.headers.get('x-vercel-ip-country-region'),
+    city: cidade ? (() => { try { return decodeURIComponent(cidade).slice(0, 100) } catch { return cidade.slice(0, 100) } })() : null })
   // The browser doesn't wait for the database.
   after(async () => {
     try { await gravarEventos(rows) } catch (error) {

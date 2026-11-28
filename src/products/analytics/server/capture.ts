@@ -48,7 +48,7 @@ function split(url?: string | null) {
 }
 
 /** The BigQuery rows for a batch. Times outside the last day (or in the future) use the time it arrived. */
-export function toRows(property: Property, batch: Batch, context: { ua: string; country?: string | null; region?: string | null; now?: Date }): EventRow[] {
+export function toRows(property: Property, batch: Batch, context: { ua: string; country?: string | null; region?: string | null; city?: string | null; now?: Date }): EventRow[] {
   const now = context.now ?? new Date()
   const agent = parseAgent(context.ua)
   return batch.events.map(e => {
@@ -64,7 +64,7 @@ export function toRows(property: Property, batch: Batch, context: { ua: string; 
       url: e.url ?? null, host: page.host, path: page.path, title: e.title ?? null,
       referrer: e.ref ?? null, referrer_host: from.host && from.host !== page.host ? from.host : null,
       utm_source: utm('source'), utm_medium: utm('medium'), utm_campaign: utm('campaign'), utm_content: utm('content'), utm_term: utm('term'),
-      ...agent, country: context.country || null, region: context.region || null,
+      ...agent, country: context.country || null, region: context.region || null, city: context.city || null,
       screen_width: e.sw ?? null, language: e.lang ?? null, properties: props && props.length <= 8192 ? props : null,
     }
   })

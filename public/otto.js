@@ -2,6 +2,9 @@
  * <script async src="https://ottogestao.com.br/otto.js" data-key="otto_…"></script>
  * otto.track('evento', { … }) · otto.identify('usuario-id') · otto.consent(true) · otto.reset()
  * otto.flag('chave') → true/false/'variante' · otto.onFlags(function (flags) { … })
+ * Loja: otto.produto(item) · otto.carrinho(item) · otto.checkout({ valor, itens }) · otto.compra({ pedido, valor, itens })
+ *   (item = { id, nome, preco, quantidade }). Links para outros sites e downloads são medidos sozinhos.
+ * Para não contar a sua própria equipe: abra o site uma vez com ?otto_ignorar=1 (e ?otto_ignorar=0 para voltar).
  * Cliques, rolagem e (se o site ligar) a gravação da sessão são automáticos; data-otto-ignore num elemento o deixa de fora
  * e data-otto-mask esconde o texto dele na gravação. Campos de senha e cartão nunca são gravados.
  * Sem IP, respeita "não rastrear". Com data-consent="required", o visitante só ganha um id guardado depois de otto.consent(true).
@@ -24,6 +27,10 @@
     set: function (k, v) { try { localStorage.setItem(k, v) } catch (_e) { /* bloqueado */ } },
     del: function (k) { try { localStorage.removeItem(k) } catch (_e) { /* bloqueado */ } }
   }
+  // Ignorar este navegador (a equipe do próprio site).
+  var ignorar = /[?&]otto_ignorar=([01])/.exec(location.search)
+  if (ignorar) { if (ignorar[1] === '1') store.set('otto_ignorar', '1'); else store.del('otto_ignorar') }
+  if (store.get('otto_ignorar') === '1') dnt = true
   var uuid = function () { return (w.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2) }
   var consented = function () { return !needConsent || store.get('otto_consent') === '1' }
 
@@ -60,7 +67,7 @@
       p: props && typeof props === 'object' ? props : undefined
     })
     // Page views and clicks go out at once (a click may be about to leave the page); the rest in small batches.
-    if (queue.length >= 10 || event === '$pageview' || event === '$autocapture' || event === '$rageclick') { clearTimeout(timer); flush(event !== '$pageview') }
+    if (queue.length >= 10 || event === '$pageview' || event === '$autocapture' || event === '$rageclick' || event === '$link_externo' || event === '$download' || event === 'compra') { clearTimeout(timer); flush(event !== '$pageview') }
     else { clearTimeout(timer); timer = setTimeout(function () { flush(false) }, 2000) }
   }
 
@@ -68,7 +75,7 @@
   function pageview() {
     if (location.href === lastPath) return
     pageleave()
-    maxScroll = 0; left = false
+    maxScroll = 0; left = false; engMs = 0; engStart = d.visibilityState === 'visible' ? Date.now() : null
     lastPath = location.href
     track('$pageview')
   }
@@ -90,11 +97,26 @@
     return h ? Math.min(100, Math.round(seen / h * 100)) : 100
   }
   w.addEventListener('scroll', function () { var p = scrollPct(); if (p > maxScroll) maxScroll = p }, { passive: true })
+  // Tempo engajado: só conta com a aba visível.
+  var engMs = 0, engStart = d.visibilityState === 'visible' ? Date.now() : null
+  function engPause() { if (engStart) { engMs += Date.now() - engStart; engStart = null } }
+  function engResume() { if (!engStart && d.visibilityState === 'visible') engStart = Date.now() }
+  d.addEventListener('visibilitychange', function () { if (d.visibilityState === 'visible') engResume(); else engPause() })
   var left = false
   function pageleave() {
-    if (left || !lastPath || !config || !config.autocaptura) return
+    if (left || !lastPath) return
     left = true
-    track('$pageleave', { rolagem: lastPath === location.href ? Math.max(maxScroll, scrollPct()) : maxScroll }, lastPath)
+    engPause()
+    track('$pageleave', { rolagem: lastPath === location.href ? Math.max(maxScroll, scrollPct()) : maxScroll, engajado_ms: Math.min(engMs, 3600000) }, lastPath)
+  }
+  var ARQUIVO = /\.(pdf|zip|rar|7z|docx?|xlsx?|pptx?|csv|txt|mp3|mp4|mov|dmg|exe|apk|msi|epub)$/i
+  // Saídas: links para outros sites e downloads (vão na hora, antes de a página trocar).
+  function saida(a) {
+    var u
+    try { u = new URL(a.href, location.href) } catch (_e) { return }
+    if (!/^https?:$/.test(u.protocol)) return
+    if (ARQUIVO.test(u.pathname)) track('$download', { arquivo: u.pathname.split('/').pop().slice(0, 200), url: u.href.slice(0, 500) })
+    else if (u.hostname !== location.hostname) track('$link_externo', { dominio: u.hostname, url: u.href.slice(0, 500) })
   }
   function selector(el) {
     var parts = []
@@ -108,7 +130,10 @@
   }
   var clicks = []
   d.addEventListener('click', function (ev) {
-    if (!config || !config.autocaptura || dnt) return
+    if (dnt) return
+    var link = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null
+    if (link) saida(link)
+    if (!config || !config.autocaptura) return
     var t = ev.target && ev.target.closest ? ev.target.closest('a,button,input,select,textarea,label,[role=button],[data-otto]') || ev.target : null
     if (!t || !t.tagName || (t.closest && t.closest('[data-otto-ignore]'))) return
     var tag = t.tagName.toLowerCase(), sensitive = tag === 'input' && /password|email|tel|number/.test(t.type || '')
@@ -193,6 +218,11 @@
       return v === undefined ? false : v
     },
     /** Chama de volta quando as flags chegarem (na hora, se já chegaram). */
+    /** Loja: produto visto, item no carrinho, início do pagamento e compra (valor em reais; itens: { id, nome, preco, quantidade }). */
+    produto: function (item) { if (item) track('ver_produto', { itens: [item], valor: item.preco }) },
+    carrinho: function (item) { if (item) track('adicionar_carrinho', { itens: [item], valor: (Number(item.preco) || 0) * (Number(item.quantidade) || 1) }) },
+    checkout: function (dados) { track('iniciar_checkout', dados || {}) },
+    compra: function (dados) { if (dados) track('compra', dados) },
     onFlags: function (cb) { if (typeof cb !== 'function') return; if (flagsReady) cb(flags); else flagWaiters.push(cb) },
     track: track,
     /** Links this visitor to a signed-in user, so visits before and after signing up count as one person. */

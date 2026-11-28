@@ -17,9 +17,10 @@ type Recurso = { tabela: string; colunas: string; doSite: boolean; criar: z.AnyZ
 const RECURSOS: Record<string, Recurso> = {
   sites: {
     tabela: 'properties', doSite: false, ordem: 'created_at',
-    colunas: 'id, name, kind, domains, public_key, require_consent, autocapture, replay_sample, replay_mask_text, created_at',
+    colunas: 'id, name, kind, domains, public_key, require_consent, autocapture, replay_sample, replay_mask_text, excluded_ips, created_at',
     criar: z.object({ name: z.string().trim().min(1).max(80), kind: z.enum(['site', 'app']).default('site'), domains: z.array(z.string().max(253)).max(20).default([]),
-      require_consent: z.boolean().default(false), autocapture: z.boolean().default(true), replay_sample: z.number().int().min(0).max(100).default(0), replay_mask_text: z.boolean().default(true) }).strict(),
+      require_consent: z.boolean().default(false), autocapture: z.boolean().default(true), replay_sample: z.number().int().min(0).max(100).default(0), replay_mask_text: z.boolean().default(true),
+      excluded_ips: z.array(z.string().trim().regex(/^[0-9a-fA-F:.]{3,45}$/, 'IP inválido.')).max(50).default([]) }).strict(),
   },
   insights: {
     tabela: 'insights', doSite: true, ordem: 'updated_at DESC',
@@ -41,6 +42,22 @@ const RECURSOS: Record<string, Recurso> = {
     colunas: 'id, property_id, key, name, description, enabled, rollout, rules, variants, created_at, updated_at',
     criar: z.object({ key: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/, 'Chave: letras minúsculas, números, - e _.'), name: z.string().max(120).default(''), description: z.string().max(2000).default(''),
       enabled: z.boolean().default(false), rollout: z.number().int().min(0).max(100).default(100), rules: z.array(regraFlag).max(10).default([]), variants: variantes.nullable().default(null) }).strict(),
+  },
+  anotacoes: {
+    tabela: 'annotations', doSite: true, ordem: 'dia DESC',
+    colunas: "id, property_id, to_char(dia, 'YYYY-MM-DD') AS dia, texto, created_at",
+    criar: z.object({ dia: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida.'), texto: z.string().trim().min(1).max(200) }).strict(),
+  },
+  alertas: {
+    tabela: 'alerts', doSite: true, ordem: 'created_at',
+    colunas: 'id, property_id, name, metrica, evento, condicao, valor::float8 AS valor, ativo, created_at',
+    criar: z.object({ name: z.string().trim().min(1).max(120), metrica: z.enum(['visitantes', 'sessoes', 'paginas', 'evento', 'receita']), evento: z.string().min(1).max(120).nullable().default(null),
+      condicao: z.enum(['cai', 'sobe', 'abaixo', 'acima']), valor: z.number().min(0).max(1e12), ativo: z.boolean().default(true) }).strict(),
+  },
+  disparos: {
+    tabela: 'alert_hits', doSite: true, ordem: 'created_at DESC',
+    colunas: "id, alert_id, property_id, to_char(dia, 'YYYY-MM-DD') AS dia, valor::float8 AS valor, texto, created_at",
+    criar: z.object({}).strict(),
   },
   experimentos: {
     tabela: 'experiments', doSite: true, ordem: 'created_at DESC',

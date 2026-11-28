@@ -5,7 +5,7 @@ import { doServidor } from './pg'
 
 const COLS = ['event_id uuid', 'property_id uuid', 'workspace_id text', 'event text', '"timestamp" timestamptz', 'received_at timestamptz', 'distinct_id text', 'user_id text',
   'session_id text', 'url text', 'host text', 'path text', 'title text', 'referrer text', 'referrer_host text', 'utm_source text', 'utm_medium text', 'utm_campaign text',
-  'utm_content text', 'utm_term text', 'device text', 'browser text', 'os text', 'country text', 'region text', 'screen_width int', 'language text', 'properties jsonb']
+  'utm_content text', 'utm_term text', 'device text', 'browser text', 'os text', 'country text', 'region text', 'city text', 'screen_width int', 'language text', 'properties jsonb']
 const NOMES = COLS.map(c => c.split(' ')[0]).join(', ')
 
 export async function gravarEventos(rows: EventRow[]) {

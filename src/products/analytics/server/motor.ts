@@ -5,17 +5,40 @@ import { CAMPOS, TODOS, type Consulta, type ConsultaCaminhos, type ConsultaFunil
   type DefinicaoCoorte, type Filtro, type PassoFunil, type Resultado, type ResultadoTendencia } from '../shared/consulta'
 import { AnalyticsError, type Db } from './pg'
 
-const TZ = 'America/Sao_Paulo'
+export const TZ = 'America/Sao_Paulo'
+/**
+ * O canal de uma visita, como no Google Analytics: pelo UTM (meio e fonte) e pelo site de onde veio. O próprio site como
+ * referência já chega vazio (a coleta tira), então sem UTM e sem referência é Direto.
+ */
+export function canalSql(e: string) {
+  const fonte = `lower(COALESCE(${e}.utm_source, ${e}.referrer_host, ''))`, meio = `lower(COALESCE(${e}.utm_medium, ''))`
+  const social = `(${fonte} ~ '(facebook|instagram|fb\\.|^t\\.co$|twitter|^x\\.com|linkedin|lnkd|tiktok|youtube|youtu\\.be|pinterest|whatsapp|wa\\.me|threads|reddit|kwai|telegram)' OR ${meio} ~ '^(social|social-network|social-media|sm|rede|redes)')`
+  const busca = `(${fonte} ~ '(google|bing|yahoo|duckduckgo|ecosia|yandex|baidu|brave|search|naver)')`
+  return `(CASE
+    WHEN ${meio} ~ '(display|banner|cpm|interstitial)' THEN 'Display'
+    WHEN ${meio} ~ '^(cp[a-z]?|ppc|paid.*|pago|ads?|anuncio)$' AND ${social} THEN 'Social pago'
+    WHEN ${meio} ~ '^(cp[a-z]?|ppc|paid.*|pago|ads?|anuncio)$' THEN 'Busca paga'
+    WHEN ${meio} ~ '(e-?mail|newsletter)' OR ${fonte} ~ '(e-?mail|newsletter|mailchimp|rdstation)' THEN 'E-mail'
+    WHEN ${meio} ~ '(affiliate|afiliad)' THEN 'Afiliados'
+    WHEN ${meio} ~ '(sms|push)' THEN 'Mensagens'
+    WHEN ${social} THEN 'Social orgânico'
+    WHEN ${busca} THEN 'Busca orgânica'
+    WHEN ${e}.utm_source IS NULL AND ${e}.referrer_host IS NULL THEN 'Direto'
+    WHEN ${e}.utm_source IS NOT NULL AND ${e}.referrer_host IS NULL THEN 'Outras campanhas'
+    ELSE 'Referência' END)`
+}
+
 const COLUNAS: Record<keyof typeof CAMPOS, string> = {
   evento: 'e.event', pagina: 'e.path', titulo: 'e.title', host: 'e.host', url: 'e.url',
   origem: "COALESCE(e.utm_source, NULLIF(e.referrer_host, e.host), '(direto)')", referrer: 'e.referrer_host',
   utm_source: 'e.utm_source', utm_medium: 'e.utm_medium', utm_campaign: 'e.utm_campaign', utm_content: 'e.utm_content', utm_term: 'e.utm_term',
-  aparelho: 'e.device', navegador: 'e.browser', sistema: 'e.os', pais: 'e.country', regiao: 'e.region', idioma: 'e.language', usuario: 'e.user_id',
+  aparelho: 'e.device', navegador: 'e.browser', sistema: 'e.os', pais: 'e.country', regiao: 'e.region', cidade: 'e.city', idioma: 'e.language', usuario: 'e.user_id',
+  canal: canalSql('e'),
 }
 const INTERVALO = { hora: 'hour', dia: 'day', semana: 'week', mes: 'month' } as const
 
 /** Montador de SQL com parâmetros numerados. */
-class Sql {
+export class Sql {
   params: unknown[] = []
   p(v: unknown) { this.params.push(v); return `$${this.params.length}` }
 }
@@ -28,7 +51,7 @@ export async function propriedadeVisivel(db: Db, id: string) {
   return p
 }
 
-function campoSql(campo: string, q: Sql) {
+export function campoSql(campo: string, q: Sql) {
   if (campo.startsWith('prop:')) return `(e.properties ->> ${q.p(campo.slice(5))})`
   const c = COLUNAS[campo as keyof typeof CAMPOS]
   if (!c) throw new AnalyticsError(`Campo desconhecido: ${campo}`)
@@ -38,7 +61,7 @@ function campoSql(campo: string, q: Sql) {
 /** Coortes usadas nos filtros, já lidas do banco (id → definição). */
 type Coortes = Map<string, DefinicaoCoorte>
 
-function filtroSql(f: Filtro, q: Sql, prop: string, coortes: Coortes): string {
+export function filtroSql(f: Filtro, q: Sql, prop: string, coortes: Coortes): string {
   if (f.campo === 'coorte') {
     const def = coortes.get(f.valor as string)
     if (!def) throw new AnalyticsError('Coorte não encontrada.', 404)
@@ -271,46 +294,6 @@ export async function executar(db: Db, c: Consulta, propertyId: string): Promise
     case 'funil': return funil(db, c, propertyId)
     case 'retencao': return retencao(db, c, propertyId)
     case 'caminhos': return caminhos(db, c, propertyId)
-  }
-}
-
-// ---------------------------------------------------------------- web (painel geral)
-
-/** Os números do painel geral (o "web analytics"): totais, páginas, origens, aparelhos, eventos e ao vivo. */
-export async function relatorio(db: Db, nome: string, propertyId: string, de: Date, ate: Date, evento = '') {
-  const base = `e.property_id = $1 AND e."timestamp" >= $2 AND e."timestamp" < $3`
-  const p = [propertyId, de.toISOString(), ate.toISOString()]
-  switch (nome) {
-    case 'resumo': return db.query(`SELECT to_char(date_trunc('day', e."timestamp" AT TIME ZONE '${TZ}'), 'YYYY-MM-DD') AS dia, count(DISTINCT e.person)::int AS visitantes,
-      count(DISTINCT e.session_id)::int AS sessoes, (count(*) FILTER (WHERE e.event = '$pageview'))::int AS paginas FROM analytics.events_people e WHERE ${base} GROUP BY 1 ORDER BY 1`, p)
-    case 'totais': return db.query(`SELECT count(DISTINCT e.person)::int AS visitantes, count(DISTINCT e.session_id)::int AS sessoes, (count(*) FILTER (WHERE e.event = '$pageview'))::int AS paginas,
-      (SELECT round(avg(n)::numeric, 1) FROM (SELECT count(*) AS n FROM analytics.events e2 WHERE e2.property_id = $1 AND e2."timestamp" >= $2 AND e2."timestamp" < $3 AND e2.event = '$pageview' AND e2.session_id IS NOT NULL GROUP BY e2.session_id) s) AS paginas_por_sessao,
-      (SELECT round(100.0 * count(*) FILTER (WHERE n = 1) / nullif(count(*), 0), 1) FROM (SELECT count(*) AS n FROM analytics.events e2 WHERE e2.property_id = $1 AND e2."timestamp" >= $2 AND e2."timestamp" < $3 AND e2.event = '$pageview' AND e2.session_id IS NOT NULL GROUP BY e2.session_id) s) AS rejeicao,
-      (SELECT round(avg(d)::numeric) FROM (SELECT extract(epoch FROM max(e2."timestamp") - min(e2."timestamp")) AS d FROM analytics.events e2 WHERE e2.property_id = $1 AND e2."timestamp" >= $2 AND e2."timestamp" < $3 AND e2.session_id IS NOT NULL GROUP BY e2.session_id) s) AS duracao_media_s
-      FROM analytics.events_people e WHERE ${base}`, p)
-    case 'paginas': return db.query(`SELECT e.path AS pagina, count(*)::int AS visualizacoes, count(DISTINCT e.person)::int AS visitantes FROM analytics.events_people e
-      WHERE ${base} AND e.event = '$pageview' AND e.path IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 20`, p)
-    case 'entradas': return db.query(`SELECT path AS pagina, count(*)::int AS sessoes FROM (SELECT DISTINCT ON (e.session_id) e.session_id, e.path FROM analytics.events e
-      WHERE ${base} AND e.event = '$pageview' AND e.session_id IS NOT NULL ORDER BY e.session_id, e."timestamp") s GROUP BY 1 ORDER BY 2 DESC LIMIT 20`, p)
-    // Cada sessão conta para a origem da primeira página (o próprio site como referência não é origem).
-    case 'origens': return db.query(`SELECT origem, count(DISTINCT person)::int AS visitantes, count(*)::int AS sessoes FROM (
-        SELECT DISTINCT ON (COALESCE(e.session_id, e.event_id::text)) e.person,
-          COALESCE(e.utm_source, CASE WHEN e.referrer_host IS DISTINCT FROM e.host THEN e.referrer_host END, '(direto)') AS origem
-        FROM analytics.events_people e WHERE ${base} AND e.event = '$pageview' ORDER BY COALESCE(e.session_id, e.event_id::text), e."timestamp") s
-      GROUP BY 1 ORDER BY 2 DESC, 3 DESC LIMIT 20`, p)
-    case 'campanhas': return db.query(`SELECT e.utm_campaign AS campanha, COALESCE(e.utm_source, '—') AS origem, COALESCE(e.utm_medium, '—') AS meio, count(DISTINCT e.person)::int AS visitantes
-      FROM analytics.events_people e WHERE ${base} AND e.utm_campaign IS NOT NULL GROUP BY 1, 2, 3 ORDER BY 4 DESC LIMIT 20`, p)
-    case 'aparelhos': return db.query(`SELECT 'aparelho' AS tipo, COALESCE(e.device, 'outro') AS nome, count(DISTINCT e.person)::int AS visitantes FROM analytics.events_people e WHERE ${base} GROUP BY 2
-      UNION ALL SELECT 'navegador', COALESCE(e.browser, 'Outro'), count(DISTINCT e.person)::int FROM analytics.events_people e WHERE ${base} GROUP BY 2
-      UNION ALL SELECT 'sistema', COALESCE(e.os, 'Outro'), count(DISTINCT e.person)::int FROM analytics.events_people e WHERE ${base} GROUP BY 2
-      UNION ALL SELECT 'pais', COALESCE(e.country, '—'), count(DISTINCT e.person)::int FROM analytics.events_people e WHERE ${base} GROUP BY 2 ORDER BY 1, 3 DESC`, p)
-    case 'eventos': return db.query(`SELECT e.event AS evento, count(*)::int AS total, count(DISTINCT e.person)::int AS visitantes, max(e."timestamp") AS ultimo
-      FROM analytics.events_people e WHERE ${base} GROUP BY 1 ORDER BY 2 DESC LIMIT 50`, p)
-    case 'ao-vivo': return db.query(`SELECT e."timestamp" AS quando, e.event AS evento, e.path AS pagina, e.distinct_id AS visitante, e.user_id AS usuario, e.person AS pessoa,
-      e.country AS pais, e.device AS aparelho, e.browser AS navegador, COALESCE(e.utm_source, e.referrer_host) AS origem, e.session_id AS sessao, e.properties::text AS propriedades
-      FROM analytics.events_people e WHERE ${base} AND ($4 = '' OR e.event = $4) ORDER BY e."timestamp" DESC LIMIT 100`, [...p, evento])
-    case 'agora': return db.query(`SELECT count(DISTINCT e.person)::int AS pessoas FROM analytics.events_people e WHERE e.property_id = $1 AND e."timestamp" >= now() - interval '5 minutes'`, [propertyId])
-    default: throw new AnalyticsError('Relatório desconhecido.')
   }
 }
 
