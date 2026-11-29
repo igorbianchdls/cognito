@@ -1,5 +1,3 @@
-import {applySharedMigration} from '../shared/schema-contract.mjs'
-import {applyRecentMigrations} from './phase0-migrations.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
@@ -1039,6 +1037,33 @@ try {
     assert.equal(previa.status,'preview');assert(previa.rascunho_id);assert.equal(previa.confirmar.argumentos.rascunho_id,previa.rascunho_id)
     const salvo=await rodar('definir_meta_venda',{rascunho_id:previa.rascunho_id});assert.equal(salvo.status,'saved',JSON.stringify(salvo))
     await assert.rejects(rodar('definir_meta_venda',{rascunho_id:previa.rascunho_id}),e=>e.code==='DRAFT_EXPIRED','o mesmo rascunho não executa duas vezes')
+  })
+  await check('Volume: vendas, títulos e parcelas aos milhares; listas, DRE, fluxo de caixa, atrasos e dashboards respondem no limite',async()=>{
+    // Copia uma venda, um título e uma parcela reais do teste (mesmas colunas e regras), com ids e números novos.
+    const N=Number(process.env.ERP_CARGA_VENDAS||20000),LIMITE=Number(process.env.ERP_CARGA_LIMITE_MS||3000)
+    const copiar=(tabela,extra,onde)=>`INSERT INTO erp.${tabela} SELECT (jsonb_populate_record(NULL::erp.${tabela}, to_jsonb(o) || ${extra})).* FROM (SELECT * FROM erp.${tabela} WHERE ${onde} ORDER BY id LIMIT 1) o, generate_series(1,${N}) g`
+    await db.exec('SET session_replication_role = replica')
+    try {
+      await db.exec(copiar('vendas',"jsonb_build_object('id',1000000+g,'numero','CARGA-'||g,'chave_idempotencia',NULL,'venda_origem_id',NULL,'data_venda',(date '2026-01-01'+(g%300))::text)","empresa_id=1 AND excluido_em IS NULL"))
+      await db.exec(copiar('contas_receber',"jsonb_build_object('id',1000000+g,'venda_id',1000000+g,'chave_idempotencia',NULL,'data_competencia',(date '2026-01-01'+(g%300))::text)","empresa_id=1 AND venda_id IS NOT NULL"))
+      for(const k of [1,2,3]) await db.exec(copiar('contas_receber_parcelas',`jsonb_build_object('id',${k}*10000000+g,'conta_receber_id',1000000+g,'numero_parcela',${k},'data_vencimento',(date '2026-01-10'+(g%300)+${k*30})::text)`,"empresa_id=1"))
+    } finally { await db.exec('SET session_replication_role = origin') }
+    await db.exec('ANALYZE erp.vendas; ANALYZE erp.contas_receber; ANALYZE erp.contas_receber_parcelas')
+    const contagem=(await db.query("SELECT (SELECT count(*)::int FROM erp.vendas WHERE empresa_id=1) v,(SELECT count(*)::int FROM erp.contas_receber_parcelas WHERE empresa_id=1) p")).rows[0]
+    assert(contagem.v>=N&&contagem.p>=3*N,JSON.stringify(contagem))
+    const tempos={}
+    const medir=async(nome,id,o={})=>{const t=Date.now(),r=await v1call(opV1(id),dono,o);tempos[nome]=Date.now()-t;assert(r.status<400,`${nome}: ${r.status} ${(await r.text()).slice(0,200)}`);assert(tempos[nome]<=LIMITE,`${nome}: ${tempos[nome]} ms (limite ${LIMITE} ms)`)}
+    await medir('vendas (lista)','vendas.listar',{query:{pageSize:'50'}})
+    await medir('vendas (busca)','vendas.listar',{query:{query:'CARGA-1999'}})
+    await medir('contas a receber','titulos.listar',{caminho:{lado:'receber'},query:{pageSize:'50'}})
+    await medir('DRE do ano','relatorios.dre',{query:{inicio:'2026-01-01',fim:'2026-12-31'}})
+    await medir('fluxo de caixa','relatorios.ler',{caminho:{nome:'fluxo-de-caixa'},query:{from:'2026-01-01',to:'2026-12-31'}})
+    await medir('contas em atraso','relatorios.ler',{caminho:{nome:'aging-receber'},query:{from:'2026-01-01',to:'2026-12-31'}})
+    await medir('vendas por cliente','relatorios.ler',{caminho:{nome:'vendas-clientes'},query:{from:'2026-01-01',to:'2026-12-31'}})
+    await medir('dashboard financeiro','dashboards.ler',{caminho:{painel:'financeiro'},query:{from:'2026-01-01',to:'2026-12-31'}})
+    await medir('dashboard de vendas','dashboards.ler',{caminho:{painel:'vendas'},query:{from:'2026-01-01',to:'2026-12-31'}})
+    await medir('resumo','resumo.ler')
+    return {vendas:contagem.v,parcelas:contagem.p,tempos_ms:tempos}
   })
   const report={status:'passed',date:new Date().toISOString(),routes:routes.length,methods:routes.reduce((total,route)=>total+route.methods.length,0),checks:results.length,results,database:'PGlite/fictitious',independentPostgresSessions:false}
   mkdirSync('.cache/erp-api',{recursive:true});writeFileSync('.cache/erp-api/http-smoke.json',JSON.stringify(report,null,2)+'\n');originalInfo(JSON.stringify({...report,results:undefined}))

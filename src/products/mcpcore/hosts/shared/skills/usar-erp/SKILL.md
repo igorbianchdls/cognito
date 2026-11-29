@@ -81,6 +81,16 @@ Regras:
 - **Anexos:** `listar_anexos` devolve os arquivos (inclusive comprovantes de baixa) com link válido por 60 segundos.
 - **Cartão:** recebimento com forma de pagamento da maquininha quita o título na conta da maquininha, lança a taxa e prevê o repasse ao banco; não informe `taxa` nesses casos.
 
+## Gestão que antes só existia nas telas
+
+Estas ferramentas usam a mesma API v1 do ERP (`/api/erp/v1`) e seguem o fluxo de alteração acima: chave_operacao + dados geram a prévia com rascunho_id; só depois da confirmação explícita chame de novo com rascunho_id (vale por 30 minutos e uma vez só).
+
+- Preços e vendas: `listar_tabelas_preco`, `criar_tabela_preco`, `alterar_tabela_preco`; metas com `listar_metas_vendas` e `definir_meta_venda`; comissões com `listar_comissoes`, `criar_regra_comissao` e `pagar_comissoes` (gera a conta a pagar das liberadas).
+- Devoluções: `listar_devolucoes` e `usar_credito_devolucao` (abate o crédito do cliente numa parcela, sem caixa).
+- Estoque: `listar_movimentacoes_estoque`, `listar_inventarios`, `registrar_inventario`, `transferir_estoque` (entre locais), `listar_kits`, `criar_kit`, `criar_local_estoque`, `criar_conversao_unidade`.
+- Financeiro e planejamento: `renegociar_parcelas`, `salvar_forma_pagamento`, `consultar_orcamento_anual`, `salvar_orcamento_anual`, `listar_fechamentos`, `fechar_periodo`, `reabrir_periodo`, `listar_recorrencias`, `alterar_recorrencia`.
+- Contabilidade e dados: `consultar_plano_de_contas`, `criar_conta_contabil`, `consultar_historico` (quem fez o quê num documento), `importar_cadastros` (até 5000 linhas), `importar_nota_compra` (XML da NF-e recebida), `anexar_arquivo` (devolve o link de envio do arquivo).
+
 ## Nota fiscal de serviço (simulação)
 
 - É uma **simulação sem validade fiscal**: nada é enviado à prefeitura nem à Receita. Diga isso ao usuário ao criar ou emitir.

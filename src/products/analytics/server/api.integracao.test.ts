@@ -95,6 +95,22 @@ describe('API v1 do Analytics com chaves', { skip: !url }, () => {
     await pg.doServidor(db => db.query("UPDATE shared.usuarios_empresas SET status = 'active', role = 'member' WHERE usuario_id = 2"))
   })
 
+  test('ERP: a chave só do Analytics não entra na API do ERP; com escopo do ERP passa da autenticação', async () => {
+    const erp = await import('../../../app/api/erp/v1/[[...caminho]]/route')
+    const pedirErp = async (chave: string, caminho: string[]) => {
+      const res = await erp.GET(new Request(`http://localhost/api/erp/v1/${caminho.join('/')}`, { headers: { authorization: `Bearer ${chave}` } }), { params: Promise.resolve({ caminho }) })
+      return { status: res.status, corpo: await res.json() as { error: { code: string } } }
+    }
+    const r = await pedirErp(leitura, ['clientes'])
+    assert.equal(r.status, 403); assert.equal(r.corpo.error.code, 'INSUFFICIENT_SCOPE')
+    assert.equal((await pedirErp('otto_sk_' + 'f'.repeat(40), ['clientes'])).status, 401)
+    assert.equal((await pedirErp(leitura, ['nao-existe'])).status, 404)
+    const comErp = (await chaves.criarChave(ana, 'ERP', ['erp:leitura'])).segredo
+    // O banco local das Notas não tem o ERP: passar da chave basta aqui (o ERP é testado no teste HTTP do ERP).
+    const e = await pedirErp(comErp, ['clientes'])
+    assert.notEqual(e.corpo.error?.code, 'INSUFFICIENT_SCOPE'); assert.notEqual(e.status, 401)
+  })
+
   test('revogar para na hora; o último uso fica registrado', async () => {
     const [k] = await pg.doServidor(db => db.query<{ id: string; ultimo_uso: string | null }>('SELECT id, ultimo_uso FROM chaves.chaves_api WHERE nome = $1', ['Script']))
     assert.ok(k.ultimo_uso)

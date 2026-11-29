@@ -15,7 +15,14 @@ export const dynamic = 'force-dynamic'
 type P = { params: Promise<{ caminho?: string[] }> }
 const LIMITE = 4 * 1024 * 1024
 
-async function tratar(request: Request, { params }: P) {
+async function tratar(request: Request, contexto: P) {
+  try { return await atender(request, contexto) } catch (error) {
+    console.error(JSON.stringify({ scope: 'erp-api-v1', message: (error as Error).message?.slice(0, 300) }))
+    return erroErp(500, 'ERP_UNAVAILABLE', 'Não foi possível concluir no ERP. Tente de novo em instantes.')
+  }
+}
+
+async function atender(request: Request, { params }: P) {
   const { caminho = [] } = await params
   const rota = '/' + caminho.map(encodeURIComponent).join('/')
   const url = new URL(request.url)

@@ -23,7 +23,9 @@ const sair = (msg, codigo = 1) => { process.stderr.write(msg + '\n'); process.ex
 async function especificacao() {
   const r = await fetch(`${BASE}/openapi.json`).catch(e => sair(`Não consegui falar com ${origem}: ${e.message}`))
   if (!r.ok) sair(`A especificação respondeu ${r.status}.`)
-  return r.json()
+  const spec = await r.json().catch(() => null)
+  if (!spec?.paths) sair(`${BASE}/openapi.json não é uma especificação da API do Otto.`)
+  return spec
 }
 
 function comandos(spec) {
