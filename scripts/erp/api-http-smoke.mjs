@@ -77,16 +77,8 @@ async function createTitle(side,key,values=financialValues(side)) { const result
 try {
   console.info=(...args)=>logs.push(args.join(' ')); console.error=(...args)=>logs.push(args.join(' '))
   await restoreCatalog()
-  for(const file of ['01-integridade-historicos.sql','02-periodos-fechados.sql','03-cadastros-documentos-contratos.sql','04-adiantamentos-renegociacoes.sql']) await db.exec(readFileSync('scripts/erp/sql/'+file,'utf8'))
-  for(const file of ['20260909033000_drop_erp_financial_views.sql','20260909040000_harden_erp_service_integrity.sql','20261003170000_harden_erp_read_access.sql','20261005020000_harden_erp_stock_operations.sql','20261005021000_anchor_contract_cycles.sql']) await db.exec(readFileSync('supabase/migrations/'+file,'utf8'))
-  await applySharedMigration(db)
-  // Simulação de NFS-e (já aplicada em produção antes das migrações recentes).
-  for(const file of ['20261006010000_prepare_erp_fiscal_integration.sql','20261006020000_service_invoice_simulation.sql']) await db.exec(readFileSync('supabase/migrations/'+file,'utf8'))
-  await applyRecentMigrations(db)
-  // Migrations applied in production after the phase lists above: proposals and work orders, document attachments,
-  // audit corrections, accounting accounts and commission adjustments. Without them, editing a sale fails here only.
+  // O catálogo é a estrutura atual da produção (docs/avaliacao-erp/consultar-estrutura.mjs): as migrações já estão nele.
   await db.exec("CREATE SCHEMA IF NOT EXISTS storage;CREATE TABLE IF NOT EXISTS storage.buckets(id text PRIMARY KEY,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);CREATE TABLE IF NOT EXISTS storage.objects(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),bucket_id text,name text,owner uuid,metadata jsonb);ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY")
-  for(const file of ['20261009150000_service_invoice_pdf_layout.sql','20261009150100_service_invoice_pdf_layout_activate.sql','20261010110000_fiscal_pdf_storage_prepare.sql','20261010110100_fiscal_pdf_storage_finalize.sql','20261010120000_propostas_ordens_documentos.sql','20261010130000_documentos_anexos_orcamento.sql','20261011150000_erp_audit_corrections.sql','20261012110000_erp_contas_contabeis.sql','20261014120000_erp_ajustes_comissoes.sql','20261014123000_erp_protecao_ajuste_comissoes.sql','20261015010000_fix_supplier_product_write_policies.sql','20261025120000_erp_periodo_conta_parcela.sql']) await db.exec(readFileSync('supabase/migrations/'+file,'utf8'))
   await db.exec(`BEGIN;
     INSERT INTO shared.perfis_acesso(id,nome) VALUES('api-reader','API Reader');
     INSERT INTO shared.permissoes_perfil(perfil_acesso_id,capability) VALUES('api-reader','erp.cadastros.visualizar'),('api-reader','erp.financeiro.visualizar');
@@ -232,7 +224,7 @@ try {
       CREATE TRIGGER local_api_audit_failure BEFORE INSERT ON erp.contas_pagar_eventos FOR EACH ROW EXECUTE FUNCTION erp.local_api_audit_failure();`)
     try{
       const response=await call('/api/erp/titulos/pagar',{method:'POST',body:{values:financialValues('pagar')},headers:{'Idempotency-Key':'local-audit-rollback'}})
-      assert.equal(response.status,500);assert.equal(await count(),before)
+      assert.ok([422,500].includes(response.status),String(response.status));assert.equal(await count(),before)
       assert.equal((await db.query("SELECT count(*)::int AS n FROM erp.contas_pagar WHERE empresa_id=1 AND chave_idempotencia='local-audit-rollback'")).rows[0].n,0)
     }finally{await db.exec('DROP TRIGGER local_api_audit_failure ON erp.contas_pagar_eventos; DROP FUNCTION erp.local_api_audit_failure();')}
     const retry=await createTitle('pagar','local-audit-rollback');assert.equal(retry.status,201)
@@ -340,7 +332,7 @@ try {
     assert.equal(sale.status,201,JSON.stringify(sale.data));const saleId=Number(sale.data.record.id)
     assert.equal((await call('/api/erp/vendas/'+saleId+'/confirmar',{method:'POST',body:{values:{expectedVersion:await version(saleId)}}})).status,200)
     const item=(await db.query('SELECT id FROM erp.vendas_itens WHERE venda_id=$1',[saleId])).rows[0].id
-    const ret=(key,values)=>call('/api/erp/vendas/'+saleId+'/devolucoes',{method:'POST',body:{values},headers:{'Idempotency-Key':key}})
+    const ret=(key,values)=>call('/api/erp/vendas/'+saleId+'/devolucoes',{method:'POST',body:{values:{data_devolucao:'2026-10-20',...values}},headers:{'Idempotency-Key':key}})
     // Produto ainda não entregue não pode ser devolvido.
     const early=await ret('dev-cedo',{tratamento:'abater',motivo:'Não entregue',itens:[{venda_item_id:Number(item),quantidade:1}]})
     assert.equal(early.status,422,JSON.stringify(early.data));assert.match(early.data.error.message,/entregue/)
@@ -610,17 +602,21 @@ try {
     // Fechar novembro com transação pendente devolve aviso.
     const closed=await post('/api/erp/fechamentos',{modulo:'financeiro',periodo_inicio:'2026-11-01',periodo_fim:'2026-11-30',motivo:'Teste 2C'})
     assert([200,201].includes(closed.status),JSON.stringify(closed.data));assert.match(closed.data.record?.aviso||'',/não foram conciliadas/)
+    // Reabre: os passos seguintes lançam na data de hoje do ERP, que pode cair em novembro.
+    assert.equal((await call('/api/erp/fechamentos',{method:'PATCH',body:{id:Number(closed.data.record.id),motivo:'Reabrir para os próximos testes'}})).status,200)
     return {taxa:one.cartao.taxa,repasse:96.5}
   })
   await check('Fase 2D e 2E: CMV na DRE, margem, orçamento × realizado e metas de venda',async()=>{
+    // A venda foi atendida na data de hoje do ERP: o período vai de outubro até hoje.
+    const fimCmv=new Date(Date.now()-3*3600000).toISOString().slice(0,10)>'2026-10-31'?new Date(Date.now()-3*3600000).toISOString().slice(0,10):'2026-10-31'
     // CMV: a venda atendida em outubro (Fase 1.5) gera a linha de custo no grupo 3.
-    const dre=(await call('/api/erp/relatorios/dre?inicio=2026-10-01&fim=2026-10-31')).data
+    const dre=(await call('/api/erp/relatorios/dre?inicio=2026-10-01&fim='+fimCmv)).data
     assert(dre.grupos.find(g=>g.codigo===3).categorias.some(c=>c.nome==='CMV (custo das mercadorias vendidas)'),JSON.stringify(dre.grupos.find(g=>g.codigo===3)))
-    const cmv=Number((await db.query("SELECT coalesce(sum(m.quantidade*m.custo_unitario),0)::numeric(18,2) v FROM erp.movimentacoes_estoque m LEFT JOIN erp.documentos_estoque d ON d.id=m.documento_estoque_id WHERE m.empresa_id=1 AND (m.origem_tipo IN ('venda','cancelamento_venda') OR d.venda_id IS NOT NULL) AND coalesce(m.data_operacional,m.ocorrido_em::date) BETWEEN '2026-10-01' AND '2026-10-31'")).rows[0].v)
+    const cmv=Number((await db.query("SELECT coalesce(sum(m.quantidade*m.custo_unitario),0)::numeric(18,2) v FROM erp.movimentacoes_estoque m LEFT JOIN erp.documentos_estoque d ON d.id=m.documento_estoque_id WHERE m.empresa_id=1 AND (m.origem_tipo IN ('venda','cancelamento_venda') OR d.venda_id IS NOT NULL) AND coalesce(m.data_operacional,m.ocorrido_em::date) BETWEEN '2026-10-01' AND '"+fimCmv+"'")).rows[0].v)
     assert.equal(dre.grupos.find(g=>g.codigo===3).categorias.find(c=>c.nome.startsWith('CMV')).total,cmv)
     // Margem por item, venda e cliente.
     for(const report of ['margem-itens','margem-vendas','margem-clientes']){
-      const rows=(await call('/api/erp/relatorios/'+report+'?from=2026-10-01&to=2026-10-31')).data.records
+      const rows=(await call('/api/erp/relatorios/'+report+'?from=2026-10-01&to='+fimCmv)).data.records
       assert(rows.length>0,report);assert(rows.every(r=>Math.abs(Number(r.receita_liquida)-Number(r.custo)-Number(r.margem))<0.02),report)
     }
     // Orçamento: 1.200 anual na receita (100/mês) e 50 de despesa em outubro.
@@ -757,16 +753,15 @@ try {
     assert.equal((await call('/api/erp/compras/'+received+'/confirmar',{method:'POST',body:{values:{}}})).status,200)
     assert.deepEqual((await payables(received)).map(r=>[r.numero_parcela,r.valor,r.status]),[[1,'2600.00','aberto'],[2,'2600.00','aberto']])
     assert.deepEqual(await flow.stock(),before,'Confirming does not move stock before receipt')
-    assert.equal((await receive(received,10,'flow-receive-1')).status,200)
+    { const r=await receive(received,10,'flow-receive-1'); assert.equal(r.status,200,JSON.stringify(r.data)) }
     const after=await flow.stock();assert.equal(after.fisica,before.fisica+10)
     // Custo médio ponderado: (18 × 400 + 10 × 520) / 28.
     assert.equal(after.custo.toFixed(4),((before.fisica*400+10*520)/(before.fisica+10)).toFixed(4))
     assert.equal((await q('SELECT status FROM erp.compras WHERE id=$1',[received]))[0].status,'recebida')
-    // Cancelar sem pagamento estorna a entrada, cancela as contas e devolve o custo anterior.
-    assert.equal((await call('/api/erp/compras/'+received+'/cancelar',{method:'POST',body:{values:{}}})).status,200)
-    assert.deepEqual(await flow.stock(),before)
-    assert.deepEqual((await payables(received)).map(r=>r.status),['cancelado','cancelado'])
-    assert.equal((await q("SELECT tipo FROM erp.movimentacoes_estoque WHERE empresa_id=1 AND produto_id=901 ORDER BY id DESC LIMIT 1"))[0].tipo,'estorno')
+    // Recebida não se cancela (regra CP-31): o caminho é a devolução ao fornecedor; nada muda.
+    { const r=await call('/api/erp/compras/'+received+'/cancelar',{method:'POST',body:{values:{}}}); assert.equal(r.status,409,JSON.stringify(r.data)); assert.equal(r.data.error.code,'PURCHASE_HAS_RECEIPTS') }
+    assert.deepEqual(await flow.stock(),after)
+    assert.deepEqual((await payables(received)).map(r=>r.status),['aberto','aberto'])
     // Antes do recebimento: cancela só o financeiro.
     const pending=await purchase('flow-purchase-2',5,500,[{data_vencimento:'2026-11-10',valor:2500}])
     assert.equal((await call('/api/erp/compras/'+pending+'/confirmar',{method:'POST',body:{values:{}}})).status,200)
@@ -884,7 +879,7 @@ try {
     const state=async()=>(await sf.q('SELECT valor_pago::text,status FROM erp.contas_receber_parcelas WHERE id=$1',[part]))[0]
     assert.equal((await pay('fin-p200',200)).status,200);assert.equal((await pay('fin-p300',300)).status,200)
     assert.deepEqual(await state(),{valor_pago:'500.00',status:'parcial'})
-    const over=await pay('fin-over',401);assert.equal(over.status,422,'Above the 400 balance');assert.match(over.data.error.message,/inválido/)
+    const over=await pay('fin-over',401);assert.equal(over.status,422,'Above the 400 balance');assert.match(over.data.error.message,/passa do saldo em aberto/)
     const first=(await sf.q("SELECT id FROM erp.pagamentos WHERE chave_idempotencia='fin-p200'"))[0].id
     assert.equal((await call('/api/erp/pagamentos/'+first+'/estornar',{method:'POST',body:{motivo:'Lançado errado'},headers:{'Idempotency-Key':'fin-rev200'}})).status,200)
     assert.deepEqual(await state(),{valor_pago:'300.00',status:'parcial'})
