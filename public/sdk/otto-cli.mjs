@@ -6,13 +6,14 @@
 //   node otto-cli.mjs relatorio --site SITE_ID --nome canais --de 2026-11-01      (Analytics)
 //   node otto-cli.mjs erp clientes-listar --query silva --tabela                  (ERP)
 //   node otto-cli.mjs notas buscar --q reunião                                     (Notas)
+//   node otto-cli.mjs crm buscar-contatos --busca maria --tabela                   (CRM)
 // Opções gerais: --tabela (listas como tabela), --url https://… (outro endereço; ou OTTO_API_URL).
 import process from 'node:process'
 import { randomUUID } from 'node:crypto'
 
 const argv = process.argv.slice(2)
-// Produto: analytics (padrão) ou erp, como primeiro argumento.
-const produto = ['erp', 'analytics', 'notas'].includes(argv[0]) ? argv.shift() : 'analytics'
+// Produto: analytics (padrão), erp, notas ou crm, como primeiro argumento.
+const produto = ['erp', 'analytics', 'notas', 'crm'].includes(argv[0]) ? argv.shift() : 'analytics'
 const pegar = (nome) => { const i = argv.indexOf(nome); if (i < 0) return undefined; const v = argv[i + 1]; argv.splice(i, 2); return v }
 const origem = (pegar('--url') ?? process.env.OTTO_API_URL ?? 'https://ottogestao.com.br').replace(/\/$/, '')
 const tabela = argv.includes('--tabela'); if (tabela) argv.splice(argv.indexOf('--tabela'), 1)
@@ -53,7 +54,7 @@ function ajuda(lista, nome) {
   const grupos = {}
   for (const c of lista) (grupos[c.grupo] ??= []).push(c)
   const p = produto === 'analytics' ? '' : `${produto} `
-  console.log(`Otto ${{ erp: 'ERP', notas: 'Notas', analytics: 'Analytics' }[produto]} CLI. Uso: node otto-cli.mjs ${p}<comando> [--campo valor …] [--tabela]\nDetalhes de um comando: node otto-cli.mjs ${p}ajuda <comando>\n${produto === 'analytics' ? 'Comandos do ERP e das Notas: node otto-cli.mjs erp ajuda · node otto-cli.mjs notas ajuda\n' : ''}`)
+  console.log(`Otto ${{ erp: 'ERP', notas: 'Notas', crm: 'CRM', analytics: 'Analytics' }[produto]} CLI. Uso: node otto-cli.mjs ${p}<comando> [--campo valor …] [--tabela]\nDetalhes de um comando: node otto-cli.mjs ${p}ajuda <comando>\n${produto === 'analytics' ? 'Comandos do ERP, das Notas e do CRM: node otto-cli.mjs erp ajuda · notas ajuda · crm ajuda\n' : ''}`)
   for (const [g, cs] of Object.entries(grupos)) { console.log(g); for (const c of cs) console.log(`  ${c.nome.padEnd(28)} ${c.titulo}`); console.log('') }
   if (!chave) console.log('Defina OTTO_API_KEY com uma chave de Analytics → API e chaves.')
 }

@@ -6,6 +6,8 @@ import { retryPending } from './webhooks'
 import { wakeRuns } from './flows'
 import { runBroadcasts } from './broadcasts'
 import { askRatings, slaAlerts } from './teams'
+import { entregarFila } from './webhooksSaida'
+import { pontuarPendentes } from './pontuacao'
 
 type Part = { name: string; run: () => Promise<unknown> }
 const parts: Part[] = [
@@ -14,6 +16,8 @@ const parts: Part[] = [
   { name: 'prazos', run: () => slaAlerts(appDb.service) },
   { name: 'avaliacoes', run: () => askRatings({ service: appDb.service }) },
   { name: 'disparos', run: () => runBroadcasts({ service: appDb.service }, { budgetMs: 30000 }) },
+  { name: 'webhooks_saida', run: () => entregarFila(appDb.service) },
+  { name: 'pontuacao', run: () => pontuarPendentes(appDb.service) },
 ]
 /** Later stages add their own minute work here (broadcasts, response times…). */
 export function addTickPart(part: Part) { if (!parts.some(p => p.name === part.name)) parts.push(part) }

@@ -58,7 +58,7 @@ const isPublicRoute = createRouteMatcher([
 // These read endpoints authenticate through withErpHttp and return its JSON
 // 401/403 envelope. Keep Clerk middleware active so auth() has its context.
 // A API v1 do Analytics também responde 401 em JSON (aceita login ou chave de API).
-const isErpJsonReadRoute = createRouteMatcher(['/api/erp/dashboards(.*)', '/api/erp/acesso', '/api/contador(.*)', '/api/analytics/v1(.*)', '/api/erp/v1(.*)', '/api/notas/v1(.*)'])
+const isErpJsonReadRoute = createRouteMatcher(['/api/erp/dashboards(.*)', '/api/erp/acesso', '/api/contador(.*)', '/api/analytics/v1(.*)', '/api/erp/v1(.*)', '/api/notas/v1(.*)', '/api/crm/v1(.*)'])
 
 const handleClerkMiddleware = clerkMiddleware(async (auth, request) => {
   if (!isPublicRoute(request) && !isErpJsonReadRoute(request)) {
@@ -75,7 +75,7 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
     '/api/clerk/reconcile', '/api/chatgptplugin/internal/maintenance', '/api/erp/internal/automacoes', '/api/crm/internal/tick', '/api/inbox/internal/tick', '/api/notas/internal/tarefas', '/api/analytics/internal/limpeza']
     .includes(request.nextUrl.pathname)) return NextResponse.next()
   // API v1 do Analytics com chave de API (Bearer otto_sk_…) ou a especificação: o handler confere a chave.
-  if (/^\/api\/(analytics|erp|notas)\/v1(\/|$)/.test(request.nextUrl.pathname)
+  if (/^\/api\/(analytics|erp|notas|crm)\/v1(\/|$)/.test(request.nextUrl.pathname)
     && (/\/v1\/openapi\.json$/.test(request.nextUrl.pathname) || /^bearer\s+otto_sk_/i.test(request.headers.get('authorization') ?? ''))) return NextResponse.next()
   // Link temporário do DANFSe/XML: o token assinado é a credencial (validado no handler).
   if (request.nextUrl.pathname.startsWith('/api/public/nfse/') || request.nextUrl.pathname.startsWith('/api/public/documentos-comerciais/')) return NextResponse.next()

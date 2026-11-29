@@ -7,7 +7,7 @@ import { api } from './api'
 import { Card, campoCls, Notice, Page, perigo, primario, quando, secundario, Vazio } from './ui'
 
 const semAssinatura = () => () => undefined
-const NOME = { analytics: 'Analytics', erp: 'ERP', notas: 'Notas' } as const
+const NOME = { analytics: 'Analytics', erp: 'ERP', notas: 'Notas', crm: 'CRM' } as const
 
 type Chave = { id: string; nome: string; prefixo: string; criado_por: string; escopos: string[]; ultimo_uso: string | null; revogada_em: string | null; created_at: string }
 
@@ -16,7 +16,7 @@ export function ChavesView() {
   const [erro, setErro] = useState<string | null>(null)
   const [nome, setNome] = useState('')
   type Acesso = 'nenhum' | 'leitura' | 'escrita'
-  const [acesso, setAcesso] = useState<{ analytics: Acesso; erp: Acesso; notas: Acesso }>({ analytics: 'leitura', erp: 'nenhum', notas: 'nenhum' })
+  const [acesso, setAcesso] = useState<{ analytics: Acesso; erp: Acesso; notas: Acesso; crm: Acesso }>({ analytics: 'leitura', erp: 'nenhum', notas: 'nenhum', crm: 'nenhum' })
   const [nova, setNova] = useState<string | null>(null)
   const [copiado, setCopiado] = useState(false)
   const recarregar = useCallback(async () => {
@@ -26,10 +26,10 @@ export function ChavesView() {
   const criar = async () => {
     if (!nome.trim()) { setErro('Dê um nome à chave (ex.: Planilha do financeiro).'); return }
     try {
-      const escopos = (['analytics', 'erp', 'notas'] as const).flatMap(p => acesso[p] === 'nenhum' ? [] : acesso[p] === 'escrita' ? [`${p}:leitura`, `${p}:escrita`] : [`${p}:leitura`])
+      const escopos = (['analytics', 'erp', 'notas', 'crm'] as const).flatMap(p => acesso[p] === 'nenhum' ? [] : acesso[p] === 'escrita' ? [`${p}:leitura`, `${p}:escrita`] : [`${p}:leitura`])
       if (!escopos.length) { setErro('Escolha o acesso a pelo menos um produto (Analytics, ERP ou Notas).'); return }
       const r = await api<{ segredo: string }>('chaves', { json: { nome, escopos } })
-      setNova(r.segredo); setCopiado(false); setNome(''); setAcesso({ analytics: 'leitura', erp: 'nenhum', notas: 'nenhum' }); await recarregar()
+      setNova(r.segredo); setCopiado(false); setNome(''); setAcesso({ analytics: 'leitura', erp: 'nenhum', notas: 'nenhum', crm: 'nenhum' }); await recarregar()
     } catch (e) { setErro((e as Error).message) }
   }
   const origem = useSyncExternalStore(semAssinatura, () => window.location.origin, () => 'https://ottogestao.com.br')
@@ -38,7 +38,7 @@ export function ChavesView() {
       <Card title="Nova chave">
         <div className="flex flex-wrap items-center gap-2">
           <input aria-label="Nome da chave" placeholder="Ex.: Planilha do financeiro" value={nome} maxLength={80} onChange={e => setNome(e.target.value)} className={`${campoCls} min-w-[240px] flex-1`} />
-          {(['analytics', 'erp', 'notas'] as const).map(p => <label key={p} className="flex items-center gap-1.5 text-[13px] text-[#333]">{NOME[p]}
+          {(['analytics', 'erp', 'notas', 'crm'] as const).map(p => <label key={p} className="flex items-center gap-1.5 text-[13px] text-[#333]">{NOME[p]}
             <select aria-label={`Acesso ao ${NOME[p]}`} value={acesso[p]} onChange={e => setAcesso({ ...acesso, [p]: e.target.value as Acesso })} className={campoCls}>
               <option value="nenhum">sem acesso</option><option value="leitura">só lê</option><option value="escrita">lê e altera</option></select></label>)}
           <button type="button" className={primario} onClick={() => void criar()}>Criar chave</button>
@@ -55,7 +55,7 @@ export function ChavesView() {
       {!chaves ? <div className="h-24 animate-pulse rounded-2xl bg-[#f0f0f0]" /> : !chaves.length ? <Vazio titulo="Nenhuma chave ainda">Crie uma chave para usar a API ou o CLI.</Vazio>
         : <Card className="p-0"><ul className="divide-y divide-[#f2f2f2]">{chaves.map(c => <li key={c.id} className="flex flex-wrap items-center gap-3 px-5 py-3" data-chave>
           <span className="min-w-0 flex-1"><span className="block text-[14px] font-medium text-[#111]">{c.nome} {c.revogada_em ? <span className="ml-1 rounded bg-[#f3f3f3] px-1.5 py-0.5 text-[11px] font-normal text-[#888]">revogada</span> : null}</span>
-            <span className="block text-[12px] text-[#888]"><code>{c.prefixo}…</code> · {(['analytics', 'erp', 'notas'] as const).filter(p => c.escopos.includes(`${p}:leitura`)).map(p => `${NOME[p]} ${c.escopos.includes(`${p}:escrita`) ? 'lê e altera' : 'só lê'}`).join(' · ')} · criada {quando(c.created_at)} · último uso {c.ultimo_uso ? quando(c.ultimo_uso) : 'nunca'}</span></span>
+            <span className="block text-[12px] text-[#888]"><code>{c.prefixo}…</code> · {(['analytics', 'erp', 'notas', 'crm'] as const).filter(p => c.escopos.includes(`${p}:leitura`)).map(p => `${NOME[p]} ${c.escopos.includes(`${p}:escrita`) ? 'lê e altera' : 'só lê'}`).join(' · ')} · criada {quando(c.created_at)} · último uso {c.ultimo_uso ? quando(c.ultimo_uso) : 'nunca'}</span></span>
           {!c.revogada_em ? <button type="button" className={perigo} onClick={async () => { if (!confirm(`Revogar a chave "${c.nome}"? O que usa ela para de funcionar na hora.`)) return
             try { await api(`chaves/${c.id}`, { method: 'DELETE' }); await recarregar() } catch (e) { setErro((e as Error).message) } }}>Revogar</button> : null}
         </li>)}</ul></Card>}
@@ -75,6 +75,7 @@ node otto.mjs relatorio --site SITE_ID --nome canais --de 2026-11-01`}</pre>
             <a className={secundario} href="/desenvolvedores/analytics" target="_blank" rel="noreferrer">Documentação: Analytics</a>
             <a className={secundario} href="/desenvolvedores/erp" target="_blank" rel="noreferrer">Documentação: ERP</a>
             <a className={secundario} href="/desenvolvedores/notas" target="_blank" rel="noreferrer">Documentação: Notas</a>
+            <a className={secundario} href="/desenvolvedores/crm" target="_blank" rel="noreferrer">Documentação: CRM</a>
             <a className={secundario} href="/api/analytics/v1/openapi.json" target="_blank" rel="noreferrer">Especificação OpenAPI</a>
             <a className={secundario} href="/sdk/otto-cli.mjs" download>Baixar o CLI</a>
           </div>
