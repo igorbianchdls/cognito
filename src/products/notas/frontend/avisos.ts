@@ -11,6 +11,8 @@ import { notasApi } from './api'
 export type AvisoNotas = {
   id: string; tipo: 'mencao' | 'comentario' | 'atribuicao' | 'lembrete'; pagina_id: string | null; autor: string | null
   texto: string; lida_em: string | null; created_at: string; titulo: string | null; icone: string | null
+  /** Avisos de outros produtos (lembretes do CRM) levam o endereço para abrir. */
+  link?: string | null
 }
 type Caixa = { notificacoes: AvisoNotas[]; nao_lidas: number }
 
@@ -66,6 +68,7 @@ export function fraseDoAviso(n: AvisoNotas, pessoas: Pessoa[]) {
 
 /** Texto curto do aviso, para listas de notificações fora das Notas. */
 export function resumoDoAviso(n: AvisoNotas) {
+  if (n.link && !n.pagina_id) return n.texto
   const pagina = `${n.icone ? `${n.icone} ` : ''}${tituloExibido(n.titulo)}`
   return n.tipo === 'lembrete' || n.tipo === 'mencao' || !n.texto ? pagina : `${pagina}: “${n.texto}”`
 }

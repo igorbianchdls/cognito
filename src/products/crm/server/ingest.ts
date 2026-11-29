@@ -50,6 +50,14 @@ async function applyStatus(service: Query, channel: Channel, s: StatusUpdate) {
   return rows.length
 }
 
+/** O mesmo celular do Brasil com e sem o nono dígito (o WhatsApp às vezes manda sem): +55 DD 9XXXX-XXXX = +55 DD XXXX-XXXX. */
+export function phoneVariants(phone: string) {
+  const m = /^\+55(\d{2})(\d{8,9})$/.exec(phone)
+  if (!m) return [phone]
+  const [, ddd, n] = m
+  return n.length === 9 && n.startsWith('9') ? [phone, `+55${ddd}${n.slice(1)}`] : n.length === 8 && /^[6-9]/.test(n) ? [phone, `+55${ddd}9${n}`] : [phone]
+}
+
 async function contactFor(service: Query, channel: Channel, m: { contactId: string; contactName?: string; username?: string }) {
   const [known] = await service<{ contact_id: string; name: string }>(`SELECT i.contact_id, c.name FROM crm.contact_identities i JOIN crm.contacts c ON c.id = i.contact_id
     WHERE i.channel_id = $1 AND i.external_id = $2`, [channel.id, m.contactId])
@@ -59,7 +67,7 @@ async function contactFor(service: Query, channel: Channel, m: { contactId: stri
   }
   // The same phone already in the company (typed in, or from another number) is the same person.
   const phone = channel.kind === 'whatsapp' && /^[0-9]{8,15}$/.test(m.contactId) ? '+' + m.contactId : null
-  const byPhone = phone ? await service<{ id: string }>('SELECT id FROM crm.contacts WHERE workspace_id = $1 AND phone = $2 ORDER BY created_at LIMIT 1', [channel.workspace_id, phone]) : []
+  const byPhone = phone ? await service<{ id: string }>('SELECT id FROM crm.contacts WHERE workspace_id = $1 AND phone = ANY($2) ORDER BY created_at LIMIT 1', [channel.workspace_id, phoneVariants(phone)]) : []
   let contactId = byPhone[0]?.id
   if (!contactId) {
     const name = (m.contactName || (m.username ? '@' + m.username : null) || phone || 'Sem nome').slice(0, 120)

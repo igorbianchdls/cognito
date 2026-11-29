@@ -6,7 +6,7 @@ import { lembretesDevidos, type Item, type Propriedade } from '../shared/bases'
 import { comoPessoa, consultaDoServidor, type Client, type Contexto } from './db'
 
 export type TipoAviso = 'mencao' | 'comentario' | 'atribuicao' | 'lembrete'
-export type Notificacao = { id: string; tipo: TipoAviso; pagina_id: string | null; autor: string | null; texto: string; lida_em: string | null; created_at: string; titulo: string | null; icone: string | null }
+export type Notificacao = { id: string; tipo: TipoAviso; pagina_id: string | null; autor: string | null; texto: string; lida_em: string | null; created_at: string; titulo: string | null; icone: string | null; link?: string | null }
 
 /**
  * Avisa as pessoas (menos quem age). Quem não é da empresa é ignorado pela política; cada aviso vai num savepoint para
@@ -31,7 +31,7 @@ export async function avisar(client: Client, ctx: Contexto, para: string[], avis
 /** Os avisos da pessoa (os 50 mais recentes) e quantos não foram lidos. */
 export function listarNotificacoes(ctx: Contexto) {
   return comoPessoa(ctx, async client => {
-    const { rows } = await client.query(`SELECT n.id, n.tipo, n.pagina_id, n.autor, n.texto, n.lida_em, n.created_at, p.titulo, p.icone
+    const { rows } = await client.query(`SELECT n.id, n.tipo, n.pagina_id, n.autor, n.texto, n.lida_em, n.created_at, p.titulo, p.icone, to_jsonb(n) ->> 'link' AS link
       FROM notas.notificacoes n LEFT JOIN notas.paginas p ON p.id = n.pagina_id
       WHERE n.workspace_id = $1 AND n.user_id = editor.uid() ORDER BY n.created_at DESC LIMIT 50`, [ctx.orgId])
     const naoLidas = (await client.query('SELECT count(*)::int AS n FROM notas.notificacoes WHERE workspace_id = $1 AND user_id = editor.uid() AND lida_em IS NULL', [ctx.orgId])).rows[0].n as number

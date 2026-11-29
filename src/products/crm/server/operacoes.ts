@@ -12,8 +12,9 @@ import { InboxError, requireWriter, type Db, type Person, type Query } from './d
 import { ponteErpPadrao, type PonteErp } from './erp'
 import { recalcularPontuacao } from './pontuacao'
 import { period, report } from './reports'
-import { segmentContacts } from './segments'
+import { compileSegment, segmentContacts } from './segments'
 import { criarWebhook, EVENTOS_CRM, testarWebhook } from './webhooksSaida'
+import { OPERACOES_VENDAS } from './operacoesVendas'
 
 export type DepsCrm = { db: Db; send?: typeof fetch; erp?: PonteErp; removeMedia?: RemoveMedia }
 export type EscopoCrm = 'leitura' | 'escrita'
@@ -310,31 +311,109 @@ const entradaContato = () => ({
   campos: campos(),
 })
 
+const filtrosContato = () => ({
+  busca: z.string().max(80).optional().describe('Parte do nome, telefone ou e-mail.'), etiqueta: z.string().max(40).optional().describe('Nome da etiqueta.'),
+  empresa_id: uuid('Só desta empresa.').optional(), responsavel: pessoa().optional(), ciclo: z.enum(CICLOS).optional().describe('Fase.'),
+  pontuacao_minima: z.number().int().optional().describe('Só com pontuação a partir de.'), segmento_id: uuid('Só quem está neste segmento.').optional(),
+  campo: z.string().max(60).optional().describe('Campo personalizado (chave) para filtrar.'), campo_valor: z.string().max(200).optional().describe('Valor do campo (vazio = campo preenchido).'),
+  canal: z.enum(['whatsapp', 'instagram', 'messenger', 'teste']).optional().describe('Só quem fala por este canal.'),
+})
+type FiltroContato = { busca?: string; etiqueta?: string; empresa_id?: string; responsavel?: string; ciclo?: string; pontuacao_minima?: number; segmento_id?: string; campo?: string; campo_valor?: string; canal?: string }
+/** O WHERE (alias k) dos filtros de contatos, com os parâmetros. */
+async function filtroContatos(q: Query, p: Person, e: FiltroContato) {
+  const where = ['k.workspace_id = $1'], params: unknown[] = [p.orgId]
+  const add = (sql: string, v: unknown) => { params.push(v); where.push(sql.replaceAll('?', '$' + params.length)) }
+  if (e.busca) {
+    const digitos = e.busca.replace(/\D/g, '')
+    params.push(`%${e.busca}%`); const b = '$' + params.length
+    where.push(`(k.name ILIKE ${b} OR k.email ILIKE ${b}${digitos.length >= 3 ? ` OR k.phone LIKE '%${digitos}%'` : ''})`)
+  }
+  if (e.etiqueta) add('EXISTS (SELECT 1 FROM crm.contact_tags x JOIN crm.tags t ON t.id = x.tag_id WHERE x.contact_id = k.id AND lower(t.name) = lower(?))', e.etiqueta)
+  if (e.empresa_id) add('k.company_id = ?', e.empresa_id)
+  if (e.responsavel) { const r = quem(p, e.responsavel); if (r === null) where.push('k.owner IS NULL'); else add('k.owner = ?', r) }
+  if (e.ciclo) add('k.lifecycle = ?', e.ciclo)
+  if (e.pontuacao_minima !== undefined) add('k.score >= ?', e.pontuacao_minima)
+  if (e.canal) add('EXISTS (SELECT 1 FROM crm.contact_identities i JOIN crm.channels ch ON ch.id = i.channel_id WHERE i.contact_id = k.id AND ch.kind::text = ?)', e.canal)
+  if (e.campo) {
+    if (!/^[a-z][a-z0-9_]{0,59}$/.test(e.campo)) throw invalido('Campo inválido: use a chave do campo (crm_listar_campos).')
+    if (e.campo_valor) add(`(k.fields ->> '${e.campo}') ILIKE ?`, `%${e.campo_valor}%`)
+    else where.push(`coalesce(k.fields ->> '${e.campo}', '') <> ''`)
+  }
+  if (e.segmento_id) {
+    const [sg] = await q<{ rules: unknown }>('SELECT rules FROM crm.segments WHERE id = $1 AND workspace_id = $2', [e.segmento_id, p.orgId])
+    if (!sg) throw naoAchou('Segmento')
+    where.push(compileSegment(parseRules(sg.rules), params).replaceAll(/\bc\./g, 'k.'))
+  }
+  return { where: where.join(' AND '), params }
+}
+
 const contatos: OperacaoCrm[] = [
   op({ id: 'contatos.listar', ferramenta: 'crm_buscar_contatos', grupo: 'Contatos', titulo: 'Buscar contatos', metodo: 'GET', caminho: '/contatos', escopo: 'leitura',
-    descricao: 'Contatos por nome, telefone, e-mail, etiqueta, empresa, responsável, fase ou pontuação, com canais e última conversa. Traz o total para paginar.',
-    entrada: () => z.object({ busca: z.string().max(80).optional().describe('Parte do nome, telefone ou e-mail.'), etiqueta: z.string().max(40).optional().describe('Nome da etiqueta.'),
-      empresa_id: uuid('Só desta empresa.').optional(), responsavel: pessoa().optional(), ciclo: z.enum(CICLOS).optional().describe('Fase.'),
-      pontuacao_minima: z.number().int().optional().describe('Só com pontuação a partir de.'), ordenar: z.enum(['recentes', 'nome', 'pontuacao', 'ultima_conversa']).default('recentes').describe('Ordem.'),
+    descricao: 'Contatos por nome, telefone, e-mail, etiqueta, empresa, responsável, fase, pontuação, segmento ou campo personalizado, com canais e última conversa. Traz o total para paginar.',
+    entrada: () => z.object({ ...filtrosContato(), ordenar: z.enum(['recentes', 'nome', 'pontuacao', 'ultima_conversa']).default('recentes').describe('Ordem.'),
       limite: limite(200, 50), pagina: pagina() }).strict(),
     executar: x => comoPessoa(x, async q => {
-      const e = x.e, where = ['k.workspace_id = $1'], params: unknown[] = [x.p.orgId]
-      const add = (sql: string, v: unknown) => { params.push(v); where.push(sql.replaceAll('?', '$' + params.length)) }
-      if (e.busca) {
-        const digitos = e.busca.replace(/\D/g, '')
-        params.push(`%${e.busca}%`); const b = '$' + params.length
-        where.push(`(k.name ILIKE ${b} OR k.email ILIKE ${b}${digitos.length >= 3 ? ` OR k.phone LIKE '%${digitos}%'` : ''})`)
-      }
-      if (e.etiqueta) add('EXISTS (SELECT 1 FROM crm.contact_tags x JOIN crm.tags t ON t.id = x.tag_id WHERE x.contact_id = k.id AND lower(t.name) = lower(?))', e.etiqueta)
-      if (e.empresa_id) add('k.company_id = ?', e.empresa_id)
-      if (e.responsavel) { const r = quem(x.p, e.responsavel); if (r === null) where.push('k.owner IS NULL'); else add('k.owner = ?', r) }
-      if (e.ciclo) add('k.lifecycle = ?', e.ciclo)
-      if (e.pontuacao_minima !== undefined) add('k.score >= ?', e.pontuacao_minima)
-      const [{ total }] = await q<{ total: number }>(`SELECT count(*)::int AS total FROM crm.contacts k WHERE ${where.join(' AND ')}`, params)
-      const ordem = { recentes: 'k.created_at DESC', nome: 'lower(k.name)', pontuacao: 'k.score DESC, k.created_at DESC', ultima_conversa: 'last_at DESC NULLS LAST' }[e.ordenar]
-      const rows = await q<ContatoLinha>(`${CONTATO_SQL} WHERE ${where.join(' AND ')} ORDER BY ${ordem}, k.id LIMIT ${e.limite} OFFSET ${(e.pagina - 1) * e.limite}`, params)
-      return { contatos: rows.map(k => contatoResumo(k, x.origem)), total, pagina: e.pagina, tem_mais: e.pagina * e.limite < total }
+      const { where, params } = await filtroContatos(q, x.p, x.e)
+      const [{ total }] = await q<{ total: number }>(`SELECT count(*)::int AS total FROM crm.contacts k WHERE ${where}`, params)
+      const ordem = { recentes: 'k.created_at DESC', nome: 'lower(k.name)', pontuacao: 'k.score DESC, k.created_at DESC', ultima_conversa: 'last_at DESC NULLS LAST' }[x.e.ordenar]
+      const rows = await q<ContatoLinha>(`${CONTATO_SQL} WHERE ${where} ORDER BY ${ordem}, k.id LIMIT ${x.e.limite} OFFSET ${(x.e.pagina - 1) * x.e.limite}`, params)
+      return { contatos: rows.map(k => contatoResumo(k, x.origem)), total, pagina: x.e.pagina, tem_mais: x.e.pagina * x.e.limite < total }
     }) }),
+
+  op({ id: 'contatos.massa', ferramenta: 'crm_contatos_em_massa', grupo: 'Contatos', titulo: 'Ação em massa nos contatos', metodo: 'POST', caminho: '/contatos/em-massa', escopo: 'escrita',
+    descricao: 'Aplica uma ação a vários contatos de uma vez — os ids escolhidos ou todos os que um filtro da busca encontra (até 10 mil): colocar ou tirar etiqueta, definir responsável, mudar a fase ou excluir.',
+    entrada: () => z.object({ ids: z.array(z.string().uuid()).min(1).max(1000).optional().describe('Os contatos escolhidos.'),
+      filtro: z.object(filtrosContato()).strict().optional().describe('Ou: todos os contatos que este filtro encontra (os mesmos filtros da busca).'),
+      acao: z.enum(['etiquetar', 'tirar_etiqueta', 'atribuir', 'fase', 'excluir']).describe('O que fazer.'),
+      valor: z.string().max(80).optional().describe('A etiqueta, o responsável ("eu", "ninguem" ou id) ou a fase (lead, oportunidade, cliente, inativo).') }).strict(),
+    impacto: e => e.acao === 'excluir' ? 'Excluir os contatos escolhidos com conversas, negócios e atividades. Não dá para desfazer.' : (e.filtro ? 'Aplicar a todos os contatos do filtro.' : null),
+    executar: async x => {
+      const e = x.e
+      if (!e.ids && !e.filtro) throw invalido('Envie os ids ou um filtro.')
+      if (e.acao !== 'excluir' && !e.valor) throw invalido('Informe o valor da ação.')
+      if (e.acao === 'fase' && !(CICLOS as readonly string[]).includes(e.valor!)) throw invalido('Fase: lead, oportunidade, cliente ou inativo.')
+      const ids = await escrevendo(x, async q => {
+        const f = e.filtro ? await filtroContatos(q, x.p, e.filtro) : { where: 'k.workspace_id = $1 AND k.id = ANY($2)', params: [x.p.orgId, e.ids] }
+        const r = await q<{ id: string }>(`SELECT k.id FROM crm.contacts k WHERE ${f.where} LIMIT 10001`, f.params)
+        if (r.length > 10000) throw invalido('O filtro encontra mais de 10 mil contatos. Refine a busca.')
+        const lista = r.map(c => c.id)
+        if (!lista.length || e.acao === 'excluir') return lista
+        if (e.acao === 'etiquetar' || e.acao === 'tirar_etiqueta') {
+          let [t] = await q<{ id: string }>('SELECT id FROM crm.tags WHERE workspace_id = $1 AND lower(name) = lower($2)', [x.p.orgId, e.valor])
+          if (!t && e.acao === 'etiquetar') [t] = await q<{ id: string }>('INSERT INTO crm.tags (workspace_id, name) VALUES ($1, $2) RETURNING id', [x.p.orgId, e.valor!.slice(0, 40)])
+          if (!t) throw new InboxError('NOT_FOUND', `Etiqueta não existe: ${e.valor}.`, 404)
+          if (e.acao === 'etiquetar') await q('INSERT INTO crm.contact_tags (workspace_id, contact_id, tag_id) SELECT $1, unnest($2::uuid[]), $3 ON CONFLICT DO NOTHING', [x.p.orgId, lista, t.id])
+          else await q('DELETE FROM crm.contact_tags WHERE tag_id = $1 AND contact_id = ANY($2)', [t.id, lista])
+        } else if (e.acao === 'atribuir') await q('UPDATE crm.contacts SET owner = $2 WHERE id = ANY($1)', [lista, quem(x.p, e.valor)])
+        else await q('UPDATE crm.contacts SET lifecycle = $2 WHERE id = ANY($1)', [lista, e.valor])
+        return lista
+      })
+      if (e.acao === 'excluir') for (const id of ids) await deleteContact(x.p, id, { db: x.d.db, removeMedia: x.d.removeMedia })
+      return { acao: e.acao, contatos: ids.length }
+    } }),
+
+  op({ id: 'visoes.listar', grupo: 'Contatos', titulo: 'Visões salvas', metodo: 'GET', caminho: '/visoes', escopo: 'leitura',
+    descricao: 'Filtros salvos das listas de contatos e negócios: os seus e os compartilhados com a equipe.',
+    entrada: () => z.object({ entidade: z.enum(['contatos', 'negocios']).optional().describe('De qual lista.') }).strict(),
+    executar: x => comoPessoa(x, async q => ({ visoes: (await q<{ id: string; entity: string; name: string; filters: Record<string, unknown>; shared: boolean; user_id: string }>(
+      `SELECT id, entity, name, filters, shared, user_id FROM crm.views WHERE workspace_id = $1 AND (user_id = $2 OR shared) ${x.e.entidade ? 'AND entity = $3' : ''} ORDER BY name`,
+      x.e.entidade ? [x.p.orgId, x.p.userId, x.e.entidade] : [x.p.orgId, x.p.userId])).map(v => ({ id: v.id, entidade: v.entity, nome: v.name, filtros: v.filters, compartilhada: v.shared, sua: v.user_id === x.p.userId })) })) }),
+
+  op({ id: 'visoes.salvar', grupo: 'Contatos', titulo: 'Salvar visão', metodo: 'PUT', caminho: '/visoes', escopo: 'escrita',
+    descricao: 'Salva (ou atualiza, pelo id) uma visão: nome e os filtros da lista; compartilhada aparece para toda a equipe.',
+    entrada: () => z.object({ id: uuid('Visão a alterar.').optional(), entidade: z.enum(['contatos', 'negocios']).describe('De qual lista.'), nome: z.string().trim().min(1).max(60).describe('Nome.'),
+      filtros: z.record(z.unknown()).describe('Os filtros, como na busca.'), compartilhada: z.boolean().default(false).describe('Para toda a equipe.') }).strict(),
+    executar: x => comoPessoa(x, async q => {
+      if (JSON.stringify(x.e.filtros).length > 4000) throw invalido('Filtros grandes demais.')
+      const r = x.e.id ? await q<{ id: string }>('UPDATE crm.views SET name = $3, filters = $4, shared = $5 WHERE id = $1 AND workspace_id = $2 AND user_id = $6 RETURNING id', [x.e.id, x.p.orgId, x.e.nome, x.e.filtros, x.e.compartilhada, x.p.userId])
+        : await q<{ id: string }>('INSERT INTO crm.views (workspace_id, user_id, entity, name, filters, shared) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id', [x.p.orgId, x.p.userId, x.e.entidade, x.e.nome, x.e.filtros, x.e.compartilhada])
+      if (!r.length) throw naoAchou('Visão')
+      return { visao_id: r[0].id }
+    }) }),
+
+  op({ id: 'visoes.excluir', grupo: 'Contatos', titulo: 'Excluir visão', metodo: 'DELETE', caminho: '/visoes/{id}', escopo: 'escrita', descricao: 'Apaga uma visão sua.',
+    entrada: () => z.object({ id: uuid('Visão.') }).strict(),
+    executar: x => comoPessoa(x, async q => { const r = await q('DELETE FROM crm.views WHERE id = $1 AND workspace_id = $2 AND user_id = $3 RETURNING id', [x.e.id, x.p.orgId, x.p.userId]); if (!r.length) throw naoAchou('Visão'); return { excluida: true } }) }),
 
   op({ id: 'contatos.ler', ferramenta: 'crm_ler_contato', grupo: 'Contatos', titulo: 'Ficha do contato', metodo: 'GET', caminho: '/contatos/{id}', escopo: 'leitura',
     descricao: 'A ficha completa: dados, empresa, campos personalizados, etiquetas, canais, conversas, negócios, atividades em aberto, compras, avaliações e o vínculo com o ERP.',
@@ -663,15 +742,15 @@ const camposOps: OperacaoCrm[] = [
 
 // ---------------------------------------------------------------- funis e negócios
 
-type FunilLinha = { id: string; name: string; position: number; assign_mode: string; assign_team_id: string | null; team: string | null }
+type FunilLinha = { id: string; name: string; position: number; assign_mode: string; assign_team_id: string | null; team: string | null; rot_days: number }
 type EtapaLinha = { id: string; pipeline_id: string; name: string; kind: string; position: number; probability: number | null; n: number; valor: string | null }
 async function funis(q: Query, ws: string) {
-  const fs = await q<FunilLinha>(`SELECT p.id, p.name, p.position, p.assign_mode, p.assign_team_id, t.name AS team FROM crm.pipelines p LEFT JOIN crm.teams t ON t.id = p.assign_team_id
+  const fs = await q<FunilLinha>(`SELECT p.id, p.name, p.position, p.assign_mode, p.assign_team_id, t.name AS team, p.rot_days FROM crm.pipelines p LEFT JOIN crm.teams t ON t.id = p.assign_team_id
     WHERE p.workspace_id = $1 ORDER BY p.position, p.created_at`, [ws])
   const es = await q<EtapaLinha>(`SELECT s.id, s.pipeline_id, s.name, s.kind::text, s.position, s.probability,
       (SELECT count(*) FROM crm.deals d WHERE d.stage_id = s.id)::int AS n, (SELECT sum(value) FROM crm.deals d WHERE d.stage_id = s.id)::text AS valor
     FROM crm.pipeline_stages s WHERE s.workspace_id = $1 ORDER BY s.position`, [ws])
-  return fs.map(f => semVazios({ id: f.id, nome: f.name, distribuicao: f.assign_mode, time_id: f.assign_team_id, time: f.team,
+  return fs.map(f => semVazios({ id: f.id, nome: f.name, distribuicao: f.assign_mode, time_id: f.assign_team_id, time: f.team, dias_parado: f.rot_days,
     etapas: es.filter(e => e.pipeline_id === f.id).map(e => semVazios({ id: e.id, nome: e.name, tipo: e.kind, probabilidade: e.probability ?? (e.kind === 'aberto' ? undefined : e.kind === 'ganho' ? 100 : 0), negocios: e.n, valor: num(e.valor) ?? 0 })) }))
 }
 const etapaEntrada = () => z.object({ id: uuid('Etapa existente (omita para criar).').optional(), nome: z.string().trim().min(1).max(60).describe('Nome.'),
@@ -679,17 +758,24 @@ const etapaEntrada = () => z.object({ id: uuid('Etapa existente (omita para cria
 
 type NegocioLinha = { id: string; title: string; value: string | null; expected_close: string | null; owner: string | null; stage_id: string; stage: string; kind: string; probability: number | null
   pipeline_id: string; pipeline: string; contact_id: string | null; contact: string | null; company_id: string | null; company: string | null; source: string | null
-  closed_at: string | null; lost_reason: string | null; created_at: string; updated_at: string; erp_venda_id: string | null; erp_tipo: string | null }
+  closed_at: string | null; lost_reason: string | null; created_at: string; updated_at: string; erp_venda_id: string | null; erp_tipo: string | null
+  position: number; next_at: string | null; next_title: string | null; next_kind: string | null; last_activity: string; rot_days: number }
 const NEGOCIO_SQL = `SELECT d.id, d.title, d.value::text, d.expected_close, d.owner, d.stage_id, s.name AS stage, s.kind::text, s.probability, d.pipeline_id, p.name AS pipeline,
-    d.contact_id, k.name AS contact, d.company_id, co.name AS company, d.source, d.closed_at, d.lost_reason, d.created_at, d.updated_at, d.erp_venda_id::text, d.erp_tipo
-  FROM crm.deals d JOIN crm.pipeline_stages s ON s.id = d.stage_id JOIN crm.pipelines p ON p.id = d.pipeline_id
+    d.contact_id, k.name AS contact, d.company_id, co.name AS company, d.source, d.closed_at, d.lost_reason, d.created_at, d.updated_at, d.erp_venda_id::text, d.erp_tipo,
+    d.position, nx.due_at AS next_at, nx.title AS next_title, nx.kind AS next_kind, p.rot_days,
+    greatest(d.updated_at, (SELECT max(coalesce(t.done_at, t.created_at)) FROM crm.tasks t WHERE t.deal_id = d.id)) AS last_activity
+  FROM crm.deals d LEFT JOIN LATERAL (SELECT t.due_at, t.title, t.kind FROM crm.tasks t WHERE t.deal_id = d.id AND t.done_at IS NULL ORDER BY t.due_at NULLS LAST, t.created_at LIMIT 1) nx ON true JOIN crm.pipeline_stages s ON s.id = d.stage_id JOIN crm.pipelines p ON p.id = d.pipeline_id
   LEFT JOIN crm.contacts k ON k.id = d.contact_id LEFT JOIN crm.companies co ON co.id = d.company_id`
 const negocioResumo = (r: NegocioLinha, o: string) => semVazios({
   id: r.id, titulo: r.title, funil: r.pipeline, funil_id: r.pipeline_id, etapa: r.stage, etapa_id: r.stage_id, situacao: r.kind, valor: num(r.value),
   probabilidade: r.probability ?? undefined, previsao: r.expected_close, contato: r.contact, contato_id: r.contact_id, empresa: r.company, empresa_id: r.company_id,
   responsavel_id: r.owner, origem: r.source, motivo_perda: r.lost_reason, fechado_em: r.closed_at, criado_em: r.created_at, atualizado_em: r.updated_at,
-  erp: r.erp_venda_id ? { tipo: r.erp_tipo, id: Number(r.erp_venda_id) } : undefined, link: linkNegocio(o, r.id),
+  erp: r.erp_venda_id ? { tipo: r.erp_tipo, id: Number(r.erp_venda_id) } : undefined, posicao: r.position,
+  proxima_atividade: r.next_title ? semVazios({ titulo: r.next_title, tipo: r.next_kind, quando: r.next_at, atrasada: r.next_at && new Date(r.next_at) < new Date() ? true : undefined }) : undefined,
+  ultima_atividade_em: r.last_activity, parado_ha_dias: r.kind === 'aberto' ? paradoHa(r) : undefined, link: linkNegocio(o, r.id),
 })
+const paradoHa = (r: Pick<NegocioLinha, 'last_activity' | 'rot_days'>) => { const d = Math.floor((Date.now() - new Date(r.last_activity).getTime()) / 86400_000); return d >= r.rot_days ? d : undefined }
+const PARADO_SQL = `greatest(d.updated_at, (SELECT max(coalesce(t.done_at, t.created_at)) FROM crm.tasks t WHERE t.deal_id = d.id)) < now() - make_interval(days => p.rot_days)`
 async function acharFunilEtapa(q: Query, ws: string, funil: string | undefined, etapa: string | undefined, atualFunil?: string) {
   let pipelineId = atualFunil
   if (funil || !pipelineId) {
@@ -746,7 +832,7 @@ const negocios: OperacaoCrm[] = [
   op({ id: 'funis.alterar', ferramenta: 'crm_alterar_funil', grupo: 'Negócios', titulo: 'Alterar funil', metodo: 'PATCH', caminho: '/funis/{id}', escopo: 'escrita',
     descricao: 'Renomeia o funil, liga o rodízio (negócio novo sem responsável vai para a próxima pessoa disponível do time) e/ou troca a lista de etapas (as que saírem precisam estar vazias).',
     entrada: () => z.object({ id: uuid('Funil.'), nome: z.string().trim().min(1).max(80).optional().describe('Nome.'), distribuicao: z.enum(['manual', 'rodizio']).optional().describe('Como os negócios novos ganham responsável.'),
-      time_id: uuid('Time do rodízio (de CRM → Configurações → Times).').nullable().optional(), etapas: z.array(etapaEntrada()).min(2).max(20).optional().describe('A lista completa de etapas, em ordem.') }).strict(),
+      time_id: uuid('Time do rodízio (de CRM → Configurações → Times).').nullable().optional(), dias_parado: z.number().int().min(1).max(365).optional().describe('Depois de quantos dias sem atividade o negócio aparece como parado.'), etapas: z.array(etapaEntrada()).min(2).max(20).optional().describe('A lista completa de etapas, em ordem.') }).strict(),
     executar: x => escrevendo(x, async q => {
       const ws = x.p.orgId
       const [f] = await q<{ id: string }>('SELECT id FROM crm.pipelines WHERE id = $1 AND workspace_id = $2', [x.e.id, ws])
@@ -756,7 +842,7 @@ const negocios: OperacaoCrm[] = [
         if (!t.assign_team_id) throw invalido('Para o rodízio, informe o time (time_id).')
       }
       if (x.e.time_id) { const [t] = await q('SELECT 1 FROM crm.teams WHERE id = $1 AND workspace_id = $2', [x.e.time_id, ws]); if (!t) throw naoAchou('Time') }
-      const { sets, vals } = montarUpdate([['name', x.e.nome], ['assign_mode', x.e.distribuicao], ['assign_team_id', x.e.time_id]])
+      const { sets, vals } = montarUpdate([['name', x.e.nome], ['assign_mode', x.e.distribuicao], ['assign_team_id', x.e.time_id], ['rot_days', x.e.dias_parado]])
       if (sets.length) await q(`UPDATE crm.pipelines SET ${sets.join(', ')} WHERE id = $1`, [f.id, ...vals])
       if (x.e.etapas) {
         const atuais = await q<{ id: string; n: number; name: string }>('SELECT s.id, s.name, (SELECT count(*) FROM crm.deals d WHERE d.stage_id = s.id)::int AS n FROM crm.pipeline_stages s WHERE s.pipeline_id = $1', [f.id])
@@ -777,8 +863,9 @@ const negocios: OperacaoCrm[] = [
     descricao: 'Negócios com etapa, valor, probabilidade, previsão, contato, empresa e responsável. Filtre por funil, etapa, situação, contato, empresa, responsável, previsão ou busca.',
     entrada: () => z.object({ funil: z.string().max(80).optional().describe('Funil (nome ou id).'), etapa: z.string().max(60).optional().describe('Etapa (nome ou id).'),
       situacao: z.enum(['aberto', 'ganho', 'perdido', 'todos']).default('aberto').describe('Tipo da etapa.'), contato_id: uuid('Só deste contato.').optional(), empresa_id: uuid('Só desta empresa.').optional(),
-      responsavel: pessoa().optional(), previsao_de: dia('Previsão a partir de').optional(), previsao_ate: dia('Previsão até').optional(), busca: z.string().max(80).optional().describe('Parte do título, contato ou empresa.'),
-      ordenar: z.enum(['atualizados', 'valor', 'previsao', 'criados']).default('atualizados').describe('Ordem.'), limite: limite(500, 100), pagina: pagina() }).strict(),
+      responsavel: pessoa().optional(), previsao_de: dia('Previsão a partir de').optional(), previsao_ate: dia('Previsão até').optional(), busca: z.string().max(80).optional().describe('Parte do título, contato ou empresa.'), parados: z.boolean().optional().describe('Só os abertos sem atividade há mais dias que o limite do funil.'),
+      sem_proxima_atividade: z.boolean().optional().describe('Só os abertos sem nenhuma atividade agendada.'),
+      ordenar: z.enum(['atualizados', 'valor', 'previsao', 'criados', 'posicao']).default('atualizados').describe('Ordem.'), limite: limite(1000, 100), pagina: pagina() }).strict(),
     executar: x => comoPessoa(x, async q => {
       const e = x.e, where = ['d.workspace_id = $1'], params: unknown[] = [x.p.orgId]
       const add = (sql: string, v: unknown) => { params.push(v); where.push(sql.replaceAll('?', `$${params.length}`)) }
@@ -791,10 +878,12 @@ const negocios: OperacaoCrm[] = [
       if (e.previsao_de) add('d.expected_close >= ?::date', e.previsao_de)
       if (e.previsao_ate) add('d.expected_close <= ?::date', e.previsao_ate)
       if (e.busca) add('(d.title ILIKE ? OR k.name ILIKE ? OR co.name ILIKE ?)', `%${e.busca}%`)
+      if (e.parados) where.push(`s.kind = 'aberto' AND ${PARADO_SQL}`)
+      if (e.sem_proxima_atividade) where.push(`s.kind = 'aberto' AND NOT EXISTS (SELECT 1 FROM crm.tasks t WHERE t.deal_id = d.id AND t.done_at IS NULL)`)
       const filtro = where.join(' AND ')
       const [t] = await q<{ total: number; valor: string | null; ponderado: string | null }>(`SELECT count(*)::int AS total, sum(d.value)::text AS valor, sum(d.value * coalesce(s.probability, 50) / 100.0)::text AS ponderado
         FROM crm.deals d JOIN crm.pipeline_stages s ON s.id = d.stage_id JOIN crm.pipelines p ON p.id = d.pipeline_id LEFT JOIN crm.contacts k ON k.id = d.contact_id LEFT JOIN crm.companies co ON co.id = d.company_id WHERE ${filtro}`, params)
-      const ordem = { atualizados: 'd.updated_at DESC', valor: 'd.value DESC NULLS LAST', previsao: 'd.expected_close NULLS LAST', criados: 'd.created_at DESC' }[e.ordenar]
+      const ordem = { atualizados: 'd.updated_at DESC', valor: 'd.value DESC NULLS LAST', previsao: 'd.expected_close NULLS LAST', criados: 'd.created_at DESC', posicao: 'd.position' }[e.ordenar]
       const rows = await q<NegocioLinha>(`${NEGOCIO_SQL} WHERE ${filtro} ORDER BY ${ordem}, d.id LIMIT ${e.limite} OFFSET ${(e.pagina - 1) * e.limite}`, params)
       return { negocios: rows.map(r => negocioResumo(r, x.origem)), total: t.total, valor_total: Number(t.valor ?? 0), valor_ponderado: Math.round(Number(t.ponderado ?? 0) * 100) / 100,
         pagina: e.pagina, tem_mais: e.pagina * e.limite < t.total, link: `${x.origem}/crm/negocios` }
@@ -843,7 +932,8 @@ const negocios: OperacaoCrm[] = [
   op({ id: 'negocios.alterar', ferramenta: 'crm_alterar_negocio', grupo: 'Negócios', titulo: 'Alterar ou mover negócio', metodo: 'PATCH', caminho: '/negocios/{id}', escopo: 'escrita',
     descricao: 'Altera título, valor, etapa (move no funil; ganho/perdido fecha), contato, empresa, previsão, responsável, anotações, campos e motivo da perda. Só o que for enviado muda.',
     entrada: () => { const c = entradaNegocio(); return z.object({ id: uuid('Negócio.'), ...Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v.optional()])) as { [K in keyof typeof c]: z.ZodOptional<(typeof c)[K]> },
-      motivo_perda: z.string().max(300).nullable().optional().describe('Por que foi perdido (ao mover para uma etapa de perda).') }).strict() },
+      motivo_perda: z.string().max(300).nullable().optional().describe('Por que foi perdido (ao mover para uma etapa de perda).'),
+      posicao: z.number().optional().describe('Ordem dentro da etapa no quadro (menor fica em cima).') }).strict() },
     executar: x => escrevendo(x, async q => {
       const ws = x.p.orgId, e = x.e
       const [atual] = await q<{ pipeline_id: string; fields: Record<string, unknown> }>('SELECT pipeline_id, fields FROM crm.deals WHERE id = $1 AND workspace_id = $2', [e.id, ws])
@@ -854,7 +944,7 @@ const negocios: OperacaoCrm[] = [
       const fields = e.campos ? await camposConferidos(q, ws, 'negocio', atual.fields, e.campos) : undefined
       const { sets, vals } = montarUpdate([['pipeline_id', pipelineId !== atual.pipeline_id ? pipelineId : undefined], ['stage_id', stageId], ['title', e.titulo], ['value', e.valor],
         ['contact_id', e.contato_id], ['company_id', e.empresa_id], ['expected_close', e.previsao], ['owner', quem(x.p, e.responsavel)], ['notes', e.anotacoes], ['source', e.origem],
-        ['fields', fields], ['lost_reason', e.motivo_perda]])
+        ['fields', fields], ['lost_reason', e.motivo_perda], ['position', e.posicao]])
       if (!sets.length) throw invalido('Nada para alterar.')
       await q(`UPDATE crm.deals SET ${sets.join(', ')} WHERE id = $1`, [e.id, ...vals])
       const [d] = await q<NegocioLinha>(`${NEGOCIO_SQL} WHERE d.id = $1`, [e.id])
@@ -1123,6 +1213,15 @@ const marketing: OperacaoCrm[] = [
 // ---------------------------------------------------------------- ERP
 
 const erp: OperacaoCrm[] = [
+  op({ id: 'erp.itens', ferramenta: 'crm_produtos_do_erp', grupo: 'ERP', titulo: 'Buscar produtos e serviços do ERP', metodo: 'GET', caminho: '/erp/itens', escopo: 'leitura',
+    descricao: 'Produtos e serviços ativos do ERP pelo nome ou código, com o preço do cadastro: para pôr no negócio (produto_erp_id ou servico_erp_id) e depois gerar o orçamento.',
+    entrada: () => z.object({ busca: z.string().trim().min(1).max(80).describe('Parte do nome ou do código.') }).strict(),
+    executar: async x => {
+      const ponte = x.d.erp ?? ponteErpPadrao
+      if (!ponte.buscarItens) return { itens: [] }
+      return { itens: await ponte.buscarItens(x.p, x.e.busca) }
+    } }),
+
   op({ id: 'erp.contato', ferramenta: 'crm_contato_no_erp', grupo: 'ERP', titulo: 'Ligar contato ao cliente do ERP', metodo: 'POST', caminho: '/contatos/{id}/erp', escopo: 'escrita',
     descricao: 'Liga o contato a um cliente do ERP: a um existente (cliente_erp_id) ou cadastrando um novo com CPF/CNPJ. Depois os negócios dele podem virar orçamento ou venda no ERP.',
     entrada: () => z.object({ id: uuid('Contato.'), cliente_erp_id: z.number().int().positive().optional().describe('Cliente que já existe no ERP.'),
@@ -1237,5 +1336,5 @@ const webhooks: OperacaoCrm[] = [
     executar: async x => { await escrevendo(x, async () => undefined); return testarWebhook(x.d.db.service, x.p.orgId, x.e.id, x.d.send) } }),
 ]
 
-export const OPERACOES_CRM: OperacaoCrm[] = [...atendimento, ...contatos, ...empresas, ...camposOps, ...negocios, ...atividades, ...marketing, ...erp, ...webhooks]
+export const OPERACOES_CRM: OperacaoCrm[] = [...atendimento, ...contatos, ...empresas, ...camposOps, ...negocios, ...atividades, ...marketing, ...OPERACOES_VENDAS, ...erp, ...webhooks]
 export const operacaoCrm = new Map(OPERACOES_CRM.map(o => [o.id, o]))

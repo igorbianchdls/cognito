@@ -15,6 +15,8 @@ const isPublicRoute = createRouteMatcher([
   '/api/crm/webhook/(.*)',
   '/api/crm/vendas/(.*)',
   '/api/crm/sair',
+  '/api/crm/formulario/(.*)',
+  '/f/(.*)',
   '/api/inbox/webhook/(.*)',
   '/api/inbox/vendas/(.*)',
   '/api/inbox/sair',

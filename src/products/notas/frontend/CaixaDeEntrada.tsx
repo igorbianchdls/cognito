@@ -28,7 +28,8 @@ export function CaixaDeEntrada({ classe }: { classe: string }) {
   const abrir = (n: AvisoNotas) => {
     setAncora(null)
     if (!n.lida_em) void lerAvisos([n.id])
-    if (n.pagina_id) router.push(`/notas/${n.pagina_id}`)
+    if (n.link) router.push(n.link)
+    else if (n.pagina_id) router.push(`/notas/${n.pagina_id}`)
   }
 
   return <>

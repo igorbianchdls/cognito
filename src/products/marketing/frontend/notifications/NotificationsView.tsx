@@ -55,7 +55,7 @@ function useAllNotifications(): AppNotification[] {
   const { notificacoes } = useAvisosNotas()
   return useMemo(() => [...all, ...notificacoes.map(a => ({
     id: NOTAS + a.id, kind: 'notas' as const, title: fraseDoAviso(a, pessoas), text: resumoDoAviso(a), date: localDate(a.created_at),
-    read: Boolean(a.lida_em), href: a.pagina_id ? `/notas/${a.pagina_id}` : undefined, action: 'Abrir página',
+    read: Boolean(a.lida_em), href: a.link ?? (a.pagina_id ? `/notas/${a.pagina_id}` : undefined), action: a.link ? 'Abrir' : 'Abrir página',
   }))], [all, notificacoes, pessoas])
 }
 
