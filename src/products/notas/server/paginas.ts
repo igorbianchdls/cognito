@@ -365,3 +365,41 @@ export async function enviarArquivo(ctx: Contexto, arquivo: { nome: string; tipo
   await gravarArquivo(path, arquivo.conteudo, arquivo.tipo)
   return { url: `/api/notas/arquivos/${path}` }
 }
+
+/**
+ * Conteúdo mudado pela API ou pelo conector: a edição entra no documento colaborativo (o mesmo dos editores abertos,
+ * que recebem o texto no próximo salvamento sem recarregar), o histórico guarda o antes e quem foi mencionado agora
+ * recebe aviso. Uma transação só, com a linha travada: duas edições ao mesmo tempo entram uma depois da outra.
+ */
+export function editarConteudoDaPagina(ctx: Contexto, id: string, edicao: import('./documento').Edicao) {
+  return comoPessoa(ctx, async client => {
+    await exigirLeitura(client, ctx)
+    const atual = await exigirEdicao(client, ctx, id)
+    if (atual.tipo === 'base') throw new NotasError(409, 'Esta página é uma base de dados: use as operações de base (consultar, criar e editar itens).')
+    if (atual.bloqueada) throw new NotasError(409, 'A página está bloqueada. Desbloqueie para editar.')
+    const { rows } = await client.query('SELECT estado_yjs FROM notas.paginas WHERE id = $1 FOR UPDATE', [id])
+    const { editarDocumento } = await import('./documento')
+    const r = await editarDocumento(rows[0]?.estado_yjs ?? null, (atual.conteudo as unknown[]) ?? [], edicao)
+    // Trocar o conteúdo inteiro sempre guarda o antes (as outras edições seguem o intervalo normal das fotos).
+    await fotografar(client, ctx, atual, edicao.tipo === 'trocar_tudo')
+    await client.query(`UPDATE notas.paginas SET conteudo = $2::jsonb, conteudo_texto = $3, estado_yjs = $4, versao = versao + 1, updated_by = editor.uid() WHERE id = $1`,
+      [id, JSON.stringify(r.conteudo), textoDoConteudo(r.conteudo), r.estado]).catch(semPermissao)
+    const salva = await lerPagina(client, ctx, id)
+    const antes = new Set(pessoasMencionadas(atual.conteudo))
+    const novas = pessoasMencionadas(r.conteudo).filter(p => !antes.has(p))
+    if (novas.length) await avisar(client, ctx, novas, { tipo: 'mencao', pagina_id: id, texto: tituloExibido(salva.titulo), chave: p => `mencao:${id}:${p}` })
+    return { ...salva, conteudo: r.conteudo }
+  })
+}
+
+/** A página com o conteúdo mais atual (o documento colaborativo pode estar à frente do conteúdo salvo). */
+export function lerPaginaAtual(ctx: Contexto, id: string) {
+  return comoPessoa(ctx, async client => {
+    await exigirLeitura(client, ctx)
+    const pagina = await lerPagina(client, ctx, id, true)
+    const { rows } = await client.query('SELECT estado_yjs FROM notas.paginas WHERE id = $1', [id])
+    if (!rows[0]?.estado_yjs) return pagina
+    const { blocosDoDocumento } = await import('./documento')
+    return { ...pagina, conteudo: await blocosDoDocumento(rows[0].estado_yjs, (pagina.conteudo as unknown[]) ?? []) }
+  })
+}

@@ -16,7 +16,7 @@ function getPool() {
 }
 /**
  * Consulta como o servidor (sem a pessoa): só para a leitura pública por token, que confere o token na própria
- * consulta. Nada mais deve usar isto.
+ * consulta, e para a lista de pessoas da empresa (consultas.ts), que confere antes que quem pede é membro dela.
  */
 export async function consultaDoServidor<T = Record<string, unknown>>(sql: string, params: unknown[]) {
   return (await getPool().query(sql, params)).rows as T[]
