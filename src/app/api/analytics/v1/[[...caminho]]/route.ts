@@ -25,6 +25,9 @@ async function tratar(request: Request, { params }: P) {
   const { op, params: doCaminho } = achada
   const ctx = await contextoOuChave(request, `analytics:${op.escopo}`)
   if (ctx instanceof Response) return ctx
+  // Com o login do navegador, escritas só com corpo JSON (um formulário de outro site não consegue enviar assim sem pedir licença).
+  if (!request.headers.get('authorization') && request.method !== 'GET' && !(request.headers.get('content-type') ?? '').includes('application/json'))
+    return json(415, { erro: 'Envie o corpo como application/json.' })
   try {
     const corpo = request.method === 'GET' || request.method === 'DELETE' ? {} : await request.text().then(t => t ? JSON.parse(t) : {})
     if (!corpo || typeof corpo !== 'object' || Array.isArray(corpo)) return json(400, { erro: 'O corpo precisa ser um objeto JSON.' })
