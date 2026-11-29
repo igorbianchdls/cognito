@@ -6,9 +6,10 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useAuth, useOrganization } from '@clerk/nextjs'
 import { Notice } from '@/products/analytics/frontend/ui'
 import { deniedMessage, supabase } from './data'
+import { DetalhesNegocio, Previsao } from './NegocioExtras'
 
-type Pipeline = { id: string; name: string; position: number }
-type Stage = { id: string; pipeline_id: string; name: string; position: number; kind: 'aberto' | 'ganho' | 'perdido' }
+type Pipeline = { id: string; name: string; position: number; assign_mode: string; assign_team_id: string | null }
+type Stage = { id: string; pipeline_id: string; name: string; position: number; kind: 'aberto' | 'ganho' | 'perdido'; probability: number | null }
 type Deal = { id: string; pipeline_id: string; stage_id: string; contact_id: string | null; title: string; value: number | null; expected_close: string | null; owner: string | null; position: number; notes: string | null; lost_reason: string | null; closed_at: string | null; created_at: string; contact: { id: string; name: string } | null }
 type Task = { id: string; title: string; due_at: string | null; done_at: string | null; assignee: string | null; contact_id: string | null; deal_id: string | null; contact: { id: string; name: string } | null }
 type Member = { id: string; name: string }
@@ -26,24 +27,24 @@ function useMembers(): Member[] {
 /** Deals in a kanban per pipeline, and the team's tasks. */
 export function DealsView() {
   const params = useSearchParams(), router = useRouter(), pathname = usePathname()
-  const tab = params.get('aba') === 'tarefas' ? 'tarefas' : 'funil'
+  const tab = params.get('aba') === 'tarefas' ? 'tarefas' : params.get('aba') === 'previsao' ? 'previsao' : 'funil'
   return (
     <div className="flex h-[calc(100dvh-var(--app-header-h))] min-h-0 flex-col bg-[#fafafa]">
       <header className="flex items-center gap-3 border-b border-[#ececef] bg-white px-4 py-2.5">
         <h1 className="text-[17px] font-semibold">Negócios</h1>
         <div role="tablist" className="flex rounded-lg bg-[#f2f2f4] p-0.5 text-[13px]">
-          {(['funil', 'tarefas'] as const).map(t => (
-            <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => router.replace(t === 'funil' ? pathname : `${pathname}?aba=tarefas`)}
-              className={`rounded-md px-3 py-1 ${tab === t ? 'bg-white font-medium shadow-sm' : 'text-[#636366]'}`}>{t === 'funil' ? 'Funil' : 'Tarefas'}</button>
+          {(['funil', 'previsao', 'tarefas'] as const).map(t => (
+            <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => router.replace(t === 'funil' ? pathname : `${pathname}?aba=${t}`)}
+              className={`rounded-md px-3 py-1 ${tab === t ? 'bg-white font-medium shadow-sm' : 'text-[#636366]'}`}>{{ funil: 'Funil', previsao: 'Previsão', tarefas: 'Tarefas' }[t]}</button>
           ))}
         </div>
       </header>
-      {tab === 'funil' ? <Board /> : <Tasks />}
+      {tab === 'funil' ? <Board initial={params.get('negocio')} /> : tab === 'previsao' ? <Previsao /> : <Tasks />}
     </div>
   )
 }
 
-function Board() {
+function Board({ initial }: { initial: string | null }) {
   const { orgId, isLoaded } = useAuth()
   const members = useMembers()
   const [pipelines, setPipelines] = useState<Pipeline[] | null>(null)
@@ -51,7 +52,7 @@ function Board() {
   const [stages, setStages] = useState<Stage[]>([])
   const [deals, setDeals] = useState<Deal[]>([])
   const [version, setVersion] = useState(0)
-  const [selected, setSelected] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string | null>(initial)
   const [message, setMessage] = useState<string | null>(null)
   const [editingStages, setEditingStages] = useState(false)
   const [dragging, setDragging] = useState<string | null>(null)
@@ -60,10 +61,12 @@ function Board() {
   useEffect(() => {
     if (!isLoaded || !orgId) return
     let live = true
-    void supabase().from('pipelines').select('id, name, position').eq('workspace_id', orgId).order('position').then(r => {
+    void Promise.all([supabase().from('pipelines').select('id, name, position, assign_mode, assign_team_id').eq('workspace_id', orgId).order('position'),
+      initial ? supabase().from('deals').select('pipeline_id').eq('id', initial).maybeSingle() : Promise.resolve({ data: null })]).then(([r, d]) => {
       if (!live) return
       const list = (r.data ?? []) as Pipeline[]
-      setPipelines(list); setCurrent(c => (c && list.some(p => p.id === c) ? c : list[0]?.id ?? null))
+      const wanted = (d.data as { pipeline_id?: string } | null)?.pipeline_id
+      setPipelines(list); setCurrent(c => (c && list.some(p => p.id === c) ? c : wanted && list.some(p => p.id === wanted) ? wanted : list[0]?.id ?? null))
     })
     return () => { live = false }
   }, [isLoaded, orgId, version])
@@ -71,7 +74,7 @@ function Board() {
     if (!current) return
     let live = true
     void Promise.all([
-      supabase().from('pipeline_stages').select('id, pipeline_id, name, position, kind').eq('pipeline_id', current).order('position'),
+      supabase().from('pipeline_stages').select('id, pipeline_id, name, position, kind, probability').eq('pipeline_id', current).order('position'),
       supabase().from('deals').select('id, pipeline_id, stage_id, contact_id, title, value, expected_close, owner, position, notes, lost_reason, closed_at, created_at, contact:contacts(id, name)').eq('pipeline_id', current).order('position').limit(2000),
     ]).then(([s, d]) => { if (live) { setStages((s.data ?? []) as Stage[]); setDeals((d.data ?? []) as unknown as Deal[]) } })
     return () => { live = false }
@@ -82,7 +85,7 @@ function Board() {
     if (!name?.trim()) return
     const { data, error } = await supabase().from('pipelines').insert({ workspace_id: orgId, name: name.trim(), position: pipelines?.length ?? 0 }).select('id').single()
     if (error) return setMessage(deniedMessage(error, 'Não foi possível criar o funil.'))
-    const { error: e2 } = await supabase().from('pipeline_stages').insert(DEFAULT_STAGES.map(([n, kind], position) => ({ workspace_id: orgId, pipeline_id: data.id, name: n, kind, position })))
+    const { error: e2 } = await supabase().from('pipeline_stages').insert(DEFAULT_STAGES.map(([n, kind], position) => ({ workspace_id: orgId, pipeline_id: data.id, name: n, kind, position, probability: kind === 'ganho' ? 100 : kind === 'perdido' ? 0 : [10, 30, 60][position] ?? 50 })))
     if (e2) setMessage(deniedMessage(e2, 'Funil criado sem etapas.'))
     setCurrent(data.id); reload()
   }
@@ -165,7 +168,7 @@ function Board() {
         </div>
       </div>
       {deal ? <DealPanel key={deal.id} deal={deal} stages={stages} members={members} onClose={() => setSelected(null)} onChanged={reload} /> : null}
-      {editingStages && current ? <StagesEditor pipelineId={current} stages={stages} deals={deals} onClose={() => { setEditingStages(false); reload() }} /> : null}
+      {editingStages && current ? <StagesEditor pipeline={pipelines.find(p => p.id === current)!} stages={stages} deals={deals} onClose={() => { setEditingStages(false); reload() }} /> : null}
     </div>
   )
 }
@@ -215,12 +218,12 @@ function DealPanel({ deal, stages, members, onClose, onChanged }: { deal: Deal; 
         <label className="text-[#555]">Previsão<input type="date" value={form.expected_close} onChange={e => setForm({ ...form, expected_close: e.target.value })} className={input} /></label>
       </div>
       <label className="mt-2 text-[#555]">Etapa<select value={form.stage_id} onChange={e => setForm({ ...form, stage_id: e.target.value })} className={input}>{stages.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-      {stageKind === 'perdido' ? <label className="mt-2 text-[#555]">Motivo da perda<input value={form.lost_reason} onChange={e => setForm({ ...form, lost_reason: e.target.value })} className={input} placeholder="preço, prazo, concorrente…" /></label> : null}
+      {stageKind === 'perdido' ? <label className="mt-2 text-[#555]">Motivo da perda<input value={form.lost_reason} onChange={e => setForm({ ...form, lost_reason: e.target.value })} list="motivos-perda" className={input} placeholder="preço, prazo, concorrente…" /><MotivosLista /></label> : null}
       <label className="mt-2 text-[#555]">Responsável<select value={form.owner} onChange={e => setForm({ ...form, owner: e.target.value })} className={input}><option value="">Ninguém</option>{members.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
       <div className="mt-2 text-[#555]">Contato
         {contact ? (
           <p className="mt-1 flex items-center gap-2 rounded-lg border border-[#e5e5ea] px-2.5 py-1.5 text-[#111]">
-            <Link href={`/crm/contatos?c=${contact.id}`} className="flex-1 truncate underline">{contact.name}</Link>
+            <Link href={`/crm/contatos/${contact.id}`} className="flex-1 truncate underline">{contact.name}</Link>
             {conv ? <Link href={`/crm?c=${conv}`} className="text-[#2563eb] underline">conversa</Link> : null}
             <button type="button" onClick={() => setContact(null)} className="text-[#a33]" aria-label="Tirar contato">✕</button>
           </p>
@@ -235,6 +238,7 @@ function DealPanel({ deal, stages, members, onClose, onChanged }: { deal: Deal; 
         <button type="button" onClick={async () => { if (!window.confirm('Excluir este negócio?')) return; const { error } = await supabase().from('deals').delete().eq('id', deal.id); if (error) setMessage(deniedMessage(error, 'Não foi possível excluir.')); else { onClose(); onChanged() } }} className="ml-auto text-[#a33] underline">Excluir</button>
       </div>
       {message ? <p role="status" className="mt-2 text-[12.5px] text-[#555]">{message}</p> : null}
+      <DetalhesNegocio id={deal.id} onChanged={onChanged} />
       <div className="mt-5 border-t border-[#f2f2f4] pt-3">
         <p className="mb-2 font-semibold">Tarefas</p>
         <TaskList tasks={tasks} members={members} onChanged={() => setTaskVersion(v => v + 1)} defaults={{ deal_id: deal.id, contact_id: contact?.id ?? null }} compact />
@@ -243,15 +247,22 @@ function DealPanel({ deal, stages, members, onClose, onChanged }: { deal: Deal; 
   )
 }
 
-function StagesEditor({ pipelineId, stages, deals, onClose }: { pipelineId: string; stages: Stage[]; deals: Deal[]; onClose: () => void }) {
+function StagesEditor({ pipeline, stages, deals, onClose }: { pipeline: Pipeline; stages: Stage[]; deals: Deal[]; onClose: () => void }) {
+  const pipelineId = pipeline.id
   const { orgId } = useAuth()
   const [list, setList] = useState(stages)
   const [message, setMessage] = useState<string | null>(null)
+  const [assign, setAssign] = useState({ mode: pipeline.assign_mode, team: pipeline.assign_team_id ?? '' })
+  const [teams, setTeams] = useState<{ id: string; name: string }[]>([])
+  useEffect(() => { void supabase().from('teams').select('id, name').eq('workspace_id', orgId).order('name').then(r => setTeams((r.data ?? []) as { id: string; name: string }[])) }, [orgId])
   async function saveAll() {
+    if (assign.mode === 'rodizio' && !assign.team) return setMessage('Escolha o time do rodízio.')
+    const { error: ea } = await supabase().from('pipelines').update({ assign_mode: assign.mode, assign_team_id: assign.team || null }).eq('id', pipelineId)
+    if (ea) return setMessage(deniedMessage(ea, 'Não foi possível salvar a distribuição.'))
     for (const [i, s] of list.entries()) {
       const { error } = s.id.startsWith('new-')
-        ? await supabase().from('pipeline_stages').insert({ workspace_id: orgId, pipeline_id: pipelineId, name: s.name.trim() || 'Etapa', kind: s.kind, position: i })
-        : await supabase().from('pipeline_stages').update({ name: s.name.trim() || 'Etapa', kind: s.kind, position: i }).eq('id', s.id)
+        ? await supabase().from('pipeline_stages').insert({ workspace_id: orgId, pipeline_id: pipelineId, name: s.name.trim() || 'Etapa', kind: s.kind, position: i, probability: s.probability })
+        : await supabase().from('pipeline_stages').update({ name: s.name.trim() || 'Etapa', kind: s.kind, position: i, probability: s.probability }).eq('id', s.id)
       if (error) return setMessage(deniedMessage(error, 'Não foi possível salvar as etapas.'))
     }
     onClose()
@@ -266,6 +277,8 @@ function StagesEditor({ pipelineId, stages, deals, onClose }: { pipelineId: stri
             <li key={s.id} className="flex items-center gap-1.5">
               <input value={s.name} onChange={e => setList(l => l.map(x => (x.id === s.id ? { ...x, name: e.target.value } : x)))} aria-label="Nome da etapa" className="h-8 min-w-0 flex-1 rounded-md border border-[#e2e2e2] px-2" />
               <select value={s.kind} onChange={e => setList(l => l.map(x => (x.id === s.id ? { ...x, kind: e.target.value as Stage['kind'] } : x)))} aria-label="Tipo" className="h-8 rounded-md border border-[#e2e2e2] px-1"><option value="aberto">Aberto</option><option value="ganho">Ganho</option><option value="perdido">Perdido</option></select>
+              <input type="number" min={0} max={100} value={s.probability ?? ''} placeholder="%" title="Chance de fechar (%), para a previsão" aria-label="Probabilidade (%)"
+                onChange={e => setList(l => l.map(x => (x.id === s.id ? { ...x, probability: e.target.value === '' ? null : Math.max(0, Math.min(100, Number(e.target.value))) } : x)))} className="h-8 w-14 rounded-md border border-[#e2e2e2] px-1" />
               <button type="button" disabled={i === 0} onClick={() => swap(i, i - 1)} aria-label="Subir" className="px-1 disabled:opacity-30">↑</button>
               <button type="button" disabled={i === list.length - 1} onClick={() => swap(i, i + 1)} aria-label="Descer" className="px-1 disabled:opacity-30">↓</button>
               <button type="button" aria-label="Excluir etapa" onClick={async () => {
@@ -276,7 +289,14 @@ function StagesEditor({ pipelineId, stages, deals, onClose }: { pipelineId: stri
             </li>
           ))}
         </ul>
-        <button type="button" onClick={() => setList(l => [...l, { id: 'new-' + Date.now(), pipeline_id: pipelineId, name: 'Nova etapa', position: l.length, kind: 'aberto' }])} className="mt-2 text-[#2563eb] underline">+ etapa</button>
+        <button type="button" onClick={() => setList(l => [...l, { id: 'new-' + Date.now(), pipeline_id: pipelineId, name: 'Nova etapa', position: l.length, kind: 'aberto', probability: null }])} className="mt-2 text-[#2563eb] underline">+ etapa</button>
+        <p className="mt-1 text-[12px] text-[#8e8e93]">% = chance de fechar em cada etapa, usada na previsão de vendas.</p>
+        <fieldset className="mt-4 border-t border-[#f2f2f4] pt-3"><legend className="font-semibold">Distribuição dos negócios novos</legend>
+          <label className="mt-1 flex items-center gap-2"><input type="radio" checked={assign.mode === 'manual'} onChange={() => setAssign({ ...assign, mode: 'manual' })} /> Manual (quem cria fica responsável)</label>
+          <label className="mt-1 flex items-center gap-2"><input type="radio" checked={assign.mode === 'rodizio'} onChange={() => setAssign({ ...assign, mode: 'rodizio' })} /> Rodízio entre as pessoas disponíveis do time
+            <select value={assign.team} onChange={e => setAssign({ mode: 'rodizio', team: e.target.value })} aria-label="Time" className="h-8 rounded-md border border-[#e2e2e2] px-1"><option value="">Escolha o time</option>{teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+          {!teams.length ? <p className="mt-1 text-[12px] text-[#8e8e93]">Crie times em CRM → Configurações.</p> : null}
+        </fieldset>
         {message ? <p role="alert" className="mt-2 text-[#a12b2b]">{message}</p> : null}
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" onClick={onClose} className="h-9 rounded-lg border border-[#e2e2e2] px-4">Cancelar</button>
@@ -355,4 +375,10 @@ function TaskList({ tasks, members, onChanged, defaults, compact }: { tasks: Tas
       </form>
     </div>
   )
+}
+
+function MotivosLista() {
+  const [motivos, setMotivos] = useState<string[]>([])
+  useEffect(() => { void fetch('/api/crm/v1/motivos-perda').then(r => r.json()).then((r: { motivos?: { nome: string }[] }) => setMotivos((r.motivos ?? []).map(m => m.nome))).catch(() => undefined) }, [])
+  return <datalist id="motivos-perda">{motivos.map(m => <option key={m} value={m} />)}</datalist>
 }

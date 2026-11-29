@@ -138,7 +138,9 @@ export const sections: Section[] = [
     id: "crm", title: "CRM", items: [
       { title: "Caixa de entrada", url: "/crm", icon: IconMessageCircleFilled, exactActive: true },
       { title: "Contatos", url: "/crm/contatos", icon: IconUserFilled },
+      { title: "Empresas", url: "/crm/empresas", icon: IconBuildingSkyscraper },
       { title: "Negócios", url: "/crm/negocios", icon: IconBriefcaseFilled },
+      { title: "Atividades", url: "/crm/atividades", icon: IconCalendarFilled },
       { title: "Automações", url: "/crm/automacoes", icon: IconBoltFilled },
       { title: "Disparos", url: "/crm/disparos", icon: IconSpeakerphone },
       { title: "Segmentos", url: "/crm/segmentos", icon: IconFilterFilled },

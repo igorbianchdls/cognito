@@ -97,7 +97,8 @@
     "workspace:db-smoke": "tsx scripts/workspace-db-smoke.ts",
     "inbox:smoke": "tsx scripts/inbox-smoke.ts",
     "inbox:crm-smoke": "tsx scripts/inbox-crm-smoke.ts",
-    "crm:api-smoke": "tsx scripts/crm-api-smoke.ts"
+    "crm:api-smoke": "tsx scripts/crm-api-smoke.ts",
+    "crm:ui": "scripts/crm/ui.sh"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.12.0",

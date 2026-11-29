@@ -7,6 +7,7 @@ import { deniedMessage, supabase, type QuickReply, type Tag } from './data'
 import { BusinessHoursCard } from './BusinessHoursCard'
 import { TeamsCard } from './TeamsCard'
 import { AiCard } from './AiCard'
+import { CamposCard, MotivosCard, PontuacaoCard, WebhooksCard } from './ConfigCrm'
 
 const COLORS = ['#ef4444', '#f59e0b', '#16a34a', '#0ea5e9', '#6366f1', '#d946ef', '#6b7280']
 const input = 'h-9 rounded-lg border border-[#e2e2e2] px-3 text-[14px]'
@@ -39,7 +40,7 @@ export function SettingsView() {
 
   if (!tags) return <Page title="Configurações"><Notice>Carregando…</Notice></Page>
   return (
-    <Page title="Configurações" subtitle="Etiquetas, respostas rápidas e horário de atendimento.">
+    <Page title="Configurações" subtitle="Etiquetas, respostas rápidas, campos personalizados, pontuação, horário, times, motivos de perda, webhooks e IA.">
       {message ? <div role="status" className="mb-4 rounded-xl border border-[#ececec] bg-white px-4 py-3 text-[14px]">{message}</div> : null}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Etiquetas">
@@ -103,8 +104,12 @@ export function SettingsView() {
             </div>
           </form>
         </Card>
+        <CamposCard />
+        <PontuacaoCard />
         <BusinessHoursCard />
         <TeamsCard />
+        <MotivosCard />
+        <WebhooksCard />
         <AiCard />
       </div>
     </Page>

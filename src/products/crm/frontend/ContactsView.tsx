@@ -1,7 +1,9 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
+import { Duplicados } from './Duplicados'
 import { useAuth } from '@clerk/nextjs'
 import { Card, Notice, Page } from '@/products/analytics/frontend/ui'
 import { CHANNEL_LABEL, type ChannelKind } from '../shared/rules'
@@ -33,6 +35,7 @@ export function ContactsView() {
   const [segmentId, setSegmentId] = useState(params.get('segmento') ?? '')
   const [inSegment, setInSegment] = useState<{ ids: Set<string>; total: number } | null>(null)
   const [segmentEditing, setSegmentEditing] = useState<Partial<Segment> | null>(null)
+  const [duplicados, setDuplicados] = useState(false)
 
   const fetchAll = useCallback(async () => {
     if (!orgId) return null
@@ -159,9 +162,11 @@ export function ContactsView() {
           <input type="file" accept=".csv,text/csv" className="sr-only" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importCsv(f) }} />
         </label>
         <button type="button" onClick={exportCsv} className="h-9 rounded-lg border border-[#e2e2e2] bg-white px-3 text-[13px]">Exportar CSV</button>
+        <button type="button" onClick={() => setDuplicados(d => !d)} className="h-9 rounded-lg border border-[#e2e2e2] bg-white px-3 text-[13px]">Possíveis duplicados</button>
         <button type="button" onClick={() => setEditing({ name: '', phone: '', email: '' })} className="h-9 rounded-lg bg-[#111] px-3 text-[13px] font-medium text-white">Novo contato</button>
       </div>}>
       {message ? <div role="status" className="mb-4 rounded-xl border border-[#ececec] bg-white px-4 py-3 text-[14px]">{message}</div> : null}
+      {duplicados ? <Duplicados onFechar={() => setDuplicados(false)} onMesclou={reload} /> : null}
       <div className="mb-3 flex flex-wrap gap-2">
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar por nome, telefone ou e-mail" aria-label="Buscar contatos" className="h-9 min-w-0 flex-1 rounded-lg border border-[#e2e2e2] bg-white px-3 text-[14px]" />
         <select value={segmentId} onChange={e => { setInSegment(null); setSegmentId(e.target.value) }} aria-label="Segmento" className="h-9 max-w-[220px] rounded-lg border border-[#e2e2e2] bg-white px-2 text-[14px]">
@@ -183,7 +188,7 @@ export function ContactsView() {
               </thead>
               <tbody>
                 {visible.slice(0, 500).map(r => (
-                  <tr key={r.id} onClick={() => { setSegmentEditing(null); setEditing(r) }} className={`cursor-pointer border-b border-[#f3f3f3] last:border-0 hover:bg-[#fafafa] ${editing?.id === r.id ? 'bg-[#f3f4f6]' : ''}`}>
+                  <tr key={r.id} onClick={() => { setSegmentEditing(null); setEditing(r) }} onDoubleClick={() => { window.location.href = `/crm/contatos/${r.id}` }} className={`cursor-pointer border-b border-[#f3f3f3] last:border-0 hover:bg-[#fafafa] ${editing?.id === r.id ? 'bg-[#f3f4f6]' : ''}`}>
                     <td className="px-4 py-2.5 font-medium text-[#111]">{r.name}<span className="ml-2 text-[11px] font-normal text-[#888]">{r.channels.map(k => CHANNEL_LABEL[k]).join(' · ')}</span></td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-[#444]">{formatPhone(r.phone)}</td>
                     <td className="hidden px-4 py-2.5 text-[#444] md:table-cell">{r.email}</td>
@@ -215,6 +220,7 @@ export function ContactsView() {
                 </div></div>
               ) : null}
               {editing.channels?.length ? <p className="text-[12px] text-[#777]">Fala pelo {editing.channels.map(k => CHANNEL_LABEL[k]).join(' e ')}.</p> : null}
+              {editing.id ? <Link href={`/crm/contatos/${editing.id}`} className="text-[13px] font-medium text-[#2563eb] underline">Abrir ficha completa (empresa, campos, linha do tempo, negócios, atividades)</Link> : null}
               <div className="flex flex-wrap gap-2">
                 <button type="submit" className="h-9 rounded-lg bg-[#111] px-4 text-[14px] font-medium text-white">Salvar</button>
                 <button type="button" onClick={() => setEditing(null)} className="h-9 rounded-lg border border-[#e2e2e2] px-4 text-[14px]">Fechar</button>

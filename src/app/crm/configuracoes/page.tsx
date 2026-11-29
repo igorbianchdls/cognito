@@ -1,6 +1,6 @@
 import { SettingsView } from '@/products/crm/frontend/SettingsView'
 
-export const metadata = { title: 'Configurações · Inbox · Otto' }
+export const metadata = { title: 'Configurações · CRM · Otto' }
 
 export default function InboxSettingsPage() {
   return <SettingsView />
