@@ -7,7 +7,8 @@ import { parseErpBody } from '../../http/responses'
 import { withErpHttp } from '../../http/handler'
 
 // Metas de venda: GET atingimento (?inicio&fim); POST define a meta do mês (geral ou por vendedor).
-const bodySchema = z.object({ values: z.object({ vendedor_id: z.number().int().positive().nullable().optional(),
+/** Corpo aceito (também documenta a API v1). */
+export const bodySchema = z.object({ values: z.object({ vendedor_id: z.number().int().positive().nullable().optional(),
   mes: z.string().regex(/^\d{4}-\d{2}/), valor: z.number().positive().max(1e12) }).strict() }).strict()
 
 async function handleGET(request: Request) {

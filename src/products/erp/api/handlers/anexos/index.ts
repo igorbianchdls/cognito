@@ -18,7 +18,8 @@ const writeCapability: Record<z.infer<typeof documentSchema>, ErpCapability> = {
   conta_pagar: 'erp.financeiro.gerenciar', conta_receber: 'erp.financeiro.gerenciar', pagamento: 'erp.financeiro.baixar',
   venda: 'erp.vendas.gerenciar', compra: 'erp.compras.gerenciar', contrato: 'erp.vendas.gerenciar', ordem_servico: 'erp.vendas.gerenciar',
 }
-const prepareSchema = z.object({ values: z.object({
+/** Corpo aceito (também documenta a API v1). */
+export const prepareSchema = z.object({ values: z.object({
   documento: documentSchema, registro_id: z.number().int().positive(), nome: z.string().trim().min(1).max(200),
   mime_type: z.string().trim().max(100), tamanho: z.number().int().positive(), finalidade: z.string().trim().max(40).optional(),
 }).strict() }).strict()

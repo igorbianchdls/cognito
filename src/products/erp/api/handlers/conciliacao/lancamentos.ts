@@ -8,7 +8,8 @@ import { withErpHttp } from '../../http/handler'
 
 // Regras de lançamento do extrato (GET lista; POST cria/edita; DELETE ?id= exclui; POST ?aplicar=1 aplica às
 // transações pendentes) e conferência de saldo (GET ?saldo_conta=<id>).
-const ruleSchema = z.object({ values: z.object({
+/** Corpo aceito (também documenta a API v1). */
+export const ruleSchema = z.object({ values: z.object({
   id: z.number().int().positive().optional(), nome: z.string().trim().max(120).optional(),
   conta_financeira_id: z.number().int().positive().nullable().optional(), descricao_contem: z.string().trim().min(3).max(120),
   tipo_transacao: z.enum(['credito', 'debito']), categoria_id: z.number().int().positive(), entidade_id: z.number().int().positive(),

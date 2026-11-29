@@ -3,6 +3,7 @@ import type { ErpCapability } from '@/products/erp/shared/professionalContracts'
 import type { ErpQueries } from './queries'
 import { outputs } from '../schemas/outputs'
 import {toolDescription} from './descriptions'
+import {ferramentasDaApi} from './apiV1'
 import {documentInputSchema} from './inputDocumentation'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { PluginError, type PluginCompany, type PluginPrincipal } from '../../../shared/contracts'
@@ -170,5 +171,6 @@ const readTools: ToolDefinition[] = [
     requiredCapabilities:input => ['erp.relatorios.visualizar', String(input.tipo).startsWith('vendas-') || String(input.tipo).startsWith('margem-') || input.tipo === 'metas' || input.tipo === 'comissoes' ? 'erp.vendas.visualizar' : String(input.tipo).startsWith('compras-') ? 'erp.compras.visualizar' : input.tipo === 'valor-estoque' ? 'erp.estoque.visualizar' : 'erp.financeiro.visualizar'],
     execute:(q,id,input) => q.report(id,String(input.tipo),String(input.inicio),String(input.fim),page(input)) },
 ]
-export const tools:ToolDefinition[]=[...readTools,...workflowTools].map(tool=>({...tool,schema:documentInputSchema(tool.schema,tool.name)}))
+// As ferramentas que nascem da API v1 (apiV1.ts) já vêm documentadas campo a campo.
+export const tools:ToolDefinition[]=[...[...readTools,...workflowTools].map(tool=>({...tool,schema:documentInputSchema(tool.schema,tool.name)})),...ferramentasDaApi]
 export const accessSchema = z.object({ empresa_id: company }).strict()

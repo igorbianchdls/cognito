@@ -8,6 +8,21 @@ import {
   changeFinancialRecurrence,
 } from '@/products/erp/server/erpRoutineRepository'
 import { z } from 'zod'
+/** Corpo aceito (também documenta a API v1). */
+export const corpoAlterar = z
+        .object({
+          id: z.string().regex(/^[1-9]\d*$/),
+          action: z.enum(['editar', 'pausar', 'retomar', 'encerrar']),
+          expectedUpdatedAt: z.string().datetime({ offset: true }),
+          values: z.object({
+            descricao: z.string().trim().min(1).max(200),
+            termino_tipo: z.enum(['data', 'ocorrencias', 'indeterminado']),
+            termino_em: z.string().optional(),
+            quantidade_ocorrencias: z.number().int().min(1).max(366).optional(),
+          }).strict().optional(),
+        })
+        .strict()
+
  async function handleGET(request: Request) {
   try {
     const params = new URL(request.url).searchParams
@@ -31,19 +46,7 @@ import { z } from 'zod'
     if (!a) return erpFailure('Acesso negado.', 403)
     const body = await parseErpBody(
       request,
-      z
-        .object({
-          id: z.string().regex(/^[1-9]\d*$/),
-          action: z.enum(['editar', 'pausar', 'retomar', 'encerrar']),
-          expectedUpdatedAt: z.string().datetime({ offset: true }),
-          values: z.object({
-            descricao: z.string().trim().min(1).max(200),
-            termino_tipo: z.enum(['data', 'ocorrencias', 'indeterminado']),
-            termino_em: z.string().optional(),
-            quantidade_ocorrencias: z.number().int().min(1).max(366).optional(),
-          }).strict().optional(),
-        })
-        .strict(),
+      corpoAlterar,
     )
     return NextResponse.json(
       await changeFinancialRecurrence({ ...body, tenantId: a.tenantId, actorId: a.sharedUserId }),

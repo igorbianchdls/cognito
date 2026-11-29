@@ -55,7 +55,7 @@ const isPublicRoute = createRouteMatcher([
 // These read endpoints authenticate through withErpHttp and return its JSON
 // 401/403 envelope. Keep Clerk middleware active so auth() has its context.
 // A API v1 do Analytics também responde 401 em JSON (aceita login ou chave de API).
-const isErpJsonReadRoute = createRouteMatcher(['/api/erp/dashboards(.*)', '/api/erp/acesso', '/api/contador(.*)', '/api/analytics/v1(.*)'])
+const isErpJsonReadRoute = createRouteMatcher(['/api/erp/dashboards(.*)', '/api/erp/acesso', '/api/contador(.*)', '/api/analytics/v1(.*)', '/api/erp/v1(.*)'])
 
 const handleClerkMiddleware = clerkMiddleware(async (auth, request) => {
   if (!isPublicRoute(request) && !isErpJsonReadRoute(request)) {
@@ -72,8 +72,8 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
     '/api/clerk/reconcile', '/api/chatgptplugin/internal/maintenance', '/api/erp/internal/automacoes', '/api/inbox/internal/tick', '/api/notas/internal/tarefas', '/api/analytics/internal/limpeza']
     .includes(request.nextUrl.pathname)) return NextResponse.next()
   // API v1 do Analytics com chave de API (Bearer otto_sk_…) ou a especificação: o handler confere a chave.
-  if (request.nextUrl.pathname.startsWith('/api/analytics/v1') && (request.nextUrl.pathname === '/api/analytics/v1/openapi.json'
-    || /^bearer\s+otto_sk_/i.test(request.headers.get('authorization') ?? ''))) return NextResponse.next()
+  if ((request.nextUrl.pathname.startsWith('/api/analytics/v1') || request.nextUrl.pathname.startsWith('/api/erp/v1'))
+    && (/\/v1\/openapi\.json$/.test(request.nextUrl.pathname) || /^bearer\s+otto_sk_/i.test(request.headers.get('authorization') ?? ''))) return NextResponse.next()
   // Link temporário do DANFSe/XML: o token assinado é a credencial (validado no handler).
   if (request.nextUrl.pathname.startsWith('/api/public/nfse/') || request.nextUrl.pathname.startsWith('/api/public/documentos-comerciais/')) return NextResponse.next()
   // Testes de tela (npm run notas:ui, editor:ui): só fora de produção e com NOTAS_TESTE_USUARIO definido.

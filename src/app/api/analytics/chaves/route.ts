@@ -12,7 +12,7 @@ export async function GET() {
   try { return json(200, { chaves: await listarChaves(ctx) }) } catch (error) { return erroParaResposta('chaves-listar', error) }
 }
 
-const corpo = z.object({ nome: z.string().trim().min(1).max(80), escopos: z.array(z.enum(ESCOPOS)).min(1).max(2) }).strict()
+const corpo = z.object({ nome: z.string().trim().min(1).max(80), escopos: z.array(z.enum(ESCOPOS)).min(1).max(4) }).strict()
 
 /** Cria e devolve a chave completa uma única vez (depois só o prefixo). */
 export async function POST(request: Request) {

@@ -5,6 +5,7 @@ import { ErpDomainError } from '../../shared/erpErrors'
 import { validateErpHttpParams, validateErpHttpQuery } from '../contracts/request'
 import { erpHttpContext } from './context'
 import { erpErrorResponse } from './responses'
+import { sessaoExterna } from './sessaoExterna'
 
 type HttpOptions = { operation: string; authentication?: 'session' | 'cron' | 'none'; maxBodyBytes?: number }
 type HttpHandler = (...args: never[]) => Promise<Response>
@@ -43,7 +44,7 @@ export function withErpHttp<H extends HttpHandler>(handler: H, options: HttpOpti
       let response: Response
       let phase='session'
       try {
-        const session = (options.authentication ?? 'session') === 'session' ? await resolveErpSession() : null
+        const session = (options.authentication ?? 'session') === 'session' ? sessaoExterna.getStore() ?? await resolveErpSession() : null
         if ((options.authentication ?? 'session') === 'session' && !session) throw new ErpDomainError('AUTH_REQUIRED', 'Entre na sua conta para acessar o ERP.', 401)
         if (session) erpHttpContext.getStore()!.session = session
         phase='transport'

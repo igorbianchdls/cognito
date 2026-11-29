@@ -2,6 +2,7 @@
 // site como a pessoa e executar. Também gera a especificação OpenAPI a partir das operações (com as descrições de cada
 // campo), para a página de documentação, o CLI e quem integra.
 import { z } from 'zod'
+import { paraJsonSchema, valoresDaUrl } from '@/lib/api/esquemas'
 import { propriedadeVisivel } from './motor'
 import { OPERACOES, type Operacao } from './operacoes'
 import { AnalyticsError, type Contexto, type Db } from './pg'
@@ -44,72 +45,10 @@ export function acharRota(metodo: string, caminho: string) {
   return existe ? 'metodo' as const : null
 }
 
-/** Os valores da URL viram o tipo que o campo pede (número, sim/não, lista ou objeto em JSON). */
-export function daQuery(schema: z.AnyZodObject, q: URLSearchParams) {
-  const forma = schema.shape as Record<string, z.ZodTypeAny>
-  const saida: Record<string, unknown> = {}
-  for (const [k, v] of q) {
-    const t = forma[k] ? base(forma[k]) : undefined
-    if (t instanceof z.ZodNumber) saida[k] = v === '' ? undefined : Number(v)
-    else if (t instanceof z.ZodBoolean) saida[k] = v === 'true' || v === '1'
-    else if (t instanceof z.ZodArray || t instanceof z.ZodObject || t instanceof z.ZodRecord) { try { saida[k] = JSON.parse(v) } catch { throw new AnalyticsError(`${k}: envie em JSON.`) } }
-    else saida[k] = v
-  }
-  return saida
-}
-function base(t: z.ZodTypeAny): z.ZodTypeAny {
-  if (t instanceof z.ZodOptional || t instanceof z.ZodNullable) return base(t.unwrap())
-  if (t instanceof z.ZodDefault) return base(t._def.innerType)
-  if (t instanceof z.ZodEffects) return base(t.innerType())
-  return t
-}
-
-// ---------------------------------------------------------------- zod → JSON Schema (o pedaço que as operações usam)
+export { paraJsonSchema } from '@/lib/api/esquemas'
+export const daQuery = (schema: z.AnyZodObject, q: URLSearchParams) => { try { return valoresDaUrl(schema, q) } catch (e) { throw new AnalyticsError((e as Error).message) } }
 
 type Json = Record<string, unknown>
-export function paraJsonSchema(t: z.ZodTypeAny): Json {
-  const d = t.description
-  const com = (j: Json) => (d && !j.description ? { ...j, description: d } : j)
-  if (t instanceof z.ZodOptional) return com(paraJsonSchema(t.unwrap()))
-  if (t instanceof z.ZodNullable) { const j = paraJsonSchema(t.unwrap()); return com({ ...j, nullable: true }) }
-  if (t instanceof z.ZodDefault) return com({ ...paraJsonSchema(t._def.innerType), default: t._def.defaultValue() })
-  if (t instanceof z.ZodEffects) return com(paraJsonSchema(t.innerType()))
-  if (t instanceof z.ZodString) {
-    const j: Json = { type: 'string' }
-    for (const c of t._def.checks) {
-      if (c.kind === 'min') j.minLength = c.value
-      else if (c.kind === 'max') j.maxLength = c.value
-      else if (c.kind === 'uuid') j.format = 'uuid'
-      else if (c.kind === 'url') j.format = 'uri'
-      else if (c.kind === 'date') j.format = 'date'
-      else if (c.kind === 'regex') j.pattern = c.regex.source
-    }
-    return com(j)
-  }
-  if (t instanceof z.ZodNumber) {
-    const j: Json = { type: t._def.checks.some(c => c.kind === 'int') ? 'integer' : 'number' }
-    for (const c of t._def.checks) { if (c.kind === 'min') j.minimum = c.value; if (c.kind === 'max') j.maximum = c.value }
-    return com(j)
-  }
-  if (t instanceof z.ZodBoolean) return com({ type: 'boolean' })
-  if (t instanceof z.ZodLiteral) return com({ const: t.value })
-  if (t instanceof z.ZodEnum) return com({ type: 'string', enum: t.options })
-  if (t instanceof z.ZodArray) {
-    const j: Json = { type: 'array', items: paraJsonSchema(t.element) }
-    if (t._def.minLength) j.minItems = t._def.minLength.value
-    if (t._def.maxLength) j.maxItems = t._def.maxLength.value
-    return com(j)
-  }
-  if (t instanceof z.ZodRecord) return com({ type: 'object', additionalProperties: paraJsonSchema(t._def.valueType) })
-  if (t instanceof z.ZodUnion) return com({ anyOf: (t.options as z.ZodTypeAny[]).map(paraJsonSchema) })
-  if (t instanceof z.ZodObject) {
-    const forma = t.shape as Record<string, z.ZodTypeAny>
-    const req = Object.entries(forma).filter(([, v]) => !v.isOptional()).map(([k]) => k)
-    return com({ type: 'object', properties: Object.fromEntries(Object.entries(forma).map(([k, v]) => [k, paraJsonSchema(v)])), ...(req.length ? { required: req } : {}), additionalProperties: false })
-  }
-  return com({})
-}
-
 /** Os campos de uma operação que não estão no caminho. */
 function camposFora(op: Operacao) {
   const noCaminho = new Set([...op.caminho.matchAll(/\{(\w+)\}/g)].map(m => m[1] === 'site' ? 'site_id' : m[1]))

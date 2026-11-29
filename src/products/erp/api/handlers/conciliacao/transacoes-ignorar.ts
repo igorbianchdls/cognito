@@ -7,11 +7,14 @@ import { erpErrorResponse, parseErpBody } from '@/products/erp/api/http/response
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
 import { setBankTransactionIgnored } from '@/products/erp/server/erpProfessionalRepository'
 
+/** Corpo aceito (também documenta a API v1). */
+export const corpoIgnorar = z.object({ ignored: z.boolean().default(true) })
+
  async function handlePOST(request: Request, context: { params: Promise<{ id: string }> }) {
   const tenant = await resolveErpAccess('erp.financeiro.gerenciar')
   if (!tenant) return erpFailure('Acesso negado.', 403)
   try {
-    const [{ id }, values] = await Promise.all([context.params, parseErpBody(request, z.object({ ignored: z.boolean().default(true) }))])
+    const [{ id }, values] = await Promise.all([context.params, parseErpBody(request, corpoIgnorar)])
     return NextResponse.json({ record: await setBankTransactionIgnored({ tenantId: tenant.tenantId, actorId: tenant.sharedUserId, transactionId: Number(id), ignored: values.ignored }) })
   } catch (error) { return erpErrorResponse(error) }
 }

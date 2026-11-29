@@ -17,6 +17,7 @@ import {
   erpMoneySchema,
   erpVersionSchema,
 } from "@/products/erp/shared/erpTransport";
+
 const changeSchema = z
   .object({
     expectedVersion: erpVersionSchema,
@@ -60,7 +61,7 @@ type Context = { params: Promise<{ id: string }> };
         .int()
         .positive()
         .parse((await context.params).id),
-      values = await parseErpBody(request, z.union([changeSchema, z.object({ action: z.enum(['suspender', 'retomar', 'encerrar']), expectedVersion: erpVersionSchema, motivo: z.string().trim().min(3).max(1000) }).strict()]));
+      values = await parseErpBody(request, corpoAlterar);
     if ('action' in values) return NextResponse.json(await changeSalesContractState({ tenantId: tenant.tenantId, actorId: tenant.sharedUserId, id, ...values }));
     return NextResponse.json(
       await reviseSalesContract({
@@ -74,6 +75,9 @@ type Context = { params: Promise<{ id: string }> };
     return erpErrorResponse(error);
   }
 }
+
+/** Corpo aceito (também documenta a API v1). */
+export const corpoAlterar = z.union([changeSchema, z.object({ action: z.enum(['suspender', 'retomar', 'encerrar']), expectedVersion: erpVersionSchema, motivo: z.string().trim().min(3).max(1000) }).strict()])
 
 export const GET = withErpHttp(handleGET, {"operation":"GET /api/erp/contratos/[id]","authentication":"session","maxBodyBytes":1048576})
 export const PATCH = withErpHttp(handlePATCH, {"operation":"PATCH /api/erp/contratos/[id]","authentication":"session","maxBodyBytes":1048576})

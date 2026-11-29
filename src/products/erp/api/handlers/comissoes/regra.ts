@@ -8,6 +8,12 @@ import { resolveErpApiAccess } from '../../http/access'
 import { parseErpBody } from '../../http/responses'
 import { withErpHttp } from '../../http/handler'
 
+/** Corpo aceito (também documenta a API v1). */
+export const corpoApagar = z.object({ expectedVersion: erpVersionSchema }).strict()
+
+/** Corpo aceito (também documenta a API v1). */
+export const corpoAlterar = z.object({ expectedVersion: erpVersionSchema, values: commissionRuleSchema }).strict()
+
 type Context = { params: Promise<{ id: string }> }
 async function readId(context: Context) {
   const id = Number((await context.params).id)
@@ -16,12 +22,12 @@ async function readId(context: Context) {
 }
 async function handlePATCH(request: Request, context: Context) {
   const access = await resolveErpApiAccess('erp.vendas.gerenciar'), id = await readId(context)
-  const body = await parseErpBody(request, z.object({ expectedVersion: erpVersionSchema, values: commissionRuleSchema }).strict())
+  const body = await parseErpBody(request, corpoAlterar)
   return NextResponse.json(await saveCommissionRule({ tenantId: access.tenantId, actorId: access.sharedUserId, id, expectedVersion: body.expectedVersion, values: body.values }))
 }
 async function handleDELETE(request: Request, context: Context) {
   const access = await resolveErpApiAccess('erp.vendas.gerenciar'), id = await readId(context)
-  const body = await parseErpBody(request, z.object({ expectedVersion: erpVersionSchema }).strict())
+  const body = await parseErpBody(request, corpoApagar)
   return NextResponse.json(await deleteCommissionRule({ tenantId: access.tenantId, actorId: access.sharedUserId, id, expectedVersion: body.expectedVersion }))
 }
 export const PATCH = withErpHttp(handlePATCH, { operation: 'PATCH /api/erp/comissoes/regras/[id]' })

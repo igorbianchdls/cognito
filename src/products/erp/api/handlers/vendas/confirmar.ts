@@ -8,6 +8,9 @@ import { NextResponse } from 'next/server'
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
 import { confirmErpSale } from '@/products/erp/server/erpRepository'
 
+/** Corpo aceito (também documenta a API v1). */
+export const corpoConfirmar = z.object({values:z.object({expectedVersion:erpVersionSchema,motivo:z.string().max(1000).optional(),liberarCreditoMotivo:z.string().trim().min(3).max(500).optional()}).strict()}).strict()
+
 type RouteContext = {
   params: Promise<{ id: string }>
 }
@@ -25,7 +28,7 @@ type RouteContext = {
   }
 
   try {
-    const action = await parseErpBody(request,z.object({values:z.object({expectedVersion:erpVersionSchema,motivo:z.string().max(1000).optional(),liberarCreditoMotivo:z.string().trim().min(3).max(500).optional()}).strict()}).strict())
+    const action = await parseErpBody(request,corpoConfirmar)
     const result = await confirmErpSale({
       actorId: tenant.sharedUserId,
       expectedVersion: action.values.expectedVersion,

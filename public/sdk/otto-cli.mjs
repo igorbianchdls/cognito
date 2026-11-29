@@ -3,16 +3,20 @@
 // (/api/analytics/v1/openapi.json), então ficam sempre iguais à API e às ferramentas do conector.
 //   export OTTO_API_KEY=otto_sk_…        (Analytics → API e chaves)
 //   node otto-cli.mjs ajuda
-//   node otto-cli.mjs relatorio --site SITE_ID --nome canais --de 2026-11-01
+//   node otto-cli.mjs relatorio --site SITE_ID --nome canais --de 2026-11-01      (Analytics)
+//   node otto-cli.mjs erp clientes-listar --query silva --tabela                  (ERP)
 // Opções gerais: --tabela (listas como tabela), --url https://… (outro endereço; ou OTTO_API_URL).
 import process from 'node:process'
+import { randomUUID } from 'node:crypto'
 
 const argv = process.argv.slice(2)
+// Produto: analytics (padrão) ou erp, como primeiro argumento.
+const produto = ['erp', 'analytics'].includes(argv[0]) ? argv.shift() : 'analytics'
 const pegar = (nome) => { const i = argv.indexOf(nome); if (i < 0) return undefined; const v = argv[i + 1]; argv.splice(i, 2); return v }
 const origem = (pegar('--url') ?? process.env.OTTO_API_URL ?? 'https://ottogestao.com.br').replace(/\/$/, '')
 const tabela = argv.includes('--tabela'); if (tabela) argv.splice(argv.indexOf('--tabela'), 1)
 const chave = process.env.OTTO_API_KEY
-const BASE = `${origem}/api/analytics/v1`
+const BASE = `${origem}/api/${produto}/v1`
 
 const sair = (msg, codigo = 1) => { process.stderr.write(msg + '\n'); process.exit(codigo) }
 
@@ -29,7 +33,7 @@ function comandos(spec) {
     const campos = {}
     for (const p of op.parameters ?? []) campos[p.name] = { ...p.schema, description: p.description, onde: p.in, obrigatorio: p.required }
     for (const [k, s] of Object.entries(corpo?.properties ?? {})) campos[k] = { ...s, onde: 'corpo', obrigatorio: (corpo.required ?? []).includes(k) }
-    lista.push({ nome: op['x-cli'], metodo: metodo.toUpperCase(), caminho, titulo: op.summary, descricao: op.description, grupo: op.tags?.[0] ?? '', escopo: op['x-escopo'], campos })
+    lista.push({ nome: op['x-cli'], metodo: metodo.toUpperCase(), caminho, titulo: op.summary, descricao: op.description, grupo: op.tags?.[0] ?? '', escopo: op['x-escopo'], campos, temCorpo: Boolean(corpo) })
   }
   return lista
 }
@@ -45,7 +49,8 @@ function ajuda(lista, nome) {
   }
   const grupos = {}
   for (const c of lista) (grupos[c.grupo] ??= []).push(c)
-  console.log('Otto Analytics CLI. Uso: node otto-cli.mjs <comando> [--campo valor …] [--tabela]\nDetalhes de um comando: node otto-cli.mjs ajuda <comando>\n')
+  const p = produto === 'erp' ? 'erp ' : ''
+  console.log(`Otto ${produto === 'erp' ? 'ERP' : 'Analytics'} CLI. Uso: node otto-cli.mjs ${p}<comando> [--campo valor …] [--tabela]\nDetalhes de um comando: node otto-cli.mjs ${p}ajuda <comando>\n${produto === 'erp' ? '' : 'Comandos do ERP: node otto-cli.mjs erp ajuda\n'}`)
   for (const [g, cs] of Object.entries(grupos)) { console.log(g); for (const c of cs) console.log(`  ${c.nome.padEnd(28)} ${c.titulo}`); console.log('') }
   if (!chave) console.log('Defina OTTO_API_KEY com uma chave de Analytics → API e chaves.')
 }
@@ -68,18 +73,24 @@ async function rodar(c, args) {
     valores[k] = converter(s, semValor ? undefined : prox, k); if (!semValor) i++
   }
   for (const [k, s] of Object.entries(c.campos)) if (s.obrigatorio && valores[k] === undefined) sair(`Falta --${k}. Veja: node otto-cli.mjs ajuda ${c.nome}`)
-  let caminho = c.caminho; const query = new URLSearchParams(), corpo = {}
+  let caminho = c.caminho; const query = new URLSearchParams(), corpo = {}, extras = {}
   for (const [k, v] of Object.entries(valores)) {
     const s = c.campos[k]
     if (s.onde === 'path') caminho = caminho.replace(`{${k}}`, encodeURIComponent(String(v)))
     else if (s.onde === 'query') query.set(k, typeof v === 'object' ? JSON.stringify(v) : String(v))
+    else if (s.onde === 'header') extras[k] = String(v)
     else corpo[k] = v
   }
+  // Gravações levam uma Idempotency-Key (se a rede cair e o comando for repetido com a mesma chave, nada é gravado duas vezes).
+  if (c.campos['Idempotency-Key'] && !extras['Idempotency-Key']) extras['Idempotency-Key'] = `cli-${randomUUID()}`
+  const comCorpo = c.metodo !== 'GET' && (Object.keys(corpo).length || c.temCorpo)
   const r = await fetch(`${BASE}${caminho}${query.size ? `?${query}` : ''}`, { method: c.metodo,
-    headers: { authorization: `Bearer ${chave}`, ...(c.metodo === 'GET' || c.metodo === 'DELETE' ? {} : { 'content-type': 'application/json' }) },
-    ...(c.metodo === 'GET' || c.metodo === 'DELETE' ? {} : { body: JSON.stringify(corpo) }) }).catch(e => sair(`Não consegui falar com ${origem}: ${e.message}`))
+    headers: { authorization: `Bearer ${chave}`, ...extras, ...(comCorpo ? { 'content-type': 'application/json' } : {}) },
+    ...(comCorpo ? { body: JSON.stringify(corpo) } : {}) }).catch(e => sair(`Não consegui falar com ${origem}: ${e.message}`))
+  const tipo = r.headers.get('content-type') ?? ''
+  if (r.ok && !tipo.includes('json')) { process.stdout.write(Buffer.from(await r.arrayBuffer())); return }
   const dados = await r.json().catch(() => ({}))
-  if (!r.ok) sair(`Erro ${r.status}: ${dados.erro ?? 'sem mensagem'}`, r.status === 429 ? 3 : 2)
+  if (!r.ok) sair(`Erro ${r.status}: ${dados.erro ?? (dados.error ? `${dados.error.code}: ${dados.error.message}` : 'sem mensagem')}`, r.status === 429 ? 3 : 2)
   if (tabela) { const lista = Array.isArray(dados) ? dados : Object.values(dados).find(Array.isArray); if (lista) return console.table(lista) }
   console.log(JSON.stringify(dados, null, 2))
 }

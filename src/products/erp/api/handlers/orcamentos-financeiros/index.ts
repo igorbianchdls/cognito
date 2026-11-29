@@ -11,7 +11,8 @@ import { withErpHttp } from '../../http/handler'
 // copiar_realizado_de + reajuste_percentual monta o orçamento a partir do realizado de um ano.
 const line = z.object({ categoria_id: z.number().int().positive(), centro_custo_id: z.number().int().positive().nullable().optional(),
   mes: z.number().int().min(0).max(12), valor: z.number().min(0).max(1e12) }).strict()
-const bodySchema = z.object({
+/** Corpo aceito (também documenta a API v1). */
+export const bodySchema = z.object({
   id: z.number().int().positive().optional(), expectedVersion: z.number().int().positive().optional(),
   values: z.object({ ano: z.number().int(), nome: z.string().trim().min(1).max(120), status: z.enum(['rascunho', 'aprovado']).optional(),
     linhas: z.array(line).max(5000).optional(), copiar_realizado_de: z.number().int().min(2000).max(2100).optional(),

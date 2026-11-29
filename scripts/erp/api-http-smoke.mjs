@@ -971,6 +971,75 @@ try {
     assert(logs.some(line=>line.includes('"scope":"erp-api"')&&line.includes('"status":201')))
     assert(!logs.join('\n').includes('crud@example.invalid'));assert(!logs.join('\n').includes('Observação inicial'));assert(!logs.join('\n').includes('local-test-secret'))
   })
+  // ---------- API v1 (lista única de operações): chama as mesmas rotas com a sessão de quem pede ----------
+  await db.exec(`CREATE SCHEMA IF NOT EXISTS chaves;
+    CREATE TABLE IF NOT EXISTS chaves.repeticoes (empresa text NOT NULL, usuario text NOT NULL, chave text NOT NULL, operacao text NOT NULL, impressao text NOT NULL, status int, corpo jsonb, criado_em timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (empresa, usuario, chave));
+    CREATE TABLE IF NOT EXISTS chaves.rascunhos (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), empresa text NOT NULL, usuario text NOT NULL, ferramenta text NOT NULL, chave_operacao uuid NOT NULL, dados jsonb NOT NULL, criado_em timestamptz NOT NULL DEFAULT now(), usado_em timestamptz);`)
+  const v1=load('@/products/erp/api/v1/operacoes'),exec=load('@/products/erp/api/v1/executar'),esp=load('@/products/erp/api/v1/especificacao'),sessoes=load('@/products/erp/server/erpSessaoDaPessoa')
+  await db.exec("INSERT INTO shared.usuarios(id,email,full_name,clerk_user_id) VALUES(90,'leitor-v1@example.invalid','Leitor V1','local_leitor_v1'); INSERT INTO shared.usuarios_empresas(empresa_id,usuario_id,role,status,perfil_acesso_id) VALUES(1,90,'viewer','active','api-reader')")
+  const dono=await sessoes.sessaoErpDaPessoa('local_owner',{empresaId:1}),leitor=await sessoes.sessaoErpDaPessoa('local_leitor_v1',{empresaId:1})
+  const v1call=(op,sessao,{caminho={},query={},corpo,cabecalhos={}}={})=>exec.executarOperacaoErp(op,sessao,{caminho,query:new URLSearchParams(query),corpo,cabecalhos:new Headers(cabecalhos),origem:'http://127.0.0.1'})
+  const opV1=id=>v1.OPERACOES_ERP.find(o=>o.id===id)
+  await check('API v1: sessão da pessoa (perfil, capacidades) sem o login do navegador',async()=>{
+    assert.equal(dono.tenantId,1);assert.equal(dono.sharedUserId,1);assert(dono.capabilities.includes('erp.cadastros.gerenciar'))
+    assert.equal(leitor.role,'viewer');assert(!leitor.capabilities.includes('erp.cadastros.gerenciar'))
+    assert.equal(await sessoes.sessaoErpDaPessoa('local_owner',{empresaId:999}),null,'empresa sem vínculo')
+  })
+  await check('API v1: as 200 operações respondem, nenhuma com erro de servidor (dados vazios ou de exemplo)',async()=>{
+    const exemplo={id:'1',lado:'receber',tipo:'clientes',nome:'fluxo-de-caixa',painel:'financeiro'}
+    const falhas=[];let n=0
+    for(const op of v1.OPERACOES_ERP){
+      const caminho=Object.fromEntries([...op.caminho.matchAll(/\{(\w+)\}/g)].map(m=>[m[1],op.id==='documentos.pdf'||op.id==='documentos.arquivar'?(m[1]==='tipo'?'orcamento':'1'):op.id==='historicos.ler'&&m[1]==='tipo'?'compras':exemplo[m[1]]??'1']))
+      const r=await v1call(op,dono,{caminho,corpo:op.metodo==='GET'?undefined:{}});n++
+      if(r.status>=500)falhas.push(`${op.metodo} ${op.caminho} → ${r.status} ${(await r.text()).slice(0,160)}`)
+    }
+    assert.equal(n,v1.OPERACOES_ERP.length);assert.deepEqual(falhas,[])
+    return {operacoes:n}
+  })
+  await check('API v1: parâmetros conferidos, permissão do perfil e versão como nas telas',async()=>{
+    assert.equal((await v1call(opV1('clientes.ler'),dono,{caminho:{id:'abc'}})).status,400)
+    assert.equal((await v1call(opV1('clientes.listar'),dono,{query:{pageSize:'500'}})).status,400)
+    const negado=await v1call(opV1('clientes.criar'),leitor,{corpo:{values:{nome:'Negado',tipo:'PF',documento:'52998224725'}}})
+    assert.equal(negado.status,403)
+    const lista=await (await v1call(opV1('clientes.listar'),dono,{query:{query:'Parceiro A'}})).json();assert(lista.records.some(r=>r.nome==='Parceiro A'))
+  })
+  await check('API v1: Idempotency-Key em toda gravação — repetir devolve a mesma resposta; outro corpo com a mesma chave é recusado',async()=>{
+    const op=opV1('clientes.criar'),corpo={values:{nome:'Cliente V1',tipo:'PJ',documento:'11222333000181'}}
+    const a=await v1call(op,dono,{corpo,cabecalhos:{'Idempotency-Key':'v1-cliente-1'}});assert.equal(a.status,201,await a.clone().text())
+    const ja=await a.json(),b=await v1call(op,dono,{corpo,cabecalhos:{'Idempotency-Key':'v1-cliente-1'}})
+    assert.equal(b.status,201);assert.equal(b.headers.get('idempotent-replayed'),'true');assert.deepEqual(await b.json(),ja)
+    assert.equal((await db.query("SELECT count(*)::int n FROM erp.entidades WHERE nome='Cliente V1'")).rows[0].n,1,'gravado uma vez só')
+    const c=await v1call(op,dono,{corpo:{values:{...corpo.values,nome:'Outro'}},cabecalhos:{'Idempotency-Key':'v1-cliente-1'}});assert.equal(c.status,409);assert.equal((await c.json()).error.code,'IDEMPOTENCY_CONFLICT')
+    // Recusa por regra não fica presa: corrigir o corpo com outra chave funciona; erro de versão pode ser tentado de novo.
+    const id=ja.record.id,versao=Number((await (await v1call(opV1('clientes.ler'),dono,{caminho:{id:String(id)}})).json()).record.versao)
+    const velha=await v1call(opV1('clientes.alterar'),dono,{caminho:{id:String(id)},corpo:{values:{nome:'Cliente V1 alterado'},expectedVersion:versao+5},cabecalhos:{'Idempotency-Key':'v1-alt'}})
+    assert.equal(velha.status,409);assert.equal((await db.query("SELECT count(*)::int n FROM chaves.repeticoes WHERE chave='v1-alt'")).rows[0].n,0,'conflito de versão não fica guardado')
+    assert.equal((await v1call(opV1('clientes.alterar'),dono,{caminho:{id:String(id)},corpo:{values:{nome:'Cliente V1 alterado'},expectedVersion:versao},cabecalhos:{'Idempotency-Key':'v1-alt'}})).status,200)
+  })
+  await check('API v1: especificação OpenAPI com todas as operações, descrição em cada parâmetro e campo do corpo',async()=>{
+    const spec=await esp.especificacaoErp()
+    const ops=Object.values(spec.paths).flatMap(p=>Object.values(p));assert.equal(ops.length,v1.OPERACOES_ERP.length);assert(ops.length>=190)
+    assert.equal(new Set(ops.map(o=>o.operationId)).size,ops.length)
+    const semDescricao=[]
+    const visitar=(no,onde)=>{for(const [k,f] of Object.entries(no?.properties??{})){if(!f.description)semDescricao.push(onde+'.'+k);visitar(f,onde+'.'+k);if(f.items)visitar(f.items,onde+'.'+k+'[]')}}
+    for(const o of ops){for(const p of o.parameters)if(!p.description)semDescricao.push(o.operationId+':'+p.name);visitar(o.requestBody?.content['application/json'].schema,o.operationId)}
+    assert.deepEqual(semDescricao,[])
+    assert(ops.filter(o=>o['x-escopo']==='erp:escrita').every(o=>o.parameters.some(p=>p.name==='Idempotency-Key')))
+    assert.equal(esp.acharOperacaoErp('GET','/vendas/catalogos').op.id,'vendas.catalogos','caminho fixo antes do com parâmetro')
+    assert.equal(esp.acharOperacaoErp('DELETE','/vendas/catalogos'),'metodo')
+  })
+  await check('Conector: ferramenta nova da API v1 — prévia com rascunho, confirmação executa uma vez',async()=>{
+    const {ferramentasDaApi}=load('@/products/mcpcore/domains/erp/tools/apiV1')
+    const {runWithErpDatabaseContext}=load('@/lib/erpDatabaseContext')
+    const principal={userId:1,clerkUserId:'local_owner',clientId:'t',scopes:['erp:read','erp:write'],companies:[]}
+    const rodar=(nome,input)=>{const t=ferramentasDaApi.find(f=>f.name===nome);return runWithErpDatabaseContext({tenantId:1,userId:1},()=>t.execute({},1,t.schema.parse(input),{origin:'http://127.0.0.1',userId:1,principal}))}
+    assert.equal(ferramentasDaApi.length,v1.OPERACOES_ERP.filter(o=>o.ferramenta?.nova).length)
+    const lista=await rodar('listar_tabelas_preco',{});assert(Array.isArray(lista.records))
+    const previa=await rodar('definir_meta_venda',{chave_operacao:'6f9d1f9e-2c39-4b1a-9a52-9a3cba0d1a11',dados:{values:{mes:'2026-12',valor:50000}}})
+    assert.equal(previa.status,'preview');assert(previa.rascunho_id);assert.equal(previa.confirmar.argumentos.rascunho_id,previa.rascunho_id)
+    const salvo=await rodar('definir_meta_venda',{rascunho_id:previa.rascunho_id});assert.equal(salvo.status,'saved',JSON.stringify(salvo))
+    await assert.rejects(rodar('definir_meta_venda',{rascunho_id:previa.rascunho_id}),e=>e.code==='DRAFT_EXPIRED','o mesmo rascunho não executa duas vezes')
+  })
   const report={status:'passed',date:new Date().toISOString(),routes:routes.length,methods:routes.reduce((total,route)=>total+route.methods.length,0),checks:results.length,results,database:'PGlite/fictitious',independentPostgresSessions:false}
   mkdirSync('.cache/erp-api',{recursive:true});writeFileSync('.cache/erp-api/http-smoke.json',JSON.stringify(report,null,2)+'\n');originalInfo(JSON.stringify({...report,results:undefined}))
 } catch(error) {

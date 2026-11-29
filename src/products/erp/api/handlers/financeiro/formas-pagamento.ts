@@ -6,7 +6,8 @@ import { parseErpBody } from '../../http/responses'
 import { withErpHttp } from '../../http/handler'
 
 // Formas de pagamento e configuração do cartão (conta da maquininha). POST cria; POST com id + expectedVersion edita.
-const bodySchema = z.object({
+/** Corpo aceito (também documenta a API v1). */
+export const bodySchema = z.object({
   id: z.number().int().positive().optional(), expectedVersion: z.number().int().positive().optional(),
   values: z.object({
     nome: z.string().trim().min(1).max(80), tipo: z.string(), status: z.enum(['ativo', 'inativo']).optional(),

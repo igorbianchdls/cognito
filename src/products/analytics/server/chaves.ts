@@ -6,7 +6,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { AnalyticsError, comoPessoa, doServidor, type Contexto } from './pg'
 
-export const ESCOPOS = ['analytics:leitura', 'analytics:escrita'] as const
+export const ESCOPOS = ['analytics:leitura', 'analytics:escrita', 'erp:leitura', 'erp:escrita'] as const
 export type EscopoChave = (typeof ESCOPOS)[number]
 export const LIMITE_POR_MINUTO = Number(process.env.OTTO_API_LIMITE_MINUTO ?? 120)
 const FORMATO = /^otto_sk_[0-9a-f]{40}$/

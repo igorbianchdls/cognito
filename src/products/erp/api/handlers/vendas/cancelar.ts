@@ -8,6 +8,9 @@ import { NextResponse } from 'next/server'
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
 import { cancelErpSale } from '@/products/erp/server/erpRepository'
 
+/** Corpo aceito (também documenta a API v1). */
+export const corpoCancelar = z.object({values:z.object({expectedVersion:erpVersionSchema,motivo:z.string().max(1000).optional()}).strict()}).strict()
+
 type RouteContext = {
   params: Promise<{ id: string }>
 }
@@ -25,7 +28,7 @@ type RouteContext = {
   }
 
   try {
-    const action = await parseErpBody(request,z.object({values:z.object({expectedVersion:erpVersionSchema,motivo:z.string().max(1000).optional()}).strict()}).strict())
+    const action = await parseErpBody(request,corpoCancelar)
     const body = action
     const result = await cancelErpSale({
       actorId: tenant.sharedUserId,
