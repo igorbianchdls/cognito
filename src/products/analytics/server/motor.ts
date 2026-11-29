@@ -375,6 +375,42 @@ export async function frequencia(db: Db, c: ConsultaFrequencia, propertyId: stri
   return { tipo: 'frequencia', dias: Array.from({ length: max }, (_, i) => { const n = rows.find(r => r.dias === i + 1)?.pessoas ?? 0; return { dias: i + 1, pessoas: n, pct: total ? Math.round(n / total * 1000) / 10 : 0 } }) }
 }
 
+// ---------------------------------------------------------------- quem são (as pessoas por trás de um número)
+
+/** As pessoas que fizeram um evento num período (com filtros): quem está numa barra da tendência. */
+export async function pessoasDoEvento(db: Db, propertyId: string, o: { evento: string; filtros: Filtro[]; de: string; ate: string; limite?: number }) {
+  const { de, ate } = janela(o.de, o.ate)
+  const coortes = await coortesUsadas(db, propertyId, o.filtros)
+  const q = new Sql(), prop = q.p(propertyId)
+  const rows = await db.query(`SELECT e.person AS pessoa, max(e.user_id) AS usuario, count(*)::int AS vezes, min(e."timestamp") AS primeira, max(e."timestamp") AS ultima
+    FROM analytics.events_people e WHERE e.property_id = ${prop} AND e."timestamp" >= ${q.p(de.toISOString())} AND e."timestamp" < ${q.p(ate.toISOString())}${eventoSql(o.evento, q)}
+      ${filtrosSql(o.filtros, q, prop, coortes)}
+    GROUP BY e.person ORDER BY vezes DESC, ultima DESC LIMIT ${Math.min(500, Math.max(1, o.limite ?? 100))}`, q.params)
+  return { pessoas: rows }
+}
+
+/** As pessoas de um passo do funil: as que chegaram nele, ou as que chegaram e desistiram antes do seguinte. */
+export async function pessoasDoFunil(db: Db, c: ConsultaFunil, propertyId: string, passo: number, situacao: 'chegaram' | 'desistiram', limite = 100) {
+  if (passo < 1 || passo > c.passos.length) throw new AnalyticsError('Passo fora do funil.')
+  if (situacao === 'desistiram' && passo === c.passos.length) throw new AnalyticsError('No último passo ninguém desiste: use chegaram.')
+  const { sql: cte, q } = await funilCte(db, c, propertyId)
+  const atual = `p${passo}`, seguinte = `p${passo + 1}`
+  const rows = await db.query(`${cte}
+    SELECT a.person AS pessoa, a.t${passo} AS quando FROM ${atual} a
+    ${situacao === 'desistiram' ? `WHERE NOT EXISTS (SELECT 1 FROM ${seguinte} b WHERE b.person = a.person)` : ''}
+    ORDER BY a.t${passo} DESC LIMIT ${Math.min(500, Math.max(1, limite))}`, q.params)
+  return { passo, situacao, pessoas: rows }
+}
+
+/** Se o site está mandando eventos: o último, quantos na última hora e no último dia, e de quais endereços. */
+export async function instalacao(db: Db, propertyId: string) {
+  const [r] = await db.query<{ ultimo: string | null; hora: number; dia: number; enderecos: string[] | null }>(`SELECT max("timestamp") AS ultimo,
+      (count(*) FILTER (WHERE "timestamp" >= now() - interval '1 hour'))::int AS hora, (count(*) FILTER (WHERE "timestamp" >= now() - interval '1 day'))::int AS dia,
+      (array_agg(DISTINCT host) FILTER (WHERE host IS NOT NULL AND "timestamp" >= now() - interval '1 day'))[1:10] AS enderecos
+    FROM analytics.events WHERE property_id = $1 AND "timestamp" >= now() - interval '30 days'`, [propertyId])
+  return { funcionando: Boolean(r?.dia), ultimo_evento: r?.ultimo ?? null, eventos_ultima_hora: r?.hora ?? 0, eventos_ultimo_dia: r?.dia ?? 0, enderecos: r?.enderecos ?? [] }
+}
+
 // ---------------------------------------------------------------- catálogo (para os seletores das telas)
 
 export async function eventosConhecidos(db: Db, propertyId: string) {

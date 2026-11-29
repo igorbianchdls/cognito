@@ -1,5 +1,6 @@
 // The sections of the Otto menu and the shortcuts of "Novo". Each ERP item shows only to profiles with its capability.
 import {
+  IconApi,
   IconBuildingSkyscraper, IconBugFilled, IconCompassFilled, IconDatabase, IconMessageQuestion,
   IconActivity, IconBellRingingFilled, IconFileAnalyticsFilled,
   IconBulbFilled, IconFlagFilled, IconFlameFilled, IconLayoutDashboardFilled, IconPlayerPlayFilled, IconUsers, IconUsersGroup,
@@ -63,6 +64,7 @@ export const sections: Section[] = [
       { title: "Relatório da semana", url: "/analytics/relatorio", icon: IconFileAnalyticsFilled },
       { title: "Eventos", url: "/analytics/eventos", icon: IconBoltFilled },
       { title: "Sites e apps", url: "/analytics/sites", icon: IconWorldFilled },
+      { title: "API e chaves", url: "/analytics/api", icon: IconApi },
     ],
   },
   {

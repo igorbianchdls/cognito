@@ -13,5 +13,5 @@ NODE_ENV=development NOTAS_TESTE_USUARIO=ana:org_a SUPABASE_DB_URL="$banco" npx 
 servidor=$!
 trap 'kill $servidor 2>/dev/null || true; pkill -f "next dev -p $porta" 2>/dev/null || true' EXIT
 for _ in $(seq 1 90); do curl -sf -o /dev/null "http://localhost:$porta/api/analytics/dados/sites" && break; sleep 2; done
-for tela in analytics analytics/insights/novo analytics/pessoas analytics/mapa analytics/gravacoes analytics/flags; do curl -s -o /dev/null --max-time 300 "http://localhost:$porta/$tela" || true; done
+for tela in analytics analytics/insights/novo analytics/pessoas analytics/mapa analytics/gravacoes analytics/flags analytics/api desenvolvedores/analytics api/analytics/v1/openapi.json; do curl -s -o /dev/null --max-time 300 "http://localhost:$porta/$tela" || true; done
 ANALYTICS_UI_URL="http://localhost:$porta" node --test --test-concurrency=1 scripts/analytics/ui.test.mjs

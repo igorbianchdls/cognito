@@ -14,5 +14,5 @@ como "$bin/pg_ctl -D $dados -o '-p $porta -k /tmp' -l $dados/log.txt start" >/de
 url="postgresql://postgres@localhost:$porta/postgres"
 psql -q -v ON_ERROR_STOP=1 "$url" -f "$raiz/scripts/notas/supabase-local.sql" >/dev/null
 psql -q "$url" -c "CREATE SCHEMA marketing; GRANT USAGE ON SCHEMA marketing TO authenticated, service_role;" >/dev/null
-for m in "$raiz"/supabase/migrations/*marketing_videos*.sql "$raiz"/supabase/migrations/*notas*.sql "$raiz"/supabase/migrations/*_analytics_*.sql; do psql -q -v ON_ERROR_STOP=1 "$url" -f "$m" >/dev/null; done
+for m in "$raiz"/supabase/migrations/*marketing_videos*.sql "$raiz"/supabase/migrations/*notas*.sql "$raiz"/supabase/migrations/*_analytics_*.sql "$raiz"/supabase/migrations/*_chaves_api.sql; do psql -q -v ON_ERROR_STOP=1 "$url" -f "$m" >/dev/null; done
 echo "$url"
