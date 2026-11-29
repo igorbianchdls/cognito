@@ -85,10 +85,11 @@ export type Edicao =
   | { tipo: 'substituir_blocos'; ids: string[]; blocos: Bloco[] }
   | { tipo: 'trocar_tudo'; blocos: Bloco[] }
 
-/** Aplica a edição no documento e devolve o estado inteiro (para gravar) e os blocos resultantes (conteúdo e busca). */
-export async function editarDocumento(estado: string | null, conteudo: unknown[], edicao: Edicao): Promise<{ estado: string; conteudo: unknown[] }> {
+/** Aplica a edição no documento e devolve o estado inteiro (para gravar), os blocos resultantes (conteúdo e busca) e só a mudança. */
+export async function editarDocumento(estado: string | null, conteudo: unknown[], edicao: Edicao): Promise<{ estado: string; conteudo: unknown[]; atualizacao: string }> {
   const { c, doc, fragmento } = await abrir(estado, conteudo)
   const raiz = fragmento.get(0) as YT.XmlElement
+  const antes = c.Y.encodeStateVector(doc)
   doc.transact(() => {
     if (edicao.tipo === 'trocar_tudo') {
       raiz.delete(0, raiz.length)
@@ -120,7 +121,8 @@ export async function editarDocumento(estado: string | null, conteudo: unknown[]
     if (edicao.blocos.length) grupo.insert(indices[0], nos(c, edicao.blocos))
     if (!raiz.length) raiz.insert(0, nos(c, [{ type: 'paragraph' }]))
   })
-  return { estado: paraBase64(c.Y.encodeStateAsUpdate(doc)), conteudo: c.yXmlFragmentToBlocks(c.editor as never, fragmento) }
+  // atualizacao: só a mudança (para transmitir a quem está com a página aberta).
+  return { estado: paraBase64(c.Y.encodeStateAsUpdate(doc)), conteudo: c.yXmlFragmentToBlocks(c.editor as never, fragmento), atualizacao: paraBase64(c.Y.encodeStateAsUpdate(doc, antes)) }
 }
 
 /** Os blocos da página como estão no documento colaborativo (o mais atual; o conteúdo salvo pode estar atrás). */

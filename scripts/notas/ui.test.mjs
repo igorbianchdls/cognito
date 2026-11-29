@@ -600,6 +600,32 @@ describe('Notas — telas de ponta a ponta', () => {
     await page.keyboard.press('Escape')
   })
 
+  test('API v1: a página aberta recebe o texto que a API acrescenta, sem recarregar e sem perder o que se escrevia', async () => {
+    const id = await novaPagina()
+    await page.getByLabel('Título da página').fill('Página aberta')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('Escrito na tela')
+    await salvo()
+    // A API (com o login do teste) acrescenta enquanto a página está aberta…
+    const r = await fetch(`${BASE}/api/notas/v1/paginas/${id}/acrescentar`, { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ conteudo: '- [ ] Tarefa vinda da API\n\n> com **negrito**' }) })
+    assert.equal(r.status, 200, await r.text())
+    // …a pessoa continua escrevendo; no salvamento seguinte, o texto da API aparece no editor, sem recarregar.
+    await page.locator('.bn-editor').getByText('Escrito na tela').click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' e continuado')
+    await salvo()
+    await page.locator('.bn-editor').getByText('Tarefa vinda da API').waitFor({ timeout: 15000 })
+    await page.locator('.bn-editor').getByText('Escrito na tela e continuado').waitFor()
+    const lido = await (await fetch(`${BASE}/api/notas/v1/paginas/${id}`)).json()
+    assert.ok(lido.markdown.includes('Escrito na tela e continuado') && lido.markdown.includes('- [ ] Tarefa vinda da API'), lido.markdown)
+    // A documentação pública e a especificação abrem.
+    await page.goto(`${BASE}/desenvolvedores/notas`, { waitUntil: 'domcontentloaded' })
+    await page.getByRole('heading', { name: /API das Notas/ }).waitFor()
+    assert.equal((await fetch(`${BASE}/api/notas/v1/openapi.json`)).status, 200)
+    await foto('ui-api-documentacao')
+  })
+
   test('sem erros de servidor nem de página', () => {
     // O armazenamento de arquivos (Supabase Storage) não existe no banco local: o envio da imagem do ZIP falha aqui
     // e a importação segue sem ela (é o comportamento esperado). Em produção o bucket "notas" existe.

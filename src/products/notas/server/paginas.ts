@@ -388,8 +388,24 @@ export function editarConteudoDaPagina(ctx: Contexto, id: string, edicao: import
     const antes = new Set(pessoasMencionadas(atual.conteudo))
     const novas = pessoasMencionadas(r.conteudo).filter(p => !antes.has(p))
     if (novas.length) await avisar(client, ctx, novas, { tipo: 'mencao', pagina_id: id, texto: tituloExibido(salva.titulo), chave: p => `mencao:${id}:${p}` })
-    return { ...salva, conteudo: r.conteudo }
+    return { pagina: { ...salva, conteudo: r.conteudo }, atualizacao: r.atualizacao }
+  }).then(async ({ pagina, atualizacao }) => {
+    // Quem está com a página aberta recebe a mudança na hora (como se fosse mais uma pessoa editando).
+    await transmitirNaPagina(pagina.id, pagina.geracao_yjs, 'update', atualizacao)
+    return pagina
   })
+}
+
+/**
+ * Manda uma mensagem no canal de tempo real da página (Supabase Realtime, pela API de transmissão do servidor). Sem
+ * Realtime configurado (testes), não faz nada; se falhar, quem está com a página aberta recebe no próximo salvamento.
+ */
+async function transmitirNaPagina(paginaId: string, geracao: number, evento: string, dados: string) {
+  const topico = canalDaPagina(paginaId, geracao), base = process.env.NEXT_PUBLIC_SUPABASE_URL, chave = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!topico || !base || !chave) return
+  await fetch(`${base}/realtime/v1/api/broadcast`, { method: 'POST', signal: AbortSignal.timeout(2000),
+    headers: { apikey: chave, authorization: `Bearer ${chave}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ messages: [{ topic: topico, event: evento, payload: { d: dados }, private: false }] }) }).catch(() => undefined)
 }
 
 /** A página com o conteúdo mais atual (o documento colaborativo pode estar à frente do conteúdo salvo). */
