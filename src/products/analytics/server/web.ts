@@ -33,6 +33,12 @@ function sessoes(q: Sql, x: Escopo) {
       COALESCE(sum(${VALOR}) FILTER (WHERE e.event = '${LOJA.compra}'), 0) AS receita
     FROM analytics.events_people e WHERE ${onde(q, x)} AND e.session_id IS NOT NULL GROUP BY e.session_id)`
 }
+/**
+ * A primeira vez de cada pessoa do período (até 400 dias para trás), calculada uma vez: a sessão é de alguém novo quando
+ * a primeira vez dessa pessoa é o começo dela. ($1 são os sites: o primeiro parâmetro de toda consulta daqui.)
+ */
+const PRIMEIRA = `prim AS (SELECT p.person, min(p."timestamp") AS t0 FROM analytics.events_people p
+  WHERE p.property_id = ANY($1::uuid[]) AND p."timestamp" >= now() - interval '400 days' AND p.person IN (SELECT person FROM sess) GROUP BY p.person)`
 /** Engajada como no GA: 10 s ou mais (aba visível), duas páginas ou mais, ou uma compra. */
 const ENGAJADA = `(s.engajado_s >= 10 OR s.paginas >= 2 OR s.compras > 0 OR extract(epoch FROM s.fim - s.inicio) >= 10)`
 const pct = (a: string, b: string) => `round(100.0 * (${a}) / nullif(${b}, 0), 1)::float8`
@@ -47,8 +53,8 @@ export async function relatorio(db: Db, nome: string, x: Escopo, o: { evento?: s
     case 'resumo': return db.query(`SELECT to_char(date_trunc('day', e."timestamp" AT TIME ZONE '${TZ}'), 'YYYY-MM-DD') AS dia, count(DISTINCT e.person)::int AS visitantes,
       count(DISTINCT e.session_id)::int AS sessoes, (count(*) FILTER (WHERE e.event = '$pageview'))::int AS paginas FROM analytics.events_people e WHERE ${onde(q, x)} GROUP BY 1 ORDER BY 1`, q.params)
     case 'totais': return db.query(`WITH ${sessoes(q, x)},
-      novos AS (SELECT s.session_id, NOT EXISTS (SELECT 1 FROM analytics.events_people p WHERE p.property_id = ANY($1::uuid[]) AND p.person = s.person AND p."timestamp" < s.inicio
-        AND p.session_id IS DISTINCT FROM s.session_id) AS novo FROM sess s)
+      ${PRIMEIRA},
+      novos AS (SELECT s.session_id, pr.t0 >= s.inicio AS novo FROM sess s JOIN prim pr USING (person))
       SELECT (SELECT count(DISTINCT e.person)::int FROM analytics.events_people e WHERE ${onde(q, x)}) AS visitantes,
         count(*)::int AS sessoes, COALESCE(sum(s.paginas), 0)::int AS paginas,
         round(avg(s.paginas) FILTER (WHERE s.paginas > 0), 1)::float8 AS paginas_por_sessao,
@@ -89,8 +95,8 @@ export async function relatorio(db: Db, nome: string, x: Escopo, o: { evento?: s
     case 'cidades': return db.query(`SELECT COALESCE(e.city, '(não informada)') AS cidade, max(e.region) AS regiao, max(e.country) AS pais, count(DISTINCT e.person)::int AS visitantes,
         count(DISTINCT e.session_id)::int AS sessoes FROM analytics.events_people e WHERE ${onde(q, x)} GROUP BY 1 ORDER BY 4 DESC LIMIT 30`, q.params)
     case 'novos': return db.query(`WITH ${sessoes(q, x)},
-      n AS (SELECT s.*, NOT EXISTS (SELECT 1 FROM analytics.events_people p WHERE p.property_id = ANY($1::uuid[]) AND p.person = s.person AND p."timestamp" < s.inicio
-        AND p.session_id IS DISTINCT FROM s.session_id) AS novo FROM sess s),
+      ${PRIMEIRA},
+      n AS (SELECT s.*, pr.t0 >= s.inicio AS novo FROM sess s JOIN prim pr USING (person)),
       f AS (SELECT person, count(*) AS vezes FROM sess GROUP BY 1)
       SELECT 'tipo' AS grupo, CASE WHEN novo THEN 'Novos' ELSE 'Recorrentes' END AS nome, count(DISTINCT person)::int AS visitantes, count(*)::int AS sessoes,
         ${pct(`count(*) FILTER (WHERE ${ENGAJADA.replace(/s\./g, 'n.')})`, 'count(*)')} AS taxa_engajamento, (count(*) FILTER (WHERE compras > 0))::int AS conversoes FROM n GROUP BY 2

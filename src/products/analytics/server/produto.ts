@@ -207,7 +207,7 @@ export const segmentosSchema = z.array(z.array(filtro).max(5)).min(2).max(3)
 export async function previsaoCompra(db: Db, propertyId: string) {
   const perfil = (ini: string, fim: string) => `SELECT e.person,
       bool_or(e.event = 'ver_produto') AS produto, bool_or(e.event = 'adicionar_carrinho') AS carrinho, bool_or(e.event = 'iniciar_checkout') AS checkout,
-      bool_or(e.event = 'compra') AS comprou, LEAST(count(DISTINCT e.session_id), 3)::int AS sessoes
+      bool_or(e.event = 'compra') AS comprou, LEAST(count(DISTINCT e.session_id), 3)::int AS sessoes, max(e."timestamp") AS ultima
     FROM analytics.events_people e WHERE e.property_id = $1 AND e."timestamp" >= now() - interval '${ini}' AND e."timestamp" < now() - interval '${fim}' GROUP BY e.person`
   const grupos = await db.query<{ chave: string; pessoas: number; compraram: number }>(`WITH antes AS (${perfil('35 days', '7 days')}),
       depois AS (SELECT DISTINCT e.person FROM analytics.events_people e WHERE e.property_id = $1 AND e.event = 'compra' AND e."timestamp" >= now() - interval '7 days')
@@ -216,8 +216,7 @@ export async function previsaoCompra(db: Db, propertyId: string) {
   const taxa = new Map(grupos.map(g => [g.chave, { pessoas: g.pessoas, taxa: (g.compraram + 0.1) / (g.pessoas + 1) }]))
   const geral = grupos.reduce((a, g) => ({ p: a.p + g.pessoas, c: a.c + g.compraram }), { p: 0, c: 0 })
   const base = (geral.c + 0.1) / (geral.p + 1)
-  const atuais = await db.query<{ person: string; produto: boolean; carrinho: boolean; checkout: boolean; comprou: boolean; sessoes: number; ultima: string }>(`SELECT p.*, (SELECT max(e."timestamp") FROM analytics.events_people e
-      WHERE e.property_id = $1 AND e.person = p.person) AS ultima FROM (${perfil('28 days', '0 days')}) p`, [propertyId])
+  const atuais = await db.query<{ person: string; produto: boolean; carrinho: boolean; checkout: boolean; comprou: boolean; sessoes: number; ultima: string }>(perfil('28 days', '0 days'), [propertyId])
   const pessoas = atuais.map(a => {
     const t = taxa.get([a.produto, a.carrinho, a.checkout, a.comprou, a.sessoes].join(':'))
     const chance = t && t.pessoas >= 3 ? t.taxa : base
