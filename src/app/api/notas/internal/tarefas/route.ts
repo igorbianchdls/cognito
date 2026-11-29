@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { tarefaDiaria } from '@/products/notas/server/notificacoes'
-import { tickAllowed } from '@/products/inbox/server/tick'
+import { tickAllowed } from '@/products/crm/server/tick'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

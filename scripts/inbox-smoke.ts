@@ -5,9 +5,9 @@
 import assert from 'node:assert/strict'
 import { createHmac, randomBytes } from 'node:crypto'
 import pg from 'pg'
-import { windowLeft, windowOpen, previewOf } from '../src/products/inbox/shared/rules'
-import { parseWebhook, sendText, validSignature, downloadMedia, type InboundMessage } from '../src/products/inbox/server/meta'
-import type { IngestDeps } from '../src/products/inbox/server/ingest'
+import { windowLeft, windowOpen, previewOf } from '../src/products/crm/shared/rules'
+import { parseWebhook, sendText, validSignature, downloadMedia, type InboundMessage } from '../src/products/crm/server/meta'
+import type { IngestDeps } from '../src/products/crm/server/ingest'
 
 process.env.INBOX_CREDENTIAL_KEY = randomBytes(32).toString('base64')
 process.env.INBOX_META_GRAPH_URL = 'https://graph.test/v23.0'
@@ -62,7 +62,7 @@ async function pure() {
   console.log('PASS webhooks do WhatsApp, Instagram e Messenger viram mensagens e status; assinatura da Meta conferida')
 
   // ---------- tokens, window, preview ----------
-  const { seal, unseal } = await import('../src/products/inbox/server/crypto')
+  const { seal, unseal } = await import('../src/products/crm/server/crypto')
   const sealed = seal('EAAG-token-secreto')
   assert(!sealed.includes('EAAG') && unseal(sealed) === 'EAAG-token-secreto')
   assert.notEqual(seal('x'), seal('x'), 'cada selo é diferente')
@@ -95,10 +95,10 @@ async function pure() {
 
 // ---------- database ----------
 async function database(url: string) {
-  const { makeDb } = await import('../src/products/inbox/server/db')
-  const { ingest } = await import('../src/products/inbox/server/ingest')
-  const { reply, createTestChannel, simulateCustomer, connectWhatsApp, mediaPath, setChannelState, deleteChannel, deleteContact } = await import('../src/products/inbox/server/actions')
-  const { storeWebhook, processWebhook, retryPending } = await import('../src/products/inbox/server/webhooks')
+  const { makeDb } = await import('../src/products/crm/server/db')
+  const { ingest } = await import('../src/products/crm/server/ingest')
+  const { reply, createTestChannel, simulateCustomer, connectWhatsApp, mediaPath, setChannelState, deleteChannel, deleteContact } = await import('../src/products/crm/server/actions')
+  const { storeWebhook, processWebhook, retryPending } = await import('../src/products/crm/server/webhooks')
   const pool = new pg.Pool({ connectionString: url, max: 4 })
   const db = makeDb(() => pool)
   const sql = async (q: string, p: unknown[] = []) => (await pool.query(q, p)).rows
@@ -128,7 +128,7 @@ async function database(url: string) {
     await assert.rejects(connectWhatsApp(viewer, { phoneNumberId: phoneId, businessAccountId: '123456', token: 'EAAG' + 'x'.repeat(30) }, { db, send: meta }), /só pode visualizar/)
     const wa = await connectWhatsApp(owner, { phoneNumberId: phoneId, businessAccountId: '123456', token: 'EAAG' + 'x'.repeat(30) }, { db, send: meta })
     assert.equal(wa.numero, '+55 11 99999-0000'); assert.equal(wa.aviso, null)
-    const [cred] = await sql('SELECT token_sealed FROM inbox_private.channel_credentials WHERE channel_id = $1', [wa.id])
+    const [cred] = await sql('SELECT token_sealed FROM crm_private.channel_credentials WHERE channel_id = $1', [wa.id])
     assert(cred && !cred.token_sealed.includes('EAAG'), 'token guardado cifrado')
     await assert.rejects(connectWhatsApp(stranger, { phoneNumberId: phoneId, businessAccountId: '123456', token: 'EAAG' + 'y'.repeat(30) }, { db, send: meta }), /outra empresa/)
 
@@ -141,11 +141,11 @@ async function database(url: string) {
     assert.deepEqual(await ingest(events, { service: db.service }), { messages: 0, statuses: 0, ignored: 1 }, 'entrega repetida não duplica')
     const photo = parseWebhook(waBody([{ from: '5511988887777', id: 'wamid.IN2-' + tag, timestamp: String(Math.floor(Date.now() / 1000)), type: 'image', image: { id: 'M1', mime_type: 'image/jpeg' } }])).map(e => ({ ...e, channelId: phoneId }))
     await ingest(photo, { service: db.service, storeMedia })
-    assert(stored[0].startsWith(orgA + '/inbox/') && stored[0].endsWith('/foto.jpg'), 'anexo na pasta da empresa')
+    assert(stored[0].startsWith(orgA + '/crm/') && stored[0].endsWith('/foto.jpg'), 'anexo na pasta da empresa')
     assert.deepEqual(await ingest([{ type: 'message', channelKind: 'whatsapp', channelId: 'PN-desconhecido', contactId: '1', messageId: 'x', at: new Date(), direction: 'entrada', kind: 'texto', text: 'x' }], { service: db.service }),
       { messages: 0, statuses: 0, ignored: 1 }, 'número que não é de ninguém é ignorado')
 
-    const [conv] = await sql(`SELECT c.*, k.name, k.phone FROM inbox.conversations c JOIN inbox.contacts k ON k.id = c.contact_id WHERE c.channel_id = $1`, [wa.id])
+    const [conv] = await sql(`SELECT c.*, k.name, k.phone FROM crm.conversations c JOIN crm.contacts k ON k.id = c.contact_id WHERE c.channel_id = $1`, [wa.id])
     assert.deepEqual([conv.name, conv.phone, conv.unread, conv.status, conv.last_preview], ['Maria Souza', '+5511988887777', 2, 'aberta', '📷 Imagem'])
     console.log('PASS mensagem do webhook cria contato, conversa e mensagem uma vez só; anexo vai para a pasta da empresa')
 
@@ -156,21 +156,21 @@ async function database(url: string) {
     assert.equal(sent.status, 'enviada')
     const out = calls.find(c => c.url.endsWith(`/${phoneId}/messages`))!
     assert.deepEqual([out.auth, (out.body as { to: string }).to], ['Bearer EAAG' + 'x'.repeat(30), '5511988887777'], 'envia com o token do canal para o número do cliente')
-    const [{ external_id: wamid }] = await sql('SELECT external_id FROM inbox.messages WHERE id = $1', [sent.id])
+    const [{ external_id: wamid }] = await sql('SELECT external_id FROM crm.messages WHERE id = $1', [sent.id])
     const status = (s: string) => ingest([{ type: 'status', channelKind: 'whatsapp', channelId: phoneId, messageId: wamid, status: s as 'lida' }], { service: db.service })
     await status('lida'); await status('entregue')
-    const [{ status: final, sent_by }] = await sql('SELECT status, sent_by FROM inbox.messages WHERE id = $1', [sent.id])
+    const [{ status: final, sent_by }] = await sql('SELECT status, sent_by FROM crm.messages WHERE id = $1', [sent.id])
     assert.deepEqual([final, sent_by], ['lida', owner.userId], '"entregue" atrasado não desfaz "lida"')
-    const [after] = await sql('SELECT unread, last_preview FROM inbox.conversations WHERE id = $1', [conv.id])
+    const [after] = await sql('SELECT unread, last_preview FROM crm.conversations WHERE id = $1', [conv.id])
     assert.deepEqual([after.unread, after.last_preview], [0, 'Temos sim! Quer o link?'])
 
     // 24 h later only templates are allowed; a revoked token marks the channel.
-    await sql(`UPDATE inbox.conversations SET last_inbound_at = now() - interval '25 hours' WHERE id = $1`, [conv.id])
+    await sql(`UPDATE crm.conversations SET last_inbound_at = now() - interval '25 hours' WHERE id = $1`, [conv.id])
     await assert.rejects(reply(owner, conv.id, 'oi', { db, send: meta }), /24 horas/)
-    await sql(`UPDATE inbox.conversations SET last_inbound_at = now() WHERE id = $1`, [conv.id])
+    await sql(`UPDATE crm.conversations SET last_inbound_at = now() WHERE id = $1`, [conv.id])
     const failed = await reply(owner, conv.id, 'oi', { db, send: fakeMeta([], () => ({ status: 401, body: { error: { message: 'Session expired', code: 190 } } })) })
     assert.deepEqual([failed.status, failed.erro], ['falhou', 'Session expired'])
-    const [ch] = await sql('SELECT status FROM inbox.channels WHERE id = $1', [wa.id])
+    const [ch] = await sql('SELECT status FROM crm.channels WHERE id = $1', [wa.id])
     assert.equal(ch.status, 'erro')
     console.log('PASS resposta pela Meta com o papel certo; status só avança; janela de 24 h e token vencido avisados')
 
@@ -180,34 +180,34 @@ async function database(url: string) {
     await simulateCustomer(owner, test.id, { nome: 'João', texto: 'Qual o prazo de entrega?' }, { db })
     await assert.rejects(simulateCustomer(owner, wa.id, { nome: 'x', texto: 'y' }, { db }), /Só o canal de teste/)
     await assert.rejects(simulateCustomer(stranger, test.id, { nome: 'x', texto: 'y' }, { db }), /não encontrado/)
-    const tconv = await sql(`SELECT c.id, k.name FROM inbox.conversations c JOIN inbox.contacts k ON k.id = c.contact_id WHERE c.channel_id = $1 ORDER BY k.name`, [test.id])
+    const tconv = await sql(`SELECT c.id, k.name FROM crm.conversations c JOIN crm.contacts k ON k.id = c.contact_id WHERE c.channel_id = $1 ORDER BY k.name`, [test.id])
     assert.deepEqual(tconv.map((r: { name: string }) => r.name), ['Cliente de exemplo', 'João'])
     assert.equal((await reply(owner, tconv[1].id, 'Chega amanhã!', { db })).status, 'entregue')
     console.log('PASS canal de teste: conversa de exemplo, cliente simulado e resposta sem a Meta')
 
     // What the browser may do directly (row level security + column grants).
     const asBrowser = <T>(who: typeof owner, fn: (q: (s: string, p?: unknown[]) => Promise<Record<string, unknown>[]>) => Promise<T>) => db.asPerson(who, fn as never) as Promise<T>
-    assert.equal((await asBrowser(stranger, q => q('SELECT id FROM inbox.conversations WHERE workspace_id = $1', [orgA]))).length, 0, 'outra empresa não vê nada')
-    assert.equal((await asBrowser(viewer, q => q('SELECT id FROM inbox.messages WHERE conversation_id = $1', [conv.id]))).length, 4, 'quem só visualiza lê as mensagens')
-    await assert.rejects(asBrowser(owner, q => q(`INSERT INTO inbox.messages (workspace_id, conversation_id, direction, status) VALUES ($1, $2, 'saida', 'enviada')`, [orgA, conv.id])), /permission denied/, 'mensagem não nasce pelo navegador')
-    await assert.rejects(asBrowser(owner, q => q('SELECT * FROM inbox_private.channel_credentials')), /permission denied/, 'token nunca chega ao navegador')
-    await assert.rejects(asBrowser(owner, q => q(`UPDATE inbox.channels SET external_id = 'x' WHERE id = $1`, [wa.id])), /permission denied/)
-    const updated = await asBrowser(owner, q => q(`UPDATE inbox.conversations SET status = 'fechada', assignee = $2, unread = 0 WHERE id = $1 RETURNING id`, [conv.id, owner.userId]))
+    assert.equal((await asBrowser(stranger, q => q('SELECT id FROM crm.conversations WHERE workspace_id = $1', [orgA]))).length, 0, 'outra empresa não vê nada')
+    assert.equal((await asBrowser(viewer, q => q('SELECT id FROM crm.messages WHERE conversation_id = $1', [conv.id]))).length, 4, 'quem só visualiza lê as mensagens')
+    await assert.rejects(asBrowser(owner, q => q(`INSERT INTO crm.messages (workspace_id, conversation_id, direction, status) VALUES ($1, $2, 'saida', 'enviada')`, [orgA, conv.id])), /permission denied/, 'mensagem não nasce pelo navegador')
+    await assert.rejects(asBrowser(owner, q => q('SELECT * FROM crm_private.channel_credentials')), /permission denied/, 'token nunca chega ao navegador')
+    await assert.rejects(asBrowser(owner, q => q(`UPDATE crm.channels SET external_id = 'x' WHERE id = $1`, [wa.id])), /permission denied/)
+    const updated = await asBrowser(owner, q => q(`UPDATE crm.conversations SET status = 'fechada', assignee = $2, unread = 0 WHERE id = $1 RETURNING id`, [conv.id, owner.userId]))
     assert.equal(updated.length, 1)
-    assert.equal((await asBrowser(viewer, q => q(`UPDATE inbox.conversations SET status = 'aberta' WHERE id = $1 RETURNING id`, [conv.id]))).length, 0, 'quem só visualiza não muda a conversa')
+    assert.equal((await asBrowser(viewer, q => q(`UPDATE crm.conversations SET status = 'aberta' WHERE id = $1 RETURNING id`, [conv.id]))).length, 0, 'quem só visualiza não muda a conversa')
     await asBrowser(owner, async q => {
-      const [t] = await q(`INSERT INTO inbox.tags (workspace_id, name, color) VALUES ($1, 'Lead quente', '#ef4444') RETURNING id`, [orgA])
-      await q('INSERT INTO inbox.contact_tags (workspace_id, contact_id, tag_id) VALUES ($1, $2, $3)', [orgA, conv.contact_id, t.id])
-      await q('INSERT INTO inbox.notes (workspace_id, conversation_id, body, author) VALUES ($1, $2, $3, $4)', [orgA, conv.id, 'Cliente pediu desconto', owner.userId])
-      await q(`INSERT INTO inbox.quick_replies (workspace_id, shortcut, body) VALUES ($1, 'pix', 'Nossa chave Pix é…')`, [orgA])
+      const [t] = await q(`INSERT INTO crm.tags (workspace_id, name, color) VALUES ($1, 'Lead quente', '#ef4444') RETURNING id`, [orgA])
+      await q('INSERT INTO crm.contact_tags (workspace_id, contact_id, tag_id) VALUES ($1, $2, $3)', [orgA, conv.contact_id, t.id])
+      await q('INSERT INTO crm.notes (workspace_id, conversation_id, body, author) VALUES ($1, $2, $3, $4)', [orgA, conv.id, 'Cliente pediu desconto', owner.userId])
+      await q(`INSERT INTO crm.quick_replies (workspace_id, shortcut, body) VALUES ($1, 'pix', 'Nossa chave Pix é…')`, [orgA])
     })
-    await assert.rejects(asBrowser(owner, q => q('INSERT INTO inbox.notes (workspace_id, conversation_id, body, author) VALUES ($1, $2, $3, $4)', [orgA, conv.id, 'x', 'outra-pessoa'])), /row-level security/, 'nota sempre em nome de quem escreve')
-    const [{ id: tagB }] = await asBrowser(stranger, q => q(`INSERT INTO inbox.tags (workspace_id, name) VALUES ($1, 'B') RETURNING id`, [orgB]))
-    await assert.rejects(asBrowser(owner, q => q('INSERT INTO inbox.contact_tags (workspace_id, contact_id, tag_id) VALUES ($1, $2, $3)', [orgA, conv.contact_id, tagB])), /row-level security/, 'tag de outra empresa não entra')
-    await assert.rejects(mediaPath(stranger, (await sql(`SELECT id FROM inbox.messages WHERE media_path IS NOT NULL AND conversation_id = $1`, [conv.id]))[0].id, db), /não encontrado/)
+    await assert.rejects(asBrowser(owner, q => q('INSERT INTO crm.notes (workspace_id, conversation_id, body, author) VALUES ($1, $2, $3, $4)', [orgA, conv.id, 'x', 'outra-pessoa'])), /row-level security/, 'nota sempre em nome de quem escreve')
+    const [{ id: tagB }] = await asBrowser(stranger, q => q(`INSERT INTO crm.tags (workspace_id, name) VALUES ($1, 'B') RETURNING id`, [orgB]))
+    await assert.rejects(asBrowser(owner, q => q('INSERT INTO crm.contact_tags (workspace_id, contact_id, tag_id) VALUES ($1, $2, $3)', [orgA, conv.contact_id, tagB])), /row-level security/, 'tag de outra empresa não entra')
+    await assert.rejects(mediaPath(stranger, (await sql(`SELECT id FROM crm.messages WHERE media_path IS NOT NULL AND conversation_id = $1`, [conv.id]))[0].id, db), /não encontrado/)
     // Closed conversation reopens when the customer writes again.
     await ingest(parseWebhook(waBody([{ from: '5511988887777', id: 'wamid.IN3-' + tag, timestamp: String(Math.floor(Date.now() / 1000)), type: 'text', text: { body: 'Voltei' } }])).map(e => ({ ...e, channelId: phoneId })), { service: db.service })
-    assert.equal((await sql('SELECT status FROM inbox.conversations WHERE id = $1', [conv.id]))[0].status, 'aberta')
+    assert.equal((await sql('SELECT status FROM crm.conversations WHERE id = $1', [conv.id]))[0].status, 'aberta')
     console.log('PASS navegador: outra empresa não vê, visualizador não altera, mensagens e tokens só pelo servidor; conversa fechada reabre')
 
     // Webhooks are stored first; a failure stays pending and is processed again later, once.
@@ -217,48 +217,48 @@ async function database(url: string) {
     assert.equal(await processWebhook(good, { service: db.service }), true)
     assert.equal(await processWebhook(good, { service: db.service }), true, 'processar de novo não faz nada')
     const broken = await storeWebhook(db.service, asPhone(wh('wamid.W2-' + tag)))
-    const failing: IngestDeps = { service: async (q, p) => { if (q.includes('INSERT INTO inbox.messages')) throw new Error('banco fora do ar'); return db.service(q, p) } }
+    const failing: IngestDeps = { service: async (q, p) => { if (q.includes('INSERT INTO crm.messages')) throw new Error('banco fora do ar'); return db.service(q, p) } }
     assert.equal(await processWebhook(broken, failing), false)
-    let [ev] = await sql('SELECT processed_at, attempts, last_error, claimed_at FROM inbox_private.webhook_events WHERE id = $1', [broken])
+    let [ev] = await sql('SELECT processed_at, attempts, last_error, claimed_at FROM crm_private.webhook_events WHERE id = $1', [broken])
     assert.deepEqual([ev.processed_at, ev.attempts, ev.last_error, ev.claimed_at], [null, 1, 'banco fora do ar', null], 'falha fica pendente, com o motivo')
-    await sql(`UPDATE inbox_private.webhook_events SET received_at = now() - interval '2 minutes' WHERE id = $1`, [broken])
+    await sql(`UPDATE crm_private.webhook_events SET received_at = now() - interval '2 minutes' WHERE id = $1`, [broken])
     const retried = await retryPending({ service: db.service })
     assert(retried.reprocessados >= 1)
-    ;[ev] = await sql('SELECT processed_at FROM inbox_private.webhook_events WHERE id = $1', [broken])
+    ;[ev] = await sql('SELECT processed_at FROM crm_private.webhook_events WHERE id = $1', [broken])
     assert(ev.processed_at, 'reprocessado com sucesso')
-    const n = await sql(`SELECT count(*)::int AS n FROM inbox.messages WHERE external_id = ANY($1)`, [['wamid.W1-' + tag, 'wamid.W2-' + tag]])
+    const n = await sql(`SELECT count(*)::int AS n FROM crm.messages WHERE external_id = ANY($1)`, [['wamid.W1-' + tag, 'wamid.W2-' + tag]])
     assert.equal(n[0].n, 2, 'cada mensagem uma vez')
     console.log('PASS aviso da Meta guardado antes de processar; falha fica pendente e é reprocessada uma vez')
 
     // Disconnect keeps the history; delete removes rows and the company's files only.
     await assert.rejects(setChannelState(viewer, wa.id, 'desconectar', { db }), /só pode visualizar/)
     await setChannelState(owner, wa.id, 'desconectar', { db })
-    assert.equal((await sql('SELECT count(*)::int AS n FROM inbox_private.channel_credentials WHERE channel_id = $1', [wa.id]))[0].n, 0, 'token esquecido')
-    assert.equal((await sql('SELECT count(*)::int AS n FROM inbox.conversations WHERE channel_id = $1', [wa.id]))[0].n, 2, 'histórico guardado')
+    assert.equal((await sql('SELECT count(*)::int AS n FROM crm_private.channel_credentials WHERE channel_id = $1', [wa.id]))[0].n, 0, 'token esquecido')
+    assert.equal((await sql('SELECT count(*)::int AS n FROM crm.conversations WHERE channel_id = $1', [wa.id]))[0].n, 2, 'histórico guardado')
     await assert.rejects(reply(owner, conv.id, 'oi', { db, send: meta }), /desconectado/)
     assert.deepEqual(await ingest(parseWebhook(asPhone(wh('wamid.W3-' + tag))), { service: db.service }), { messages: 0, statuses: 0, ignored: 1 }, 'canal desconectado não recebe')
     await assert.rejects(setChannelState(owner, wa.id, 'reconectar', { db }), /conecte o número de novo/)
     await setChannelState(owner, test.id, 'desconectar', { db })
     await assert.rejects(simulateCustomer(owner, test.id, { nome: 'x', texto: 'y' }, { db }), /desconectado/)
     await setChannelState(owner, test.id, 'reconectar', { db })
-    await sql(`UPDATE inbox.messages SET media_path = $2 WHERE conversation_id = $1 AND kind = 'texto'`, [tconv[1].id, orgB + '/inbox/x/de-outra-empresa.jpg'])
+    await sql(`UPDATE crm.messages SET media_path = $2 WHERE conversation_id = $1 AND kind = 'texto'`, [tconv[1].id, orgB + '/crm/x/de-outra-empresa.jpg'])
     const removed: string[][] = []
     const removeMedia = async (paths: string[]) => { removed.push(paths) }
     await assert.rejects(deleteContact(stranger, conv.contact_id, { db, removeMedia }), /não encontrado/)
     await assert.rejects(deleteChannel(viewer, wa.id, { db, removeMedia }), /só pode visualizar/)
     const delContact = await deleteContact(owner, conv.contact_id, { db, removeMedia })
-    assert.equal(delContact.arquivos_apagados, 1); assert(removed[0][0].startsWith(orgA + '/inbox/') && removed[0][0].endsWith('/foto.jpg'))
-    assert.equal((await sql('SELECT count(*)::int AS n FROM inbox.contacts WHERE id = $1', [conv.contact_id]))[0].n, 0)
+    assert.equal(delContact.arquivos_apagados, 1); assert(removed[0][0].startsWith(orgA + '/crm/') && removed[0][0].endsWith('/foto.jpg'))
+    assert.equal((await sql('SELECT count(*)::int AS n FROM crm.contacts WHERE id = $1', [conv.contact_id]))[0].n, 0)
     const delChannel = await deleteChannel(owner, test.id, { db, removeMedia })
     assert.equal(delChannel.arquivos_apagados, 0, 'arquivo fora da pasta da empresa não é apagado')
-    assert.equal((await sql('SELECT count(*)::int AS n FROM inbox.conversations WHERE channel_id = $1', [test.id]))[0].n, 0)
-    await assert.rejects(asBrowser(owner, q => q('DELETE FROM inbox.contacts WHERE workspace_id = $1', [orgA])), /permission denied/, 'exclusão só pelo servidor')
+    assert.equal((await sql('SELECT count(*)::int AS n FROM crm.conversations WHERE channel_id = $1', [test.id]))[0].n, 0)
+    await assert.rejects(asBrowser(owner, q => q('DELETE FROM crm.contacts WHERE workspace_id = $1', [orgA])), /permission denied/, 'exclusão só pelo servidor')
     console.log('PASS desconectar guarda o histórico e esquece o token; excluir apaga linhas e só os arquivos da empresa')
   } finally {
-    await sql('DELETE FROM inbox.channels WHERE workspace_id = ANY($1)', [[orgA, orgB]])
-    await sql('DELETE FROM inbox.contacts WHERE workspace_id = ANY($1)', [[orgA, orgB]])
-    await sql('DELETE FROM inbox.tags WHERE workspace_id = ANY($1)', [[orgA, orgB]])
-    await sql('DELETE FROM inbox.quick_replies WHERE workspace_id = ANY($1)', [[orgA, orgB]])
+    await sql('DELETE FROM crm.channels WHERE workspace_id = ANY($1)', [[orgA, orgB]])
+    await sql('DELETE FROM crm.contacts WHERE workspace_id = ANY($1)', [[orgA, orgB]])
+    await sql('DELETE FROM crm.tags WHERE workspace_id = ANY($1)', [[orgA, orgB]])
+    await sql('DELETE FROM crm.quick_replies WHERE workspace_id = ANY($1)', [[orgA, orgB]])
     const created = [...ids.values()]
     await sql('DELETE FROM shared.usuarios_empresas WHERE empresa_id = ANY($1) OR usuario_id = ANY($1)', [created])
     await sql('DELETE FROM shared.empresas WHERE id = ANY($1)', [created])

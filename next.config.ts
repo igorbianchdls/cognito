@@ -11,12 +11,19 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     '/*': ['./certificates/supabase-prod-ca-2021.crt'],
   },
+  // Endereços antigos da API do Inbox (webhooks da Meta e das plataformas de venda, links de descadastro já enviados).
+  async rewrites() {
+    return { beforeFiles: [{ source: '/api/inbox/:path*', destination: '/api/crm/:path*' }], afterFiles: [], fallback: [] }
+  },
   async redirects() {
     return [
-      // Automação e CRM saíram de dentro do Inbox (novembro de 2026).
-      ...['automacoes', 'disparos', 'negocios', 'relatorios'].flatMap(p => [
-        { source: `/inbox/${p}`, destination: `/${p}`, permanent: true },
-        { source: `/inbox/${p}/:path*`, destination: `/${p}/:path*`, permanent: true },
+      // Atendimento, Automação e CRM viraram um produto só, o CRM (novembro de 2026): links antigos continuam funcionando.
+      { source: '/inbox', destination: '/crm', permanent: true },
+      ...['automacoes', 'disparos', 'negocios', 'relatorios'].map(p => ({ source: `/inbox/${p}/:path*`, destination: `/crm/${p}/:path*`, permanent: true })),
+      { source: '/inbox/:path*', destination: '/crm/:path*', permanent: true },
+      ...['automacoes', 'disparos', 'negocios', 'segmentos'].flatMap(p => [
+        { source: `/${p}`, destination: `/crm/${p}`, permanent: true },
+        { source: `/${p}/:path*`, destination: `/crm/${p}/:path*`, permanent: true },
       ]),
       // Social virou Marketing (novembro de 2026): links antigos continuam funcionando.
       { source: '/social', destination: '/marketing', permanent: true },

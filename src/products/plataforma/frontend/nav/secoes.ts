@@ -68,13 +68,6 @@ export const sections: Section[] = [
     ],
   },
   {
-    id: "automacao", title: "Automação", items: [
-      { title: "Automações", url: "/automacoes", icon: IconBoltFilled },
-      { title: "Disparos", url: "/disparos", icon: IconSpeakerphone },
-      { title: "Segmentos", url: "/segmentos", icon: IconFilterFilled },
-    ],
-  },
-  {
     id: "vendas", title: "Vendas", items: [
       { title: "Orçamentos", url: "/erp/vendas/orcamentos", icon: IconFileTextFilled, capability: "erp.vendas.visualizar" },
       { title: "Pedidos", url: "/erp/vendas/pedidos", icon: IconShoppingCartFilled, capability: "erp.vendas.visualizar" },
@@ -142,17 +135,16 @@ export const sections: Section[] = [
     ],
   },
   {
-    id: "inbox", title: "Atendimento", items: [
-      { title: "Caixa de entrada", url: "/inbox", icon: IconMessageCircleFilled, exactActive: true },
-      { title: "Contatos", url: "/inbox/contatos", icon: IconUserFilled },
-      { title: "Canais", url: "/inbox/canais", icon: IconArrowsExchange },
-      { title: "Configurações", url: "/inbox/configuracoes", icon: IconAdjustmentsFilled },
-    ],
-  },
-  {
     id: "crm", title: "CRM", items: [
-      { title: "Negócios", url: "/negocios", icon: IconBriefcaseFilled },
-      { title: "Relatórios", url: "/relatorios", icon: IconChartAreaFilled },
+      { title: "Caixa de entrada", url: "/crm", icon: IconMessageCircleFilled, exactActive: true },
+      { title: "Contatos", url: "/crm/contatos", icon: IconUserFilled },
+      { title: "Negócios", url: "/crm/negocios", icon: IconBriefcaseFilled },
+      { title: "Automações", url: "/crm/automacoes", icon: IconBoltFilled },
+      { title: "Disparos", url: "/crm/disparos", icon: IconSpeakerphone },
+      { title: "Segmentos", url: "/crm/segmentos", icon: IconFilterFilled },
+      { title: "Relatórios", url: "/crm/relatorios", icon: IconChartAreaFilled },
+      { title: "Canais", url: "/crm/canais", icon: IconArrowsExchange },
+      { title: "Configurações", url: "/crm/configuracoes", icon: IconAdjustmentsFilled },
     ],
   },
 ]

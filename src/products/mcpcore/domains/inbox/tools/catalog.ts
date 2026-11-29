@@ -1,12 +1,12 @@
-// Inbox tools: the same conversations, contacts and labels as the /inbox screens (schema inbox), read and changed as the
-// person. Replies and the test channel go through the Inbox server (src/products/inbox/server/actions.ts), which sends
+// Inbox tools: the same conversations, contacts and labels as the /crm screens (schema crm), read and changed as the
+// person. Replies and the test channel go through the Inbox server (src/products/crm/server/actions.ts), which sends
 // through Meta and keeps the 24-hour window rule.
 import { z } from 'zod'
 import { PluginError } from '../../../shared/contracts'
 import type { Member } from '../../editor/server/database'
-import { appDb, InboxError } from '@/products/inbox/server/db'
-import { reply, simulateCustomer } from '@/products/inbox/server/actions'
-import { CHANNEL_LABEL, windowLeft, windowOpen, type ChannelKind } from '@/products/inbox/shared/rules'
+import { appDb, InboxError } from '@/products/crm/server/db'
+import { reply, simulateCustomer } from '@/products/crm/server/actions'
+import { CHANNEL_LABEL, windowLeft, windowOpen, type ChannelKind } from '@/products/crm/shared/rules'
 import { company, confirmed, tool, uuid, type ToolContext, type WorkspaceTool } from '../../workspace/context'
 import { crmTools } from './crm'
 
@@ -33,22 +33,22 @@ const inboxDeps = (ctx: ToolContext) => ({ db: ctx.inbox?.db ?? appDb, send: ctx
 type ConvRow = { id: string; status: string; assignee: string | null; last_message_at: string; last_inbound_at: string | null; last_preview: string | null; unread: number
   contact_id: string; name: string; phone: string | null; kind: ChannelKind; channel_name: string; tags: string[] | null }
 const CONV_SQL = `SELECT c.id, c.status, c.assignee, c.last_message_at, c.last_inbound_at, c.last_preview, c.unread, c.contact_id, k.name, k.phone, ch.kind, ch.name AS channel_name,
-    (SELECT array_agg(t.name ORDER BY t.name) FROM inbox.contact_tags x JOIN inbox.tags t ON t.id = x.tag_id WHERE x.contact_id = c.contact_id) AS tags
-  FROM inbox.conversations c JOIN inbox.contacts k ON k.id = c.contact_id JOIN inbox.channels ch ON ch.id = c.channel_id`
+    (SELECT array_agg(t.name ORDER BY t.name) FROM crm.contact_tags x JOIN crm.tags t ON t.id = x.tag_id WHERE x.contact_id = c.contact_id) AS tags
+  FROM crm.conversations c JOIN crm.contacts k ON k.id = c.contact_id JOIN crm.channels ch ON ch.id = c.channel_id`
 const convView = (c: ConvRow, m: Member, ctx: ToolContext) => ({
   id: c.id, contato: c.name, contato_id: c.contact_id, telefone: c.phone ?? undefined, canal: `${CHANNEL_LABEL[c.kind]} · ${c.channel_name}`,
   situacao: situacao(c.status), responsavel_id: c.assignee ?? undefined, responsavel_e_voce: c.assignee ? c.assignee === m.userId : undefined,
   nao_lidas: c.unread || undefined, ultima_mensagem: c.last_preview ?? undefined, ultima_em: c.last_message_at,
   pode_responder: windowOpen(c.kind, c.last_inbound_at), janela_fecha_em: windowLeft(c.kind, c.last_inbound_at) ?? undefined,
-  etiquetas: c.tags?.length ? c.tags : undefined, link: `${ctx.origin}/inbox`,
+  etiquetas: c.tags?.length ? c.tags : undefined, link: `${ctx.origin}/crm`,
 })
 async function needConversation(m: Member, id: string) {
-  const [c] = await m.db.query<{ id: string; contact_id: string }>('SELECT id, contact_id FROM inbox.conversations WHERE id = $1 AND workspace_id = $2', [id, m.ws])
+  const [c] = await m.db.query<{ id: string; contact_id: string }>('SELECT id, contact_id FROM crm.conversations WHERE id = $1 AND workspace_id = $2', [id, m.ws])
   if (!c) throw new PluginError('NOT_FOUND', 'Conversa não encontrada nesta empresa. Use inbox_listar_conversas.', 404)
   return c
 }
 async function needContact(m: Member, id: string) {
-  const [c] = await m.db.query<{ id: string; name: string }>('SELECT id, name FROM inbox.contacts WHERE id = $1 AND workspace_id = $2', [id, m.ws])
+  const [c] = await m.db.query<{ id: string; name: string }>('SELECT id, name FROM crm.contacts WHERE id = $1 AND workspace_id = $2', [id, m.ws])
   if (!c) throw new PluginError('NOT_FOUND', 'Contato não encontrado nesta empresa. Use inbox_buscar_contatos.', 404)
   return c
 }
@@ -70,16 +70,16 @@ const summary = tool({
         count(*) FILTER (WHERE status = 'aberta')::text AS abertas, count(*) FILTER (WHERE status = 'pendente')::text AS aguardando_cliente,
         count(*) FILTER (WHERE status <> 'fechada' AND assignee IS NULL)::text AS sem_responsavel, count(*) FILTER (WHERE status <> 'fechada' AND unread > 0)::text AS com_nao_lidas,
         count(*) FILTER (WHERE status <> 'fechada' AND assignee = $2)::text AS suas
-      FROM inbox.conversations WHERE workspace_id = $1`, [m.ws, m.userId])
+      FROM crm.conversations WHERE workspace_id = $1`, [m.ws, m.userId])
     const byChannel = await m.db.query<{ kind: ChannelKind; name: string; status: string; open: string }>(`SELECT ch.kind, ch.name, ch.status,
-        (SELECT count(*) FROM inbox.conversations c WHERE c.channel_id = ch.id AND c.status <> 'fechada')::text AS open
-      FROM inbox.channels ch WHERE ch.workspace_id = $1 ORDER BY ch.created_at`, [m.ws])
-    const byPerson = await m.db.query<{ assignee: string; open: string }>(`SELECT assignee, count(*)::text AS open FROM inbox.conversations
+        (SELECT count(*) FROM crm.conversations c WHERE c.channel_id = ch.id AND c.status <> 'fechada')::text AS open
+      FROM crm.channels ch WHERE ch.workspace_id = $1 ORDER BY ch.created_at`, [m.ws])
+    const byPerson = await m.db.query<{ assignee: string; open: string }>(`SELECT assignee, count(*)::text AS open FROM crm.conversations
       WHERE workspace_id = $1 AND status <> 'fechada' AND assignee IS NOT NULL GROUP BY assignee ORDER BY 2 DESC`, [m.ws])
     return { ...Object.fromEntries(Object.entries(t ?? {}).map(([k, v]) => [k, Number(v)])),
       canais: byChannel.map(c => ({ canal: `${CHANNEL_LABEL[c.kind]} · ${c.name}`, situacao: c.status, conversas_em_andamento: Number(c.open) })),
       por_responsavel: byPerson.map(p => ({ responsavel_id: p.assignee, e_voce: p.assignee === m.userId, conversas_em_andamento: Number(p.open) })),
-      link: `${ctx.origin}/inbox` }
+      link: `${ctx.origin}/crm` }
   }),
 })
 
@@ -97,11 +97,11 @@ const listConversations = tool({
     const where = ['c.workspace_id = $1'], params: unknown[] = [m.ws]
     const add = (sql: string, v: unknown) => { params.push(v); where.push(sql.replace('?', '$' + params.length)) }
     if (input.situacao === 'em_andamento') where.push("c.status <> 'fechada'")
-    else if (input.situacao !== 'todas') add('c.status = ?::inbox.conversation_status', SITUACAO[input.situacao])
+    else if (input.situacao !== 'todas') add('c.status = ?::crm.conversation_status', SITUACAO[input.situacao])
     if (input.responsavel === 'eu') add('c.assignee = ?', m.userId)
     if (input.responsavel === 'ninguem') where.push('c.assignee IS NULL')
     if (input.nao_lidas) where.push('c.unread > 0')
-    if (input.etiqueta) add('EXISTS (SELECT 1 FROM inbox.contact_tags x JOIN inbox.tags t ON t.id = x.tag_id WHERE x.contact_id = c.contact_id AND lower(t.name) = lower(?))', input.etiqueta)
+    if (input.etiqueta) add('EXISTS (SELECT 1 FROM crm.contact_tags x JOIN crm.tags t ON t.id = x.tag_id WHERE x.contact_id = c.contact_id AND lower(t.name) = lower(?))', input.etiqueta)
     if (input.busca) {
       params.push(`%${input.busca}%`, input.busca.replace(/\D/g, ''))
       const text = '$' + (params.length - 1), digits = '$' + params.length
@@ -121,9 +121,9 @@ const readConversation = tool({
     const [c] = await m.db.query<ConvRow>(`${CONV_SQL} WHERE c.id = $1 AND c.workspace_id = $2`, [input.conversa_id, m.ws])
     if (!c) throw new PluginError('NOT_FOUND', 'Conversa não encontrada nesta empresa. Use inbox_listar_conversas.', 404)
     const messages = await m.db.query<{ direction: string; kind: string; body: string | null; status: string; error: string | null; sent_by: string | null; media_path: string | null; created_at: string }>(`
-      SELECT * FROM (SELECT direction, kind, body, status, error, sent_by, media_path, created_at FROM inbox.messages WHERE conversation_id = $1 ORDER BY created_at DESC LIMIT $2) x ORDER BY created_at`,
+      SELECT * FROM (SELECT direction, kind, body, status, error, sent_by, media_path, created_at FROM crm.messages WHERE conversation_id = $1 ORDER BY created_at DESC LIMIT $2) x ORDER BY created_at`,
     [c.id, input.limite])
-    const notes = await m.db.query<{ body: string; author: string | null; created_at: string }>('SELECT body, author, created_at FROM inbox.notes WHERE conversation_id = $1 ORDER BY created_at', [c.id])
+    const notes = await m.db.query<{ body: string; author: string | null; created_at: string }>('SELECT body, author, created_at FROM crm.notes WHERE conversation_id = $1 ORDER BY created_at', [c.id])
     return { conversa: convView(c, m, ctx),
       mensagens: messages.map(x => ({ de: x.direction === 'entrada' ? 'cliente' : 'empresa', tipo: x.kind, texto: x.body ?? undefined, tem_arquivo: x.media_path ? true : undefined,
         situacao: x.direction === 'saida' ? x.status : undefined, erro: x.error ?? undefined, enviada_por_id: x.sent_by ?? undefined, em: x.created_at })),
@@ -139,14 +139,14 @@ const searchContacts = tool({
     const params: unknown[] = [m.ws, input.busca ? `%${input.busca}%` : null, input.busca ? input.busca.replace(/\D/g, '') : null, input.etiqueta ?? null, input.limite]
     const rows = await m.db.query<{ id: string; name: string; phone: string | null; email: string | null; tags: string[] | null; kinds: ChannelKind[] | null }>(`
       SELECT k.id, k.name, k.phone, k.email,
-        (SELECT array_agg(t.name ORDER BY t.name) FROM inbox.contact_tags x JOIN inbox.tags t ON t.id = x.tag_id WHERE x.contact_id = k.id) AS tags,
-        (SELECT array_agg(DISTINCT ch.kind::text) FROM inbox.contact_identities i JOIN inbox.channels ch ON ch.id = i.channel_id WHERE i.contact_id = k.id) AS kinds
-      FROM inbox.contacts k WHERE k.workspace_id = $1
+        (SELECT array_agg(t.name ORDER BY t.name) FROM crm.contact_tags x JOIN crm.tags t ON t.id = x.tag_id WHERE x.contact_id = k.id) AS tags,
+        (SELECT array_agg(DISTINCT ch.kind::text) FROM crm.contact_identities i JOIN crm.channels ch ON ch.id = i.channel_id WHERE i.contact_id = k.id) AS kinds
+      FROM crm.contacts k WHERE k.workspace_id = $1
         AND ($2::text IS NULL OR k.name ILIKE $2 OR k.email ILIKE $2 OR ($3 <> '' AND k.phone LIKE '%' || $3 || '%'))
-        AND ($4::text IS NULL OR EXISTS (SELECT 1 FROM inbox.contact_tags x JOIN inbox.tags t ON t.id = x.tag_id WHERE x.contact_id = k.id AND lower(t.name) = lower($4)))
+        AND ($4::text IS NULL OR EXISTS (SELECT 1 FROM crm.contact_tags x JOIN crm.tags t ON t.id = x.tag_id WHERE x.contact_id = k.id AND lower(t.name) = lower($4)))
       ORDER BY k.created_at DESC LIMIT $5`, params)
     return { contatos: rows.map(k => ({ id: k.id, nome: k.name, telefone: k.phone ?? undefined, email: k.email ?? undefined, etiquetas: k.tags ?? undefined,
-      canais: k.kinds?.map(x => CHANNEL_LABEL[x]), link: `${ctx.origin}/inbox/contatos?c=${k.id}` })), mostrando: rows.length }
+      canais: k.kinds?.map(x => CHANNEL_LABEL[x]), link: `${ctx.origin}/crm/contatos?c=${k.id}` })), mostrando: rows.length }
   }),
 })
 
@@ -156,13 +156,13 @@ const getContact = tool({
   schema: z.object({ ...base(), contato_id: uuid('Contato, de inbox_buscar_contatos.') }).strict(),
   run: (input, ctx) => ctx.as(async m => {
     const [k] = await m.db.query<{ id: string; name: string; phone: string | null; email: string | null; fields: object; erp_cliente_id: string | null; created_at: string }>(
-      'SELECT id, name, phone, email, fields, erp_cliente_id::text, created_at FROM inbox.contacts WHERE id = $1 AND workspace_id = $2', [input.contato_id, m.ws])
+      'SELECT id, name, phone, email, fields, erp_cliente_id::text, created_at FROM crm.contacts WHERE id = $1 AND workspace_id = $2', [input.contato_id, m.ws])
     if (!k) throw new PluginError('NOT_FOUND', 'Contato não encontrado nesta empresa. Use inbox_buscar_contatos.', 404)
-    const tags = await m.db.query<{ name: string }>('SELECT t.name FROM inbox.contact_tags x JOIN inbox.tags t ON t.id = x.tag_id WHERE x.contact_id = $1 ORDER BY t.name', [k.id])
+    const tags = await m.db.query<{ name: string }>('SELECT t.name FROM crm.contact_tags x JOIN crm.tags t ON t.id = x.tag_id WHERE x.contact_id = $1 ORDER BY t.name', [k.id])
     const convs = await m.db.query<ConvRow>(`${CONV_SQL} WHERE c.contact_id = $1 ORDER BY c.last_message_at DESC`, [k.id])
     return { id: k.id, nome: k.name, telefone: k.phone ?? undefined, email: k.email ?? undefined, campos: Object.keys(k.fields).length ? k.fields : undefined,
       cliente_erp_id: k.erp_cliente_id ? Number(k.erp_cliente_id) : undefined, criado_em: k.created_at, etiquetas: tags.map(t => t.name),
-      conversas: convs.map(c => convView(c, m, ctx)), link: `${ctx.origin}/inbox/contatos?c=${k.id}` }
+      conversas: convs.map(c => convView(c, m, ctx)), link: `${ctx.origin}/crm/contatos?c=${k.id}` }
   }),
 })
 
@@ -172,9 +172,9 @@ const listChannels = tool({
   schema: z.object(base()).strict(),
   run: (_i, ctx) => ctx.as(async m => {
     const rows = await m.db.query<{ id: string; kind: ChannelKind; name: string; display: string | null; status: string; last_error: string | null }>(
-      'SELECT id, kind, name, display, status, last_error FROM inbox.channels WHERE workspace_id = $1 ORDER BY created_at', [m.ws])
+      'SELECT id, kind, name, display, status, last_error FROM crm.channels WHERE workspace_id = $1 ORDER BY created_at', [m.ws])
     return { canais: rows.map(c => ({ id: c.id, tipo: CHANNEL_LABEL[c.kind], nome: c.name, numero_ou_conta: c.display ?? undefined, situacao: c.status, erro: c.status !== 'conectado' ? c.last_error ?? undefined : undefined })),
-      link: `${ctx.origin}/inbox/canais` }
+      link: `${ctx.origin}/crm/canais` }
   }),
 })
 
@@ -183,9 +183,9 @@ const listTags = tool({
   description: 'As etiquetas de contatos da empresa, com quantos contatos têm cada uma.',
   schema: z.object(base()).strict(),
   run: (_i, ctx) => ctx.as(async m => {
-    const rows = await m.db.query<{ id: string; name: string; color: string; n: string }>(`SELECT t.id, t.name, t.color, (SELECT count(*) FROM inbox.contact_tags x WHERE x.tag_id = t.id)::text AS n
-      FROM inbox.tags t WHERE t.workspace_id = $1 ORDER BY t.name`, [m.ws])
-    return { etiquetas: rows.map(t => ({ id: t.id, nome: t.name, cor: t.color, contatos: Number(t.n) })), link: `${ctx.origin}/inbox/configuracoes` }
+    const rows = await m.db.query<{ id: string; name: string; color: string; n: string }>(`SELECT t.id, t.name, t.color, (SELECT count(*) FROM crm.contact_tags x WHERE x.tag_id = t.id)::text AS n
+      FROM crm.tags t WHERE t.workspace_id = $1 ORDER BY t.name`, [m.ws])
+    return { etiquetas: rows.map(t => ({ id: t.id, nome: t.name, cor: t.color, contatos: Number(t.n) })), link: `${ctx.origin}/crm/configuracoes` }
   }),
 })
 
@@ -194,8 +194,8 @@ const listQuickReplies = tool({
   description: 'As respostas salvas da equipe (atalho e texto), para usar ao responder.',
   schema: z.object(base()).strict(),
   run: (_i, ctx) => ctx.as(async m => {
-    const rows = await m.db.query<{ id: string; shortcut: string; body: string }>('SELECT id, shortcut, body FROM inbox.quick_replies WHERE workspace_id = $1 ORDER BY shortcut', [m.ws])
-    return { respostas: rows.map(r => ({ id: r.id, atalho: r.shortcut, texto: r.body })), link: `${ctx.origin}/inbox/configuracoes` }
+    const rows = await m.db.query<{ id: string; shortcut: string; body: string }>('SELECT id, shortcut, body FROM crm.quick_replies WHERE workspace_id = $1 ORDER BY shortcut', [m.ws])
+    return { respostas: rows.map(r => ({ id: r.id, atalho: r.shortcut, texto: r.body })), link: `${ctx.origin}/crm/configuracoes` }
   }),
 })
 
@@ -209,7 +209,7 @@ const answer = tool({
   run: (input, ctx) => inboxAction(ctx, async who => {
     const r = await reply(who, input.conversa_id, input.texto, inboxDeps(ctx))
     if (r.status === 'falhou') throw new PluginError('SEND_FAILED', `A mensagem não foi enviada: ${'erro' in r ? r.erro : 'a Meta recusou'}. Ela aparece como falha na conversa.`, 502)
-    return { mensagem_id: r.id, situacao: r.status, link: `${ctx.origin}/inbox` }
+    return { mensagem_id: r.id, situacao: r.status, link: `${ctx.origin}/crm` }
   }),
 })
 
@@ -219,8 +219,8 @@ const note = tool({
   schema: z.object({ ...base(), conversa_id: uuid('Conversa.'), texto: z.string().trim().min(1).max(4000).describe('Texto da nota.') }).strict(),
   run: (input, ctx) => ctx.as(async m => {
     await needConversation(m, input.conversa_id)
-    const [n] = await m.db.query<{ id: string }>('INSERT INTO inbox.notes (workspace_id, conversation_id, body, author) VALUES ($1, $2, $3, $4) RETURNING id', [m.ws, input.conversa_id, input.texto, m.userId])
-    return { nota_id: n.id, link: `${ctx.origin}/inbox` }
+    const [n] = await m.db.query<{ id: string }>('INSERT INTO crm.notes (workspace_id, conversation_id, body, author) VALUES ($1, $2, $3, $4) RETURNING id', [m.ws, input.conversa_id, input.texto, m.userId])
+    return { nota_id: n.id, link: `${ctx.origin}/crm` }
   }),
 })
 
@@ -232,7 +232,7 @@ const assign = tool({
     await needConversation(m, input.conversa_id)
     const who = input.responsavel === 'eu' ? m.userId : input.responsavel === 'ninguem' ? null : input.responsavel
     if (who && !/^[A-Za-z0-9_]{3,80}$/.test(who)) throw new PluginError('INVALID_INPUT', 'Responsável inválido: use "eu", "ninguem" ou um responsavel_id das consultas.', 422)
-    await m.db.query('UPDATE inbox.conversations SET assignee = $2 WHERE id = $1', [input.conversa_id, who])
+    await m.db.query('UPDATE crm.conversations SET assignee = $2 WHERE id = $1', [input.conversa_id, who])
     return { conversa_id: input.conversa_id, responsavel_id: who ?? undefined, e_voce: who === m.userId }
   }),
 })
@@ -243,7 +243,7 @@ const setStatus = tool({
   schema: z.object({ ...base(), conversa_id: uuid('Conversa.'), situacao: z.enum(['aberta', 'aguardando_cliente', 'encerrada']).describe('Nova situação.'), marcar_lida: z.boolean().default(true).describe('Zerar as não lidas.') }).strict(),
   run: (input, ctx) => ctx.as(async m => {
     await needConversation(m, input.conversa_id)
-    await m.db.query(`UPDATE inbox.conversations SET status = $2::inbox.conversation_status${input.marcar_lida ? ', unread = 0' : ''} WHERE id = $1`, [input.conversa_id, SITUACAO[input.situacao]])
+    await m.db.query(`UPDATE crm.conversations SET status = $2::crm.conversation_status${input.marcar_lida ? ', unread = 0' : ''} WHERE id = $1`, [input.conversa_id, SITUACAO[input.situacao]])
     return { conversa_id: input.conversa_id, situacao: input.situacao }
   }),
 })
@@ -260,8 +260,8 @@ const saveContact = tool({
     if (!input.contato_id) {
       if (!input.nome) throw new PluginError('INVALID_INPUT', 'Informe o nome do contato.', 422)
       const fields = Object.fromEntries(Object.entries(input.campos ?? {}).filter(([, v]) => v !== null))
-      const [k] = await m.db.query<{ id: string }>('INSERT INTO inbox.contacts (workspace_id, name, phone, email, fields) VALUES ($1, $2, $3, $4, $5) RETURNING id', [m.ws, input.nome, phone ?? null, email ?? null, fields])
-      return { contato_id: k.id, criado: true, link: `${ctx.origin}/inbox/contatos?c=${k.id}` }
+      const [k] = await m.db.query<{ id: string }>('INSERT INTO crm.contacts (workspace_id, name, phone, email, fields) VALUES ($1, $2, $3, $4, $5) RETURNING id', [m.ws, input.nome, phone ?? null, email ?? null, fields])
+      return { contato_id: k.id, criado: true, link: `${ctx.origin}/crm/contatos?c=${k.id}` }
     }
     await needContact(m, input.contato_id)
     const sets: string[] = [], params: unknown[] = [input.contato_id]
@@ -271,8 +271,8 @@ const saveContact = tool({
     if (email !== undefined) set('email', email)
     if (input.campos) { params.push(input.campos); sets.push(`fields = jsonb_strip_nulls(fields || $${params.length}::jsonb)`) }
     if (!sets.length) throw new PluginError('INVALID_INPUT', 'Nada para alterar.', 422)
-    await m.db.query(`UPDATE inbox.contacts SET ${sets.join(', ')} WHERE id = $1`, params)
-    return { contato_id: input.contato_id, alterado: true, link: `${ctx.origin}/inbox/contatos?c=${input.contato_id}` }
+    await m.db.query(`UPDATE crm.contacts SET ${sets.join(', ')} WHERE id = $1`, params)
+    return { contato_id: input.contato_id, alterado: true, link: `${ctx.origin}/crm/contatos?c=${input.contato_id}` }
   }),
 })
 
@@ -284,13 +284,13 @@ const labelContact = tool({
   run: (input, ctx) => ctx.as(async m => {
     await needContact(m, input.contato_id)
     const names = [...input.colocar, ...input.tirar].map(n => n.toLowerCase())
-    const tags = await m.db.query<{ id: string; name: string }>('SELECT id, name FROM inbox.tags WHERE workspace_id = $1 AND lower(name) = ANY($2)', [m.ws, names])
+    const tags = await m.db.query<{ id: string; name: string }>('SELECT id, name FROM crm.tags WHERE workspace_id = $1 AND lower(name) = ANY($2)', [m.ws, names])
     const byName = new Map(tags.map(t => [t.name.toLowerCase(), t]))
     const missing = names.filter(n => !byName.has(n))
     if (missing.length) throw new PluginError('NOT_FOUND', `Etiqueta não existe: ${missing.join(', ')}. Use inbox_listar_etiquetas ou inbox_criar_etiqueta.`, 404)
-    for (const n of input.colocar) await m.db.query('INSERT INTO inbox.contact_tags (workspace_id, contact_id, tag_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [m.ws, input.contato_id, byName.get(n.toLowerCase())!.id])
-    for (const n of input.tirar) await m.db.query('DELETE FROM inbox.contact_tags WHERE contact_id = $1 AND tag_id = $2', [input.contato_id, byName.get(n.toLowerCase())!.id])
-    const now = await m.db.query<{ name: string }>('SELECT t.name FROM inbox.contact_tags x JOIN inbox.tags t ON t.id = x.tag_id WHERE x.contact_id = $1 ORDER BY t.name', [input.contato_id])
+    for (const n of input.colocar) await m.db.query('INSERT INTO crm.contact_tags (workspace_id, contact_id, tag_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [m.ws, input.contato_id, byName.get(n.toLowerCase())!.id])
+    for (const n of input.tirar) await m.db.query('DELETE FROM crm.contact_tags WHERE contact_id = $1 AND tag_id = $2', [input.contato_id, byName.get(n.toLowerCase())!.id])
+    const now = await m.db.query<{ name: string }>('SELECT t.name FROM crm.contact_tags x JOIN crm.tags t ON t.id = x.tag_id WHERE x.contact_id = $1 ORDER BY t.name', [input.contato_id])
     return { contato_id: input.contato_id, etiquetas: now.map(t => t.name) }
   }),
 })
@@ -300,8 +300,8 @@ const createTag = tool({
   description: 'Cria uma etiqueta para separar contatos (ex.: Lead quente, Cliente, Suporte).',
   schema: z.object({ ...base(), nome: z.string().trim().min(1).max(40).describe('Nome.'), cor: z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#6b7280').describe('Cor em hexadecimal, ex.: #ef4444.') }).strict(),
   run: (input, ctx) => ctx.as(async m => {
-    const [t] = await m.db.query<{ id: string }>('INSERT INTO inbox.tags (workspace_id, name, color) VALUES ($1, $2, $3) RETURNING id', [m.ws, input.nome, input.cor])
-    return { etiqueta_id: t.id, nome: input.nome, link: `${ctx.origin}/inbox/configuracoes` }
+    const [t] = await m.db.query<{ id: string }>('INSERT INTO crm.tags (workspace_id, name, color) VALUES ($1, $2, $3) RETURNING id', [m.ws, input.nome, input.cor])
+    return { etiqueta_id: t.id, nome: input.nome, link: `${ctx.origin}/crm/configuracoes` }
   }),
 })
 
@@ -311,9 +311,9 @@ const saveQuickReply = tool({
   schema: z.object({ ...base(), atalho: z.string().regex(/^\/?[a-z0-9_-]{1,30}$/).describe('Atalho sem espaço nem acento, ex.: pix, horario.'), texto: z.string().trim().min(1).max(4000).describe('Texto da resposta.') }).strict(),
   run: (input, ctx) => ctx.as(async m => {
     const shortcut = input.atalho.replace(/^\//, '')
-    const [r] = await m.db.query<{ id: string }>(`INSERT INTO inbox.quick_replies (workspace_id, shortcut, body) VALUES ($1, $2, $3)
+    const [r] = await m.db.query<{ id: string }>(`INSERT INTO crm.quick_replies (workspace_id, shortcut, body) VALUES ($1, $2, $3)
       ON CONFLICT (workspace_id, shortcut) DO UPDATE SET body = excluded.body RETURNING id`, [m.ws, shortcut, input.texto])
-    return { resposta_id: r.id, atalho: shortcut, link: `${ctx.origin}/inbox/configuracoes` }
+    return { resposta_id: r.id, atalho: shortcut, link: `${ctx.origin}/crm/configuracoes` }
   }),
 })
 
@@ -324,7 +324,7 @@ const simulate = tool({
     texto: z.string().trim().min(1).max(4096).describe('Mensagem do cliente.') }).strict(),
   run: (input, ctx) => inboxAction(ctx, async who => {
     await simulateCustomer(who, input.canal_id, { nome: input.nome_cliente, texto: input.texto }, inboxDeps(ctx))
-    return { ok: true, link: `${ctx.origin}/inbox` }
+    return { ok: true, link: `${ctx.origin}/crm` }
   }),
 })
 

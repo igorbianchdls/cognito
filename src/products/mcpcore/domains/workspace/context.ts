@@ -4,7 +4,7 @@ import type { Member } from '../editor/server/database'
 import type { StoreDeps } from '../editor/server/media'
 import type { download } from '../editor/server/media'
 import type { Fetch } from '@/products/analytics/server/bigquery'
-import type { Db as InboxDb } from '@/products/inbox/server/db'
+import type { Db as InboxDb } from '@/products/crm/server/db'
 
 export type ToolContext = {
   /** Runs as the person in the company (their role decides what the database allows). */

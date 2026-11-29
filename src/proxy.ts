@@ -12,6 +12,9 @@ const isPublicRoute = createRouteMatcher([
   // SDK para apps (arquivo estático .mjs, que o filtro de arquivos do matcher não pega).
   '/sdk/(.*)',
   '/otto-replay.js',
+  '/api/crm/webhook/(.*)',
+  '/api/crm/vendas/(.*)',
+  '/api/crm/sair',
   '/api/inbox/webhook/(.*)',
   '/api/inbox/vendas/(.*)',
   '/api/inbox/sair',
@@ -69,7 +72,7 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
   // MCP verifies OAuth; internal jobs verify CRON_SECRET in their own handlers.
   if (['/api/mcp', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/api/mcp',
     '/api/claude/mcp', '/.well-known/oauth-protected-resource/api/claude/mcp',
-    '/api/clerk/reconcile', '/api/chatgptplugin/internal/maintenance', '/api/erp/internal/automacoes', '/api/inbox/internal/tick', '/api/notas/internal/tarefas', '/api/analytics/internal/limpeza']
+    '/api/clerk/reconcile', '/api/chatgptplugin/internal/maintenance', '/api/erp/internal/automacoes', '/api/crm/internal/tick', '/api/inbox/internal/tick', '/api/notas/internal/tarefas', '/api/analytics/internal/limpeza']
     .includes(request.nextUrl.pathname)) return NextResponse.next()
   // API v1 do Analytics com chave de API (Bearer otto_sk_…) ou a especificação: o handler confere a chave.
   if (/^\/api\/(analytics|erp|notas)\/v1(\/|$)/.test(request.nextUrl.pathname)

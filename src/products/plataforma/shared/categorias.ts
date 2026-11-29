@@ -8,20 +8,20 @@ export const isCategoria = (v: unknown): v is Categoria => typeof v === 'string'
 export const categoriaInfo: Record<Categoria, { nome: string; descricao: string }> = {
   marketing: { nome: 'Marketing', descricao: 'Vídeos, posts, sound effects, analytics e automações.' },
   gestao: { nome: 'Gestão', descricao: 'Vendas, financeiro e cadastros.' },
-  atendimento: { nome: 'Atendimento', descricao: 'WhatsApp, Instagram e Messenger num lugar só, com CRM.' },
-  completo: { nome: 'Completo', descricao: 'Tudo do Otto: marketing, gestão e atendimento.' },
+  atendimento: { nome: 'CRM', descricao: 'Atendimento no WhatsApp, Instagram e Messenger, contatos, negócios, automações e disparos.' },
+  completo: { nome: 'Completo', descricao: 'Tudo do Otto: marketing, gestão e CRM.' },
 }
 
 /** Sections of the menu (their ids in nav/secoes.ts). */
-export type SecaoId = 'vendas' | 'financeiro' | 'marketing' | 'notas' | 'drive' | 'analytics' | 'inbox' | 'automacao' | 'crm'
+export type SecaoId = 'vendas' | 'financeiro' | 'marketing' | 'notas' | 'drive' | 'analytics' | 'crm'
 
 /** The sections each category shows, in the order they appear. */
 export const secoesPorCategoria: Record<Categoria, SecaoId[]> = {
-  marketing: ['marketing', 'notas', 'analytics', 'automacao', 'drive'],
+  marketing: ['marketing', 'notas', 'analytics', 'crm', 'drive'],
   gestao: ['vendas', 'financeiro'],
-  atendimento: ['inbox', 'crm'],
-  completo: ['marketing', 'notas', 'analytics', 'automacao', 'vendas', 'financeiro', 'drive', 'inbox', 'crm'],
+  atendimento: ['crm'],
+  completo: ['marketing', 'notas', 'analytics', 'vendas', 'financeiro', 'crm', 'drive'],
 }
 
 /** Where the app opens (the "/" address) for each category. */
-export const inicioPorCategoria: Record<Categoria, string> = { marketing: '/editor', gestao: '/erp', atendimento: '/inbox', completo: '/erp' }
+export const inicioPorCategoria: Record<Categoria, string> = { marketing: '/editor', gestao: '/erp', atendimento: '/crm', completo: '/erp' }

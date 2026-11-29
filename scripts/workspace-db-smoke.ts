@@ -234,13 +234,13 @@ async function main() {
   })
 
   // ---------- Inbox ----------
-  const { makeDb } = await import('../src/products/inbox/server/db')
-  const { createTestChannel } = await import('../src/products/inbox/server/actions')
+  const { makeDb } = await import('../src/products/crm/server/db')
+  const { createTestChannel } = await import('../src/products/crm/server/actions')
   const inboxPool = new pg.Pool({ connectionString: url, max: 3 })
   const metaCalls: string[] = []
   const inbox = { db: makeDb(() => inboxPool), send: (async (u: string) => { metaCalls.push(String(u)); return new Response('{}') }) as unknown as typeof fetch }
   const withInbox = { ...deps, inbox }
-  await admin.query("DELETE FROM inbox.channels WHERE workspace_id = 'org_A'; DELETE FROM inbox.contacts WHERE workspace_id = 'org_A'; DELETE FROM inbox.tags WHERE workspace_id = 'org_A'; DELETE FROM inbox.quick_replies WHERE workspace_id = 'org_A'")
+  await admin.query("DELETE FROM crm.channels WHERE workspace_id = 'org_A'; DELETE FROM crm.contacts WHERE workspace_id = 'org_A'; DELETE FROM crm.tags WHERE workspace_id = 'org_A'; DELETE FROM crm.quick_replies WHERE workspace_id = 'org_A'")
   let convId = '', contactId = '', channelId = ''
 
   await check('Inbox: resumo, conversas, ler, simular cliente e responder pelo canal de teste', async () => {
@@ -261,12 +261,12 @@ async function main() {
   })
 
   await check('Inbox: janela de 24 h, nota, responsável, situação, contato, etiquetas e respostas rápidas', async () => {
-    await admin.query(`UPDATE inbox.channels SET kind = 'whatsapp', external_id = 'PN-test-' || id WHERE id = $1`, [channelId])
-    await admin.query(`UPDATE inbox.conversations SET last_inbound_at = now() - interval '30 hours' WHERE id = $1`, [convId])
+    await admin.query(`UPDATE crm.channels SET kind = 'whatsapp', external_id = 'PN-test-' || id WHERE id = $1`, [channelId])
+    await admin.query(`UPDATE crm.conversations SET last_inbound_at = now() - interval '30 hours' WHERE id = $1`, [convId])
     const closed = await fails('inbox_responder', { conversa_id: convId, texto: 'oi', confirmado: true }, 'INVALID_STATE', owner, withInbox)
     assert.match(closed.message!, /24 horas/); assert.equal(metaCalls.length, 0)
     await ok('inbox_nota', { conversa_id: convId, texto: 'Pediu desconto' }, owner, withInbox)
-    assert.equal((await admin.query('SELECT author FROM inbox.notes WHERE conversation_id = $1', [convId])).rows[0].author, 'u_owner')
+    assert.equal((await admin.query('SELECT author FROM crm.notes WHERE conversation_id = $1', [convId])).rows[0].author, 'u_owner')
     assert.equal((await ok('inbox_atribuir', { conversa_id: convId, responsavel: 'eu' })).e_voce, true)
     assert.equal((await ok('inbox_listar_conversas', { responsavel: 'eu' })).conversas.length, 1)
     await ok('inbox_atribuir', { conversa_id: convId, responsavel: 'u_member' })
@@ -291,13 +291,13 @@ async function main() {
   })
 
   await check('Inbox CRM: relatório, negócios, tarefas, segmentos, disparos, automações, base de conhecimento e sugestão de IA', async () => {
-    await admin.query("DELETE FROM inbox.pipelines WHERE workspace_id = 'org_A'; DELETE FROM inbox.segments WHERE workspace_id = 'org_A'; DELETE FROM inbox.kb_articles WHERE workspace_id = 'org_A'; DELETE FROM inbox.tasks WHERE workspace_id = 'org_A'")
+    await admin.query("DELETE FROM crm.pipelines WHERE workspace_id = 'org_A'; DELETE FROM crm.segments WHERE workspace_id = 'org_A'; DELETE FROM crm.kb_articles WHERE workspace_id = 'org_A'; DELETE FROM crm.tasks WHERE workspace_id = 'org_A'")
     const rel = await ok('inbox_relatorio', {}, owner, withInbox)
     assert(rel.atendimento.conversas_novas >= 2 && rel.periodo.de < rel.periodo.ate)
     await fails('inbox_relatorio', { de: '2026-12-01', ate: '2026-01-01' }, 'INVALID_INPUT', owner, withInbox)
     await fails('inbox_salvar_negocio', { titulo: 'x' }, 'NOT_FOUND')
-    const { rows: [p] } = await admin.query("INSERT INTO inbox.pipelines (workspace_id, name) VALUES ('org_A', 'Vendas') RETURNING id")
-    await admin.query(`INSERT INTO inbox.pipeline_stages (workspace_id, pipeline_id, name, kind, position) VALUES ('org_A', $1, 'Lead', 'aberto', 0), ('org_A', $1, 'Ganho', 'ganho', 1)`, [p.id])
+    const { rows: [p] } = await admin.query("INSERT INTO crm.pipelines (workspace_id, name) VALUES ('org_A', 'Vendas') RETURNING id")
+    await admin.query(`INSERT INTO crm.pipeline_stages (workspace_id, pipeline_id, name, kind, position) VALUES ('org_A', $1, 'Lead', 'aberto', 0), ('org_A', $1, 'Ganho', 'ganho', 1)`, [p.id])
     const deal = await ok('inbox_salvar_negocio', { titulo: 'Tênis da Maria', valor: 350, contato_id: contactId, responsavel: 'eu' })
     assert.equal((await ok('inbox_listar_negocios', {})).valor_total, 350)
     await ok('inbox_salvar_negocio', { negocio_id: deal.negocio_id, etapa: 'ganho' })
@@ -308,7 +308,7 @@ async function main() {
     assert.equal((await ok('inbox_listar_tarefas', { situacao: 'atrasadas', minhas: true })).tarefas[0].id, t.tarefa_id)
     await ok('inbox_salvar_tarefa', { tarefa_id: t.tarefa_id, concluida: true })
     assert.equal((await ok('inbox_listar_tarefas', {})).tarefas.length, 0)
-    await admin.query(`INSERT INTO inbox.segments (workspace_id, name, rules) VALUES ('org_A', 'Maria e cia', '{"condicoes":[{"campo":"negocio","op":"ganho"}]}')`)
+    await admin.query(`INSERT INTO crm.segments (workspace_id, name, rules) VALUES ('org_A', 'Maria e cia', '{"condicoes":[{"campo":"negocio","op":"ganho"}]}')`)
     const seg = (await ok('inbox_listar_segmentos', {})).segmentos[0]
     assert.deepEqual([seg.nome, seg.contatos, seg.regras], ['Maria e cia', 1, ['Tem negócio ganho']])
     assert.deepEqual((await ok('inbox_listar_disparos', {})).disparos, [])

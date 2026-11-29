@@ -1,14 +1,14 @@
 // Inbox CRM tools (stages 3–8): report, deals, tasks, segments, broadcasts, automations, knowledge base and the AI's
-// suggested reply. Read and changed as the person (row level security), like the /inbox screens.
+// suggested reply. Read and changed as the person (row level security), like the /crm screens.
 import { z } from 'zod'
 import { PluginError } from '../../../shared/contracts'
 import type { Member } from '../../editor/server/database'
-import { InboxError } from '@/products/inbox/server/db'
-import { period, report } from '@/products/inbox/server/reports'
-import { segmentContacts } from '@/products/inbox/server/segments'
-import { suggestReply, searchKb } from '@/products/inbox/server/ai'
-import { appDb } from '@/products/inbox/server/db'
-import { describeCondition, parseRules } from '@/products/inbox/shared/segments'
+import { InboxError } from '@/products/crm/server/db'
+import { period, report } from '@/products/crm/server/reports'
+import { segmentContacts } from '@/products/crm/server/segments'
+import { suggestReply, searchKb } from '@/products/crm/server/ai'
+import { appDb } from '@/products/crm/server/db'
+import { describeCondition, parseRules } from '@/products/crm/shared/segments'
 import { company, tool, uuid, type ToolContext, type WorkspaceTool } from '../../workspace/context'
 
 const base = () => ({ empresa_id: company() })
@@ -32,7 +32,7 @@ const reportTool = tool({
   description: 'Números do período: conversas novas e encerradas, tempo da 1ª resposta, avaliações, desempenho por responsável, receita e vendas por origem do lead, funil de negócios, automações/IA e disparos.',
   schema: z.object({ ...base(), de: date('Início').optional(), ate: date('Fim').optional() }).strict(),
   run: (input, ctx) => ctx.as(async m => {
-    try { return { ...(await report(q(m), m.ws, period(input.de, input.ate))), link: `${ctx.origin}/relatorios` } } catch (e) { return plugin(e) }
+    try { return { ...(await report(q(m), m.ws, period(input.de, input.ate))), link: `${ctx.origin}/crm/relatorios` } } catch (e) { return plugin(e) }
   }),
 })
 
@@ -50,12 +50,12 @@ const listDeals = tool({
     if (input.contato_id) add('d.contact_id = ?', input.contato_id)
     if (input.responsavel) add('d.owner = ?', who(m, input.responsavel))
     const rows = await m.db.query<DealRow>(`SELECT d.id, d.title, d.value, d.expected_close, d.owner, s.name AS stage, s.kind, p.name AS pipeline, d.contact_id, k.name AS contact, d.closed_at, d.updated_at
-      FROM inbox.deals d JOIN inbox.pipeline_stages s ON s.id = d.stage_id JOIN inbox.pipelines p ON p.id = d.pipeline_id LEFT JOIN inbox.contacts k ON k.id = d.contact_id
+      FROM crm.deals d JOIN crm.pipeline_stages s ON s.id = d.stage_id JOIN crm.pipelines p ON p.id = d.pipeline_id LEFT JOIN crm.contacts k ON k.id = d.contact_id
       WHERE ${where.join(' AND ')} ORDER BY d.updated_at DESC LIMIT ${input.limite}`, params)
     const total = rows.reduce((t, r) => t + Number(r.value ?? 0), 0)
     return { negocios: rows.map(r => ({ id: r.id, titulo: r.title, funil: r.pipeline, etapa: r.stage, situacao: r.kind, valor: r.value == null ? undefined : Number(r.value),
       previsao: r.expected_close ?? undefined, contato: r.contact ?? undefined, contato_id: r.contact_id ?? undefined, responsavel_id: r.owner ?? undefined, fechado_em: r.closed_at ?? undefined })),
-    quantidade: rows.length, valor_total: total, link: `${ctx.origin}/negocios` }
+    quantidade: rows.length, valor_total: total, link: `${ctx.origin}/crm/negocios` }
   }),
 })
 
@@ -70,28 +70,28 @@ const saveDeal = tool({
   run: (input, ctx) => ctx.as(async m => {
     let pipelineId: string | undefined
     if (input.negocio_id) {
-      const [d] = await m.db.query<{ pipeline_id: string }>('SELECT pipeline_id FROM inbox.deals WHERE id = $1 AND workspace_id = $2', [input.negocio_id, m.ws])
+      const [d] = await m.db.query<{ pipeline_id: string }>('SELECT pipeline_id FROM crm.deals WHERE id = $1 AND workspace_id = $2', [input.negocio_id, m.ws])
       if (!d) throw new PluginError('NOT_FOUND', 'Negócio não encontrado nesta empresa. Use inbox_listar_negocios.', 404)
       pipelineId = d.pipeline_id
     }
     if (input.funil || !pipelineId) {
-      const [p] = await m.db.query<{ id: string }>(`SELECT id FROM inbox.pipelines WHERE workspace_id = $1 ${input.funil ? 'AND lower(name) = lower($2)' : ''} ORDER BY position, created_at LIMIT 1`, input.funil ? [m.ws, input.funil] : [m.ws])
+      const [p] = await m.db.query<{ id: string }>(`SELECT id FROM crm.pipelines WHERE workspace_id = $1 ${input.funil ? 'AND lower(name) = lower($2)' : ''} ORDER BY position, created_at LIMIT 1`, input.funil ? [m.ws, input.funil] : [m.ws])
       if (!p) throw new PluginError('NOT_FOUND', input.funil ? `Funil "${input.funil}" não existe.` : 'Nenhum funil criado. Crie em /negocios.', 404)
       pipelineId = p.id
     }
     let stageId: string | undefined
     if (input.etapa || !input.negocio_id) {
-      const [s] = await m.db.query<{ id: string }>(`SELECT id FROM inbox.pipeline_stages WHERE pipeline_id = $1 ${input.etapa ? 'AND lower(name) = lower($2)' : ''} ORDER BY position LIMIT 1`, input.etapa ? [pipelineId, input.etapa] : [pipelineId])
+      const [s] = await m.db.query<{ id: string }>(`SELECT id FROM crm.pipeline_stages WHERE pipeline_id = $1 ${input.etapa ? 'AND lower(name) = lower($2)' : ''} ORDER BY position LIMIT 1`, input.etapa ? [pipelineId, input.etapa] : [pipelineId])
       if (!s) throw new PluginError('NOT_FOUND', `Etapa "${input.etapa ?? ''}" não existe neste funil.`, 404)
       stageId = s.id
     }
     const owner = who(m, input.responsavel)
     if (!input.negocio_id) {
       if (!input.titulo) throw new PluginError('INVALID_INPUT', 'Informe o título do negócio.', 422)
-      const [d] = await m.db.query<{ id: string }>(`INSERT INTO inbox.deals (workspace_id, pipeline_id, stage_id, title, value, contact_id, expected_close, owner, notes, position)
+      const [d] = await m.db.query<{ id: string }>(`INSERT INTO crm.deals (workspace_id, pipeline_id, stage_id, title, value, contact_id, expected_close, owner, notes, position)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, extract(epoch FROM now())) RETURNING id`,
       [m.ws, pipelineId, stageId, input.titulo, input.valor ?? null, input.contato_id ?? null, input.previsao ?? null, owner ?? null, input.anotacoes ?? null])
-      return { negocio_id: d.id, criado: true, link: `${ctx.origin}/negocios` }
+      return { negocio_id: d.id, criado: true, link: `${ctx.origin}/crm/negocios` }
     }
     const sets: string[] = [], params: unknown[] = [input.negocio_id]
     const set = (col: string, v: unknown) => { params.push(v); sets.push(`${col} = $${params.length}`) }
@@ -105,12 +105,12 @@ const saveDeal = tool({
     if (input.anotacoes !== undefined) set('notes', input.anotacoes)
     if (input.motivo_perda) set('lost_reason', input.motivo_perda)
     if (!sets.length) throw new PluginError('INVALID_INPUT', 'Nada para alterar.', 422)
-    const done = await m.db.query(`UPDATE inbox.deals SET ${sets.join(', ')} WHERE id = $1 RETURNING id`, params).catch((e: Error) => {
+    const done = await m.db.query(`UPDATE crm.deals SET ${sets.join(', ')} WHERE id = $1 RETURNING id`, params).catch((e: Error) => {
       if (/row-level security/.test(e.message)) throw new PluginError('INVALID_INPUT', 'Contato ou etapa não pertencem a esta empresa/funil.', 422)
       throw e
     })
     if (!done.length) throw new PluginError('ACCESS_DENIED', 'Seu perfil só pode visualizar.', 403)
-    return { negocio_id: input.negocio_id, alterado: true, link: `${ctx.origin}/negocios` }
+    return { negocio_id: input.negocio_id, alterado: true, link: `${ctx.origin}/crm/negocios` }
   }),
 })
 
@@ -122,12 +122,12 @@ const listTasks = tool({
   run: (input, ctx) => ctx.as(async m => {
     const cond = { pendentes: 't.done_at IS NULL', atrasadas: 't.done_at IS NULL AND t.due_at < now()', concluidas: 't.done_at IS NOT NULL', todas: 'true' }[input.situacao]
     const rows = await m.db.query<{ id: string; title: string; due_at: string | null; done_at: string | null; assignee: string | null; contact: string | null; contact_id: string | null; deal: string | null; deal_id: string | null }>(
-      `SELECT t.id, t.title, t.due_at, t.done_at, t.assignee, k.name AS contact, t.contact_id, d.title AS deal, t.deal_id FROM inbox.tasks t
-       LEFT JOIN inbox.contacts k ON k.id = t.contact_id LEFT JOIN inbox.deals d ON d.id = t.deal_id
+      `SELECT t.id, t.title, t.due_at, t.done_at, t.assignee, k.name AS contact, t.contact_id, d.title AS deal, t.deal_id FROM crm.tasks t
+       LEFT JOIN crm.contacts k ON k.id = t.contact_id LEFT JOIN crm.deals d ON d.id = t.deal_id
        WHERE t.workspace_id = $1 AND ${cond} ${input.minhas ? 'AND t.assignee = $2' : ''} ORDER BY t.done_at NULLS FIRST, t.due_at NULLS LAST LIMIT ${input.limite}`, input.minhas ? [m.ws, m.userId] : [m.ws])
     return { tarefas: rows.map(t => ({ id: t.id, titulo: t.title, vence_em: t.due_at ?? undefined, atrasada: !t.done_at && !!t.due_at && new Date(t.due_at) < new Date() ? true : undefined,
       concluida_em: t.done_at ?? undefined, responsavel_id: t.assignee ?? undefined, contato: t.contact ?? undefined, contato_id: t.contact_id ?? undefined, negocio: t.deal ?? undefined, negocio_id: t.deal_id ?? undefined })),
-    link: `${ctx.origin}/negocios?aba=tarefas` }
+    link: `${ctx.origin}/crm/negocios?aba=tarefas` }
   }),
 })
 
@@ -140,17 +140,17 @@ const saveTask = tool({
   run: (input, ctx) => ctx.as(async m => {
     if (input.tarefa_id) {
       if (input.concluida === undefined) throw new PluginError('INVALID_INPUT', 'Para uma tarefa existente, informe concluida.', 422)
-      const r = await m.db.query(`UPDATE inbox.tasks SET done_at = ${input.concluida ? 'now()' : 'NULL'} WHERE id = $1 AND workspace_id = $2 RETURNING id`, [input.tarefa_id, m.ws])
+      const r = await m.db.query(`UPDATE crm.tasks SET done_at = ${input.concluida ? 'now()' : 'NULL'} WHERE id = $1 AND workspace_id = $2 RETURNING id`, [input.tarefa_id, m.ws])
       if (!r.length) throw new PluginError('NOT_FOUND', 'Tarefa não encontrada (ou seu perfil só pode visualizar).', 404)
       return { tarefa_id: input.tarefa_id, concluida: input.concluida }
     }
     if (!input.titulo) throw new PluginError('INVALID_INPUT', 'Informe o título da tarefa.', 422)
-    const [t] = await m.db.query<{ id: string }>(`INSERT INTO inbox.tasks (workspace_id, title, due_at, contact_id, deal_id, assignee) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+    const [t] = await m.db.query<{ id: string }>(`INSERT INTO crm.tasks (workspace_id, title, due_at, contact_id, deal_id, assignee) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
       [m.ws, input.titulo, input.vence_em ?? null, input.contato_id ?? null, input.negocio_id ?? null, who(m, input.responsavel) ?? null]).catch((e: Error) => {
       if (/row-level security/.test(e.message)) throw new PluginError('INVALID_INPUT', 'Contato ou negócio não são desta empresa (ou seu perfil só pode visualizar).', 422)
       throw e
     })
-    return { tarefa_id: t.id, criada: true, link: `${ctx.origin}/negocios?aba=tarefas` }
+    return { tarefa_id: t.id, criada: true, link: `${ctx.origin}/crm/negocios?aba=tarefas` }
   }),
 })
 
@@ -159,15 +159,15 @@ const listSegments = tool({
   description: 'Segmentos de contatos (listas por regras: etiqueta, compra, origem, negócio…) com as regras em texto e quantos contatos cada um tem hoje.',
   schema: z.object({ ...base() }).strict(),
   run: (_i, ctx) => ctx.as(async m => {
-    const segs = await m.db.query<{ id: string; name: string; rules: unknown }>('SELECT id, name, rules FROM inbox.segments WHERE workspace_id = $1 ORDER BY name', [m.ws])
-    const tags = new Map((await m.db.query<{ id: string; name: string }>('SELECT id, name FROM inbox.tags WHERE workspace_id = $1', [m.ws])).map(t => [t.id, t.name]))
+    const segs = await m.db.query<{ id: string; name: string; rules: unknown }>('SELECT id, name, rules FROM crm.segments WHERE workspace_id = $1 ORDER BY name', [m.ws])
+    const tags = new Map((await m.db.query<{ id: string; name: string }>('SELECT id, name FROM crm.tags WHERE workspace_id = $1', [m.ws])).map(t => [t.id, t.name]))
     const out = []
     for (const s of segs) {
       let rules; try { rules = parseRules(s.rules) } catch { continue }
       out.push({ id: s.id, nome: s.name, regras: rules.condicoes.map(c => describeCondition(c, { tags })), combina: rules.modo === 'qualquer' ? 'qualquer regra' : 'todas as regras',
         contatos: (await segmentContacts(q(m), m.ws, rules, { limit: 0 })).total })
     }
-    return { segmentos: out, link: `${ctx.origin}/inbox/contatos` }
+    return { segmentos: out, link: `${ctx.origin}/crm/contatos` }
   }),
 })
 
@@ -178,9 +178,9 @@ const listBroadcasts = tool({
   run: (input, ctx) => ctx.as(async m => {
     const rows = await m.db.query<{ id: string; name: string; kind: string; status: string; segment: string | null; scheduled_at: string | null; started_at: string | null; total: number; sent: number; failed: number; skipped: number; error: string | null }>(
       `SELECT b.id, b.name, b.kind, b.status, s.name AS segment, b.scheduled_at, b.started_at, b.total, b.sent, b.failed, b.skipped, b.error
-       FROM inbox.broadcasts b LEFT JOIN inbox.segments s ON s.id = b.segment_id WHERE b.workspace_id = $1 ORDER BY b.created_at DESC LIMIT ${input.limite}`, [m.ws])
+       FROM crm.broadcasts b LEFT JOIN crm.segments s ON s.id = b.segment_id WHERE b.workspace_id = $1 ORDER BY b.created_at DESC LIMIT ${input.limite}`, [m.ws])
     return { disparos: rows.map(b => ({ id: b.id, nome: b.name, tipo: b.kind === 'email' ? 'e-mail' : 'WhatsApp', situacao: b.status, segmento: b.segment ?? undefined, agendado_para: b.scheduled_at ?? undefined,
-      iniciado_em: b.started_at ?? undefined, no_segmento: b.total, enviados: b.sent, falhas: b.failed, ignorados: b.skipped, erro: b.error ?? undefined })), link: `${ctx.origin}/disparos` }
+      iniciado_em: b.started_at ?? undefined, no_segmento: b.total, enviados: b.sent, falhas: b.failed, ignorados: b.skipped, erro: b.error ?? undefined })), link: `${ctx.origin}/crm/disparos` }
   }),
 })
 
@@ -190,12 +190,12 @@ const listFlows = tool({
   schema: z.object({ ...base() }).strict(),
   run: (_i, ctx) => ctx.as(async m => {
     const rows = await m.db.query<{ id: string; name: string; status: string; published_at: string | null; triggers: string[] | null; runs: string; done: string }>(
-      `SELECT f.id, f.name, f.status, f.published_at, (SELECT array_agg(t.kind::text ORDER BY t.kind) FROM inbox.triggers t WHERE t.flow_id = f.id AND t.active) AS triggers,
-         (SELECT count(*) FROM inbox.flow_events e WHERE e.flow_id = f.id AND e.kind = 'iniciou' AND e.created_at > now() - interval '30 days')::text AS runs,
-         (SELECT count(*) FROM inbox.flow_events e WHERE e.flow_id = f.id AND e.kind = 'concluiu' AND e.created_at > now() - interval '30 days')::text AS done
-       FROM inbox.flows f WHERE f.workspace_id = $1 ORDER BY f.updated_at DESC`, [m.ws])
+      `SELECT f.id, f.name, f.status, f.published_at, (SELECT array_agg(t.kind::text ORDER BY t.kind) FROM crm.triggers t WHERE t.flow_id = f.id AND t.active) AS triggers,
+         (SELECT count(*) FROM crm.flow_events e WHERE e.flow_id = f.id AND e.kind = 'iniciou' AND e.created_at > now() - interval '30 days')::text AS runs,
+         (SELECT count(*) FROM crm.flow_events e WHERE e.flow_id = f.id AND e.kind = 'concluiu' AND e.created_at > now() - interval '30 days')::text AS done
+       FROM crm.flows f WHERE f.workspace_id = $1 ORDER BY f.updated_at DESC`, [m.ws])
     return { automacoes: rows.map(f => ({ id: f.id, nome: f.name, situacao: f.status, publicada_em: f.published_at ?? undefined, gatilhos: f.triggers ?? [], execucoes_30d: Number(f.runs), concluidas_30d: Number(f.done),
-      link: `${ctx.origin}/automacoes/${f.id}` })) }
+      link: `${ctx.origin}/crm/automacoes/${f.id}` })) }
   }),
 })
 
@@ -204,9 +204,9 @@ const searchKnowledge = tool({
   description: 'Procura artigos da base de conhecimento que a IA usa para responder (preços, prazos, políticas…). Sem busca, lista os títulos.',
   schema: z.object({ ...base(), busca: z.string().max(300).optional().describe('Palavras ou pergunta.') }).strict(),
   run: (input, ctx) => ctx.as(async m => {
-    if (input.busca?.trim()) return { artigos: await searchKb(q(m), m.ws, input.busca, 8), link: `${ctx.origin}/inbox/configuracoes` }
-    const rows = await m.db.query<{ id: string; title: string }>('SELECT id, title FROM inbox.kb_articles WHERE workspace_id = $1 ORDER BY title LIMIT 200', [m.ws])
-    return { artigos: rows.map(a => ({ id: a.id, titulo: a.title })), link: `${ctx.origin}/inbox/configuracoes` }
+    if (input.busca?.trim()) return { artigos: await searchKb(q(m), m.ws, input.busca, 8), link: `${ctx.origin}/crm/configuracoes` }
+    const rows = await m.db.query<{ id: string; title: string }>('SELECT id, title FROM crm.kb_articles WHERE workspace_id = $1 ORDER BY title LIMIT 200', [m.ws])
+    return { artigos: rows.map(a => ({ id: a.id, titulo: a.title })), link: `${ctx.origin}/crm/configuracoes` }
   }),
 })
 
@@ -217,10 +217,10 @@ const saveArticle = tool({
     texto: z.string().trim().min(1).max(20000).describe('Conteúdo, como explicaria a um atendente novo.') }).strict(),
   run: (input, ctx) => ctx.as(async m => {
     const r = input.artigo_id
-      ? await m.db.query<{ id: string }>('UPDATE inbox.kb_articles SET title = $3, body = $4 WHERE id = $1 AND workspace_id = $2 RETURNING id', [input.artigo_id, m.ws, input.titulo, input.texto])
-      : await m.db.query<{ id: string }>('INSERT INTO inbox.kb_articles (workspace_id, title, body) VALUES ($1, $2, $3) RETURNING id', [m.ws, input.titulo, input.texto])
+      ? await m.db.query<{ id: string }>('UPDATE crm.kb_articles SET title = $3, body = $4 WHERE id = $1 AND workspace_id = $2 RETURNING id', [input.artigo_id, m.ws, input.titulo, input.texto])
+      : await m.db.query<{ id: string }>('INSERT INTO crm.kb_articles (workspace_id, title, body) VALUES ($1, $2, $3) RETURNING id', [m.ws, input.titulo, input.texto])
     if (!r.length) throw new PluginError('NOT_FOUND', 'Artigo não encontrado nesta empresa.', 404)
-    return { artigo_id: r[0].id, salvo: true, link: `${ctx.origin}/inbox/configuracoes` }
+    return { artigo_id: r[0].id, salvo: true, link: `${ctx.origin}/crm/configuracoes` }
   }),
 })
 
