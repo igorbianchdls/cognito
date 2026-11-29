@@ -6,7 +6,6 @@ import { accessSchema, tools } from '../../tools/catalog'
 import { envelope, outputs, profileFields } from '../../tools/outputs'
 import { actionTools } from '../../actions/catalog'
 import { toolDescription } from '../../tools/descriptions'
-import { registerWhatsApp } from '../../mcp/registerWhatsApp'
 import { registerWorkspaceTools } from '../../mcp/registerWorkspaceTools'
 import type { Host } from './instructions'
 
@@ -37,6 +36,5 @@ export async function registerCommonTools(server: McpServer, principal: PluginPr
   for (const tool of tools) server.registerTool(tool.name, { title: tool.title, description: tool.description, inputSchema: tool.schema, outputSchema: envelope(tool.output), annotations: { ...readOnly, readOnlyHint: !tool.write, destructiveHint: Boolean(tool.write && host === 'claude') }, _meta: { ...(tool.write ? style.writeMeta : style.readMeta), ...style.card } }, run(tool.name))
   for (const action of actionTools) server.registerTool(action.name, { title: action.title, description: action.description, inputSchema: action.schema, outputSchema: envelope(outputs.draft),
     annotations: { readOnlyHint: false, destructiveHint: style.destructive(action), idempotentHint: true, openWorldHint: false }, _meta: { ...style.writeMeta, ...style.card } }, run(action.name))
-  await registerWhatsApp(server, principal, config, dependencies, host)
   registerWorkspaceTools(server, principal, config, dependencies, host, style)
 }

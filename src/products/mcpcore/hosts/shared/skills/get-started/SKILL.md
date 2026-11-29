@@ -12,6 +12,6 @@ Se a conexão falhar, peça para reconectar {chatgpt}o plugin{/chatgpt}{claude}o
 
 Nota fiscal de serviço está disponível como simulação, sem validade fiscal. Cobrança e integração bancária ainda não estão disponíveis.
 
-## WhatsApp Business
+## WhatsApp, Instagram e Messenger
 
-Comece por `whatsapp_obter_conexao`. As ferramentas remotas só aparecem após conectar a Meta e validar os contratos; indisponibilidade exige concluir a configuração, sem inventar acesso. Alterações exigem prévia e confirmação explícita. Códigos e PINs são preenchidos na tela protegida. Em resultado indeterminado, consulte `whatsapp_obter_operacao` antes de repetir; cancelar uma prévia não apaga uma mensagem enviada. Uma resposta da Meta pode conter etapas humanas pendentes.
+O atendimento fica no CRM: use as ferramentas `crm_` (`crm_listar_conversas`, `crm_ler_conversa`, `crm_responder` com confirmação e dentro da janela de 24 h da Meta). Os canais são conectados em CRM → Canais.

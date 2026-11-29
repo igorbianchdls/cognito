@@ -1,5 +1,5 @@
 import { workspaceTools } from '../src/products/mcpcore/domains/workspace/executeTool'
-import { localTools as whatsappLocalTools } from '../src/products/mcpcore/domains/whatsapp/tools/catalog'
+const whatsappLocalTools: { name: string }[] = [] // o domínio whatsapp_ antigo saiu (o atendimento é o CRM)
 import assert from 'node:assert/strict'
 import {z} from 'zod'
 import {handlePluginRequest} from '../src/products/mcpcore/hosts/chatgpt/handleRequest'

@@ -1,5 +1,5 @@
 import { workspaceTools } from '../src/products/mcpcore/domains/workspace/executeTool'
-import { localTools as whatsappLocalTools } from '../src/products/mcpcore/domains/whatsapp/tools/catalog'
+const whatsappLocalTools: { name: string }[] = [] // o domínio whatsapp_ antigo saiu (o atendimento é o CRM)
 import {tools as erpTools} from '../src/products/mcpcore/tools/catalog'
 import {actionTools as erpActions} from '../src/products/mcpcore/actions/catalog'
 import assert from 'node:assert/strict'
@@ -38,7 +38,7 @@ async function main(){
   await check('Respostas modernas incluem o contrato obrigatório de cache dos recursos',async()=>{
     const cacheResult=z.object({resultType:z.literal('complete'),ttlMs:z.number().int().nonnegative(),cacheScope:z.enum(['public','private'])}).passthrough()
     const resourceResult=cacheResult.extend({contents:z.array(z.object({uri:z.string(),mimeType:z.string(),text:z.string()})).min(1)})
-    for(const uri of ['ui://chatgptplugin/cards/v2.html','ui://chatgptplugin/panel/v1.html','ui://chatgptplugin/whatsapp/v1.html']) {
+    for(const uri of ['ui://chatgptplugin/cards/v2.html','ui://chatgptplugin/panel/v1.html']) {
       const response=await rpc('resources/read',{uri},{headers:{authorization:'',accept:'application/json'}})
       assert.equal(response.response.status,200)
       const result=resourceResult.parse(response.body.result)
@@ -54,7 +54,7 @@ async function main(){
     assert.equal(result.resultType,undefined);assert.equal(result.ttlMs,undefined);assert.equal(result.cacheScope,undefined)
   })
   await check('Leitura de card tolerante: sem Mcp-Name ou sem metadados, nunca com nome diferente',async()=>{
-    const uri='ui://chatgptplugin/whatsapp/v1.html',read=(headers:Record<string,string>,params:Record<string,unknown>)=>handlePluginRequest(new Request(config.resource,{method:'POST',headers:{authorization:'Bearer test','content-type':'application/json',accept:'application/json, text/event-stream','mcp-protocol-version':MODERN_VERSION,'mcp-method':'resources/read',...headers},body:JSON.stringify({jsonrpc:'2.0',id:++sequence,method:'resources/read',params})}),deps)
+    const uri='ui://chatgptplugin/panel/v1.html',read=(headers:Record<string,string>,params:Record<string,unknown>)=>handlePluginRequest(new Request(config.resource,{method:'POST',headers:{authorization:'Bearer test','content-type':'application/json',accept:'application/json, text/event-stream','mcp-protocol-version':MODERN_VERSION,'mcp-method':'resources/read',...headers},body:JSON.stringify({jsonrpc:'2.0',id:++sequence,method:'resources/read',params})}),deps)
     const meta={[versionKey]:MODERN_VERSION,[capabilitiesKey]:capabilities}
     for(const [label,response] of [['sem Mcp-Name',await read({},{uri,_meta:meta})],['sem metadados',await read({},{uri})]] as const){const body=await response.json();assert.equal(response.status,200,label+': '+JSON.stringify(body));assert.match(body.result.contents[0].text,/<!doctype html>/i,label)}
     for(const accept of ['application/json','*/*','']) {

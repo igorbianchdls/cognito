@@ -1,5 +1,5 @@
 import { workspaceTools } from '../src/products/mcpcore/domains/workspace/executeTool'
-import { localTools as whatsappLocalTools } from '../src/products/mcpcore/domains/whatsapp/tools/catalog'
+const whatsappLocalTools: { name: string }[] = [] // o domínio whatsapp_ antigo saiu (o atendimento é o CRM)
 import {tools as erpTools} from '../src/products/mcpcore/tools/catalog'
 import {actionTools as erpActions} from '../src/products/mcpcore/actions/catalog'
 import assert from 'node:assert/strict'
@@ -89,7 +89,7 @@ async function main() {
   await check('Recurso dos cards com ui.domain do Claude',async()=>{
     assert.equal(claudeUiDomain('https://example.com/mcp'),'c3d80a4ed901ee05b21755a88273b4a4.claudemcpcontent.com')
     const resources=(await rpc('resources/list')).body.result.resources as {uri:string}[]
-    assert.deepEqual(resources.map(r=>r.uri),[CARDS_URI,'ui://claudeplugin/whatsapp/v1.html'])
+    assert.deepEqual(resources.map(r=>r.uri),[CARDS_URI])
     const content=(await rpc('resources/read',{uri:CARDS_URI})).body.result.contents[0]
     assert.equal(content.mimeType,'text/html;profile=mcp-app')
     assert.deepEqual(content._meta.ui,{prefersBorder:true,domain:claudeUiDomain(settings.resource),csp:{connectDomains:[],resourceDomains:[]}})

@@ -1,5 +1,5 @@
 import { workspaceTools } from '../src/products/mcpcore/domains/workspace/executeTool'
-import { localTools as whatsappLocalTools } from '../src/products/mcpcore/domains/whatsapp/tools/catalog'
+const whatsappLocalTools: { name: string }[] = [] // o domínio whatsapp_ antigo saiu (o atendimento é o CRM)
 import {preferencesSchema} from '../src/products/mcpcore/application/preferences'
 import {tools as erpTools} from '../src/products/mcpcore/tools/catalog'
 import {actionTools as erpActions} from '../src/products/mcpcore/actions/catalog'
@@ -133,7 +133,7 @@ async function main() {
     await check(name,async()=>{const {body}=await rpc('tools/call',{name,arguments:args});assert(!body.result?.isError,JSON.stringify(body))})
   }
   await check('Recurso UI registrado e sem dados privados',async()=>{
-    const resources=await rpc('resources/list');assert.equal(resources.body.result.resources.length,3)
+    const resources=await rpc('resources/list');assert.equal(resources.body.result.resources.length,2)
     const cards=await rpc('resources/read',{uri:'ui://chatgptplugin/cards/v2.html'});assert.deepEqual(cards.body.result.contents[0]._meta.ui.csp,{connectDomains:[],resourceDomains:[]});assert(!cards.body.result.contents[0].text.includes(principal.clerkUserId))
     const listed=(await rpc('tools/list')).body.result.tools as {name:string;_meta?:{ui?:{resourceUri?:string}}}[]
     assert(listed.filter(t=>t._meta?.ui?.resourceUri==='ui://chatgptplugin/cards/v2.html').length===erpTools.length+erpActions.length+1,'cards de todas as consultas e ações ERP')
