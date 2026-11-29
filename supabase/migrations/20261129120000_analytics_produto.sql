@@ -78,7 +78,9 @@ GRANT ALL ON analytics.groups, analytics.surveys, analytics.actions TO service_r
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'analytics_sql') THEN CREATE ROLE analytics_sql NOLOGIN; END IF;
 END $$;
-GRANT analytics_sql TO authenticated;   -- quem já é "authenticated" (com o usuário e a empresa) pode descer para este papel
+-- SET ROLE confere o usuário da conexão (postgres, o do servidor do Otto), não o papel atual; "authenticated" é reservado
+-- no Supabase. Então só o servidor desce para este papel, depois de pôr o usuário e a empresa da pessoa.
+GRANT analytics_sql TO postgres;
 GRANT USAGE ON SCHEMA analytics, editor TO analytics_sql;
 GRANT EXECUTE ON FUNCTION editor.can_read(text), editor.member_role(text), editor.uid(), editor.org() TO analytics_sql;
 GRANT SELECT ON analytics.events, analytics.identities, analytics.events_people, analytics.groups TO analytics_sql;
