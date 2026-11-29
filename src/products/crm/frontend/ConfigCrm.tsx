@@ -119,3 +119,104 @@ export function WebhooksCard() {
     {msg ? <p role="status" className="mt-2 text-[13px] text-[#555]">{msg}</p> : null}
   </Card>
 }
+
+type RegraVenda = { id: string; nome: string; ativa: boolean; gatilho: string; quando: string; funil_id?: string; etapa_id?: string; dias?: number; acoes: Record<string, unknown>[]; execucoes: number; ultima_execucao?: string }
+type FunilOpc = { id: string; nome: string; etapas: { id: string; nome: string }[] }
+const GATILHO: Record<string, string> = { criado: 'Negócio criado', entrou_etapa: 'Entrou na etapa', ganho: 'Negócio ganho', perdido: 'Negócio perdido', parado: 'Parado sem atividade' }
+export function RegrasCard() {
+  const r = useCrm<{ regras: RegraVenda[] }>('/regras')
+  const funis = useCrm<{ funis: FunilOpc[] }>('/funis')
+  const automacoes = useCrm<{ automacoes: { id: string; nome: string; situacao: string }[] }>('/automacoes')
+  const vazio = { id: '', nome: '', gatilho: 'entrou_etapa', funil_id: '', etapa_id: '', dias: 7, acao: 'criar_atividade', atividade: 'ligacao', titulo: 'Ligar para {{primeiro_nome}}', em_dias: 1, etiqueta: '', automacao_id: '' }
+  const [f, setF] = useState<typeof vazio | null>(null)
+  const [msg, setMsg] = useState<string | null>(null)
+  const etapas = (funis.dados?.funis ?? []).flatMap(p => p.etapas.map(e => ({ ...e, funil: p.nome, funil_id: p.id })))
+  async function salvar() {
+    if (!f) return
+    const acao = f.acao === 'criar_atividade' ? { tipo: 'criar_atividade', atividade: f.atividade, titulo: f.titulo, em_dias: f.em_dias } : f.acao === 'etiquetar' ? { tipo: 'etiquetar', etiqueta: f.etiqueta } : { tipo: 'iniciar_automacao', automacao_id: f.automacao_id }
+    try {
+      await crm('PUT', '/regras', { ...(f.id ? { id: f.id } : {}), nome: f.nome.trim() || `${GATILHO[f.gatilho]} → ${f.acao === 'criar_atividade' ? 'atividade' : f.acao === 'etiquetar' ? 'etiqueta' : 'automação'}`, gatilho: f.gatilho,
+        funil_id: f.gatilho === 'entrou_etapa' ? etapas.find(e => e.id === f.etapa_id)?.funil_id ?? null : f.funil_id || null, etapa_id: f.gatilho === 'entrou_etapa' ? f.etapa_id : null, dias: f.gatilho === 'parado' ? f.dias : null, acoes: [acao] })
+      setF(null); setMsg('Regra salva. Ela vale para o que acontecer daqui em diante.'); r.recarregar()
+    } catch (x) { setMsg((x as Error).message) }
+  }
+  return <Card title="Regras automáticas de vendas">
+    <p className="mb-2 text-[13px] text-[#666]">Quando um negócio muda, o CRM age sozinho: agenda a próxima atividade, etiqueta o contato ou inicia uma automação (que pode mandar mensagem).</p>
+    <ul className="grid gap-1.5">{(r.dados?.regras ?? []).map(x => <li key={x.id} className="rounded-lg border border-[#ececef] px-3 py-2 text-[13px]">
+      <p className="flex items-center gap-2"><b className="flex-1 font-medium">{x.nome}</b>
+        <button type="button" onClick={async () => { try { await crm('PUT', '/regras', { id: x.id, nome: x.nome, gatilho: x.gatilho, funil_id: x.funil_id ?? null, etapa_id: x.etapa_id ?? null, dias: x.dias ?? null, acoes: x.acoes, ativa: !x.ativa }); r.recarregar() } catch (e) { setMsg((e as Error).message) } }} className="text-[12px] underline">{x.ativa ? 'Pausar' : 'Ativar'}</button>
+        <button type="button" aria-label={`Excluir ${x.nome}`} onClick={async () => { if (!window.confirm('Excluir esta regra?')) return; try { await crm('DELETE', `/regras/${x.id}`); r.recarregar() } catch (e) { setMsg((e as Error).message) } }} className="text-[#c7c7cc] hover:text-[#a33]">✕</button></p>
+      <p className="text-[12px] text-[#8e8e93]">{x.ativa ? '' : 'Pausada · '}Quando: {x.quando} · rodou {x.execucoes}×{x.ultima_execucao ? `, a última em ${dataHora(x.ultima_execucao)}` : ''}</p>
+    </li>)}</ul>
+    {f ? <form className="mt-2 grid gap-2 rounded-lg bg-[#f7f7f8] p-3 text-[13px]" onSubmit={e => { e.preventDefault(); void salvar() }}>
+      <input value={f.nome} onChange={e => setF({ ...f, nome: e.target.value })} placeholder="Nome (opcional)" aria-label="Nome da regra" className={cls} />
+      <div className="flex flex-wrap gap-2"><span className="self-center text-[#636366]">Quando</span>
+        <select value={f.gatilho} onChange={e => setF({ ...f, gatilho: e.target.value })} aria-label="Quando" className={cls}>{Object.entries(GATILHO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+        {f.gatilho === 'entrou_etapa' ? <select value={f.etapa_id} onChange={e => setF({ ...f, etapa_id: e.target.value })} aria-label="Etapa" className={cls}><option value="">Etapa…</option>{etapas.map(e => <option key={e.id} value={e.id}>{e.funil} · {e.nome}</option>)}</select>
+          : <select value={f.funil_id} onChange={e => setF({ ...f, funil_id: e.target.value })} aria-label="Funil" className={cls}><option value="">Qualquer funil</option>{funis.dados?.funis.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}</select>}
+        {f.gatilho === 'parado' ? <label className="flex items-center gap-1">há <input type="number" min={1} max={365} value={f.dias} onChange={e => setF({ ...f, dias: Number(e.target.value) || 7 })} aria-label="Dias" className={`${cls} w-16`} /> dias</label> : null}
+      </div>
+      <div className="flex flex-wrap gap-2"><span className="self-center text-[#636366]">Então</span>
+        <select value={f.acao} onChange={e => setF({ ...f, acao: e.target.value })} aria-label="Então" className={cls}><option value="criar_atividade">Agendar atividade</option><option value="etiquetar">Etiquetar o contato</option><option value="iniciar_automacao">Iniciar automação</option></select>
+        {f.acao === 'criar_atividade' ? <>
+          <select value={f.atividade} onChange={e => setF({ ...f, atividade: e.target.value })} aria-label="Tipo de atividade" className={cls}>{Object.entries({ ligacao: 'Ligação', reuniao: 'Reunião', email: 'E-mail', tarefa: 'Tarefa', visita: 'Visita', mensagem: 'Mensagem' }).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+          <input value={f.titulo} onChange={e => setF({ ...f, titulo: e.target.value })} aria-label="Título da atividade" className={`${cls} min-w-0 flex-1`} />
+          <label className="flex items-center gap-1">em <input type="number" min={0} max={365} value={f.em_dias} onChange={e => setF({ ...f, em_dias: Number(e.target.value) || 0 })} aria-label="Em dias" className={`${cls} w-14`} /> dia(s), para o dono do negócio</label></> : null}
+        {f.acao === 'etiquetar' ? <input value={f.etiqueta} onChange={e => setF({ ...f, etiqueta: e.target.value })} placeholder="Etiqueta" aria-label="Etiqueta" className={cls} /> : null}
+        {f.acao === 'iniciar_automacao' ? <select value={f.automacao_id} onChange={e => setF({ ...f, automacao_id: e.target.value })} aria-label="Automação" className={cls}><option value="">Automação…</option>{automacoes.dados?.automacoes.map(a => <option key={a.id} value={a.id}>{a.nome}{a.situacao !== 'ativo' ? ' (não ativa)' : ''}</option>)}</select> : null}
+      </div>
+      <div className="flex gap-2"><button type="submit" className="h-9 rounded-lg bg-[#111] px-4 text-white">Salvar regra</button><button type="button" onClick={() => setF(null)} className="h-9 rounded-lg border border-[#e2e2e2] px-4">Cancelar</button></div>
+    </form> : <button type="button" onClick={() => setF(vazio)} className="mt-2 h-9 rounded-lg bg-[#111] px-4 text-[13px] font-medium text-white">Nova regra</button>}
+    {msg ? <p role="status" className="mt-2 text-[13px] text-[#555]">{msg}</p> : null}
+  </Card>
+}
+
+type Form = { id: string; nome: string; titulo?: string; funil_id?: string; etapa_id?: string; etiqueta?: string; automacao_id?: string; mensagem_sucesso?: string; ativo: boolean; envios: number; link: string; envio_api: string; campos: unknown[] }
+export function FormulariosCard() {
+  const r = useCrm<{ formularios: Form[] }>('/formularios')
+  const funis = useCrm<{ funis: FunilOpc[] }>('/funis')
+  const [novo, setNovo] = useState<{ nome: string; funil_id: string; etiqueta: string; mensagem_sucesso: string } | null>(null)
+  const [msg, setMsg] = useState<string | null>(null)
+  const codigo = (x: Form) => `<form action="${x.envio_api}" method="post">\n  <input name="nome" placeholder="Nome" required>\n  <input name="email" type="email" placeholder="E-mail" required>\n  <input name="telefone" placeholder="WhatsApp">\n  <textarea name="mensagem"></textarea>\n  <input name="site" style="display:none" tabindex="-1" autocomplete="off">\n  <button>Enviar</button>\n</form>`
+  return <Card title="Formulários de captura">
+    <p className="mb-2 text-[13px] text-[#666]">Uma página para divulgar (anúncios, bio, QR code) ou um formulário no seu site: cada envio vira contato com a origem e as UTMs, ganha a etiqueta e abre o negócio no funil.</p>
+    <ul className="grid gap-1.5">{(r.dados?.formularios ?? []).map(x => <li key={x.id} className="rounded-lg border border-[#ececef] px-3 py-2 text-[13px]">
+      <p className="flex items-center gap-2"><b className="flex-1 font-medium">{x.nome}</b><span className="text-[12px] text-[#8e8e93]">{x.envios} envio(s)</span>
+        <button type="button" aria-label={`Excluir ${x.nome}`} onClick={async () => { if (!window.confirm('Excluir este formulário? O link deixa de funcionar.')) return; try { await crm('DELETE', `/formularios/${x.id}`); r.recarregar() } catch (e) { setMsg((e as Error).message) } }} className="text-[#c7c7cc] hover:text-[#a33]">✕</button></p>
+      <p className="mt-1 flex flex-wrap items-center gap-2 text-[12px]"><a href={x.link} target="_blank" rel="noreferrer" className="break-all text-[#2563eb] underline">{x.link}</a>
+        <button type="button" onClick={() => void navigator.clipboard?.writeText(x.link).then(() => setMsg('Link copiado.'))} className="underline">Copiar link</button>
+        <button type="button" onClick={() => void navigator.clipboard?.writeText(codigo(x)).then(() => setMsg('Código copiado: cole no HTML do seu site.'))} className="underline">Copiar código do site</button></p>
+      <p className="text-[12px] text-[#8e8e93]">{[x.etiqueta && `etiqueta ${x.etiqueta}`, x.funil_id && `negócio em ${funis.dados?.funis.find(p => p.id === x.funil_id)?.nome ?? 'funil'}`, !x.ativo && 'pausado'].filter(Boolean).join(' · ')}</p>
+    </li>)}</ul>
+    {novo ? <form className="mt-2 grid gap-2 text-[13px]" onSubmit={async e => {
+      e.preventDefault()
+      try { const c = await crm<{ link: string }>('PUT', '/formularios', { nome: novo.nome.trim() || 'Site', funil_id: novo.funil_id || null, etiqueta: novo.etiqueta.trim() || null, mensagem_sucesso: novo.mensagem_sucesso.trim() || null }); setNovo(null); setMsg(`Formulário criado: ${c.link}`); r.recarregar() } catch (x) { setMsg((x as Error).message) }
+    }}>
+      <input value={novo.nome} onChange={e => setNovo({ ...novo, nome: e.target.value })} placeholder="Nome (ex.: Site, Anúncio Black Friday)" aria-label="Nome do formulário" className={cls} />
+      <div className="flex flex-wrap gap-2">
+        <select value={novo.funil_id} onChange={e => setNovo({ ...novo, funil_id: e.target.value })} aria-label="Abrir negócio no funil" className={cls}><option value="">Sem negócio</option>{funis.dados?.funis.map(p => <option key={p.id} value={p.id}>Negócio em {p.nome}</option>)}</select>
+        <input value={novo.etiqueta} onChange={e => setNovo({ ...novo, etiqueta: e.target.value })} placeholder="Etiqueta (opcional)" aria-label="Etiqueta do formulário" className={cls} />
+      </div>
+      <input value={novo.mensagem_sucesso} onChange={e => setNovo({ ...novo, mensagem_sucesso: e.target.value })} placeholder="Mensagem depois do envio (opcional)" aria-label="Mensagem de sucesso" className={cls} />
+      <div className="flex gap-2"><button type="submit" className="h-9 rounded-lg bg-[#111] px-4 text-white">Criar formulário</button><button type="button" onClick={() => setNovo(null)} className="h-9 rounded-lg border border-[#e2e2e2] px-4">Cancelar</button></div>
+    </form> : <button type="button" onClick={() => setNovo({ nome: '', funil_id: '', etiqueta: '', mensagem_sucesso: '' })} className="mt-2 h-9 rounded-lg bg-[#111] px-4 text-[13px] font-medium text-white">Novo formulário</button>}
+    {msg ? <p role="status" className="mt-2 break-all text-[13px] text-[#555]">{msg}</p> : null}
+  </Card>
+}
+
+export function PreferenciasCard() {
+  const r = useCrm<{ lembrete_minutos: number; resumo_diario: boolean; visibilidade: string; voce_ve_tudo: boolean }>('/preferencias')
+  const [msg, setMsg] = useState<string | null>(null)
+  const salvar = async (d: Record<string, unknown>) => { try { await crm('PATCH', '/preferencias', d); setMsg('Salvo.'); r.recarregar() } catch (x) { setMsg((x as Error).message) } }
+  if (!r.dados) return null
+  return <Card title="Lembretes e visibilidade">
+    <label className="flex flex-wrap items-center gap-2 text-[13px]">Avisar no sino (e por e-mail, se configurado)
+      <select value={r.dados.lembrete_minutos} onChange={e => void salvar({ lembrete_minutos: Number(e.target.value) })} aria-label="Minutos antes" className={cls}>{[[0, 'nunca'], [5, '5 min antes'], [15, '15 min antes'], [30, '30 min antes'], [60, '1 h antes'], [1440, '1 dia antes']].map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
+    <label className="mt-2 flex items-center gap-2 text-[13px]"><input type="checkbox" checked={r.dados.resumo_diario} onChange={e => void salvar({ resumo_diario: e.target.checked })} />Resumo do dia às 8 h (o que vence hoje e o que está atrasado)</label>
+    <fieldset className="mt-3 border-t border-[#f2f2f4] pt-2 text-[13px]"><legend className="font-medium">Quem vê os negócios e atividades</legend>
+      <label className="mt-1 flex items-center gap-2"><input type="radio" checked={r.dados.visibilidade === 'todos'} onChange={() => void salvar({ visibilidade: 'todos' })} />Toda a equipe vê tudo</label>
+      <label className="mt-1 flex items-center gap-2"><input type="radio" checked={r.dados.visibilidade === 'proprios'} onChange={() => void salvar({ visibilidade: 'proprios' })} />Cada vendedor vê os seus (e os sem responsável); donos e administradores veem tudo</label>
+    </fieldset>
+    {msg ? <p role="status" className="mt-2 text-[13px] text-[#555]">{msg}</p> : null}
+  </Card>
+}

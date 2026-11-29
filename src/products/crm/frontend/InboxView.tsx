@@ -522,7 +522,7 @@ function ContactPanel({ conversation: c, tags, onChanged }: { conversation: Row;
         <span className="mx-auto mb-2 grid size-12 place-items-center rounded-full bg-[#e9e7f5] text-[16px] font-semibold text-[#4b3f8f]">{initials(name)}</span>
         <p className="text-[17px] font-semibold">{name}</p>
         <div className="mt-2 flex justify-center gap-1.5">
-          <Link href={`/crm/contatos?c=${c.contact_id}`} title="Abrir ficha" aria-label="Abrir ficha" className="grid size-7 place-items-center rounded-full border border-[#e5e5ea] text-[#636366] hover:bg-[#f2f2f4]"><IconAddressBook className="size-3.5" /></Link>
+          <Link href={`/crm/contatos/${c.contact_id}`} title="Abrir ficha" aria-label="Abrir ficha" className="grid size-7 place-items-center rounded-full border border-[#e5e5ea] text-[#636366] hover:bg-[#f2f2f4]"><IconAddressBook className="size-3.5" /></Link>
           {c.contact?.phone ? <button type="button" title="Copiar telefone" aria-label="Copiar telefone" onClick={() => copy('phone', c.contact!.phone!)} className="grid size-7 place-items-center rounded-full border border-[#e5e5ea] text-[#636366] hover:bg-[#f2f2f4]">{copied === 'phone' ? <IconCheck className="size-3.5" /> : <IconPhone className="size-3.5" />}</button> : null}
           {c.contact?.email ? <button type="button" title="Copiar e-mail" aria-label="Copiar e-mail" onClick={() => copy('email', c.contact!.email!)} className="grid size-7 place-items-center rounded-full border border-[#e5e5ea] text-[#636366] hover:bg-[#f2f2f4]">{copied === 'email' ? <IconCheck className="size-3.5" /> : <IconCopy className="size-3.5" />}</button> : null}
         </div>

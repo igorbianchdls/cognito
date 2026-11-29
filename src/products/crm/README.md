@@ -41,3 +41,10 @@ Enquanto não houver app da Meta, o **canal de teste** permite usar tudo: cria u
 ## Testes
 
 `pnpm inbox:smoke` (no CI): webhooks do WhatsApp, Instagram e Messenger, assinatura, tokens cifrados, janela de 24 h e chamadas à Graph API. Com `INBOX_TEST_DB_URL`, testa também o caminho inteiro no banco e as regras de acesso. O CI monta esse banco do zero com `scripts/test-db.sh` (stubs do Supabase em `supabase/tests/stubs.sql` + migrações).
+
+## Vendas (dezembro de 2026)
+
+- Lista de contatos e funil pela API v1 (filtros no servidor, ações em massa, visões salvas, negócios parados e próxima atividade no cartão).
+- Regras automáticas de vendas (`server/regrasVendas.ts`), lembretes no sino e por e-mail com resumo diário (`server/lembretes.ts`) e formulários de captura (`server/formularios.ts`, página pública `/f/<token>`, envio em `/api/crm/formulario/<token>`), todos no relógio de um minuto.
+- Visibilidade "proprios" (cada vendedor vê os seus negócios e atividades; donos e administradores veem tudo), metas e relatório de vendas (`server/operacoesVendas.ts`).
+- Testes: `crm:api-smoke`, `crm:vendas-smoke`, `crm:volume` (50 mil contatos) e `crm:ui` (Playwright).

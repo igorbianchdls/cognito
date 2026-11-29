@@ -53,9 +53,10 @@ export function DetalhesNegocio({ id, onChanged }: { id: string; onChanged: () =
         <input value={it.valor_unitario} onChange={e => setItens(itens.map((x, j) => j === i ? { ...x, valor_unitario: num(e.target.value) || 0 } : x))} inputMode="decimal" aria-label="Preço unitário" title="Preço unitário (R$)" className="h-8 rounded-md border border-[#e2e2e2] px-1" />
         <input value={it.desconto_percentual} onChange={e => setItens(itens.map((x, j) => j === i ? { ...x, desconto_percentual: Math.min(100, num(e.target.value) || 0) } : x))} inputMode="decimal" aria-label="Desconto (%)" title="Desconto (%)" className="h-8 rounded-md border border-[#e2e2e2] px-1" />
         <button type="button" aria-label="Tirar item" onClick={() => setItens(itens.filter((_, j) => j !== i))} className="text-[#c7c7cc] hover:text-[#a33]">✕</button>
-        <input value={it.produto_erp_id ?? ''} onChange={e => setItens(itens.map((x, j) => j === i ? { ...x, produto_erp_id: e.target.value ? Number(e.target.value) : undefined } : x))} placeholder="nº do produto no ERP (para gerar orçamento)" aria-label="Produto do ERP" className="col-span-4 h-7 rounded-md border border-dashed border-[#e2e2e2] px-1.5 text-[12px]" />
+        <span className="col-span-4 text-[11.5px] text-[#8e8e93]">{it.produto_erp_id ? `Produto ${it.produto_erp_id} do ERP` : it.servico_erp_id ? `Serviço ${it.servico_erp_id} do ERP` : 'Fora do ERP (não entra no orçamento)'}</span>
       </li>)}</ul>
-      <div className="mt-1.5 flex gap-2"><button type="button" onClick={() => setItens([...itens, { nome: '', quantidade: 1, valor_unitario: 0, desconto_percentual: 0 }])} className="text-[#2563eb] underline">+ item</button>
+      <BuscaErp onEscolher={i => setItens([...itens, { nome: i.nome, quantidade: 1, valor_unitario: i.preco, desconto_percentual: 0, ...(i.tipo === 'servico' ? { servico_erp_id: i.id } : { produto_erp_id: i.id }) }])} />
+      <div className="mt-1.5 flex gap-2"><button type="button" onClick={() => setItens([...itens, { nome: '', quantidade: 1, valor_unitario: 0, desconto_percentual: 0 }])} className="text-[#2563eb] underline">+ item avulso</button>
         {JSON.stringify(itens) !== JSON.stringify(d.itens.map(({ total: _t, ...i }) => i)) ? <button type="button" onClick={() => void salvarItens()} className="ml-auto h-8 rounded-md bg-[#111] px-3 text-white">Salvar produtos</button> : null}</div>
       {itens.length ? <p className="mt-1 text-[11.5px] text-[#8e8e93]">Com produtos, o valor do negócio é a soma (qtd × preço − desconto).</p> : null}
     </div>
@@ -104,5 +105,24 @@ export function Previsao() {
     <Card title="Por responsável">{r.dados.por_responsavel.length ? <table className="w-full text-left text-[13px]"><thead className="text-[12px] text-[#8e8e93]"><tr><th className="py-1 font-medium">Pessoa</th><th className="py-1 text-right font-medium">Abertos</th><th className="py-1 text-right font-medium">Valor</th><th className="py-1 text-right font-medium">Ponderado</th></tr></thead>
       <tbody>{r.dados.por_responsavel.map(p => <tr key={p.responsavel_id} className="border-t border-[#f2f2f4]"><td className="py-1.5">{p.responsavel_id === 'ninguem' ? 'Sem responsável' : membros.find(m => m.id === p.responsavel_id)?.name ?? 'Equipe'}</td>
         <td className="py-1.5 text-right">{p.negocios_abertos}</td><td className="py-1.5 text-right">{dinheiro(p.valor)}</td><td className="py-1.5 text-right font-medium">{dinheiro(p.valor_ponderado)}</td></tr>)}</tbody></table> : <p className="text-[13px] text-[#8e8e93]">Nenhum negócio aberto.</p>}</Card>
+  </div>
+}
+
+/** Busca produtos e serviços do ERP pelo nome ou código, com o preço do cadastro. */
+function BuscaErp({ onEscolher }: { onEscolher: (i: { tipo: 'produto' | 'servico'; id: number; nome: string; preco: number }) => void }) {
+  const [busca, setBusca] = useState('')
+  const [itens, setItens] = useState<{ tipo: 'produto' | 'servico'; id: number; nome: string; preco: number; codigo?: string }[] | null>(null)
+  const [erro, setErro] = useState<string | null>(null)
+  useEffect(() => {
+    if (busca.trim().length < 2) { setItens(null); return }
+    const t = setTimeout(() => void crm<{ itens: NonNullable<typeof itens> }>('GET', '/erp/itens', { busca: busca.trim() }).then(r => { setItens(r.itens); setErro(null) }, e => setErro((e as Error).message)), 300)
+    return () => clearTimeout(t)
+  }, [busca])
+  return <div className="mt-2">
+    <input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Adicionar produto ou serviço do ERP…" aria-label="Buscar produto do ERP" className="h-8 w-full rounded-md border border-[#e2e2e2] px-2" />
+    {erro ? <p className="mt-1 text-[12px] text-[#a12b2b]">{erro}</p> : itens ? <ul className="mt-1 max-h-48 overflow-y-auto rounded-lg border border-[#e5e5ea]">{itens.map(i => <li key={`${i.tipo}${i.id}`}>
+      <button type="button" onClick={() => { onEscolher(i); setBusca('') }} className="flex w-full items-baseline gap-2 px-2.5 py-1.5 text-left hover:bg-[#f2f2f4]"><span className="flex-1 truncate">{i.nome}{i.codigo ? <span className="ml-1 text-[11px] text-[#8e8e93]">{i.codigo}</span> : null}</span>
+        <span className="text-[11px] text-[#8e8e93]">{i.tipo === 'servico' ? 'serviço' : 'produto'}</span><b className="font-medium">{dinheiro(i.preco)}</b></button></li>)}
+      {!itens.length ? <li className="px-2.5 py-1.5 text-[#8e8e93]">Nada encontrado no ERP.</li> : null}</ul> : null}
   </div>
 }

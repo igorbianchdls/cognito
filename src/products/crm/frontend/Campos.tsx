@@ -54,12 +54,12 @@ export function NovaAtividade({ ligacoes, membros, onCriada, compacta }: { ligac
     } catch (e) { setErro((e as Error).message) }
   }
   return <form className={`grid gap-1.5 text-[13px] ${compacta ? '' : 'rounded-xl border border-[#ececef] bg-white p-3'}`} onSubmit={e => { e.preventDefault(); void criar() }}>
-    <div className="flex gap-1.5">
+    <div className="flex flex-wrap gap-1.5">
       <select value={f.tipo} onChange={e => setF({ ...f, tipo: e.target.value })} aria-label="Tipo" className="h-8 rounded-md border border-[#e2e2e2] px-1">{Object.entries(TIPO_ATIVIDADE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-      <input value={f.titulo} onChange={e => setF({ ...f, titulo: e.target.value })} placeholder="Ex.: ligar para apresentar a proposta" aria-label="O que fazer" className="h-8 min-w-0 flex-1 rounded-md border border-[#e2e2e2] px-2" />
+      <input value={f.titulo} onChange={e => setF({ ...f, titulo: e.target.value })} placeholder="Ex.: ligar para apresentar a proposta" aria-label="O que fazer" className="h-8 min-w-[160px] flex-1 rounded-md border border-[#e2e2e2] px-2" />
     </div>
     <div className="flex flex-wrap gap-1.5">
-      <input type="datetime-local" value={f.inicio} onChange={e => setF({ ...f, inicio: e.target.value })} aria-label="Quando" className="h-8 min-w-0 flex-1 rounded-md border border-[#e2e2e2] px-2" />
+      <input type="datetime-local" value={f.inicio} onChange={e => setF({ ...f, inicio: e.target.value })} aria-label="Quando" className="h-8 min-w-[180px] flex-1 rounded-md border border-[#e2e2e2] px-2" />
       {['reuniao', 'visita'].includes(f.tipo) ? <select value={f.duracao} onChange={e => setF({ ...f, duracao: e.target.value })} aria-label="Duração" className="h-8 rounded-md border border-[#e2e2e2] px-1">{['15', '30', '45', '60', '90', '120'].map(m => <option key={m} value={m}>{m} min</option>)}</select> : null}
       <select value={f.responsavel} onChange={e => setF({ ...f, responsavel: e.target.value })} aria-label="Responsável" className="h-8 min-w-0 max-w-[150px] rounded-md border border-[#e2e2e2] px-1"><option value="eu">Eu</option><option value="">Ninguém</option>{membros.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
       <button type="submit" className="h-8 rounded-md bg-[#111] px-3 text-white">Agendar</button>

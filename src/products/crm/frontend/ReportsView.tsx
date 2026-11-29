@@ -43,7 +43,7 @@ export function ReportsView() {
 
   const a = data?.atendimento, v = data?.vendas, d = data?.negocios
   return (
-    <Page title="Relatórios" subtitle="Atendimento, vendas por origem, funil, automações e disparos no período."
+    <Page title="Atendimento, automações e disparos" subtitle="Atendimento, vendas por origem, funil, automações e disparos no período."
       actions={<div className="flex flex-wrap items-center gap-2 text-[13px]">
         <div className="flex rounded-lg bg-[#f2f2f4] p-0.5">{RANGES.map(([label, back]) => (
           <button key={label} type="button" onClick={() => setRange({ de: day(back), ate: day(0) })} className={`rounded-md px-2.5 py-1 ${range.de === day(back) && range.ate === day(0) ? 'bg-white font-medium shadow-sm' : 'text-[#636366]'}`}>{label}</button>))}</div>

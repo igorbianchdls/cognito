@@ -1,8 +1,8 @@
 import { Suspense } from 'react'
-import { DealsView } from '@/products/crm/frontend/DealsView'
+import { NegociosView } from '@/products/crm/frontend/NegociosView'
 
-export const metadata = { title: 'Negócios · Otto' }
+export const metadata = { title: 'Negócios · CRM · Otto' }
 
-export default function DealsPage() {
-  return <Suspense><DealsView /></Suspense>
+export default function NegociosPage() {
+  return <Suspense><NegociosView /></Suspense>
 }

@@ -1,8 +1,8 @@
 import { Suspense } from 'react'
-import { ContactsView } from '@/products/crm/frontend/ContactsView'
+import { ContatosView } from '@/products/crm/frontend/ContatosView'
 
 export const metadata = { title: 'Contatos · CRM · Otto' }
 
 export default function ContactsPage() {
-  return <Suspense><ContactsView /></Suspense>
+  return <Suspense><ContatosView /></Suspense>
 }

@@ -30,6 +30,13 @@ const acao = () => z.discriminatedUnion('tipo', [
 const ROTULO_GATILHO: Record<string, string> = { criado: 'negócio criado', entrou_etapa: 'entrou na etapa', ganho: 'negócio ganho', perdido: 'negócio perdido', parado: 'parado sem atividade' }
 
 export const OPERACOES_VENDAS: OperacaoCrm[] = [
+  op({ id: 'times.listar', grupo: 'Gestão', titulo: 'Times', metodo: 'GET', caminho: '/times', escopo: 'leitura',
+    descricao: 'Os times da equipe (para o rodízio de conversas e de negócios), com as pessoas e quem está disponível.', entrada: () => z.object({}).strict(),
+    executar: x => comoPessoa(x, async q => ({ times: (await q<{ id: string; name: string; membros: { user_id: string; available: boolean }[] | null }>(`SELECT t.id, t.name,
+        (SELECT json_agg(json_build_object('user_id', m.user_id, 'available', m.available)) FROM crm.team_members m WHERE m.team_id = t.id) AS membros
+      FROM crm.teams t WHERE t.workspace_id = $1 ORDER BY t.name`, [x.p.orgId])).map(t => ({ id: t.id, nome: t.name, pessoas: t.membros?.length ?? 0,
+      membros: (t.membros ?? []).map(m => ({ responsavel_id: m.user_id, disponivel: m.available })) })) })) }),
+
   op({ id: 'regras.listar', ferramenta: 'crm_listar_regras', grupo: 'Automação de vendas', titulo: 'Regras automáticas de vendas', metodo: 'GET', caminho: '/regras', escopo: 'leitura',
     descricao: 'As regras que agem sozinhas quando um negócio é criado, entra numa etapa, é ganho, é perdido ou fica parado (criar atividade, trocar responsável, etiquetar, iniciar automação), com as últimas execuções.',
     entrada: () => z.object({}).strict(),
