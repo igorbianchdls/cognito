@@ -11,4 +11,4 @@ Drives, pastas e arquivos da empresa (vídeos, imagens, áudios e textos), com f
 
 ## Quem vê o quê
 
-As regras são as mesmas do Editor e do Marketing, pelos papéis do ERP (`editor.can_read` e `editor.can_write`, em `supabase/migrations/20261121130000_editor_social_roles.sql`): membro ativo da empresa lê; owner, admin e member alteram; quem só visualiza não altera; outra empresa não aparece.
+As regras são as mesmas do Editor e do Marketing, pelos papéis do ERP (`acesso.can_read` e `acesso.can_write`, em `supabase/migrations/20261121130000_editor_social_roles.sql`): membro ativo da empresa lê; owner, admin e member alteram; quem só visualiza não altera; outra empresa não aparece.

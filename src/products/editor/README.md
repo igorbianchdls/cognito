@@ -6,11 +6,11 @@ Editor de vídeo, vindo do Otto Social. Os arquivos (vídeos, imagens e áudios)
 
 - Telas: `src/app/editor` (`/editor`, `/editor/[id]`).
 - Código: `frontend/editor` (editor e exportação), `frontend/shell` (moldura com o menu do Otto, visual base e fontes) e `frontend/lib` (cliente do Supabase e fila de gravação).
-- Banco: schema `editor`, só com os projetos e as versões (`supabase/migrations/20261119120000_editor_schema.sql`; os arquivos foram para o schema `drive` em `20261122120000_drive_schema.sql`).
+- Banco: schema `editor`, só com o editor de vídeo (projetos, versões e comentários). As funções de acesso usadas por todo o Otto (`acesso.uid()`, `acesso.org()`, `acesso.can_read()`, `acesso.can_write()`, `acesso.member_role()`) ficavam aqui e foram para o schema `acesso` em `20261201100000_acesso.sql`. Os arquivos estão no schema `drive`.
 
 ## Como os dados são protegidos
 
-O navegador fala direto com o Supabase, levando o token de sessão do Clerk. Cada linha tem `workspace_id`, que é o id da organização no Clerk (a mesma empresa do ERP). As políticas do banco seguem os papéis do ERP (`shared.usuarios_empresas`), pela função `editor.member_role`:
+O navegador fala direto com o Supabase, levando o token de sessão do Clerk. Cada linha tem `workspace_id`, que é o id da organização no Clerk (a mesma empresa do ERP). As políticas do banco seguem os papéis do ERP (`shared.usuarios_empresas`), pela função `acesso.member_role`:
 
 - ler: membro ativo da empresa ativa no token (owner, admin, member ou viewer);
 - alterar: owner, admin ou member (viewer só lê);
