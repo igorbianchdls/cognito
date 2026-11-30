@@ -7,7 +7,7 @@ try { ({ PGlite } = await import('@electric-sql/pglite')); }
 catch { ({ PGlite } = await import('../../.next/cache/retirement-pg/node_modules/@electric-sql/pglite/dist/index.js')); }
 const db = new PGlite();
 const root = new URL('../../', import.meta.url);
-const catalog = JSON.parse(readFileSync(new URL('docs/avaliacao-erp/catalogo-revisao-tabelas.json', root), 'utf8'));
+const catalog = JSON.parse(readFileSync(new URL('tests/base/erp-catalogo.json', root), 'utf8'));
 const sql1 = readFileSync(new URL('scripts/erp/sql/01-integridade-historicos.sql', root), 'utf8');
 const sql2 = readFileSync(new URL('scripts/erp/sql/02-periodos-fechados.sql', root), 'utf8');
 const ident = value => '"' + value.replaceAll('"', '""') + '"';

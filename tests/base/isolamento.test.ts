@@ -35,8 +35,9 @@ describe('Isolamento entre empresas (todas as tabelas)', { skip: db ? false : 'd
     assert.ok(tabelas.length >= 20, `só ${tabelas.length} tabelas; o banco de teste tem as migrações?`)
   })
 
-  test('toda tabela que o navegador lê tem regras de acesso ligadas', () => {
-    const sem = tabelas.filter(t => t.le && (!t.rls || t.regras === 0)).map(t => `${t.schema}.${t.tabela} (rls ${t.rls ? 'ligado' : 'desligado'}, ${t.regras} regras)`)
+  test('toda tabela que o navegador lê tem as regras de acesso (RLS) ligadas', () => {
+    // RLS ligado sem nenhuma regra fecha a tabela toda (ninguém lê): só conta como aberta a tabela com RLS desligado.
+    const sem = tabelas.filter(t => t.le && !t.rls).map(t => `${t.schema}.${t.tabela} (rls ${t.rls ? 'ligado' : 'desligado'}, ${t.regras} regras)`)
     assert.deepEqual(sem, [], 'tabelas abertas ao papel authenticated sem regra de acesso')
   })
 

@@ -7,6 +7,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import vm from 'node:vm'
 import ts from 'typescript'
 import { db, restoreCatalog } from './evolution-fixture.mjs'
+import { fluxosComerciais } from './fluxos-comerciais.mjs'
 
 // No .env reads, remote clients, or real identities. Only the pool transport and
 // external identity resolver are substituted. The ERP's pool wrapper runs unchanged.
@@ -75,7 +76,7 @@ async function createTitle(side,key,values=financialValues(side)) { const result
 try {
   console.info=(...args)=>logs.push(args.join(' ')); console.error=(...args)=>logs.push(args.join(' '))
   await restoreCatalog()
-  // O catálogo é a estrutura atual da produção (docs/avaliacao-erp/consultar-estrutura.mjs): as migrações já estão nele.
+  // O catálogo (tests/base/erp-catalogo.json) é a estrutura atual da produção, gerada por scripts/erp/gerar-catalogo-teste.mjs: as migrações já estão nele.
   await db.exec("CREATE SCHEMA IF NOT EXISTS storage;CREATE TABLE IF NOT EXISTS storage.buckets(id text PRIMARY KEY,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);CREATE TABLE IF NOT EXISTS storage.objects(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),bucket_id text,name text,owner uuid,metadata jsonb);ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY")
   await db.exec(`BEGIN;
     INSERT INTO shared.perfis_acesso(id,nome) VALUES('api-reader','API Reader');
@@ -965,6 +966,7 @@ try {
     assert.equal((await call('/api/erp/conciliacao/transacoes/'+transaction+'/desfazer',{method:'POST',body:{values:{motivo:'Conciliado errado'}}})).status,200)
     assert.deepEqual(await state(),{status:'pendente',ativos:0})
   })
+  await fluxosComerciais({check,call,db,assert})
   await check('Logs contain correlation and status without submitted data',async()=>{
     assert(logs.some(line=>line.includes('"scope":"erp-api"')&&line.includes('"status":201')))
     assert(!logs.join('\n').includes('crud@example.invalid'));assert(!logs.join('\n').includes('Observação inicial'));assert(!logs.join('\n').includes('local-test-secret'))

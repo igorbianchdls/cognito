@@ -58,6 +58,8 @@ credentials/
 !package*.json
 !tsconfig*.json
 !src/products/mcpcore/hosts/chatgpt/plugin/plugin.json
+# Estrutura do ERP para os testes, sem dados de empresas (scripts/erp/gerar-catalogo-teste.mjs).
+!tests/base/erp-catalogo.json
 !src/products/mcpcore/hosts/claude/plugin/.claude-plugin/plugin.json
 /dist/chatgptplugin/
 /dist/chatgptplugin-package-test/

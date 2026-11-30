@@ -26,12 +26,17 @@ Todos os testes que não são de uma função só. Os testes pequenos de uma fun
 - `npm run produtos:integracao`: Notas, Vídeos e Analytics num Postgres local próprio (`base/banco-local.sh`).
 - Cada produto tem os seus (`crm:api-smoke`, `marketing:editor-ui`, `erp:regras`…); veja `package.json`.
 
-Vários testes do ERP em `erp/` precisam do banco real de homologação ou de uma versão publicada na Vercel e não rodam no CI; o nome diz o que cada um confere.
+## ERP
+
+- **`erp/api-http-smoke.mjs`** (`npm run erp:api-http-smoke`, no CI, dentro de `test:regras`): as rotas reais do ERP sobre um Postgres em memória (PGlite), com sessão de teste. São 56 cenários: cadastros, vendas e compras do começo ao fim, baixas parciais e estorno, juros/multa/desconto, renegociação, transferência, estoque (ajuste, inventário, kits, locais), devolução e crédito, comissões, período fechado e reaberto, conciliação, DRE, orçamento × realizado, NFS-e simulada, API v1 e volume. Os cenários de ordem de serviço, orçamento até a venda, contratos e o isolamento entre empresas em todas as tabelas do ERP ficam em `erp/fluxos-comerciais.mjs`.
+- **O banco em memória** sai de `base/erp-catalogo.json`: a estrutura dos schemas `erp` e `shared` da produção (sem dados de empresas). Depois de aplicar uma migração do ERP ou do shared, gere de novo com `npm run erp:catalogo-teste`; o teste `base/catalogo-erp.test.ts` falha enquanto o catálogo estiver atrasado.
+- **Os outros arquivos de `erp/`** são de etapas antigas: vários precisam do banco de produção (`.env.local`) ou aplicam migrações da época do `tenant_id`, e não rodam no CI. O nome diz o que cada um conferia.
 
 ## Os testes de `base/`
 
 - `migracoes.test.ts`: nome no formato `<versão de 14 dígitos>_<nome>.sql`, versão e nome únicos, e as migrações do banco de teste existem.
 - `rotas.test.ts`: toda rota de API aberta sem login (rotas públicas e internas do `src/proxy.ts`) está numa lista revisada e confere assinatura, token ou segredo; o atalho dos testes de tela só vale fora de produção.
-- `isolamento.test.ts`: toda tabela com `workspace_id` que o navegador lê tem regras de acesso, e uma pessoa de outra empresa não vê nenhuma linha.
+- `isolamento.test.ts`: toda tabela com `workspace_id` que o navegador lê tem as regras de acesso (RLS) ligadas, e uma pessoa de outra empresa não vê nenhuma linha.
+- `catalogo-erp.test.ts`: o catálogo do ERP não tem dados nem chaves e está em dia com as migrações do ERP e do shared.
 
 Uma tabela, migração ou rota nova que fure essas regras faz o CI falhar.
