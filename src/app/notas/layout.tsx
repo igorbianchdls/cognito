@@ -1,7 +1,7 @@
 import { AppShell } from '@/products/plataforma/frontend/shell/AppShell'
 import { NotasApp } from '@/products/notas/frontend/NotasApp'
 
-/** Notas: páginas e (nas próximas etapas) bases de dados, no estilo do Notion. O menu do Otto começa recolhido. */
+/** Notas: páginas e bases de dados, no estilo do Notion. As páginas ficam no menu do Otto, na aba Notas. */
 export default function NotasLayout({ children }: { children: React.ReactNode }) {
-  return <AppShell defaultOpen={false}><NotasApp>{children}</NotasApp></AppShell>
+  return <AppShell notas><NotasApp>{children}</NotasApp></AppShell>
 }

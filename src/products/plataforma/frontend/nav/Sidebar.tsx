@@ -1,109 +1,90 @@
 "use client"
 
+// O menu do Otto, no visual da barra lateral do Notion:
+//   topo: recolher o menu | caixa de entrada e "Novo"
+//   "Buscar" com Ctrl+K
+//   abas dos produtos em ícones (ERP, Marketing, CRM, Notas, Analytics); a aberta mostra o nome, como "Home" no Notion
+//   a lista do produto aberto (na aba Notas, a árvore de páginas)
+//   rodapé: empresa | ajuda e configurações
 import * as React from "react"
+import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { IconChevronDown, IconChevronRight, IconEdit, IconSearch } from "@tabler/icons-react"
+import { Building2, ChartLine, FileText, Inbox, Megaphone, MessagesSquare, PanelLeft, Search, Settings, SquarePen, CircleHelp } from "lucide-react"
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
-import { Sidebar, SidebarContent, SidebarHeader, useSidebar } from "@/components/ui/sidebar"
+import { Sidebar, useSidebar } from "@/components/ui/sidebar"
 import { cn } from "@/lib/utils"
-import "./sidebar-dark.css"
-import { sidebarFont } from "./sidebarFont"
 import { CompanySwitcher } from "../empresa/Seletor"
-import { createActions, isActive, sections, type NavigationItem, type Section } from "./secoes"
+import { createActions, isActive, produtoDaPagina, produtosDaCategoria, sections, type NavigationItem, type ProdutoId } from "./secoes"
 import { useEmpresaAtiva } from "../empresa/useEmpresaAtiva"
-import { secoesPorCategoria } from "../../shared/categorias"
 import { useErpAccess } from "@/products/erp/frontend/hooks/useErpAccess"
 import type { ErpCapability } from "@/products/erp/shared/professionalContracts"
+import { useNotifications } from "@/products/marketing/frontend/notifications/store"
+import { useAvisosNotas } from "@/products/notas/frontend/avisos"
+import { useNotasOpcional } from "@/products/notas/frontend/NotasProvider"
+import { ArvoreNotas } from "@/products/notas/frontend/ArvoreNotas"
+import x from "./sidebar.module.css"
 
-const OPEN_KEY = "otto-sidebar-sections"
-
-function readOpen(): Record<string, boolean> {
-  try { return JSON.parse(localStorage.getItem(OPEN_KEY) ?? "{}") } catch { return {} }
+const ICONES: Record<ProdutoId, React.ComponentType<{ size?: number; strokeWidth?: number }>> = {
+  erp: Building2, marketing: Megaphone, crm: MessagesSquare, notas: FileText, analytics: ChartLine,
 }
 
-// ---------- pieces ----------
-
-const rowClass = "flex h-[38px] w-full items-center gap-3 rounded-xl px-3 text-left text-[16px] font-medium text-[#1d1d1f] outline-none transition-colors hover:bg-black/[0.04] focus-visible:ring-2 focus-visible:ring-[#1d1d1f]/30 data-[active=true]:bg-white data-[active=true]:shadow-[0_1px_2px_rgba(0,0,0,0.05)] group-data-[collapsible=icon]:size-10 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
-
-function Row({ item, pathname, onNavigate, badge }: { item: NavigationItem; pathname: string; onNavigate: (url: string) => void; badge?: React.ReactNode }) {
+function Item({ item, pathname, onNavigate }: { item: NavigationItem; pathname: string; onNavigate: (url: string) => void }) {
   const active = isActive(item, pathname)
-  const { state } = useSidebar()
   const childActive = item.children?.find((child) => isActive(child, pathname))
-  return (
-    <li>
-      <button type="button" data-active={active && !childActive} data-sidebar="menu-button" title={state === "collapsed" ? item.title : undefined}
-        onClick={() => onNavigate(item.url)} className={rowClass} aria-current={active ? "page" : undefined}>
-        {item.icon ? <item.icon className="size-[22px] shrink-0 text-[#1d1d1f]" /> : null}
-        <span className="min-w-0 flex-1 truncate group-data-[collapsible=icon]:hidden">{item.title}</span>
-        {badge}
-      </button>
-      {item.children && active && state !== "collapsed" ? (
-        <ul className="mb-1 mt-0.5 grid gap-0.5">
-          {item.children.map((child) => (
-            <li key={child.url}>
-              <button type="button" data-active={isActive(child, pathname)} data-sidebar="menu-sub-button" onClick={() => onNavigate(child.url)}
-                className="flex h-[34px] w-full items-center rounded-xl pl-[46px] pr-3 text-left text-[15px] font-medium text-[#5b5b5f] outline-none hover:bg-black/[0.04] hover:text-[#1d1d1f] data-[active=true]:bg-white data-[active=true]:text-[#1d1d1f] data-[active=true]:shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
-                {child.title}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </li>
-  )
+  return <li>
+    <button type="button" className={cn(x.item, active && !childActive && x.itemOn)} aria-current={active ? "page" : undefined} onClick={() => onNavigate(item.url)}>
+      {item.icon ? <item.icon /> : null}<span>{item.title}</span>
+    </button>
+    {item.children && active ? <ul>
+      {item.children.map((child) => <li key={child.url}>
+        <button type="button" className={cn(x.item, x.sub, isActive(child, pathname) && x.itemOn)} aria-current={isActive(child, pathname) ? "page" : undefined}
+          onClick={() => onNavigate(child.url)}><span>{child.title}</span></button>
+      </li>)}
+    </ul> : null}
+  </li>
 }
-
-function SectionGroup({ section, items, open, onToggle, pathname, onNavigate }: {
-  section: Section; items: NavigationItem[]; open: boolean; onToggle: () => void; pathname: string; onNavigate: (url: string) => void
-}) {
-  const { state } = useSidebar()
-  const showItems = open || section.alwaysOpen || state === "collapsed"
-  return (
-    <div className="mt-[18px] first:mt-0 group-data-[collapsible=icon]:mt-2">
-      {section.alwaysOpen ? (
-        <div data-sidebar="group-label" className="flex h-9 w-full items-center px-3 text-[16px] font-medium text-[#6e6e73] group-data-[collapsible=icon]:hidden">
-          <span>{section.title}</span>
-        </div>
-      ) : (
-        <button type="button" onClick={onToggle} aria-expanded={open} data-sidebar="group-label"
-          className="flex h-9 w-full items-center gap-1.5 rounded-xl px-3 text-left text-[16px] font-medium text-[#6e6e73] outline-none hover:text-[#1d1d1f] focus-visible:ring-2 focus-visible:ring-[#1d1d1f]/30 group-data-[collapsible=icon]:hidden">
-          <span>{section.title}</span>
-          {open ? <IconChevronDown className="size-4" stroke={2} /> : <IconChevronRight className="size-4" stroke={2} />}
-        </button>
-      )}
-      {showItems ? (
-        <ul className="mt-0.5 grid gap-0.5">
-          {items.map((item) => <Row key={item.url + item.title} item={item} pathname={pathname} onNavigate={onNavigate} />)}
-        </ul>
-      ) : null}
-    </div>
-  )
-}
-
-/** Opens the search of the menu (the Ajuda button of the header sends it). */
-export const OPEN_SEARCH_EVENT = "otto:open-search"
-
-// ---------- the menu ----------
 
 export function AppSidebar({ className, style, ...props }: React.ComponentProps<typeof Sidebar>) {
   const pathname = usePathname()
   const router = useRouter()
   const access = useErpAccess()
+  const notas = useNotasOpcional()
+  const { toggleSidebar, isMobile, setOpenMobile } = useSidebar()
   const [searchOpen, setSearchOpen] = React.useState(false)
   const [query, setQuery] = React.useState("")
-  // Sections open by the visitor's choice (kept in this browser); the section of the current page always opens.
-  const [openSections, setOpenSections] = React.useState<Record<string, boolean>>({})
-  React.useEffect(() => { setOpenSections(readOpen()) }, [])
-  const toggle = (id: string, open: boolean) => setOpenSections((prev) => {
-    const next = { ...prev, [id]: !open }
-    try { localStorage.setItem(OPEN_KEY, JSON.stringify(next)) } catch { /* storage blocked */ }
-    return next
-  })
+  const unread = useNotifications().filter((n) => !n.read).length + useAvisosNotas().nao_lidas
+
+  // A categoria da empresa decide os produtos (abas); o perfil do ERP esconde o que não permite.
+  const { categoria } = useEmpresaAtiva()
+  const allowed = (item: { capability?: ErpCapability }) => !item.capability || access.can(item.capability)
+  const grupos = (secoes: string[]) => secoes.flatMap((id) => sections.filter((s) => s.id === id))
+    .map((section) => ({ section, items: section.items.filter(allowed) })).filter((g) => g.items.length)
+  const abas = produtosDaCategoria(categoria).filter((p) => grupos(p.secoes).length > 0 || (access.loading && p.id === "erp"))
+  const daPagina = produtoDaPagina(pathname)?.id
+  // A aba aberta é a do produto da página; clicar em outra abre o início daquele produto.
+  const [aba, setAba] = React.useState<ProdutoId | undefined>(daPagina)
+  React.useEffect(() => { if (daPagina) setAba(daPagina) }, [daPagina])
+  const aberta = abas.find((p) => p.id === aba) ?? abas.find((p) => p.id === daPagina) ?? abas[0]
+
+  const shortcuts = createActions.filter((action) => action.categorias.includes(categoria) && allowed(action))
+  const searchable = abas.flatMap((p) => grupos(p.secoes)).flatMap(({ section, items }) => items.flatMap((item) => [
+    { ...item, context: section.title }, ...(item.children ?? []).map((child) => ({ ...child, icon: undefined, context: item.title })),
+  ]))
+  const searchResults = searchable.filter((item) =>
+    ((item.context ?? "") + " " + item.title).toLocaleLowerCase("pt-BR").includes(query.trim().toLocaleLowerCase("pt-BR")))
+
+  const fecharNoCelular = React.useCallback(() => { if (isMobile) setOpenMobile(false) }, [isMobile, setOpenMobile])
+  const navigate = (url: string) => {
+    setSearchOpen(false)
+    setQuery("")
+    router.push(url)
+    fecharNoCelular()
+  }
+  // Nas Notas, Buscar abre a busca das páginas (a mesma do Ctrl+K de lá); no resto, a busca do menu.
+  const buscar = () => { if (notas && aberta?.id === "notas") notas.setBuscaAberta(true); else setSearchOpen(true) }
 
   React.useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
@@ -114,87 +95,76 @@ export function AppSidebar({ className, style, ...props }: React.ComponentProps<
         setSearchOpen(true)
       }
     }
-    const openSearch = () => setSearchOpen(true)
     window.addEventListener("keydown", handleShortcut)
-    window.addEventListener(OPEN_SEARCH_EVENT, openSearch)
-    return () => { window.removeEventListener("keydown", handleShortcut); window.removeEventListener(OPEN_SEARCH_EVENT, openSearch) }
+    return () => window.removeEventListener("keydown", handleShortcut)
   }, [])
-
-  const allowed = (item: { capability?: ErpCapability }) => !item.capability || access.can(item.capability)
-  // The company's category decides which sections show and in which order; the ERP profile hides what it doesn't allow.
-  const { categoria } = useEmpresaAtiva()
-  const visibleSections = secoesPorCategoria[categoria]
-    .flatMap((id) => sections.filter((section) => section.id === id))
-    .map((section) => ({ section, items: section.items.filter(allowed) })).filter((s) => s.items.length)
-  const shortcuts = createActions.filter((action) => action.categorias.includes(categoria) && allowed(action))
-  const searchable = [
-    ...visibleSections.flatMap(({ section, items }) => items.flatMap((item) => [
-      { ...item, context: section.title }, ...(item.children ?? []).map((child) => ({ ...child, icon: undefined, context: item.title })),
-    ])),
-  ]
-  const searchResults = searchable.filter((item) =>
-    ((item.context ?? "") + " " + item.title).toLocaleLowerCase("pt-BR").includes(query.trim().toLocaleLowerCase("pt-BR")))
-
-  const navigate = (url: string) => {
-    setSearchOpen(false)
-    setQuery("")
-    router.push(url)
-  }
 
   return (
     <>
-      <Sidebar
-        collapsible="icon"
-        className={cn("otto-sidebar border-r-0", sidebarFont.variable, className)}
-        style={{ "--sidebar": "#f2f2f2", "--sidebar-accent-foreground": "#1d1d1f", "--sidebar-width": "264px", ...style } as React.CSSProperties}
-        {...props}
-      >
-        <SidebarHeader className="flex-row items-center gap-1 px-3 pb-3 pt-4 group-data-[collapsible=icon]:flex-col">
-          <CompanySwitcher />
-          <div className="flex items-center gap-0.5 group-data-[collapsible=icon]:flex-col">
-            <button type="button" onClick={() => setSearchOpen(true)} title="Pesquisar (⌘K)" aria-label="Pesquisar"
-              className="grid size-9 place-items-center rounded-xl text-[#1d1d1f] outline-none hover:bg-black/[0.05] focus-visible:ring-2 focus-visible:ring-[#1d1d1f]/30">
-              <IconSearch className="size-[21px]" stroke={2} />
+      <Sidebar collapsible="offcanvas" className={cn("border-r-0", className)}
+        style={{ "--sidebar-width": "256px", ...style } as React.CSSProperties} {...props}>
+        <nav className={x.menu} aria-label="Menu do Otto">
+          <div className={x.topo}>
+            <button type="button" className={x.icone} onClick={toggleSidebar} aria-label="Recolher o menu" title="Recolher o menu (Ctrl+B)">
+              <PanelLeft size={18} strokeWidth={1.8} />
             </button>
+            <span className={x.espaco} />
+            <Link href="/marketing/notificacoes" onClick={fecharNoCelular} className={cn(x.icone, pathname.startsWith("/marketing/notificacoes") && x.iconeOn)}
+              title="Caixa de entrada" aria-label={unread ? `Caixa de entrada (${unread} não lidas)` : "Caixa de entrada"}>
+              <Inbox size={18} strokeWidth={1.8} />
+              {unread ? <span className={x.contador}>{unread > 99 ? "99+" : unread}</span> : null}
+            </Link>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button type="button" title="Novo" aria-label="Novo"
-                  className="grid size-9 place-items-center rounded-xl text-[#1d1d1f] outline-none hover:bg-black/[0.05] focus-visible:ring-2 focus-visible:ring-[#1d1d1f]/30">
-                  <IconEdit className="size-[21px]" stroke={2} />
-                </button>
+                <button type="button" className={x.icone} title="Novo" aria-label="Novo"><SquarePen size={18} strokeWidth={1.8} /></button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
-                {shortcuts.map((action) => (
-                  <DropdownMenuItem key={action.title} onSelect={() => navigate(action.url)}>{action.title}</DropdownMenuItem>
-                ))}
+                {notas && aberta?.id === "notas" ? <DropdownMenuItem onSelect={() => { void notas.criar({ espaco: notas.arvore?.pode_editar_equipe === false ? "particular" : "equipe" }); fecharNoCelular() }}>Nova página</DropdownMenuItem> : null}
+                {shortcuts.map((action) => <DropdownMenuItem key={action.title} onSelect={() => navigate(action.url)}>{action.title}</DropdownMenuItem>)}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-        </SidebarHeader>
 
-        <SidebarContent className="gap-0 px-3 pb-2">
-          {access.loading ? (
-            <p role="status" className="px-3 py-3 text-[14px] text-[#6e6e73] group-data-[collapsible=icon]:hidden">Carregando menu…</p>
-          ) : access.error ? (
-            <div role="alert" className="space-y-3 px-3 py-3 text-[14px] text-[#6e6e73] group-data-[collapsible=icon]:hidden">
-              <p>Não foi possível carregar o menu.</p>
-              <p className="text-xs">{access.error}</p>
-              <button type="button" onClick={access.refresh} className="rounded-lg border bg-white px-3 py-2 text-[#1d1d1f] hover:bg-[#f7f7f7]">Tentar novamente</button>
-            </div>
-          ) : null}
-          {visibleSections.map(({ section, items }) => {
-            const current = items.some((item) => isActive(item, pathname))
-            const open = current || Boolean(openSections[section.id])
-            return <SectionGroup key={section.id} section={section} items={items} open={open} onToggle={() => toggle(section.id, open)} pathname={pathname} onNavigate={navigate} />
-          })}
-        </SidebarContent>
+          <button type="button" className={x.busca} onClick={buscar}>
+            <Search size={16} strokeWidth={1.8} /><span>Buscar</span><kbd>Ctrl+K</kbd>
+          </button>
+
+          {abas.length > 1 ? <div className={x.abas} role="tablist" aria-label="Produtos">
+            {abas.map((p) => {
+              const Icone = ICONES[p.id], on = p.id === aberta?.id
+              return <button key={p.id} type="button" role="tab" aria-selected={on} title={p.nome} aria-label={p.nome}
+                className={cn(x.aba, on && x.abaOn)} onClick={() => { setAba(p.id); if (p.id !== daPagina) navigate(p.inicio) }}>
+                <Icone size={18} strokeWidth={on ? 2 : 1.8} />{on ? <span>{p.nome}</span> : null}
+              </button>
+            })}
+          </div> : null}
+
+          <div className={x.lista} role="tabpanel" aria-label={aberta?.nome}>
+            {access.error ? <p className={x.aviso} role="alert">Não foi possível carregar o menu. <button type="button" onClick={access.refresh}>Tentar de novo</button></p> : null}
+            {aberta?.id === "notas" && notas ? <ArvoreNotas aoAbrir={fecharNoCelular} /> : null}
+            {aberta && !(aberta.id === "notas" && notas) ? (access.loading && aberta.id === "erp"
+              ? <p className={x.aviso} role="status">Carregando menu…</p>
+              : grupos(aberta.secoes).map(({ section, items }, _i, todos) => <div key={section.id} className={x.grupo} role="group" aria-label={section.title}>
+                {todos.length > 1 ? <div className={x.titulo}>{section.title}</div> : null}
+                <ul>{items.map((item) => <Item key={item.url + item.title} item={item} pathname={pathname} onNavigate={navigate} />)}</ul>
+              </div>)) : null}
+          </div>
+
+          <div className={x.rodape}>
+            <div className={x.empresa}><CompanySwitcher /></div>
+            <button type="button" className={x.icone} title="Ajuda" aria-label="Ajuda" onClick={() => setSearchOpen(true)}><CircleHelp size={18} strokeWidth={1.8} /></button>
+            <Link href="/configuracoes" onClick={fecharNoCelular} className={cn(x.icone, pathname.startsWith("/configuracoes") && x.iconeOn)} title="Configurações" aria-label="Configurações">
+              <Settings size={18} strokeWidth={1.8} />
+            </Link>
+          </div>
+        </nav>
       </Sidebar>
 
       <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
         <DialogContent className="top-[18%] max-w-xl translate-y-0 gap-0 overflow-hidden p-0">
           <DialogHeader className="sr-only"><DialogTitle>Pesquisar no Otto</DialogTitle></DialogHeader>
           <div className="flex items-center gap-3 border-b px-4">
-            <IconSearch className="size-5 text-[#777]" stroke={1.7} />
+            <Search className="size-5 text-[#777]" strokeWidth={1.7} />
             <Input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Pesquisar páginas e recursos…"
               className="h-14 border-0 px-0 text-[15px] shadow-none focus-visible:ring-0" />
           </div>

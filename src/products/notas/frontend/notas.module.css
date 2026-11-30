@@ -830,3 +830,9 @@
 .menuEditorSaindo { animation: nSaiFade .12s ease-in forwards !important; }
 .menuEditorSaindo:is(:global(.bn-formatting-toolbar), :global(.bn-suggestion-menu)) { animation: nSaiMenu .11s ease-in forwards !important; }
 @media (prefers-reduced-motion: reduce) { .app :global(.mantine-Menu-dropdown) { animation: none; } }
+
+/* ---------- as Notas dentro do menu do Otto (aba Notas) */
+.arvoreNoMenu { display: flex; flex-direction: column; padding-bottom: 8px; }
+.arvoreNoMenu .navItem, .arvoreNoMenu .row, .arvoreNoMenu .sectionHead, .arvoreNoMenu .empty { margin-left: 0; margin-right: 0; }
+.arvoreNoMenu .navItem { width: 100%; }
+.arvoreRodape { margin-top: 14px; padding-top: 6px; border-top: 1px solid var(--n-line); }

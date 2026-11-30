@@ -2,8 +2,7 @@
 
 import type { ReactNode } from 'react'
 import { Busca } from './Busca'
-import { NotasProvider, useNotas } from './NotasProvider'
-import { Sidebar } from './Sidebar'
+import { useNotas } from './NotasProvider'
 import { saidaAviso } from './saida'
 import x from './notas.module.css'
 
@@ -18,8 +17,8 @@ function Aviso() {
 
 /** Banco ainda sem as tabelas das Notas: aviso amigável no lugar da tela. */
 function Conteudo({ children }: { children: ReactNode }) {
-  const { preparacao, semBarraLateral } = useNotas()
-  if (!preparacao) return <>{!semBarraLateral && <Sidebar />}{children}</>
+  const { preparacao } = useNotas()
+  if (!preparacao) return <>{children}</>
   return <div className={x.main}><div className={x.home} style={{ textAlign: 'center', paddingTop: '18vh' }}>
     <div style={{ fontSize: 48 }}>🛠️</div>
     <h1>Notas em preparação</h1>
@@ -27,13 +26,14 @@ function Conteudo({ children }: { children: ReactNode }) {
   </div></div>
 }
 
-/** Moldura das Notas dentro do Otto: barra lateral própria (como no Notion) e a página à direita. */
-export function NotasApp({ children, semBarraLateral }: { children: ReactNode; semBarraLateral?: boolean }) {
-  return <NotasProvider semBarraLateral={semBarraLateral}>
-    <div className={x.app}>
-      <Conteudo>{children}</Conteudo>
-      <Busca />
-      <Aviso />
-    </div>
-  </NotasProvider>
+/**
+ * Moldura das Notas dentro do Otto: a página, a busca e os avisos. As páginas ficam no menu do Otto (aba Notas) e o
+ * estado (NotasProvider) vem do AppShell com notas, para o menu e a página usarem a mesma árvore.
+ */
+export function NotasApp({ children }: { children: ReactNode }) {
+  return <div className={x.app}>
+    <Conteudo>{children}</Conteudo>
+    <Busca />
+    <Aviso />
+  </div>
 }

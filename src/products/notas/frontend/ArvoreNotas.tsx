@@ -3,9 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useParams, usePathname, useRouter } from 'next/navigation'
-import { useOrganization } from '@clerk/nextjs'
 import {
-  ChevronRight, ChevronsLeft, Copy, LayoutGrid, Sparkles, FileText, FileUp, House, Link2, Lock, MoreHorizontal, PenLine, Plus, Search, Star, StarOff, Trash2, Undo2,
+  ChevronRight, Copy, Sparkles, FileText, FileUp, House, Link2, Lock, MoreHorizontal, PenLine, Plus, Star, StarOff, Trash2, Undo2,
 } from 'lucide-react'
 import { montarArvore, posicaoEntre, tituloExibido, type Espaco, type NoArvore } from '@/products/notas/shared/arvore'
 import { notasApi, type ItemLixeira } from './api'
@@ -13,16 +12,11 @@ import { ItemMenu, Menu } from './Menu'
 import { useLocal } from './local'
 import { CaixaDeEntrada } from './CaixaDeEntrada'
 import { useNotas } from './NotasProvider'
-import { ABRIR_IMPORTACAO, ABRIR_MENU_OTTO } from './eventos'
+import { ABRIR_IMPORTACAO } from './eventos'
 import { IconePagina } from './IconePagina'
 import x from './notas.module.css'
 
-const LARGURA_PADRAO = 248, LARGURA_MIN = 200, LARGURA_MAX = 480
-
 type Soltar = { id: string; onde: 'antes' | 'dentro' | 'depois' } | null
-
-/** No celular a barra é uma gaveta: abrir uma página fecha a gaveta. */
-const ehCelular = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 700px)').matches
 
 /** Setas na árvore (como no Notion): ↑/↓ andam entre as linhas visíveis, → expande, ← recolhe ou vai para a mãe. */
 function navegarComSetas(e: React.KeyboardEvent<HTMLElement>, aberta: boolean, temFilhas: boolean, alternar: () => void) {
@@ -40,16 +34,16 @@ function navegarComSetas(e: React.KeyboardEvent<HTMLElement>, aberta: boolean, t
 }
 
 /** Uma linha da árvore com as filhas (recuo de 12px por nível, como no Notion). */
-function Linha({ no, nivel, abertas, alternar, atual, soltar, setSoltar, arrastando, setArrastando, onSoltar }: {
+function Linha({ no, nivel, abertas, alternar, atual, soltar, setSoltar, arrastando, setArrastando, onSoltar, aoAbrir }: {
   no: NoArvore; nivel: number; abertas: Set<string>; alternar: (id: string) => void; atual: string | undefined
   soltar: Soltar; setSoltar: (s: Soltar) => void; arrastando: string | null; setArrastando: (id: string | null) => void
-  onSoltar: (alvo: NoArvore, onde: 'antes' | 'dentro' | 'depois') => void
+  onSoltar: (alvo: NoArvore, onde: 'antes' | 'dentro' | 'depois') => void; aoAbrir?: () => void
 }) {
-  const { criar, arquivar, duplicar, favoritar, arvore, avisar, renomear, setRecolhida } = useNotas()
+  const { criar, arquivar, duplicar, favoritar, arvore, avisar, renomear } = useNotas()
   const router = useRouter()
   const [menu, setMenu] = useState<HTMLElement | { x: number; y: number } | null>(null)
   const [renomeando, setRenomeando] = useState(false)
-  const abrir = () => { router.push(`/notas/${no.id}`); if (ehCelular()) setRecolhida(true) }
+  const abrir = () => { router.push(`/notas/${no.id}`); aoAbrir?.() }
   const ehBase = no.tipo === 'base'
   const aberta = abertas.has(no.id)
   const favorita = arvore?.favoritos.includes(no.id) ?? false
@@ -112,7 +106,7 @@ function Linha({ no, nivel, abertas, alternar, atual, soltar, setSoltar, arrasta
     </Menu>}
     {aberta && !ehBase && (no.filhos.length
       ? no.filhos.map(filho => <Linha key={filho.id} no={filho} nivel={nivel + 1} abertas={abertas} alternar={alternar} atual={atual}
-        soltar={soltar} setSoltar={setSoltar} arrastando={arrastando} setArrastando={setArrastando} onSoltar={onSoltar} />)
+        soltar={soltar} setSoltar={setSoltar} arrastando={arrastando} setArrastando={setArrastando} onSoltar={onSoltar} aoAbrir={aoAbrir} />)
       : <div className={x.empty} style={{ paddingLeft: 30 + (nivel + 1) * 12 }}>Nenhuma página dentro</div>)}
   </>
 }
@@ -149,10 +143,12 @@ function Lixeira({ ancora, onFechar }: { ancora: HTMLElement; onFechar: () => vo
   </Menu>
 }
 
-/** Barra lateral das Notas: empresa, Buscar, Início, Favoritos, Equipe, Particular, Lixeira e Nova página. */
-export function Sidebar() {
-  const { arvore, erro, criar, mover, setBuscaAberta, recarregar, recolhida, setRecolhida, avisar } = useNotas()
-  const { organization } = useOrganization()
+/**
+ * As Notas dentro do menu do Otto (aba Notas, como a barra do Notion): Início, Caixa de entrada, Artefatos, Favoritos,
+ * Equipe, Particular, Compartilhadas comigo, Importar, Lixeira e Nova página. Quem desenha a barra é o menu do Otto.
+ */
+export function ArvoreNotas({ aoAbrir }: { aoAbrir?: () => void }) {
+  const { arvore, erro, criar, mover, recarregar, avisar } = useNotas()
   const eu = arvore?.eu ?? null
   const router = useRouter()
   const [importando, setImportando] = useState(false)
@@ -164,16 +160,10 @@ export function Sidebar() {
   }, [])
   const params = useParams<{ id?: string }>()
   const pathname = usePathname()
-  const [larguraSalva, salvarLargura] = useLocal('notas:largura', LARGURA_PADRAO)
-  const [arrastandoLargura, setArrastandoLargura] = useState<number | null>(null)
-  const largura = arrastandoLargura ?? larguraSalva
   const [abertasSalvas, salvarAbertas] = useLocal<string[]>('notas:abertas', [])
   const [soltar, setSoltar] = useState<Soltar>(null)
   const [arrastando, setArrastando] = useState<string | null>(null)
   const [lixeira, setLixeira] = useState<HTMLElement | null>(null)
-  const [redimensionando, setRedimensionando] = useState(false)
-  const inicio = useRef<{ x: number; largura: number } | null>(null)
-  const [espiando, setEspiando] = useState(false)
 
   // A página aberta fica visível: as mães dela aparecem expandidas.
   const abertas = useMemo(() => {
@@ -228,17 +218,7 @@ export function Sidebar() {
     void mover(arrastando, { parent_id: alvo.parent_id, espaco: alvo.espaco, posicao: posicaoEntre(antes, depois) })
   }
 
-  // Arrastar a borda muda a largura (como no Notion).
-  useEffect(() => {
-    if (!redimensionando) return
-    let ultima: number | null = null
-    const mover = (e: MouseEvent) => { if (inicio.current) { ultima = Math.min(LARGURA_MAX, Math.max(LARGURA_MIN, inicio.current.largura + e.clientX - inicio.current.x)); setArrastandoLargura(ultima) } }
-    const soltarBorda = () => { setRedimensionando(false); if (ultima != null) salvarLargura(ultima); setArrastandoLargura(null) }
-    window.addEventListener('mousemove', mover); window.addEventListener('mouseup', soltarBorda)
-    return () => { window.removeEventListener('mousemove', mover); window.removeEventListener('mouseup', soltarBorda) }
-  }, [redimensionando, salvarLargura])
-
-  const props = { abertas, alternar, atual: params.id, soltar, setSoltar, arrastando, setArrastando, onSoltar }
+  const props = { abertas, alternar, atual: params.id, soltar, setSoltar, arrastando, setArrastando, onSoltar, aoAbrir }
   const secao = (titulo: string, espaco: Espaco, nos: NoArvore[]) => <div role="group" aria-label={titulo}>
     <div className={x.sectionHead}
       onDragOver={e => { if (arrastando) e.preventDefault() }}
@@ -250,43 +230,28 @@ export function Sidebar() {
       : <div className={x.empty} style={{ paddingLeft: 12 }}>{espaco === 'particular' ? 'Só você vê as páginas daqui.' : 'Nenhuma página ainda.'}</div>}
   </div>
 
-  if (recolhida && !espiando) return <div className={x.peekZone} onMouseEnter={() => setEspiando(true)} aria-hidden />
+  return <div className={x.arvoreNoMenu}>
+    <Link href="/notas" className={`${x.navItem} ${pathname === '/notas' ? x.navOn : ''}`} onClick={aoAbrir}><House size={16} />Início</Link>
+    <CaixaDeEntrada classe={x.navItem} />
+    <Link href="/artefatos" className={`${x.navItem} ${pathname.startsWith('/artefatos') ? x.navOn : ''}`} onClick={aoAbrir}><Sparkles size={16} />Artefatos</Link>
 
-  return <>{!recolhida && <div className={x.sideBackdrop} onClick={() => setRecolhida(true)} aria-hidden />}
-  <aside className={`${x.side} ${recolhida ? x.sidePeek : ''}`} style={{ width: largura }} aria-label="Notas" onMouseLeave={() => { if (recolhida) setEspiando(false) }}>
-    <div className={x.sideScroll}>
-      <div className={x.workspace}>
-        <span className={x.workspaceMark}>{(organization?.name ?? 'O').slice(0, 1).toUpperCase()}</span>
-        <span className={x.workspaceName}>{organization?.name ?? 'Notas'}</span>
-        <button type="button" className={x.collapse} aria-label={recolhida ? 'Fixar a barra lateral' : 'Recolher a barra lateral'} title={recolhida ? 'Fixar a barra lateral (Ctrl+\\)' : 'Recolher a barra lateral (Ctrl+\\)'}
-          onClick={() => { setEspiando(false); setRecolhida(!recolhida) }}>{recolhida ? <ChevronsLeft size={18} style={{ transform: 'scaleX(-1)' }} /> : <ChevronsLeft size={18} />}</button>
-      </div>
-      {/* No celular, o caminho para os outros produtos do Otto passa por aqui (o topo tem um botão de menu só). */}
-      <button type="button" className={`${x.navItem} ${x.soCelularFlex}`} onClick={() => { setRecolhida(true); window.dispatchEvent(new Event(ABRIR_MENU_OTTO)) }}>
-        <LayoutGrid size={16} />Menu do Otto
-      </button>
-      <button type="button" className={x.navItem} onClick={() => setBuscaAberta(true)}><Search size={16} />Buscar<kbd>Ctrl+K</kbd></button>
-      <Link href="/notas" className={`${x.navItem} ${pathname === '/notas' ? x.navOn : ''}`} onClick={() => { if (ehCelular()) setRecolhida(true) }}><House size={16} />Início</Link>
-      <CaixaDeEntrada classe={x.navItem} />
-      <Link href="/artefatos" className={x.navItem}><Sparkles size={16} />Artefatos</Link>
-
-      {erro && <div className={x.empty} style={{ padding: '0 16px', height: 'auto' }}>
-        <span>{erro} <button type="button" onClick={() => void recarregar()} style={{ textDecoration: 'underline' }}>Tentar de novo</button></span>
+    {erro && <div className={x.empty} style={{ padding: '0 16px', height: 'auto' }}>
+      <span>{erro} <button type="button" onClick={() => void recarregar()} style={{ textDecoration: 'underline' }}>Tentar de novo</button></span>
+    </div>}
+    {!arvore && !erro && <div className={x.empty} style={{ paddingLeft: 16 }}>Carregando páginas…</div>}
+    {favoritos.length > 0 && <div role="group" aria-label="Favoritos">
+      <div className={x.sectionHead}><span>Favoritos</span></div>
+      {favoritos.map(no => <Linha key={`fav-${no.id}`} no={no} nivel={0} {...props} />)}
+    </div>}
+    {arvore && <div role="tree" aria-label="Páginas">
+      {secao('Equipe', 'equipe', equipe)}
+      {secao('Particular', 'particular', particular)}
+      {compartilhadas.length > 0 && <div role="group" aria-label="Compartilhadas comigo">
+        <div className={x.sectionHead}><span>Compartilhadas comigo</span></div>
+        {compartilhadas.map(no => <Linha key={`comp-${no.id}`} no={no} nivel={0} {...props} />)}
       </div>}
-      {favoritos.length > 0 && <div role="group" aria-label="Favoritos">
-        <div className={x.sectionHead}><span>Favoritos</span></div>
-        {favoritos.map(no => <Linha key={`fav-${no.id}`} no={no} nivel={0} {...props} />)}
-      </div>}
-      {arvore && <div role="tree" aria-label="Páginas">
-        {secao('Equipe', 'equipe', equipe)}
-        {secao('Particular', 'particular', particular)}
-        {compartilhadas.length > 0 && <div role="group" aria-label="Compartilhadas comigo">
-          <div className={x.sectionHead}><span>Compartilhadas comigo</span></div>
-          {compartilhadas.map(no => <Linha key={`comp-${no.id}`} no={no} nivel={0} {...props} />)}
-        </div>}
-      </div>}
-    </div>
-    <div className={x.sideFoot}>
+    </div>}
+    <div className={x.arvoreRodape}>
       <button type="button" className={x.navItem} disabled={importando} onClick={() => entradaArquivo.current?.click()}>
         <FileUp size={16} />{importando ? 'Importando…' : 'Importar'}<small className={x.navDica}>Markdown, CSV, Notion</small>
       </button>
@@ -296,9 +261,5 @@ export function Sidebar() {
       <button type="button" className={x.navItem} title="Nova página (Ctrl+Alt+N)" onClick={() => void criar({ espaco: arvore?.pode_editar_equipe === false ? 'particular' : 'equipe' })}><Plus size={16} />Nova página</button>
     </div>
     {lixeira && <Lixeira ancora={lixeira} onFechar={() => setLixeira(null)} />}
-    <div className={`${x.resizer} ${redimensionando ? x.resizing : ''}`} role="separator" aria-orientation="vertical" aria-label="Largura da barra lateral"
-      onMouseDown={e => { e.preventDefault(); inicio.current = { x: e.clientX, largura }; setRedimensionando(true) }}
-      onDoubleClick={() => salvarLargura(LARGURA_PADRAO)} />
-  </aside></>
+  </div>
 }
-

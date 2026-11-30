@@ -1,18 +1,11 @@
 // The sections of the Otto menu and the shortcuts of "Novo". Each ERP item shows only to profiles with its capability.
 import {
-  IconApi,
-  IconBuildingSkyscraper, IconBugFilled, IconCompassFilled, IconDatabase, IconMessageQuestion,
-  IconActivity, IconBellRingingFilled, IconFileAnalyticsFilled,
-  IconBulbFilled, IconFlagFilled, IconFlameFilled, IconLayoutDashboardFilled, IconPlayerPlayFilled, IconUsers, IconUsersGroup,
-  IconArchiveFilled, IconArrowsExchange, IconArticleFilled, IconBasketFilled, IconBookFilled, IconBriefcaseFilled,
-  IconCalendarFilled, IconCashBanknoteFilled, IconClockFilled, IconStarFilled, IconTrashFilled, IconChartAreaLineFilled, IconBoltFilled, IconSpeakerphone, IconFilterFilled, IconChartAreaFilled, IconWorldFilled, IconAdjustmentsFilled, IconMessageCircleFilled, IconClipboardListFilled, IconCoinFilled,
-  IconAppWindowFilled, IconCreditCardFilled, IconFileTextFilled, IconFolderFilled,
-  IconReceiptFilled, IconShoppingCartFilled,
-  IconBriefcase2Filled, IconCategoryFilled, IconFileImport, IconHeadphonesFilled, IconTagFilled, IconTruckFilled, IconUserFilled, IconVideoFilled, IconSparkles2Filled,
+  IconActivity, IconAdjustments, IconApi, IconAppWindow, IconArchive, IconArrowsExchange, IconArticle, IconBasket, IconBellRinging, IconBolt, IconBook, IconBriefcase, IconBriefcase2, IconBug, IconBuildingSkyscraper, IconBulb, IconCalendar, IconCashBanknote, IconCategory, IconChartArea, IconChartAreaLine, IconClipboardList, IconCoin, IconCompass, IconCreditCard, IconDatabase, IconFileAnalytics, IconFileImport, IconFileText, IconFilter, IconFlag, IconFlame, IconHeadphones, IconLayoutDashboard, IconMessageCircle, IconMessageQuestion, IconPlayerPlay, IconReceipt, IconShoppingCart, IconSparkles2, IconSpeakerphone, IconTag, IconTruck, IconUser, IconUsers, IconUsersGroup, IconVideo, IconWorld,
 } from "@tabler/icons-react"
 
 import type { ErpCapability } from "@/products/erp/shared/professionalContracts"
 import type { Categoria, SecaoId } from "../../shared/categorias"
+import { secoesPorCategoria } from "../../shared/categorias"
 import { RECURSOS } from "../../shared/recursos"
 
 export type IconComponent = React.ComponentType<{ className?: string; style?: React.CSSProperties }>
@@ -37,63 +30,63 @@ export type Section = { id: SecaoId; title: string; items: NavigationItem[]; alw
 export const sections: Section[] = [
   {
     id: "marketing", title: "Marketing", items: [
-      { title: "Editor", url: "/marketing/editor", icon: IconVideoFilled },
-      ...(RECURSOS.videos ? [{ title: "Vídeos", url: "/marketing/videos", icon: IconSparkles2Filled }] : []),
-      { title: "Sound effects", url: "/marketing/sound-effects", icon: IconHeadphonesFilled },
+      { title: "Editor", url: "/marketing/editor", icon: IconVideo },
+      ...(RECURSOS.videos ? [{ title: "Vídeos", url: "/marketing/videos", icon: IconSparkles2 }] : []),
+      { title: "Sound effects", url: "/marketing/sound-effects", icon: IconHeadphones },
     ],
   },
   {
     id: "analytics", title: "Analytics", items: [
-      { title: "Visão geral", url: "/analytics", icon: IconChartAreaLineFilled, exactActive: true },
+      { title: "Visão geral", url: "/analytics", icon: IconChartAreaLine, exactActive: true },
       { title: "Tempo real", url: "/analytics/tempo-real", icon: IconActivity },
-      { title: "Insights", url: "/analytics/insights", icon: IconBulbFilled },
-      { title: "Painéis", url: "/analytics/paineis", icon: IconLayoutDashboardFilled },
+      { title: "Insights", url: "/analytics/insights", icon: IconBulb },
+      { title: "Painéis", url: "/analytics/paineis", icon: IconLayoutDashboard },
       { title: "Pessoas", url: "/analytics/pessoas", icon: IconUsers },
       { title: "Coortes", url: "/analytics/coortes", icon: IconUsersGroup },
       { title: "Contas", url: "/analytics/contas", icon: IconBuildingSkyscraper },
-      { title: "Explorações", url: "/analytics/exploracoes", icon: IconCompassFilled },
-      { title: "Mapa de calor", url: "/analytics/mapa", icon: IconFlameFilled },
-      { title: "Gravações", url: "/analytics/gravacoes", icon: IconPlayerPlayFilled },
-      { title: "Flags e testes", url: "/analytics/flags", icon: IconFlagFilled },
+      { title: "Explorações", url: "/analytics/exploracoes", icon: IconCompass },
+      { title: "Mapa de calor", url: "/analytics/mapa", icon: IconFlame },
+      { title: "Gravações", url: "/analytics/gravacoes", icon: IconPlayerPlay },
+      { title: "Flags e testes", url: "/analytics/flags", icon: IconFlag },
       { title: "Pesquisas", url: "/analytics/pesquisas", icon: IconMessageQuestion },
-      { title: "Erros", url: "/analytics/erros", icon: IconBugFilled },
+      { title: "Erros", url: "/analytics/erros", icon: IconBug },
       { title: "SQL", url: "/analytics/sql", icon: IconDatabase },
-      { title: "Alertas", url: "/analytics/alertas", icon: IconBellRingingFilled },
-      { title: "Relatório da semana", url: "/analytics/relatorio", icon: IconFileAnalyticsFilled },
-      { title: "Eventos", url: "/analytics/eventos", icon: IconBoltFilled },
-      { title: "Sites e apps", url: "/analytics/sites", icon: IconWorldFilled },
+      { title: "Alertas", url: "/analytics/alertas", icon: IconBellRinging },
+      { title: "Relatório da semana", url: "/analytics/relatorio", icon: IconFileAnalytics },
+      { title: "Eventos", url: "/analytics/eventos", icon: IconBolt },
+      { title: "Sites e apps", url: "/analytics/sites", icon: IconWorld },
       { title: "API e chaves", url: "/analytics/api", icon: IconApi },
     ],
   },
   {
     id: "vendas", title: "Vendas", items: [
-      { title: "Orçamentos", url: "/erp/vendas/orcamentos", icon: IconFileTextFilled, capability: "erp.vendas.visualizar" },
-      { title: "Pedidos", url: "/erp/vendas/pedidos", icon: IconShoppingCartFilled, capability: "erp.vendas.visualizar" },
-      { title: "Ordens de serviço", url: "/erp/vendas/ordens-servico", icon: IconClipboardListFilled, capability: "erp.vendas.visualizar" },
-      { title: "Contratos", url: "/erp/vendas/contratos", icon: IconArticleFilled, capability: "erp.vendas.visualizar" },
-      { title: "Notas de serviço", url: "/erp/vendas/notas-fiscais", icon: IconReceiptFilled, capability: "erp.vendas.visualizar" },
-      { title: "Clientes", url: "/erp/cadastros/clientes", icon: IconUserFilled, capability: "erp.cadastros.visualizar" },
-      { title: "Vendedores", url: "/erp/cadastros/vendedores", icon: IconBriefcaseFilled, capability: "erp.cadastros.visualizar" },
-      { title: "Produtos", url: "/erp/cadastros/produtos", icon: IconTagFilled, capability: "erp.cadastros.visualizar" },
-      { title: "Serviços", url: "/erp/cadastros/servicos", icon: IconBriefcase2Filled, capability: "erp.cadastros.visualizar" },
+      { title: "Orçamentos", url: "/erp/vendas/orcamentos", icon: IconFileText, capability: "erp.vendas.visualizar" },
+      { title: "Pedidos", url: "/erp/vendas/pedidos", icon: IconShoppingCart, capability: "erp.vendas.visualizar" },
+      { title: "Ordens de serviço", url: "/erp/vendas/ordens-servico", icon: IconClipboardList, capability: "erp.vendas.visualizar" },
+      { title: "Contratos", url: "/erp/vendas/contratos", icon: IconArticle, capability: "erp.vendas.visualizar" },
+      { title: "Notas de serviço", url: "/erp/vendas/notas-fiscais", icon: IconReceipt, capability: "erp.vendas.visualizar" },
+      { title: "Clientes", url: "/erp/cadastros/clientes", icon: IconUser, capability: "erp.cadastros.visualizar" },
+      { title: "Vendedores", url: "/erp/cadastros/vendedores", icon: IconBriefcase, capability: "erp.cadastros.visualizar" },
+      { title: "Produtos", url: "/erp/cadastros/produtos", icon: IconTag, capability: "erp.cadastros.visualizar" },
+      { title: "Serviços", url: "/erp/cadastros/servicos", icon: IconBriefcase2, capability: "erp.cadastros.visualizar" },
     ],
   },
   {
     id: "financeiro", title: "Financeiro", alwaysOpen: true, items: [
-      { title: "Contas a pagar", url: "/erp/financeiro/contas-a-pagar", icon: IconCreditCardFilled, capability: "erp.financeiro.visualizar" },
-      { title: "Contas a receber", url: "/erp/financeiro/contas-a-receber", icon: IconCoinFilled, capability: "erp.financeiro.visualizar" },
+      { title: "Contas a pagar", url: "/erp/financeiro/contas-a-pagar", icon: IconCreditCard, capability: "erp.financeiro.visualizar" },
+      { title: "Contas a receber", url: "/erp/financeiro/contas-a-receber", icon: IconCoin, capability: "erp.financeiro.visualizar" },
       {
-        title: "Contas bancárias", url: "/erp/financeiro/contas-financeiras", icon: IconCashBanknoteFilled, capability: "erp.financeiro.visualizar",
+        title: "Contas bancárias", url: "/erp/financeiro/contas-financeiras", icon: IconCashBanknote, capability: "erp.financeiro.visualizar",
         activePaths: ["/erp/financeiro/contas-financeiras", "/erp/financeiro/transferencias-financeiras", "/erp/financeiro/conciliacao-bancaria"],
         tabs: [{ title: "Transferências", url: "/erp/financeiro/transferencias-financeiras" }, { title: "Conciliação", url: "/erp/financeiro/conciliacao-bancaria" }],
       },
       {
-        title: "Contabilidade", url: "/erp/cadastros/contas-contabeis", icon: IconBookFilled, capability: "erp.financeiro.visualizar",
+        title: "Contabilidade", url: "/erp/cadastros/contas-contabeis", icon: IconBook, capability: "erp.financeiro.visualizar",
         activePaths: ["/erp/cadastros/contas-contabeis", "/erp/financeiro/fechamentos"],
         tabs: [{ title: "Plano de contas", url: "/erp/cadastros/contas-contabeis" }, { title: "Fechamentos", url: "/erp/financeiro/fechamentos" }],
       },
       {
-        title: "Compras", url: "/erp/compras/pedidos-compra", icon: IconBasketFilled, activePaths: ["/erp/compras"], capability: "erp.compras.visualizar",
+        title: "Compras", url: "/erp/compras/pedidos-compra", icon: IconBasket, activePaths: ["/erp/compras"], capability: "erp.compras.visualizar",
         children: [
           { title: "Pedidos de compra", url: "/erp/compras/pedidos-compra" },
           { title: "Parcelas a pagar", url: "/erp/compras/parcelas-a-pagar" },
@@ -101,7 +94,7 @@ export const sections: Section[] = [
         ],
       },
       {
-        title: "Estoque", url: "/erp/estoque/posicao-estoque", icon: IconArchiveFilled, activePaths: ["/erp/estoque"], capability: "erp.estoque.visualizar",
+        title: "Estoque", url: "/erp/estoque/posicao-estoque", icon: IconArchive, activePaths: ["/erp/estoque"], capability: "erp.estoque.visualizar",
         children: [
           { title: "Situação", url: "/erp/estoque/posicao-estoque" },
           { title: "Movimentações", url: "/erp/estoque/movimentacoes" },
@@ -109,8 +102,8 @@ export const sections: Section[] = [
           { title: "Transferências", url: "/erp/estoque/transferencias" },
         ],
       },
-      { title: "Fornecedores", url: "/erp/cadastros/fornecedores", icon: IconTruckFilled, capability: "erp.cadastros.visualizar" },
-      { title: "Categorias financeiras", url: "/erp/cadastros/categorias", icon: IconCategoryFilled, capability: "erp.cadastros.visualizar" },
+      { title: "Fornecedores", url: "/erp/cadastros/fornecedores", icon: IconTruck, capability: "erp.cadastros.visualizar" },
+      { title: "Categorias financeiras", url: "/erp/cadastros/categorias", icon: IconCategory, capability: "erp.cadastros.visualizar" },
       {
         title: "Importar e exportar", url: "/erp/cadastros/importacoes", icon: IconFileImport, capability: "erp.cadastros.visualizar",
         activePaths: ["/erp/cadastros/importacoes", "/erp/cadastros/automacoes"],
@@ -120,31 +113,23 @@ export const sections: Section[] = [
   },
   ...(RECURSOS.notas ? [{
     id: "notas" as const, title: "Notas", items: [
-      { title: "Notas", url: "/notas", icon: IconFileTextFilled },
-      { title: "Artefatos", url: "/artefatos", icon: IconAppWindowFilled },
+      { title: "Notas", url: "/notas", icon: IconFileText },
+      { title: "Artefatos", url: "/artefatos", icon: IconAppWindow },
     ],
   }] : []),
   {
-    id: "drive", title: "Drive", items: [
-      { title: "Início", url: "/drive", icon: IconFolderFilled, excludePaths: ["/drive/recentes", "/drive/favoritos", "/drive/lixeira"] },
-      { title: "Recentes", url: "/drive/recentes", icon: IconClockFilled },
-      { title: "Favoritos", url: "/drive/favoritos", icon: IconStarFilled },
-      { title: "Lixeira do Drive", url: "/drive/lixeira", icon: IconTrashFilled },
-    ],
-  },
-  {
     id: "crm", title: "CRM", items: [
-      { title: "Caixa de entrada", url: "/crm", icon: IconMessageCircleFilled, exactActive: true },
-      { title: "Contatos", url: "/crm/contatos", icon: IconUserFilled },
+      { title: "Caixa de entrada", url: "/crm", icon: IconMessageCircle, exactActive: true },
+      { title: "Contatos", url: "/crm/contatos", icon: IconUser },
       { title: "Empresas", url: "/crm/empresas", icon: IconBuildingSkyscraper },
-      { title: "Negócios", url: "/crm/negocios", icon: IconBriefcaseFilled },
-      { title: "Atividades", url: "/crm/atividades", icon: IconCalendarFilled },
-      { title: "Automações", url: "/crm/automacoes", icon: IconBoltFilled },
+      { title: "Negócios", url: "/crm/negocios", icon: IconBriefcase },
+      { title: "Atividades", url: "/crm/atividades", icon: IconCalendar },
+      { title: "Automações", url: "/crm/automacoes", icon: IconBolt },
       { title: "Disparos", url: "/crm/disparos", icon: IconSpeakerphone },
-      { title: "Segmentos", url: "/crm/segmentos", icon: IconFilterFilled },
-      { title: "Relatórios", url: "/crm/relatorios", icon: IconChartAreaFilled },
+      { title: "Segmentos", url: "/crm/segmentos", icon: IconFilter },
+      { title: "Relatórios", url: "/crm/relatorios", icon: IconChartArea },
       { title: "Canais", url: "/crm/canais", icon: IconArrowsExchange },
-      { title: "Configurações", url: "/crm/configuracoes", icon: IconAdjustmentsFilled },
+      { title: "Configurações", url: "/crm/configuracoes", icon: IconAdjustments },
     ],
   },
 ]
@@ -167,3 +152,23 @@ export function isActive(item: NavigationItem, pathname: string): boolean {
   if (item.children?.some((child) => isActive(child, pathname))) return true
   return item.exactActive ? pathname === item.url : matches(pathname, item.url)
 }
+
+/**
+ * Os produtos do Otto: as abas de ícones no alto do menu (como Home/Chat/Calendário no Notion). Cada um mostra as
+ * suas seções; a aba aberta é a do produto da página atual. Produto sem seção na categoria da empresa não aparece.
+ */
+export type ProdutoId = "erp" | "marketing" | "crm" | "notas" | "analytics"
+export type Produto = { id: ProdutoId; nome: string; inicio: string; secoes: SecaoId[]; caminhos: string[] }
+export const produtos: Produto[] = [
+  { id: "erp", nome: "ERP", inicio: "/erp", secoes: ["vendas", "financeiro"], caminhos: ["/erp"] },
+  { id: "marketing", nome: "Marketing", inicio: "/marketing/editor", secoes: ["marketing"], caminhos: ["/marketing", "/drive"] },
+  { id: "crm", nome: "CRM", inicio: "/crm", secoes: ["crm"], caminhos: ["/crm"] },
+  { id: "notas", nome: "Notas", inicio: "/notas", secoes: ["notas"], caminhos: ["/notas", "/artefatos"] },
+  { id: "analytics", nome: "Analytics", inicio: "/analytics", secoes: ["analytics"], caminhos: ["/analytics"] },
+]
+/** Os produtos que a categoria da empresa usa, na ordem das abas. */
+export const produtosDaCategoria = (categoria: Categoria) =>
+  produtos.filter((p) => p.secoes.some((s) => secoesPorCategoria[categoria].includes(s)))
+/** O produto da página atual (ou undefined, em telas comuns como Configurações). */
+export const produtoDaPagina = (pathname: string) =>
+  produtos.find((p) => p.caminhos.some((c) => matches(pathname, c)))

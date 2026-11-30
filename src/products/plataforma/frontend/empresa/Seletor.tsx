@@ -13,6 +13,7 @@ import { mudarCategoria, recarregarEmpresas, useEmpresaAtiva } from "./useEmpres
 export const roleLabel: Record<string, string> = { "org:admin": "Administrador", "org:member": "Membro" }
 
 /** The company switcher at the top of the menu: the active company and the others, each with its category, and "Criar empresa". */
+/** A empresa ativa e a troca de empresa, no rodapé do menu (como o seletor de espaço do Notion). */
 export function CompanySwitcher() {
   const { organization, membership } = useOrganization()
   const { userMemberships, setActive, isLoaded } = useOrganizationList({ userMemberships: { infinite: true } })
@@ -26,12 +27,12 @@ export function CompanySwitcher() {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button type="button" data-sidebar="company" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-1.5 py-1 text-left outline-none hover:bg-black/[0.04] focus-visible:ring-2 focus-visible:ring-[#1d1d1f]/30 group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:px-0">
-            <span data-sidebar="company-logo" className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-[9px] bg-[#1d1d1f] text-[13px] font-bold tracking-tight text-white">
+          <button type="button" data-sidebar="company" className="flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-1.5 text-left text-[14px] font-medium text-[#37352f] outline-none hover:bg-[rgba(55,53,47,.06)] focus-visible:ring-2 focus-visible:ring-[#2383e2]/40">
+            <span className="grid size-5 shrink-0 place-items-center overflow-hidden rounded-[4px] bg-[#37352f] text-[10px] font-bold text-white">
               {organization?.hasImage ? <span className="size-full bg-cover bg-center" style={{ backgroundImage: `url(${organization.imageUrl})` }} /> : initials}
             </span>
-            <span className="min-w-0 truncate text-[17px] font-semibold tracking-[-0.01em] text-[#1d1d1f] group-data-[collapsible=icon]:hidden">{name}</span>
-            <IconChevronDown className="size-4 shrink-0 text-[#1d1d1f] group-data-[collapsible=icon]:hidden" stroke={2.2} />
+            <span className="min-w-0 truncate">{name}</span>
+            <IconChevronDown className="size-3.5 shrink-0 text-[rgba(55,53,47,.45)]" stroke={2} />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-72">

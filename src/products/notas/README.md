@@ -8,10 +8,10 @@ Aparece no menu das empresas das categorias Marketing e Completo (`plataforma/sh
 
 - Telas: `src/app/notas` (`/notas` início, `/notas/[id]` página). Moldura: `frontend/NotasApp.tsx` dentro do `AppShell`
   com o menu do Otto recolhido.
-- Tela: `frontend/Sidebar.tsx` (empresa, Buscar, Início, Favoritos, Equipe, Particular, árvore com arrastar, Lixeira, Nova
-  página; recolhível e redimensionável), `frontend/PaginaView.tsx` (caminho, editado, favoritar, ⋯ com estilo da fonte,
+- Tela: `frontend/ArvoreNotas.tsx`, dentro do menu do Otto na aba Notas, como no Notion (Início, Caixa de entrada, Artefatos, Favoritos, Equipe, Particular, árvore com arrastar, Lixeira, Nova
+  página), `frontend/PaginaView.tsx` (caminho, editado, favoritar, ⋯ com estilo da fonte,
   texto pequeno, largura total, bloquear, duplicar, lixeira; capa, ícone, título; salva sozinha), `frontend/Busca.tsx`
-  (Ctrl+K), `frontend/Inicio.tsx`, `frontend/NotasProvider.tsx` (árvore e ações compartilhadas).
+  (Ctrl+K), `frontend/Inicio.tsx`, `frontend/NotasProvider.tsx` (árvore e ações compartilhadas). O estado das Notas (`NotasProvider`) vem do `AppShell` com `notas`, para o menu e a página usarem a mesma árvore; recolher a barra (Ctrl+\\) recolhe o menu do Otto.
 - Editor em blocos: **BlockNote 0.57** (MPL-2.0; versões fixadas no package.json), só em `frontend/Editor.tsx`. Os pacotes
   "XL" do BlockNote (GPL ou pagos) não são usados.
 - Regras puras: `shared/arvore.ts` (árvore, caminho, ciclo ao mover, posição ao arrastar, texto dos blocos para a busca),

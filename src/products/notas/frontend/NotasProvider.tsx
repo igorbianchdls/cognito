@@ -1,11 +1,10 @@
 'use client'
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import type { Espaco, PaginaResumo } from '@/products/notas/shared/arvore'
 import { ErroNotas, notasApi, type Arvore, type Pagina } from './api'
-import { ABRIR_GAVETA_NOTAS } from './eventos'
-import { useLocal } from './local'
+import { useSidebar } from '@/components/ui/sidebar'
 
 type Estado = {
   arvore: Arvore | null
@@ -27,7 +26,7 @@ type Estado = {
   avisar: (texto: string, acao?: { rotulo: string; fazer: () => void }) => void
   buscaAberta: boolean
   setBuscaAberta: (aberta: boolean) => void
-  /** Barra lateral recolhida (o botão de mostrar fica no topo da página, como no Notion). */
+  /** Menu do Otto recolhido (as páginas das Notas ficam nele): o botão de mostrar fica no topo da página, como no Notion. */
   recolhida: boolean
   /** Tela sem a barra lateral das Notas (a aba Artefatos): não mostra o botão de abrir a barra. */
   semBarraLateral: boolean
@@ -39,10 +38,9 @@ export type Aviso = { texto: string; acao?: { rotulo: string; fazer: () => void 
 /** A página aberta escuta este evento para renomear pela própria fila de salvamento. */
 export const EVENTO_RENOMEAR = 'notas:renomear'
 
-const CELULAR = '(max-width: 700px)'
-const assinarCelular = (avisar: () => void) => { const m = window.matchMedia(CELULAR); m.addEventListener('change', avisar); return () => m.removeEventListener('change', avisar) }
-
 const Contexto = createContext<Estado | null>(null)
+/** As Notas, se a tela estiver dentro delas (o menu do Otto usa para mostrar a árvore na aba Notas). */
+export const useNotasOpcional = () => useContext(Contexto)
 export const useNotas = () => {
   const estado = useContext(Contexto)
   if (!estado) throw new Error('useNotas fora do NotasProvider')
@@ -59,17 +57,10 @@ export function NotasProvider({ children, semBarraLateral = false }: { children:
   const [aviso, setAvisoBruto] = useState<Aviso | null>(null)
   const setAviso = useCallback((texto: string, acao?: Aviso['acao']) => setAvisoBruto(a => texto ? { texto, acao, n: (a?.n ?? 0) + 1 } : null), [])
   const [buscaAberta, setBuscaAberta] = useState(false)
-  // No computador, recolher a barra é uma preferência guardada; no celular a barra é uma gaveta que começa fechada.
-  const [recolhidaSalva, salvarRecolhida] = useLocal('notas:recolhida', false)
-  const celular = useSyncExternalStore(assinarCelular, () => window.matchMedia(CELULAR).matches, () => false)
-  const [gaveta, setGaveta] = useState(false)
-  const recolhida = celular ? !gaveta : recolhidaSalva
-  const setRecolhida = useCallback((v: boolean) => { if (celular) setGaveta(!v); else salvarRecolhida(v) }, [celular, salvarRecolhida])
-  useEffect(() => {
-    const abrir = () => setGaveta(true)
-    window.addEventListener(ABRIR_GAVETA_NOTAS, abrir)
-    return () => window.removeEventListener(ABRIR_GAVETA_NOTAS, abrir)
-  }, [])
+  // As páginas ficam no menu do Otto: recolher a barra das Notas é recolher o menu (no celular, fechar a gaveta).
+  const { open, setOpen, isMobile, openMobile, setOpenMobile } = useSidebar()
+  const recolhida = isMobile ? !openMobile : !open
+  const setRecolhida = useCallback((v: boolean) => { if (isMobile) setOpenMobile(!v); else setOpen(!v) }, [isMobile, setOpen, setOpenMobile])
 
   const recarregar = useCallback(async () => {
     try { setArvore(await notasApi<Arvore>('/arvore')); setErro('') } catch (e) { falhou(e) }
