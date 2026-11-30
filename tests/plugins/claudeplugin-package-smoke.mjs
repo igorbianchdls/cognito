@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { buildClaudePackage,validateEntries,readStoredZip,PACKAGE_FILES } from '../../scripts/claudeplugin-package.mjs';
 
 // Pacote do plugin do Claude gerado e validado offline (sem claude.ai nem Claude Code).
-const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
+const root=resolve(dirname(fileURLToPath(import.meta.url)),'../..');
 const output=resolve(root,'dist/claudeplugin-package-test');
 let negatives=0;
 function rejects(entries,pattern){assert.throws(()=>validateEntries(entries),pattern);negatives++}
