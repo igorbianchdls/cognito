@@ -73,5 +73,5 @@ export async function urlAssinada(path: string, segundos = 3600) {
 
 /** A pessoa está ativa na empresa (vínculo do ERP), além de ter a empresa ativa no Clerk. */
 export function podeLer(ctx: Contexto) {
-  return comoPessoa(ctx, async client => Boolean((await client.query('SELECT editor.can_read($1) AS ok', [ctx.orgId])).rows[0]?.ok))
+  return comoPessoa(ctx, async client => Boolean((await client.query('SELECT acesso.can_read($1) AS ok', [ctx.orgId])).rows[0]?.ok))
 }

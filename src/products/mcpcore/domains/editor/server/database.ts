@@ -36,7 +36,7 @@ export async function asMember<T>(principal: PluginPrincipal, company: PluginCom
     const claims = JSON.stringify({ sub: principal.clerkUserId, role: 'authenticated', o: { id: org.clerk_organization_id } })
     await db.query("SELECT set_config('request.jwt.claims', $1, true), set_config('statement_timeout', '15000', true)", [claims])
     await db.query("SELECT set_config('role', 'authenticated', true)")
-    const [access] = await db.query<{ role: Member['role'] | null }>('SELECT editor.member_role($1) AS role', [org.clerk_organization_id])
+    const [access] = await db.query<{ role: Member['role'] | null }>('SELECT acesso.member_role($1) AS role', [org.clerk_organization_id])
     if (!access?.role) throw new PluginError('ACCESS_DENIED', 'Você não tem acesso ao Editor e ao Marketing desta empresa.', 403)
     if (write && access.role === 'viewer') throw new PluginError('ACCESS_DENIED', 'Seu perfil nesta empresa só permite visualizar.', 403)
     const result = await fn({ db, ws: org.clerk_organization_id, role: access.role, userId: principal.clerkUserId })

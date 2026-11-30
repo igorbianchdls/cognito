@@ -108,7 +108,7 @@ export const OPERACOES_VENDAS: OperacaoCrm[] = [
     descricao: 'Lembretes (minutos antes, resumo diário) e visibilidade (todos veem tudo, ou cada vendedor vê os seus negócios e atividades).', entrada: () => z.object({}).strict(),
     executar: x => comoPessoa(x, async q => {
       const [s] = await q<{ reminder_minutes: number; daily_digest: boolean; visibility: string }>('SELECT reminder_minutes, daily_digest, visibility FROM crm.settings WHERE workspace_id = $1', [x.p.orgId])
-      const [papel] = await q<{ role: string | null }>('SELECT editor.member_role($1) AS role', [x.p.orgId])
+      const [papel] = await q<{ role: string | null }>('SELECT acesso.member_role($1) AS role', [x.p.orgId])
       return { lembrete_minutos: s?.reminder_minutes ?? 15, resumo_diario: s?.daily_digest ?? true, visibilidade: s?.visibility ?? 'todos', voce_ve_tudo: (s?.visibility ?? 'todos') === 'todos' || ['owner', 'admin'].includes(papel?.role ?? '') }
     }) }),
 
@@ -117,7 +117,7 @@ export const OPERACOES_VENDAS: OperacaoCrm[] = [
     entrada: () => z.object({ lembrete_minutos: z.number().int().min(0).max(1440).optional().describe('Minutos antes da atividade.'), resumo_diario: z.boolean().optional().describe('Resumo às 8 h.'),
       visibilidade: z.enum(['todos', 'proprios']).optional().describe('Quem vê os negócios e atividades.') }).strict(),
     executar: x => escrevendo(x, async q => {
-      if (x.e.visibilidade) { const [p] = await q<{ role: string | null }>('SELECT editor.member_role($1) AS role', [x.p.orgId]); if (!['owner', 'admin'].includes(p?.role ?? '')) throw new InboxError('FORBIDDEN', 'Só donos e administradores mudam a visibilidade.', 403) }
+      if (x.e.visibilidade) { const [p] = await q<{ role: string | null }>('SELECT acesso.member_role($1) AS role', [x.p.orgId]); if (!['owner', 'admin'].includes(p?.role ?? '')) throw new InboxError('FORBIDDEN', 'Só donos e administradores mudam a visibilidade.', 403) }
       await q(`INSERT INTO crm.settings (workspace_id) VALUES ($1) ON CONFLICT DO NOTHING`, [x.p.orgId])
       const sets: string[] = [], vals: unknown[] = [x.p.orgId]
       for (const [c, v] of [['reminder_minutes', x.e.lembrete_minutos], ['daily_digest', x.e.resumo_diario], ['visibility', x.e.visibilidade]] as const) if (v !== undefined) { vals.push(v); sets.push(`${c} = $${vals.length}`) }

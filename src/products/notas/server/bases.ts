@@ -99,7 +99,7 @@ export function criarBase(ctx: Contexto, dados: {
       if (textoDoConteudo(pagina.conteudo).trim()) throw new NotasError(409, 'A página já tem conteúdo. Crie a base numa página nova.')
       if ((await client.query('SELECT 1 FROM notas.paginas WHERE parent_id = $1 LIMIT 1', [pagina.id])).rowCount) throw new NotasError(409, 'A página tem subpáginas. Crie a base numa página nova.')
       await client.query(`UPDATE notas.paginas SET tipo = 'base', esquema = $2::jsonb, visoes = $3::jsonb, conteudo = '[]'::jsonb, conteudo_texto = '', estado_yjs = NULL, geracao_yjs = geracao_yjs + 1,
-        titulo = CASE WHEN titulo = '' THEN $4 ELSE titulo END, versao = versao + 1, updated_by = editor.uid() WHERE id = $1`,
+        titulo = CASE WHEN titulo = '' THEN $4 ELSE titulo END, versao = versao + 1, updated_by = acesso.uid() WHERE id = $1`,
       [pagina.id, JSON.stringify(modelo.esquema), JSON.stringify(modelo.visoes), dados.modelo === 'tarefas' ? 'Tarefas' : '']).catch(semPermissao)
       id = pagina.id
     } else {
@@ -165,7 +165,7 @@ export function alterarBase(ctx: Contexto, id: string, dados: { esquema?: unknow
     }
     const visoes = validarVisoes(dados.visoes ?? base.visoes, esquema)
     if (!visoes.ok) throw new NotasError(400, visoes.erro)
-    await client.query(`UPDATE notas.paginas SET esquema = $2::jsonb, visoes = $3::jsonb, updated_by = editor.uid() WHERE id = $1`,
+    await client.query(`UPDATE notas.paginas SET esquema = $2::jsonb, visoes = $3::jsonb, updated_by = acesso.uid() WHERE id = $1`,
       [id, JSON.stringify(esquema), JSON.stringify(visoes.valor)]).catch(semPermissao)
     return completa(client, ctx, id)
   })
@@ -246,7 +246,7 @@ export function alterarItem(ctx: Contexto, id: string, dados: { titulo?: string;
     const apagar = Object.keys(valores).filter(k => valores[k] === null || valores[k] === false)
     const gravar = semVazios(valores)
     const { rows } = await client.query(`UPDATE notas.paginas SET propriedades = (propriedades || $2::jsonb) - $3::text[],
-        titulo = coalesce($4, titulo), posicao = coalesce($5, posicao), updated_by = editor.uid()
+        titulo = coalesce($4, titulo), posicao = coalesce($5, posicao), updated_by = acesso.uid()
       WHERE id = $1 RETURNING ${ITEM}`,
     [id, JSON.stringify(gravar), apagar, dados.titulo === undefined ? null : dados.titulo.slice(0, 500), Number.isFinite(dados.posicao) ? dados.posicao : null]).catch(semPermissao)
     const salvo = rows[0] as Item

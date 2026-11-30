@@ -43,6 +43,6 @@ export const appDb = makeDb(() => {
 
 /** Fails unless the person can change things in their company (ERP role with write access). */
 export async function requireWriter(q: Query, orgId: string) {
-  const [row] = await q<{ ok: boolean }>('SELECT editor.can_write($1) AS ok', [orgId])
+  const [row] = await q<{ ok: boolean }>('SELECT acesso.can_write($1) AS ok', [orgId])
   if (!row?.ok) throw new InboxError('FORBIDDEN', 'Seu perfil só pode visualizar.', 403)
 }

@@ -58,7 +58,7 @@ export function alterarComentario(ctx: Contexto, id: string, dados: { texto?: st
       if (atual.discussao_id) throw new NotasError(400, 'Resolva a discussão, não uma resposta.')
       const pagina = await lerPagina(client, ctx, atual.pagina_id)
       if (atual.autor !== ctx.userId && !pagina.pode_editar) throw new NotasError(403, 'Você não pode resolver esta discussão.')
-      await client.query('UPDATE notas.comentarios SET resolvido = $2, resolvido_por = CASE WHEN $2 THEN editor.uid() END WHERE id = $1', [id, dados.resolvido]).catch(semPermissao)
+      await client.query('UPDATE notas.comentarios SET resolvido = $2, resolvido_por = CASE WHEN $2 THEN acesso.uid() END WHERE id = $1', [id, dados.resolvido]).catch(semPermissao)
     }
     return (await client.query('SELECT id, discussao_id, bloco_id, trecho, texto, resolvido, autor, created_at, editado_em FROM notas.comentarios WHERE id = $1', [id])).rows[0] as Comentario
   })
@@ -67,7 +67,7 @@ export function alterarComentario(ctx: Contexto, id: string, dados: { texto?: st
 export function apagarComentario(ctx: Contexto, id: string) {
   return comoPessoa(ctx, async client => {
     await exigirLeitura(client, ctx)
-    const { rowCount } = await client.query('DELETE FROM notas.comentarios WHERE id = $1 AND autor = editor.uid()', [id])
+    const { rowCount } = await client.query('DELETE FROM notas.comentarios WHERE id = $1 AND autor = acesso.uid()', [id])
     if (!rowCount) throw new NotasError(404, 'Comentário não encontrado (ou não é seu).')
   })
 }

@@ -20,7 +20,7 @@ export type Pagina = PaginaResumo & {
 export const COMPLETA = `p.id, p.parent_id, p.espaco, p.titulo, p.icone, p.posicao, p.tipo, p.base_id, p.e_modelo, p.geracao_yjs, p.esquema, p.visoes, p.propriedades, p.capa, p.capa_posicao, p.conteudo, p.largura_total, p.texto_pequeno,
   p.fonte, p.bloqueada, p.versao, p.created_by, p.updated_by, p.created_at, p.updated_at, p.arquivada_em,
   p.acesso, p.restricao_id, p.publica, notas.pode_editar(p.workspace_id, p.espaco, p.created_by, p.restricao_id) AS pode_editar,
-  EXISTS (SELECT 1 FROM notas.favoritos f WHERE f.pagina_id = p.id AND f.user_id = editor.uid()) AS favorita`
+  EXISTS (SELECT 1 FROM notas.favoritos f WHERE f.pagina_id = p.id AND f.user_id = acesso.uid()) AS favorita`
 
 /** A política do banco recusou (42501): a pessoa só visualiza a empresa. */
 export function semPermissao(erro: unknown): never {
@@ -28,7 +28,7 @@ export function semPermissao(erro: unknown): never {
 }
 
 export async function exigirLeitura(client: Client, ctx: Contexto) {
-  const { rows } = await client.query('SELECT editor.can_read($1) AS ler, editor.can_write($1) AS gravar', [ctx.orgId])
+  const { rows } = await client.query('SELECT acesso.can_read($1) AS ler, acesso.can_write($1) AS gravar', [ctx.orgId])
   if (!rows[0]?.ler) throw new NotasError(403, 'Você não tem acesso às notas desta empresa.')
   return { podeEditarEquipe: Boolean(rows[0].gravar) }
 }
@@ -51,9 +51,9 @@ export function arvore(ctx: Contexto) {
     const { podeEditarEquipe } = await exigirLeitura(client, ctx)
     const paginas = (await client.query(`SELECT ${RESUMO} FROM notas.paginas WHERE workspace_id = $1 AND arquivada_em IS NULL AND NOT e_modelo ORDER BY posicao LIMIT 5000`, [ctx.orgId])).rows as PaginaResumo[]
     const favoritos = (await client.query(`SELECT f.pagina_id FROM notas.favoritos f JOIN notas.paginas p ON p.id = f.pagina_id AND p.arquivada_em IS NULL
-      WHERE f.workspace_id = $1 AND f.user_id = editor.uid() ORDER BY f.posicao, f.created_at`, [ctx.orgId])).rows.map((r: { pagina_id: string }) => r.pagina_id)
+      WHERE f.workspace_id = $1 AND f.user_id = acesso.uid() ORDER BY f.posicao, f.created_at`, [ctx.orgId])).rows.map((r: { pagina_id: string }) => r.pagina_id)
     const recentes = (await client.query(`SELECT r.pagina_id FROM notas.recentes r JOIN notas.paginas p ON p.id = r.pagina_id AND p.arquivada_em IS NULL
-      WHERE r.workspace_id = $1 AND r.user_id = editor.uid() ORDER BY r.visto_em DESC LIMIT 12`, [ctx.orgId])).rows.map((r: { pagina_id: string }) => r.pagina_id)
+      WHERE r.workspace_id = $1 AND r.user_id = acesso.uid() ORDER BY r.visto_em DESC LIMIT 12`, [ctx.orgId])).rows.map((r: { pagina_id: string }) => r.pagina_id)
     return { paginas, favoritos, recentes, pode_editar_equipe: podeEditarEquipe, eu: ctx.userId }
   })
 }
@@ -145,7 +145,7 @@ export function atualizarPagina(ctx: Contexto, id: string, versaoPedida: number 
     }
     if (!sets.length) return atual
     if (alteracao.conteudo !== undefined || alteracao.titulo !== undefined || alteracao.icone !== undefined) await fotografar(client, ctx, atual)
-    const { rowCount } = await client.query(`UPDATE notas.paginas SET ${sets.join(', ')}, versao = versao + 1, updated_by = editor.uid()
+    const { rowCount } = await client.query(`UPDATE notas.paginas SET ${sets.join(', ')}, versao = versao + 1, updated_by = acesso.uid()
       WHERE id = $1 AND (versao = $2 OR $${params.push(colaborativa)}) AND arquivada_em IS NULL`, params)
     if (!rowCount) throw new NotasError(409, 'Esta página foi alterada em outro lugar. Recarregue para ver a versão atual.', await lerPagina(client, ctx, id))
     const salva = await lerPagina(client, ctx, id)
@@ -286,7 +286,7 @@ export function arquivarPagina(ctx: Contexto, id: string) {
     await exigirLeitura(client, ctx)
     await exigirEdicao(client, ctx, id)
     const grupo = subarvore(await arvoreDaEmpresa(client, ctx), id)
-    await client.query(`UPDATE notas.paginas SET arquivada_em = now(), arquivada_por = editor.uid() WHERE id = ANY($1::uuid[]) AND arquivada_em IS NULL`, [grupo.map(p => p.id)])
+    await client.query(`UPDATE notas.paginas SET arquivada_em = now(), arquivada_por = acesso.uid() WHERE id = ANY($1::uuid[]) AND arquivada_em IS NULL`, [grupo.map(p => p.id)])
   })
 }
 
@@ -335,7 +335,7 @@ export function favoritar(ctx: Contexto, id: string, favorita: boolean) {
     await lerPagina(client, ctx, id)
     if (favorita) await client.query(`INSERT INTO notas.favoritos (pagina_id, workspace_id, posicao)
       VALUES ($1, $2, extract(epoch FROM now())) ON CONFLICT DO NOTHING`, [id, ctx.orgId])
-    else await client.query('DELETE FROM notas.favoritos WHERE pagina_id = $1 AND user_id = editor.uid()', [id])
+    else await client.query('DELETE FROM notas.favoritos WHERE pagina_id = $1 AND user_id = acesso.uid()', [id])
   })
 }
 
@@ -382,7 +382,7 @@ export function editarConteudoDaPagina(ctx: Contexto, id: string, edicao: import
     const r = await editarDocumento(rows[0]?.estado_yjs ?? null, (atual.conteudo as unknown[]) ?? [], edicao)
     // Trocar o conteúdo inteiro sempre guarda o antes (as outras edições seguem o intervalo normal das fotos).
     await fotografar(client, ctx, atual, edicao.tipo === 'trocar_tudo')
-    await client.query(`UPDATE notas.paginas SET conteudo = $2::jsonb, conteudo_texto = $3, estado_yjs = $4, versao = versao + 1, updated_by = editor.uid() WHERE id = $1`,
+    await client.query(`UPDATE notas.paginas SET conteudo = $2::jsonb, conteudo_texto = $3, estado_yjs = $4, versao = versao + 1, updated_by = acesso.uid() WHERE id = $1`,
       [id, JSON.stringify(r.conteudo), textoDoConteudo(r.conteudo), r.estado]).catch(semPermissao)
     const salva = await lerPagina(client, ctx, id)
     const antes = new Set(pessoasMencionadas(atual.conteudo))

@@ -68,7 +68,7 @@ function asPerson<T>(ctx: Contexto, run: (client: Client) => Promise<T>) {
 }
 
 async function exigirAcesso(ctx: Contexto, escrita: boolean) {
-  const rows = await asPerson(ctx, async client => (await client.query('SELECT editor.can_read($1) AS ler, editor.can_write($1) AS gravar', [ctx.orgId])).rows as { ler: boolean; gravar: boolean }[])
+  const rows = await asPerson(ctx, async client => (await client.query('SELECT acesso.can_read($1) AS ler, acesso.can_write($1) AS gravar', [ctx.orgId])).rows as { ler: boolean; gravar: boolean }[])
   if (!rows[0]?.ler) throw new VideoError(403, 'Você não tem acesso aos vídeos desta empresa.')
   if (escrita && !rows[0]?.gravar) throw new VideoError(403, 'Seu acesso a esta empresa é só de visualização.')
 }
@@ -120,7 +120,7 @@ type Linha = {
   resultado_path: string | null; referencia_path: string | null
 }
 const COLUNAS = `g.id, g.prompt, g.modelo, g.formato, g.duracao_s, g.estilo, g.status, g.erro, g.criado_em, g.concluido_em, g.created_by,
-  g.resultado_path, g.referencia_path, EXISTS (SELECT 1 FROM marketing.video_saves s WHERE s.generation_id = g.id AND s.user_id = editor.uid()) AS salvo`
+  g.resultado_path, g.referencia_path, EXISTS (SELECT 1 FROM marketing.video_saves s WHERE s.generation_id = g.id AND s.user_id = acesso.uid()) AS salvo`
 
 async function paraTela(ctx: Contexto, linhas: Linha[]): Promise<Video[]> {
   const urls = await assinar(linhas.flatMap(l => [l.resultado_path, l.referencia_path]).filter((p): p is string => Boolean(p)))
@@ -149,7 +149,7 @@ export async function listarVideos(ctx: Contexto, filtros: FiltrosVideo) {
     const params: unknown[] = [ctx.orgId]
     let where = 'g.workspace_id = $1'
     if (filtros.aba === 'meus') where += ` AND g.created_by = $${params.push(ctx.userId)}`
-    if (filtros.aba === 'salvos') where += ' AND EXISTS (SELECT 1 FROM marketing.video_saves s WHERE s.generation_id = g.id AND s.user_id = editor.uid())'
+    if (filtros.aba === 'salvos') where += ' AND EXISTS (SELECT 1 FROM marketing.video_saves s WHERE s.generation_id = g.id AND s.user_id = acesso.uid())'
     if (filtros.modelo) where += ` AND g.modelo = $${params.push(filtros.modelo)}`
     if (filtros.formato) where += ` AND g.formato = $${params.push(filtros.formato)}`
     if (filtros.situacao) where += ` AND g.status = $${params.push(filtros.situacao)}`

@@ -19,7 +19,7 @@ export async function avisar(client: Client, ctx: Contexto, para: string[], avis
       // Sem ON CONFLICT: ele exige que a linha nova passe na política de leitura (só a própria pessoa lê os avisos dela).
       // Aviso repetido (mesma chave) dá erro de unicidade e é desfeito pelo savepoint, como os de quem não é da empresa.
       await client.query(`INSERT INTO notas.notificacoes (workspace_id, user_id, tipo, pagina_id, autor, texto, chave)
-        VALUES ($1, $2, $3, $4, editor.uid(), $5, $6)`,
+        VALUES ($1, $2, $3, $4, acesso.uid(), $5, $6)`,
       [ctx.orgId, pessoa, aviso.tipo, aviso.pagina_id, aviso.texto.slice(0, 500), aviso.chave?.(pessoa) ?? null])
       await client.query('RELEASE SAVEPOINT aviso')
     } catch {
@@ -33,8 +33,8 @@ export function listarNotificacoes(ctx: Contexto) {
   return comoPessoa(ctx, async client => {
     const { rows } = await client.query(`SELECT n.id, n.tipo, n.pagina_id, n.autor, n.texto, n.lida_em, n.created_at, p.titulo, p.icone, to_jsonb(n) ->> 'link' AS link
       FROM notas.notificacoes n LEFT JOIN notas.paginas p ON p.id = n.pagina_id
-      WHERE n.workspace_id = $1 AND n.user_id = editor.uid() ORDER BY n.created_at DESC LIMIT 50`, [ctx.orgId])
-    const naoLidas = (await client.query('SELECT count(*)::int AS n FROM notas.notificacoes WHERE workspace_id = $1 AND user_id = editor.uid() AND lida_em IS NULL', [ctx.orgId])).rows[0].n as number
+      WHERE n.workspace_id = $1 AND n.user_id = acesso.uid() ORDER BY n.created_at DESC LIMIT 50`, [ctx.orgId])
+    const naoLidas = (await client.query('SELECT count(*)::int AS n FROM notas.notificacoes WHERE workspace_id = $1 AND user_id = acesso.uid() AND lida_em IS NULL', [ctx.orgId])).rows[0].n as number
     return { notificacoes: rows as Notificacao[], nao_lidas: naoLidas }
   })
 }
@@ -42,8 +42,8 @@ export function listarNotificacoes(ctx: Contexto) {
 /** Marca como lidos os avisos indicados (ou todos). */
 export function marcarLidas(ctx: Contexto, ids: string[] | 'todas') {
   return comoPessoa(ctx, async client => {
-    if (ids === 'todas') await client.query('UPDATE notas.notificacoes SET lida_em = now() WHERE workspace_id = $1 AND user_id = editor.uid() AND lida_em IS NULL', [ctx.orgId])
-    else await client.query('UPDATE notas.notificacoes SET lida_em = now() WHERE id = ANY($1::uuid[]) AND user_id = editor.uid() AND lida_em IS NULL', [ids])
+    if (ids === 'todas') await client.query('UPDATE notas.notificacoes SET lida_em = now() WHERE workspace_id = $1 AND user_id = acesso.uid() AND lida_em IS NULL', [ctx.orgId])
+    else await client.query('UPDATE notas.notificacoes SET lida_em = now() WHERE id = ANY($1::uuid[]) AND user_id = acesso.uid() AND lida_em IS NULL', [ids])
   })
 }
 

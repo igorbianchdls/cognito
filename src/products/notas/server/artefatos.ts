@@ -88,12 +88,12 @@ export async function atualizarArtefato(ctx: Contexto, id: string, dados: { html
       throw new NotasError(409, `O artefato mudou desde a versão ${dados.versaoBase} (agora está na ${atual.versao}). Leia de novo antes de gravar.`)
     }
     const versao = atual.versao + 1
-    await client.query('UPDATE notas.artefatos SET html = $2, versao = $3, updated_by = editor.uid(), updated_at = now() WHERE pagina_id = $1', [id, html, versao]).catch(semPermissao)
+    await client.query('UPDATE notas.artefatos SET html = $2, versao = $3, updated_by = acesso.uid(), updated_at = now() WHERE pagina_id = $1', [id, html, versao]).catch(semPermissao)
     await client.query('INSERT INTO notas.artefato_versoes (pagina_id, workspace_id, versao, html, resumo) VALUES ($1, $2, $3, $4, $5)',
       [id, ctx.orgId, versao, html, (dados.resumo?.trim() || `Versão ${versao}`).slice(0, MAX_RESUMO)]).catch(semPermissao)
     const titulo = dados.titulo?.trim()
     await client.query(`UPDATE notas.paginas SET conteudo_texto = $2, titulo = coalesce($3, titulo), icone = CASE WHEN $5 THEN $4 ELSE icone END,
-        versao = versao + 1, updated_by = editor.uid() WHERE id = $1`,
+        versao = versao + 1, updated_by = acesso.uid() WHERE id = $1`,
     [id, textoDoHtml(html), titulo ? titulo.slice(0, 500) : null, dados.icone?.slice(0, 16) || null, dados.icone !== undefined]).catch(semPermissao)
     return lerArtefatoDe(client, ctx, id)
   })
@@ -140,7 +140,7 @@ export type ArtefatoResumo = {
 export function listarArtefatos(ctx: Contexto, opcoes: { busca?: string; limite?: number; filtro?: 'todos' | 'meus' | 'equipe'; ordem?: 'recentes' | 'nome' } = {}) {
   const limite = Math.min(Math.max(1, Math.trunc(opcoes.limite ?? 30)), 200)
   const termo = opcoes.busca?.trim().slice(0, 200) ?? ''
-  const filtro = opcoes.filtro === 'meus' ? 'AND p.created_by = editor.uid()' : opcoes.filtro === 'equipe' ? "AND p.espaco = 'equipe'" : ''
+  const filtro = opcoes.filtro === 'meus' ? 'AND p.created_by = acesso.uid()' : opcoes.filtro === 'equipe' ? "AND p.espaco = 'equipe'" : ''
   const ordem = opcoes.ordem === 'nome' ? 'lower(p.titulo), a.updated_at DESC' : 'a.updated_at DESC'
   return comoPessoa(ctx, async client => {
     await exigirLeitura(client, ctx)

@@ -37,7 +37,7 @@ export async function autenticarChave(chave: string, precisa: EscopoChave): Prom
   if (uso.n > LIMITE_POR_MINUTO) throw new AnalyticsError(`Limite de ${LIMITE_POR_MINUTO} pedidos por minuto desta chave. Tente de novo em instantes.`, 429)
   const ctx = { userId: k.criado_por, orgId: k.workspace_id }
   // A pessoa que criou continua na empresa? (as regras de acesso decidiriam de qualquer forma; aqui a mensagem fica clara)
-  const ok = await comoPessoa(ctx, db => db.query<{ ok: boolean }>('SELECT editor.can_read(editor.org()) AS ok'))
+  const ok = await comoPessoa(ctx, db => db.query<{ ok: boolean }>('SELECT acesso.can_read(acesso.org()) AS ok'))
   if (!ok[0]?.ok) throw new AnalyticsError('Quem criou esta chave não tem mais acesso à empresa. Crie uma nova chave.', 401)
   return { ...ctx, chaveId: k.id }
 }
