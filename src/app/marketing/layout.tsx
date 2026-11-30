@@ -1,9 +1,8 @@
 import { MarketingShell } from '@/products/editor/frontend/shell/MarketingShell'
-import { SocialAccountSync } from '@/products/marketing/frontend/shell/SocialAccountSync'
 
 export const metadata = { title: 'Marketing · Otto' }
 
-/** Marketing product: posting and scheduling, in the Marketing section of the Otto menu. */
+/** Marketing: vídeos com IA, sound effects e notificações, na seção Marketing do menu (o Editor tem a sua rota). */
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
-  return <MarketingShell>{children}<SocialAccountSync /></MarketingShell>
+  return <MarketingShell>{children}</MarketingShell>
 }

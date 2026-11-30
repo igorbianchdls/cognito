@@ -6,7 +6,7 @@ export type Categoria = (typeof CATEGORIAS)[number]
 export const isCategoria = (v: unknown): v is Categoria => typeof v === 'string' && (CATEGORIAS as readonly string[]).includes(v)
 
 export const categoriaInfo: Record<Categoria, { nome: string; descricao: string }> = {
-  marketing: { nome: 'Marketing', descricao: 'Vídeos, posts, sound effects, analytics e automações.' },
+  marketing: { nome: 'Marketing', descricao: 'Editor de vídeo, vídeos com IA, sound effects, analytics e CRM.' },
   gestao: { nome: 'Gestão', descricao: 'Vendas, financeiro e cadastros.' },
   atendimento: { nome: 'CRM', descricao: 'Atendimento no WhatsApp, Instagram e Messenger, contatos, negócios, automações e disparos.' },
   completo: { nome: 'Completo', descricao: 'Tudo do Otto: marketing, gestão e CRM.' },

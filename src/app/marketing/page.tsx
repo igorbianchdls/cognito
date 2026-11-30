@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
 
-export default function SocialPage() {
-  redirect('/marketing/posts')
+export default function MarketingPage() {
+  redirect('/editor')
 }

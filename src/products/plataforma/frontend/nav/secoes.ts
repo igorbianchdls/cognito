@@ -7,7 +7,7 @@ import {
   IconArchiveFilled, IconArrowsExchange, IconArticleFilled, IconBasketFilled, IconBookFilled, IconBriefcaseFilled,
   IconCalendarFilled, IconCashBanknoteFilled, IconClockFilled, IconStarFilled, IconTrashFilled, IconChartAreaLineFilled, IconBoltFilled, IconSpeakerphone, IconFilterFilled, IconChartAreaFilled, IconWorldFilled, IconAdjustmentsFilled, IconMessageCircleFilled, IconClipboardListFilled, IconCoinFilled,
   IconAppWindowFilled, IconCreditCardFilled, IconFileTextFilled, IconFolderFilled,
-  IconReceiptFilled, IconSendFilled, IconShoppingCartFilled,
+  IconReceiptFilled, IconShoppingCartFilled,
   IconBriefcase2Filled, IconCategoryFilled, IconFileImport, IconHeadphonesFilled, IconTagFilled, IconTruckFilled, IconUserFilled, IconVideoFilled, IconSparkles2Filled,
 } from "@tabler/icons-react"
 
@@ -39,8 +39,6 @@ export const sections: Section[] = [
     id: "marketing", title: "Marketing", items: [
       { title: "Editor", url: "/editor", icon: IconVideoFilled },
       ...(RECURSOS.videos ? [{ title: "Vídeos", url: "/marketing/videos", icon: IconSparkles2Filled }] : []),
-      { title: "Postar", url: "/marketing/postar", icon: IconSendFilled },
-      { title: "Agendados", url: "/marketing/posts", icon: IconCalendarFilled },
       { title: "Sound effects", url: "/marketing/sound-effects", icon: IconHeadphonesFilled },
     ],
   },
@@ -158,7 +156,7 @@ export const createActions: { title: string; url: string; capability?: ErpCapabi
   { title: "Nova conta a pagar", url: "/erp/financeiro/contas-a-pagar", capability: "erp.financeiro.visualizar", categorias: ["gestao", "completo"] },
   { title: "Nova conta a receber", url: "/erp/financeiro/contas-a-receber", capability: "erp.financeiro.visualizar", categorias: ["gestao", "completo"] },
   { title: "Novo vídeo", url: "/editor", categorias: ["marketing", "completo"] },
-  { title: "Novo post", url: "/marketing/postar", categorias: ["marketing", "completo"] },
+  { title: "Novo contato", url: "/crm/contatos", categorias: ["atendimento", "completo"] },
   ...(RECURSOS.videos ? [{ title: "Gerar vídeo com IA", url: "/marketing/videos", categorias: ["marketing", "completo"] as Categoria[] }] : []),
 ]
 
