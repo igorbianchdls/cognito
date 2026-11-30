@@ -1,6 +1,6 @@
 # Marketing
 
-Antes se chamava Social. Hoje: vídeos com IA, a biblioteca de sound effects e as notificações. Postar e agendar nas redes saiu em novembro de 2026 (as tabelas antigas `marketing.posts`, `post_files`, `post_accounts` e `social_accounts` continuam no banco, vazias). O editor de vídeo fica em `src/products/editor`.
+Antes se chamava Social. Hoje: vídeos com IA, a biblioteca de sound effects e as notificações. Postar e agendar nas redes saiu em novembro de 2026 (as tabelas de posts e contas sociais foram apagadas na migração `20261130100000_marketing_sem_posts`). O editor de vídeo fica em `src/products/editor`.
 
 ## Onde fica
 
