@@ -54,7 +54,7 @@ A execução `--apply --tenant=1` substitui novamente todos os dados comerciais 
 Depois da carga, as consultas podem ser conferidas pelo handler MCP real:
 
 ```powershell
-node node_modules/tsx/dist/cli.mjs scripts/chatgptplugin-live-read-smoke.ts --demo
+node node_modules/tsx/dist/cli.mjs tests/plugins/chatgptplugin-live-read-smoke.ts --demo
 ```
 
 Esse teste executa HTTP local, autenticação de teste em memória e consultas nos repositórios reais, com papel `erp_runtime` no Supabase. Ele grava auditoria e contadores do plugin. Não comprova OAuth Clerk nem a conexão no ChatGPT. A opção `--demo` exige a carga completa de 150 vendas e 60 compras e acrescenta consultas de recebíveis, vendas, compras, estoque e resumo.

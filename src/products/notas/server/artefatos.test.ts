@@ -1,4 +1,4 @@
-// Testes de integração dos artefatos no banco local (scripts/notas/banco-local.sh): criar, ler, versões, permissões,
+// Testes de integração dos artefatos no banco local (tests/base/banco-local.sh): criar, ler, versões, permissões,
 // lixeira, duplicar e link público, chamando o código real do servidor como cada pessoa. Sem NOTAS_TEST_DB_URL, pulados.
 import { after, before, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -18,7 +18,7 @@ const rejeita = async (promessa: Promise<unknown>, status: number) => {
 }
 const HTML = '<!doctype html><html><head><title>Painel de vendas</title><style>h1{color:red}</style></head><body><h1>Vendas de novembro</h1><script>document.title="x"</script></body></html>'
 
-describe('Artefatos no banco (integração)', { skip: url ? false : 'defina NOTAS_TEST_DB_URL (scripts/notas/banco-local.sh)' }, () => {
+describe('Artefatos no banco (integração)', { skip: url ? false : 'defina NOTAS_TEST_DB_URL (tests/base/banco-local.sh)' }, () => {
   before(async () => { m = { ...await import('./artefatos'), ...await import('./paginas'), ...await import('./db'), ...await import('./compartilhamento'), ...await import('./publico') } as Modulos })
   after(async () => { await m.encerrarConexoes?.() })
 

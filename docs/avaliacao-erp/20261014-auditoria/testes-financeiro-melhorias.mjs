@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { config } from 'dotenv'
 import { writeFile } from 'node:fs/promises'
-import { sourceLoader } from '../../../scripts/erp/accounting-test-runtime.mjs'
+import { sourceLoader } from '../../../tests/erp/accounting-test-runtime.mjs'
 config({ path: '.env.local', quiet: true })
 const load = sourceLoader(), pg = load('@/lib/postgres'), ctx = load('@/lib/erpDatabaseContext')
 const repo = load('@/products/erp/server/erpRepository'), routines = load('@/products/erp/server/erpRoutineRepository')

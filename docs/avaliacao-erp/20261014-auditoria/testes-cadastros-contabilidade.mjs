@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {config} from 'dotenv'
 import {writeFile} from 'node:fs/promises'
-import {sourceLoader} from '../../../scripts/erp/accounting-test-runtime.mjs'
+import {sourceLoader} from '../../../tests/erp/accounting-test-runtime.mjs'
 config({path:'.env.local',quiet:true})
 const load=sourceLoader(),pg=load('@/lib/postgres'),ctx=load('@/lib/erpDatabaseContext'),repo=load('@/products/erp/server/erpRepository'),professional=load('@/products/erp/server/erpProfessionalRepository'),stock=load('@/products/erp/server/erpStockRepository'),imports=load('@/products/erp/server/erpImportRepository'),routines=load('@/products/erp/server/erpRoutineRepository')
 const actor={tenantId:2,actorId:3},tag='QA-OTTO-COM-CAD-'+Date.now(),results=[],rollback=new Error('QA_ROLLBACK');let seq=0,lastQuery=''

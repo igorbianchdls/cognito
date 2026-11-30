@@ -15,7 +15,7 @@ O Next.js entrega `{ params: undefined }` para rotas sem segmentos dinâmicos. `
 ## Verificação
 
 - `scripts/erp/access-auth-diagnostic.mjs`: perfil real no Clerk, bootstrap e permissões no Supabase e handler real de acesso. Apenas os dados da sessão são fornecidos pelo teste. As transações de sincronização do perfil são revertidas. Verifica também a ausência de parâmetros e identificadores inválidos.
-- `scripts/erp/access-production-smoke.mjs`: reproduziu 500 no site publicado usando uma sessão real já existente do proprietário. O token de curta duração fica apenas em memória. O script confere o projeto Vercel, proprietário ativo, organização e resposta do endpoint; também exige 401 para acesso anônimo na versão corrigida.
+- `tests/erp/access-production-smoke.mjs`: reproduziu 500 no site publicado usando uma sessão real já existente do proprietário. O token de curta duração fica apenas em memória. O script confere o projeto Vercel, proprietário ativo, organização e resposta do endpoint; também exige 401 para acesso anônimo na versão corrigida.
 - Testes HTTP do ERP: 20 cenários aprovados, cobrindo 59 rotas e 83 métodos, com banco local fictício e o contexto correto de rotas estáticas.
 - Tipagem e lint aprovados.
 - Interface com menu completo: dez verificações aprovadas, incluindo carregamento, recuperação de erro, troca de empresa, pesquisa, celular e fundo branco.
@@ -46,7 +46,7 @@ O contexto de empresa, a função restrita `erp_runtime` e os bloqueios usados p
 
 - Tipagem do ERP e lint dos arquivos alterados aprovados.
 - `scripts/erp/postgres-pool-smoke.ts`: configuração TLS, limites do pool e classificação dos erros aprovados.
-- `scripts/erp-runtime-isolation-smoke.ts`: conexão real, TLS, RLS, isolamento entre empresas e consultas simultâneas aprovados.
+- `tests/erp/runtime-isolation-smoke.ts`: conexão real, TLS, RLS, isolamento entre empresas e consultas simultâneas aprovados.
 - Antes da promoção: sessão real do Clerk, acesso HTTP 200 com 15 permissões, acesso anônimo HTTP 401 e duas rodadas de 18 GETs simultâneos, todas com HTTP 200.
 - Após a promoção, em `https://cognito-seven.vercel.app`: os mesmos testes aprovados, novamente com 36 GETs simultâneos em duas rodadas. Cada rodada inclui 16 leituras do acesso ao menu e leituras dos dashboards de visão geral e financeiro.
 

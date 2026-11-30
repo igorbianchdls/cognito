@@ -32,6 +32,6 @@ Implementacao local concluida em 10/09/2026. O Supabase foi consultado somente p
 
 ## Validacao
 
-O teste `scripts/erp/interface-foundation-smoke.mjs` passou com 32 cenarios e sem acesso a dados reais. Os casos adicionados cobrem composicao com pagamento e credito, repeticao, devolucao, renegociacao e reversao, efetivacao de previsao, rateio integral, conciliacao e desfazimento, transferencia e estorno.
+O teste `tests/erp/interface-foundation-smoke.mjs` passou com 32 cenarios e sem acesso a dados reais. Os casos adicionados cobrem composicao com pagamento e credito, repeticao, devolucao, renegociacao e reversao, efetivacao de previsao, rateio integral, conciliacao e desfazimento, transferencia e estorno.
 
 A verificacao de tipos do ERP e a analise estatica dos arquivos alterados foram executadas. Os avisos encontrados ja existiam em funcoes fora desta etapa.

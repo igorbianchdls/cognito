@@ -30,7 +30,7 @@ Implementação local em 09/09/2026. Sem conexão com Supabase, migração, alte
 
 ## Validação
 
-24 cenários offline aprovados em `node scripts/erp/interface-foundation-smoke.mjs`, com banco PostgreSQL embarcado (PGlite), estrutura local e dados fictícios. Resultado em `etapa-3-testes.json`.
+24 cenários offline aprovados em `node tests/erp/interface-foundation-smoke.mjs`, com banco PostgreSQL embarcado (PGlite), estrutura local e dados fictícios. Resultado em `etapa-3-testes.json`.
 
 Além das regressões das etapas anteriores, os testes exercitam:
 

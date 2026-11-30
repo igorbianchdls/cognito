@@ -33,7 +33,7 @@ Aparece no menu das empresas das categorias Marketing e Completo (`plataforma/sh
 ## Testes
 
 - `npm run notas:regras`: regras puras (árvore, bases, fórmulas, CSV, sincronização).
-- `npm run produtos:integracao`: sobe um Postgres local com o mínimo do Supabase (`scripts/notas/banco-local.sh`) e roda o
+- `npm run produtos:integracao`: sobe um Postgres local com o mínimo do Supabase (`tests/base/banco-local.sh`) e roda o
   código do servidor como cada pessoa (dona, membro, só visualização, outra empresa).
 - `npm run notas:ui`: telas de ponta a ponta (navegador → telas → rotas → Postgres local). Usa um modo de teste que só
   existe fora de produção (`NOTAS_TESTE_USUARIO`) e o tempo real entre abas (`NEXT_PUBLIC_NOTAS_TEMPO_REAL=local`).

@@ -24,4 +24,4 @@ Nos cadastros, a primeira coluna permanece visível. No financeiro, descrição,
 
 ## Verificação
 
-`node scripts/erp/workspace-ui-smoke.mjs` verifica a renderização inicial dos componentes reais, o alinhamento das colunas e a compilação dos estilos. Navegação, acesso e abertura do sidebar usam substitutos locais nesse teste. Ele não confirma aparência ou interação em navegador.
+`node tests/erp/workspace-ui-smoke.mjs` verifica a renderização inicial dos componentes reais, o alinhamento das colunas e a compilação dos estilos. Navegação, acesso e abertura do sidebar usam substitutos locais nesse teste. Ele não confirma aparência ou interação em navegador.

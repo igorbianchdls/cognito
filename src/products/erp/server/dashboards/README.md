@@ -52,8 +52,8 @@ Fontes autorizadas são uma lista fixa no contrato. Um usuário com acesso comer
 ## Verificação
 
 - `node node_modules/typescript/bin/tsc --noEmit -p tsconfig.erp.json --pretty false`
-- `node node_modules/tsx/dist/cli.mjs scripts/erp/dashboards-smoke.ts`: sete consultas reais, totais independentes, reconciliação de indicadores/rankings com seus registros, permissões, períodos vazios, previsões, compras parciais e impressão digital das tabelas das duas empresas antes/depois.
-- `node scripts/erp/dashboards-http-smoke.mjs`: HTTP real e SQL no Supabase; sessão externa substituída somente no teste local. Valida 401/403/404/422, paginação e headers. Não é um teste de login real do Clerk/ChatGPT.
+- `node node_modules/tsx/dist/cli.mjs tests/erp/dashboards-smoke.ts`: sete consultas reais, totais independentes, reconciliação de indicadores/rankings com seus registros, permissões, períodos vazios, previsões, compras parciais e impressão digital das tabelas das duas empresas antes/depois.
+- `node tests/erp/dashboards-http-smoke.mjs`: HTTP real e SQL no Supabase; sessão externa substituída somente no teste local. Valida 401/403/404/422, paginação e headers. Não é um teste de login real do Clerk/ChatGPT.
 - `node scripts/erp/api-catalog.mjs`: verifica inventário de rotas e separação entre HTTP e SQL.
 
 Evidências ficam em `.cache/dashboards/`, ignorada pelo Git. Os testes não criam, editam ou excluem registros de negócio. Não é necessária uma nova tabela ou migration para os dashboards.

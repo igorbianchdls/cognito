@@ -14,7 +14,7 @@ Arquivos:
 
 - [01-integridade-historicos.sql](../../scripts/erp/sql/01-integridade-historicos.sql)
 - [02-periodos-fechados.sql](../../scripts/erp/sql/02-periodos-fechados.sql)
-- [Teste isolado](../../scripts/erp/integrity-smoke.mjs)
+- [Teste isolado](../../tests/erp/integrity-smoke.mjs)
 
 ## Alteracoes aplicadas
 
@@ -77,7 +77,7 @@ Incluem:
 Para repetir os testes no ambiente atual:
 
 ```text
-node scripts/erp/integrity-smoke.mjs
+node tests/erp/integrity-smoke.mjs
 ```
 
 O teste nao le `.env.local`, nao aceita URL de banco e nao possui conexao remota. Usa `@electric-sql/pglite` quando instalado no projeto ou a copia 0.5.8 ja disponivel no cache dos testes anteriores. Em outra maquina, essa dependencia de teste precisa estar disponivel.

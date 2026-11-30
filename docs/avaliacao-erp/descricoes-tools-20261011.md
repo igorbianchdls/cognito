@@ -10,7 +10,7 @@ Data: 11/10/2026.
 - As consultas agora expõem códigos fiscais de serviços, limite/bloqueio/tabela de preço do cliente, classificação DRE e condições comerciais de vendas/compras para identificar edições que o chat não suporta e preservar dados.
 - Orientações gerais incluem recuperação de erros, reconfirmação após prévia expirada/alterada, consulta após timeout e distinção entre permissão OAuth e perfil no ERP.
 
-Verificação: `scripts/chatgptplugin-tool-documentation-smoke.ts` passou com 59 descrições e 619 ocorrências de parâmetros documentadas por protocolo. Conferiu metadados/permissões nos protocolos legado e atual e preservação de defaults, trimming, strict, nullable, arrays, uniões e refinamentos.
+Verificação: `tests/plugins/chatgptplugin-tool-documentation-smoke.ts` passou com 59 descrições e 619 ocorrências de parâmetros documentadas por protocolo. Conferiu metadados/permissões nos protocolos legado e atual e preservação de defaults, trimming, strict, nullable, arrays, uniões e refinamentos.
 
 Teste no Supabase: 4 grupos passaram, com 34 chamadas MCP em 11 ferramentas. Comparação dos novos campos com SQL, criação/edição/conversão/exclusão de proposta, idempotência, configurações, menções e recursos HTML. Transação revertida e conteúdo original preservado. OAuth e Storage externo não foram testados nesta execução. Evidência local: `.cache/all-tools/selected-report.json`.
 

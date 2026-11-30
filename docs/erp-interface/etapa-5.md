@@ -76,7 +76,7 @@ Os relatórios não consultam as quatro views financeiras removidas.
 
 ## Verificação e limites
 
-Evidências funcionais: `etapa-5-testes.json`, gerado por `scripts/erp/interface-foundation-smoke.mjs`. A suíte usa somente dados fictícios no PostgreSQL embutido isolado; inclui consultas com o papel `erp_runtime`, relatórios, importações, recorrências, estados, anexos e preservação de valores por período.
+Evidências funcionais: `etapa-5-testes.json`, gerado por `tests/erp/interface-foundation-smoke.mjs`. A suíte usa somente dados fictícios no PostgreSQL embutido isolado; inclui consultas com o papel `erp_runtime`, relatórios, importações, recorrências, estados, anexos e preservação de valores por período.
 
 A suíte funcional passou nos 44 cenários, sem acessar o banco real. A análise estática e a checagem de tipos do ERP fazem parte da entrega. A tentativa de compilação completa do Next.js com webpack falhou por falta de memória (`RangeError: Array buffer allocation failed`). Portanto, a compilação de produção permanece pendente em ambiente com memória suficiente; os testes isolados não substituem essa verificação.
 

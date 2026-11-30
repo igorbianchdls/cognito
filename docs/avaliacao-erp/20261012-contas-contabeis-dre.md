@@ -58,9 +58,9 @@ O modelo inicial pode ser ajustado por quem gerencia os cadastros. É uma base d
 Executar na raiz do projeto, com `.env.local` configurado para o Supabase correto:
 
 ```text
-node scripts/erp/accounting-regression.mjs
-node scripts/erp/accounting-reconcile.mjs
-node scripts/erp/accounting-ui-regression.mjs
+node tests/erp/accounting-regression.mjs
+node tests/erp/accounting-reconcile.mjs
+node tests/erp/accounting-ui-regression.mjs
 node scripts/erp/accounting-migrate.mjs --check
 node scripts/erp/accounting-migrate.mjs --apply
 ```

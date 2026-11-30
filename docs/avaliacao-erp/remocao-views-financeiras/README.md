@@ -16,4 +16,4 @@ Validação: 14 verificações passaram, incluindo preservação das 82 tabelas 
 - [Catálogo anterior](before.json)
 - [Catálogo posterior](after.json)
 - [Migração](../../../supabase/migrations/20260909033000_drop_erp_financial_views.sql)
-- [Verificação local](../../../scripts/erp/retire-views-smoke.mjs)
+- [Verificação local](../../../tests/erp/retire-views-smoke.mjs)

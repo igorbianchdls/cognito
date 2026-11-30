@@ -64,7 +64,7 @@ Os testes não incluem concorrência entre processos independentes, carga ou com
 
 ### Evidências locais
 
-- Scripts reproduzíveis: `scripts/erp/fiscal-preparation-smoke.mjs`, `scripts/erp/fiscal-repository-smoke.ts` e `scripts/erp/apply-fiscal-preparation.mjs`.
+- Scripts reproduzíveis: `tests/erp/fiscal-preparation-smoke.mjs`, `tests/erp/fiscal-repository-smoke.ts` e `scripts/erp/apply-fiscal-preparation.mjs`.
 - Relatórios locais ignorados pelo Git: `.cache/fiscal-preparation/smoke.json`, `repository-smoke.json`, `application.json`, `staged-reads.json`, `production-reads.json` e `promotion.json`.
 - Versão da migração aplicada: `20261006010000`.
 - Hash SHA-256 do corpo aplicado: `8578e58911d8f1d32b71d71644082a7f586283c008d7e79a6420cbdafabea6f1`.

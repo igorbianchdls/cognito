@@ -14,7 +14,7 @@ Foram usados os executáveis já instalados no projeto por meio de `node`, sem i
 | Contrato de consultas dashboard | `node scripts/artifacts/dashboard-query-smoke.mjs` | Aprovado, código 0 | Log removido na limpeza do repositório |
 | Plugin | `node scripts/plugin/smoke-test.mjs` | Aprovado, código 0; usa bundle existente | Log removido na limpeza do repositório |
 | IA | `node node_modules/tsx/dist/cli.mjs scripts/ai-platform-smoke.ts` | Aprovado, código 0; 47 ferramentas válidas | Log removido na limpeza do repositório |
-| Segurança local ERP/IA | `node node_modules/tsx/dist/cli.mjs scripts/erp-security-smoke.ts` | Aprovado, código 0 | Log removido na limpeza do repositório |
+| Segurança local ERP/IA | `node node_modules/tsx/dist/cli.mjs tests/erp/security-smoke.ts` | Aprovado, código 0 | Log removido na limpeza do repositório |
 | Script de lint atual | `node node_modules/next/dist/bin/next lint` | Falhou, código 1; análise de código não começou | Log removido na limpeza do repositório |
 
 ## Falha preexistente: lint

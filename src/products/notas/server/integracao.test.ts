@@ -1,4 +1,4 @@
-// Testes de integração das Notas no banco local (scripts/notas/banco-local.sh): chamam o código real do servidor,
+// Testes de integração das Notas no banco local (tests/base/banco-local.sh): chamam o código real do servidor,
 // como cada pessoa, para conferir SQL, gatilhos e as permissões do banco. Sem NOTAS_TEST_DB_URL, são pulados.
 import { after, before, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -21,7 +21,7 @@ const rejeita = async (promessa: Promise<unknown>, status: number) => {
   await assert.rejects(promessa, (e: { status?: number; message?: string }) => { assert.equal(e.status, status, e.message); return true })
 }
 
-describe('Notas no banco (integração)', { skip: pular ? 'defina NOTAS_TEST_DB_URL (scripts/notas/banco-local.sh)' : false }, () => {
+describe('Notas no banco (integração)', { skip: pular ? 'defina NOTAS_TEST_DB_URL (tests/base/banco-local.sh)' : false }, () => {
   before(async () => { m = { ...await import('./paginas'), ...await import('./bases'), ...await import('./db'), ...await import('./versoes'), ...await import('./compartilhamento'), ...await import('./comentarios'), ...await import('./publico'), ...await import('./notificacoes') } as Modulos })
   after(async () => { await m.encerrarConexoes?.() })
 

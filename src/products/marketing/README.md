@@ -29,4 +29,4 @@ Na seção Marketing do menu do Otto, em modo demonstração (tudo no navegador)
 2. No Supabase do Cognito, adicionar o Clerk em Authentication → Third-party auth.
 3. Na Vercel, definir `NEXT_PUBLIC_EDITOR_REMOTE=1`.
 
-Testes: `npm run editor:ui` (tela), `npm run editor:regras`, `pnpm marketing:smoke` e `pnpm workspace:db-smoke`.
+Testes: `npm run marketing:editor-ui` (tela), `npm run marketing:editor-regras`, `pnpm marketing:smoke` e `pnpm plugins:workspace-db-smoke`.

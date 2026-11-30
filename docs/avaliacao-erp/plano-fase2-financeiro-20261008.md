@@ -261,7 +261,7 @@ Cada uma com teste local e entrada no roteiro de produção. A 1 mexe em dados e
 | 2D CMV e margem | **Pronto.** CMV pelo custo das saídas de estoque das vendas (devolução estorna) no grupo 3 da DRE por competência; Relatórios → Margem por venda, item e cliente (custo real ou estimado do cadastro, aviso de custo zero) |
 | 2E Orçamento e metas | **Pronto.** Financeiro → Orçamento (grade categoria × mês, valor anual distribuído, cópia do realizado com reajuste, rascunho/aprovado); Relatórios → Orçado × realizado pelos grupos da DRE; Vendas → Metas (empresa ou vendedor, atingimento; vendedor restrito vê só a dele); chat `consultar_relatorio` com `orcado-realizado`, `metas` e `margem-*` |
 
-Testes: `erp:api-http-smoke` com os cenários 2A, 2B, 2C e 2D/2E (27 verificações no total) e `node scripts/erp/fase2-categorias-smoke.mjs` (migração das categorias, 7 verificações), em banco local com dados fictícios.
+Testes: `erp:api-http-smoke` com os cenários 2A, 2B, 2C e 2D/2E (27 verificações no total) e `node tests/erp/fase2-categorias-smoke.mjs` (migração das categorias, 7 verificações), em banco local com dados fictícios.
 
 Ficou de fora desta entrega: escrita de meta pelo chat (só consulta), conciliação por arquivo EDI de adquirente.
 

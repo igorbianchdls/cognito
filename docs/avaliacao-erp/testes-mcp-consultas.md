@@ -47,7 +47,7 @@ Nenhum registro comercial foi criado, alterado ou excluído. A auditoria e os co
 Na pasta do projeto:
 
 ```powershell
-node node_modules/tsx/dist/cli.mjs scripts/chatgptplugin-live-read-smoke.ts
+node node_modules/tsx/dist/cli.mjs tests/plugins/chatgptplugin-live-read-smoke.ts
 ```
 
 Também disponível como `pnpm chatgptplugin:live-read-smoke`.

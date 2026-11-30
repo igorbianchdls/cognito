@@ -39,7 +39,7 @@ Mudanças pelo chat são propostas em `preparar_rascunho`: `nota_servico`, `edit
 
 ## Verificação e publicação
 
-`scripts/erp/service-invoice-smoke.ts` executa o ciclo e aprovações reais de repositório dentro de uma transação revertida. Também verifica idempotência, versões, conteúdo finalizado, ferramentas, cards e isolamento de empresa. Os testes do plugin verificam protocolo, autenticação, formulários e cards; PDFs simples e extensos são renderizados e conferidos visualmente. Isso não equivale a uma conexão OAuth real dentro do ChatGPT.
+`tests/erp/service-invoice-smoke.ts` executa o ciclo e aprovações reais de repositório dentro de uma transação revertida. Também verifica idempotência, versões, conteúdo finalizado, ferramentas, cards e isolamento de empresa. Os testes do plugin verificam protocolo, autenticação, formulários e cards; PDFs simples e extensos são renderizados e conferidos visualmente. Isso não equivale a uma conexão OAuth real dentro do ChatGPT.
 
 `scripts/erp/apply-service-invoice.ts` exige projeto confirmado, testes aprovados e versão Vercel pronta com código idêntico. Preserva os dados comerciais/financeiros/estoque e gera PDFs para NFS-e demonstrativas existentes. Evidências ficam em `.cache/service-invoice/`.
 

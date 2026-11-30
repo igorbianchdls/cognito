@@ -23,7 +23,7 @@ Esta revisão não alterou tabelas, dados, funções ou views no Supabase. A con
 - Examinados campos, nulabilidade, FKs, unicidades, políticas de acesso, funções e gatilhos do banco, ciclos de vida, valores derivados, origem dos documentos e retenção histórica.
 - Executados **28 cenários adicionais de investigação**. O conjunto inclui falhas reproduzidas, comportamentos que precisam de definição e controles positivos; não são 28 falhas nem 28 testes de aprovação.
 
-A [matriz individual das 64 tabelas](tabelas.md) integra este parecer. Os resultados reproduzíveis estão em [provas.json](provas.json), com o cenário SQL em [review-probes.mjs](../../../scripts/erp/review-probes.mjs).
+A [matriz individual das 64 tabelas](tabelas.md) integra este parecer. Os resultados reproduzíveis estão em [provas.json](provas.json), com o cenário SQL em [review-probes.mjs](../../../tests/erp/review-probes.mjs).
 
 ## A — Correções antes de usar os fluxos afetados
 
@@ -203,6 +203,6 @@ Isso não inclui fiscal, estoque, UI nem certificação de equivalência com ban
 - [Conferência do ambiente e permissões das funções](conferencia.json)
 - [28 cenários de investigação](provas.json)
 - [Vendas reais divergentes](vendas-divergentes.json)
-- [Script de reprodução isolada](../../../scripts/erp/review-probes.mjs)
+- [Script de reprodução isolada](../../../tests/erp/review-probes.mjs)
 
 A revisão é estrutural, com reproduções dirigidas e consultas reais limitadas. Não é uma prova formal de ausência de outros defeitos, teste de carga, revisão completa da aplicação ou auditoria dos dados de todos os módulos.

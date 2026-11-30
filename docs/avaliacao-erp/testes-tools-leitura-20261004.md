@@ -64,13 +64,13 @@ Também foram feitos três testes HTTP no endereço publicado `https://cognito-s
 
 - Resultado final: `.cache/erp-audit/mcp-all-read.json`.
 - Primeira rodada, antes da correção: `.cache/erp-audit/mcp-all-read-before-payment-fix.json`.
-- Executor: `scripts/chatgptplugin-live-read-smoke.ts --all-read`.
-- Casos adicionais: `scripts/chatgptplugin-read-tool-cases.ts`.
+- Executor: `tests/plugins/chatgptplugin-live-read-smoke.ts --all-read`.
+- Casos adicionais: `tests/plugins/chatgptplugin-read-tool-cases.ts`.
 - Verificação TypeScript: `tsconfig.chatgptplugin.json`, sem erros.
 
 Os recibos ficam na pasta ignorada `.cache`, sem publicar dados do banco no Git. O executor usa as credenciais locais sem imprimi-las, mantém o limite real de chamadas e impede a execução das três ferramentas de escrita.
 
 ```text
-node node_modules/tsx/dist/cli.mjs scripts/chatgptplugin-live-read-smoke.ts --all-read
+node node_modules/tsx/dist/cli.mjs tests/plugins/chatgptplugin-live-read-smoke.ts --all-read
 node node_modules/typescript/bin/tsc -p tsconfig.chatgptplugin.json --pretty false
 ```

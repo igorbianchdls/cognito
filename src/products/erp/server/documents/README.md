@@ -33,9 +33,9 @@ Sem chave válida, baixar o PDF atual continua disponível. Arquivar devolve `ST
 ## Testes
 
 - `node scripts/erp/commercial-documents-migrate.mjs`: valida a migração com rollback. `--apply` aplica e registra a versão uma única vez.
-- `node --import tsx scripts/erp/commercial-documents-smoke.ts`: banco real, 10 grupos, rollback, impressão digital de todas as tabelas ERP. Storage em memória, nenhum objeto externo criado.
-- `node --import tsx scripts/erp/document-consistency-smoke.ts`: regressões de consistência PDF/XML da NFS-e e download de proposta/OS pelos anexos. Aplica a migração corretiva dentro da transação de teste e reverte todos os dados; Storage em memória. A NFS-e usa o tomador salvo na criação/edição do rascunho para a DPS e o PDF, mesmo se o cadastro mudar depois.
-- `node --import tsx scripts/chatgptplugin-all-tools-smoke.ts --company=2 --user=3 --flows-only --case="Comercial ampliado|Orçamento"`: MCP/SDK reais, autenticação de teste, revisão/execução/repetição, leitura e PDF protegido. Banco real com rollback.
+- `node --import tsx tests/erp/commercial-documents-smoke.ts`: banco real, 10 grupos, rollback, impressão digital de todas as tabelas ERP. Storage em memória, nenhum objeto externo criado.
+- `node --import tsx tests/erp/document-consistency-smoke.ts`: regressões de consistência PDF/XML da NFS-e e download de proposta/OS pelos anexos. Aplica a migração corretiva dentro da transação de teste e reverte todos os dados; Storage em memória. A NFS-e usa o tomador salvo na criação/edição do rascunho para a DPS e o PDF, mesmo se o cadastro mudar depois.
+- `node --import tsx tests/plugins/chatgptplugin-all-tools-smoke.ts --company=2 --user=3 --flows-only --case="Comercial ampliado|Orçamento"`: MCP/SDK reais, autenticação de teste, revisão/execução/repetição, leitura e PDF protegido. Banco real com rollback.
 - Exemplos gerados em `output/pdf/` podem ser renderizados com Poppler para conferir layout.
 
 Não confunda o sucesso da simulação de upload com confirmação de armazenamento real nem os testes de autenticação simulada com validação OAuth no ChatGPT.

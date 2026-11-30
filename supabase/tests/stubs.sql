@@ -1,6 +1,6 @@
 -- Minimal stand-ins for what Supabase provides (roles, auth.jwt(), storage) and the ERP tables the access rules read
 -- (shared.*), so the migrations of the editor, social, drive, analytics, videohosting and inbox schemas run in a plain
--- Postgres. Used by CI (scripts/test-db.sh) and locally; never applied to the real project.
+-- Postgres. Used by CI (tests/base/test-db.sh) and locally; never applied to the real project.
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN CREATE ROLE anon NOLOGIN; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;

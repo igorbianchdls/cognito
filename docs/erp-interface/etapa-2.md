@@ -16,7 +16,7 @@ Implementação local em 09/09/2026, sem migrações, acesso ao Supabase, dados 
 
 ## Validação
 
-`node scripts/erp/interface-foundation-smoke.mjs`: 20 cenários aprovados, incluindo a regressão da etapa 1, gravação e edição com contatos/endereço, conservação de identificadores, conflito de versão, vínculo indevido, rollback, busca por contato e categorias incompatíveis. Banco isolado PGlite com dados fictícios.
+`node tests/erp/interface-foundation-smoke.mjs`: 20 cenários aprovados, incluindo a regressão da etapa 1, gravação e edição com contatos/endereço, conservação de identificadores, conflito de versão, vínculo indevido, rollback, busca por contato e categorias incompatíveis. Banco isolado PGlite com dados fictícios.
 
 `tsconfig.erp.json`: verificação de tipos aprovada. O editor também passou por teste de renderização de componentes; não foi realizado teste visual interativo contra uma sessão real da aplicação.
 

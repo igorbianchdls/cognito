@@ -101,7 +101,7 @@ Os totais financeiros de outubro continuaram exatamente iguais aos da conferênc
 ### Ajustes necessários encontrados
 
 - **Detalhes financeiros omitem `tipo_lancamento`.** `obter_titulo_financeiro` não informa se o título é previsão ou efetivo; a efetivação foi comprovada diretamente no banco. É necessário incluir esse campo para o ChatGPT explicar e decidir o fluxo corretamente.
-- **Testes antigos precisam acompanhar o catálogo atual.** `scripts/chatgptplugin-live-crud-smoke.ts` ainda depende de ferramentas removidas, como `preparar_rascunho` e `obter_rascunho`. O arquivo não foi usado nesta rodada; foi criado um verificador temporário com os nomes atuais.
+- **Testes antigos precisam acompanhar o catálogo atual.** `tests/plugins/chatgptplugin-live-crud-smoke.ts` ainda depende de ferramentas removidas, como `preparar_rascunho` e `obter_rascunho`. O arquivo não foi usado nesta rodada; foi criado um verificador temporário com os nomes atuais.
 - Os dois problemas anteriores permanecem: cards que não abrem e divergência `fisica` → `juridica` no cadastro.
 
 Na primeira coleta temporária, algumas asserções do próprio verificador usaram campos incorretos (`record` em vez de `sale`/`purchase`, e `totals.total` em vez de `record.valor_total`). As chamadas ao núcleo tiveram sucesso. As asserções foram corrigidas e os resultados preservados foram conferidos junto aos registros arquivados no banco, sem repetir as criações. A ausência de `tipo_lancamento` foi distinguida desses erros do verificador e confirmada no código da consulta.
@@ -120,7 +120,7 @@ Regressão reproduzível:
 pnpm erp:person-type-smoke --company=2 --user=3
 ```
 
-O script `scripts/erp/person-type-smoke.ts` exige empresa/usuário explícitos e permissão ativa. Usa os contratos do MCP, `proposalValues`, `executeOperation` e os repositórios reais, sob contexto ERP/RLS. Passaram **39 verificações** de criação física/jurídica, alteração nos dois sentidos, edição somente do nome preservando o tipo, compatibilidade com PF/PJ, espaços/maiúsculas, estrangeira, ausência de campo e recusa de tipo inválido sem mutação. Todos os 24 cadastros fictícios ficaram numa única transação revertida; a consulta posterior confirmou zero registros remanescentes. Esta regressão não testa o transporte OAuth ou a UI do ChatGPT.
+O script `tests/erp/person-type-smoke.ts` exige empresa/usuário explícitos e permissão ativa. Usa os contratos do MCP, `proposalValues`, `executeOperation` e os repositórios reais, sob contexto ERP/RLS. Passaram **39 verificações** de criação física/jurídica, alteração nos dois sentidos, edição somente do nome preservando o tipo, compatibilidade com PF/PJ, espaços/maiúsculas, estrangeira, ausência de campo e recusa de tipo inválido sem mutação. Todos os 24 cadastros fictícios ficaram numa única transação revertida; a consulta posterior confirmou zero registros remanescentes. Esta regressão não testa o transporte OAuth ou a UI do ChatGPT.
 
 O build da Vercel concluiu em `READY`. Publicado no domínio `cognito-seven.vercel.app` pelo deploy `dpl_8fpmeNLKWQfEybJFraKow92egjK7`, com `sourceDigest` `c0a8c7b78c028171a3fc1d2f4fb27bd6121d8abe621acfa7390ee1b8c56527d0`. Os hashes dos arquivos locais foram comparados ao manifesto publicado. Em produção, os metadados OAuth responderam 200; MCP e acesso ERP sem credenciais responderam 401, mantendo a proteção. Evidências da publicação em `.cache/person-type/`.
 

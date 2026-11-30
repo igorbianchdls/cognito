@@ -54,10 +54,10 @@ A interface associa cada resposta à empresa, aos filtros e à atualização que
 
 Migração: `20261009160000_portal_contador_access.sql`. Nenhuma tabela nova; duas colunas booleanas, perfil/permissões, índice, auditoria e função de listagem de documentos. Preserva a auditoria das permissões comerciais existentes.
 
-- `node scripts/shared/shared-smoke.mjs`: regressão local de identidade, perfis, auditoria, convites e suas ordens.
+- `node tests/shared/shared-smoke.mjs`: regressão local de identidade, perfis, auditoria, convites e suas ordens.
 - `node scripts/portaldocontador/database.mjs`: ensaio da migração com rollback no projeto fixado pelo executor.
 - `node scripts/portaldocontador/database.mjs --apply`: exige compilação pronta na Vercel, salva backup privado, aplica e confere a preservação dos dados.
-- `node node_modules/tsx/dist/cli.mjs scripts/portaldocontador/smoke.ts`: consultas, CSV, isolamento e proteção de escrita.
-- `node scripts/portaldocontador/http.mjs`: sessão Clerk real e versão de homologação; `--production` testa o domínio publicado.
+- `node node_modules/tsx/dist/cli.mjs tests/portaldocontador/smoke.ts`: consultas, CSV, isolamento e proteção de escrita.
+- `node tests/portaldocontador/http.mjs`: sessão Clerk real e versão de homologação; `--production` testa o domínio publicado.
 
 Backups privados ficam em `credentials/backups/portaldocontador`. Evidências ficam em `.cache/portaldocontador`, fora do Git. A futura versão com solicitações, encerramento de competência e equipes de escritórios deve ter contratos e tabelas próprios quando esse fluxo for definido.

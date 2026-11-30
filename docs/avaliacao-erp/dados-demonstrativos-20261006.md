@@ -68,7 +68,7 @@ node scripts/erp/seed-realistic-demo.mjs --apply --empresa=2
 node scripts/erp/seed-realistic-demo.mjs --verify --empresa=2
 
 # Handler MCP real, repositórios reais e Supabase:
-node node_modules/tsx/dist/cli.mjs scripts/chatgptplugin-live-read-smoke.ts --all-read --empresa=2
+node node_modules/tsx/dist/cli.mjs tests/plugins/chatgptplugin-live-read-smoke.ts --all-read --empresa=2
 ```
 
 ## Validação

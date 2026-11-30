@@ -1,4 +1,4 @@
-// Integração dos Vídeos no banco local (scripts/notas/banco-local.sh), com o provedor de demonstração.
+// Integração dos Vídeos no banco local (tests/base/banco-local.sh), com o provedor de demonstração.
 // Confere pedido, cota, cancelar, salvar e permissões. Sem NOTAS_TEST_DB_URL, é pulado.
 import { after, before, describe, test } from 'node:test'
 import assert from 'node:assert/strict'

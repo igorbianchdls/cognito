@@ -54,7 +54,7 @@ Depois, registrar as versões em `supabase_migrations.schema_migrations` (ou apl
 
 ## Fase 2: conferência das categorias (antes da migração 9)
 
-A migração 9 separa as 45 categorias de produção: as de produto, serviço, cliente e fornecedor viram categorias de cadastro (mesmo id); as financeiras ficam receita ou despesa; "geral" vira receita ou despesa pelo uso, ou sai da tabela financeira se não tiver uso financeiro (sem apagar). O teste `node scripts/erp/fase2-categorias-smoke.mjs` reproduz cada caso com dados fictícios. Em produção, a conferência é uma leitura (SELECT) das categorias e do uso de cada uma, a ser executada só com autorização.
+A migração 9 separa as 45 categorias de produção: as de produto, serviço, cliente e fornecedor viram categorias de cadastro (mesmo id); as financeiras ficam receita ou despesa; "geral" vira receita ou despesa pelo uso, ou sai da tabela financeira se não tiver uso financeiro (sem apagar). O teste `node tests/erp/fase2-categorias-smoke.mjs` reproduz cada caso com dados fictícios. Em produção, a conferência é uma leitura (SELECT) das categorias e do uso de cada uma, a ser executada só com autorização.
 
 ## Fora das migrações
 

@@ -43,7 +43,7 @@ O menu consultava permissões somente ao montar, sem aguardar a sessão do Clerk
 
 `/api/erp/acesso` mantém a autenticação no handler e passa a responder com erro JSON em caso de sessão ausente, sem o redirecionamento prévio do proxy. O fundo principal compartilhado pelos dashboards passou a branco.
 
-`scripts/erp/sidebar-ui-smoke.mjs` verifica a barra lateral e o hook reais junto com o dashboard: espera pela sessão, menu do proprietário, expansão e navegação financeira, pesquisa, erro e recuperação, resposta inválida, troca de usuário/empresa, ausência legítima de permissões, saída da sessão e menu em celular. Também confere a cor branca calculada e que o menu não cobre o conteúdo. Foram dez verificações aprovadas, além de tipagem e lint.
+`tests/erp/sidebar-ui-smoke.mjs` verifica a barra lateral e o hook reais junto com o dashboard: espera pela sessão, menu do proprietário, expansão e navegação financeira, pesquisa, erro e recuperação, resposta inválida, troca de usuário/empresa, ausência legítima de permissões, saída da sessão e menu em celular. Também confere a cor branca calculada e que o menu não cobre o conteúdo. Foram dez verificações aprovadas, além de tipagem e lint.
 
 A sessão Clerk, navegação/imagem Next e o rodapé de usuário são substituídos apenas no teste local. O endpoint, os componentes, o CSS e as consultas Supabase são reais. As verificações HTTP também cobrem permissões do proprietário, perfil restrito e resposta 401 do endpoint de acesso. Não foi realizado login real em produção nem publicação na Vercel. Captura: `.cache/dashboards/ui/sidebar-dashboard-white.png`.
 

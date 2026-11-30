@@ -49,9 +49,9 @@ Não foram testados nesta execução o login real no ChatGPT, OAuth, o frontend 
 Executar a conferência independente logo após a leitura, com o banco sem alterações entre as duas etapas:
 
 ```text
-node node_modules/tsx/dist/cli.mjs scripts/erp/dashboards-smoke.ts
-node scripts/erp/dashboards-reconcile.mjs
-node scripts/erp/dashboards-http-smoke.mjs
+node node_modules/tsx/dist/cli.mjs tests/erp/dashboards-smoke.ts
+node tests/erp/dashboards-reconcile.mjs
+node tests/erp/dashboards-http-smoke.mjs
 ```
 
 O segundo script exige evidência aprovada gerada há menos de dez minutos e usa transação `REPEATABLE READ READ ONLY` para suas consultas.
@@ -62,4 +62,4 @@ Relatórios locais ignorados pelo Git:
 - `.cache/dashboards/reconcile-smoke.json`
 - `.cache/dashboards/http-smoke.json`
 
-O script novo de conferência é `scripts/erp/dashboards-reconcile.mjs`. Nenhuma correção nos dashboards foi necessária para os cenários testados.
+O script novo de conferência é `tests/erp/dashboards-reconcile.mjs`. Nenhuma correção nos dashboards foi necessária para os cenários testados.

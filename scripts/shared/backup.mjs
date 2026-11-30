@@ -3,7 +3,7 @@ import {readFileSync,writeFileSync,mkdirSync,copyFileSync,constants} from 'node:
 import {createHash} from 'node:crypto'
 import {connection,project} from '../erp/evolution-db.mjs'
 import {catalog} from '../erp/evolution-catalog.mjs'
-import {db,restoreCatalog} from '../erp/evolution-fixture.mjs'
+import {db,restoreCatalog} from '../../tests/erp/evolution-fixture.mjs'
 import {applySharedMigration,migrationFile} from './schema-contract.mjs'
 const client=connection(),folder='.cache/shared',ident=value=>'"'+value.replaceAll('"','""')+'"'
 const digest=value=>createHash('sha256').update(JSON.stringify(value.map(row=>JSON.stringify(row)).sort())).digest('hex')

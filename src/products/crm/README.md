@@ -40,7 +40,7 @@ Enquanto não houver app da Meta, o **canal de teste** permite usar tudo: cria u
 
 ## Testes
 
-`pnpm inbox:smoke` (no CI): webhooks do WhatsApp, Instagram e Messenger, assinatura, tokens cifrados, janela de 24 h e chamadas à Graph API. Com `INBOX_TEST_DB_URL`, testa também o caminho inteiro no banco e as regras de acesso. O CI monta esse banco do zero com `scripts/test-db.sh` (stubs do Supabase em `supabase/tests/stubs.sql` + migrações).
+`pnpm crm:atendimento-smoke` (no CI): webhooks do WhatsApp, Instagram e Messenger, assinatura, tokens cifrados, janela de 24 h e chamadas à Graph API. Com `INBOX_TEST_DB_URL`, testa também o caminho inteiro no banco e as regras de acesso. O CI monta esse banco do zero com `tests/base/test-db.sh` (stubs do Supabase em `supabase/tests/stubs.sql` + migrações).
 
 ## Vendas (dezembro de 2026)
 

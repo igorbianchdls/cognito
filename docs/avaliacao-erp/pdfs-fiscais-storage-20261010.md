@@ -74,7 +74,7 @@ A suíte usa banco real com reversão integral e Storage simulado: projeto/crede
 - Migração de preparação aplicada no banco, mantendo compatibilidade com a aplicação atual e os bytes originais.
 - 17 grupos de testes passaram com banco real e Storage simulado; todas as alterações de teste foram revertidas. Incluem a execução da remoção de `conteudo` em uma transação de teste e leitura/gravação após essa remoção, proteção por empresa na aplicação e no banco, e retomada do backup.
 - Teste integrado do plugin passou: 59 chamadas MCP, cobrindo sete ferramentas fiscais, quatro cenários de emissão simulada, PDF/XML, cancelamento e links expirados/adulterados. Usa protocolo e banco reais, autenticação e Storage simulados; 15 objetos de teste, nenhum arquivo enviado ao Storage real, dados originais preservados. Relatório em `.cache/all-tools/selected-report.json`.
-- 38 verificações de contrato/erros do plugin passaram em `scripts/chatgptplugin-smoke.ts`.
+- 38 verificações de contrato/erros do plugin passaram em `tests/plugins/chatgptplugin-smoke.ts`.
 - Nenhuma política de acesso público/autenticado está configurada no Storage do projeto do ERP, e as tabelas de Storage têm RLS habilitado, conforme levantamento. O acesso fiscal é feito pelo servidor após autorização do ERP; acesso público real será verificado na etapa `live`.
 - Verificação TypeScript dos cinco arquivos de implementação/teste selecionados: zero erros.
 - Encontrados 28 PDFs versionados de 11 notas no banco durante o levantamento.

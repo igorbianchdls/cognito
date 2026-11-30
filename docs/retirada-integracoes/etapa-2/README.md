@@ -52,7 +52,7 @@ Todas as **9 verificações executadas passaram**. Logs em `verificacoes/`.
 | Smoke IA | Código 0; 47 ferramentas | ai.log (arquivo removido na limpeza do repositório) |
 | Segurança local ERP/IA | Código 0 | security.log (arquivo removido na limpeza do repositório) |
 
-O teste novo `scripts/auth/erp-onboarding-smoke.mjs` executa o handler real com fronteiras Clerk/Postgres simuladas: verifica criação/atualização/exclusão de organização, vínculos, convites, usuários e interrupção antes de efeitos quando a verificação de assinatura rejeita o evento. Compila também a árvore real do bootstrap e impede dependências de Integrações/BigQuery. Não é um teste de assinatura criptográfica real nem um cadastro em produção.
+O teste novo `tests/auth/erp-onboarding-smoke.mjs` executa o handler real com fronteiras Clerk/Postgres simuladas: verifica criação/atualização/exclusão de organização, vínculos, convites, usuários e interrupção antes de efeitos quando a verificação de assinatura rejeita o evento. Compila também a árvore real do bootstrap e impede dependências de Integrações/BigQuery. Não é um teste de assinatura criptográfica real nem um cadastro em produção.
 
 O teste novo `scripts/plugin/local-tools-smoke.ts` importa os registros e dispatchers reais, garante que ferramentas locais/artefacts continuam publicadas e chama cada nome retirado diretamente, verificando rejeição. Essas chamadas não acessam banco ou provedores.
 
@@ -65,11 +65,11 @@ node node_modules/typescript/bin/tsc -p tsconfig.erp.json --pretty false
 node node_modules/typescript/bin/tsc -p tsconfig.ai-platform.json --pretty false
 node node_modules/typescript/bin/tsc -p tsconfig.artifacts.json --pretty false
 node node_modules/typescript/bin/tsc -p tsconfig.json --noEmit --incremental false --pretty false
-node scripts/auth/erp-onboarding-smoke.mjs
+node tests/auth/erp-onboarding-smoke.mjs
 node node_modules/tsx/dist/cli.mjs scripts/plugin/local-tools-smoke.ts
 node scripts/plugin/smoke-test.mjs
 node node_modules/tsx/dist/cli.mjs scripts/ai-platform-smoke.ts
-node node_modules/tsx/dist/cli.mjs scripts/erp-security-smoke.ts
+node node_modules/tsx/dist/cli.mjs tests/erp/security-smoke.ts
 ```
 
 Busca final: nenhum redirecionamento ao produto Integrações nem provisionamento BigQuery nas áreas de entrada/auth alteradas. A referência preservada na navegação é `/configuracoes/integracoes-ia`. `git diff --check` passou.

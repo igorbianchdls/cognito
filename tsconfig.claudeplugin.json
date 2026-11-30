@@ -4,7 +4,7 @@
   "include": [
     "next-env.d.ts", "src/types.d.ts", "src/types/**/*.d.ts", "src/products/mcpcore/hosts/**/*.ts", "src/products/mcpcore/**/*.ts",
     "src/app/api/claude/**/*.ts", "src/app/.well-known/oauth-protected-resource/api/claude/**/*.ts",
-    "scripts/claudeplugin-*.ts"
+    "tests/plugins/claudeplugin-*.ts"
   ],
   "exclude": ["node_modules", ".next"]
 }

@@ -67,7 +67,7 @@ Evidências locais: **20 grupos HTTP** com dados fictícios, **27 grupos de banc
 
 Tipos ERP/plugin e catálogo aprovados. Análise estática de 269 arquivos: zero erros, oito avisos existentes e nenhuma ocorrência na nova camada API ou nos dois scripts novos.
 
-Guia e exemplos: `src/products/erp/api/README.md`. Catálogo: `routeCatalog.ts`, mantido por `scripts/erp/api-catalog.mjs`. Teste: `scripts/erp/api-http-smoke.mjs`; relatório em `.cache/erp-api/http-smoke.json`. PGlite não comprova concorrência entre duas sessões PostgreSQL. A instalação final e o build continuam pendentes por falta de espaço em disco.
+Guia e exemplos: `src/products/erp/api/README.md`. Catálogo: `routeCatalog.ts`, mantido por `scripts/erp/api-catalog.mjs`. Teste: `tests/erp/api-http-smoke.mjs`; relatório em `.cache/erp-api/http-smoke.json`. PGlite não comprova concorrência entre duas sessões PostgreSQL. A instalação final e o build continuam pendentes por falta de espaço em disco.
 
 ## Evidências privadas
 

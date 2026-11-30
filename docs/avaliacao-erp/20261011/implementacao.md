@@ -63,14 +63,14 @@ O migrador existente mantém backup dos originais e bloqueia a remoção da colu
 Executar na raiz do repositório, com acesso ao projeto correto em `.env.local`:
 
 ```text
-node scripts/erp/audit-corrections-regression.mjs
-node scripts/erp/audit-credit-pagination.mjs
+node tests/erp/audit-corrections-regression.mjs
+node tests/erp/audit-credit-pagination.mjs
 node scripts/erp/audit-database-corrections.mjs --check
 node scripts/erp/reconcile-portal-history.mjs
-node --import tsx scripts/erp/dashboards-smoke.ts
-node scripts/erp/dashboards-reconcile.mjs
+node --import tsx tests/erp/dashboards-smoke.ts
+node tests/erp/dashboards-reconcile.mjs
 node scripts/erp/api-catalog.mjs
-node scripts/erp/audit-deployment-http.mjs --production
+node tests/erp/audit-deployment-http.mjs --production
 ```
 
 Depois de aplicada, a verificação da migração confirma seu registro e conteúdo; o ensaio de gatilhos e numeração anterior à aplicação está em `.cache/erp-audit/corrections/database-check.json`. As outras evidências ficam em `.cache/erp-audit`, `.cache/dashboards`, `.cache/commercial-documents` e `.cache/fiscal-pdf-storage`. Não publicar backups ou arquivos de ambiente.

@@ -11,7 +11,7 @@ Data: 10/10/2026. Escopo autorizado: os dois erros de PDF/XML da NFS-e e downloa
 
 ## Verificação executada
 
-`scripts/erp/document-consistency-smoke.ts`: quatro cenários aprovados com banco real, permissões do ERP e Storage em memória:
+`tests/erp/document-consistency-smoke.ts`: quatro cenários aprovados com banco real, permissões do ERP e Storage em memória:
 
 1. Alterar o cadastro depois de criar o rascunho mantém PDF e XML com o mesmo tomador.
 2. Editar o rascunho incorpora o novo tomador; retorno posterior não o altera; o PDF da primeira revisão permanece intacto.

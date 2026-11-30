@@ -37,15 +37,15 @@ jobs:
         run: pnpm typecheck
       - name: Lint do produto (tudo menos marketing)
         run: pnpm lint:produtos
-      - name: Smokes (ChatGPT e Claude)
-        run: pnpm test:produtos
-      - name: Banco de teste (stubs do Supabase + migrações)
-        env: { PGHOST: localhost, PGUSER: postgres, PGPASSWORD: postgres }
-        run: scripts/test-db.sh otto_test
-      - name: Regras de acesso no Postgres (Drive, Analytics, Inbox)
+      - name: Testes de regras (sem banco)
+        run: pnpm test:regras
+      - name: Testes de banco (migrações num Postgres de teste, regras de acesso, isolamento entre empresas)
         env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGPASSWORD: postgres
           INBOX_TEST_DB_URL: postgres://postgres:postgres@localhost:5432/otto_test
           WORKSPACE_TEST_DB_URL: postgres://postgres:postgres@localhost:5432/otto_test
-        run: pnpm inbox:smoke && pnpm inbox:crm-smoke && pnpm crm:api-smoke && pnpm crm:vendas-smoke && pnpm workspace:db-smoke
+        run: pnpm test:banco
       - name: Build de produção
         run: pnpm build

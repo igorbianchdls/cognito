@@ -24,7 +24,7 @@ Enquanto uma regra não migra, a coluna **Onde** aponta para o lugar atual (repo
   O código é o do catálogo; `codigo` é o do erro do ERP (padrão `VALIDATION_ERROR`, 422).
 - O servidor usa `exigirRegra(resultado)` de `server/erpRegras.ts`, que lança o `ErpDomainError` com a mensagem da regra.
 - O teste fica ao lado: `vendas.ts` → `vendas.test.ts`, com o executor de testes do Node (`node:test`). Cada teste cita o código da regra no nome.
-- Rodar: `npm run erp:regras`. Também roda no CI, dentro de `npm run test:produtos`.
+- Rodar: `npm run erp:regras`. Também roda no CI, dentro de `npm run test:regras`.
 - O lint (`eslint.config.mjs`) recusa importar banco, `server/`, Supabase, Next ou React dentro desta pasta.
 
 ### Migrar uma regra

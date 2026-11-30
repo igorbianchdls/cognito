@@ -61,7 +61,7 @@ O disco local tem pouco espaço; não foram instaladas dependências nem executa
 
 ### 2. Atualizar a recuperação de backup para o banco atual
 
-`scripts/erp/backup-restore-proof.mjs` ainda consulta `shared.users`, que foi substituída por `shared.usuarios`. Foi confirmado no banco que `shared.users` não existe. Portanto, esse utilitário precisa ser adaptado antes de servir como prova de recuperação atual.
+`tests/erp/backup-restore-proof.mjs` ainda consulta `shared.users`, que foi substituída por `shared.usuarios`. Foi confirmado no banco que `shared.users` não existe. Portanto, esse utilitário precisa ser adaptado antes de servir como prova de recuperação atual.
 
 Existe prova anterior, de 05/10, de restauração isolada de ERP/shared, com 88 tabelas e 4.106 registros. Ela não cobre as novas tabelas fiscais nem plugin, auth e Storage. É necessário gerar uma cópia atual e restaurá-la em ambiente isolado, incluindo PDFs, sequências e o escopo de recuperação escolhido. O script shared de cópia e migração também foi escrito para o estado anterior à mudança de nomes; não é um utilitário genérico atual de recuperação.
 

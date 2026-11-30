@@ -34,7 +34,7 @@ Os contratos de transporte são a base comum; não substituem os esquemas espec�
 ## Validação
 
 - Compilação de tipos: `tsconfig.erp.json`.
-- Teste reproduzível: `node scripts/erp/interface-foundation-smoke.mjs`.
+- Teste reproduzível: `node tests/erp/interface-foundation-smoke.mjs`.
 - 16 cenários offline, incluindo arredondamento, datas, erros, repetição segura, conflitos de chave, permissões durante carregamento, contexto no commit e rollback integral.
 - Integração com PostgreSQL embarcado (PGlite), estrutura restaurada de arquivos locais e registros fictícios. Testes de pagamento usam o repositório real contra esse banco isolado.
 - Resultado detalhado em `etapa-1-testes.json`.

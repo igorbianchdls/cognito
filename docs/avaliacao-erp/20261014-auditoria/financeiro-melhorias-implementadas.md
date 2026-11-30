@@ -25,7 +25,7 @@ Os testes locais não substituem o reteste da próxima publicação com autentic
 - `testes-financeiro-melhorias.mjs`: testes de servidor, sempre em transação desfeita.
 - `testes-financeiro-melhorias-concorrencia.mjs`: duas conexões, fixtures QA na empresa 2 e limpeza ao final.
 - `financeiro-melhorias-regressao.json` e `financeiro-melhorias-concorrencia.json`: resultados locais.
-- `scripts/erp/financial-improvements-ui-fixture.mjs`: componentes reais com HTTP fictício, sem acesso ao banco; servir em 127.0.0.1:3197.
+- `tests/erp/financial-improvements-ui-fixture.mjs`: componentes reais com HTTP fictício, sem acesso ao banco; servir em 127.0.0.1:3197.
 - Capturas em `output/audit-20261014/financeiro-melhorias-*-local.png`. A aparência do ambiente de teste usa CSS simplificado; os componentes e interações são os do ERP.
 
 ## Atualização do fechamento

@@ -63,7 +63,7 @@ Testes: os testes de isolamento atuais continuam obrigatórios (consulta de outr
 ## Etapa 5 — Pendências da avaliação de 06/10
 
 1. **Dependências:** atualizar `braces`, `source-map-js` e `postcss-selector-parser` (overrides se necessário) e repetir build e testes.
-2. **Backup:** corrigir `scripts/erp/backup-restore-proof.mjs` (`shared.users` → `shared.usuarios`), incluir tabelas fiscais e `plugin`, e fazer uma restauração isolada nova.
+2. **Backup:** corrigir `tests/erp/backup-restore-proof.mjs` (`shared.users` → `shared.usuarios`), incluir tabelas fiscais e `plugin`, e fazer uma restauração isolada nova.
 3. **Anexos:** criar o bucket privado `erp-anexos` e provar acesso autorizado, recusa de outra empresa e expiração dos links.
 4. **Concorrência:** baixa, reserva/atendimento e recebimento simultâneos com duas conexões PostgreSQL em banco de teste exclusivo.
 5. **Edição de contato pelo chat:** e-mail, telefone e endereço de clientes e fornecedores em `editar_cadastro`, com validação e prévia.
