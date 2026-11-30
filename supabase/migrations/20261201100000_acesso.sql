@@ -4,7 +4,7 @@
 -- As regras de acesso, gatilhos e valores padrão das tabelas guardam a função pelo identificador interno, então
 -- continuam funcionando sem mudança; os corpos das funções que citam essas pelo nome são reescritos aqui.
 -- Funções de passagem com os nomes antigos ficam em "editor" só até o código novo estar no ar
--- (a migração 20261130130000_acesso_fim as apaga). O schema "editor" fica só com o editor de vídeo.
+-- (a migração 20261201110000_acesso_fim as apaga). O schema "editor" fica só com o editor de vídeo.
 BEGIN;
 
 CREATE SCHEMA acesso;
@@ -32,7 +32,7 @@ BEGIN
 END
 $$;
 
--- Passagem temporária para a versão do aplicativo que ainda chama editor.* (apagada em 20261130130000_acesso_fim).
+-- Passagem temporária para a versão do aplicativo que ainda chama editor.* (apagada em 20261201110000_acesso_fim).
 CREATE FUNCTION editor.uid() RETURNS text LANGUAGE sql STABLE SET search_path = '' AS $$ SELECT acesso.uid() $$;
 CREATE FUNCTION editor.org() RETURNS text LANGUAGE sql STABLE SET search_path = '' AS $$ SELECT acesso.org() $$;
 CREATE FUNCTION editor.member_role(ws text) RETURNS text LANGUAGE sql STABLE SET search_path = '' AS $$ SELECT acesso.member_role(ws) $$;
