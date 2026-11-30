@@ -22,7 +22,9 @@ export function DetalhesNegocio({ id, onChanged }: { id: string; onChanged: () =
   const [empresas, setEmpresas] = useState<{ id: string; nome: string }[]>([])
   const [msg, setMsg] = useState<string | null>(null)
   const d = n.dados
-  useEffect(() => { if (d) { setItens(d.itens.map(({ total: _t, ...i }) => i)); setValores({ ...d.campos_chaves }) } }, [d])
+  // A cada negócio carregado (ou recarregado depois de salvar), os campos editáveis recomeçam dele.
+  const [carregado, setCarregado] = useState<Negocio | undefined>(undefined)
+  if (d && d !== carregado) { setCarregado(d); setItens(d.itens.map(({ total: _t, ...i }) => i)); setValores({ ...d.campos_chaves }) }
   useEffect(() => {
     if (empresa.trim().length < 2) return
     const t = setTimeout(() => void crm<{ empresas: { id: string; nome: string }[] }>('GET', '/empresas', { busca: empresa.trim(), limite: 8 }).then(r => setEmpresas(r.empresas), () => undefined), 250)
@@ -111,11 +113,15 @@ export function Previsao() {
 /** Busca produtos e serviços do ERP pelo nome ou código, com o preço do cadastro. */
 function BuscaErp({ onEscolher }: { onEscolher: (i: { tipo: 'produto' | 'servico'; id: number; nome: string; preco: number }) => void }) {
   const [busca, setBusca] = useState('')
-  const [itens, setItens] = useState<{ tipo: 'produto' | 'servico'; id: number; nome: string; preco: number; codigo?: string }[] | null>(null)
+  const [achados, setAchados] = useState<{ tipo: 'produto' | 'servico'; id: number; nome: string; preco: number; codigo?: string }[] | null>(null)
   const [erro, setErro] = useState<string | null>(null)
+  const curta = busca.trim().length < 2
+  // Com menos de 2 letras a lista some (e o resultado antigo não volta antes da busca nova).
+  if (curta && achados) setAchados(null)
+  const itens = curta ? null : achados
   useEffect(() => {
-    if (busca.trim().length < 2) { setItens(null); return }
-    const t = setTimeout(() => void crm<{ itens: NonNullable<typeof itens> }>('GET', '/erp/itens', { busca: busca.trim() }).then(r => { setItens(r.itens); setErro(null) }, e => setErro((e as Error).message)), 300)
+    if (busca.trim().length < 2) return
+    const t = setTimeout(() => void crm<{ itens: NonNullable<typeof achados> }>('GET', '/erp/itens', { busca: busca.trim() }).then(r => { setAchados(r.itens); setErro(null) }, e => setErro((e as Error).message)), 300)
     return () => clearTimeout(t)
   }, [busca])
   return <div className="mt-2">

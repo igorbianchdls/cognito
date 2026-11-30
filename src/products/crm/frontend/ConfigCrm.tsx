@@ -42,7 +42,8 @@ export function MotivosCard() {
   const r = useCrm<{ motivos: { nome: string; negocios: number }[] }>('/motivos-perda')
   const [texto, setTexto] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
-  useEffect(() => { if (r.dados && texto === null) setTexto(r.dados.motivos.map(m => m.nome).join('\n')) }, [r.dados, texto])
+  // Preenche uma vez, quando os motivos chegam (durante a renderização, sem efeito).
+  if (r.dados && texto === null) setTexto(r.dados.motivos.map(m => m.nome).join('\n'))
   return <Card title="Motivos de perda">
     <p className="mb-2 text-[13px] text-[#666]">Aparecem para escolher ao marcar um negócio como perdido, e o relatório mostra quanto se perde por cada um. Um por linha.</p>
     <textarea value={texto ?? ''} onChange={e => setTexto(e.target.value)} rows={5} aria-label="Motivos de perda" placeholder={'Preço\nConcorrente\nSem resposta\nSem orçamento'} className="w-full rounded-lg border border-[#e2e2e2] px-3 py-2 text-[13px]" />
@@ -64,7 +65,7 @@ export function PontuacaoCard() {
   const tags = useCrm<{ etiquetas: { id: string; nome: string }[] }>('/etiquetas')
   const [regras, setRegras] = useState<Regra[] | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
-  useEffect(() => { if (r.dados && !regras) setRegras(r.dados.regras.map(x => { const c = x.regras.condicoes[0] ?? { campo: 'comprou', op: 'sim' }; return { nome: x.nome, pontos: x.pontos, campo: c.campo, op: c.op, valor: c.valor === undefined ? '' : String(c.valor) } })) }, [r.dados, regras])
+  if (r.dados && !regras) setRegras(r.dados.regras.map(x => { const c = x.regras.condicoes[0] ?? { campo: 'comprou', op: 'sim' }; return { nome: x.nome, pontos: x.pontos, campo: c.campo, op: c.op, valor: c.valor === undefined ? '' : String(c.valor) } }))
   const chave = (x: { campo: string; op: string }) => `${x.campo}:${x.op}`
   async function salvar() {
     try {

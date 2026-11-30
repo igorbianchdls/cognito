@@ -48,13 +48,17 @@ function Quadro({ inicial }: { inicial: string | null }) {
   useEffect(() => { const t = setTimeout(() => setFiltro(f => ({ ...f, busca: busca.trim() || undefined })), 300); return () => clearTimeout(t) }, [busca])
   // O negócio aberto por link (?negocio=) escolhe o funil dele.
   useEffect(() => {
-    if (!funis.dados || atual) return
-    if (inicial) void crm<{ funil_id: string }>('GET', `/negocios/${inicial}`).then(n => setAtual(n.funil_id), () => setAtual(funis.dados!.funis[0]?.id ?? null))
-    else setAtual(funis.dados.funis[0]?.id ?? null)
+    if (!funis.dados || atual || !inicial) return
+    void crm<{ funil_id: string }>('GET', `/negocios/${inicial}`).then(n => setAtual(n.funil_id), () => setAtual(funis.dados!.funis[0]?.id ?? null))
   }, [funis.dados, atual, inicial])
+  // Sem link: o primeiro funil (durante a renderização, sem efeito).
+  const primeiro = funis.dados?.funis[0]?.id
+  if (!inicial && !atual && primeiro) setAtual(primeiro)
   const consulta = useMemo(() => (atual ? { funil: atual, situacao: 'todos', ordenar: 'posicao', limite: 1000, ...filtro } : undefined), [atual, filtro])
   const lista = useCrm<{ negocios: Negocio[]; total: number }>(atual ? '/negocios' : null, consulta)
-  useEffect(() => { if (lista.dados) setLocal(lista.dados.negocios) }, [lista.dados])
+  // A cada lista carregada, a cópia local (que o arrastar altera na hora) recomeça dela.
+  const [carregada, setCarregada] = useState<Negocio[] | undefined>(undefined)
+  if (lista.dados && lista.dados.negocios !== carregada) { setCarregada(lista.dados.negocios); setLocal(lista.dados.negocios) }
   const funil = funis.dados?.funis.find(f => f.id === atual)
   const negocios = local ?? []
   const recarregar = () => { lista.recarregar(); funis.recarregar() }
@@ -162,7 +166,7 @@ function Painel({ id, funil, membros, onFechar, onMudou }: { id: string; funil: 
   const [busca, setBusca] = useState(''), [achados, setAchados] = useState<{ id: string; nome: string }[]>([])
   const [msg, setMsg] = useState<string | null>(null)
   const d = n.dados
-  useEffect(() => { if (d && !form) { setForm({ titulo: d.titulo, valor: d.valor === undefined ? '' : String(d.valor), previsao: d.previsao ?? '', etapa: d.etapa_id, responsavel: d.responsavel_id ?? '', anotacoes: d.anotacoes ?? '', motivo_perda: d.motivo_perda ?? '' }); setContato(d.contato_id ? { id: d.contato_id, nome: d.contato ?? '' } : null) } }, [d, form])
+  if (d && !form) { setForm({ titulo: d.titulo, valor: d.valor === undefined ? '' : String(d.valor), previsao: d.previsao ?? '', etapa: d.etapa_id, responsavel: d.responsavel_id ?? '', anotacoes: d.anotacoes ?? '', motivo_perda: d.motivo_perda ?? '' }); setContato(d.contato_id ? { id: d.contato_id, nome: d.contato ?? '' } : null) }
   useEffect(() => {
     if (busca.trim().length < 2) return
     const t = setTimeout(() => void crm<{ contatos: { id: string; nome: string }[] }>('GET', '/contatos', { busca: busca.trim(), limite: 8 }).then(r => setAchados(r.contatos), () => undefined), 250)
