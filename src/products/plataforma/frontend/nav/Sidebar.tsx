@@ -5,7 +5,7 @@
 //   "Buscar" com Ctrl+K
 //   abas dos produtos em ícones (ERP, Marketing, CRM, Notas, Analytics); a aberta mostra o nome, como "Home" no Notion
 //   a lista do produto aberto (na aba Notas, a árvore de páginas)
-//   rodapé: empresa | ajuda e configurações
+//   rodapé: empresa | conta da pessoa, ajuda e configurações (as telas não têm barra no topo)
 import * as React from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
@@ -16,7 +16,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@/components/ui/input"
 import { Sidebar, useSidebar } from "@/components/ui/sidebar"
 import { cn } from "@/lib/utils"
-import { CompanySwitcher } from "../empresa/Seletor"
+import { CompanySwitcher, roleLabel } from "../empresa/Seletor"
+import { useOrganization } from "@clerk/nextjs"
+import { AuthUserMenu } from "@/products/auth/frontend/components/AuthUserMenu"
 import { createActions, isActive, produtoDaPagina, produtosDaCategoria, sections, type NavigationItem, type ProdutoId } from "./secoes"
 import { useEmpresaAtiva } from "../empresa/useEmpresaAtiva"
 import { useErpAccess } from "@/products/erp/frontend/hooks/useErpAccess"
@@ -52,6 +54,7 @@ export function AppSidebar({ className, style, ...props }: React.ComponentProps<
   const router = useRouter()
   const access = useErpAccess()
   const notas = useNotasOpcional()
+  const { membership } = useOrganization()
   const { toggleSidebar, isMobile, setOpenMobile } = useSidebar()
   const [searchOpen, setSearchOpen] = React.useState(false)
   const [query, setQuery] = React.useState("")
@@ -152,6 +155,7 @@ export function AppSidebar({ className, style, ...props }: React.ComponentProps<
 
           <div className={x.rodape}>
             <div className={x.empresa}><CompanySwitcher /></div>
+            <AuthUserMenu variant="header" subtitle={membership?.role ? roleLabel[membership.role] ?? "Membro" : undefined} />
             <button type="button" className={x.icone} title="Ajuda" aria-label="Ajuda" onClick={() => setSearchOpen(true)}><CircleHelp size={18} strokeWidth={1.8} /></button>
             <Link href="/configuracoes" onClick={fecharNoCelular} className={cn(x.icone, pathname.startsWith("/configuracoes") && x.iconeOn)} title="Configurações" aria-label="Configurações">
               <Settings size={18} strokeWidth={1.8} />

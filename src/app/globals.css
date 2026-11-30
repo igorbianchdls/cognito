@@ -8,8 +8,9 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  /* Height of the top bar of the app (AppHeader); full-height screens subtract it. */
-  --app-header-h: 56px;
+  /* Altura de uma barra no topo das telas, que as telas de altura total descontam. As telas não têm mais barra no
+     topo (o menu tem tudo), então é 0; fica a variável para uma barra futura não exigir mudar cada tela. */
+  --app-header-h: 0px;
   --background: #ffffff;
   --foreground: #181818;
   --card: #ffffff;
@@ -112,6 +113,8 @@
   --ui-pad-x: calc(var(--ui-space) * 1.333);
   --ui-pad-y: var(--ui-space);
 }
+/* No celular o menu é uma gaveta e o botão de abrir fica no canto de cima: as telas começam abaixo dele. */
+@media (max-width: 767px) { :root { --app-header-h: 48px; } }
 
 .dark {
   --background: #ffffff;
