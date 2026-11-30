@@ -43,7 +43,7 @@ describe('Editor de vídeo — telas de ponta a ponta', () => {
     page.setDefaultTimeout(20000)
     page.on('pageerror', e => erros.push(`[${testeAtual}] ${String(e)}`))
     page.on('console', m => { if (m.type() === 'error') erros.push(`[${testeAtual}] console: ${m.text().slice(0, 300)}`) })
-    await page.goto(`${BASE}/editor/${PROJETO}`, { waitUntil: 'domcontentloaded' })
+    await page.goto(`${BASE}/marketing/editor/${PROJETO}`, { waitUntil: 'domcontentloaded' })
     await page.getByRole('button', { name: 'Mídia' }).first().waitFor({ timeout: 120000 })
     // Na primeira visita o servidor de desenvolvimento ainda compila partes da tela e pode recarregar a página:
     // espera assentar e recarrega uma vez antes de começar.
@@ -235,9 +235,9 @@ describe('Editor de vídeo — telas de ponta a ponta', () => {
     await page.getByRole('button', { name: 'Versões' }).click()
     await page.waitForFunction(() => [...document.querySelectorAll('[data-versao] b')].some(b => b.textContent?.startsWith('Exportado em')), null, { timeout: 30000 })
     await page.getByRole('button', { name: 'Fechar o histórico' }).click()
-    await page.goto(`${BASE}/editor`, { waitUntil: 'domcontentloaded' })
+    await page.goto(`${BASE}/marketing/editor`, { waitUntil: 'domcontentloaded' })
     await page.locator('[class*=origem]').filter({ hasText: /Exportado em/ }).first().waitFor({ timeout: 30000 })
-    await page.goto(`${BASE}/editor/${PROJETO}`, { waitUntil: 'domcontentloaded' })
+    await page.goto(`${BASE}/marketing/editor/${PROJETO}`, { waitUntil: 'domcontentloaded' })
     await clipe('vertical.mp4').first().waitFor({ timeout: 60000 })
   })
 
@@ -245,7 +245,7 @@ describe('Editor de vídeo — telas de ponta a ponta', () => {
     // Mesma janela do navegador (o projeto está guardado nela), só que com a largura de um celular.
     const cel = await page.context().newPage()
     await cel.setViewportSize({ width: 390, height: 844 })
-    await cel.goto(`${BASE}/editor/${PROJETO}`, { waitUntil: 'domcontentloaded' })
+    await cel.goto(`${BASE}/marketing/editor/${PROJETO}`, { waitUntil: 'domcontentloaded' })
     await cel.locator('[data-clip-id]').first().waitFor({ timeout: 60000 })
     const r = await cel.locator('[data-clip-id]').first().boundingBox()
     assert.ok(r && r.y + r.height < 844, `linha do tempo visível sem rolar (y=${r?.y})`)

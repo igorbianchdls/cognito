@@ -3,7 +3,7 @@
 // Folders and files in grid or list, with selection (click, Ctrl, Shift), drag to move and context menus.
 import { useRef } from 'react'
 import { ArrowDown, ArrowUp, Check, FileText, Film, Folder, Image as ImageIcon, MoreVertical, Music, Star } from 'lucide-react'
-import { formatDate, formatSize } from '@/products/editor/frontend/lib/format'
+import { formatDate, formatSize } from '@/products/marketing/frontend/lib/format'
 import { folderLabel, folderStats, itemKey, type DFile, type DFolder, type Item } from '../store'
 import { useDriveState } from '../hooks'
 import { Thumb } from '../Thumb'

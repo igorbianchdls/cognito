@@ -1,4 +1,4 @@
-import { MarketingShell } from '@/products/editor/frontend/shell/MarketingShell'
+import { MarketingShell } from '@/products/marketing/frontend/shell/MarketingShell'
 import { DriveAccountSync } from '@/products/drive/frontend/shell/DriveAccountSync'
 
 export const metadata = { title: 'Drive · Otto' }

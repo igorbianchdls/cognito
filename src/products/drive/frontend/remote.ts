@@ -2,7 +2,7 @@
 // Pure module (no React). The store calls these; nothing here touches the in-memory state.
 import { supabase } from './lib/supabase'
 import type { FileKind } from './data'
-import type { WorkspaceContext } from '@/products/editor/frontend/lib/sync'
+import type { WorkspaceContext } from '@/products/marketing/frontend/lib/sync'
 
 export type DriveContext = WorkspaceContext
 export type Row = Record<string, unknown>
@@ -51,7 +51,7 @@ export async function fetchDrive(ctx: DriveContext) {
 // ---------- writes (shared queue) ----------
 
 // Same save queue as the editor and Social; rows go to the drive schema.
-export { idle, onRemoteError, persist } from '@/products/editor/frontend/lib/sync'
+export { idle, onRemoteError, persist } from '@/products/marketing/frontend/lib/sync'
 export const db = () => supabase()
 
 // ---------- storage ----------

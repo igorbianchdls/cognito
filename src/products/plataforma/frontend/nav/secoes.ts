@@ -37,7 +37,7 @@ export type Section = { id: SecaoId; title: string; items: NavigationItem[]; alw
 export const sections: Section[] = [
   {
     id: "marketing", title: "Marketing", items: [
-      { title: "Editor", url: "/editor", icon: IconVideoFilled },
+      { title: "Editor", url: "/marketing/editor", icon: IconVideoFilled },
       ...(RECURSOS.videos ? [{ title: "Vídeos", url: "/marketing/videos", icon: IconSparkles2Filled }] : []),
       { title: "Sound effects", url: "/marketing/sound-effects", icon: IconHeadphonesFilled },
     ],
@@ -155,7 +155,7 @@ export const createActions: { title: string; url: string; capability?: ErpCapabi
   { title: "Novo orçamento", url: "/erp/vendas/orcamentos", capability: "erp.vendas.visualizar", categorias: ["gestao", "completo"] },
   { title: "Nova conta a pagar", url: "/erp/financeiro/contas-a-pagar", capability: "erp.financeiro.visualizar", categorias: ["gestao", "completo"] },
   { title: "Nova conta a receber", url: "/erp/financeiro/contas-a-receber", capability: "erp.financeiro.visualizar", categorias: ["gestao", "completo"] },
-  { title: "Novo vídeo", url: "/editor", categorias: ["marketing", "completo"] },
+  { title: "Novo vídeo", url: "/marketing/editor", categorias: ["marketing", "completo"] },
   { title: "Novo contato", url: "/crm/contatos", categorias: ["atendimento", "completo"] },
   ...(RECURSOS.videos ? [{ title: "Gerar vídeo com IA", url: "/marketing/videos", categorias: ["marketing", "completo"] as Categoria[] }] : []),
 ]

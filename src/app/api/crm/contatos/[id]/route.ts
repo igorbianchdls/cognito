@@ -1,4 +1,4 @@
-import { removeObjects } from '@/products/mcpcore/domains/editor/server/media'
+import { removeObjects } from '@/products/mcpcore/domains/workspace/server/media'
 import { appDb, InboxError } from '@/products/crm/server/db'
 import { deleteContact } from '@/products/crm/server/actions'
 import { handle, json, UUID } from '@/products/crm/server/http'

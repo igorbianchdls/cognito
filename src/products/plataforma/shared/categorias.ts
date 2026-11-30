@@ -24,4 +24,4 @@ export const secoesPorCategoria: Record<Categoria, SecaoId[]> = {
 }
 
 /** Where the app opens (the "/" address) for each category. */
-export const inicioPorCategoria: Record<Categoria, string> = { marketing: '/editor', gestao: '/erp', atendimento: '/crm', completo: '/erp' }
+export const inicioPorCategoria: Record<Categoria, string> = { marketing: '/marketing/editor', gestao: '/erp', atendimento: '/crm', completo: '/erp' }

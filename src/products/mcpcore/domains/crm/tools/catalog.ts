@@ -6,7 +6,7 @@ import { PluginError } from '../../../shared/contracts'
 import { documentarTudo } from '@/lib/api/documentar'
 import { appDb, InboxError, type Db, type Query } from '@/products/crm/server/db'
 import { OPERACOES_CRM, type OperacaoCrm } from '@/products/crm/server/operacoes'
-import { removeObjects } from '../../editor/server/media'
+import { removeObjects } from '../../workspace/server/media'
 import { company, tool, type ToolContext, type WorkspaceTool } from '../../workspace/context'
 
 const pessoa = (ctx: ToolContext) => ctx.as(async m => ({ userId: m.userId, orgId: m.ws }))

@@ -1,10 +1,10 @@
 'use client'
 
 import { FileText, Film, Image as ImageIcon, Music } from 'lucide-react'
-import { formatDuration } from '@/products/editor/frontend/lib/format'
+import { formatDuration } from '@/products/marketing/frontend/lib/format'
 import { useFileUrl } from './hooks'
 import type { DFile } from './store'
-import s from '@/products/editor/frontend/shell/ui.module.css'
+import s from '@/products/marketing/frontend/shell/ui.module.css'
 
 const icons = { video: Film, image: ImageIcon, audio: Music, text: FileText }
 

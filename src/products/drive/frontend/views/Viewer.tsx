@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, Clapperboard, Download, Send, Star, Trash2, X } from 'lucide-react'
-import { formatDateTime, formatDuration, formatSize } from '@/products/editor/frontend/lib/format'
+import { formatDateTime, formatDuration, formatSize } from '@/products/marketing/frontend/lib/format'
 import { folderLabel, type DFile } from '../store'
 import { readText, useDriveState, useFileUrl } from '../hooks'
 import { Thumb } from '../Thumb'

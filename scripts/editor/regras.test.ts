@@ -2,10 +2,10 @@
 // Uso: npm run editor:regras
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { podar, type Version } from '../../src/products/editor/frontend/editor/project/store'
-import { resumoMudancas } from '../../src/products/editor/frontend/editor/versions/util'
-import { sampleProjects } from '../../src/products/editor/frontend/editor/project/data'
-import { addClip } from '../../src/products/editor/frontend/editor/project/ops'
+import { podar, type Version } from '../../src/products/marketing/frontend/editor/project/store'
+import { resumoMudancas } from '../../src/products/marketing/frontend/editor/versions/util'
+import { sampleProjects } from '../../src/products/marketing/frontend/editor/project/data'
+import { addClip } from '../../src/products/marketing/frontend/editor/project/ops'
 
 const agora = new Date('2026-11-28T12:00:00')
 const em = (horas: number) => { const d = new Date(agora.getTime() - horas * 3600000); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) }

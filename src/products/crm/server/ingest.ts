@@ -1,7 +1,7 @@
 // What arrives from the Meta webhook (or the test channel) becomes contacts, conversations and messages.
 // Runs with the service connection: the webhook has no person, the channel's external id says which company it is.
 import { randomUUID } from 'node:crypto'
-import { safeName } from '@/products/mcpcore/domains/editor/server/media'
+import { safeName } from '@/products/mcpcore/domains/workspace/server/media'
 import { previewOf, type ChannelKind } from '../shared/rules'
 import type { Query } from './db'
 import type { CommentEvent, InboundMessage, MetaEvent, StatusUpdate } from './meta'

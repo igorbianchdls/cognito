@@ -2,8 +2,8 @@
 
 import { useEffect } from 'react'
 import { useAuth } from '@clerk/nextjs'
-import { setWorkspace } from '@/products/editor/frontend/lib/sync'
-import { supabaseConfigured } from '@/products/editor/frontend/lib/supabase'
+import { setWorkspace } from '@/products/marketing/frontend/lib/sync'
+import { supabaseConfigured } from '@/products/marketing/frontend/lib/supabase'
 import { connectDrive } from '../store'
 
 /**

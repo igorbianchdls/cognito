@@ -2,8 +2,8 @@
 // (schema drive). Big files and uploads from a computer go through the code path (Claude Code with the Otto key).
 import { z } from 'zod'
 import { PluginError } from '../../../shared/contracts'
-import type { Member } from '../../editor/server/database'
-import { download, removeObjects, signObject, storeFile } from '../../editor/server/media'
+import type { Member } from '../../workspace/server/database'
+import { download, removeObjects, signObject, storeFile } from '../../workspace/server/media'
 import { company, confirmed, tool, uuid, type WorkspaceTool } from '../../workspace/context'
 
 const kinds = { video: 'video', imagem: 'image', audio: 'audio', texto: 'text' } as const

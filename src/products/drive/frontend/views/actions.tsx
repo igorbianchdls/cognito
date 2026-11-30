@@ -6,8 +6,8 @@ import { useRouter } from 'next/navigation'
 import { Check, Clapperboard, Copy, Download, Eye, FolderInput, FolderOpen, FolderPlus, FolderUp, Pencil, RotateCcw, Star, StarOff, Trash2, Upload } from 'lucide-react'
 import { downloadBlob } from '../blobs'
 import { downloadObject, onRemoteError } from '../remote'
-import { notify } from '@/products/editor/frontend/lib/notify'
-import { newProjectId } from '@/products/editor/frontend/editor/project/store'
+import { notify } from '@/products/marketing/frontend/lib/notify'
+import { newProjectId } from '@/products/marketing/frontend/editor/project/store'
 import { createFolder, deleteForever, remoteDrive, duplicateFiles, emptyTrash, getDriveState, isFavorite, markOpened, moveItems, rename, restoreItems, setFavorite, trashItems, uploadFiles, type DFile, type Item } from '../store'
 import { useDriveState } from '../hooks'
 import { ConfirmDialog, ContextMenu, MoveDialog, NameDialog, type MenuItem, type MenuState } from './ui'
@@ -71,7 +71,7 @@ export function useDriveActions(where?: { driveId: string; folderId: string | nu
     for (const f of list) if (f.uploaded && await (remoteDrive ? !!f.storagePath && downloadObject(f.storagePath, f.name) : downloadBlob(f.id, f.name))) got++
     setToast(got ? `Baixando ${got} ${got === 1 ? 'arquivo' : 'arquivos'}.` : 'Arquivos de exemplo não têm conteúdo para baixar.')
   }
-  const edit = (list: DFile[]) => { const ok = list.filter(f => f.kind !== 'text'); if (ok.length) router.push(`/editor/${newProjectId()}?arquivos=${ok.map(f => f.id).join(',')}`) }
+  const edit = (list: DFile[]) => { const ok = list.filter(f => f.kind !== 'text'); if (ok.length) router.push(`/marketing/editor/${newProjectId()}?arquivos=${ok.map(f => f.id).join(',')}`) }
   const trash = (items: Item[]) => { trashItems(items); setToast(`${label(items)} ${items.length === 1 ? 'foi para' : 'foram para'} a lixeira.`) }
   const favorite = (items: Item[]) => { const on = !items.every(isFavorite); setFavorite(items, on); setToast(on ? 'Adicionado aos favoritos.' : 'Removido dos favoritos.') }
 

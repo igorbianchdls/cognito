@@ -1,5 +1,5 @@
 // Incoming attachments are copied from Meta (their links expire) to the drive bucket, under "<empresa>/crm/…".
-import { uploadObject } from '@/products/mcpcore/domains/editor/server/media'
+import { uploadObject } from '@/products/mcpcore/domains/workspace/server/media'
 import type { Query } from './db'
 import { unseal } from './crypto'
 import type { IngestDeps } from './ingest'

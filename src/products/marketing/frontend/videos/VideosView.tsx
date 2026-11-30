@@ -8,7 +8,7 @@ import {
 } from '@/products/marketing/shared/videoModels'
 import { PromptBar, RASCUNHO_INICIAL, type Rascunho } from './PromptBar'
 import { copyVideoToDrive, VIDEOS_FOLDER } from './toDrive'
-import s from '@/products/editor/frontend/shell/ui.module.css'
+import s from '@/products/marketing/frontend/shell/ui.module.css'
 import x from './videos.module.css'
 
 type Video = {

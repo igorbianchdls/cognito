@@ -2,7 +2,7 @@
 // Signed in (Supabase configured), the state mirrors the workspace's rows: every action updates the screen at once
 // and saves in the background; a failed save reloads from the database. Without Supabase it is the offline demo
 // kept in this browser (localStorage + IndexedDB).
-import { supabaseConfigured } from '@/products/editor/frontend/lib/supabase'
+import { supabaseConfigured } from '@/products/marketing/frontend/lib/supabase'
 import { files as seedFiles, folders as seedFolders, drives as seedDrives, type FileKind, type Folder, type MediaFile, type Drive } from './data'
 import { deleteBlob, putBlob, copyBlob } from './blobs'
 import { copyObject, db, fetchDrive, idle, makeThumb, objectPath, onRemoteError, persist, removeObjects, toneOf, uploadObject, type DriveContext } from './remote'

@@ -7,7 +7,7 @@ import { seal } from './crypto'
 import { ingest, type IngestDeps } from './ingest'
 import { subscribeWhatsApp, whatsappNumber } from './meta'
 import { deliver, deliverMedia, TARGET_SQL, type MediaPayload, type SendTarget } from './send'
-import { safeName, uploadObject } from '@/products/mcpcore/domains/editor/server/media'
+import { safeName, uploadObject } from '@/products/mcpcore/domains/workspace/server/media'
 
 export type ActionDeps = { db: Db; send?: typeof fetch; storeMedia?: IngestDeps['storeMedia'] }
 

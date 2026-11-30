@@ -1,10 +1,10 @@
 // Video tools without a database: the timeline operations they add, the conversion to seconds and Portuguese
 // fields, file probing and the link checks of video_enviar_arquivo. The database flows are in marketing-db-smoke.ts.
 import assert from 'node:assert/strict'
-import { cutRange, scaleTime, projectDuration } from '../src/products/editor/frontend/editor/project/ops'
-import type { Project } from '../src/products/editor/frontend/editor/project/types'
-import { propsToStyle, styleSchema, styleToProps } from '../src/products/mcpcore/domains/editor/server/convert'
-import { download, probe } from '../src/products/mcpcore/domains/editor/server/media'
+import { cutRange, scaleTime, projectDuration } from '../src/products/marketing/frontend/editor/project/ops'
+import type { Project } from '../src/products/marketing/frontend/editor/project/types'
+import { propsToStyle, styleSchema, styleToProps } from '../src/products/mcpcore/domains/video/server/convert'
+import { download, probe } from '../src/products/mcpcore/domains/workspace/server/media'
 import { PluginError } from '../src/products/mcpcore/shared/contracts'
 
 const project = (): Project => ({ id: 'p', name: 'Teste', format: '9:16', background: '#000', updatedAt: '', tracks: [

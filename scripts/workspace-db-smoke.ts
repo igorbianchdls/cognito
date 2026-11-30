@@ -331,9 +331,9 @@ async function main() {
     const projetoId = crypto.randomUUID()
     const dados = { id: projetoId, name: 'Reel loja', format: '9:16', background: '#000', updatedAt: '2026-11-28T10:00',
       tracks: [{ id: 't1', kind: 'video', clips: [{ id: 'c1', start: 0, duration: 600, trimStart: 0, props: { fileId, box: { x: 0, y: 0, w: 100, h: 100 } } }] }] }
-    await admin.query("INSERT INTO editor.projects (id, workspace_id, name, format, data) VALUES ($1, 'org_A', 'Reel loja', '9:16', $2)", [projetoId, dados])
-    const { rows: [pausa] } = await admin.query("INSERT INTO editor.comentarios (project_id, workspace_id, segundo, texto, autor_nome) VALUES ($1, 'org_A', 5, 'corta essa pausa', 'Ana') RETURNING id", [projetoId])
-    const { rows: [zoom] } = await admin.query("INSERT INTO editor.comentarios (project_id, workspace_id, segundo, texto, autor_nome) VALUES ($1, 'org_A', 12, 'zoom lento aqui', 'Ana') RETURNING id", [projetoId])
+    await admin.query("INSERT INTO marketing.video_projects (id, workspace_id, name, format, data) VALUES ($1, 'org_A', 'Reel loja', '9:16', $2)", [projetoId, dados])
+    const { rows: [pausa] } = await admin.query("INSERT INTO marketing.video_comments (project_id, workspace_id, segundo, texto, autor_nome) VALUES ($1, 'org_A', 5, 'corta essa pausa', 'Ana') RETURNING id", [projetoId])
+    const { rows: [zoom] } = await admin.query("INSERT INTO marketing.video_comments (project_id, workspace_id, segundo, texto, autor_nome) VALUES ($1, 'org_A', 12, 'zoom lento aqui', 'Ana') RETURNING id", [projetoId])
     const lista = (await ok('video_listar_projetos', {})).projetos
     assert.equal(lista.find((x: { id: string }) => x.id === projetoId)?.comentarios_abertos, 2)
     const lido = await ok('video_ler_projeto', { projeto_id: projetoId })
@@ -348,12 +348,12 @@ async function main() {
       acoes: [{ tipo: 'zoom', clipe: 'c1', escala: 1.3, de: 10, ate: 14 }, { tipo: 'cortar_trecho', de: 4, ate: 6 }] })
     assert.equal(feito.versao, 'Seguindo 2 comentários'); assert.equal(feito.comentarios_resolvidos, 2); assert.deepEqual(feito.comentarios_abertos_restantes, [])
     assert.equal(feito.projeto.duracao_s, 18)
-    const { rows: versoes } = await admin.query('SELECT label, tipo, nomeada, autor FROM editor.project_versions WHERE project_id = $1 ORDER BY created_at', [projetoId])
+    const { rows: versoes } = await admin.query('SELECT label, tipo, nomeada, autor FROM marketing.video_project_versions WHERE project_id = $1 ORDER BY created_at', [projetoId])
     assert.deepEqual(versoes.map((v: { tipo: string; nomeada: boolean }) => [v.tipo, v.nomeada]), [['antes', false], ['manual', true]], 'guarda o antes e cria a versão nova')
     assert.equal(versoes[1].label, 'Seguindo 2 comentários'); assert.equal(versoes[1].autor, 'ChatGPT')
-    const { rows: comentarios } = await admin.query('SELECT resolvido_em IS NOT NULL AS ok, resolvido_na_versao_id IS NOT NULL AS versao FROM editor.comentarios WHERE project_id = $1', [projetoId])
+    const { rows: comentarios } = await admin.query('SELECT resolvido_em IS NOT NULL AS ok, resolvido_na_versao_id IS NOT NULL AS versao FROM marketing.video_comments WHERE project_id = $1', [projetoId])
     assert(comentarios.every((c: { ok: boolean; versao: boolean }) => c.ok && c.versao), 'comentários resolvidos na versão nova')
-    const { rows: [projeto] } = await admin.query('SELECT data FROM editor.projects WHERE id = $1', [projetoId])
+    const { rows: [projeto] } = await admin.query('SELECT data FROM marketing.video_projects WHERE id = $1', [projetoId])
     const clipes = projeto.data.tracks[0].clips
     assert.equal(clipes.length, 2, 'o corte divide o vídeo em dois')
     assert(clipes.some((c: { props: { keyframes?: { scale: number }[] } }) => c.props.keyframes?.some(k => k.scale === 1.3)), 'zoom aplicado')

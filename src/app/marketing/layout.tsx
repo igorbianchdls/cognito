@@ -1,8 +1,7 @@
-import { MarketingShell } from '@/products/editor/frontend/shell/MarketingShell'
-
 export const metadata = { title: 'Marketing · Otto' }
 
-/** Marketing: vídeos com IA, sound effects e notificações, na seção Marketing do menu (o Editor tem a sua rota). */
+/** Marketing: editor de vídeo, vídeos com IA, sound effects e notificações. O menu fica em (menu) e na página inicial do
+ * editor; um projeto aberto no editor ocupa a tela toda. */
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
-  return <MarketingShell>{children}</MarketingShell>
+  return <>{children}</>
 }

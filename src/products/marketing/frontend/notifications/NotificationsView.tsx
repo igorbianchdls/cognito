@@ -5,11 +5,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, Bell, BellOff, Blocks, CalendarClock, Check, CheckCheck, FileText, FolderUp, HardDrive, MessageCircle, MoreVertical, Send, Trash2, UserRoundX } from 'lucide-react'
 import { fraseDoAviso, lerAvisos, resumoDoAviso, useAvisosNotas } from '@/products/notas/frontend/avisos'
 import { usePessoas } from '@/products/notas/frontend/base/pessoas'
-import { formatDateTime } from '@/products/editor/frontend/lib/format'
+import { formatDateTime } from '@/products/marketing/frontend/lib/format'
 import { useSettings } from '../settings/store'
 import { kindInfo, type AppNotification, type NotificationKind } from './data'
 import { removeNotifications, restoreNotifications, setRead, useNotifications } from './store'
-import s from '@/products/editor/frontend/shell/ui.module.css'
+import s from '@/products/marketing/frontend/shell/ui.module.css'
 import n from './notifications.module.css'
 
 const icons: Record<NotificationKind, typeof Bell> = { publicado: Send, erro: AlertTriangle, agendado: CalendarClock, comentario: MessageCircle, conta: UserRoundX, plugin: Blocks, armazenamento: HardDrive, arquivos: FolderUp, notas: FileText }

@@ -9,7 +9,7 @@ import {
 import { useAuth } from '@clerk/nextjs'
 import { categoryPt, subcategoryPt } from '@/products/marketing/shared/soundTaxonomy'
 import { copySoundEffectToDrive, SFX_FOLDER } from './toDrive'
-import s from '@/products/editor/frontend/shell/ui.module.css'
+import s from '@/products/marketing/frontend/shell/ui.module.css'
 import x from './sounds.module.css'
 
 type SoundEffect = {

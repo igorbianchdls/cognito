@@ -1,4 +1,4 @@
-import { signObject } from '@/products/mcpcore/domains/editor/server/media'
+import { signObject } from '@/products/mcpcore/domains/workspace/server/media'
 import { appDb, InboxError } from '@/products/crm/server/db'
 import { mediaPath } from '@/products/crm/server/actions'
 import { handle, UUID } from '@/products/crm/server/http'

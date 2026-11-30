@@ -18,6 +18,6 @@ log="$(mktemp)"
 NODE_ENV=development NOTAS_TESTE_USUARIO=ana:org_a EDITOR_TRANSCRICAO_TESTE=1 ANTHROPIC_API_KEY= NEXT_PUBLIC_EDITOR_REMOTE= npx next dev -p "$porta" >"$log" 2>&1 &
 servidor=$!
 trap 'kill $servidor 2>/dev/null || true; pkill -f "next dev -p $porta" 2>/dev/null || true; rm -rf "$midia"' EXIT
-for _ in $(seq 1 90); do curl -sf -o /dev/null "http://localhost:$porta/editor" && break; sleep 2; done
-curl -s -o /dev/null --max-time 300 "http://localhost:$porta/editor/aquecer" || true
+for _ in $(seq 1 90); do curl -sf -o /dev/null "http://localhost:$porta/marketing/editor" && break; sleep 2; done
+curl -s -o /dev/null --max-time 300 "http://localhost:$porta/marketing/editor/aquecer" || true
 EDITOR_UI_URL="http://localhost:$porta" EDITOR_UI_MIDIA="$midia" node --test scripts/editor/ui.test.mjs

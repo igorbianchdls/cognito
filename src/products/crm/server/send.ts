@@ -5,7 +5,7 @@ import { MAX_TEXT, previewOf, windowOpen, type ChannelKind } from '../shared/rul
 import { InboxError, type Query } from './db'
 import { unseal } from './crypto'
 import { MetaError, sendMedia, sendMessage, type OutgoingMedia } from './meta'
-import { signObject } from '@/products/mcpcore/domains/editor/server/media'
+import { signObject } from '@/products/mcpcore/domains/workspace/server/media'
 
 export type SendTarget = { id: string; workspace_id: string; contact_id: string; last_inbound_at: string | null; channel_id: string; kind: ChannelKind; external_id: string; channel_status: string; recipient: string | null }
 export type Payload = { texto: string; botoes?: string[]; commentId?: string }

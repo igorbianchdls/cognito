@@ -8,7 +8,7 @@ import { useDriveState } from '../hooks'
 import { Browser, type Sort } from './Browser'
 import { sortItems, useViewMode } from './DriveView'
 import { useDriveActions } from './actions'
-import s from '@/products/editor/frontend/shell/ui.module.css'
+import s from '@/products/marketing/frontend/shell/ui.module.css'
 import d from './drive.module.css'
 
 type Kind = 'recentes' | 'favoritos' | 'lixeira'

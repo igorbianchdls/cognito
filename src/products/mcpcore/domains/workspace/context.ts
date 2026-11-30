@@ -1,8 +1,8 @@
 // What every Drive, Analytics and Inbox tool shares: how it is described, the company field, and what it gets to run.
 import { z } from 'zod'
-import type { Member } from '../editor/server/database'
-import type { StoreDeps } from '../editor/server/media'
-import type { download } from '../editor/server/media'
+import type { Member } from './server/database'
+import type { StoreDeps } from './server/media'
+import type { download } from './server/media'
 import type { Fetch } from '@/products/analytics/server/bigquery'
 import type { Db as InboxDb } from '@/products/crm/server/db'
 
