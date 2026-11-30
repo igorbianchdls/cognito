@@ -163,7 +163,7 @@ export function isActive(item: NavigationItem, pathname: string): boolean {
 export type ProdutoId = "erp" | "marketing" | "crm" | "notas" | "analytics"
 export type Produto = { id: ProdutoId; nome: string; inicio: string; secoes: SecaoId[]; caminhos: string[] }
 export const produtos: Produto[] = [
-  { id: "erp", nome: "ERP", inicio: "/erp", secoes: ["vendas", "compras", "estoque", "financeiro", "cadastros"], caminhos: ["/erp"] },
+  { id: "erp", nome: "ERP", inicio: "/erp", secoes: ["financeiro", "vendas", "cadastros", "compras", "estoque"], caminhos: ["/erp"] },
   { id: "marketing", nome: "Marketing", inicio: "/marketing/editor", secoes: ["marketing"], caminhos: ["/marketing", "/drive"] },
   { id: "crm", nome: "CRM", inicio: "/crm", secoes: ["crm"], caminhos: ["/crm"] },
   { id: "notas", nome: "Notas", inicio: "/notas", secoes: ["notas"], caminhos: ["/notas", "/artefatos"] },

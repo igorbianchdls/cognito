@@ -18,9 +18,9 @@ export type SecaoId = 'vendas' | 'compras' | 'estoque' | 'financeiro' | 'cadastr
 /** The sections each category shows, in the order they appear. */
 export const secoesPorCategoria: Record<Categoria, SecaoId[]> = {
   marketing: ['marketing', 'notas', 'analytics', 'crm'],
-  gestao: ['vendas', 'compras', 'estoque', 'financeiro', 'cadastros'],
+  gestao: ['financeiro', 'vendas', 'cadastros', 'compras', 'estoque'],
   atendimento: ['crm'],
-  completo: ['marketing', 'notas', 'analytics', 'vendas', 'compras', 'estoque', 'financeiro', 'cadastros', 'crm'],
+  completo: ['marketing', 'notas', 'analytics', 'financeiro', 'vendas', 'cadastros', 'compras', 'estoque', 'crm'],
 }
 
 /** Where the app opens (the "/" address) for each category. */
