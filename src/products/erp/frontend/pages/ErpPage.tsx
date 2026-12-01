@@ -26,6 +26,8 @@ import { PaymentMethodsPage } from '@/products/erp/frontend/modules/financeiro/P
 import { BudgetPage } from '@/products/erp/frontend/modules/financeiro/BudgetPage'
 import { SalesGoalsPage } from '@/products/erp/frontend/modules/vendas/SalesGoalsPage'
 import { SalesWorkspacePage } from '@/products/erp/frontend/modules/vendas/SalesWorkspacePage'
+import { StatementPage } from '@/products/erp/frontend/modules/financeiro/StatementPage'
+import { CostCentersPage } from '@/products/erp/frontend/modules/cadastros/CostCentersPage'
 import { ServiceOrdersWorkspacePage } from '@/products/erp/frontend/modules/vendas/ServiceOrdersWorkspacePage'
 import { AutomationWorkspacePage } from '@/products/erp/frontend/components/ErpRoutineWorkspacePage'
 import {
@@ -80,7 +82,8 @@ function ErpPageContent({
   const moduleConfig = getErpModule(section, module)
   const operationConfig = moduleConfig ? ERP_OPERATION_CONFIGS[moduleConfig.id] : undefined
   const usesWorkspaceChrome =
-    (sectionConfig.id === 'financeiro' && ['contas-a-pagar', 'contas-a-receber', 'formas-pagamento', 'orcamento'].includes(moduleConfig?.id ?? '')) ||
+    (sectionConfig.id === 'financeiro' && ['contas-a-pagar', 'contas-a-receber', 'extrato', 'formas-pagamento', 'orcamento'].includes(moduleConfig?.id ?? '')) ||
+    (sectionConfig.id === 'cadastros' && moduleConfig?.id === 'centros-custo') ||
     (sectionConfig.id === 'vendas' && ['orcamentos', 'pedidos', 'ordens-servico', 'contratos','notas-fiscais', 'devolucoes', 'tabelas-preco', 'gestao-comissoes', 'metas-vendas'].includes(moduleConfig?.id ?? '')) ||
     ['compras', 'estoque'].includes(sectionConfig.id) || Boolean(entityConfig)
 
@@ -125,6 +128,10 @@ function ErpPageContent({
               <PayablesWorkspacePage />
             ) : sectionConfig.id === 'financeiro' && moduleConfig?.id === 'contas-a-receber' ? (
               <ReceivablesWorkspacePage />
+            ) : sectionConfig.id === 'financeiro' && moduleConfig?.id === 'extrato' ? (
+              <StatementPage />
+            ) : sectionConfig.id === 'cadastros' && moduleConfig?.id === 'centros-custo' ? (
+              <CostCentersPage />
             ) : sectionConfig.id === 'financeiro' && moduleConfig?.id === 'conciliacao-bancaria' ? (
               <BankReconciliationPage />
             ) : sectionConfig.id === 'financeiro' && moduleConfig?.id === 'orcamento' ? (

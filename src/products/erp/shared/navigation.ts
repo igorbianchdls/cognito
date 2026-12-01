@@ -31,6 +31,8 @@ const navigation: ErpNavigationItem[] = [
       { id: 'clientes', label: 'Clientes', href: '/erp/cadastros/clientes', description: 'Base comercial e fiscal de clientes.' },
       { id: 'fornecedores', label: 'Fornecedores', href: '/erp/cadastros/fornecedores', description: 'Parceiros de compra, serviços e operação.' },
       { id: 'vendedores', label: 'Vendedores', href: '/erp/cadastros/vendedores', description: 'Responsáveis comerciais das vendas.' },
+      { id: 'transportadoras', label: 'Transportadoras', href: '/erp/cadastros/transportadoras', description: 'Transportadoras usadas no frete das vendas.' },
+      { id: 'centros-custo', label: 'Centros de custo', href: '/erp/cadastros/centros-custo', description: 'Centros de custo usados nos lançamentos e relatórios.' },
       { id: 'produtos', label: 'Produtos', href: '/erp/cadastros/produtos', description: 'SKUs, preços e categorias.' },
       { id: 'servicos', label: 'Serviços', href: '/erp/cadastros/servicos', description: 'Serviços vendidos, preços e classificação.' },
       { id: 'categorias', label: 'Categorias financeiras', href: '/erp/cadastros/categorias', description: 'Receitas e despesas e o grupo da DRE de cada uma.' },
@@ -81,6 +83,7 @@ const navigation: ErpNavigationItem[] = [
     description: 'Recebimentos, pagamentos, bancos e caixa.',
     modules: [
       { id: 'contas-a-receber', label: 'Contas a receber', href: '/erp/financeiro/contas-a-receber', description: 'Títulos e cobranças.' },
+      { id: 'extrato', label: 'Extrato de movimentações', href: '/erp/financeiro/extrato', description: 'Receitas e despesas do período numa lista só, com saldo.' },
       { id: 'contas-a-pagar', label: 'Contas a pagar', href: '/erp/financeiro/contas-a-pagar', description: 'Compromissos e vencimentos.' },
       { id: 'contas-financeiras', label: 'Contas financeiras', href: '/erp/financeiro/contas-financeiras', description: 'Caixas, bancos, carteiras e cartoes.' },
       { id: 'conciliacao-bancaria', label: 'Conciliação', href: '/erp/financeiro/conciliacao-bancaria', description: 'Extrato e lançamentos financeiros.' },

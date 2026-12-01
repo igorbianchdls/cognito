@@ -312,6 +312,7 @@ export const editableModuleTables = {
   clientes: { table: 'entidades', eventType: 'entidade' },
   fornecedores: { table: 'entidades', eventType: 'entidade' },
   vendedores: { table: 'entidades', eventType: 'entidade' },
+  transportadoras: { table: 'entidades', eventType: 'entidade' },
   produtos: { table: 'produtos', eventType: 'produto' },
   servicos: { table: 'servicos', eventType: 'servico' },
   categorias: { table: 'categorias', eventType: 'categoria' },

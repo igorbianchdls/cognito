@@ -550,6 +550,14 @@ const MOVEMENT_FILTERS: OperationFilterOptions = {
   },
 }
 
+// Inventários e transferências: período pela data do documento.
+const PERIOD_FILTERS: OperationFilterOptions = {
+  above: (f, push) => {
+    const date = (v?: string) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : ''
+    return (date(f.data_inicio) ? ` AND data >= ${push(date(f.data_inicio))}::date` : '') + (date(f.data_fim) ? ` AND data <= ${push(date(f.data_fim))}::date` : '')
+  },
+}
+
 export async function listStockOperation(tenantId: number, resource: string, input: ErpOperationListInput = {}) {
   if (resource === 'posicao-estoque') {
     return listStockOperationPage(tenantId,
@@ -557,7 +565,7 @@ export async function listStockOperation(tenantId: number, resource: string, inp
          coalesce(nullif(trim(posicao.unidade_medida), ''), 'UN') AS unidade_medida, posicao.local_estoque, posicao.quantidade_fisica,
          posicao.quantidade_reservada, posicao.quantidade_disponivel, posicao.custo_medio,
          posicao.valor_estoque, posicao.estoque_minimo, posicao.situacao,
-         COALESCE(categorias.nome, '') AS categoria, posicao.local_estoque_id::text AS local_estoque_id, produtos.categoria_id::text AS categoria_id
+         COALESCE(categorias.nome, '') AS categoria, posicao.local_estoque_id::text AS local_estoque_id, produtos.categoria_id::text AS categoria_id, produtos.preco_venda
        FROM erp.vw_posicao_estoque AS posicao
        JOIN erp.produtos AS produtos ON produtos.empresa_id = posicao.empresa_id AND produtos.id = posicao.produto_id
        LEFT JOIN erp.categorias_cadastro AS categorias ON categorias.empresa_id = produtos.empresa_id AND categorias.id = produtos.categoria_id
@@ -577,7 +585,7 @@ export async function listStockOperation(tenantId: number, resource: string, inp
        LEFT JOIN erp.categorias_cadastro AS categorias ON categorias.empresa_id = produtos.empresa_id AND categorias.id = produtos.categoria_id
        JOIN erp.locais_estoque AS locais ON locais.empresa_id = movimentos.empresa_id AND locais.id = movimentos.local_estoque_id
        WHERE movimentos.empresa_id = $1`,
-      'data DESC, id DESC', input, MOVEMENT_FILTERS,
+      'data DESC, id DESC', input, { ...MOVEMENT_FILTERS, kind: 'movimentacoes' },
     )
   }
   if (resource === 'locais-estoque') {
@@ -598,7 +606,7 @@ export async function listStockOperation(tenantId: number, resource: string, inp
        LEFT JOIN erp.inventarios_itens AS itens ON itens.empresa_id = inventarios.empresa_id AND itens.inventario_id = inventarios.id
        WHERE inventarios.empresa_id = $1 AND inventarios.excluido_em IS NULL
        GROUP BY inventarios.id, locais.nome`,
-      'data DESC, id DESC', input,
+      'data DESC, id DESC', input, { ...PERIOD_FILTERS, kind: 'inventarios' },
     )
   }
   if (resource === 'transferencias') {
@@ -612,7 +620,7 @@ export async function listStockOperation(tenantId: number, resource: string, inp
        LEFT JOIN erp.transferencias_estoque_itens AS itens ON itens.empresa_id = transferencias.empresa_id AND itens.transferencia_id = transferencias.id
        WHERE transferencias.empresa_id = $1 AND transferencias.excluido_em IS NULL
        GROUP BY transferencias.id, origem.nome, destino.nome`,
-      'data DESC, id DESC', input,
+      'data DESC, id DESC', input, PERIOD_FILTERS,
     )
   }
   if (resource === 'kits') {

@@ -11,7 +11,7 @@ export function financeKpiLabel(kpi: FinanceKpi, side: 'receber' | 'pagar') {
   return { vencidos: 'Vencidos', hoje: 'Vencem hoje', a_vencer: 'A vencer', quitados: side === 'receber' ? 'Recebidos' : 'Pagos', todos: 'Total do período' }[kpi]
 }
 
-const TONE: Partial<Record<FinanceKpi, 'danger' | 'warning' | 'success'>> = { vencidos: 'danger', hoje: 'warning', quitados: 'success' }
+const TONE: Partial<Record<FinanceKpi, 'danger' | 'warning' | 'success' | 'info'>> = { vencidos: 'danger', hoje: 'warning', a_vencer: 'info', quitados: 'success', todos: 'info' }
 
 export function financeKpiCards(values: FinanceKpiValues | null, side: 'receber' | 'pagar') {
   return FINANCE_KPIS.map(id => ({

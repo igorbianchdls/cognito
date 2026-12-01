@@ -4,7 +4,6 @@ import type { ReactNode } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, MoreVertical, Search, SlidersHorizontal } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuTrigger,
@@ -24,16 +23,17 @@ export function ErpWorkspaceHeader({
   secondaryAction?: ReactNode
   menuItems?: Array<{ label: string; onSelect: () => void }>
 }) {
+  // Como no Conta Azul: título em cima e os botões da tela numa linha logo abaixo (ação principal primeiro).
   return (
-    <header className="erp-workspace-header">
-      <div className="flex min-w-0 items-start gap-3">
-        <div className="min-w-0">
-          <p className="erp-workspace-eyebrow">{section}</p>
-          <h1 className="erp-workspace-title">{title}</h1>
+    <>
+      <header className="erp-workspace-header">
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="min-w-0">
+            <p className="erp-workspace-eyebrow">{section}</p>
+            <h1 className="erp-workspace-title">{title}</h1>
+          </div>
         </div>
-      </div>
-      <div className="erp-workspace-header-actions">
-        {menuItems.length ? (
+        {menuItems.length ? <div className="erp-workspace-header-actions">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" aria-label="Mais ações"><MoreVertical className="size-5" /></Button>
@@ -42,11 +42,10 @@ export function ErpWorkspaceHeader({
               {menuItems.map((item) => <DropdownMenuItem key={item.label} onSelect={item.onSelect}>{item.label}</DropdownMenuItem>)}
             </DropdownMenuContent>
           </DropdownMenu>
-        ) : null}
-        <div className="erp-workspace-secondary-action hidden sm:block">{secondaryAction}</div>
-        <div className="erp-workspace-primary-action">{primaryAction}</div>
-      </div>
-    </header>
+        </div> : null}
+      </header>
+      {primaryAction || secondaryAction ? <div className="erp-actions erp-actions-legacy">{primaryAction}{secondaryAction}</div> : null}
+    </>
   )
 }
 
@@ -58,13 +57,19 @@ export function ErpSearchToolbar({ query, onQueryChange, placeholder, resultLabe
   children?: ReactNode
   endActions?: ReactNode
 }) {
-  return <div className="erp-workspace-toolbar">
-    <div className="erp-workspace-search relative">
-      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#777]" />
-      <Input aria-label={placeholder} value={query} placeholder={placeholder} className="erp-workspace-search-input pl-9" onChange={event => onQueryChange(event.target.value)} />
+  // Mesmo visual da caixa de filtros das listas: "Pesquisar" com rótulo em cima, os campos da tela e a contagem à direita.
+  return <div className="erp-filterbar">
+    <div className="erp-filterbar-fields">
+      <div className="erp-filterfield erp-filterfield-grow">
+        <span className="erp-filterfield-label">Pesquisar</span>
+        <div className="erp-search">
+          <input aria-label={placeholder} value={query} placeholder={placeholder} onChange={event => onQueryChange(event.target.value)} />
+          <span className="erp-search-icon"><Search className="size-4" /></span>
+        </div>
+      </div>
+      {children ? <div className="erp-workspace-toolbar-controls">{children}</div> : null}
+      <div className="erp-workspace-toolbar-end"><span className="erp-workspace-result-count">{resultLabel}</span>{endActions}</div>
     </div>
-    <div className="erp-workspace-toolbar-controls">{children}</div>
-    <div className="erp-workspace-toolbar-end"><span className="erp-workspace-result-count">{resultLabel}</span>{endActions}</div>
   </div>
 }
 
@@ -104,20 +109,22 @@ export type ErpKpiCard = {
   label: string
   value: string
   count: number
-  tone?: 'danger' | 'warning' | 'success'
+  tone?: 'danger' | 'warning' | 'success' | 'info'
 }
 
 /**
- * Cartões que também filtram a tabela: cada um mostra o valor e quantos registros tem; clicar mostra só esses
- * (clicar de novo, ou no cartão de total, volta para todos). Os números vêm do servidor e não mudam ao escolher um cartão.
+ * Faixa de cartões que também filtram a tabela, colados lado a lado: em cima o nome com a quantidade entre parênteses,
+ * embaixo o valor colorido (ou só a quantidade, nas listas sem dinheiro). O cartão escolhido ganha uma linha colorida em
+ * cima. Clicar no escolhido volta para o último cartão (todos). Os números vêm do servidor e não mudam ao escolher.
  */
-export function ErpKpiCards({ cards, activeId, onSelect, noun = ['registro', 'registros'], loading, countOnly }: {
+export function ErpKpiCards({ cards, activeId, onSelect, loading, countOnly }: {
   cards: ErpKpiCard[]
   activeId: string
   onSelect: (id: string) => void
+  /** Mantido por compatibilidade; o nome já leva a quantidade. */
   noun?: [string, string]
   loading?: boolean
-  /** Só quantidade (cadastros): o número grande já é a quantidade, sem a linha de baixo repetida. */
+  /** Só quantidade: o número grande é a quantidade e o nome vai sem parênteses. */
   countOnly?: boolean
 }) {
   const allId = cards[cards.length - 1]?.id
@@ -125,11 +132,10 @@ export function ErpKpiCards({ cards, activeId, onSelect, noun = ['registro', 're
     {cards.map(card => {
       const active = card.id === activeId
       return <button key={card.id} type="button" aria-pressed={active}
-        className={cn('erp-kpi', active && 'erp-kpi-on', card.tone && `erp-kpi-${card.tone}`)}
+        className={cn('erp-kpi', active && 'erp-kpi-on', `erp-kpi-${card.tone ?? 'default'}`)}
         onClick={() => onSelect(active && card.id !== allId ? allId : card.id)}>
-        <span className="erp-kpi-label">{card.label}</span>
-        <span className="erp-kpi-value">{loading ? '—' : card.value}</span>
-        <span className="erp-kpi-count">{loading ? '\u00a0' : countOnly ? (card.count === 1 ? noun[0] : noun[1]) : `${card.count.toLocaleString('pt-BR')} ${card.count === 1 ? noun[0] : noun[1]}`}</span>
+        <span className="erp-kpi-label">{countOnly || loading ? card.label : `${card.label} (${card.count.toLocaleString('pt-BR')})`}</span>
+        <span className="erp-kpi-value">{loading ? '—' : countOnly ? card.count.toLocaleString('pt-BR') : card.value}</span>
       </button>
     })}
   </div>

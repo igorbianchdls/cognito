@@ -32,18 +32,18 @@ export const ERP_OPERATION_CONFIGS: Record<string, ErpOperationConfig> = {
     description: 'Saldo físico, reservas, disponibilidade, custo médio e necessidade de reposicao por local.',
     columns: [
       { key: 'produto', label: 'Produto' }, { key: 'sku', label: 'SKU' }, { key: 'local_estoque', label: 'Local' },
-      { key: 'quantidade_fisica', label: 'Físico', kind: 'number' }, { key: 'quantidade_reservada', label: 'Reservado', kind: 'number' },
+      { key: 'unidade_medida', label: 'U.M.' }, { key: 'quantidade_reservada', label: 'Reservado', kind: 'number' },
       { key: 'quantidade_disponivel', label: 'Disponível', kind: 'number' }, { key: 'custo_medio', label: 'Custo médio', kind: 'currency' },
-      { key: 'valor_estoque', label: 'Valor', kind: 'currency' }, { key: 'situacao', label: 'Situação', kind: 'status' },
+      { key: 'valor_estoque', label: 'Custo total', kind: 'currency' }, { key: 'preco_venda', label: 'Preço de venda', kind: 'currency' },
     ],
   },
   movimentacoes: {
     moduleId: 'movimentacoes', resource: 'movimentacoes', title: 'Movimentações de estoque',
     description: 'Razão imutavel de entradas, saídas, ajustes, transferências e estornos.', primaryAction: 'Novo ajuste',
     columns: [
-      { key: 'data', label: 'Data', kind: 'date' }, { key: 'produto', label: 'Produto' }, { key: 'local', label: 'Local' },
-      { key: 'tipo', label: 'Tipo', kind: 'status' }, { key: 'quantidade', label: 'Quantidade', kind: 'number' },
-      { key: 'custo_unitario', label: 'Custo', kind: 'currency' }, { key: 'saldo_apos', label: 'Saldo após', kind: 'number' },
+      { key: 'data', label: 'Data/hora', kind: 'date' }, { key: 'tipo', label: 'Tipo de movimentação', kind: 'status' },
+      { key: 'produto', label: 'Produto' }, { key: 'local', label: 'Local' }, { key: 'quantidade', label: 'Total movimentado', kind: 'number' },
+      { key: 'custo_unitario', label: 'Custo médio', kind: 'currency' }, { key: 'saldo_apos', label: 'Saldo após', kind: 'number' },
     ],
     fields: [
       { key: 'produto_id', label: 'Produto', type: 'select', optionSource: 'products', required: true },
@@ -138,9 +138,9 @@ export const ERP_OPERATION_CONFIGS: Record<string, ErpOperationConfig> = {
     description: 'Contratos ativos geram vendas em rascunho de forma idempotente na competência prevista.',
     primaryAction: 'Novo contrato', processAction: { label: 'Gerar vendas vencidas', endpoint: '/api/erp/contratos/processar' },
     columns: [
-      { key: 'numero', label: 'Número' }, { key: 'cliente', label: 'Cliente' }, { key: 'descricao', label: 'Descrição' },
-      { key: 'periodicidade', label: 'Periodicidade' }, { key: 'proxima_geracao_em', label: 'Próxima geração', kind: 'date' },
-      { key: 'valor', label: 'Valor', kind: 'currency' }, { key: 'status', label: 'Status', kind: 'status' },
+      { key: 'data_inicio', label: 'Data de início', kind: 'date' }, { key: 'numero', label: 'Número' }, { key: 'cliente', label: 'Cliente' },
+      { key: 'proxima_geracao_em', label: 'Próximo vencimento', kind: 'date' }, { key: 'data_fim', label: 'Data de término', kind: 'date' },
+      { key: 'valor', label: 'Valor (R$)', kind: 'currency' }, { key: 'status', label: 'Situação', kind: 'status' },
     ],
     fields: [
       { key: 'numero', label: 'Número', type: 'text', placeholder: 'Gerado automaticamente se vazio' },

@@ -1,3 +1,5 @@
+import { listKpiAggregates, listKpiClause } from '../erpListKpis'
+import { takeKpis } from '../erpFinanceKpis'
 import {erpToday} from '../erpBusinessDate'
 import {createHash} from 'node:crypto'
 import {withTransaction,runQuery,runWithErpTransactionClient,type SQLClient} from '@/lib/postgres'
@@ -294,14 +296,20 @@ export async function actOnServiceInvoice(company:number,actor:number,id:number,
   return {record:publicRecord(row),reused:false}
  })
 }
-export async function listServiceInvoices(company:number,input:{busca?:string;status?:string;inicio?:string;fim?:string;pagina?:number;por_pagina?:number}={}){
+export async function listServiceInvoices(company:number,input:{busca?:string;status?:string;inicio?:string;fim?:string;pagina?:number;por_pagina?:number;kpi?:string}={}){
  context(company);const page=input.pagina||1,size=input.por_pagina||20
- const rows=await runQuery<Row>(`SELECT n.*,count(*) OVER()::int __total FROM erp.notas_fiscais n
+ // Busca e competência valem para a tabela e para os cartões (Canceladas, Pendentes, Emitidas, Total); situação e cartão escolhido, só para a tabela.
+ const base=`FROM erp.notas_fiscais n
   WHERE empresa_id=$1 AND tipo='nfse' AND direcao='saida' AND modo_operacao='simulacao' AND excluido_em IS NULL
   AND ($2::text IS NULL OR numero ILIKE '%'||$2||'%' OR destinatario_snapshot->>'nome' ILIKE '%'||$2||'%')
-  AND ($3::text IS NULL OR status=$3) AND ($4::date IS NULL OR data_competencia>=$4) AND ($5::date IS NULL OR data_competencia<=$5)
-  ORDER BY criado_em DESC,id DESC LIMIT $6 OFFSET $7`,[company,input.busca||null,input.status||null,input.inicio||null,input.fim||null,size,(page-1)*size])
- return {records:rows.map(publicRecord),total:Number(rows[0]?.__total||0),page,pageSize:size,hasMore:page*size<Number(rows[0]?.__total||0),modo_operacao:'simulacao',aviso:SIMULATION_NOTICE}
+  AND ($3::date IS NULL OR data_competencia>=$3) AND ($4::date IS NULL OR data_competencia<=$4)`
+ const [rows,totals]=await Promise.all([
+  runQuery<Row>(`SELECT n.*,count(*) OVER()::int __total ${base} AND ($5::text IS NULL OR status=$5)${listKpiClause('notas',input.kpi)}
+  ORDER BY criado_em DESC,id DESC LIMIT $6 OFFSET $7`,[company,input.busca||null,input.inicio||null,input.fim||null,input.status||null,size,(page-1)*size]),
+  runQuery<Row>(`SELECT ${listKpiAggregates('notas')} ${base}`,[company,input.busca||null,input.inicio||null,input.fim||null]),
+ ])
+ const kpis=takeKpis({...(totals[0]||{})})
+ return {records:rows.map(publicRecord),total:Number(rows[0]?.__total||0),page,pageSize:size,hasMore:page*size<Number(rows[0]?.__total||0),modo_operacao:'simulacao',aviso:SIMULATION_NOTICE,kpis}
 }
 export async function getServiceInvoice(company:number,id:number){
  context(company)

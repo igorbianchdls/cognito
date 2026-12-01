@@ -6,6 +6,7 @@ export type ErpConnectedModuleId = Extract<
   | 'clientes'
   | 'fornecedores'
   | 'vendedores'
+  | 'transportadoras'
   | 'produtos'
   | 'servicos'
   | 'categorias'
@@ -23,6 +24,7 @@ export function isErpConnectedModuleId(value: string): value is ErpConnectedModu
     value === 'clientes'
     || value === 'fornecedores'
     || value === 'vendedores'
+    || value === 'transportadoras'
     || value === 'produtos'
     || value === 'servicos'
     || value === 'categorias'
@@ -43,6 +45,7 @@ const ERP_MODULE_CAPABILITIES: Record<
   clientes: { read: 'erp.cadastros.visualizar', manage: 'erp.cadastros.gerenciar' },
   fornecedores: { read: 'erp.cadastros.visualizar', manage: 'erp.cadastros.gerenciar' },
   vendedores: { read: 'erp.cadastros.visualizar', manage: 'erp.cadastros.gerenciar' },
+  transportadoras: { read: 'erp.cadastros.visualizar', manage: 'erp.cadastros.gerenciar' },
   produtos: { read: 'erp.cadastros.visualizar', manage: 'erp.cadastros.gerenciar' },
   servicos: { read: 'erp.cadastros.visualizar', manage: 'erp.cadastros.gerenciar' },
   'contas-contabeis': { read: 'erp.cadastros.visualizar', manage: 'erp.cadastros.gerenciar' },

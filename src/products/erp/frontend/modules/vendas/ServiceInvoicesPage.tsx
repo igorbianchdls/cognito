@@ -1,4 +1,5 @@
 'use client'
+import { listKpiCards, type KpiValues } from '@/products/erp/shared/listKpis'
 import {useCallback,useEffect,useRef,useState} from 'react'
 import {FileText,FileCode,Plus,Trash2,Loader2,Building2} from 'lucide-react'
 import {Button} from '@/components/ui/button'
@@ -6,7 +7,7 @@ import {Input} from '@/components/ui/input'
 import {Label} from '@/components/ui/label'
 import {Dialog,DialogContent,DialogHeader,DialogTitle} from '@/components/ui/dialog'
 import {Table,TableHeader,TableBody,TableHead,TableRow,TableCell} from '@/components/ui/table'
-import {ErpWorkspaceHeader,ErpSearchToolbar,ErpStatusBadge} from '../../components/ErpWorkspaceChrome'
+import {ErpWorkspaceHeader,ErpSearchToolbar,ErpKpiCards,ErpStatusBadge} from '../../components/ErpWorkspaceChrome'
 import {ErpRecordIdentity} from '../../components/ErpRecordIdentity'
 import {parseErpResponse,ErpRequestError} from '../../services/erpProfessionalClient'
 import {serviceInvoiceInputSchema,serviceInvoiceTotals,SIMULATION_NOTICE,type ServiceInvoiceInput} from '../../../shared/serviceInvoiceContracts'
@@ -50,12 +51,13 @@ export function ServiceInvoicesPage(){
    body:JSON.stringify({...fiscalForm,aliquota_iss_padrao:fiscalForm.aliquota_iss_padrao?Number(fiscalForm.aliquota_iss_padrao):null})})
    setFiscal(data.record);setFiscalForm(null);setMessage('Dados fiscais salvos. Eles entram como prestador no DPS das próximas notas.')}catch(e){fail(e,'Não foi possível salvar os dados fiscais.')}finally{setBusy(false)}
  }
+ const [kpi,setKpi]=useState('todos'),[kpis,setKpis]=useState<KpiValues|null>(null)
  const load=useCallback(async()=>{
   setLoading(true)
-  try{const p=new URLSearchParams({pagina:String(page),por_pagina:'20'});if(query)p.set('busca',query);if(status)p.set('status',status);if(from)p.set('inicio',from);if(to)p.set('fim',to)
-   const data=await json<{records:Note[];total:number}>('/api/erp/notas-servico?'+p);setRecords(data.records);setTotal(data.total);setError('')
+  try{const p=new URLSearchParams({pagina:String(page),por_pagina:'20'});if(query)p.set('busca',query);if(status)p.set('status',status);if(from)p.set('inicio',from);if(to)p.set('fim',to);if(kpi!=='todos')p.set('kpi',kpi)
+   const data=await json<{records:Note[];total:number;kpis?:KpiValues}>('/api/erp/notas-servico?'+p);setRecords(data.records);setTotal(data.total);setKpis(data.kpis??null);setError('')
   }catch(e){setError(e instanceof Error?e.message:'Não foi possível carregar as notas.')}finally{setLoading(false)}
- },[page,query,status,from,to])
+ },[page,query,status,from,to,kpi])
  useEffect(()=>{const timer=setTimeout(()=>void load(),200);return()=>clearTimeout(timer)},[load])
  // O QR do PDF abre a nota específica; a API mantém o isolamento da empresa selecionada.
  useEffect(()=>{
@@ -107,6 +109,7 @@ export function ServiceInvoicesPage(){
    <select aria-label="Situação" className="h-10 rounded-lg border bg-white px-3" value={status} onChange={e=>{setStatus(e.target.value);setPage(1)}}><option value="">Todas as situações</option>{['rascunho','aguardando_retorno','emitida','falha','cancelada'].map(s=><option key={s} value={s}>{s.replaceAll('_',' ')}</option>)}</select>
    <Input aria-label="Competência inicial" type="date" value={from} onChange={e=>{setFrom(e.target.value);setPage(1)}} className="w-40"/><Input aria-label="Competência final" type="date" value={to} onChange={e=>{setTo(e.target.value);setPage(1)}} className="w-40"/>
   </ErpSearchToolbar>
+  <ErpKpiCards loading={!kpis} activeId={kpi} onSelect={id=>{setKpi(id);setPage(1)}} cards={listKpiCards('notas',kpis).map(card=>({...card,value:new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(card.amount)}))}/>
   <div className="min-w-0 flex-1 overflow-x-auto"><Table className="erp-workspace-table min-w-[980px]"><TableHeader><TableRow><TableHead className="erp-table-identity-heading">Cliente</TableHead><TableHead>Nota</TableHead><TableHead>Competência</TableHead><TableHead>Valor</TableHead><TableHead>Situação simulada</TableHead><TableHead>Ações</TableHead></TableRow></TableHeader><TableBody>
    {loading?<TableRow><TableCell colSpan={6}><Loader2 className="mx-auto my-10 size-5 animate-spin"/></TableCell></TableRow>:records.length?records.map(note=><TableRow key={note.id}><TableCell><ErpRecordIdentity name={note.cliente} category="Nota de serviço simulada" identityKey={note.id}/></TableCell><TableCell>{noteLabel(note)}</TableCell><TableCell>{String(note.data_competencia).slice(0,10).split('-').reverse().join('/')}</TableCell><TableCell>{money(note.valor_total)}</TableCell><TableCell><ErpStatusBadge status={note.status}/></TableCell><TableCell><Button variant="ghost" onClick={()=>void show(note)}>Detalhes</Button></TableCell></TableRow>):<TableRow><TableCell colSpan={6} className="py-16 text-center text-gray-500">Nenhuma nota encontrada.</TableCell></TableRow>}
   </TableBody></Table><div className="flex items-center justify-end gap-3 px-5 py-4 md:px-8 lg:px-10"><Button variant="outline" disabled={page===1} onClick={()=>setPage(p=>p-1)}>Anterior</Button><span>Página {page}</span><Button variant="outline" disabled={page*20>=total} onClick={()=>setPage(p=>p+1)}>Próxima</Button></div></div>

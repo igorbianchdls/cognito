@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { ErpPeriodSummary, ErpSearchToolbar, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { ErpSearchToolbar, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { ErpListPagination } from '@/products/erp/frontend/components/ErpListPagination'
 import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone'
 import { sumMoney } from '@/products/erp/shared/erpMoney'
@@ -59,11 +59,6 @@ export function SaleReturnsPage() {
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
     <ErpWorkspaceHeader section="Vendas" title="Devoluções" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]}
       primaryAction={<Button className={primaryButtonClass} onClick={() => setCreating({})}><Undo2 className="size-4" />Registrar devolução</Button>} />
-    <ErpPeriodSummary title="Resumo da página atual" description="Crédito disponível pode ser usado em parcelas a receber do mesmo cliente." metrics={[
-      { label: 'Devoluções', value: String(records.length) },
-      { label: 'Valor devolvido', value: currency(sumMoney(records.map(record => Number(record.valor_total)))) },
-      { label: 'Crédito disponível', value: currency(sumMoney(records.map(record => Number(record.credito_disponivel || 0)))), tone: 'success' },
-    ]} />
     <div className="flex items-center gap-2 border-b border-[#e7e7e4] px-5 py-3 text-sm md:px-8 lg:px-10"><Switch checked={onlyCredit} onCheckedChange={value => { setOnlyCredit(value); setPage(1) }} />Somente com crédito disponível</div>
     <ErpSearchToolbar query={query} onQueryChange={value => { setQuery(value); setPage(1) }} placeholder="Pesquisar devolução, venda ou cliente…" resultLabel={`${records.length} devoluções nesta página`} />
     <ErrorBanner error={error} />

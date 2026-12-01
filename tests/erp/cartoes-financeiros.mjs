@@ -107,19 +107,44 @@ const LISTAS = [
   { nome: 'ordens de serviço', url: (q, page) => `/api/erp/ordens-servico?por_pagina=100&pagina=${page}${q.kpi ? `&kpi=${q.kpi}` : ''}${q.status ? `&status=${q.status}` : ''}`,
     cartoes: ['em_aberto', 'em_execucao', 'atrasadas', 'concluidas', 'todos'], valor: (r, c) => c === 'todos' && r.status === 'cancelada' ? 0 : r.total },
   { nome: 'contratos', url: (q, page) => `/api/erp/operacoes/contratos?pageSize=100&page=${page}${q.kpi ? `&filter.kpi=${q.kpi}` : ''}${q.status ? `&filter.status=${q.status}` : ''}`,
-    cartoes: ['ativos', 'terminando', 'pausados', 'encerrados', 'todos'], valor: (r, c) => c === 'todos' && ['encerrado', 'cancelado'].includes(r.status) ? 0 : r.valor_mensal },
+    cartoes: ['encerrados', 'terminando', 'ativos', 'todos'], valor: (r, c) => c === 'todos' && ['encerrado', 'cancelado'].includes(r.status) ? 0 : r.valor_mensal },
   { nome: 'compras', url: (q, page) => `/api/erp/compras?pageSize=100&page=${page}${q.kpi ? `&filter.kpi=${q.kpi}` : ''}${q.status ? `&filter.status=${q.status}` : ''}`,
-    cartoes: ['em_aberto', 'a_receber', 'recebidas', 'canceladas', 'todos'], valor: (r, c) => c === 'todos' && r.status === 'cancelada' ? 0 : r.total },
+    cartoes: ['cotacao', 'pedido_recorrente', 'pedido_compra', 'compra', 'cancelada', 'todos'], valor: r => r.total },
   { nome: 'estoque', url: (q, page) => `/api/erp/operacoes/posicao-estoque?pageSize=100&page=${page}${q.kpi ? `&filter.kpi=${q.kpi}` : ''}`,
-    cartoes: ['abaixo_minimo', 'sem_estoque', 'com_estoque', 'todos'], valor: (r, c) => c === 'sem_estoque' ? 0 : c === 'todos' ? Math.max(0, Number(r.valor_estoque)) : r.valor_estoque },
+    cartoes: ['disponivel', 'reservado', 'esgotado', 'todos'], valor: r => r.valor_estoque },
+  { nome: 'movimentações', url: (q, page) => `/api/erp/operacoes/movimentacoes?pageSize=100&page=${page}${q.kpi ? `&filter.kpi=${q.kpi}` : ''}`,
+    cartoes: ['entradas', 'saidas', 'transferencias', 'ajustes', 'todos'], valor: r => r.quantidade },
   ...['clientes', 'fornecedores'].map(id => ({ nome: id, url: (q, page) => `/api/erp/${id}?pageSize=100&page=${page}${q.kpi ? `&filter.kpi=${q.kpi}` : ''}${q.status ? `&filter.status=${q.status}` : ''}`,
-    cartoes: ['ativos', 'inativos', 'bloqueados', 'todos'], valor: () => 0 })),
+    cartoes: ['ativos', 'inativos', 'todos'], valor: () => 0 })),
+  { nome: 'transportadoras', url: (q, page) => `/api/erp/transportadoras?pageSize=100&page=${page}${q.kpi ? `&filter.kpi=${q.kpi}` : ''}${q.status ? `&filter.status=${q.status}` : ''}`,
+    cartoes: ['ativos', 'inativos', 'todos'], valor: () => 0 },
+  { nome: 'centros de custo', url: (q, page) => `/api/erp/centros-custo?pageSize=100&page=${page}${q.kpi ? `&filter.kpi=${q.kpi}` : ''}${q.status ? `&filter.status=${q.status}` : ''}`,
+    cartoes: ['ativos', 'inativos', 'todos'], valor: () => 0 },
+  { nome: 'notas de serviço', url: (q, page) => `/api/erp/notas-servico?por_pagina=50&pagina=${page}${q.kpi ? `&kpi=${q.kpi}` : ''}`,
+    cartoes: ['canceladas', 'pendentes', 'emitidas', 'todos'], valor: (r, c) => c === 'todos' && ['cancelada', 'denegada'].includes(r.status) ? 0 : r.valor_total },
+  { nome: 'extrato', url: (q, page) => `/api/erp/extrato?pageSize=100&page=${page}${q.kpi ? `&filter.kpi=${q.kpi}` : ''}`,
+    cartoes: ['receitas_abertas', 'receitas_realizadas', 'despesas_abertas', 'despesas_realizadas', 'todos'],
+    valor: (r, c) => c === 'todos' ? r.valor : c.endsWith('_abertas') ? r.saldo_aberto : r.realizado },
   ...['produtos', 'servicos'].map(id => ({ nome: id, url: (q, page) => `/api/erp/${id}?pageSize=100&page=${page}${q.kpi ? `&filter.kpi=${q.kpi}` : ''}${q.status ? `&filter.status=${q.status}` : ''}`,
     cartoes: ['ativos', 'inativos', 'todos'], valor: () => 0 })),
 ]
 
 export async function cartoesListas({ check, call, assert }) {
   await check('OS, contratos, compras, estoque e cadastros: cartões iguais às linhas de cada um, fixos ao trocar de cartão e presentes sem resultado', async () => {
+    // Cadastros novos: uma transportadora e dois centros de custo (um inativado pela edição).
+    const transportadora = await call('/api/erp/transportadoras', { method: 'POST', body: { values: { nome: 'Transportes Teste', tipo: 'PJ', status: 'ativo' } } })
+    assert.equal(transportadora.status, 201, JSON.stringify(transportadora.data))
+    const centro = await call('/api/erp/centros-custo', { method: 'POST', body: { values: { nome: 'Centro Teste', codigo: 'CT-1' } } })
+    assert.equal(centro.status, 201, JSON.stringify(centro.data))
+    const outro = await call('/api/erp/centros-custo', { method: 'POST', body: { values: { nome: 'Centro Inativo' } } })
+    assert.equal((await call(`/api/erp/centros-custo/${outro.data.id}`, { method: 'PATCH', body: { values: { nome: 'Centro Inativo', status: 'inativo' } } })).status, 200)
+    assert.equal((await call('/api/erp/centros-custo', { method: 'POST', body: { values: { nome: '' } } })).status, 422, 'nome obrigatório')
+    const centros = (await call('/api/erp/centros-custo?pageSize=100')).data
+    assert.ok(centros.records.some(r => r.nome === 'Centro Inativo' && r.status === 'inativo') && centros.records.some(r => r.codigo === 'CT-1'))
+    // Extrato: o saldo de cada linha é o anterior mais o valor da linha (receita soma, despesa subtrai).
+    const extratoPagina = (await call('/api/erp/extrato?pageSize=100')).data, extrato = extratoPagina.records
+    assert.ok(extratoPagina.total <= 100, 'a conferência do saldo usa a lista inteira numa página')
+    extrato.reduce((anterior, linha) => { assert.equal(centavos(linha.saldo), centavos(anterior + linha.valor), 'saldo acumulado'); return linha.saldo }, 0)
     const resumo = {}
     for (const lista of LISTAS) {
       const ler = async q => { const out = []; let r; for (let page = 1; ; page++) { r = await call(lista.url(q, page)); assert.equal(r.status, 200, `${lista.nome}: ${JSON.stringify(r.data).slice(0, 300)}`); out.push(...r.data.records); if (out.length >= r.data.total || !r.data.records.length) return { linhas: out, d: r.data } } }
@@ -132,8 +157,9 @@ export async function cartoesListas({ check, call, assert }) {
         assert.equal(linhas.reduce((s, l) => s + centavos(lista.valor(l, cartao)), 0), centavos(geral.kpis[cartao].valor), `${lista.nome}/${cartao}: valor`)
       }
       assert.equal(geral.kpis.todos.quantidade, geral.total, `${lista.nome}: "todos" é a lista inteira`)
-      if (lista.nome === 'estoque') { /* sem filtro de situação */ }
-      else if (['clientes', 'fornecedores', 'produtos', 'servicos'].includes(lista.nome)) {
+      if (['estoque', 'movimentações'].includes(lista.nome)) { /* sem filtro de situação */ }
+      else if (['extrato', 'notas de serviço'].includes(lista.nome)) { /* sem situação livre (a de notas é uma lista fechada) */ }
+      else if (['clientes', 'fornecedores', 'produtos', 'servicos', 'transportadoras', 'centros de custo'].includes(lista.nome)) {
         // Cadastros só aceitam ativo/inativo na situação: "inativo" mostra os inativos, sem mudar os cartões.
         const { linhas, d } = await ler({ status: 'inativo' })
         assert.equal(linhas.length, geral.kpis.inativos.quantidade); assert.deepEqual(d.kpis, geral.kpis, `${lista.nome}: situação não muda os cartões`)

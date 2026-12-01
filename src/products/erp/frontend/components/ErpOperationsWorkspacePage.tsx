@@ -18,11 +18,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { ErpStatusBadge } from '@/products/erp/frontend/components/ErpStatusBadge'
 import { ErpPagination } from '@/products/erp/frontend/components/ErpPagination'
 import { ErpKpiCards, ErpStatusBadge as WorkspaceStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
-import { ErpActionBar, ErpFilterBar, ErpMonthField, ErpMoreFilters, ErpSearchField, ErpSelectedFilters, appendFilterParams, monthBounds, type ErpAction, type ErpFilterValues, type ErpMoreFilter } from '@/products/erp/frontend/components/ErpListControls'
+import { ErpActionBar, ErpFilterBar, ErpTotalsFooter, ErpMonthField, ErpSearchField, appendFilterParams, monthBounds, type ErpAction, type ErpFilterValues, type ErpMoreFilter } from '@/products/erp/frontend/components/ErpListControls'
 import { listKpiCards, type KpiValues, type ListKpiKind } from '@/products/erp/shared/listKpis'
 import { erpClientMonthStart } from '@/products/erp/frontend/services/erpTimeZone'
 import { useRouter } from 'next/navigation'
-import { getErpSection } from '@/products/erp/shared/navigation'
+import { ERP_NAVIGATION, getErpSection } from '@/products/erp/shared/navigation'
 import { parseErpResponse } from '@/products/erp/frontend/services/erpProfessionalClient'
 import type { ErpOperationConfig, ErpOperationField } from '@/products/erp/shared/operations'
 import { getErpOperationCapability } from '@/products/erp/shared/operationAccess'
@@ -157,10 +157,11 @@ function FieldControl({ field, value, resource, onChange, transactionId }: {
   )
 }
 
-export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChanged }: { config: ErpOperationConfig; refreshRevision?: number; onChanged?: () => Promise<void> }) {
+export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChanged, embedded = false }: { config: ErpOperationConfig; refreshRevision?: number; onChanged?: () => Promise<void>; /** Dentro de outra tela (ex.: Conciliação): sem o cabeçalho e a barra de filtros da lista. */ embedded?: boolean }) {
   const isSalesWorkspace = config.resource === 'contratos'
   const isStockWorkspace = getErpSection('estoque').modules.some(module => module.id === config.moduleId)
-  const isWorkspace = isSalesWorkspace || isStockWorkspace
+  const isWorkspace = !embedded
+  const ownerSection = ERP_NAVIGATION.find(section => section.modules.some(module => module.id === config.moduleId))
   const identityColumn = config.columns.find(column => ['nome', 'produto', 'descricao'].includes(column.key))?.key ?? config.columns[0]?.key
   const workspaceTitles: Record<string, string> = {
     'posicao-estoque': 'Situação do estoque', movimentacoes: 'Movimentações de estoque',
@@ -187,8 +188,9 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
   const loadRevision=useRef(0)
   const router = useRouter()
   // Cartões (contratos e situação do estoque), filtros de "Mais filtros" e período (movimentações).
-  const kpiKind: ListKpiKind | null = config.resource === 'contratos' ? 'contratos' : config.resource === 'posicao-estoque' ? 'estoque' : null
-  const hasPeriod = config.resource === 'movimentacoes'
+  const kpiKind: ListKpiKind | null = config.resource === 'contratos' ? 'contratos' : config.resource === 'posicao-estoque' ? 'estoque' : config.resource === 'movimentacoes' ? 'movimentacoes' : config.resource === 'inventarios' ? 'inventarios' : null
+  const countOnly = kpiKind === 'estoque' || kpiKind === 'movimentacoes' || kpiKind === 'inventarios'
+  const hasPeriod = ['movimentacoes', 'inventarios', 'transferencias'].includes(config.resource)
   const [kpis, setKpis] = useState<KpiValues | null>(null)
   const [kpi, setKpi] = useState('todos')
   const [moreFilters, setMoreFilters] = useState<ErpFilterValues>({})
@@ -320,6 +322,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
       { label: 'Transferência', onClick: () => router.push('/erp/estoque/transferencias') },
     ] : []),
     ...(config.processAction && canCreate ? [{ label: config.processAction.label, icon: <Play className="size-4" />, onClick: () => void process(), disabled: saving }] : []),
+    ...(config.moduleId === 'conciliacao-bancaria' ? [{ label: 'Importar OFX', icon: <Upload className="size-4" />, onClick: () => { setError(''); setOfxOpen(true) } }] : []),
     { label: 'Exportar', icon: <Download className="size-4" />, onClick: () => { window.location.assign(exportUrl) } },
     ...(isSalesWorkspace ? [{ label: 'Imprimir', onClick: () => window.print() }] : []),
   ]
@@ -333,15 +336,13 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
     <div className={isWorkspace ? 'flex min-h-full min-w-0 flex-col bg-white' : 'space-y-6'}>
       {contractId && <ErpContractDetails id={contractId} onClose={()=>setContractId(null)} onSaved={()=>void load()} />}
       {isWorkspace ? <>
-        <ErpWorkspaceHeader section={isStockWorkspace ? 'Estoque' : 'Vendas'} title={isStockWorkspace ? workspaceTitles[config.moduleId] ?? config.title : 'Contratos'} menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
+        <ErpWorkspaceHeader section={ownerSection?.label ?? (isStockWorkspace ? 'Estoque' : 'Vendas')} title={isSalesWorkspace ? 'Contratos' : workspaceTitles[config.moduleId] ?? config.title} menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
         <ErpActionBar actions={workspaceActions} />
-        <ErpFilterBar>
-          {hasPeriod ? <ErpMonthField month={period} onChange={month => { setPeriod(month); setPage(1) }} /> : null}
+        <ErpFilterBar more={{ filters: workspaceFilters, values: moreFilters, onChange: values => { setMoreFilters(values); setPage(1) } }}>
+          {hasPeriod ? <ErpMonthField label={config.resource === 'inventarios' ? 'Período de criação' : 'Período'} month={period} onChange={month => { setPeriod(month); setPage(1) }} /> : null}
           <ErpSearchField value={query} onChange={value => { setQuery(value); setPage(1) }} label={hasPeriod ? 'Pesquisar no período selecionado' : 'Pesquisar'} />
-          {workspaceFilters.length ? <ErpMoreFilters filters={workspaceFilters} values={moreFilters} onApply={values => { setMoreFilters(values); setPage(1) }} /> : null}
         </ErpFilterBar>
-        <ErpSelectedFilters filters={workspaceFilters} values={moreFilters} onChange={values => { setMoreFilters(values); setPage(1) }} />
-        {kpiKind ? <ErpKpiCards loading={!kpis} activeId={kpi} noun={kpiKind === 'contratos' ? ['contrato', 'contratos'] : ['item', 'itens']} onSelect={id => { setKpi(id); setPage(1) }}
+        {kpiKind ? <ErpKpiCards countOnly={countOnly} loading={!kpis} activeId={kpi} onSelect={id => { setKpi(id); setPage(1) }}
           cards={listKpiCards(kpiKind, kpis).map(card => ({ ...card, value: formatValue(card.amount, 'currency') + (kpiKind === 'contratos' ? '/mês' : '') }))} /> : null}
         <div className="erp-tablebar"><span>{total ? (page - 1) * 50 + 1 : 0}–{Math.min(page * 50, total)} de {total}</span></div>
       </> : <header className="flex flex-col gap-4 border-b border-gray-200 pb-5 lg:flex-row lg:items-end lg:justify-between">
@@ -395,6 +396,10 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
               )) : <TableRow><TableCell colSpan={config.columns.length + (config.rowAction ? 1 : 0)} className="h-32 text-center text-sm text-gray-500">Nenhum registro encontrado.</TableCell></TableRow>}
             </TableBody>
           </Table>
+          {kpis && config.resource === 'posicao-estoque' ? <ErpTotalsFooter title="Resumo dos produtos filtrados" subtitle={`${kpis.todos?.quantidade ?? 0} produto(s)`} items={[
+            { label: 'Total disponível', value: Number(kpis.soma_disponivel?.valor ?? 0).toLocaleString('pt-BR') },
+            { label: 'Custo total (R$)', value: formatValue(kpis.todos?.valor ?? 0, 'currency') },
+          ]} /> : null}
           <div className={isWorkspace ? 'px-5 py-3 md:px-8 lg:px-10' : undefined}><ErpPagination page={page} pageSize={50} total={total} onPageChange={setPage} /></div>
         </div>
       )}

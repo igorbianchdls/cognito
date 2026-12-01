@@ -14,7 +14,7 @@ import {
 
 import { ErpDocumentDetailsDialog } from "@/products/erp/frontend/components/ErpDocumentDetailsDialog";
 import { ErpKpiCards, ErpWorkspaceHeader } from "@/products/erp/frontend/components/ErpWorkspaceChrome";
-import { ErpActionBar, ErpFilterBar, ErpMonthField, ErpMoreFilters, ErpSearchField, ErpSegmentedField, ErpSelectedFilters, appendFilterParams, monthBounds, type ErpFilterValues, type ErpMoreFilter } from "@/products/erp/frontend/components/ErpListControls";
+import { ErpActionBar, ErpFilterBar, ErpSelectionBar, ErpSelectionAction, ErpTotalsFooter, ErpMonthField, ErpSearchField, ErpSegmentedField, appendFilterParams, monthBounds, type ErpFilterValues, type ErpMoreFilter } from "@/products/erp/frontend/components/ErpListControls";
 import { erpClientMonthStart } from "@/products/erp/frontend/services/erpTimeZone";
 import { saleKpiCards, type SaleDocumentFilter, type SaleKpi, type SaleKpiValues } from "@/products/erp/shared/salesKpis";
 import { useErpAccess } from "@/products/erp/frontend/hooks/useErpAccess";
@@ -48,6 +48,7 @@ export function SalesWorkspacePage({
   const [moreFilters, setMoreFilters] = useState<ErpFilterValues>({});
   const [kpi, setKpi] = useState<SaleKpi>("todos");
   const [kpis, setKpis] = useState<SaleKpiValues | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const canManage = useErpAccess().can("erp.vendas.gerenciar");
   const [records, setRecords] = useState<SaleRecord[]>([]);
   const [page, setPage] = useState(1);
@@ -109,6 +110,7 @@ export function SalesWorkspacePage({
       setRecords(salesPage.records);
       setTotalRecords(salesPage.total);
       setKpis(salesPage.kpis ?? null);
+      setSelectedIds(new Set());
       setCatalogs(await parseResponse<Catalogs>(catalogsResponse));
     } catch (loadError) {
       setError(
@@ -484,6 +486,9 @@ export function SalesWorkspacePage({
     { id: "tipo_venda", label: "Tipo de venda", multiple: true, options: [["avulsa", "Venda avulsa"], ["recorrente", "Venda recorrente"]] },
     { id: "tipo_item", label: "Tipo de item", options: [["produto", "Produto"], ["servico", "Serviço"]] },
     ...(catalogs.responsibles.length ? [{ id: "vendedor_id", label: "Vendedor", options: catalogs.responsibles.map(option => [option.id, option.nome] as [string, string]) }] : []),
+    ...(catalogs.customers.length ? [{ id: "cliente_id", label: "Cliente", multiple: true, options: catalogs.customers.map(option => [option.id, option.nome] as [string, string]) }] : []),
+    ...(catalogs.categories.length ? [{ id: "categoria_id", label: "Categoria financeira", multiple: true, options: catalogs.categories.map(option => [option.id, option.nome] as [string, string]) }] : []),
+    ...(catalogs.costCenters.length ? [{ id: "centro_custo_id", label: "Centro de custo", multiple: true, options: catalogs.costCenters.map(option => [option.id, option.nome] as [string, string]) }] : []),
   ];
 
   return (
@@ -497,23 +502,26 @@ export function SalesWorkspacePage({
         ] : []),
         { label: "Imprimir", icon: <Printer className="size-4" />, onClick: () => window.print() },
       ]} />
-      <ErpFilterBar>
+      <ErpFilterBar more={{ filters: saleFilters, values: moreFilters, onChange: values => { setMoreFilters(values); setPage(1); } }}>
         <ErpMonthField month={period} onChange={month => { setPeriod(month); setPage(1); }} />
         <ErpSearchField value={query} onChange={value => { setQuery(value); setPage(1); }} />
         <ErpSegmentedField label="Tipo de negociação" value={documentFilter} options={[["", "Todos"], ["venda", "Vendas"], ["orcamento", "Orçamentos"]]}
           onChange={value => { setDocumentFilter(value); setPage(1); }} />
-        <ErpMoreFilters filters={saleFilters} values={moreFilters} onApply={values => { setMoreFilters(values); setPage(1); }} />
       </ErpFilterBar>
-      <ErpSelectedFilters filters={saleFilters} values={moreFilters} onChange={values => { setMoreFilters(values); setPage(1); }} />
       <ErpKpiCards loading={!kpis} activeId={kpi} noun={["documento", "documentos"]} onSelect={id => { setKpi(id as SaleKpi); setPage(1); }}
         cards={saleKpiCards(kpis, documentFilter).map(card => ({ ...card, value: currency(card.amount) }))} />
-      <div className="erp-tablebar"><span>{totalRecords ? (page - 1) * 50 + 1 : 0}–{Math.min(page * 50, totalRecords)} de {totalRecords}</span></div>
+      <ErpSelectionBar count={selectedIds.size}>
+        <ErpSelectionAction disabled={selectedIds.size === 0} onClick={() => window.print()}>Imprimir</ErpSelectionAction>
+        <ErpSelectionAction disabled={selectedIds.size === 0} onClick={() => setSelectedIds(new Set())}>Limpar seleção</ErpSelectionAction>
+        <span className="ml-auto">{totalRecords ? (page - 1) * 50 + 1 : 0}–{Math.min(page * 50, totalRecords)} de {totalRecords}</span>
+      </ErpSelectionBar>
       {error ? (
         <div role="alert" className="mx-5 mt-4 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 md:mx-8 lg:mx-10">
           {error}
         </div>
       ) : null}
-      <SalesTable records={records} loading={loading} showSaleColumns={documentFilter !== "orcamento"} canManage={canManage} page={page} totalRecords={totalRecords} setPage={setPage} openDetails={openDetails} openFiscalPreflight={openFiscalPreflight} openEdit={openEdit} runQuoteAction={runQuoteAction} runAction={runAction} openFulfill={openFulfill} />
+      <SalesTable records={records} loading={loading} selectedIds={selectedIds} setSelectedIds={setSelectedIds} showSaleColumns={documentFilter !== "orcamento"} canManage={canManage} page={page} totalRecords={totalRecords} setPage={setPage} openDetails={openDetails} openFiscalPreflight={openFiscalPreflight} openEdit={openEdit} runQuoteAction={runQuoteAction} runAction={runAction} openFulfill={openFulfill} />
+      {kpis ? <ErpTotalsFooter title={documentFilter === "orcamento" ? "Total dos orçamentos" : "Total das vendas"} items={[{ label: "Total (R$)", value: currency(kpis.todos.valor) }]} /> : null}
 
       <SaleEditorDialog editorOpen={editorOpen} setEditorOpen={setEditorOpen} isQuote={isQuote} editingSale={editingSale} catalogs={catalogs} setCatalogs={setCatalogs} saving={saving} saveSale={saveSale} form={form} />
       <SaleFulfillDialog fulfillOpen={fulfillOpen} setFulfillOpen={setFulfillOpen} fulfillSale={fulfillSale} fulfillItems={fulfillItems} setFulfillItems={setFulfillItems} saving={saving} fulfill={fulfill} />

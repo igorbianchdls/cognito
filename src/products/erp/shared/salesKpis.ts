@@ -1,5 +1,5 @@
 /** Cartões da lista de vendas e orçamentos: a mesma lista no servidor (filtro e totais) e na tela. */
-export const SALE_KPIS = ['em_aberto', 'confirmados', 'cancelados', 'todos'] as const
+export const SALE_KPIS = ['cancelados', 'em_aberto', 'confirmados', 'todos'] as const
 export type SaleKpi = (typeof SALE_KPIS)[number]
 export type SaleKpiValues = Record<SaleKpi, { valor: number; quantidade: number }>
 /** Tipo de negociação: todos, só vendas (e pedidos) ou só orçamentos. */
@@ -9,12 +9,12 @@ export function saleKpi(value: unknown): SaleKpi | null {
   return typeof value === 'string' && (SALE_KPIS as readonly string[]).includes(value) ? value as SaleKpi : null
 }
 
-export function saleKpiLabel(kpi: SaleKpi, documentType: SaleDocumentFilter) {
-  const done = documentType === 'orcamento' ? 'Aprovados' : documentType === 'venda' ? 'Confirmadas' : 'Aprovados e confirmados'
-  return { em_aberto: 'Em aberto', confirmados: done, cancelados: documentType === 'orcamento' ? 'Recusados e cancelados' : 'Cancelados', todos: 'Total do período' }[kpi]
+/** Os nomes do Conta Azul: Cancelados, Previstos (ainda não confirmados), Aprovados e Total do período. */
+export function saleKpiLabel(kpi: SaleKpi, _documentType?: SaleDocumentFilter) {
+  return { cancelados: 'Cancelados', em_aberto: 'Previstos', confirmados: 'Aprovados', todos: 'Total do período' }[kpi]
 }
 
-const TONE: Partial<Record<SaleKpi, 'danger' | 'warning' | 'success'>> = { em_aberto: 'warning', confirmados: 'success', cancelados: 'danger' }
+const TONE: Partial<Record<SaleKpi, 'danger' | 'warning' | 'success' | 'info'>> = { em_aberto: 'warning', confirmados: 'success', cancelados: 'danger', todos: 'info' }
 
 export function saleKpiCards(values: SaleKpiValues | null, documentType: SaleDocumentFilter) {
   return SALE_KPIS.map(id => ({

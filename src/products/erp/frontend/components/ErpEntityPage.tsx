@@ -13,8 +13,8 @@ import { ErpColumnSelector, useErpTableColumns } from '@/products/erp/frontend/c
 import { ErpEmptyState } from '@/products/erp/frontend/components/ErpEmptyState'
 import { ErpFormDrawer } from '@/products/erp/frontend/components/ErpFormDrawer'
 import { ErpPagination } from '@/products/erp/frontend/components/ErpPagination'
-import { ErpKpiCards, ErpPeriodSummary, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
-import { ErpActionBar, ErpFilterBar, ErpMoreFilters, ErpSearchField, ErpSelectedFilters, type ErpFilterValues, type ErpMoreFilter } from '@/products/erp/frontend/components/ErpListControls'
+import { ErpKpiCards, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { ErpActionBar, ErpFilterBar, ErpSegmentedField, ErpSearchField, type ErpFilterValues, type ErpMoreFilter } from '@/products/erp/frontend/components/ErpListControls'
 import { listKpiCards, type KpiValues, type ListKpiKind } from '@/products/erp/shared/listKpis'
 import { useRouter } from 'next/navigation'
 import { getErpSection } from '@/products/erp/shared/navigation'
@@ -39,14 +39,12 @@ export function ErpEntityPage({ config }: { config: ErpEntityConfig }) {
   const [filters, setFilters] = useState<Record<string, string>>({})
   const router = useRouter()
   // Cartões de clientes, fornecedores, produtos e serviços (só quantidade: cadastro não tem valor a somar).
-  const kpiKind: ListKpiKind | null = ['clientes', 'fornecedores'].includes(config.id) ? 'pessoas' : ['produtos', 'servicos'].includes(config.id) ? 'itens' : null
+  const kpiKind: ListKpiKind | null = ['clientes', 'fornecedores', 'transportadoras'].includes(config.id) ? 'pessoas' : config.id === 'produtos' ? 'itens' : null
   const [kpi, setKpi] = useState('todos')
   const [kpis, setKpis] = useState<KpiValues | null>(null)
   const [records, setRecords] = useState<ErpEntityRecord[]>([])
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [editingRecord, setEditingRecord] = useState<ErpEntityRecord | null>(null)
-  const [metrics, setMetrics] = useState<typeof config.metrics>([])
-  const [metricsError, setMetricsError] = useState(false)
   const loadRevision = useRef(0)
   const [fieldOptions, setFieldOptions] = useState<Record<string, Array<{ value: string; label: string }>>>({})
   const [page, setPage] = useState(1)
@@ -60,18 +58,11 @@ export function ErpEntityPage({ config }: { config: ErpEntityConfig }) {
     setLoading(true)
     setError(null)
     try {
-      const [response, summary] = await Promise.all([
-        erpClient.listEntityRecords(config, { entityId: config.id, query, filters: kpiKind && kpi !== 'todos' ? { ...filters, kpi } : filters, page, pageSize }),
-        fetch(`/api/erp/${encodeURIComponent(config.id)}/resumo`, { cache: 'no-store' })
-          .then(async response => { if (!response.ok) throw new Error('Resumo indisponível'); return response.json() as Promise<{ metrics?: typeof config.metrics }> })
-          .catch(() => null),
-      ])
+      const response = await erpClient.listEntityRecords(config, { entityId: config.id, query, filters: kpiKind && kpi !== 'todos' ? { ...filters, kpi } : filters, page, pageSize })
       if (revision !== loadRevision.current) return
       setRecords(response.records)
       setTotal(response.total)
       setKpis((response as { kpis?: KpiValues }).kpis ?? null)
-      setMetrics(summary?.metrics || [])
-      setMetricsError(!summary?.metrics)
     } catch (loadError) {
       if (revision !== loadRevision.current) return
       setError(loadError instanceof Error ? loadError.message : 'Não foi possível carregar os dados.')
@@ -185,7 +176,7 @@ export function ErpEntityPage({ config }: { config: ErpEntityConfig }) {
   }
 
   // Os filtros do cadastro (situação, tipo, categoria…) no painel "Mais filtros".
-  const moreFilters: ErpMoreFilter[] = config.filters.map(filter => ({ id: filter.key, label: filter.label, options: filter.options.filter(option => option.value && option.value !== ERP_STATUS_ALL_VALUE).map(option => [option.value, option.label] as [string, string]) }))
+  const moreFilters: ErpMoreFilter[] = config.filters.filter(filter => !(config.id === 'categorias' && filter.key === 'tipo')).map(filter => ({ id: filter.key, label: filter.label, options: filter.options.filter(option => option.value && option.value !== ERP_STATUS_ALL_VALUE).map(option => [option.value, option.label] as [string, string]) }))
   const moreValues: ErpFilterValues = Object.fromEntries(Object.entries(filters).filter(([, value]) => value && value !== ERP_STATUS_ALL_VALUE).map(([key, value]) => [key, [value]]))
   const applyMoreFilters = (values: ErpFilterValues) => { setFilters(Object.fromEntries(Object.entries(values).filter(([, list]) => list.length).map(([key, list]) => [key, list[0]]))); setPage(1) }
 
@@ -198,16 +189,16 @@ export function ErpEntityPage({ config }: { config: ErpEntityConfig }) {
       />
       <ErpActionBar actions={[
         ...(canManage && config.fields.length > 0 ? [{ label: `Novo ${config.singularLabel}`, primary: true, icon: <Plus className="size-4" />, onClick: () => { setEditingRecord(null); setDrawerOpen(true) } }] : []),
+        ...(canManage && config.id === 'produtos' ? [{ label: 'Novo kit de produtos', accent: true, onClick: () => router.push('/erp/estoque/kits') }] : []),
         ...(canManage && ['clientes', 'fornecedores', 'produtos', 'servicos'].includes(config.id) ? [{ label: 'Importar planilha', onClick: () => router.push('/erp/cadastros/importacoes') }] : []),
       ]} />
-      <ErpFilterBar>
+      <ErpFilterBar more={{ filters: moreFilters, values: moreValues, onChange: applyMoreFilters }}>
         <ErpSearchField value={query} onChange={value => { setQuery(value); setPage(1) }} label="Pesquisar" placeholder={config.searchPlaceholder} />
-        {moreFilters.length ? <ErpMoreFilters filters={moreFilters} values={moreValues} onApply={applyMoreFilters} /> : null}
+        {config.id === 'categorias' ? <ErpSegmentedField label="Categorias de" value={filters.tipo ?? ''} options={[['', 'Todas'], ['receita', 'Receita'], ['despesa', 'Despesa']]} onChange={value => { setFilters(current => ({ ...current, tipo: value })); setPage(1) }} /> : null}
       </ErpFilterBar>
-      <ErpSelectedFilters filters={moreFilters} values={moreValues} onChange={applyMoreFilters} />
       {kpiKind ? <ErpKpiCards countOnly loading={!kpis} activeId={kpi} noun={['cadastro', 'cadastros']} onSelect={id => { setKpi(id); setPage(1) }}
-        cards={listKpiCards(kpiKind, kpis).filter(card => card.id !== 'bloqueados' || config.id === 'clientes').map(card => ({ ...card, value: card.count.toLocaleString('pt-BR') }))} />
-        : metricsError ? <p role="status" className="mx-5 my-4 text-sm text-amber-700 md:mx-8 lg:mx-10">Os indicadores estão indisponíveis. Atualize para tentar novamente.</p> : metrics.length > 0 ? <ErpPeriodSummary title="Resumo dos cadastros" description="Indicadores gerais da base cadastrada." metrics={metrics.map(metric => ({ label: metric.label, value: metric.value, tone: metric.tone === 'warning' ? 'default' : metric.tone }))} /> : null}
+        cards={listKpiCards(kpiKind, kpis).map(card => ({ ...card, value: card.count.toLocaleString('pt-BR') }))} />
+        : null}
       <div className="erp-tablebar"><span>{total ? (page - 1) * pageSize + 1 : 0}–{Math.min(page * pageSize, total)} de {total}</span><ErpColumnSelector {...tableColumns} /></div>
 
       {error ? (

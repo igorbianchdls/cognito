@@ -192,6 +192,12 @@ export async function listSaleRecords(input: ListInput): Promise<ErpEntityRecord
   const itemClause = itemKinds.length === 1 ? ` AND EXISTS (SELECT 1 FROM erp.vendas_itens AS i WHERE i.empresa_id = vendas.empresa_id AND i.venda_id = vendas.id AND i.excluido_em IS NULL AND i.${itemKinds[0] === 'produto' ? 'produto_id' : 'servico_id'} IS NOT NULL)` : ''
   const sellerId = optionalNumericId(f.vendedor_id)
   const sellerClause = sellerId ? ` AND vendas.vendedor_id = $${params.push(sellerId)}` : ''
+  // Mais filtros por cadastro (vários ids separados por vírgula) e origem.
+  const ids = (value: unknown) => String(value ?? '').split(',').filter(item => /^\d+$/.test(item))
+  const idClause = (column: string, value: unknown) => { const list = ids(value); return list.length ? ` AND ${column} = ANY($${params.push(list)}::bigint[])` : '' }
+  const refClause = idClause('vendas.cliente_id', f.cliente_id) + idClause('vendas.categoria_id', f.categoria_id) + idClause('vendas.centro_custo_id', f.centro_custo_id)
+  const origins = text(f.origem).split(',').filter(Boolean)
+  const originClause = origins.length ? ` AND coalesce(vendas.origem, 'manual') = ANY($${params.push(origins)}::text[])` : ''
   const rows = await runQuery<Record<string, unknown>>(
     `WITH rows AS (
        SELECT
@@ -224,7 +230,7 @@ export async function listSaleRecords(input: ListInput): Promise<ErpEntityRecord
        ) AS resumo ON true
        WHERE vendas.empresa_id = $1
          AND vendas.excluido_em IS NULL
-         ${documentClause}${startClause}${endClause}${kindClause}${itemClause}${sellerClause}
+         ${documentClause}${startClause}${endClause}${kindClause}${itemClause}${sellerClause}${refClause}${originClause}
      ), base AS (
        SELECT * FROM rows WHERE true${appendSearch(params, input.query)}
      ), kpis AS (

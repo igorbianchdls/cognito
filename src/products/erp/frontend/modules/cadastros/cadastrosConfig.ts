@@ -6,11 +6,13 @@ import { productsConfig } from '@/products/erp/frontend/modules/cadastros/produc
 import { servicesConfig } from '@/products/erp/frontend/modules/cadastros/servicesConfig'
 import { suppliersConfig } from '@/products/erp/frontend/modules/cadastros/suppliersConfig'
 import { sellersConfig } from '@/products/erp/frontend/modules/cadastros/sellersConfig'
+import { carriersConfig } from '@/products/erp/frontend/modules/cadastros/carriersConfig'
 
 export const cadastrosEntityConfigs = [
   customersConfig,
   suppliersConfig,
   sellersConfig,
+  carriersConfig,
   productsConfig,
   servicesConfig,
   categoriesConfig,

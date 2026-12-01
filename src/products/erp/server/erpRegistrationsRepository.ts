@@ -11,13 +11,14 @@ import { FINANCIAL_CATEGORY_LEAF_SQL, financialCategoryClassification } from './
 import { saveRegistrationRelations } from './erpRegistrationRelations'
 import { activeFromStatus, appendPagination, appendSearch, appendStatusFilter, appendTipoFilter, assertRequired, displayPersonType, editableModuleTables, money, normalizePersonType, numericId, optionalNumericId, optionalText, resolveCategoryId, saveEntityCategory, text, type CreateInput, type EditableModuleId, type ListInput, type UpdateInput } from './erpRepositoryCore'
 
-type EntityRoleModuleId = 'clientes' | 'fornecedores' | 'vendedores'
+type EntityRoleModuleId = 'clientes' | 'fornecedores' | 'vendedores' | 'transportadoras'
 export function isEntityRoleModule(entityId: ErpConnectedModuleId): entityId is EntityRoleModuleId {
-  return entityId === 'clientes' || entityId === 'fornecedores' || entityId === 'vendedores'
+  return entityId === 'clientes' || entityId === 'fornecedores' || entityId === 'vendedores' || entityId === 'transportadoras'
 }
 export function entityRoleColumn(entityId: EntityRoleModuleId) {
   if (entityId === 'clientes') return 'eh_cliente'
   if (entityId === 'fornecedores') return 'eh_fornecedor'
+  if (entityId === 'transportadoras') return 'eh_transportadora'
   return 'eh_vendedor'
 }
 export async function listEntityRoleRecords(input: ListInput): Promise<ErpEntityRecord[]> {
@@ -341,12 +342,13 @@ export async function createEntityRoleRecord(client: SQLClient, input: CreateInp
        eh_cliente,
        eh_fornecedor,
        eh_vendedor,
+       eh_transportadora,
        ativo,
        metadata,
        criado_por,
        atualizado_por
      )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, $13)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14, $14)
      RETURNING id`,
     [
       input.tenantId,
@@ -359,6 +361,7 @@ export async function createEntityRoleRecord(client: SQLClient, input: CreateInp
       input.entityId === 'clientes',
       input.entityId === 'fornecedores',
       input.entityId === 'vendedores',
+      input.entityId === 'transportadoras',
       activeFromStatus(input.values.status),
       JSON.stringify({}),
       input.actorId,

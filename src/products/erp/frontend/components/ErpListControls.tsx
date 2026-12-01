@@ -1,32 +1,153 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Search, Trash2, X } from 'lucide-react'
 
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 
 /*
- * A parte de cima das listas do ERP, de cima para baixo:
- *   1. ErpActionBar — os botões da tela lado a lado (o principal destacado);
- *   2. ErpFilterBar — campos com rótulo em cima: Período, Pesquisar, um seletor de tipo e "Mais filtros";
- *   3. ErpSelectedFilters — "Mais filtros selecionados" em etiquetas, com "Limpar filtros".
- * Depois vêm os cartões (ErpKpiCards) e a tabela.
+ * As listas do ERP, de cima para baixo (o mesmo arranjo do Conta Azul):
+ *   1. ErpActionBar — os botões da tela lado a lado: o principal destacado, o segundo em azul quando há;
+ *   2. ErpFilterBar — campos com rótulo em cima (Período, Pesquisar, um seletor de tipo) e o menu "Mais filtros";
+ *      embaixo, na mesma caixa, "Mais filtros selecionados" em etiquetas;
+ *   3. ErpKpiCards — a faixa de cartões que também filtram;
+ *   4. ErpSelectionBar — "N registro(s) selecionado(s)" e as ações em lote, logo acima da tabela;
+ *   5. a tabela, com ErpRowActions ("Ações ▾") em cada linha, e ErpTotalsFooter embaixo.
  */
 
-export type ErpAction = { label: string; onClick: () => void; primary?: boolean; icon?: ReactNode; disabled?: boolean }
+export type ErpAction = {
+  label: string
+  onClick?: () => void
+  /** Ação principal (verde). */
+  primary?: boolean
+  /** Segunda ação em destaque (azul). */
+  accent?: boolean
+  icon?: ReactNode
+  disabled?: boolean
+  /** Com opções: o botão vira "Rótulo ▾" e abre a lista. */
+  items?: Array<{ label: string; onClick: () => void; disabled?: boolean }>
+}
 
 export function ErpActionBar({ actions, children }: { actions: ErpAction[]; children?: ReactNode }) {
   if (!actions.length && !children) return null
   return <div className="erp-actions">
-    {actions.map(action => <button key={action.label} type="button" disabled={action.disabled}
-      className={cn('erp-action', action.primary && 'erp-action-primary')} onClick={action.onClick}>{action.icon}{action.label}</button>)}
+    {actions.map(action => {
+      const className = cn('erp-action', action.primary && 'erp-action-primary', action.accent && 'erp-action-accent')
+      if (action.items?.length) return <DropdownMenu key={action.label}>
+        <DropdownMenuTrigger asChild><button type="button" className={className} disabled={action.disabled}>{action.icon}{action.label}<ChevronDown className="size-3.5" /></button></DropdownMenuTrigger>
+        <DropdownMenuContent align="start">{action.items.map(item => <DropdownMenuItem key={item.label} disabled={item.disabled} onSelect={item.onClick}>{item.label}</DropdownMenuItem>)}</DropdownMenuContent>
+      </DropdownMenu>
+      return <button key={action.label} type="button" disabled={action.disabled} className={className} onClick={action.onClick}>{action.icon}{action.label}</button>
+    })}
     {children}
   </div>
 }
 
-export function ErpFilterBar({ children }: { children: ReactNode }) {
-  return <div className="erp-filterbar">{children}</div>
+export type ErpMoreFilter = { id: string; label: string; options: Array<[string, string]>; multiple?: boolean }
+export type ErpFilterValues = Record<string, string[]>
+
+/**
+ * Caixa dos filtros. Com `more`, mostra o menu "Mais filtros": escolher um campo cria a etiqueta dele em
+ * "Mais filtros selecionados" e abre, logo abaixo, a caixa com pesquisa, as opções e "Aplicar". Fechar sem aplicar
+ * desfaz a etiqueta; clicar numa etiqueta aplicada reabre a caixa; o x tira o filtro.
+ */
+export function ErpFilterBar({ children, more }: {
+  children: ReactNode
+  more?: { filters: ErpMoreFilter[]; values: ErpFilterValues; onChange: (values: ErpFilterValues) => void }
+}) {
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [pendingId, setPendingId] = useState<string | null>(null)
+  const filters = more?.filters ?? []
+  const values = more?.values ?? {}
+  const active = filters.filter(filter => (values[filter.id] ?? []).length || filter.id === pendingId)
+  const available = filters.filter(filter => !active.includes(filter))
+  const close = () => { setOpenId(null); setPendingId(null) }
+  return <div className="erp-filterbar">
+    <div className="erp-filterbar-fields">
+      {children}
+      {filters.length ? <ErpFilterField label={'\u00a0'}>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild><button type="button" className="erp-more" disabled={!available.length}>Mais filtros<ChevronDown className="size-4" /></button></DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="max-h-80 min-w-56 overflow-y-auto">
+            {available.map(filter => <DropdownMenuItem key={filter.id} onSelect={() => { setPendingId(filter.id); setTimeout(() => setOpenId(filter.id), 0) }}>{filter.label}</DropdownMenuItem>)}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </ErpFilterField> : null}
+    </div>
+    {active.length ? <div className="erp-selected">
+      <span className="erp-selected-label">Mais filtros selecionados</span>
+      <div className="erp-active-filters-list">
+        {active.map(filter => {
+          const chosen = values[filter.id] ?? []
+          const names = chosen.map(id => filter.options.find(([value]) => value === id)?.[1] ?? id)
+          return <Popover key={filter.id} open={openId === filter.id} onOpenChange={open => { if (open) setOpenId(filter.id); else close() }}>
+            <PopoverAnchor asChild>
+              <span className={cn('erp-active-filter', !chosen.length && 'erp-active-filter-pending')}>
+                <PopoverTrigger asChild><button type="button" className="erp-active-filter-name">{chosen.length ? `${filter.label}: ${names.join(', ')}` : filter.label}</button></PopoverTrigger>
+                {chosen.length ? <button type="button" aria-label={`Tirar o filtro ${filter.label}`} onClick={() => more?.onChange({ ...values, [filter.id]: [] })}><X className="size-3.5" /></button> : null}
+              </span>
+            </PopoverAnchor>
+            <PopoverContent align="start" className="w-72 p-0">
+              <FilterOptions filter={filter} initial={chosen} onApply={list => { more?.onChange({ ...values, [filter.id]: list }); close() }} />
+            </PopoverContent>
+          </Popover>
+        })}
+        <button type="button" className="erp-selected-clear" onClick={() => { close(); more?.onChange({}) }}><Trash2 className="size-3.5" />Limpar filtros</button>
+      </div>
+    </div> : null}
+  </div>
+}
+
+function FilterOptions({ filter, initial, onApply }: { filter: ErpMoreFilter; initial: string[]; onApply: (values: string[]) => void }) {
+  const [query, setQuery] = useState('')
+  const [chosen, setChosen] = useState<string[]>(initial)
+  const shown = useMemo(() => filter.options.filter(([, label]) => label.toLocaleLowerCase('pt-BR').includes(query.trim().toLocaleLowerCase('pt-BR'))), [filter.options, query])
+  const all = filter.multiple && shown.length > 0 && shown.every(([id]) => chosen.includes(id))
+  const toggle = (id: string) => setChosen(current => current.includes(id) ? current.filter(item => item !== id) : filter.multiple ? [...current, id] : [id])
+  return <div className="erp-filter-options">
+    {filter.options.length > 6 ? <input className="erp-filter-options-search" placeholder="Pesquisar" value={query} onChange={event => setQuery(event.target.value)} autoFocus /> : null}
+    <div className="erp-filter-options-list">
+      {filter.multiple ? <label className="erp-filter-option erp-filter-option-all"><input type="checkbox" checked={all} onChange={() => setChosen(all ? chosen.filter(id => !shown.some(([value]) => value === id)) : [...new Set([...chosen, ...shown.map(([id]) => id)])])} />Selecionar todas</label> : null}
+      {shown.map(([id, label]) => <label key={id} className="erp-filter-option"><input type={filter.multiple ? 'checkbox' : 'radio'} name={filter.id} checked={chosen.includes(id)} onChange={() => toggle(id)} />{label}</label>)}
+      {!shown.length ? <p className="px-3 py-2 text-[13px] text-[#888]">Nada encontrado.</p> : null}
+    </div>
+    <div className="p-2"><button type="button" className="erp-action erp-action-accent w-full justify-center" disabled={!chosen.length} onClick={() => onApply(chosen)}>Aplicar</button></div>
+  </div>
+}
+
+/** "N registro(s) selecionado(s)" e as ações em lote, entre os cartões e a tabela. */
+export function ErpSelectionBar({ count, children }: { count: number; children?: ReactNode }) {
+  return <div className="erp-selection"><span>{count} registro(s) selecionado(s)</span>{children}</div>
+}
+
+/** Botão discreto da barra de seleção. */
+export function ErpSelectionAction({ children, onClick, disabled }: { children: ReactNode; onClick: () => void; disabled?: boolean }) {
+  return <button type="button" className="erp-selection-action" disabled={disabled} onClick={onClick}>{children}</button>
+}
+
+/** "Ações ▾" no fim de cada linha da tabela. */
+export function ErpRowActions({ items }: { items: Array<{ label: string; onClick: () => void; destructive?: boolean; disabled?: boolean } | false | null | undefined> }) {
+  const list = items.filter(Boolean) as Array<{ label: string; onClick: () => void; destructive?: boolean; disabled?: boolean }>
+  if (!list.length) return null
+  return <DropdownMenu>
+    <DropdownMenuTrigger asChild><button type="button" className="erp-row-actions">Ações<ChevronDown className="size-3.5" /></button></DropdownMenuTrigger>
+    <DropdownMenuContent align="end">{list.map(item => <DropdownMenuItem key={item.label} disabled={item.disabled} className={item.destructive ? 'text-red-600' : undefined} onSelect={item.onClick}>{item.label}</DropdownMenuItem>)}</DropdownMenuContent>
+  </DropdownMenu>
+}
+
+/** Rodapé de totais da lista ("Totais do período", "Total das vendas", "Resumo dos produtos filtrados"). */
+export function ErpTotalsFooter({ title, subtitle, items }: { title: string; subtitle?: string; items: Array<{ label: string; value: string }> }) {
+  return <div className="erp-totals">
+    <div><p className="erp-totals-title">{title}</p>{subtitle ? <p className="erp-totals-subtitle">{subtitle}</p> : null}</div>
+    <div className="erp-totals-items">{items.map(item => <div key={item.label}><p>{item.label}</p><strong>{item.value}</strong></div>)}</div>
+  </div>
+}
+
+/** Lista sem resultado. */
+export function ErpEmptyState({ title = 'Nenhum resultado encontrado', description = 'Selecione outros filtros para refazer sua busca.' }: { title?: string; description?: string }) {
+  return <div className="erp-empty"><Search className="size-8" /><p className="erp-empty-title">{title}</p><p>{description}</p></div>
 }
 
 export function ErpFilterField({ label, children, grow }: { label: string; children: ReactNode; grow?: boolean }) {
@@ -91,58 +212,16 @@ export function ErpSegmentedField<T extends string>({ label, value, options, onC
   </ErpFilterField>
 }
 
-export type ErpMoreFilter = { id: string; label: string; options: Array<[string, string]>; multiple?: boolean }
-export type ErpFilterValues = Record<string, string[]>
-
-/** "Mais filtros": um painel com os filtros menos usados; valem ao clicar em Aplicar. */
-export function ErpMoreFilters({ filters, values, onApply }: { filters: ErpMoreFilter[]; values: ErpFilterValues; onApply: (values: ErpFilterValues) => void }) {
-  const [open, setOpen] = useState(false)
-  const [draft, setDraft] = useState<ErpFilterValues>(values)
-  const count = Object.values(values).filter(list => list.length).length
-  const toggle = (filter: ErpMoreFilter, option: string) => setDraft(current => {
-    const list = current[filter.id] ?? []
-    const next = list.includes(option) ? list.filter(item => item !== option) : filter.multiple ? [...list, option] : [option]
-    return { ...current, [filter.id]: next }
-  })
-  return <ErpFilterField label={' '}>
-    <Popover open={open} onOpenChange={next => { setOpen(next); if (next) setDraft(values) }}>
-      <PopoverTrigger asChild><button type="button" className={cn('erp-more', count > 0 && 'erp-more-on')}>Mais filtros{count ? ` (${count})` : ''}<ChevronDown className="size-4" /></button></PopoverTrigger>
-      <PopoverContent align="end" className="w-[min(92vw,420px)] p-0">
-        <div className="max-h-[60vh] overflow-y-auto p-4">
-          {filters.map(filter => <fieldset key={filter.id} className="erp-more-group">
-            <legend>{filter.label}</legend>
-            <div className="flex flex-wrap gap-1.5">
-              {filter.options.map(([id, text]) => {
-                const on = (draft[filter.id] ?? []).includes(id)
-                return <button key={id} type="button" aria-pressed={on} className={cn('erp-more-option', on && 'erp-more-option-on')} onClick={() => toggle(filter, id)}>{text}</button>
-              })}
-            </div>
-          </fieldset>)}
-        </div>
-        <div className="flex items-center justify-between gap-2 border-t border-[#eeeeec] px-4 py-3">
-          <button type="button" className="erp-active-filters-clear" onClick={() => setDraft({})}>Limpar</button>
-          <button type="button" className="erp-action erp-action-primary" onClick={() => { onApply(draft); setOpen(false) }}>Aplicar</button>
-        </div>
-      </PopoverContent>
-    </Popover>
+/** Campo de escolha fixo na barra (ex.: Conta). Vazio = todas. */
+export function ErpSelectField({ label, value, options, onChange, allLabel = 'Selecionar todas' }: {
+  label: string; value: string; options: Array<[string, string]>; onChange: (value: string) => void; allLabel?: string
+}) {
+  return <ErpFilterField label={label}>
+    <select className="erp-select" aria-label={label} value={value} onChange={event => onChange(event.target.value)}>
+      <option value="">{allLabel}</option>
+      {options.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
+    </select>
   </ErpFilterField>
-}
-
-/** "Mais filtros selecionados": uma etiqueta por filtro ("Campo: valores") com x, e "Limpar filtros". */
-export function ErpSelectedFilters({ filters, values, onChange }: { filters: ErpMoreFilter[]; values: ErpFilterValues; onChange: (values: ErpFilterValues) => void }) {
-  const active = filters.filter(filter => (values[filter.id] ?? []).length)
-  if (!active.length) return null
-  return <div className="erp-selected">
-    <span className="erp-selected-label">Mais filtros selecionados</span>
-    <div className="erp-active-filters-list">
-      {active.map(filter => {
-        const names = (values[filter.id] ?? []).map(id => filter.options.find(([value]) => value === id)?.[1] ?? id)
-        return <span key={filter.id} className="erp-active-filter">{filter.label}: {names.join(', ')}
-          <button type="button" aria-label={`Tirar o filtro ${filter.label}`} onClick={() => onChange({ ...values, [filter.id]: [] })}><X className="size-3.5" /></button></span>
-      })}
-      <button type="button" className="erp-selected-clear" onClick={() => onChange({})}><Trash2 className="size-3.5" />Limpar filtros</button>
-    </div>
-  </div>
 }
 
 /** Põe os filtros escolhidos nos parâmetros da lista (`filter.<id>=a,b`). */

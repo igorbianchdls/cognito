@@ -9,7 +9,7 @@ import { ErpMutation } from '@/products/erp/frontend/services/erpMutation'
 
 import { useRouter } from 'next/navigation'
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
-import { Banknote, ChevronDown, FileSpreadsheet, History, Loader2, RotateCcw } from 'lucide-react'
+import { Banknote, FileSpreadsheet, History, Loader2, RotateCcw } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -24,8 +24,8 @@ import { ErpPagination } from '@/products/erp/frontend/components/ErpPagination'
 import { parseErpResponse } from '@/products/erp/frontend/services/erpProfessionalClient'
 import { FinancialInstallmentActions } from './FinancialInstallmentActions'
 import { financeKpiCards, type FinanceKpi, type FinanceKpiValues } from '@/products/erp/shared/financeKpis'
-import { ErpActionBar, ErpFilterBar, ErpMonthField, ErpMoreFilters, ErpSearchField, ErpSelectedFilters, appendFilterParams, type ErpFilterValues, type ErpMoreFilter } from '@/products/erp/frontend/components/ErpListControls'
-import { ErpBulkActionBar, ErpKpiCards, ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { ErpActionBar, ErpFilterBar, monthBounds, ErpSelectField, ErpSelectionBar, ErpSelectionAction, ErpTotalsFooter, ErpMonthField, ErpSearchField, appendFilterParams, type ErpFilterValues, type ErpMoreFilter } from '@/products/erp/frontend/components/ErpListControls'
+import { ErpKpiCards, ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { erpClientToday, erpClientMonthStart } from '@/products/erp/frontend/services/erpTimeZone'
 
 type Option = { id: string; nome: string; padrao?: boolean }
@@ -71,6 +71,7 @@ export function ReceivablesWorkspacePage() {
   const [query, setQuery] = useState('')
   const deferredQuery = useDeferredValue(query)
   const [moreFilters, setMoreFilters] = useState<ErpFilterValues>({})
+  const [account, setAccount] = useState('')
   const [period, setPeriod] = useState(() => erpClientMonthStart())
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
   const [periodSummary, setPeriodSummary] = useState({ overdue: 0, dueToday: 0, upcoming: 0, paid: 0, total: 0 })
@@ -104,6 +105,7 @@ export function ReceivablesWorkspacePage() {
       params.set('page', String(page)); params.set('pageSize', '50')
       if (deferredQuery.trim()) params.set('query', deferredQuery.trim())
       appendFilterParams(params, moreFilters)
+      if (account) params.set('filter.conta_financeira_id', account)
       if (kpi !== 'todos') params.set('filter.kpi', kpi)
       const range = monthRange(period)
       params.set('filter.vencimento_inicio', range.start)
@@ -119,7 +121,7 @@ export function ReceivablesWorkspacePage() {
       setCatalogs(await parseResponse<Catalogs>(catalogsResponse))
     } catch (loadError) { setError(loadError instanceof Error ? loadError.message : 'Não foi possível carregar contas a receber.') }
     finally { setLoading(false) }
-  }, [deferredQuery, page, period, moreFilters, kpi])
+  }, [deferredQuery, page, period, moreFilters, kpi, account])
 
   useEffect(() => { void loadData() }, [loadData])
 
@@ -189,15 +191,18 @@ export function ReceivablesWorkspacePage() {
     <ErpActionBar actions={[
       { label: 'Importar planilha', icon: <FileSpreadsheet className="size-4" />, onClick: () => router.push('/erp/cadastros/importacoes') },
     ]} />
-    <ErpFilterBar>
+    <ErpFilterBar more={{ filters: [...RECEIVABLE_FILTERS, ...catalogFilters(catalogs)], values: moreFilters, onChange: values => { setMoreFilters(values); setPage(1) } }}>
       <ErpMonthField month={period} onChange={month => { setPeriod(month); setPage(1); setSelectedIds(new Set()) }} />
       <ErpSearchField value={query} onChange={value => { setQuery(value); setPage(1) }} />
-      <ErpMoreFilters filters={RECEIVABLE_FILTERS} values={moreFilters} onApply={values => { setMoreFilters(values); setPage(1) }} />
+      <ErpSelectField label="Conta" value={account} options={catalogs.financialAccounts.map(item => [item.id, item.nome])} onChange={value => { setAccount(value); setPage(1) }} />
     </ErpFilterBar>
-    <ErpSelectedFilters filters={RECEIVABLE_FILTERS} values={moreFilters} onChange={values => { setMoreFilters(values); setPage(1) }} />
     <ErpKpiCards loading={!kpis} activeId={kpi} noun={['lançamento', 'lançamentos']} onSelect={id => { setKpi(id as FinanceKpi); setPage(1); setSelectedIds(new Set()) }}
       cards={financeKpiCards(kpis, 'receber').map(card => ({ ...card, value: currency(card.amount) }))} />
-    <div className="erp-tablebar"><span>{totalRecords ? (page - 1) * 50 + 1 : 0}–{Math.min(page * 50, totalRecords)} de {totalRecords}</span><ErpColumnSelector {...tableColumns} /></div>
+    <ErpSelectionBar count={selectedIds.size}>
+      <ErpSelectionAction disabled={selectedIds.size === 0} onClick={() => setSelectedIds(new Set())}>Limpar seleção</ErpSelectionAction>
+      {selectedIds.size > 0 ? <span>Saldo selecionado: {currency(selectedTotal)}</span> : null}
+      <span className="ml-auto">{totalRecords ? (page - 1) * 50 + 1 : 0}–{Math.min(page * 50, totalRecords)} de {totalRecords}</span><ErpColumnSelector {...tableColumns} />
+    </ErpSelectionBar>
     {error ? <div role="alert" className="mx-5 mt-4 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-[14px] text-rose-700 md:mx-8 lg:mx-10">{error}</div> : null}
     <div className="min-h-[300px] flex-1 overflow-x-auto">
       <Table className="erp-workspace-table border-b border-[#e7e7e4]" style={{ minWidth: 980 + ['natureza', 'dinheiro', 'credito'].filter(key => tableColumns.visibility[key]).length * 100 }}>
@@ -207,12 +212,15 @@ export function ReceivablesWorkspacePage() {
           return <TableRow key={record.parcela_id} data-state={checked ? 'selected' : undefined} className="hover:bg-[#fafaf8] data-[state=selected]:bg-[#f5f6ec]"><TableCell className="px-4"><Checkbox checked={checked} onCheckedChange={(next) => setSelectedIds((current) => { const copy = new Set(current); if (next) copy.add(record.parcela_id); else copy.delete(record.parcela_id); return copy })} aria-label={'Selecionar ' + record.descricao} /></TableCell><TableCell className="whitespace-nowrap">{dateLabel(record.vencimento)}</TableCell><TableCell><ErpRecordIdentity name={record.descricao} category={record.categoria} identityKey={'receber:' + record.conta_id} icon={<Banknote className="size-5" />} /></TableCell><TableCell><p className="font-medium text-[#252525]">{record.cliente}</p><p className="mt-0.5 text-[12px] text-[#7a7a7a]">{record.documento ? record.documento + ' · ' : ''}Parcela {record.parcela}</p></TableCell>{tableColumns.visibility.principal ? <TableCell className="text-right tabular-nums">{currency(record.valor)}</TableCell> : null}{tableColumns.visibility.dinheiro ? <TableCell className="text-right tabular-nums">{currency(record.valor_pago)}</TableCell> : null}{tableColumns.visibility.credito ? <TableCell className="text-right tabular-nums">{currency(record.credito)}</TableCell> : null}<TableCell className="text-right font-medium tabular-nums">{currency(record.saldo)}</TableCell><TableCell><ErpStatusBadge status={record.status} /></TableCell><TableCell><div className="flex justify-end"><FinancialInstallmentActions record={record} side="receber" entityName={record.cliente} accounts={catalogs.financialAccounts} methods={catalogs.paymentMethods} categories={catalogs.categories} costCenters={catalogs.costCenters} canManage={access.can('erp.financeiro.gerenciar')} canReverse={canReverse} onChanged={loadData} /><Button variant="ghost" size="icon" title="Histórico" onClick={() => void openHistory(record)}><History className="size-4" /></Button>{access.can('erp.financeiro.gerenciar') && record.tipo_lancamento === 'previsao' ? <Button variant="ghost" size="sm" disabled={saving} title="Receita prevista: efetivar para receber" onClick={() => void makeEffective(record)}>Efetivar</Button> : null}{canSettle && record.tipo_lancamento !== 'previsao' && record.saldo > 0 && !['cancelado','renegociado'].includes(record.status) ? <Button variant="ghost" size="icon" title="Registrar recebimento" onClick={() => openPayment(record)}><Banknote className="size-4" /></Button> : null}</div></TableCell></TableRow>
         })}</TableBody>
       </Table>
+      {kpis ? <ErpTotalsFooter title="Totais do período" subtitle={`${monthBounds(period).start.split('-').reverse().join('/')} a ${monthBounds(period).end.split('-').reverse().join('/')}`} items={[
+        { label: 'Em aberto (A vencer)', value: currency(kpis.a_vencer.valor) },
+        { label: 'Em aberto (Vence hoje)', value: currency(kpis.hoje.valor) },
+        { label: 'Em aberto (Vencido)', value: currency(kpis.vencidos.valor) },
+        { label: 'Recebidos', value: currency(kpis.quitados.valor) },
+        { label: 'Total do período', value: currency(kpis.todos.valor) },
+      ]} /> : null}
       <div className="px-5 py-3 md:px-8 lg:px-10"><ErpPagination page={page} pageSize={50} total={totalRecords} onPageChange={setPage} /></div>
     </div>
-    <ErpBulkActionBar count={selectedIds.size} totalLabel={<><span>Total do período</span><strong className="ml-3 text-[#222]">{currency(periodSummary.total)}</strong></>}>
-      <Button variant="outline" className="h-9" disabled={selectedIds.size === 0} onClick={() => setSelectedIds(new Set())}>{selectedIds.size ? 'Limpar seleção' : 'Ações em lote'}<ChevronDown className="size-4" /></Button>
-      {selectedIds.size > 0 ? <span className="hidden text-[#333] sm:inline">Saldo selecionado: {currency(selectedTotal)}</span> : null}
-    </ErpBulkActionBar>
 
     <Dialog open={paymentOpen} onOpenChange={setPaymentOpen}><DialogContent className="max-w-xl"><DialogHeader><DialogTitle>Registrar recebimento</DialogTitle></DialogHeader><div className="grid gap-4 py-2 md:grid-cols-2"><FormInput label="Valor principal" value={paymentAmount} onChange={setPaymentAmount} type="number" /><FormInput label="Data do recebimento" value={paymentDate} onChange={setPaymentDate} type="date" /><FormSelect label="Conta de recebimento" value={financialAccountId} onChange={setFinancialAccountId} options={catalogs.financialAccounts} /><FormSelect label="Forma de recebimento" value={paymentMethodId} onChange={setPaymentMethodId} options={catalogs.paymentMethods} /><FormInput label="Juros" value={interest} onChange={setInterest} type="number" /><FormInput label="Multa" value={fine} onChange={setFine} type="number" /><FormInput label="Desconto" value={discount} onChange={setDiscount} type="number" /><FormInput label="Tarifa" value={fee} onChange={setFee} type="number" /><div className="md:col-span-2 rounded-md bg-gray-50 p-4"><p className="text-xs text-gray-500">Entrada liquida na conta</p><p className="mt-1 text-xl font-semibold">{currency(cashIn)}</p></div>{catalogs.paymentMethods.find((method) => String(method.id) === String(paymentMethodId))?.tipo === 'cartao_credito' ? <label className="grid gap-1 text-sm"><span className="text-xs font-medium text-gray-600">Parcelas no cartão</span><input type="number" min={1} max={24} className="h-10 rounded-md border px-3 text-sm" value={cardInstallments} onChange={(event) => setCardInstallments(event.target.value)} /></label> : null}<label className="grid gap-1 text-sm md:col-span-2"><span className="text-xs font-medium text-gray-600">Comprovante (opcional)</span><input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" className="text-sm" onChange={(event) => setReceiptFile(event.target.files?.[0] || null)} /></label></div><div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setPaymentOpen(false)}>Cancelar</Button><Button disabled={saving || !canSettle} onClick={() => void savePayment()}>{saving ? <Loader2 className="size-4 animate-spin" /> : null}Confirmar recebimento</Button></div></DialogContent></Dialog>
 
@@ -227,3 +235,13 @@ const RECEIVABLE_FILTERS: ErpMoreFilter[] = [
   { id: 'status', label: 'Situação', options: [['aberto', 'Em aberto'], ['parcial', 'Recebido parcial'], ['vencido', 'Vencido'], ['pago', 'Recebido'], ['cancelado', 'Cancelado'], ['renegociado', 'Renegociado']] },
   { id: 'tipo_lancamento', label: 'Lançamento', options: [['efetivo', 'Efetivo'], ['previsao', 'Previsão']] },
 ]
+
+/** Filtros de "Mais filtros" que dependem dos cadastros da empresa (vários de uma vez). */
+function catalogFilters(catalogs: { categories?: Array<{ id: string; nome: string }>; costCenters?: Array<{ id: string; nome: string }>; paymentMethods?: Array<{ id: string; nome: string }> }): ErpMoreFilter[] {
+  const options = (list?: Array<{ id: string; nome: string }>) => (list ?? []).map(item => [item.id, item.nome] as [string, string])
+  return [
+    { id: 'categoria_id', label: 'Categoria', multiple: true, options: options(catalogs.categories) },
+    { id: 'centro_custo_id', label: 'Centro de custo', multiple: true, options: options(catalogs.costCenters) },
+    { id: 'metodo_pagamento_id', label: 'Forma de pagamento', multiple: true, options: options(catalogs.paymentMethods) },
+  ].filter(filter => filter.options.length)
+}

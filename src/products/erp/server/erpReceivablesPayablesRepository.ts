@@ -176,6 +176,14 @@ export async function listErpPayments(input: { tenantId: number; type: 'receber'
     metodo_pagamento: String(row.metodo_pagamento || ''),
   }))
 }
+
+/** Filtros de conta, categoria, centro de custo e forma de pagamento (ids; vários separados por vírgula), no WHERE das parcelas. */
+function titleRefFilters(params: unknown[], filters?: Record<string, string>) {
+  const ids = (value: unknown) => String(value ?? '').split(',').filter(item => /^\d+$/.test(item))
+  const clause = (column: string, value: unknown) => { const list = ids(value); return list.length ? ` AND ${column} = ANY($${params.push(list)}::bigint[])` : '' }
+  return clause('parcelas.conta_financeira_id', filters?.conta_financeira_id) + clause('contas.categoria_id', filters?.categoria_id)
+    + clause('contas.centro_custo_id', filters?.centro_custo_id) + clause('parcelas.metodo_pagamento_id', filters?.metodo_pagamento_id)
+}
 export async function listReceivables(input: ListInput): Promise<ErpEntityRecord[]> {
   const params: unknown[] = [input.tenantId]
   const dueStart = dateText(input.filters?.vencimento_inicio)
@@ -184,6 +192,7 @@ export async function listReceivables(input: ListInput): Promise<ErpEntityRecord
   const dueEndClause = dueEnd ? ` AND parcelas.data_vencimento <= $${params.push(dueEnd)}` : ''
   const launchType = ['previsao', 'efetivo'].includes(text(input.filters?.tipo_lancamento)) ? text(input.filters?.tipo_lancamento) : ''
   const launchTypeClause = launchType ? ` AND contas.tipo_lancamento = $${params.push(launchType)}` : ''
+  const refClause = titleRefFilters(params, input.filters)
   const rows = await runQuery<Record<string, unknown>>(
     `WITH rows AS (
        SELECT
@@ -235,7 +244,7 @@ export async function listReceivables(input: ListInput): Promise<ErpEntityRecord
          AND contas.excluido_em IS NULL
          ${dueStartClause}
          ${dueEndClause}
-         ${launchTypeClause}
+         ${launchTypeClause}${refClause}
      ), base AS (
        SELECT * FROM rows WHERE true${appendSearch(params, input.query)}
      ), kpis AS (
@@ -305,6 +314,7 @@ export async function listPayables(input: ListInput): Promise<ErpEntityRecord[]>
   const launchTypeClause = launchType ? ` AND contas.tipo_lancamento = $${params.push(launchType)}` : ''
   const dueStartClause = dueStart ? ` AND parcelas.data_vencimento >= $${params.push(dueStart)}` : ''
   const dueEndClause = dueEnd ? ` AND parcelas.data_vencimento <= $${params.push(dueEnd)}` : ''
+  const refClause = titleRefFilters(params, input.filters)
   const rows = await runQuery<Record<string, unknown>>(
     `WITH rows AS (
        SELECT
@@ -364,7 +374,7 @@ export async function listPayables(input: ListInput): Promise<ErpEntityRecord[]>
          ${originClause}
          ${launchTypeClause}
          ${dueStartClause}
-         ${dueEndClause}
+         ${dueEndClause}${refClause}
      ), base AS (
        SELECT * FROM rows WHERE true${appendSearch(params, input.query)}
      ), kpis AS (

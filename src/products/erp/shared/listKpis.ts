@@ -3,46 +3,74 @@
  * O último id de cada lista é o "todos" (sem filtro).
  */
 export type KpiValues = Record<string, { valor: number; quantidade: number }>
-export type KpiCardSpec = { id: string; label: string; tone?: 'danger' | 'warning' | 'success' }
+export type KpiCardSpec = { id: string; label: string; tone?: 'danger' | 'warning' | 'success' | 'info' }
 
 export const LIST_KPIS = {
+  // OS: o Conta Azul não tem cartões nessa lista; o servidor continua calculando (API e conector usam).
   'ordens-servico': [
     { id: 'em_aberto', label: 'Em aberto', tone: 'warning' },
     { id: 'em_execucao', label: 'Em execução' },
     { id: 'atrasadas', label: 'Atrasadas', tone: 'danger' },
     { id: 'concluidas', label: 'Concluídas', tone: 'success' },
-    { id: 'todos', label: 'Total do período' },
+    { id: 'todos', label: 'Total do período', tone: 'info' },
   ],
   contratos: [
-    { id: 'ativos', label: 'Ativos', tone: 'success' },
+    { id: 'encerrados', label: 'Encerrados', tone: 'danger' },
     { id: 'terminando', label: 'Próximos do término', tone: 'warning' },
-    { id: 'pausados', label: 'Pausados' },
-    { id: 'encerrados', label: 'Encerrados e cancelados', tone: 'danger' },
-    { id: 'todos', label: 'Total' },
+    { id: 'ativos', label: 'Ativos', tone: 'success' },
+    { id: 'todos', label: 'Todos', tone: 'info' },
   ],
+  // Compras: um cartão por tipo de movimento, só com a quantidade.
   compras: [
-    { id: 'em_aberto', label: 'Em aberto', tone: 'warning' },
-    { id: 'a_receber', label: 'A receber' },
-    { id: 'recebidas', label: 'Recebidas', tone: 'success' },
-    { id: 'canceladas', label: 'Canceladas', tone: 'danger' },
-    { id: 'todos', label: 'Total do período' },
+    { id: 'cotacao', label: 'Cotação de compra' },
+    { id: 'pedido_recorrente', label: 'Pedido recorrente', tone: 'warning' },
+    { id: 'pedido_compra', label: 'Pedido de compra', tone: 'info' },
+    { id: 'compra', label: 'Compra', tone: 'success' },
+    { id: 'cancelada', label: 'Cancelada', tone: 'danger' },
+    { id: 'todos', label: 'Todos', tone: 'info' },
   ],
+  // Situação de estoque: quantidade de produtos. "soma_disponivel" não vira cartão: é o total disponível do rodapé.
   estoque: [
-    { id: 'abaixo_minimo', label: 'Abaixo do mínimo', tone: 'warning' },
-    { id: 'sem_estoque', label: 'Sem estoque', tone: 'danger' },
-    { id: 'com_estoque', label: 'Com estoque', tone: 'success' },
-    { id: 'todos', label: 'Total em estoque' },
+    { id: 'disponivel', label: 'Disponível', tone: 'success' },
+    { id: 'reservado', label: 'Reservado', tone: 'warning' },
+    { id: 'esgotado', label: 'Esgotado', tone: 'danger' },
+    { id: 'soma_disponivel', label: '' },
+    { id: 'todos', label: 'Todos', tone: 'info' },
+  ],
+  movimentacoes: [
+    { id: 'entradas', label: 'Entradas', tone: 'success' },
+    { id: 'saidas', label: 'Saídas', tone: 'danger' },
+    { id: 'transferencias', label: 'Transferências', tone: 'info' },
+    { id: 'ajustes', label: 'Ajustes' },
+    { id: 'todos', label: 'Todos', tone: 'info' },
   ],
   pessoas: [
-    { id: 'ativos', label: 'Ativos', tone: 'success' },
-    { id: 'inativos', label: 'Inativos' },
-    { id: 'bloqueados', label: 'Com bloqueio comercial', tone: 'danger' },
-    { id: 'todos', label: 'Total' },
+    { id: 'ativos', label: 'Ativo', tone: 'success' },
+    { id: 'inativos', label: 'Inativo' },
+    { id: 'todos', label: 'Todos', tone: 'info' },
   ],
   itens: [
-    { id: 'ativos', label: 'Ativos', tone: 'success' },
+    { id: 'ativos', label: 'Ativo', tone: 'success' },
     { id: 'inativos', label: 'Inativos' },
-    { id: 'todos', label: 'Total' },
+    { id: 'todos', label: 'Todos', tone: 'info' },
+  ],
+  inventarios: [
+    { id: 'concluidos', label: 'Concluídos', tone: 'success' },
+    { id: 'andamento', label: 'Em andamento', tone: 'warning' },
+    { id: 'todos', label: 'Todos', tone: 'info' },
+  ],
+  notas: [
+    { id: 'canceladas', label: 'Notas canceladas', tone: 'danger' },
+    { id: 'pendentes', label: 'Pendentes', tone: 'warning' },
+    { id: 'emitidas', label: 'Emitidas', tone: 'success' },
+    { id: 'todos', label: 'Total do período', tone: 'info' },
+  ],
+  extrato: [
+    { id: 'receitas_abertas', label: 'Receitas em aberto (R$)', tone: 'success' },
+    { id: 'receitas_realizadas', label: 'Receitas realizadas (R$)', tone: 'success' },
+    { id: 'despesas_abertas', label: 'Despesas em aberto (R$)', tone: 'danger' },
+    { id: 'despesas_realizadas', label: 'Despesas realizadas (R$)', tone: 'danger' },
+    { id: 'todos', label: 'Total do período (R$)', tone: 'info' },
   ],
 } as const satisfies Record<string, readonly KpiCardSpec[]>
 
@@ -55,5 +83,5 @@ export function listKpiIds(kind: ListKpiKind): string[] {
 }
 
 export function listKpiCards(kind: ListKpiKind, values: KpiValues | null) {
-  return LIST_KPIS[kind].map((card: KpiCardSpec) => ({ ...card, amount: values?.[card.id]?.valor ?? 0, count: values?.[card.id]?.quantidade ?? 0 }))
+  return (LIST_KPIS[kind] as readonly KpiCardSpec[]).filter(card => !card.id.startsWith('soma_')).map(card => ({ ...card, amount: values?.[card.id]?.valor ?? 0, count: values?.[card.id]?.quantidade ?? 0 }))
 }

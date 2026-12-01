@@ -64,6 +64,8 @@ export const sections: Section[] = [
       { title: "Ordens de serviço", url: "/erp/vendas/ordens-servico", icon: IconClipboardList, capability: "erp.vendas.visualizar" },
       { title: "Contratos", url: "/erp/vendas/contratos", icon: IconArticle, capability: "erp.vendas.visualizar" },
       { title: "Notas de serviço", url: "/erp/vendas/notas-fiscais", icon: IconReceipt, capability: "erp.vendas.visualizar" },
+      // Atalho: a mesma lista de Contas a receber, como no menu de vendas do Conta Azul.
+      { title: "Parcelas a receber", url: "/erp/financeiro/contas-a-receber", icon: IconCoin, capability: "erp.financeiro.visualizar" },
     ],
   },
   {
@@ -85,6 +87,7 @@ export const sections: Section[] = [
     id: "financeiro", title: "Financeiro", items: [
       { title: "Contas a pagar", url: "/erp/financeiro/contas-a-pagar", icon: IconCreditCard, capability: "erp.financeiro.visualizar" },
       { title: "Contas a receber", url: "/erp/financeiro/contas-a-receber", icon: IconCoin, capability: "erp.financeiro.visualizar" },
+      { title: "Extrato de movimentações", url: "/erp/financeiro/extrato", icon: IconArrowsExchange, capability: "erp.financeiro.visualizar" },
       {
         title: "Contas bancárias", url: "/erp/financeiro/contas-financeiras", icon: IconCashBanknote, capability: "erp.financeiro.visualizar",
         activePaths: ["/erp/financeiro/contas-financeiras", "/erp/financeiro/transferencias-financeiras", "/erp/financeiro/conciliacao-bancaria"],
@@ -105,6 +108,8 @@ export const sections: Section[] = [
       { title: "Produtos", url: "/erp/cadastros/produtos", icon: IconTag, capability: "erp.cadastros.visualizar" },
       { title: "Serviços", url: "/erp/cadastros/servicos", icon: IconBriefcase2, capability: "erp.cadastros.visualizar" },
       { title: "Vendedores", url: "/erp/cadastros/vendedores", icon: IconBriefcase, capability: "erp.cadastros.visualizar" },
+      { title: "Transportadoras", url: "/erp/cadastros/transportadoras", icon: IconTruck, capability: "erp.cadastros.visualizar" },
+      { title: "Centros de custo", url: "/erp/cadastros/centros-custo", icon: IconFilter, capability: "erp.cadastros.visualizar" },
       { title: "Categorias financeiras", url: "/erp/cadastros/categorias", icon: IconCategory, capability: "erp.cadastros.visualizar" },
       {
         title: "Importar e exportar", url: "/erp/cadastros/importacoes", icon: IconFileImport, capability: "erp.cadastros.visualizar",

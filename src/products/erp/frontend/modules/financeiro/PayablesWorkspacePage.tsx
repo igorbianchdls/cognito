@@ -8,7 +8,7 @@ import { useErpAccess } from '@/products/erp/frontend/hooks/useErpAccess'
 import { ErpMutation } from '@/products/erp/frontend/services/erpMutation'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Banknote, ChevronDown, FileSpreadsheet, History, Loader2, Plus, RotateCcw } from 'lucide-react'
+import { Banknote, FileSpreadsheet, History, Loader2, Plus, RotateCcw } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -26,10 +26,10 @@ import { ErpAsyncCatalogSelect } from '@/products/erp/frontend/components/ErpAsy
 import { parseErpResponse } from '@/products/erp/frontend/services/erpProfessionalClient'
 import { FinancialInstallmentActions } from './FinancialInstallmentActions'
 import { financeKpiCards, type FinanceKpi, type FinanceKpiValues } from '@/products/erp/shared/financeKpis'
-import { ErpActionBar, ErpFilterBar, ErpMonthField, ErpMoreFilters, ErpSearchField, ErpSelectedFilters, appendFilterParams, type ErpFilterValues, type ErpMoreFilter } from '@/products/erp/frontend/components/ErpListControls'
+import { ErpActionBar, ErpFilterBar, monthBounds, ErpSelectField, ErpSelectionBar, ErpSelectionAction, ErpTotalsFooter, ErpMonthField, ErpSearchField, appendFilterParams, type ErpFilterValues, type ErpMoreFilter } from '@/products/erp/frontend/components/ErpListControls'
 import { FinancialRecurrences } from './FinancialRecurrences'
 import { useRouter } from 'next/navigation'
-import { ErpBulkActionBar, ErpKpiCards, ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { ErpKpiCards, ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { erpClientToday, erpClientMonthStart } from '@/products/erp/frontend/services/erpTimeZone'
 
 type Option = { id: string; nome: string; documento?: string; padrao?: boolean }
@@ -83,6 +83,7 @@ export function PayablesWorkspacePage({ purchaseOnly = false }: { purchaseOnly?:
   const [catalogs, setCatalogs] = useState<Catalogs>(emptyCatalogs)
   const [query, setQuery] = useState('')
   const [moreFilters, setMoreFilters] = useState<ErpFilterValues>({})
+  const [account, setAccount] = useState('')
   const [period, setPeriod] = useState(() => erpClientMonthStart())
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
   const [periodSummary, setPeriodSummary] = useState({ overdue: 0, dueToday: 0, upcoming: 0, paid: 0, total: 0 })
@@ -132,6 +133,7 @@ export function PayablesWorkspacePage({ purchaseOnly = false }: { purchaseOnly?:
       params.set('page', String(page)); params.set('pageSize', '50')
       if (query.trim()) params.set('query', query.trim())
       appendFilterParams(params, moreFilters)
+      if (account) params.set('filter.conta_financeira_id', account)
       if (purchaseOnly) params.set('filter.origem', 'compra')
       if (kpi !== 'todos') params.set('filter.kpi', kpi)
       const range = monthRange(period)
@@ -149,7 +151,7 @@ export function PayablesWorkspacePage({ purchaseOnly = false }: { purchaseOnly?:
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Não foi possível carregar as contas a pagar.')
     } finally { setLoading(false) }
-  }, [moreFilters, page, period, purchaseOnly, query, kpi])
+  }, [moreFilters, page, period, purchaseOnly, query, kpi, account])
 
   useEffect(() => { void loadData() }, [loadData])
 
@@ -263,15 +265,18 @@ export function PayablesWorkspacePage({ purchaseOnly = false }: { purchaseOnly?:
       ...(!purchaseOnly && canManage ? [{ label: 'Nova despesa', primary: true, icon: <Plus className="size-4" />, onClick: openExpense }] : []),
       ...(!purchaseOnly ? [{ label: 'Importar planilha', icon: <FileSpreadsheet className="size-4" />, onClick: () => router.push('/erp/cadastros/importacoes') }] : []),
     ]}>{!purchaseOnly && canManage ? <FinancialRecurrences onChanged={loadData} /> : null}</ErpActionBar>
-    <ErpFilterBar>
+    <ErpFilterBar more={{ filters: [...(purchaseOnly ? PURCHASE_FILTERS : PAYABLE_FILTERS), ...catalogFilters(catalogs)], values: moreFilters, onChange: values => { setMoreFilters(values); setPage(1) } }}>
       <ErpMonthField month={period} onChange={month => { setPeriod(month); setPage(1); setSelectedIds(new Set()) }} />
       <ErpSearchField value={query} onChange={value => { setQuery(value); setPage(1) }} />
-      <ErpMoreFilters filters={purchaseOnly ? PURCHASE_FILTERS : PAYABLE_FILTERS} values={moreFilters} onApply={values => { setMoreFilters(values); setPage(1) }} />
+      <ErpSelectField label="Conta" value={account} options={catalogs.financialAccounts.map(item => [item.id, item.nome])} onChange={value => { setAccount(value); setPage(1) }} />
     </ErpFilterBar>
-    <ErpSelectedFilters filters={purchaseOnly ? PURCHASE_FILTERS : PAYABLE_FILTERS} values={moreFilters} onChange={values => { setMoreFilters(values); setPage(1) }} />
     <ErpKpiCards loading={!kpis} activeId={kpi} noun={['lançamento', 'lançamentos']} onSelect={id => { setKpi(id as FinanceKpi); setPage(1); setSelectedIds(new Set()) }}
       cards={financeKpiCards(kpis, 'pagar').map(card => ({ ...card, value: currency(card.amount) }))} />
-    <div className="erp-tablebar"><span>{totalRecords ? (page - 1) * 50 + 1 : 0}–{Math.min(page * 50, totalRecords)} de {totalRecords}</span><ErpColumnSelector {...tableColumns} /></div>
+    <ErpSelectionBar count={selectedIds.size}>
+      <ErpSelectionAction disabled={selectedIds.size === 0} onClick={() => setSelectedIds(new Set())}>Limpar seleção</ErpSelectionAction>
+      {selectedIds.size > 0 ? <span>Saldo selecionado: {currency(selectedTotal)}</span> : null}
+      <span className="ml-auto">{totalRecords ? (page - 1) * 50 + 1 : 0}–{Math.min(page * 50, totalRecords)} de {totalRecords}</span><ErpColumnSelector {...tableColumns} />
+    </ErpSelectionBar>
     {error ? <div role="alert" className="mx-5 mt-4 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-[14px] text-rose-700 md:mx-8 lg:mx-10">{error}</div> : null}
     <div className="min-h-[300px] flex-1 overflow-x-auto">
       <Table className="erp-workspace-table border-b border-[#e7e7e4]" style={{ minWidth: 980 + ['natureza', 'dinheiro', 'credito'].filter(key => tableColumns.visibility[key]).length * 100 }}>
@@ -294,12 +299,15 @@ export function PayablesWorkspacePage({ purchaseOnly = false }: { purchaseOnly?:
           })}
         </TableBody>
       </Table>
+      {kpis ? <ErpTotalsFooter title="Totais do período" subtitle={`${monthBounds(period).start.split('-').reverse().join('/')} a ${monthBounds(period).end.split('-').reverse().join('/')}`} items={[
+        { label: 'Em aberto (A vencer)', value: currency(kpis.a_vencer.valor) },
+        { label: 'Em aberto (Vence hoje)', value: currency(kpis.hoje.valor) },
+        { label: 'Em aberto (Vencido)', value: currency(kpis.vencidos.valor) },
+        { label: 'Pagos', value: currency(kpis.quitados.valor) },
+        { label: 'Total do período', value: currency(kpis.todos.valor) },
+      ]} /> : null}
       <div className="px-5 py-3 md:px-8 lg:px-10"><ErpPagination page={page} pageSize={50} total={totalRecords} onPageChange={setPage} /></div>
     </div>
-    <ErpBulkActionBar count={selectedIds.size} totalLabel={<><span>Total do período</span><strong className="ml-3 text-[#222]">{currency(periodSummary.total)}</strong></>}>
-      <Button variant="outline" className="h-9" disabled={selectedIds.size === 0} onClick={() => setSelectedIds(new Set())}>{selectedIds.size ? 'Limpar seleção' : 'Ações em lote'}<ChevronDown className="size-4" /></Button>
-      {selectedIds.size > 0 ? <span className="hidden text-[#333] sm:inline">Saldo selecionado: {currency(selectedTotal)}</span> : null}
-    </ErpBulkActionBar>
 
     <Dialog open={expenseOpen} onOpenChange={setExpenseOpen}><DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto"><DialogHeader><DialogTitle>Nova despesa</DialogTitle></DialogHeader><div className="grid gap-4 py-2 md:grid-cols-2">
       <ErpAsyncCatalogSelect label="Fornecedor *" type="fornecedor" value={supplierId} selectedLabel={catalogs.suppliers.find((item) => item.id === supplierId)?.nome} onChange={(value, record) => { setSupplierId(value); setCatalogs((current) => ({ ...current, suppliers: [record, ...current.suppliers.filter((item) => item.id !== record.id)] })) }} /><FormInput label="Descrição *" value={description} onChange={setDescription} />
@@ -329,3 +337,13 @@ const PAYABLE_FILTERS: ErpMoreFilter[] = [
 ]
 const PURCHASE_FILTERS: ErpMoreFilter[] = [PAYABLE_FILTERS[0], PAYABLE_FILTERS[2]]
 function Filter({ value, onChange, label, options }: { value: string; onChange: (value: string) => void; label: string; options: string[][] }) { return <select value={value} className="h-10 rounded-md bg-gray-50 px-3 text-sm" onChange={(event) => onChange(event.target.value)}><option value="">{label}</option>{options.map(([key, text]) => <option key={key} value={key}>{text}</option>)}</select> }
+
+/** Filtros de "Mais filtros" que dependem dos cadastros da empresa (vários de uma vez). */
+function catalogFilters(catalogs: { categories?: Array<{ id: string; nome: string }>; costCenters?: Array<{ id: string; nome: string }>; paymentMethods?: Array<{ id: string; nome: string }> }): ErpMoreFilter[] {
+  const options = (list?: Array<{ id: string; nome: string }>) => (list ?? []).map(item => [item.id, item.nome] as [string, string])
+  return [
+    { id: 'categoria_id', label: 'Categoria', multiple: true, options: options(catalogs.categories) },
+    { id: 'centro_custo_id', label: 'Centro de custo', multiple: true, options: options(catalogs.costCenters) },
+    { id: 'metodo_pagamento_id', label: 'Forma de pagamento', multiple: true, options: options(catalogs.paymentMethods) },
+  ].filter(filter => filter.options.length)
+}

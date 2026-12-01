@@ -9,7 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { ErpDocumentDetailsDialog } from "@/products/erp/frontend/components/ErpDocumentDetailsDialog";
 import { ErpKpiCards, ErpWorkspaceHeader } from "@/products/erp/frontend/components/ErpWorkspaceChrome";
-import { ErpActionBar, ErpFilterBar, ErpMonthField, ErpMoreFilters, ErpSearchField, ErpSegmentedField, ErpSelectedFilters, appendFilterParams, monthBounds, type ErpFilterValues, type ErpMoreFilter } from "@/products/erp/frontend/components/ErpListControls";
+import { ErpActionBar, ErpFilterBar, ErpMonthField, ErpSearchField, appendFilterParams, monthBounds, type ErpFilterValues, type ErpMoreFilter } from "@/products/erp/frontend/components/ErpListControls";
 import { listKpiCards, type KpiValues } from "@/products/erp/shared/listKpis";
 import { erpClientMonthStart } from "@/products/erp/frontend/services/erpTimeZone";
 import { useRouter } from "next/navigation";
@@ -35,7 +35,6 @@ export function PurchaseWorkspacePage() {
   const [query, setQuery] = useState("");
   const router = useRouter();
   // Tipo de negociação (todas, compras ou cotações), período, "Mais filtros" e cartões.
-  const [documentFilter, setDocumentFilter] = useState<"" | "compra" | "cotacao">("compra");
   const [period, setPeriod] = useState(() => erpClientMonthStart());
   const [moreFilters, setMoreFilters] = useState<ErpFilterValues>({});
   const [kpi, setKpi] = useState("todos");
@@ -74,7 +73,6 @@ export function PurchaseWorkspacePage() {
       params.set("page", String(page));
       params.set("pageSize", "50");
       if (query.trim()) params.set("query", query.trim());
-      if (documentFilter) params.set("filter.tipo_documento", documentFilter);
       const range = monthBounds(period);
       params.set("filter.data_inicio", range.start);
       params.set("filter.data_fim", range.end);
@@ -104,7 +102,7 @@ export function PurchaseWorkspacePage() {
     } finally {
       setLoading(false);
     }
-  }, [documentFilter, kpi, moreFilters, page, period, query]);
+  }, [kpi, moreFilters, page, period, query]);
 
   useEffect(() => {
     void loadData();
@@ -465,14 +463,11 @@ export function PurchaseWorkspacePage() {
         { label: "Importar XML", onClick: () => router.push("/erp/compras/notas-compra") },
         { label: "Imprimir", onClick: () => window.print() },
       ]} />
-      <ErpFilterBar>
+      <ErpFilterBar more={{ filters: PURCHASE_FILTERS, values: moreFilters, onChange: values => { setMoreFilters(values); setPage(1); } }}>
         <ErpMonthField month={period} onChange={month => { setPeriod(month); setPage(1); }} />
         <ErpSearchField value={query} onChange={value => { setQuery(value); setPage(1); }} placeholder="Número, fornecedor ou item" />
-        <ErpSegmentedField label="Tipo de negociação" value={documentFilter} options={[["", "Todos"], ["compra", "Compras"], ["cotacao", "Cotações"]]} onChange={value => { setDocumentFilter(value); setPage(1); }} />
-        <ErpMoreFilters filters={PURCHASE_FILTERS} values={moreFilters} onApply={values => { setMoreFilters(values); setPage(1); }} />
       </ErpFilterBar>
-      <ErpSelectedFilters filters={PURCHASE_FILTERS} values={moreFilters} onChange={values => { setMoreFilters(values); setPage(1); }} />
-      <ErpKpiCards loading={!kpis} activeId={kpi} noun={["compra", "compras"]} onSelect={id => { setKpi(id); setPage(1); }}
+      <ErpKpiCards countOnly loading={!kpis} activeId={kpi} onSelect={id => { setKpi(id); setPage(1); }}
         cards={listKpiCards("compras", kpis).map(card => ({ ...card, value: formatCurrency(card.amount) }))} />
       <div className="erp-tablebar"><span>{totalRecords ? (page - 1) * 50 + 1 : 0}–{Math.min(page * 50, totalRecords)} de {totalRecords}</span></div>
       {error ? (
@@ -502,6 +497,5 @@ export function PurchaseWorkspacePage() {
 
 const PURCHASE_FILTERS: ErpMoreFilter[] = [
   { id: "tipo_compra", label: "Tipo de compra", options: [["produto", "Produto"], ["servico", "Serviço"]] },
-  { id: "tipo_movimento", label: "Movimento", options: [["pedido_compra", "Pedido de compra"], ["pedido_recorrente", "Pedido recorrente"], ["compra", "Compra"], ["devolucao_fornecedor", "Devolvida ao fornecedor"]] },
   { id: "status", label: "Recebimento", options: [["rascunho", "Rascunho"], ["confirmada", "Confirmada"], ["parcialmente_recebida", "Recebida em parte"], ["recebida", "Recebida"], ["cancelada", "Cancelada"]] },
 ];

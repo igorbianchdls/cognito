@@ -227,6 +227,7 @@ export function BankReconciliationPage() {
   return (
     <div className="grid gap-7">
       <ErpOperationsWorkspacePage
+        embedded
         config={ERP_OPERATION_CONFIGS["conciliacao-bancaria"]} refreshRevision={refreshRevision} onChanged={refreshAll}
       />
       <BankStatementTools refreshRevision={refreshRevision} onChanged={refreshAll} />

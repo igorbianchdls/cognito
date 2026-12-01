@@ -98,14 +98,14 @@ export async function changeManualFinancialTitle(client:SQLClient,tenantId:numbe
   return String(id)
 }
 
-const registrationTables={clientes:'entidades',fornecedores:'entidades',vendedores:'entidades',produtos:'produtos',servicos:'servicos',categorias:'categorias','categorias-cadastro':'categorias_cadastro','contas-financeiras':'contas_financeiras'} as const
+const registrationTables={clientes:'entidades',fornecedores:'entidades',vendedores:'entidades',transportadoras:'entidades',produtos:'produtos',servicos:'servicos',categorias:'categorias','categorias-cadastro':'categorias_cadastro','contas-financeiras':'contas_financeiras'} as const
 export async function archiveRegistration(client:SQLClient,tenantId:number,actorId:number,entity:keyof typeof registrationTables,id:number,reason:string){
   // Sem leitura das áreas, RLS poderia esconder vínculos históricos.
   for(const capability of ['erp.vendas.visualizar','erp.compras.visualizar','erp.financeiro.visualizar','erp.estoque.visualizar']){
     const allowed=await client.query('SELECT shared.has_erp_capability($1,$2) AS allowed',[tenantId,capability]);
     if(!allowed.rows[0]?.allowed)fail('A exclusão de cadastro exige permissão de consulta nas áreas comerciais, financeira e de estoque para verificar vínculos.');
   }
-  const table=registrationTables[entity],role=entity==='clientes'?'eh_cliente':entity==='fornecedores'?'eh_fornecedor':entity==='vendedores'?'eh_vendedor':null
+  const table=registrationTables[entity],role=entity==='clientes'?'eh_cliente':entity==='fornecedores'?'eh_fornecedor':entity==='vendedores'?'eh_vendedor':entity==='transportadoras'?'eh_transportadora':null
   // Os locks da linha também serializam novas referências protegidas por FK.
   const before=(await client.query(`SELECT * FROM erp.${table} WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL${role?' AND '+role:''} FOR UPDATE`,[tenantId,id])).rows[0]
   if(!before)fail('Cadastro não disponível nesta empresa.')

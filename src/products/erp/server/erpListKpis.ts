@@ -19,37 +19,59 @@ const DEFINITIONS: Record<ListKpiKind, KpiDefinition<string>> = {
   },
   contratos: {
     condicao: {
-      ativos: `status = 'ativo'`,
-      terminando: `status = 'ativo' AND data_fim IS NOT NULL AND data_fim >= ${ERP_TODAY_SQL} AND data_fim <= ${ERP_TODAY_SQL} + ${CONTRACT_ENDING_DAYS}`,
-      pausados: `status = 'pausado'`,
       encerrados: `status IN ('encerrado', 'cancelado')`,
+      terminando: `status = 'ativo' AND data_fim IS NOT NULL AND data_fim >= ${ERP_TODAY_SQL} AND data_fim <= ${ERP_TODAY_SQL} + ${CONTRACT_ENDING_DAYS}`,
+      ativos: `status = 'ativo'`,
       todos: 'true',
     },
     // Valor por mês: o valor de cada cobrança dividido pelos meses da periodicidade.
-    valor: { ativos: 'valor_mensal', terminando: 'valor_mensal', pausados: 'valor_mensal', encerrados: 'valor_mensal', todos: `CASE WHEN status IN ('ativo', 'pausado', 'rascunho') THEN valor_mensal ELSE 0 END` },
+    valor: { encerrados: 'valor_mensal', terminando: 'valor_mensal', ativos: 'valor_mensal', todos: `CASE WHEN status IN ('encerrado', 'cancelado') THEN 0 ELSE valor_mensal END` },
   },
+  // Compras: um cartão por tipo de movimento (como no Conta Azul), só com a quantidade; o valor é o total.
   compras: {
     condicao: {
-      em_aberto: `status = 'rascunho'`,
-      a_receber: `status IN ('confirmada', 'parcialmente_recebida')`,
-      recebidas: `status = 'recebida'`,
-      canceladas: `status = 'cancelada'`,
-      todos: 'true',
+      cotacao: `tipo_movimento = 'cotacao'`, pedido_recorrente: `tipo_movimento = 'pedido_recorrente'`, pedido_compra: `tipo_movimento = 'pedido_compra'`,
+      compra: `tipo_movimento = 'compra'`, cancelada: `tipo_movimento = 'cancelada' OR status = 'cancelada'`, todos: 'true',
     },
-    valor: { em_aberto: 'total', a_receber: 'total', recebidas: 'total', canceladas: 'total', todos: `CASE WHEN status = 'cancelada' THEN 0 ELSE total END` },
+    valor: { cotacao: 'total', pedido_recorrente: 'total', pedido_compra: 'total', compra: 'total', cancelada: 'total', todos: 'total' },
   },
+  // Situação de estoque, por linha (produto em cada local): disponível, com reserva ou esgotado.
   estoque: {
     condicao: {
-      abaixo_minimo: `coalesce(estoque_minimo, 0) > 0 AND quantidade_fisica > 0 AND quantidade_fisica < estoque_minimo`,
-      sem_estoque: `quantidade_fisica <= 0`,
-      com_estoque: `quantidade_fisica > 0`,
-      todos: 'true',
+      disponivel: `quantidade_disponivel > 0`, reservado: `quantidade_reservada > 0`, esgotado: `quantidade_disponivel <= 0`,
+      soma_disponivel: 'true', todos: 'true',
     },
-    valor: { abaixo_minimo: 'valor_estoque', sem_estoque: '0', com_estoque: 'valor_estoque', todos: 'greatest(valor_estoque, 0)' },
+    valor: { disponivel: 'valor_estoque', reservado: 'valor_estoque', esgotado: 'valor_estoque', soma_disponivel: 'quantidade_disponivel', todos: 'valor_estoque' },
+  },
+  movimentacoes: {
+    condicao: {
+      entradas: `tipo = 'entrada'`, saidas: `tipo = 'saida'`, transferencias: `tipo IN ('transferencia_entrada', 'transferencia_saida')`,
+      ajustes: `tipo IN ('ajuste_entrada', 'ajuste_saida')`, todos: 'true',
+    },
+    valor: { entradas: 'quantidade', saidas: 'quantidade', transferencias: 'quantidade', ajustes: 'quantidade', todos: 'quantidade' },
+  },
+  inventarios: {
+    condicao: { concluidos: `status = 'finalizado'`, andamento: `status IN ('rascunho', 'em_contagem')`, todos: 'true' },
+    valor: { concluidos: '0', andamento: '0', todos: '0' },
+  },
+  notas: {
+    condicao: {
+      canceladas: `status IN ('cancelada', 'denegada')`, pendentes: `status NOT IN ('emitida', 'corrigida', 'cancelada', 'denegada')`,
+      emitidas: `status IN ('emitida', 'corrigida')`, todos: 'true',
+    },
+    valor: { canceladas: 'valor_total', pendentes: 'valor_total', emitidas: 'valor_total', todos: `CASE WHEN status IN ('cancelada', 'denegada') THEN 0 ELSE valor_total END` },
+  },
+  // Extrato: cada linha é uma parcela a receber (valor positivo) ou a pagar (negativo) do período.
+  extrato: {
+    condicao: {
+      receitas_abertas: `natureza = 'receita' AND saldo > 0`, receitas_realizadas: `natureza = 'receita' AND realizado > 0`,
+      despesas_abertas: `natureza = 'despesa' AND saldo > 0`, despesas_realizadas: `natureza = 'despesa' AND realizado > 0`, todos: 'true',
+    },
+    valor: { receitas_abertas: 'saldo', receitas_realizadas: 'realizado', despesas_abertas: 'saldo', despesas_realizadas: 'realizado', todos: `CASE WHEN natureza = 'receita' THEN valor ELSE -valor END` },
   },
   pessoas: {
-    condicao: { ativos: 'ativo', inativos: 'NOT ativo', bloqueados: 'coalesce(bloqueio_comercial, false)', todos: 'true' },
-    valor: { ativos: '0', inativos: '0', bloqueados: '0', todos: '0' },
+    condicao: { ativos: 'ativo', inativos: 'NOT ativo', todos: 'true' },
+    valor: { ativos: '0', inativos: '0', todos: '0' },
   },
   itens: {
     condicao: { ativos: 'ativo', inativos: 'NOT ativo', todos: 'true' },

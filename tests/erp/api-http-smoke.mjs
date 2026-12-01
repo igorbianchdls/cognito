@@ -543,7 +543,10 @@ try {
     const single=await method({nome:'Crédito Stone',repasse:'unico'});assert.equal(single.status,201,JSON.stringify(single.data))
     const split=await method({nome:'Crédito Stone parcelado',repasse:'parcelado'});assert.equal(split.status,201,JSON.stringify(split.data))
     assert((await call('/api/erp/financeiro/formas-pagamento')).data.records.some(r=>r.nome==='Crédito Stone'&&r.conta_maquininha==='Stone'))
-    const flow=async()=>(await call('/api/erp/relatorios/fluxo-de-caixa?from=2026-10-01&to=2026-12-31')).data.records
+    // O fluxo projeta o previsto vencido para hoje: o período vai até o fim do ano seguinte para o repasse sempre entrar.
+    const flowEnd=`${Math.max(2026,new Date().getFullYear())+1}-12-31`
+    const flow=async()=>(await call('/api/erp/relatorios/fluxo-de-caixa?from=2026-10-01&to='+flowEnd)).data.records
+    const totalForecast=rows=>rows.reduce((sum,row)=>sum+Number(row.entradas_previstas||0),0)
     const month=(rows,m)=>rows.find(r=>String(r.competencia).slice(0,7)===m)
     const before=await flow()
     // Recebimento de R$ 100 no crédito (3,5%, D+30, de uma vez).
@@ -565,7 +568,7 @@ try {
     // Caixa: a maquininha não é dinheiro disponível; o repasse entra como previsto em novembro.
     const afterOne=await flow()
     assert.equal(Number(month(afterOne,'2026-10').entradas_realizadas),Number(month(before,'2026-10').entradas_realizadas))
-    assert.equal(Math.round((Number(month(afterOne,'2026-11').entradas_previstas)-Number(month(before,'2026-11').entradas_previstas))*100)/100,96.5)
+    assert.equal(Math.round((totalForecast(afterOne)-totalForecast(before))*100)/100,96.5,'o repasse entra como previsto (no dia do repasse, ou hoje se já passou)')
     // Parcelado em 3x: três repasses mensais.
     const three=await receive('parcelado',90,split.data.id,{parcelas_cartao:3})
     assert.deepEqual(three.cartao.repasses.map(r=>[r.data,Number(r.valor)]),[['2026-11-04',28.95],['2026-12-04',28.95],['2027-01-03',28.95]])
