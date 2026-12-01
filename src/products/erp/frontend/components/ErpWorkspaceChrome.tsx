@@ -111,12 +111,14 @@ export type ErpKpiCard = {
  * Cartões que também filtram a tabela: cada um mostra o valor e quantos registros tem; clicar mostra só esses
  * (clicar de novo, ou no cartão de total, volta para todos). Os números vêm do servidor e não mudam ao escolher um cartão.
  */
-export function ErpKpiCards({ cards, activeId, onSelect, noun = ['registro', 'registros'], loading }: {
+export function ErpKpiCards({ cards, activeId, onSelect, noun = ['registro', 'registros'], loading, countOnly }: {
   cards: ErpKpiCard[]
   activeId: string
   onSelect: (id: string) => void
   noun?: [string, string]
   loading?: boolean
+  /** Só quantidade (cadastros): o número grande já é a quantidade, sem a linha de baixo repetida. */
+  countOnly?: boolean
 }) {
   const allId = cards[cards.length - 1]?.id
   return <div className="erp-kpis" role="group" aria-label="Filtrar pelos totais">
@@ -127,7 +129,7 @@ export function ErpKpiCards({ cards, activeId, onSelect, noun = ['registro', 're
         onClick={() => onSelect(active && card.id !== allId ? allId : card.id)}>
         <span className="erp-kpi-label">{card.label}</span>
         <span className="erp-kpi-value">{loading ? '—' : card.value}</span>
-        <span className="erp-kpi-count">{loading ? '\u00a0' : `${card.count.toLocaleString('pt-BR')} ${card.count === 1 ? noun[0] : noun[1]}`}</span>
+        <span className="erp-kpi-count">{loading ? '\u00a0' : countOnly ? (card.count === 1 ? noun[0] : noun[1]) : `${card.count.toLocaleString('pt-BR')} ${card.count === 1 ? noun[0] : noun[1]}`}</span>
       </button>
     })}
   </div>

@@ -1,3 +1,5 @@
+import { listKpiClause, listWithKpisSql } from './erpListKpis'
+import { kpiColumns } from './erpFinanceKpis'
 // Part of the ERP repository, split by area from erpRepository.ts. erpRepository.ts re-exports the public names.
 import { runQuery, type SQLClient } from '@/lib/postgres'
 import { saveCustomerCommercialTerms } from '@/products/erp/server/erpCommercialRules'
@@ -23,7 +25,9 @@ export async function listEntityRoleRecords(input: ListInput): Promise<ErpEntity
   if (!isEntityRoleModule(input.entityId)) throw new ErpDomainError('VALIDATION_ERROR', 'Tipo de entidade inválido.')
   const roleColumn = entityRoleColumn(input.entityId)
   const rows = await runQuery<Record<string, unknown>>(
-    `WITH rows AS (
+    listWithKpisSql({
+      kind: 'pessoas',
+      rowsSql: `
        SELECT
          id::text,
          nome,
@@ -34,6 +38,7 @@ export async function listEntityRoleRecords(input: ListInput): Promise<ErpEntity
          tipo_pessoa,
          versao,
          ativo,
+         bloqueio_comercial,
          COALESCE((SELECT c.nome FROM erp.categorias_cadastro c WHERE c.empresa_id = entidades.empresa_id AND c.id = entidades.categoria_id), '') AS categoria,
          concat_ws(' ', nome, documento, email, cidade, (SELECT c.nome FROM erp.categorias_cadastro c WHERE c.empresa_id = entidades.empresa_id AND c.id = entidades.categoria_id),
            (SELECT string_agg(concat_ws(' ',c.nome,c.email,c.telefone),' ') FROM erp.entidades_contatos c WHERE c.empresa_id=entidades.empresa_id AND c.entidade_id=entidades.id AND c.ativo),
@@ -42,12 +47,12 @@ export async function listEntityRoleRecords(input: ListInput): Promise<ErpEntity
        WHERE empresa_id = $1
          AND ${roleColumn} = true
          AND excluido_em IS NULL
-     )
-     SELECT id, nome, documento, email, telefone, cidade, tipo_pessoa, versao, ativo, categoria,
-       count(*) OVER ()::int AS __total
-     FROM rows
-     WHERE true${appendSearch(params, input.query)}${appendStatusFilter(input.filters)}${appendTipoFilter(params, input.filters)}
-     ORDER BY nome ASC, id ASC${appendPagination(params, input)}`,
+`,
+      columns: 'id, nome, documento, email, telefone, cidade, tipo_pessoa, versao, ativo, categoria',
+      above: `${appendSearch(params, input.query)}${appendTipoFilter(params, input.filters)}`,
+      rowFilter: appendStatusFilter(input.filters) + listKpiClause('pessoas', input.filters?.kpi),
+      order: 'nome ASC, id ASC', pagination: appendPagination(params, input),
+    }),
     params,
   )
 
@@ -63,6 +68,8 @@ export async function listEntityRoleRecords(input: ListInput): Promise<ErpEntity
     versao: Number(row.versao ?? 1),
     status: row.ativo ? 'ativo' : 'inativo',
     __total: Number(row.__total ?? 0),
+    __vazio: row.id == null,
+    ...kpiColumns(row),
   }))
 }
 export async function listProductRecords(input: ListInput): Promise<ErpEntityRecord[]> {
@@ -75,7 +82,9 @@ export async function listProductRecords(input: ListInput): Promise<ErpEntityRec
   }
 
   const rows = await runQuery<Record<string, unknown>>(
-    `WITH rows AS (
+    listWithKpisSql({
+      kind: 'itens',
+      rowsSql: `
        SELECT
          produtos.id::text,
          produtos.nome,
@@ -94,12 +103,12 @@ export async function listProductRecords(input: ListInput): Promise<ErpEntityRec
         AND categorias.id = produtos.categoria_id
        WHERE produtos.empresa_id = $1
          AND produtos.excluido_em IS NULL
-     )
-     SELECT id, nome, sku, unidade_medida, preco_venda, controla_estoque, estoque_minimo, categoria, versao, ativo,
-       count(*) OVER ()::int AS __total
-     FROM rows
-     WHERE true${appendSearch(params, input.query)}${appendStatusFilter(input.filters)}${categorySql}
-     ORDER BY nome ASC, id ASC${appendPagination(params, input)}`,
+`,
+      columns: 'id, nome, sku, unidade_medida, preco_venda, controla_estoque, estoque_minimo, categoria, versao, ativo',
+      above: `${appendSearch(params, input.query)}${categorySql}`,
+      rowFilter: appendStatusFilter(input.filters) + listKpiClause('itens', input.filters?.kpi),
+      order: 'nome ASC, id ASC', pagination: appendPagination(params, input),
+    }),
     params,
   )
 
@@ -115,12 +124,16 @@ export async function listProductRecords(input: ListInput): Promise<ErpEntityRec
     versao: Number(row.versao ?? 1),
     status: row.ativo ? 'ativo' : 'pausado',
     __total: Number(row.__total ?? 0),
+    __vazio: row.id == null,
+    ...kpiColumns(row),
   }))
 }
 export async function listServiceRecords(input: ListInput): Promise<ErpEntityRecord[]> {
   const params: unknown[] = [input.tenantId]
   const rows = await runQuery<Record<string, unknown>>(
-    `WITH rows AS (
+    listWithKpisSql({
+      kind: 'itens',
+      rowsSql: `
        SELECT
          servicos.id::text,
          servicos.nome,
@@ -137,12 +150,12 @@ export async function listServiceRecords(input: ListInput): Promise<ErpEntityRec
         AND categorias.id = servicos.categoria_id
        WHERE servicos.empresa_id = $1
          AND servicos.excluido_em IS NULL
-     )
-     SELECT id, nome, codigo, preco, custo, categoria, versao, ativo,
-       count(*) OVER ()::int AS __total
-     FROM rows
-     WHERE true${appendSearch(params, input.query)}${appendStatusFilter(input.filters)}
-     ORDER BY nome ASC, id ASC${appendPagination(params, input)}`,
+`,
+      columns: 'id, nome, codigo, preco, custo, categoria, versao, ativo',
+      above: `${appendSearch(params, input.query)}`,
+      rowFilter: appendStatusFilter(input.filters) + listKpiClause('itens', input.filters?.kpi),
+      order: 'nome ASC, id ASC', pagination: appendPagination(params, input),
+    }),
     params,
   )
 
@@ -156,6 +169,8 @@ export async function listServiceRecords(input: ListInput): Promise<ErpEntityRec
     versao: Number(row.versao ?? 1),
     status: row.ativo ? 'ativo' : 'pausado',
     __total: Number(row.__total ?? 0),
+    __vazio: row.id == null,
+    ...kpiColumns(row),
   }))
 }
 const REGISTRATION_CATEGORY_LABELS: Record<string, string> = { produto: 'Produto', servico: 'Serviço', cliente: 'Cliente', fornecedor: 'Fornecedor' }

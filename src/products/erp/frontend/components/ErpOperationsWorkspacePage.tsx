@@ -17,7 +17,11 @@ import { ErpRecordIdentity } from './ErpRecordIdentity'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ErpStatusBadge } from '@/products/erp/frontend/components/ErpStatusBadge'
 import { ErpPagination } from '@/products/erp/frontend/components/ErpPagination'
-import { ErpPeriodSummary, ErpSearchToolbar, ErpStatusBadge as WorkspaceStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { ErpKpiCards, ErpStatusBadge as WorkspaceStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { ErpActionBar, ErpFilterBar, ErpMonthField, ErpMoreFilters, ErpSearchField, ErpSelectedFilters, appendFilterParams, monthBounds, type ErpAction, type ErpFilterValues, type ErpMoreFilter } from '@/products/erp/frontend/components/ErpListControls'
+import { listKpiCards, type KpiValues, type ListKpiKind } from '@/products/erp/shared/listKpis'
+import { erpClientMonthStart } from '@/products/erp/frontend/services/erpTimeZone'
+import { useRouter } from 'next/navigation'
 import { getErpSection } from '@/products/erp/shared/navigation'
 import { parseErpResponse } from '@/products/erp/frontend/services/erpProfessionalClient'
 import type { ErpOperationConfig, ErpOperationField } from '@/products/erp/shared/operations'
@@ -181,6 +185,22 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
   const [ofxAccountId, setOfxAccountId] = useState('')
   const [ofxFile, setOfxFile] = useState<File | null>(null)
   const loadRevision=useRef(0)
+  const router = useRouter()
+  // Cartões (contratos e situação do estoque), filtros de "Mais filtros" e período (movimentações).
+  const kpiKind: ListKpiKind | null = config.resource === 'contratos' ? 'contratos' : config.resource === 'posicao-estoque' ? 'estoque' : null
+  const hasPeriod = config.resource === 'movimentacoes'
+  const [kpis, setKpis] = useState<KpiValues | null>(null)
+  const [kpi, setKpi] = useState('todos')
+  const [moreFilters, setMoreFilters] = useState<ErpFilterValues>({})
+  const [period, setPeriod] = useState(() => erpClientMonthStart())
+  const [locations, setLocations] = useState<CatalogOption[]>([])
+  useEffect(() => {
+    if (config.resource !== 'posicao-estoque') return
+    const controller = new AbortController()
+    fetch(`/api/erp/operacoes/catalogos?${new URLSearchParams({ resource: config.resource, source: 'locations', q: '', limit: '50' })}`, { cache: 'no-store', signal: controller.signal })
+      .then(response => parseResponse<{ records: CatalogOption[] }>(response)).then(body => setLocations(body.records)).catch(() => undefined)
+    return () => controller.abort()
+  }, [config.resource])
 
   const load = useCallback(async () => {
     const revision=++loadRevision.current
@@ -188,18 +208,22 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
     setError('')
     try {
       const params = new URLSearchParams({ page: String(page), pageSize: '50', query: deferredQuery })
+      appendFilterParams(params, moreFilters)
+      if (kpiKind && kpi !== 'todos') params.set('filter.kpi', kpi)
+      if (hasPeriod) { const range = monthBounds(period); params.set('filter.data_inicio', range.start); params.set('filter.data_fim', range.end) }
       const recordsResponse = await fetch(`/api/erp/operacoes/${encodeURIComponent(config.resource)}?${params}`, { cache: 'no-store' })
-      const result = await parseResponse<{ records: OperationRecord[]; total: number }>(recordsResponse)
+      const result = await parseResponse<{ records: OperationRecord[]; total: number; kpis?: KpiValues }>(recordsResponse)
       if(revision!==loadRevision.current) return
       setRecords(result.records)
       setTotal(result.total)
+      setKpis(result.kpis ?? null)
     } catch (loadError) {
       if(revision!==loadRevision.current) return
       setError(loadError instanceof Error ? loadError.message : 'Não foi possível carregar os dados.')
     } finally {
       if(revision===loadRevision.current) setLoading(false)
     }
-  }, [config.resource, deferredQuery, page])
+  }, [config.resource, deferredQuery, page, moreFilters, kpi, kpiKind, hasPeriod, period])
 
   useEffect(() => { void load(); return()=>{++loadRevision.current} }, [load, refreshRevision])
 
@@ -287,11 +311,39 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
     } finally { setSaving(false) }
   }
 
+  const exportUrl = `/api/erp/operacoes/${encodeURIComponent(config.resource)}?format=csv&query=${encodeURIComponent(deferredQuery)}`
+  const workspaceActions: ErpAction[] = [
+    ...(config.primaryAction && canCreate ? [{ label: config.primaryAction, primary: true, icon: <Plus className="size-4" />, onClick: openCreate }] : []),
+    ...(config.resource === 'posicao-estoque' ? [
+      { label: 'Ajuste de estoque', onClick: () => router.push('/erp/estoque/movimentacoes') },
+      { label: 'Novo inventário', onClick: () => router.push('/erp/estoque/inventarios') },
+      { label: 'Transferência', onClick: () => router.push('/erp/estoque/transferencias') },
+    ] : []),
+    ...(config.processAction && canCreate ? [{ label: config.processAction.label, icon: <Play className="size-4" />, onClick: () => void process(), disabled: saving }] : []),
+    { label: 'Exportar', icon: <Download className="size-4" />, onClick: () => { window.location.assign(exportUrl) } },
+    ...(isSalesWorkspace ? [{ label: 'Imprimir', onClick: () => window.print() }] : []),
+  ]
+  const workspaceFilters: ErpMoreFilter[] = config.resource === 'contratos' ? [
+    { id: 'periodicidade', label: 'Periodicidade', options: [['mensal', 'Mensal'], ['trimestral', 'Trimestral'], ['semestral', 'Semestral'], ['anual', 'Anual']] },
+    { id: 'status', label: 'Situação', options: [['rascunho', 'Rascunho'], ['ativo', 'Ativo'], ['pausado', 'Pausado'], ['encerrado', 'Encerrado'], ['cancelado', 'Cancelado']] },
+  ] : config.resource === 'posicao-estoque' ? (locations.length ? [{ id: 'local_estoque_id', label: 'Local de estoque', options: locations.map(option => [option.value, option.label] as [string, string]) }] : [])
+    : config.resource === 'movimentacoes' ? [{ id: 'tipo', label: 'Tipo', multiple: true, options: [['entrada', 'Entrada'], ['saida', 'Saída'], ['ajuste', 'Ajuste'], ['transferencia', 'Transferência'], ['estorno', 'Estorno']] }] : []
+
   return (
     <div className={isWorkspace ? 'flex min-h-full min-w-0 flex-col bg-white' : 'space-y-6'}>
       {contractId && <ErpContractDetails id={contractId} onClose={()=>setContractId(null)} onSaved={()=>void load()} />}
       {isWorkspace ? <>
-        <ErpWorkspaceHeader section={isStockWorkspace ? 'Estoque' : 'Vendas'} title={isStockWorkspace ? workspaceTitles[config.moduleId] ?? config.title : 'Contratos'} menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} primaryAction={config.primaryAction && canCreate ? <Button aria-label={isSalesWorkspace ? 'Adicionar contrato' : config.primaryAction} className="h-11 rounded-md bg-[#c9f20a] px-5 font-medium text-[#142000] shadow-none hover:bg-[#b9df09]" onClick={openCreate}><Plus className="size-4" />{isStockWorkspace ? config.primaryAction : 'Adicionar'}</Button> : undefined} />
+        <ErpWorkspaceHeader section={isStockWorkspace ? 'Estoque' : 'Vendas'} title={isStockWorkspace ? workspaceTitles[config.moduleId] ?? config.title : 'Contratos'} menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
+        <ErpActionBar actions={workspaceActions} />
+        <ErpFilterBar>
+          {hasPeriod ? <ErpMonthField month={period} onChange={month => { setPeriod(month); setPage(1) }} /> : null}
+          <ErpSearchField value={query} onChange={value => { setQuery(value); setPage(1) }} label={hasPeriod ? 'Pesquisar no período selecionado' : 'Pesquisar'} />
+          {workspaceFilters.length ? <ErpMoreFilters filters={workspaceFilters} values={moreFilters} onApply={values => { setMoreFilters(values); setPage(1) }} /> : null}
+        </ErpFilterBar>
+        <ErpSelectedFilters filters={workspaceFilters} values={moreFilters} onChange={values => { setMoreFilters(values); setPage(1) }} />
+        {kpiKind ? <ErpKpiCards loading={!kpis} activeId={kpi} noun={kpiKind === 'contratos' ? ['contrato', 'contratos'] : ['item', 'itens']} onSelect={id => { setKpi(id); setPage(1) }}
+          cards={listKpiCards(kpiKind, kpis).map(card => ({ ...card, value: formatValue(card.amount, 'currency') + (kpiKind === 'contratos' ? '/mês' : '') }))} /> : null}
+        <div className="erp-tablebar"><span>{total ? (page - 1) * 50 + 1 : 0}–{Math.min(page * 50, total)} de {total}</span></div>
       </> : <header className="flex flex-col gap-4 border-b border-gray-200 pb-5 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-normal text-gray-950">{config.title}</h1>
@@ -307,15 +359,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
         </div>
       </header>}
 
-      {isWorkspace ? <ErpPeriodSummary title="Resumo desta página" description="Considera os registros carregados com os filtros atuais." metrics={isSalesWorkspace ? [
-        { label: 'Contratos', value: String(records.length) },
-        { label: 'Ativos', value: String(records.filter(record => record.status === 'ativo').length), tone: 'success' },
-        { label: 'Valor listado', value: formatValue(monetaryTotal, 'currency') },
-      ] : [
-        { label: 'Registros carregados', value: String(records.length) },
-        { label: 'Requerem atenção', value: String(attentionCount), tone: attentionCount ? 'danger' : 'default' },
-        ...(currencyColumn && config.resource === 'posicao-estoque' ? [{ label: 'Valor do estoque listado', value: formatValue(monetaryTotal, 'currency') }] : []),
-      ]} /> : <section className="grid border-y border-gray-200 bg-gray-50/60 sm:grid-cols-3">
+      {isWorkspace ? null : <section className="grid border-y border-gray-200 bg-gray-50/60 sm:grid-cols-3">
         <div className="px-4 py-4"><div className="text-xs font-medium text-gray-500">Registros</div><div className="mt-1 text-xl font-semibold text-gray-950">{total}</div></div>
         <div className="border-t border-gray-200 px-4 py-4 sm:border-l sm:border-t-0"><div className="text-xs font-medium text-gray-500">Atenção nesta página</div><div className="mt-1 text-xl font-semibold text-gray-950">{attentionCount}</div></div>
         <div className="border-t border-gray-200 px-4 py-4 sm:border-l sm:border-t-0"><div className="text-xs font-medium text-gray-500">{currencyColumn ? `${currencyColumn.label} nesta página` : 'Atualizacao'}</div><div className="mt-1 text-xl font-semibold text-gray-950">{monetaryTotal === null ? 'Em tempo real' : formatValue(monetaryTotal, 'currency')}</div></div>
@@ -324,10 +368,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
       {error && !dialogOpen ? <div role="alert" className={`${isWorkspace ? 'mx-5 mt-4 md:mx-8 lg:mx-10' : ''} rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700`}>{error}</div> : null}
       {success ? <div role="status" className={`${isWorkspace ? 'mx-5 mt-4 md:mx-8 lg:mx-10' : ''} flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700`}><CheckCircle2 className="size-4" />{success}</div> : null}
 
-      {isWorkspace ? <ErpSearchToolbar query={query} onQueryChange={value => { setQuery(value); setPage(1) }} placeholder={isStockWorkspace ? 'Pesquisar registros…' : 'Pesquisar contratos…'} resultLabel={<>{total ? (page - 1) * 50 + 1 : 0}–{Math.min(page * 50, total)} de {total}</>}>
-        <Button variant="outline" className="h-10 rounded-lg border-[#dfdfdc] font-normal" asChild><a href={`/api/erp/operacoes/${encodeURIComponent(config.resource)}?format=csv&query=${encodeURIComponent(deferredQuery)}`}><Download className="size-4" />Exportar</a></Button>
-        {config.processAction && canCreate ? <Button variant="outline" className="h-10 rounded-lg border-[#dfdfdc] font-normal" onClick={() => void process()} disabled={saving}><Play className="size-4" />{config.processAction.label}</Button> : null}
-      </ErpSearchToolbar> : <div className="flex items-center gap-2">
+      {isWorkspace ? null : <div className="flex items-center gap-2">
         <div className="relative max-w-md flex-1">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
           <Input value={query} onChange={(event) => { setQuery(event.target.value); setPage(1) }} placeholder="Buscar em todos os registros" className="h-10 pl-9" />

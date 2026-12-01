@@ -1,3 +1,5 @@
+import { serviceOrderKpiAggregates, serviceOrderKpiClause } from './erpListKpis'
+import { takeKpis } from './erpFinanceKpis'
 import { validarAcaoOrcamento, validarConversaoOrcamento, situacaoAposAcaoOrcamento } from '../regras/vendas';
 import { proximaSituacaoOS } from '../regras/ordens-servico';
 import { validarEntrega } from '../regras/vendas';
@@ -56,25 +58,35 @@ function json(value: unknown) {
   return JSON.stringify(value ?? {});
 }
 
-export async function serviceOrderPage(input:{tenantId:number;query?:string;status?:string;page?:number;pageSize?:number}) {
+export async function serviceOrderPage(input:{tenantId:number;query?:string;status?:string;page?:number;pageSize?:number;dataInicio?:string;dataFim?:string;responsavelId?:string;kpi?:string}) {
   const page=Math.max(1,Math.min(10000,Math.trunc(input.page||1))),pageSize=Math.max(1,Math.min(100,Math.trunc(input.pageSize||20)));
-  const params=[input.tenantId,`%${String(input.query||'').trim()}%`,stringValue(input.status)];
-  const from=`FROM erp.ordens_servico ordens JOIN erp.entidades clientes ON clientes.empresa_id=ordens.empresa_id AND clientes.id=ordens.cliente_id
-    LEFT JOIN erp.entidades responsaveis ON responsaveis.empresa_id=ordens.empresa_id AND responsaveis.id=ordens.responsavel_id
-    WHERE ordens.empresa_id=$1 AND ordens.excluido_em IS NULL
-    AND ($2='%%' OR concat_ws(' ',ordens.numero,clientes.nome,ordens.equipamento,ordens.numero_serie) ILIKE $2)
-    AND ($3::text IS NULL OR ordens.status=$3)`;
-  const [records,summary]=await Promise.all([
-    runQuery<Record<string,unknown>>(`SELECT ordens.id::text,ordens.numero,ordens.status,ordens.data_inicio,ordens.previsao_entrega,
+  const params:unknown[]=[input.tenantId,`%${String(input.query||'').trim()}%`];
+  const date=(v?:string)=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||''))?String(v):'';
+  const start=date(input.dataInicio),end=date(input.dataFim),responsible=/^\d+$/.test(String(input.responsavelId||''))?String(input.responsavelId):'';
+  // Filtros de cima (valem para a tabela e para os cartões).
+  const above=[start?` AND ordens.data_inicio>=$${params.push(start)}`:'',end?` AND ordens.data_inicio<=$${params.push(end)}`:'',responsible?` AND ordens.responsavel_id=$${params.push(responsible)}`:''].join('');
+  const status=stringValue(input.status);
+  // Situação e cartão escolhido valem só para a tabela.
+  const rowFilter=(status?` AND status=$${params.push(status)}`:'')+serviceOrderKpiClause(input.kpi);
+  const base=`WITH base AS (SELECT ordens.id::text,ordens.numero,ordens.status,ordens.data_inicio,ordens.previsao_entrega,
       ordens.equipamento,ordens.marca,ordens.modelo,ordens.total,ordens.versao,ordens.venda_id::text,ordens.orcamento_id::text,clientes.nome AS cliente,responsaveis.nome AS responsavel,
       (SELECT count(*)::int FROM erp.ordens_servico_itens i WHERE i.empresa_id=ordens.empresa_id AND i.ordem_servico_id=ordens.id AND i.excluido_em IS NULL) AS itens
-      ${from} ORDER BY ordens.data_inicio DESC,ordens.id DESC LIMIT $4 OFFSET $5`,[...params,pageSize,(page-1)*pageSize]),
-    runQuery<Record<string,unknown>>(`SELECT count(*)::int AS quantidade,coalesce(sum(ordens.total),0) AS valor_total,
-      count(*) FILTER(WHERE ordens.status IN ('rascunho','orcamento_pendente'))::int AS pendentes,
-      count(*) FILTER(WHERE ordens.status='em_execucao')::int AS em_execucao,count(*) FILTER(WHERE ordens.status='concluida')::int AS concluidas ${from}`,params)
+    FROM erp.ordens_servico ordens JOIN erp.entidades clientes ON clientes.empresa_id=ordens.empresa_id AND clientes.id=ordens.cliente_id
+    LEFT JOIN erp.entidades responsaveis ON responsaveis.empresa_id=ordens.empresa_id AND responsaveis.id=ordens.responsavel_id
+    WHERE ordens.empresa_id=$1 AND ordens.excluido_em IS NULL
+    AND ($2='%%' OR concat_ws(' ',ordens.numero,clientes.nome,ordens.equipamento,ordens.numero_serie) ILIKE $2)${above})`;
+  const [records,summary]=await Promise.all([
+    runQuery<Record<string,unknown>>(`${base} SELECT * FROM base WHERE true${rowFilter} ORDER BY data_inicio DESC,id DESC LIMIT $${params.length+1} OFFSET $${params.length+2}`,[...params,pageSize,(page-1)*pageSize]),
+    runQuery<Record<string,unknown>>(`${base}, filtradas AS (SELECT * FROM base WHERE true${rowFilter})
+      SELECT (SELECT count(*)::int FROM filtradas) AS quantidade,(SELECT coalesce(sum(total),0) FROM filtradas) AS valor_total,
+      count(*) FILTER(WHERE status IN ('rascunho','orcamento_pendente'))::int AS pendentes,
+      count(*) FILTER(WHERE status='em_execucao')::int AS em_execucao,count(*) FILTER(WHERE status='concluida')::int AS concluidas,
+      ${serviceOrderKpiAggregates()} FROM base`,params)
   ]);
-  const total=Number(summary[0].quantidade);
-  return {records,total,page,pageSize,hasMore:page*pageSize<total,summary:summary[0]};
+  const row={...summary[0]};
+  const kpis=takeKpis(row);
+  const total=Number(row.quantidade);
+  return {records,total,page,pageSize,hasMore:page*pageSize<total,summary:row,kpis};
 }
 export async function listServiceOrders(input:{tenantId:number;query?:string;status?:string}) {
   return (await serviceOrderPage({...input,pageSize:100})).records;

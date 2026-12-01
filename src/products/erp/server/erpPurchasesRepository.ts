@@ -1,3 +1,5 @@
+import { listKpiClause, listWithKpisSql } from './erpListKpis'
+import { kpiColumns } from './erpFinanceKpis'
 // Part of the ERP repository, split by area from erpRepository.ts. erpRepository.ts re-exports the public names.
 import { validarCancelamentoCompra, validarConfirmacaoCompra, validarContaPagarDaCompra, validarDevolucaoCompra } from '../regras/compras'
 import { conferirVersao, versaoMudou } from '../regras/geral'
@@ -688,10 +690,27 @@ export async function importErpPurchaseInvoice(input: {
 }
 export async function listPurchaseRecords(input: ListInput): Promise<ErpEntityRecord[]> {
   const params: unknown[] = [input.tenantId]
-  const movement = optionalText(input.filters?.tipo_movimento)
+  const f = input.filters ?? {}
+  const movement = optionalText(f.tipo_movimento)
   const movementClause = movement === 'devolucao_fornecedor' ? " AND compras.metadata ? 'devolucao_fornecedor'" : movement ? ` AND compras.tipo_movimento = $${params.push(movement)}` : ''
+  // Filtros de cima: período (data da compra), tipo de negociação (compras ou cotações), tipo de compra e responsável.
+  const start = dateText(f.data_inicio), end = dateText(f.data_fim)
+  const documentType = optionalText(f.tipo_documento)
+  const kind = ['produto', 'servico'].includes(text(f.tipo_compra)) ? text(f.tipo_compra) : ''
+  const responsible = optionalNumericId(f.responsavel_id)
+  const above = [
+    appendSearch(params, input.query),
+    start ? ` AND data_compra >= $${params.push(start)}` : '',
+    end ? ` AND data_compra <= $${params.push(end)}` : '',
+    documentType === 'cotacao' ? ` AND tipo_movimento = 'cotacao'` : documentType === 'compra' ? ` AND tipo_movimento <> 'cotacao'` : '',
+    kind ? ` AND tipo_compra = $${params.push(kind)}` : '',
+    responsible ? ` AND responsavel_id = $${params.push(String(responsible))}` : '',
+  ].join('')
+  const rowFilter = appendRecordStatusFilter(params, input.filters) + listKpiClause('compras', f.kpi)
   const rows = await runQuery<Record<string, unknown>>(
-    `WITH rows AS (
+    listWithKpisSql({
+      kind: 'compras',
+      rowsSql: `
        SELECT
          compras.id::text,
          compras.numero,
@@ -702,6 +721,7 @@ export async function listPurchaseRecords(input: ListInput): Promise<ErpEntityRe
          (compras.metadata ? 'devolucao_fornecedor') AS devolvida,
          compras.tipo_compra,
          compras.tipo_movimento,
+         compras.responsavel_id::text AS responsavel_id,
          compras.total,
          compras.gera_financeiro,
          entidades.nome AS fornecedor,
@@ -726,12 +746,10 @@ export async function listPurchaseRecords(input: ListInput): Promise<ErpEntityRe
        WHERE compras.empresa_id = $1
          AND compras.excluido_em IS NULL
          ${movementClause}
-     )
-     SELECT id, numero, data_compra, data_prevista_entrega, status, tipo_compra, tipo_movimento,
-       total, gera_financeiro, fornecedor, entidade_id, descricao, categoria, tipo_lancamento, versao, devolvida, count(*) OVER ()::int AS __total
-     FROM rows
-     WHERE true${appendSearch(params, input.query)}${appendRecordStatusFilter(params, input.filters)}
-     ORDER BY data_compra DESC, id DESC${appendPagination(params, input)}`,
+`,
+      columns: 'id, numero, data_compra, data_prevista_entrega, status, tipo_compra, tipo_movimento, total, gera_financeiro, fornecedor, entidade_id, descricao, categoria, tipo_lancamento, versao, devolvida',
+      above, rowFilter, order: 'data_compra DESC, id DESC', pagination: appendPagination(params, input),
+    }),
     params,
   )
 
@@ -751,6 +769,8 @@ export async function listPurchaseRecords(input: ListInput): Promise<ErpEntityRe
     financeiro: row.gera_financeiro ? (row.tipo_lancamento === 'previsao' ? 'Previsao' : row.tipo_lancamento === 'efetivo' ? 'Efetivo' : 'Ao efetivar') : 'Não gera',
     status: String(row.status ?? ''),
     __total: Number(row.__total ?? 0),
+    __vazio: row.id == null,
+    ...kpiColumns(row),
   }))
 }
 export async function confirmErpPurchase(input: IdActionInput): Promise<ConfirmErpPurchaseResult> {

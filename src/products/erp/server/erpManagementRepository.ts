@@ -1,3 +1,4 @@
+import type { OperationKpiOptions } from './erpOperationPagination'
 import { commercialRequest, assertCommercialReplay } from './erpCommercialIdempotency'
 import { isRetiredErpOperationReport } from '@/products/erp/shared/reportCatalog'
 import { createSalesContract, generateContractSales } from './erpSalesContracts'
@@ -14,6 +15,8 @@ export type ErpOperationListInput = {
   pageSize?: number
   query?: string
   exportLimit?: number
+  /** Filtros da lista (`filter.<nome>` na URL), inclusive o cartão escolhido (`kpi`). */
+  filters?: Record<string, string>
 }
 
 export type ErpOperationPage = {
@@ -21,6 +24,8 @@ export type ErpOperationPage = {
   total: number
   page: number
   pageSize: number
+  /** Cartões da lista: valor e quantidade de cada um, sem o filtro do cartão escolhido. */
+  kpis?: Record<string, { valor: number; quantidade: number }>
 }
 
 export type ErpOperationCatalogSource = 'products' | 'services' | 'customers' | 'accounts' | 'locations' | 'payments'
@@ -126,8 +131,9 @@ async function listOperationPage(
   selectSql: string,
   orderBy: string,
   input: ErpOperationListInput,
+  options?: OperationKpiOptions,
 ): Promise<ErpOperationPage> {
-  return readOperationPage(tenantId, selectSql, orderBy, input)
+  return readOperationPage(tenantId, selectSql, orderBy, input, options)
 }
 
 export async function listManagementOperation(tenantId: number, resource: string, input: ErpOperationListInput = {}) {
@@ -139,13 +145,17 @@ export async function listManagementOperation(tenantId: number, resource: string
       `SELECT contratos.id::text, contratos.numero, entidades.nome AS cliente, contratos.descricao,
          contratos.data_inicio, contratos.data_fim, contratos.periodicidade,
          contratos.proxima_geracao_em, contratos.status,
-         COALESCE(sum(itens.total), 0) AS valor
+         COALESCE(sum(itens.total), 0) AS valor,
+         round(COALESCE(sum(itens.total), 0) / CASE contratos.periodicidade WHEN 'trimestral' THEN 3 WHEN 'semestral' THEN 6 WHEN 'anual' THEN 12 ELSE 1 END, 2) AS valor_mensal
        FROM erp.contratos_vendas AS contratos
        JOIN erp.entidades ON entidades.empresa_id = contratos.empresa_id AND entidades.id = contratos.cliente_id
        LEFT JOIN erp.contratos_vendas_itens AS itens ON itens.empresa_id = contratos.empresa_id AND itens.contrato_id = contratos.id AND itens.contrato_versao_id = (SELECT v.id FROM erp.contratos_vendas_versoes v WHERE v.empresa_id=contratos.empresa_id AND v.contrato_id=contratos.id AND v.status='efetivada' ORDER BY v.numero DESC LIMIT 1)
        WHERE contratos.empresa_id = $1 AND contratos.excluido_em IS NULL
        GROUP BY contratos.id, entidades.nome`,
       'data_inicio DESC, id DESC', input,
+      { kind: 'contratos',
+        above: (f, push) => (f.periodicidade ? ` AND periodicidade = ${push(f.periodicidade)}` : ''),
+        rowFilter: (f, push) => (f.status ? ` AND status = ${push(f.status)}` : '') },
     )
   }
   if (resource === 'conciliacao-bancaria') {

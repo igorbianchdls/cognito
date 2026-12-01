@@ -5,11 +5,14 @@ import { useErpConfirmation, useErpPrompt } from '@/products/erp/frontend/compon
 import {
     Plus
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-import { Button } from "@/components/ui/button";
 import { ErpDocumentDetailsDialog } from "@/products/erp/frontend/components/ErpDocumentDetailsDialog";
-import { ErpFilterButton, ErpPeriodSummary, ErpSearchToolbar, ErpWorkspaceHeader } from "@/products/erp/frontend/components/ErpWorkspaceChrome";
+import { ErpKpiCards, ErpWorkspaceHeader } from "@/products/erp/frontend/components/ErpWorkspaceChrome";
+import { ErpActionBar, ErpFilterBar, ErpMonthField, ErpMoreFilters, ErpSearchField, ErpSegmentedField, ErpSelectedFilters, appendFilterParams, monthBounds, type ErpFilterValues, type ErpMoreFilter } from "@/products/erp/frontend/components/ErpListControls";
+import { listKpiCards, type KpiValues } from "@/products/erp/shared/listKpis";
+import { erpClientMonthStart } from "@/products/erp/frontend/services/erpTimeZone";
+import { useRouter } from "next/navigation";
 import { useErpAccess } from "@/products/erp/frontend/hooks/useErpAccess";
 
 import { PurchaseEditorDialog } from './PurchaseEditorDialog';
@@ -30,8 +33,13 @@ export function PurchaseWorkspacePage() {
   const [totalRecords, setTotalRecords] = useState(0);
   const [catalogs, setCatalogs] = useState<PurchaseCatalogs>(emptyCatalogs);
   const [query, setQuery] = useState("");
-  const [movementFilter, setMovementFilter] = useState("");
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const router = useRouter();
+  // Tipo de negociação (todas, compras ou cotações), período, "Mais filtros" e cartões.
+  const [documentFilter, setDocumentFilter] = useState<"" | "compra" | "cotacao">("compra");
+  const [period, setPeriod] = useState(() => erpClientMonthStart());
+  const [moreFilters, setMoreFilters] = useState<ErpFilterValues>({});
+  const [kpi, setKpi] = useState("todos");
+  const [kpis, setKpis] = useState<KpiValues | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [receiveOpen, setReceiveOpen] = useState(false);
@@ -66,7 +74,12 @@ export function PurchaseWorkspacePage() {
       params.set("page", String(page));
       params.set("pageSize", "50");
       if (query.trim()) params.set("query", query.trim());
-      if (movementFilter) params.set("filter.tipo_movimento", movementFilter);
+      if (documentFilter) params.set("filter.tipo_documento", documentFilter);
+      const range = monthBounds(period);
+      params.set("filter.data_inicio", range.start);
+      params.set("filter.data_fim", range.end);
+      appendFilterParams(params, moreFilters);
+      if (kpi !== "todos") params.set("filter.kpi", kpi);
       const [recordsResponse, catalogsResponse] = await Promise.all([
         fetch(`/api/erp/compras${params.size ? `?${params}` : ""}`, {
           cache: "no-store",
@@ -76,9 +89,11 @@ export function PurchaseWorkspacePage() {
       const recordBody = await parseResponse<{
         records: PurchaseRecord[];
         total: number;
+        kpis?: KpiValues;
       }>(recordsResponse);
       setRecords(recordBody.records);
       setTotalRecords(recordBody.total);
+      setKpis(recordBody.kpis ?? null);
       setCatalogs(await parseResponse<PurchaseCatalogs>(catalogsResponse));
     } catch (loadError) {
       setError(
@@ -89,7 +104,7 @@ export function PurchaseWorkspacePage() {
     } finally {
       setLoading(false);
     }
-  }, [movementFilter, page, query]);
+  }, [documentFilter, kpi, moreFilters, page, period, query]);
 
   useEffect(() => {
     void loadData();
@@ -436,53 +451,30 @@ export function PurchaseWorkspacePage() {
     }
   }
 
-  const summary = useMemo(
-    () => ({
-      total: records.reduce((sum, record) => sum + record.total, 0),
-      pedidos: records.filter((record) =>
-        record.tipo_movimento.includes("pedido"),
-      ).length,
-      efetivas: records.filter((record) => record.tipo_movimento === "compra")
-        .length,
-    }),
-    [records],
-  );
-
   const itemCatalog =
     tipoCompra === "produto" ? catalogs.products : catalogs.services;
 
   return (
     <div className="flex min-h-full min-w-0 flex-col bg-white">
-      <ErpWorkspaceHeader section="Compras" title="Compras" menuItems={[{ label: 'Atualizar dados', onSelect: () => void loadData() }]} primaryAction={canManage ? <Button aria-label="Adicionar compra" className="h-11 rounded-md bg-[#c9f20a] px-5 font-medium text-[#142000] shadow-none hover:bg-[#b9df09]" onClick={openEditor}><Plus className="size-4" />Adicionar</Button> : undefined} />
-      <ErpPeriodSummary title="Resumo desta página" description="Considera os registros carregados com os filtros atuais." metrics={[
-        { label: 'Compras listadas', value: String(records.length) },
-        { label: 'Pedidos', value: String(summary.pedidos) },
-        { label: 'Compras efetivas', value: String(summary.efetivas), tone: 'success' },
-        { label: 'Valor listado', value: formatCurrency(summary.total) },
+      <ErpWorkspaceHeader section="Compras" title="Compras" menuItems={[{ label: 'Atualizar dados', onSelect: () => void loadData() }]} />
+      <ErpActionBar actions={[
+        ...(canManage ? [
+          { label: "Nova compra", primary: true, icon: <Plus className="size-4" />, onClick: () => { openEditor(); setTipoMovimento("compra"); } },
+          { label: "Nova cotação", onClick: () => { openEditor(); setTipoMovimento("cotacao"); } },
+        ] : []),
+        { label: "Importar XML", onClick: () => router.push("/erp/compras/notas-compra") },
+        { label: "Imprimir", onClick: () => window.print() },
       ]} />
-      <ErpSearchToolbar query={query} onQueryChange={value => { setQuery(value); setPage(1); }} placeholder="Pesquisar por descrição, número ou fornecedor…" resultLabel={<>{totalRecords ? (page - 1) * 50 + 1 : 0}–{Math.min(page * 50, totalRecords)} de {totalRecords}</>}>
-        <ErpFilterButton active={Boolean(movementFilter)} onClick={() => setFiltersOpen(current => !current)} />
-      </ErpSearchToolbar>
-      {filtersOpen ? <div className="flex flex-wrap gap-2 border-b border-[#e7e7e4] bg-[#fafaf8] px-5 py-3 md:px-8 lg:px-10">
-        <select
-          aria-label="Movimento"
-          value={movementFilter}
-          className="h-10 rounded-md border border-[#dfdfdc] bg-white px-3 text-sm"
-          onChange={(event) => {
-            setMovementFilter(event.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">Todos os movimentos</option>
-          <option value="cotacao">Cotações</option>
-          <option value="pedido_recorrente">Pedidos recorrentes</option>
-          <option value="pedido_compra">Pedidos de compra</option>
-          <option value="compra">Compras</option>
-          <option value="cancelada">Canceladas</option>
-          <option value="devolucao_fornecedor">Devolvidas ao fornecedor</option>
-        </select>
-      </div> : null}
-
+      <ErpFilterBar>
+        <ErpMonthField month={period} onChange={month => { setPeriod(month); setPage(1); }} />
+        <ErpSearchField value={query} onChange={value => { setQuery(value); setPage(1); }} placeholder="Número, fornecedor ou item" />
+        <ErpSegmentedField label="Tipo de negociação" value={documentFilter} options={[["", "Todos"], ["compra", "Compras"], ["cotacao", "Cotações"]]} onChange={value => { setDocumentFilter(value); setPage(1); }} />
+        <ErpMoreFilters filters={PURCHASE_FILTERS} values={moreFilters} onApply={values => { setMoreFilters(values); setPage(1); }} />
+      </ErpFilterBar>
+      <ErpSelectedFilters filters={PURCHASE_FILTERS} values={moreFilters} onChange={values => { setMoreFilters(values); setPage(1); }} />
+      <ErpKpiCards loading={!kpis} activeId={kpi} noun={["compra", "compras"]} onSelect={id => { setKpi(id); setPage(1); }}
+        cards={listKpiCards("compras", kpis).map(card => ({ ...card, value: formatCurrency(card.amount) }))} />
+      <div className="erp-tablebar"><span>{totalRecords ? (page - 1) * 50 + 1 : 0}–{Math.min(page * 50, totalRecords)} de {totalRecords}</span></div>
       {error ? (
         <div role="alert" className="mx-5 mt-4 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 md:mx-8 lg:mx-10">
           {error}
@@ -507,3 +499,9 @@ export function PurchaseWorkspacePage() {
     </div>
   );
 }
+
+const PURCHASE_FILTERS: ErpMoreFilter[] = [
+  { id: "tipo_compra", label: "Tipo de compra", options: [["produto", "Produto"], ["servico", "Serviço"]] },
+  { id: "tipo_movimento", label: "Movimento", options: [["pedido_compra", "Pedido de compra"], ["pedido_recorrente", "Pedido recorrente"], ["compra", "Compra"], ["devolucao_fornecedor", "Devolvida ao fornecedor"]] },
+  { id: "status", label: "Recebimento", options: [["rascunho", "Rascunho"], ["confirmada", "Confirmada"], ["parcialmente_recebida", "Recebida em parte"], ["recebida", "Recebida"], ["cancelada", "Cancelada"]] },
+];

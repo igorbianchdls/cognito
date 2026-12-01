@@ -32,6 +32,7 @@ function toCsv(records: Record<string, unknown>[]) {
       pageSize: Number(url.searchParams.get('pageSize') || 50),
       query: url.searchParams.get('query') || '',
       exportLimit: isCsv ? 10_000 : undefined,
+      filters: Object.fromEntries([...url.searchParams].filter(([key]) => key.startsWith('filter.')).map(([key, value]) => [key.slice('filter.'.length), value])),
     }
     const page = ERP_STOCK_RESOURCES.has(resource)
       ? await listStockOperation(tenant.tenantId, resource, input)

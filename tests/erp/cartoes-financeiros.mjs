@@ -100,3 +100,57 @@ export async function cartoesVendas({ check, call, db, assert }) {
     return resumo
   })
 }
+
+// OS, contratos, compras, estoque e cadastros: cada cartão bate com as linhas que ele filtra (quantidade e valor),
+// os números não mudam ao escolher um cartão e não somem quando a situação escolhida não acha nada.
+const LISTAS = [
+  { nome: 'ordens de serviço', url: (q, page) => `/api/erp/ordens-servico?por_pagina=100&pagina=${page}${q.kpi ? `&kpi=${q.kpi}` : ''}${q.status ? `&status=${q.status}` : ''}`,
+    cartoes: ['em_aberto', 'em_execucao', 'atrasadas', 'concluidas', 'todos'], valor: (r, c) => c === 'todos' && r.status === 'cancelada' ? 0 : r.total },
+  { nome: 'contratos', url: (q, page) => `/api/erp/operacoes/contratos?pageSize=100&page=${page}${q.kpi ? `&filter.kpi=${q.kpi}` : ''}${q.status ? `&filter.status=${q.status}` : ''}`,
+    cartoes: ['ativos', 'terminando', 'pausados', 'encerrados', 'todos'], valor: (r, c) => c === 'todos' && ['encerrado', 'cancelado'].includes(r.status) ? 0 : r.valor_mensal },
+  { nome: 'compras', url: (q, page) => `/api/erp/compras?pageSize=100&page=${page}${q.kpi ? `&filter.kpi=${q.kpi}` : ''}${q.status ? `&filter.status=${q.status}` : ''}`,
+    cartoes: ['em_aberto', 'a_receber', 'recebidas', 'canceladas', 'todos'], valor: (r, c) => c === 'todos' && r.status === 'cancelada' ? 0 : r.total },
+  { nome: 'estoque', url: (q, page) => `/api/erp/operacoes/posicao-estoque?pageSize=100&page=${page}${q.kpi ? `&filter.kpi=${q.kpi}` : ''}`,
+    cartoes: ['abaixo_minimo', 'sem_estoque', 'com_estoque', 'todos'], valor: (r, c) => c === 'sem_estoque' ? 0 : c === 'todos' ? Math.max(0, Number(r.valor_estoque)) : r.valor_estoque },
+  ...['clientes', 'fornecedores'].map(id => ({ nome: id, url: (q, page) => `/api/erp/${id}?pageSize=100&page=${page}${q.kpi ? `&filter.kpi=${q.kpi}` : ''}${q.status ? `&filter.status=${q.status}` : ''}`,
+    cartoes: ['ativos', 'inativos', 'bloqueados', 'todos'], valor: () => 0 })),
+  ...['produtos', 'servicos'].map(id => ({ nome: id, url: (q, page) => `/api/erp/${id}?pageSize=100&page=${page}${q.kpi ? `&filter.kpi=${q.kpi}` : ''}${q.status ? `&filter.status=${q.status}` : ''}`,
+    cartoes: ['ativos', 'inativos', 'todos'], valor: () => 0 })),
+]
+
+export async function cartoesListas({ check, call, assert }) {
+  await check('OS, contratos, compras, estoque e cadastros: cartões iguais às linhas de cada um, fixos ao trocar de cartão e presentes sem resultado', async () => {
+    const resumo = {}
+    for (const lista of LISTAS) {
+      const ler = async q => { const out = []; let r; for (let page = 1; ; page++) { r = await call(lista.url(q, page)); assert.equal(r.status, 200, `${lista.nome}: ${JSON.stringify(r.data).slice(0, 300)}`); out.push(...r.data.records); if (out.length >= r.data.total || !r.data.records.length) return { linhas: out, d: r.data } } }
+      const { d: geral } = await ler({})
+      assert.ok(geral.kpis, `${lista.nome}: a lista traz os cartões`)
+      for (const cartao of lista.cartoes) {
+        const { linhas, d } = await ler(cartao === 'todos' ? {} : { kpi: cartao })
+        assert.deepEqual(d.kpis, geral.kpis, `${lista.nome}/${cartao}: escolher o cartão não muda os números`)
+        assert.equal(linhas.length, geral.kpis[cartao].quantidade, `${lista.nome}/${cartao}: quantidade`)
+        assert.equal(linhas.reduce((s, l) => s + centavos(lista.valor(l, cartao)), 0), centavos(geral.kpis[cartao].valor), `${lista.nome}/${cartao}: valor`)
+      }
+      assert.equal(geral.kpis.todos.quantidade, geral.total, `${lista.nome}: "todos" é a lista inteira`)
+      if (lista.nome === 'estoque') { /* sem filtro de situação */ }
+      else if (['clientes', 'fornecedores', 'produtos', 'servicos'].includes(lista.nome)) {
+        // Cadastros só aceitam ativo/inativo na situação: "inativo" mostra os inativos, sem mudar os cartões.
+        const { linhas, d } = await ler({ status: 'inativo' })
+        assert.equal(linhas.length, geral.kpis.inativos.quantidade); assert.deepEqual(d.kpis, geral.kpis, `${lista.nome}: situação não muda os cartões`)
+      } else {
+        const { linhas, d } = await ler({ status: 'nao-existe' })
+        assert.equal(linhas.length, 0, lista.nome); assert.deepEqual(d.kpis, geral.kpis, `${lista.nome}: situação sem resultado não zera os cartões`)
+      }
+      resumo[lista.nome] = Object.fromEntries(lista.cartoes.map(c => [c, geral.kpis[c].quantidade]))
+    }
+    assert.ok(Object.values(resumo).some(r => Object.entries(r).some(([c, n]) => c !== 'todos' && n > 0)), 'há dados em algum cartão')
+    // Movimentações: tipo e período filtram (sem cartões).
+    const todas = (await call('/api/erp/operacoes/movimentacoes?pageSize=100')).data
+    const entradas = (await call('/api/erp/operacoes/movimentacoes?pageSize=100&filter.tipo=entrada')).data
+    assert.ok(entradas.records.every(r => r.tipo === 'entrada'), 'só entradas')
+    if (todas.total <= todas.records.length) assert.equal(entradas.total, todas.records.filter(r => r.tipo === 'entrada').length, 'quantidade de entradas')
+    const vazio = (await call('/api/erp/operacoes/movimentacoes?pageSize=10&filter.data_inicio=1990-01-01&filter.data_fim=1990-01-31')).data
+    assert.equal(vazio.total, 0, 'período sem movimentos')
+    return resumo
+  })
+}

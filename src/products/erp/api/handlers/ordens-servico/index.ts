@@ -13,7 +13,7 @@ import { serviceOrderCreateSchema } from '@/products/erp/shared/professionalCont
   if (!tenant) return erpFailure('Acesso negado.', 403)
   try {
     const url = new URL(request.url)
-    return NextResponse.json(await serviceOrderPage({ tenantId: tenant.tenantId, query: url.searchParams.get('query') || '', status: url.searchParams.get('status') || '', page: Number(url.searchParams.get('pagina')||1), pageSize: Number(url.searchParams.get('por_pagina')||20) }))
+    return NextResponse.json(await serviceOrderPage({ tenantId: tenant.tenantId, query: url.searchParams.get('query') || '', status: url.searchParams.get('status') || '', page: Number(url.searchParams.get('pagina')||1), pageSize: Number(url.searchParams.get('por_pagina')||20), dataInicio: url.searchParams.get('data_inicio') || '', dataFim: url.searchParams.get('data_fim') || '', responsavelId: url.searchParams.get('responsavel_id') || '', kpi: url.searchParams.get('kpi') || '' }))
   } catch (error) { return erpErrorResponse(error) }
 }
 

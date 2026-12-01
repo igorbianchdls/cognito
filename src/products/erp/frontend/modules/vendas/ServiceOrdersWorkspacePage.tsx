@@ -39,14 +39,16 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useErpAccess } from "@/products/erp/frontend/hooks/useErpAccess";
-import { ErpFilterButton, ErpPeriodSummary, ErpSearchToolbar, ErpStatusBadge, ErpWorkspaceHeader } from "@/products/erp/frontend/components/ErpWorkspaceChrome";
+import { ErpKpiCards, ErpStatusBadge, ErpWorkspaceHeader } from "@/products/erp/frontend/components/ErpWorkspaceChrome";
+import { ErpActionBar, ErpFilterBar, ErpMonthField, ErpMoreFilters, ErpSearchField, ErpSelectedFilters, monthBounds, type ErpFilterValues, type ErpMoreFilter } from "@/products/erp/frontend/components/ErpListControls";
+import { listKpiCards, type KpiValues } from "@/products/erp/shared/listKpis";
 import { ErpAsyncCatalogSelect, type ErpCatalogRecord } from "@/products/erp/frontend/components/ErpAsyncCatalogSelect";
 import {
   parseErpResponse,
   formatErpCurrency,
   formatErpValue,
 } from "@/products/erp/frontend/services/erpProfessionalClient";
-import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone'
+import { erpClientMonthStart, erpClientToday } from '@/products/erp/frontend/services/erpTimeZone'
 
 type Option = {
   id: string;
@@ -117,12 +119,13 @@ export function ServiceOrdersWorkspacePage() {
   const canManage = useErpAccess().can("erp.vendas.gerenciar");
   const [page,setPage]=useState(1);
   const [recordCount,setRecordCount]=useState(0);
-  const [summary,setSummary]=useState<Record<string,number>>({});
+  const [kpis,setKpis]=useState<KpiValues|null>(null);
+  const [kpi,setKpi]=useState("todos");
+  const [period,setPeriod]=useState(()=>erpClientMonthStart());
+  const [moreFilters,setMoreFilters]=useState<ErpFilterValues>({});
   const [records, setRecords] = useState<ServiceOrder[]>([]);
   const [catalogs, setCatalogs] = useState<Catalogs>(emptyCatalogs);
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("");
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -166,13 +169,17 @@ export function ServiceOrdersWorkspacePage() {
     try {
       const params = new URLSearchParams({pagina:String(page),por_pagina:'50'});
       if (query.trim()) params.set("query", query.trim());
-      if (status) params.set("status", status);
+      const range = monthBounds(period);
+      params.set("data_inicio", range.start); params.set("data_fim", range.end);
+      if (moreFilters.status?.[0]) params.set("status", moreFilters.status[0]);
+      if (moreFilters.responsavel_id?.[0]) params.set("responsavel_id", moreFilters.responsavel_id[0]);
+      if (kpi !== "todos") params.set("kpi", kpi);
       const [ordersResponse, catalogsResponse] = await Promise.all([
         fetch(`/api/erp/ordens-servico?${params}`, { cache: "no-store" }),
         fetch("/api/erp/vendas/catalogos", { cache: "no-store" }),
       ]);
-      const payload=await parseErpResponse<{records:ServiceOrder[];total:number;summary:Record<string,number>}>(ordersResponse);
-      setRecords(payload.records);setRecordCount(payload.total);setSummary(payload.summary);
+      const payload=await parseErpResponse<{records:ServiceOrder[];total:number;kpis?:KpiValues}>(ordersResponse);
+      setRecords(payload.records);setRecordCount(payload.total);setKpis(payload.kpis??null);
       setCatalogs(await parseErpResponse<Catalogs>(catalogsResponse));
     } catch (loadError) {
       setError(
@@ -183,7 +190,7 @@ export function ServiceOrdersWorkspacePage() {
     } finally {
       setLoading(false);
     }
-  }, [query, status,page]);
+  }, [query, page, period, moreFilters, kpi]);
 
   useEffect(() => {
     const timer = setTimeout(() => void load(), 250);
@@ -335,43 +342,27 @@ export function ServiceOrdersWorkspacePage() {
     }
   }
 
+  const orderFilters: ErpMoreFilter[] = [
+    { id: "status", label: "Situação", options: Object.entries(statusLabels) },
+    ...(catalogs.responsibles.length ? [{ id: "responsavel_id", label: "Responsável", options: catalogs.responsibles.map(option => [option.id, option.nome] as [string, string]) }] : []),
+  ];
+
   return (
     <div className="flex min-h-full min-w-0 flex-col bg-white">
-      <ErpWorkspaceHeader
-        section="Vendas"
-        title="Ordens de serviço"
-        menuItems={[{ label: "Atualizar dados", onSelect: () => void load() }]}
-        primaryAction={canManage ? <Button
-          aria-label="Adicionar ordem de serviço"
-          className="h-11 rounded-md bg-[#c9f20a] px-5 font-medium text-[#142000] shadow-none hover:bg-[#b9df09]"
-          onClick={() => { reset(); setEditorOpen(true); }}
-        ><Plus className="size-4" />Adicionar</Button> : undefined}
-      />
-      <ErpPeriodSummary title="Resumo das ordens" description="Considera todas as ordens com os filtros atuais." metrics={[
-        { label: 'Ordens de serviço', value: String(recordCount) },
-        { label: 'Em execução', value: String(summary.em_execucao||0) },
-        { label: 'Concluídas', value: String(summary.concluidas||0), tone: 'success' },
-        { label: 'Pendentes', value: String(summary.pendentes||0) },
-        { label: 'Valor total', value: formatErpCurrency(summary.valor_total||0) },
+      <ErpWorkspaceHeader section="Vendas" title="Ordens de serviço" menuItems={[{ label: "Atualizar dados", onSelect: () => void load() }]} />
+      <ErpActionBar actions={[
+        ...(canManage ? [{ label: "Nova ordem de serviço", primary: true, icon: <Plus className="size-4" />, onClick: () => { reset(); setEditorOpen(true); } }] : []),
+        { label: "Imprimir", onClick: () => window.print() },
       ]} />
-      <ErpSearchToolbar query={query} onQueryChange={value=>{setQuery(value);setPage(1)}} placeholder="Pesquisar por número, cliente ou equipamento…" resultLabel={`${records.length} registro${records.length === 1 ? '' : 's'} carregado${records.length === 1 ? '' : 's'}`}>
-        <ErpFilterButton active={Boolean(status)} onClick={() => setFiltersOpen(current => !current)} />
-      </ErpSearchToolbar>
-      {filtersOpen ? <div className="flex flex-wrap gap-2 border-b border-[#e7e7e4] bg-[#fafaf8] px-5 py-3 md:px-8 lg:px-10">
-        <select
-          aria-label="Situação"
-          className="h-10 rounded-md border border-[#dfdfdc] bg-white px-3 text-sm"
-          value={status}
-          onChange={(event) => {setStatus(event.target.value);setPage(1)}}
-        >
-          <option value="">Todas as situações</option>
-          {Object.entries(statusLabels).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </div> : null}
+      <ErpFilterBar>
+        <ErpMonthField label="Período (início)" month={period} onChange={month => { setPeriod(month); setPage(1); }} />
+        <ErpSearchField value={query} onChange={value => { setQuery(value); setPage(1); }} placeholder="Número, cliente ou equipamento" />
+        <ErpMoreFilters filters={orderFilters} values={moreFilters} onApply={values => { setMoreFilters(values); setPage(1); }} />
+      </ErpFilterBar>
+      <ErpSelectedFilters filters={orderFilters} values={moreFilters} onChange={values => { setMoreFilters(values); setPage(1); }} />
+      <ErpKpiCards loading={!kpis} activeId={kpi} noun={["ordem", "ordens"]} onSelect={id => { setKpi(id); setPage(1); }}
+        cards={listKpiCards("ordens-servico", kpis).map(card => ({ ...card, value: formatErpCurrency(card.amount) }))} />
+      <div className="erp-tablebar"><span>{recordCount ? (page - 1) * 50 + 1 : 0}–{Math.min(page * 50, recordCount)} de {recordCount}</span></div>
       {error ? (
         <div role="alert" className="mx-5 mt-4 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 md:mx-8 lg:mx-10">
           {error}

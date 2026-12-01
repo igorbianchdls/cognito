@@ -7,15 +7,16 @@ import { ErpMutation } from '@/products/erp/frontend/services/erpMutation'
 import { getErpModuleCapability, isErpConnectedModuleId } from '@/products/erp/shared/moduleAccess'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Plus } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 
 import { ErpDataTable } from '@/products/erp/frontend/components/ErpDataTable'
 import { ErpColumnSelector, useErpTableColumns } from '@/products/erp/frontend/components/ErpTableColumns'
 import { ErpEmptyState } from '@/products/erp/frontend/components/ErpEmptyState'
-import { ErpFiltersBar } from '@/products/erp/frontend/components/ErpFiltersBar'
 import { ErpFormDrawer } from '@/products/erp/frontend/components/ErpFormDrawer'
 import { ErpPagination } from '@/products/erp/frontend/components/ErpPagination'
-import { ErpFilterButton, ErpPeriodSummary, ErpSearchToolbar, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { ErpKpiCards, ErpPeriodSummary, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { ErpActionBar, ErpFilterBar, ErpMoreFilters, ErpSearchField, ErpSelectedFilters, type ErpFilterValues, type ErpMoreFilter } from '@/products/erp/frontend/components/ErpListControls'
+import { listKpiCards, type KpiValues, type ListKpiKind } from '@/products/erp/shared/listKpis'
+import { useRouter } from 'next/navigation'
 import { getErpSection } from '@/products/erp/shared/navigation'
 import { ERP_STATUS_ALL_VALUE } from '@/products/erp/shared/constants'
 import { erpClient } from '@/products/erp/frontend/services/erpClient'
@@ -36,7 +37,11 @@ export function ErpEntityPage({ config }: { config: ErpEntityConfig }) {
   const actionOperations = useRef(new Map<string, ErpMutation>())
   const [query, setQuery] = useState('')
   const [filters, setFilters] = useState<Record<string, string>>({})
-  const [filtersOpen, setFiltersOpen] = useState(false)
+  const router = useRouter()
+  // Cartões de clientes, fornecedores, produtos e serviços (só quantidade: cadastro não tem valor a somar).
+  const kpiKind: ListKpiKind | null = ['clientes', 'fornecedores'].includes(config.id) ? 'pessoas' : ['produtos', 'servicos'].includes(config.id) ? 'itens' : null
+  const [kpi, setKpi] = useState('todos')
+  const [kpis, setKpis] = useState<KpiValues | null>(null)
   const [records, setRecords] = useState<ErpEntityRecord[]>([])
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [editingRecord, setEditingRecord] = useState<ErpEntityRecord | null>(null)
@@ -56,7 +61,7 @@ export function ErpEntityPage({ config }: { config: ErpEntityConfig }) {
     setError(null)
     try {
       const [response, summary] = await Promise.all([
-        erpClient.listEntityRecords(config, { entityId: config.id, query, filters, page, pageSize }),
+        erpClient.listEntityRecords(config, { entityId: config.id, query, filters: kpiKind && kpi !== 'todos' ? { ...filters, kpi } : filters, page, pageSize }),
         fetch(`/api/erp/${encodeURIComponent(config.id)}/resumo`, { cache: 'no-store' })
           .then(async response => { if (!response.ok) throw new Error('Resumo indisponível'); return response.json() as Promise<{ metrics?: typeof config.metrics }> })
           .catch(() => null),
@@ -64,6 +69,7 @@ export function ErpEntityPage({ config }: { config: ErpEntityConfig }) {
       if (revision !== loadRevision.current) return
       setRecords(response.records)
       setTotal(response.total)
+      setKpis((response as { kpis?: KpiValues }).kpis ?? null)
       setMetrics(summary?.metrics || [])
       setMetricsError(!summary?.metrics)
     } catch (loadError) {
@@ -73,7 +79,7 @@ export function ErpEntityPage({ config }: { config: ErpEntityConfig }) {
     } finally {
       if (revision === loadRevision.current) setLoading(false)
     }
-  }, [config, filters, page, query])
+  }, [config, filters, page, query, kpi, kpiKind])
 
   useEffect(() => {
     void loadRecords()
@@ -178,25 +184,31 @@ export function ErpEntityPage({ config }: { config: ErpEntityConfig }) {
     }
   }
 
+  // Os filtros do cadastro (situação, tipo, categoria…) no painel "Mais filtros".
+  const moreFilters: ErpMoreFilter[] = config.filters.map(filter => ({ id: filter.key, label: filter.label, options: filter.options.filter(option => option.value && option.value !== ERP_STATUS_ALL_VALUE).map(option => [option.value, option.label] as [string, string]) }))
+  const moreValues: ErpFilterValues = Object.fromEntries(Object.entries(filters).filter(([, value]) => value && value !== ERP_STATUS_ALL_VALUE).map(([key, value]) => [key, [value]]))
+  const applyMoreFilters = (values: ErpFilterValues) => { setFilters(Object.fromEntries(Object.entries(values).filter(([, list]) => list.length).map(([key, list]) => [key, list[0]]))); setPage(1) }
+
   return (
     <div className="flex min-h-full min-w-0 flex-col bg-white">
       <ErpWorkspaceHeader
         section={['produtos', 'servicos'].includes(config.id) ? 'Produtos e serviços' : ['categorias', 'categorias-cadastro'].includes(config.id) ? 'Categorias' : getErpSection(config.sectionId).label}
         title={config.id === 'servicos' ? 'Serviços' : config.label}
         menuItems={[{ label: 'Atualizar dados', onSelect: () => void loadRecords() }]}
-        primaryAction={canManage && config.fields.length > 0 ? <Button aria-label={`Adicionar ${config.singularLabel}`} className="h-11 rounded-md bg-[#c9f20a] px-5 font-medium text-[#142000] shadow-none hover:bg-[#b9df09]" onClick={() => { setEditingRecord(null); setDrawerOpen(true) }}><Plus className="size-4" />Adicionar</Button> : undefined}
       />
-      {metricsError ? <p role="status" className="mx-5 my-4 text-sm text-amber-700 md:mx-8 lg:mx-10">Os indicadores estão indisponíveis. Atualize para tentar novamente.</p> : metrics.length > 0 ? <ErpPeriodSummary title="Resumo dos cadastros" description="Indicadores gerais da base cadastrada." metrics={metrics.map(metric => ({ label: metric.label, value: metric.value, tone: metric.tone === 'warning' ? 'default' : metric.tone }))} /> : null}
-      <ErpSearchToolbar query={query} onQueryChange={value => { setQuery(value); setPage(1) }} placeholder={config.searchPlaceholder} resultLabel={<>{total ? (page - 1) * pageSize + 1 : 0}–{Math.min(page * pageSize, total)} de {total}</>} endActions={<ErpColumnSelector {...tableColumns} />}>
-        {config.filters.length > 0 ? <ErpFilterButton active={Object.values(filters).some(value => Boolean(value) && value !== ERP_STATUS_ALL_VALUE)} onClick={() => setFiltersOpen(current => !current)} /> : null}
-      </ErpSearchToolbar>
-      {filtersOpen ? <div className="border-b border-[#e7e7e4] bg-[#fafaf8] px-5 py-3 md:px-8 lg:px-10">
-        <ErpFiltersBar
-          filters={config.filters}
-          values={filters}
-          onChange={(key, value) => { setFilters((current) => ({ ...current, [key]: value })); setPage(1) }}
-        />
-      </div> : null}
+      <ErpActionBar actions={[
+        ...(canManage && config.fields.length > 0 ? [{ label: `Novo ${config.singularLabel}`, primary: true, icon: <Plus className="size-4" />, onClick: () => { setEditingRecord(null); setDrawerOpen(true) } }] : []),
+        ...(canManage && ['clientes', 'fornecedores', 'produtos', 'servicos'].includes(config.id) ? [{ label: 'Importar planilha', onClick: () => router.push('/erp/cadastros/importacoes') }] : []),
+      ]} />
+      <ErpFilterBar>
+        <ErpSearchField value={query} onChange={value => { setQuery(value); setPage(1) }} label="Pesquisar" placeholder={config.searchPlaceholder} />
+        {moreFilters.length ? <ErpMoreFilters filters={moreFilters} values={moreValues} onApply={applyMoreFilters} /> : null}
+      </ErpFilterBar>
+      <ErpSelectedFilters filters={moreFilters} values={moreValues} onChange={applyMoreFilters} />
+      {kpiKind ? <ErpKpiCards countOnly loading={!kpis} activeId={kpi} noun={['cadastro', 'cadastros']} onSelect={id => { setKpi(id); setPage(1) }}
+        cards={listKpiCards(kpiKind, kpis).filter(card => card.id !== 'bloqueados' || config.id === 'clientes').map(card => ({ ...card, value: card.count.toLocaleString('pt-BR') }))} />
+        : metricsError ? <p role="status" className="mx-5 my-4 text-sm text-amber-700 md:mx-8 lg:mx-10">Os indicadores estão indisponíveis. Atualize para tentar novamente.</p> : metrics.length > 0 ? <ErpPeriodSummary title="Resumo dos cadastros" description="Indicadores gerais da base cadastrada." metrics={metrics.map(metric => ({ label: metric.label, value: metric.value, tone: metric.tone === 'warning' ? 'default' : metric.tone }))} /> : null}
+      <div className="erp-tablebar"><span>{total ? (page - 1) * pageSize + 1 : 0}–{Math.min(page * pageSize, total)} de {total}</span><ErpColumnSelector {...tableColumns} /></div>
 
       {error ? (
         <div role="alert" className="mx-5 mt-4 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 md:mx-8 lg:mx-10">

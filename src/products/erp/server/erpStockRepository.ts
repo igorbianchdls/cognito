@@ -1,3 +1,4 @@
+import type { OperationFilterOptions, OperationKpiOptions } from './erpOperationPagination'
 import { validarEntrega } from '../regras/vendas'
 import { exigirRegra } from './erpRegras'
 import { validarDataMovimento, validarReservaEstoque, validarSaidaEstoque } from '../regras/estoque'
@@ -533,8 +534,20 @@ async function listStockOperationPage(
   selectSql: string,
   orderBy: string,
   input: ErpOperationListInput,
+  options?: OperationKpiOptions,
 ): Promise<ErpOperationPage> {
-  return readOperationPage(tenantId, selectSql, orderBy, input)
+  return readOperationPage(tenantId, selectSql, orderBy, input, options)
+}
+
+// Movimentações: período (dia do movimento) e tipo (entrada, saída, ajuste, transferência). Sem cartões.
+const MOVEMENT_TYPES: Record<string, string[]> = { entrada: ['entrada'], saida: ['saida'], ajuste: ['ajuste_entrada', 'ajuste_saida'], transferencia: ['transferencia_entrada', 'transferencia_saida'], estorno: ['estorno'] }
+const MOVEMENT_FILTERS: OperationFilterOptions = {
+  above: (f, push) => {
+    const date = (v?: string) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : ''
+    const types = String(f.tipo || '').split(',').flatMap(t => MOVEMENT_TYPES[t] ?? [])
+    return (date(f.data_inicio) ? ` AND dia >= ${push(date(f.data_inicio))}::date` : '') + (date(f.data_fim) ? ` AND dia <= ${push(date(f.data_fim))}::date` : '')
+      + (types.length ? ` AND tipo = ANY(${push(types)}::text[])` : '')
+  },
 }
 
 export async function listStockOperation(tenantId: number, resource: string, input: ErpOperationListInput = {}) {
@@ -544,25 +557,27 @@ export async function listStockOperation(tenantId: number, resource: string, inp
          coalesce(nullif(trim(posicao.unidade_medida), ''), 'UN') AS unidade_medida, posicao.local_estoque, posicao.quantidade_fisica,
          posicao.quantidade_reservada, posicao.quantidade_disponivel, posicao.custo_medio,
          posicao.valor_estoque, posicao.estoque_minimo, posicao.situacao,
-         COALESCE(categorias.nome, '') AS categoria
+         COALESCE(categorias.nome, '') AS categoria, posicao.local_estoque_id::text AS local_estoque_id, produtos.categoria_id::text AS categoria_id
        FROM erp.vw_posicao_estoque AS posicao
        JOIN erp.produtos AS produtos ON produtos.empresa_id = posicao.empresa_id AND produtos.id = posicao.produto_id
        LEFT JOIN erp.categorias_cadastro AS categorias ON categorias.empresa_id = produtos.empresa_id AND categorias.id = produtos.categoria_id
        WHERE posicao.empresa_id = $1`,
       'produto, local_estoque', input,
+      { kind: 'estoque',
+        above: (f, push) => (f.local_estoque_id ? ` AND local_estoque_id = ${push(f.local_estoque_id)}` : '') + (f.categoria_id ? ` AND categoria_id = ${push(f.categoria_id)}` : '') },
     )
   }
   if (resource === 'movimentacoes') {
     return listStockOperationPage(tenantId,
       `SELECT movimentos.id::text, movimentos.ocorrido_em AS data, produtos.nome AS produto, COALESCE(categorias.nome, '') AS categoria,
          locais.nome AS local, movimentos.tipo, movimentos.quantidade, movimentos.custo_unitario,
-         movimentos.saldo_apos, movimentos.origem_tipo AS origem
+         movimentos.saldo_apos, movimentos.origem_tipo AS origem, movimentos.ocorrido_em::date AS dia
        FROM erp.movimentacoes_estoque AS movimentos
        JOIN erp.produtos AS produtos ON produtos.empresa_id = movimentos.empresa_id AND produtos.id = movimentos.produto_id
        LEFT JOIN erp.categorias_cadastro AS categorias ON categorias.empresa_id = produtos.empresa_id AND categorias.id = produtos.categoria_id
        JOIN erp.locais_estoque AS locais ON locais.empresa_id = movimentos.empresa_id AND locais.id = movimentos.local_estoque_id
        WHERE movimentos.empresa_id = $1`,
-      'data DESC, id DESC', input,
+      'data DESC, id DESC', input, MOVEMENT_FILTERS,
     )
   }
   if (resource === 'locais-estoque') {
