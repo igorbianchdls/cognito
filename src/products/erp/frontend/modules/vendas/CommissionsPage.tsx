@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { ErpModuleWorkspaceTabs, ErpPeriodSummary, ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { ErpPeriodSummary, ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone'
 import { sumMoney } from '@/products/erp/shared/erpMoney'
 import {
@@ -74,7 +74,6 @@ export function CommissionsPage() {
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
     <ErpWorkspaceHeader section="Vendas" title="Comissões" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]}
       primaryAction={tab === 'regras' ? <Button className={primaryButtonClass} onClick={() => editRule()}><Plus className="size-4" />Nova regra</Button> : undefined} />
-    <ErpModuleWorkspaceTabs sectionId="vendas" moduleId="gestao-comissoes" />
     <div className="flex flex-wrap items-end gap-3 border-b border-[#e7e7e4] px-5 py-3 md:px-8 lg:px-10">
       <div className="flex rounded-md border border-[#dfdfdc] p-0.5" role="tablist">
         {([['apagar', 'Comissões a pagar'], ['regras', 'Regras']] as const).map(([id, label]) =>

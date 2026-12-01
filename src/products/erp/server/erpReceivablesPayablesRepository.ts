@@ -10,7 +10,7 @@ import { assertErpPeriodOpen } from '@/products/erp/server/erpPeriodRepository'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { nonNegativeDecimal, paymentTotal, sumMoney } from '@/products/erp/shared/erpMoney'
 import { erpListOrder } from '@/products/erp/shared/readQueries'
-import { financeKpiAggregates, financeKpiClause, financeKpiColumns } from './erpFinanceKpis'
+import { financeKpiAggregates, financeKpiClause, kpiColumns } from './erpFinanceKpis'
 import type { ErpEntityRecord } from '@/products/erp/shared/types'
 import { accountingLink } from './erpAccountingRepository'
 import { assertCommercialReplay as assertOperationReplay, commercialRequest } from './erpCommercialIdempotency'
@@ -292,7 +292,7 @@ export async function listReceivables(input: ListInput): Promise<ErpEntityRecord
     __summary_paid: Number(row.__summary_paid ?? 0),
     __summary_total: Number(row.__summary_total ?? 0),
     __vazio: row.parcela_id == null,
-    ...financeKpiColumns(row),
+    ...kpiColumns(row),
   }))
 }
 export async function listPayables(input: ListInput): Promise<ErpEntityRecord[]> {
@@ -426,7 +426,7 @@ export async function listPayables(input: ListInput): Promise<ErpEntityRecord[]>
     __summary_paid: Number(row.__summary_paid ?? 0),
     __summary_total: Number(row.__summary_total ?? 0),
     __vazio: row.parcela_id == null,
-    ...financeKpiColumns(row),
+    ...kpiColumns(row),
   }))
 }
 export async function listFinancialAccountRecords(input: ListInput): Promise<ErpEntityRecord[]> {

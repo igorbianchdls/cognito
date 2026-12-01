@@ -51,3 +51,52 @@ export async function cartoesFinanceiros({ check, call, db, assert }) {
     return resultado
   })
 }
+
+// Vendas e orçamentos na mesma lista: os cartões (Em aberto, Aprovados/Confirmados, Cancelados, Total) batem com as
+// linhas de cada um, em cada tipo de negociação, e os filtros de cima (tipo de venda, tipo de item, período) valem para tudo.
+const CARTOES_VENDA = ['em_aberto', 'confirmados', 'cancelados', 'todos']
+const etapa = r => r.status === 'cancelada' || (r.tipo_documento === 'orcamento' && ['cancelado', 'recusado'].includes(r.situacao)) ? 'cancelados'
+  : (r.tipo_documento !== 'orcamento' && r.status === 'confirmada') || (r.tipo_documento === 'orcamento' && ['aprovado', 'convertido'].includes(r.situacao)) ? 'confirmados' : 'em_aberto'
+
+export async function cartoesVendas({ check, call, db, assert }) {
+  await check('Vendas e orçamentos numa lista: cartões iguais às linhas em cada tipo de negociação; tipo de venda, tipo de item e período filtram', async () => {
+    const todas = async url => { const out = []; let r; for (let page = 1; ; page++) { r = (await call(`${url}&page=${page}`)).data; out.push(...r.records); if (out.length >= r.total || !r.records.length) return { linhas: out, r } } }
+    const resumo = {}
+    for (const tipo of ['', 'venda', 'orcamento']) {
+      const base = `/api/erp/vendas?pageSize=100${tipo ? `&filter.tipo_documento=${tipo}` : ''}`
+      const geral = (await call(base)).data
+      assert.ok(geral.kpis, 'a lista traz os cartões')
+      const { linhas: tudo } = await todas(base)
+      if (tipo === 'venda') assert.ok(tudo.every(r => r.tipo_documento !== 'orcamento'))
+      if (tipo === 'orcamento') assert.ok(tudo.every(r => r.tipo_documento === 'orcamento'))
+      if (!tipo) assert.ok(new Set(tudo.map(r => r.tipo_documento)).has('orcamento') && tudo.some(r => r.tipo_documento !== 'orcamento'), 'Todos traz vendas e orçamentos')
+      for (const cartao of CARTOES_VENDA) {
+        const { linhas, r } = await todas(`${base}${cartao === 'todos' ? '' : `&filter.kpi=${cartao}`}`)
+        assert.deepEqual(r.kpis, geral.kpis, `${tipo || 'todos'}/${cartao}: escolher o cartão não muda os números`)
+        assert.equal(linhas.length, geral.kpis[cartao].quantidade, `${tipo || 'todos'}/${cartao}: quantidade`)
+        const soma = linhas.reduce((s, l) => s + (cartao === 'todos' && etapa(l) === 'cancelados' ? 0 : centavos(l.total)), 0)
+        assert.equal(soma, centavos(geral.kpis[cartao].valor), `${tipo || 'todos'}/${cartao}: valor`)
+        if (cartao !== 'todos') assert.ok(linhas.every(l => etapa(l) === cartao), `${tipo || 'todos'}/${cartao}: só linhas desse cartão`)
+      }
+      const k = geral.kpis
+      assert.equal(k.em_aberto.quantidade + k.confirmados.quantidade + k.cancelados.quantidade, k.todos.quantidade, 'cada documento está em um cartão só')
+      resumo[tipo || 'todos'] = Object.fromEntries(CARTOES_VENDA.map(c => [c, `${k[c].quantidade} / ${k[c].valor}`]))
+    }
+    const contratos = Number((await db.query("SELECT count(*)::int n FROM erp.vendas WHERE empresa_id=1 AND excluido_em IS NULL AND origem='contrato'")).rows[0].n)
+    const { linhas: recorrentes } = await todas('/api/erp/vendas?pageSize=100&filter.tipo_venda=recorrente')
+    assert.equal(recorrentes.length, contratos, 'recorrente = vendas geradas por contrato')
+    assert.ok(recorrentes.every(r => r.tipo_venda === 'recorrente'))
+    const { linhas: ambas } = await todas('/api/erp/vendas?pageSize=100&filter.tipo_venda=avulsa,recorrente')
+    const { linhas: semFiltro } = await todas('/api/erp/vendas?pageSize=100')
+    assert.equal(ambas.length, semFiltro.length, 'avulsa + recorrente = todas')
+    const servico = Number((await db.query("SELECT count(DISTINCT v.id)::int n FROM erp.vendas v JOIN erp.vendas_itens i ON i.venda_id=v.id AND i.excluido_em IS NULL WHERE v.empresa_id=1 AND v.excluido_em IS NULL AND i.servico_id IS NOT NULL")).rows[0].n)
+    assert.equal((await call('/api/erp/vendas?pageSize=10&filter.tipo_item=servico')).data.total, servico, 'tipo de item: serviço')
+    const [{ d }] = (await db.query("SELECT min(data_venda)::text d FROM erp.vendas WHERE empresa_id=1 AND excluido_em IS NULL")).rows
+    const noDia = Number((await db.query('SELECT count(*)::int n FROM erp.vendas WHERE empresa_id=1 AND excluido_em IS NULL AND data_venda=$1', [d])).rows[0].n)
+    const periodo = (await call(`/api/erp/vendas?pageSize=10&filter.data_inicio=${d}&filter.data_fim=${d}`)).data
+    assert.equal(periodo.total, noDia, 'período'); assert.equal(periodo.kpis.todos.quantidade, noDia, 'os cartões seguem o período')
+    const vazio = (await call('/api/erp/vendas?pageSize=10&filter.data_inicio=1990-01-01&filter.data_fim=1990-01-31')).data
+    assert.equal(vazio.total, 0); assert.equal(vazio.records.length, 0); assert.equal(vazio.kpis.todos.quantidade, 0)
+    return resumo
+  })
+}

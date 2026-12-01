@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { ErpModuleWorkspaceTabs, ErpSearchToolbar, ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { ErpSearchToolbar, ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import {
   CatalogPicker, DialogActions, DialogError, ErrorBanner, Field, currency, dateLabel, erpJson, errorMessage, inputClass,
   percent, primaryButtonClass, toNumber, type Option,
@@ -67,7 +67,6 @@ export function PriceTablesPage() {
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
     <ErpWorkspaceHeader section="Vendas" title="Tabelas de preço" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]}
       primaryAction={<Button className={primaryButtonClass} onClick={() => setDraft(emptyDraft())}><Plus className="size-4" />Nova tabela</Button>} />
-    <ErpModuleWorkspaceTabs sectionId="vendas" moduleId="tabelas-preco" />
     <ErpSearchToolbar query={query} onQueryChange={value => { setQuery(value); setPage(1) }} placeholder="Pesquisar tabelas…" resultLabel={`${visible.length} de ${total} tabelas`} />
     <ErrorBanner error={error} />
     <div className="min-h-[300px] min-w-0 flex-1 overflow-x-auto"><Table className="erp-workspace-table min-w-[860px] border-b border-[#e7e7e4]">

@@ -6,7 +6,7 @@ import { Loader2, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { ErpModuleWorkspaceTabs, ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone'
 import {
   DialogActions, DialogError, ErrorBanner, Field, NativeSelect, currency, erpJson, errorMessage, inputClass, primaryButtonClass, toNumber, type Option,
@@ -91,7 +91,6 @@ export function BudgetPage({ comparisonOnly = false }: { comparisonOnly?: boolea
     <ErpWorkspaceHeader section={comparisonOnly ? 'Relatórios' : 'Financeiro'} title={comparisonOnly ? 'Orçado × realizado' : 'Orçamento'}
       menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]}
       primaryAction={comparisonOnly ? undefined : <Button className={primaryButtonClass} onClick={() => setCreating(true)}><Plus className="size-4" />Novo orçamento</Button>} />
-    {comparisonOnly ? null : <ErpModuleWorkspaceTabs sectionId="financeiro" moduleId="orcamento" />}
     <div className="flex flex-wrap items-end gap-3 border-b border-[#e7e7e4] px-5 py-3 md:px-8 lg:px-10">
       <Field label="Orçamento" className="min-w-64"><NativeSelect label="Orçamento" value={selected} onChange={setSelected} options={budgets.map(item => ({ id: item.id, nome: `${item.ano} · ${item.nome}` }))} placeholder={budgets.length ? undefined : 'Nenhum orçamento'} /></Field>
       <Field label="Até o mês"><select aria-label="Até o mês" className={inputClass} value={untilMonth} onChange={event => setUntilMonth(event.target.value)}>{MONTHS.map((month, index) => <option key={month} value={index + 1}>{month}</option>)}</select></Field>

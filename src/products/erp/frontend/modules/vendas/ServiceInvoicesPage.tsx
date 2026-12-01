@@ -6,7 +6,7 @@ import {Input} from '@/components/ui/input'
 import {Label} from '@/components/ui/label'
 import {Dialog,DialogContent,DialogHeader,DialogTitle} from '@/components/ui/dialog'
 import {Table,TableHeader,TableBody,TableHead,TableRow,TableCell} from '@/components/ui/table'
-import {ErpWorkspaceHeader,ErpSalesTabs,ErpSearchToolbar,ErpStatusBadge} from '../../components/ErpWorkspaceChrome'
+import {ErpWorkspaceHeader,ErpSearchToolbar,ErpStatusBadge} from '../../components/ErpWorkspaceChrome'
 import {ErpRecordIdentity} from '../../components/ErpRecordIdentity'
 import {parseErpResponse,ErpRequestError} from '../../services/erpProfessionalClient'
 import {serviceInvoiceInputSchema,serviceInvoiceTotals,SIMULATION_NOTICE,type ServiceInvoiceInput} from '../../../shared/serviceInvoiceContracts'
@@ -98,7 +98,6 @@ export function ServiceInvoicesPage(){
  const change=<K extends keyof ServiceInvoiceInput>(key:K,value:ServiceInvoiceInput[K])=>setForm(current=>({...current,[key]:value}))
  return <div className="flex min-h-full min-w-0 flex-col bg-white">
   <ErpWorkspaceHeader section="Vendas" title="Notas de serviço" primaryAction={<div className="flex gap-2"><Button variant="outline" disabled={busy} onClick={()=>{setIssues([]);setError('');setFiscalForm(fiscal?{...blankFiscal(),...Object.fromEntries(Object.entries(fiscal).map(([k,v])=>[k,v??'']))} as Fiscal:blankFiscal())}}><Building2 className="size-4"/>Dados fiscais</Button><Button disabled={busy} onClick={()=>void openEditor()}><Plus className="size-4"/>Nova nota simulada</Button></div>}/>
-  <ErpSalesTabs activeHref="/erp/vendas/notas-fiscais"/>
   <div className="border-y border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900 md:px-8 lg:px-10">{SIMULATION_NOTICE}. O DPS é montado e validado como no padrão NFS-e Nacional (ambiente de homologação), sem transmissão externa.</div>
   {!fiscal&&!loading&&<p className="mx-5 mt-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">Cadastre os dados fiscais da empresa (CNPJ, inscrição municipal, regime e município) para emitir: eles entram como prestador no DPS.</p>}
   {!editor&&!action&&!fiscalForm&&issueList}

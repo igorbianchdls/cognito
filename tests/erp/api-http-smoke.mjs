@@ -8,7 +8,7 @@ import vm from 'node:vm'
 import ts from 'typescript'
 import { db, restoreCatalog } from './evolution-fixture.mjs'
 import { fluxosComerciais } from './fluxos-comerciais.mjs'
-import { cartoesFinanceiros } from './cartoes-financeiros.mjs'
+import { cartoesFinanceiros, cartoesVendas } from './cartoes-financeiros.mjs'
 
 // No .env reads, remote clients, or real identities. Only the pool transport and
 // external identity resolver are substituted. The ERP's pool wrapper runs unchanged.
@@ -969,6 +969,7 @@ try {
   })
   await cartoesFinanceiros({check,call,db,assert})
   await fluxosComerciais({check,call,db,assert})
+  await cartoesVendas({check,call,db,assert})
   await check('Logs contain correlation and status without submitted data',async()=>{
     assert(logs.some(line=>line.includes('"scope":"erp-api"')&&line.includes('"status":201')))
     assert(!logs.join('\n').includes('crud@example.invalid'));assert(!logs.join('\n').includes('Observação inicial'));assert(!logs.join('\n').includes('local-test-secret'))

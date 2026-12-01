@@ -15,7 +15,7 @@ import { ErpEmptyState } from '@/products/erp/frontend/components/ErpEmptyState'
 import { ErpFiltersBar } from '@/products/erp/frontend/components/ErpFiltersBar'
 import { ErpFormDrawer } from '@/products/erp/frontend/components/ErpFormDrawer'
 import { ErpPagination } from '@/products/erp/frontend/components/ErpPagination'
-import { ErpFilterButton, ErpModuleWorkspaceTabs, ErpPeriodSummary, ErpSearchToolbar, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { ErpFilterButton, ErpPeriodSummary, ErpSearchToolbar, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { getErpSection } from '@/products/erp/shared/navigation'
 import { ERP_STATUS_ALL_VALUE } from '@/products/erp/shared/constants'
 import { erpClient } from '@/products/erp/frontend/services/erpClient'
@@ -186,7 +186,6 @@ export function ErpEntityPage({ config }: { config: ErpEntityConfig }) {
         menuItems={[{ label: 'Atualizar dados', onSelect: () => void loadRecords() }]}
         primaryAction={canManage && config.fields.length > 0 ? <Button aria-label={`Adicionar ${config.singularLabel}`} className="h-11 rounded-md bg-[#c9f20a] px-5 font-medium text-[#142000] shadow-none hover:bg-[#b9df09]" onClick={() => { setEditingRecord(null); setDrawerOpen(true) }}><Plus className="size-4" />Adicionar</Button> : undefined}
       />
-      <ErpModuleWorkspaceTabs sectionId={config.sectionId} moduleId={config.id} />
       {metricsError ? <p role="status" className="mx-5 my-4 text-sm text-amber-700 md:mx-8 lg:mx-10">Os indicadores estão indisponíveis. Atualize para tentar novamente.</p> : metrics.length > 0 ? <ErpPeriodSummary title="Resumo dos cadastros" description="Indicadores gerais da base cadastrada." metrics={metrics.map(metric => ({ label: metric.label, value: metric.value, tone: metric.tone === 'warning' ? 'default' : metric.tone }))} /> : null}
       <ErpSearchToolbar query={query} onQueryChange={value => { setQuery(value); setPage(1) }} placeholder={config.searchPlaceholder} resultLabel={<>{total ? (page - 1) * pageSize + 1 : 0}–{Math.min(page * pageSize, total)} de {total}</>} endActions={<ErpColumnSelector {...tableColumns} />}>
         {config.filters.length > 0 ? <ErpFilterButton active={Object.values(filters).some(value => Boolean(value) && value !== ERP_STATUS_ALL_VALUE)} onClick={() => setFiltersOpen(current => !current)} /> : null}

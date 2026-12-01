@@ -16,7 +16,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { ErpDocumentDetailsDialog } from "@/products/erp/frontend/components/ErpDocumentDetailsDialog";
-import { ErpFilterButton, ErpPeriodSummary, ErpSalesTabs, ErpSearchToolbar, ErpWorkspaceHeader } from "@/products/erp/frontend/components/ErpWorkspaceChrome";
+import { ErpFilterButton, ErpPeriodSummary, ErpSearchToolbar, ErpWorkspaceHeader } from "@/products/erp/frontend/components/ErpWorkspaceChrome";
 import { useErpAccess } from "@/products/erp/frontend/hooks/useErpAccess";
 
 import { SaleEditorDialog } from './SaleEditorDialog';
@@ -465,7 +465,6 @@ export function SalesWorkspacePage({
           onClick={() => { resetForm(); setEditorOpen(true); }}
         ><Plus className="size-4" />Adicionar</Button> : undefined}
       />
-      <ErpSalesTabs activeHref={isQuote ? "/erp/vendas/orcamentos" : "/erp/vendas/pedidos"} />
       <ErpPeriodSummary title="Resumo desta página" description="Considera os registros carregados com os filtros atuais." metrics={[
         { label: isQuote ? 'Orçamentos' : 'Pedidos', value: String(records.length) },
         { label: isQuote ? 'Em andamento' : 'Rascunhos', value: String(records.filter(record => record.status !== 'cancelada' && (isQuote ? ['em_andamento','enviada'].includes(record.situacao) : record.status === 'rascunho')).length) },

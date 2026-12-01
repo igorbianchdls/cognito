@@ -6,7 +6,7 @@ import { Loader2, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { ErpModuleWorkspaceTabs, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone'
 import { DialogActions, DialogError, ErrorBanner, Field, NativeSelect, currency, erpJson, errorMessage, inputClass, primaryButtonClass, toNumber, type Option } from './commercialUi'
 
@@ -37,7 +37,6 @@ export function SalesGoalsPage() {
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
     <ErpWorkspaceHeader section="Vendas" title="Metas de venda" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]}
       primaryAction={<Button className={primaryButtonClass} onClick={() => setOpen(true)}><Plus className="size-4" />Definir meta</Button>} />
-    <ErpModuleWorkspaceTabs sectionId="vendas" moduleId="metas-vendas" />
     <ErrorBanner error={error} />
     <div className="min-w-0 overflow-x-auto"><Table className="erp-workspace-table min-w-[760px] border-b border-[#e7e7e4]">
       <TableHeader><TableRow className="bg-[#fbfbfa] hover:bg-[#fbfbfa]"><TableHead>Mês</TableHead><TableHead className="erp-table-identity-heading">Vendedor</TableHead><TableHead className="text-right">Meta</TableHead><TableHead className="text-right">Realizado</TableHead><TableHead className="w-64">Atingimento</TableHead></TableRow></TableHeader>

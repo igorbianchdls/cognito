@@ -9,7 +9,7 @@ import type { ErpEntityRecord } from '@/products/erp/shared/types'
 import { accountingLink, accountingSummary, createAccountingAccount, listAccountingAccounts, lockAccountingCompany, updateAccountingAccount } from './erpAccountingRepository'
 import { financialCompositionSql } from './erpFinancialComposition'
 import { createPurchaseRecord, listPurchaseRecords } from './erpPurchasesRepository'
-import { takeFinanceKpis } from './erpFinanceKpis'
+import { takeKpis } from './erpFinanceKpis'
 import { FINANCIAL_CATEGORY_LEAF_SQL, createFinancialAccountRecord, createManualPayableRecord, financialAccountType, financialCategoryClassification, listFinancialAccountRecords, listPayables, listReceivables } from './erpReceivablesPayablesRepository'
 import { saveRegistrationRelations } from './erpRegistrationRelations'
 import { REGISTRATION_CATEGORY_TYPES, appendRegistrationEvent, createCategoryRecord, createEntityRoleRecord, createProductRecord, createRegistrationCategoryRecord, createServiceRecord, entityRoleColumn, isEntityRoleModule, listCategoryRecords, listEntityRoleRecords, listProductRecords, listRegistrationCategoryRecords, listServiceRecords, productStockUnit, registrationCategoryValues, resolveServiceCategory, serviceFiscalCodes } from './erpRegistrationsRepository'
@@ -60,7 +60,7 @@ const LIST_METADATA = ['__total', '__vazio', '__summary_overdue', '__summary_due
 function cleanListRecord(rawRecord: ErpEntityRecord) {
   const record: Record<string, unknown> = { ...rawRecord }
   for (const key of LIST_METADATA) delete record[key]
-  takeFinanceKpis(record)
+  takeKpis(record)
   return record as ErpEntityRecord
 }
 async function listErpEntityRows(input: ListInput): Promise<ErpEntityRecord[]> {
@@ -128,7 +128,7 @@ export async function listErpEntityPage(input: ListInput) {
     paid: Number(summaryRecord.__summary_paid ?? 0),
     total: Number(summaryRecord.__summary_total ?? 0),
   }
-  const kpis = metadataRecords[0] ? takeFinanceKpis({ ...metadataRecords[0] }) : null
+  const kpis = metadataRecords[0] ? takeKpis({ ...metadataRecords[0] }) : null
 
   return {
     records: realRecords.map(cleanListRecord),

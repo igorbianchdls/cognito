@@ -39,7 +39,7 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useErpAccess } from "@/products/erp/frontend/hooks/useErpAccess";
-import { ErpFilterButton, ErpPeriodSummary, ErpSalesTabs, ErpSearchToolbar, ErpStatusBadge, ErpWorkspaceHeader } from "@/products/erp/frontend/components/ErpWorkspaceChrome";
+import { ErpFilterButton, ErpPeriodSummary, ErpSearchToolbar, ErpStatusBadge, ErpWorkspaceHeader } from "@/products/erp/frontend/components/ErpWorkspaceChrome";
 import { ErpAsyncCatalogSelect, type ErpCatalogRecord } from "@/products/erp/frontend/components/ErpAsyncCatalogSelect";
 import {
   parseErpResponse,
@@ -347,7 +347,6 @@ export function ServiceOrdersWorkspacePage() {
           onClick={() => { reset(); setEditorOpen(true); }}
         ><Plus className="size-4" />Adicionar</Button> : undefined}
       />
-      <ErpSalesTabs activeHref="/erp/vendas/ordens-servico" />
       <ErpPeriodSummary title="Resumo das ordens" description="Considera todas as ordens com os filtros atuais." metrics={[
         { label: 'Ordens de serviço', value: String(recordCount) },
         { label: 'Em execução', value: String(summary.em_execucao||0) },

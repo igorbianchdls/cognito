@@ -10,7 +10,7 @@ import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { parseErpResponse } from '@/products/erp/frontend/services/erpProfessionalClient'
 import { formatErpValue } from '@/products/erp/frontend/services/erpProfessionalClient'
-import { ErpFilterButton, ErpModuleWorkspaceTabs, ErpPeriodSummary, ErpSearchToolbar, ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { ErpFilterButton, ErpPeriodSummary, ErpSearchToolbar, ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { sumMoney } from '@/products/erp/shared/erpMoney'
 import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone'
 
@@ -126,7 +126,6 @@ export function PurchaseInvoicesPage() {
 
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
     <ErpWorkspaceHeader section="Compras" title="Notas de compra" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} primaryAction={<Button className="h-11 rounded-md bg-[#c9f20a] px-5 font-medium text-[#142000] shadow-none hover:bg-[#b9df09]" onClick={() => { setParsed(null); setPurchaseId(''); setError(null); setOpen(true) }}><FileUp className="size-4" />Importar XML</Button>} />
-    <ErpModuleWorkspaceTabs sectionId="compras" moduleId="notas-compra" />
     <ErpPeriodSummary title="Resumo dos registros carregados" description="Considera as notas carregadas com os filtros atuais." metrics={[
       { label: 'Notas listadas', value: String(visibleRecords.length) },
       { label: 'Com compra vinculada', value: String(visibleRecords.filter(record => record.compra_id).length), tone: 'success' },

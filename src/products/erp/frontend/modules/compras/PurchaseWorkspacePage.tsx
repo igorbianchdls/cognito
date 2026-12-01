@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ErpDocumentDetailsDialog } from "@/products/erp/frontend/components/ErpDocumentDetailsDialog";
-import { ErpFilterButton, ErpModuleWorkspaceTabs, ErpPeriodSummary, ErpSearchToolbar, ErpWorkspaceHeader } from "@/products/erp/frontend/components/ErpWorkspaceChrome";
+import { ErpFilterButton, ErpPeriodSummary, ErpSearchToolbar, ErpWorkspaceHeader } from "@/products/erp/frontend/components/ErpWorkspaceChrome";
 import { useErpAccess } from "@/products/erp/frontend/hooks/useErpAccess";
 
 import { PurchaseEditorDialog } from './PurchaseEditorDialog';
@@ -454,7 +454,6 @@ export function PurchaseWorkspacePage() {
   return (
     <div className="flex min-h-full min-w-0 flex-col bg-white">
       <ErpWorkspaceHeader section="Compras" title="Compras" menuItems={[{ label: 'Atualizar dados', onSelect: () => void loadData() }]} primaryAction={canManage ? <Button aria-label="Adicionar compra" className="h-11 rounded-md bg-[#c9f20a] px-5 font-medium text-[#142000] shadow-none hover:bg-[#b9df09]" onClick={openEditor}><Plus className="size-4" />Adicionar</Button> : undefined} />
-      <ErpModuleWorkspaceTabs sectionId="compras" moduleId="pedidos-compra" />
       <ErpPeriodSummary title="Resumo desta página" description="Considera os registros carregados com os filtros atuais." metrics={[
         { label: 'Compras listadas', value: String(records.length) },
         { label: 'Pedidos', value: String(summary.pedidos) },

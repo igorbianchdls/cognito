@@ -17,7 +17,7 @@ import { ErpRecordIdentity } from './ErpRecordIdentity'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ErpStatusBadge } from '@/products/erp/frontend/components/ErpStatusBadge'
 import { ErpPagination } from '@/products/erp/frontend/components/ErpPagination'
-import { ErpModuleWorkspaceTabs, ErpPeriodSummary, ErpSalesTabs, ErpSearchToolbar, ErpStatusBadge as WorkspaceStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { ErpPeriodSummary, ErpSearchToolbar, ErpStatusBadge as WorkspaceStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { getErpSection } from '@/products/erp/shared/navigation'
 import { parseErpResponse } from '@/products/erp/frontend/services/erpProfessionalClient'
 import type { ErpOperationConfig, ErpOperationField } from '@/products/erp/shared/operations'
@@ -292,7 +292,6 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
       {contractId && <ErpContractDetails id={contractId} onClose={()=>setContractId(null)} onSaved={()=>void load()} />}
       {isWorkspace ? <>
         <ErpWorkspaceHeader section={isStockWorkspace ? 'Estoque' : 'Vendas'} title={isStockWorkspace ? workspaceTitles[config.moduleId] ?? config.title : 'Contratos'} menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} primaryAction={config.primaryAction && canCreate ? <Button aria-label={isSalesWorkspace ? 'Adicionar contrato' : config.primaryAction} className="h-11 rounded-md bg-[#c9f20a] px-5 font-medium text-[#142000] shadow-none hover:bg-[#b9df09]" onClick={openCreate}><Plus className="size-4" />{isStockWorkspace ? config.primaryAction : 'Adicionar'}</Button> : undefined} />
-        {isStockWorkspace ? <ErpModuleWorkspaceTabs sectionId="estoque" moduleId={config.moduleId} /> : <ErpSalesTabs activeHref="/erp/vendas/contratos" />}
       </> : <header className="flex flex-col gap-4 border-b border-gray-200 pb-5 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-normal text-gray-950">{config.title}</h1>

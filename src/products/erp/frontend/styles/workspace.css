@@ -58,11 +58,61 @@
 .erp-kpi-success .erp-kpi-value { color: #287944; }
 .erp-kpi-count { color: var(--erp-quiet); font-size: 12px; line-height: 1.4; }
 
-.erp-active-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 var(--erp-gutter) 14px; }
-.erp-active-filter { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 4px 0 10px; border-radius: 999px; background: #f1f1ef; color: #37352f; font-size: 12.5px; }
+.erp-active-filter { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 4px 0 12px; border: 1px solid #dcdcd8; border-radius: 999px; background: #fff; color: #37352f; font-size: 12.5px; }
 .erp-active-filter button { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 999px; color: #787774; }
 .erp-active-filter button:hover { background: rgba(55, 53, 47, .08); color: #37352f; }
-.erp-active-filters-clear { color: #787774; font-size: 12.5px; text-decoration: underline; }
+.erp-active-filters-clear { color: #787774; font-size: 13px; text-decoration: underline; }
+
+/* Linha de ações: os botões da tela lado a lado, o principal destacado. */
+.erp-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 var(--erp-gutter) 18px; }
+.erp-action { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border: 1px solid #d9d9d5; border-radius: 6px; background: #fff; color: #2b2b2b; font-size: 13.5px; white-space: nowrap; cursor: pointer; }
+.erp-action:hover { background: #f7f7f5; }
+.erp-action:disabled { opacity: .5; cursor: default; }
+.erp-action-primary { border-color: #c7e400; background: #d5f600; color: #172000; font-weight: 500; }
+.erp-action-primary:hover { background: #c6e600; }
+
+/* Barra de filtros: rótulo pequeno em cima de cada campo. */
+.erp-filterbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 16px; padding: 14px var(--erp-gutter); border-top: 1px solid var(--erp-rule); border-bottom: 1px solid var(--erp-rule); background: #fbfbfa; }
+.erp-filterfield { display: flex; min-width: 0; flex-direction: column; gap: 5px; }
+.erp-filterfield-grow { flex: 1 1 220px; max-width: 360px; }
+.erp-filterfield-label { color: #5f5f5c; font-size: 12px; line-height: 1.2; }
+.erp-period { display: flex; height: 36px; align-items: stretch; border: 1px solid #d9d9d5; border-radius: 6px; background: #fff; overflow: hidden; }
+.erp-period-arrow { display: grid; place-items: center; width: 34px; color: #555; cursor: pointer; }
+.erp-period-arrow:hover { background: #f3f3f1; }
+.erp-period > .erp-period-arrow:first-child { border-right: 1px solid #ececea; }
+.erp-period > .erp-period-arrow:last-child { border-left: 1px solid #ececea; }
+.erp-period-month { display: inline-flex; min-width: 172px; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; color: #252525; font-size: 13.5px; cursor: pointer; }
+.erp-period-month:hover { background: #f7f7f5; }
+.erp-period-pick { height: 32px; border-radius: 6px; font-size: 13px; text-transform: capitalize; }
+.erp-period-pick:hover { background: #f1f1ef; }
+.erp-period-pick-on { background: #37352f; color: #fff; }
+.erp-period-pick-on:hover { background: #37352f; }
+.erp-search { display: flex; height: 36px; border: 1px solid #d9d9d5; border-radius: 6px; background: #fff; overflow: hidden; }
+.erp-search:focus-within { border-color: #9b9b96; }
+.erp-search input { min-width: 0; flex: 1; padding: 0 12px; border: 0; outline: 0; background: transparent; font-size: 13.5px; }
+.erp-search button { display: grid; place-items: center; width: 38px; border-left: 1px solid #ececea; color: #555; cursor: pointer; }
+.erp-search button:hover { background: #f3f3f1; }
+.erp-segmented { display: inline-flex; height: 36px; border: 1px solid #d9d9d5; border-radius: 6px; background: #fff; overflow: hidden; }
+.erp-segment { padding: 0 14px; color: #444; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
+.erp-segment + .erp-segment { border-left: 1px solid #ececea; }
+.erp-segment:hover { background: #f5f5f3; }
+.erp-segment-on, .erp-segment-on:hover { background: #37352f; color: #fff; font-weight: 500; }
+.erp-more { display: inline-flex; height: 36px; align-items: center; gap: 6px; padding: 0 12px; border: 1px solid #d9d9d5; border-radius: 6px; background: #fff; color: #2b2b2b; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
+.erp-more:hover { background: #f7f7f5; }
+.erp-more-on { border-color: #37352f; }
+.erp-more-group { margin: 0 0 14px; padding: 0; border: 0; }
+.erp-more-group:last-child { margin-bottom: 0; }
+.erp-more-group legend { margin-bottom: 8px; color: #37352f; font-size: 13px; font-weight: 500; }
+.erp-more-option { height: 30px; padding: 0 12px; border: 1px solid #dcdcd8; border-radius: 999px; background: #fff; color: #37352f; font-size: 13px; cursor: pointer; }
+.erp-more-option:hover { background: #f5f5f3; }
+.erp-more-option-on, .erp-more-option-on:hover { border-color: #37352f; background: #37352f; color: #fff; }
+
+/* "Mais filtros selecionados". */
+.erp-selected { display: flex; flex-direction: column; gap: 6px; padding: 12px var(--erp-gutter) 0; }
+.erp-selected-label { color: #5f5f5c; font-size: 12px; }
+.erp-active-filters-list { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.erp-selected-clear { display: inline-flex; align-items: center; gap: 4px; color: #37352f; font-size: 13px; cursor: pointer; }
+.erp-selected-clear:hover { text-decoration: underline; }
 
 .erp-workspace-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px var(--erp-gutter); border-top: 1px solid var(--erp-rule); border-bottom: 1px solid var(--erp-rule); background: #fbfbfa; }
 .erp-workspace-search { width: 260px; max-width: 100%; flex-shrink: 0; }
@@ -120,6 +170,9 @@
   .erp-workspace-tabs-list { height: 56px; gap: 28px; }
   .erp-workspace-summary { padding-block: 32px; }
   .erp-workspace-summary-title { font-size: 23px; }
+  .erp-filterfield-grow { max-width: none; flex-basis: 100%; }
+  .erp-period-month { min-width: 0; flex: 1; }
+  .erp-filterfield:has(.erp-period) { flex: 1 1 100%; }
   .erp-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-top: 14px; }
   .erp-kpi { padding: 10px 12px 12px; }
   .erp-kpi-value { font-size: 18px; }
@@ -130,3 +183,6 @@
   .erp-workspace-toolbar { gap: 12px; padding-block: 12px; }
   .erp-workspace-toolbar-end { gap: 10px; }
 }
+
+/* Acima da tabela: quantos registros e as colunas. */
+.erp-tablebar { display: flex; align-items: center; justify-content: flex-end; gap: 16px; padding: 0 var(--erp-gutter) 8px; color: var(--erp-quiet); font-size: 13px; }

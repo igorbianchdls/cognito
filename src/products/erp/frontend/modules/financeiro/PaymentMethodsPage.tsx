@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { ErpModuleWorkspaceTabs, ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import {
   CatalogPicker, DialogActions, DialogError, ErrorBanner, Field, NativeSelect, currency, erpJson, errorMessage, inputClass, percent,
   primaryButtonClass, toNumber, type Option,
@@ -51,7 +51,6 @@ export function PaymentMethodsPage() {
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
     <ErpWorkspaceHeader section="Financeiro" title="Formas de pagamento" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]}
       primaryAction={<Button className={primaryButtonClass} onClick={() => setEditing({ tipo: 'pix', ativo: true, repasse: 'unico', taxa_percentual: 0, taxa_fixa: 0, prazo_repasse_dias: 0 })}><Plus className="size-4" />Nova forma</Button>} />
-    <ErpModuleWorkspaceTabs sectionId="financeiro" moduleId="formas-pagamento" />
     <ErrorBanner error={error} />
     <div className="min-h-[300px] min-w-0 flex-1 overflow-x-auto"><Table className="erp-workspace-table min-w-[900px] border-b border-[#e7e7e4]">
       <TableHeader><TableRow className="bg-[#fbfbfa] hover:bg-[#fbfbfa]"><TableHead className="erp-table-identity-heading">Forma</TableHead><TableHead>Tipo</TableHead><TableHead>Maquininha</TableHead><TableHead className="text-right">Taxa</TableHead><TableHead>Repasse</TableHead><TableHead>Situação</TableHead></TableRow></TableHeader>

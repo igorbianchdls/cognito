@@ -1,8 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { useRouter } from 'next/navigation'
-import { CalendarDays, ChevronLeft, ChevronRight, MoreVertical, Search, SlidersHorizontal, X } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, MoreVertical, Search, SlidersHorizontal } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -11,8 +10,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
-import { getErpSection } from '@/products/erp/shared/navigation'
-import type { ErpSectionId } from '@/products/erp/shared/types'
 
 export function ErpWorkspaceHeader({
   section,
@@ -50,75 +47,6 @@ export function ErpWorkspaceHeader({
         <div className="erp-workspace-primary-action">{primaryAction}</div>
       </div>
     </header>
-  )
-}
-
-const financeTabs = [
-  { label: 'Contas a pagar', href: '/erp/financeiro/contas-a-pagar' },
-  { label: 'Contas a receber', href: '/erp/financeiro/contas-a-receber' },
-  { label: 'Conciliação', href: '/erp/financeiro/conciliacao-bancaria' },
-]
-
-export function ErpFinanceTabs({ activeHref }: { activeHref: string }) {
-  return <ErpWorkspaceTabs label="Financeiro" tabs={financeTabs} activeHref={activeHref} />
-}
-
-export function ErpSalesTabs({ activeHref }: { activeHref: string }) {
-  return <ErpWorkspaceTabs label="Vendas" activeHref={activeHref} tabs={[
-    { label: 'Orçamentos', href: '/erp/vendas/orcamentos' },
-    { label: 'Pedidos', href: '/erp/vendas/pedidos' },
-    { label: 'Ordens de serviço', href: '/erp/vendas/ordens-servico' },
-    { label: 'Contratos', href: '/erp/vendas/contratos' },
-    {label:'Notas de serviço',href:'/erp/vendas/notas-fiscais'},
-    { label: 'Devoluções', href: '/erp/vendas/devolucoes' },
-    { label: 'Tabelas de preço', href: '/erp/vendas/tabelas-preco' },
-    { label: 'Comissões', href: '/erp/vendas/gestao-comissoes' },
-    { label: 'Metas', href: '/erp/vendas/metas-vendas' },
-  ]} />
-}
-
-export function ErpModuleWorkspaceTabs({ sectionId, moduleId }: { sectionId: ErpSectionId; moduleId: string }) {
-  const section = getErpSection(sectionId)
-  const itemGroup = ['produtos', 'servicos']
-  const categoryGroup = ['categorias', 'categorias-cadastro']
-  const peopleGroup = ['clientes', 'fornecedores', 'vendedores', 'contas-contabeis']
-  const group = sectionId === 'cadastros' ? (itemGroup.includes(moduleId) ? itemGroup : categoryGroup.includes(moduleId) ? categoryGroup : peopleGroup) : undefined
-  const labels: Record<string, string> = {
-    servicos: 'Serviços', 'posicao-estoque': 'Situação', movimentacoes: 'Movimentações', inventarios: 'Inventários',
-    transferencias: 'Transferências', 'conversoes-unidades': 'Conversões',
-  }
-  const modules = section.modules.filter(module => !group || group.includes(module.id))
-  return <ErpWorkspaceTabs label={sectionId === 'cadastros' ? itemGroup.includes(moduleId) ? 'Produtos e serviços' : categoryGroup.includes(moduleId) ? 'Categorias' : 'Cadastros' : section.label} activeHref={section.modules.find(module => module.id === moduleId)?.href ?? ''} tabs={modules.map(module => ({ label: labels[module.id] ?? module.label, href: module.href }))} />
-}
-
-function ErpWorkspaceTabs({ label, tabs, activeHref }: {
-  label: string
-  tabs: Array<{ label: string; href: string }>
-  activeHref: string
-}) {
-  const router = useRouter()
-  return (
-    <nav aria-label={label} className="erp-workspace-tabs">
-      <div className="erp-workspace-tabs-list">
-        {tabs.map((tab) => {
-          const active = activeHref === tab.href
-          return (
-            <button
-              type="button"
-              key={tab.href}
-              aria-current={active ? 'page' : undefined}
-              onClick={() => router.push(tab.href)}
-              className={cn(
-                'erp-workspace-tab relative shrink-0 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#111]',
-                active && 'font-medium text-[#111] after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-[#111]',
-              )}
-            >
-              {tab.label}
-            </button>
-          )
-        })}
-      </div>
-    </nav>
   )
 }
 
@@ -202,19 +130,6 @@ export function ErpKpiCards({ cards, activeId, onSelect, noun = ['registro', 're
         <span className="erp-kpi-count">{loading ? '\u00a0' : `${card.count.toLocaleString('pt-BR')} ${card.count === 1 ? noun[0] : noun[1]}`}</span>
       </button>
     })}
-  </div>
-}
-
-/** Filtros ativos em etiquetas, cada uma com um x para tirar, e "Limpar filtros" quando há mais de um. */
-export function ErpActiveFilters({ filters, onClearAll }: {
-  filters: { id: string; label: string; onRemove: () => void }[]
-  onClearAll: () => void
-}) {
-  if (!filters.length) return null
-  return <div className="erp-active-filters">
-    {filters.map(filter => <span key={filter.id} className="erp-active-filter">{filter.label}
-      <button type="button" aria-label={`Tirar o filtro ${filter.label}`} onClick={filter.onRemove}><X className="size-3.5" /></button></span>)}
-    {filters.length > 1 ? <button type="button" className="erp-active-filters-clear" onClick={onClearAll}>Limpar filtros</button> : null}
   </div>
 }
 

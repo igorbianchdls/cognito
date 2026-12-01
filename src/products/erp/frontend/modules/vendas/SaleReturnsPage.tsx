@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { ErpModuleWorkspaceTabs, ErpPeriodSummary, ErpSearchToolbar, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { ErpPeriodSummary, ErpSearchToolbar, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { ErpListPagination } from '@/products/erp/frontend/components/ErpListPagination'
 import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone'
 import { sumMoney } from '@/products/erp/shared/erpMoney'
@@ -59,7 +59,6 @@ export function SaleReturnsPage() {
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
     <ErpWorkspaceHeader section="Vendas" title="Devoluções" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]}
       primaryAction={<Button className={primaryButtonClass} onClick={() => setCreating({})}><Undo2 className="size-4" />Registrar devolução</Button>} />
-    <ErpModuleWorkspaceTabs sectionId="vendas" moduleId="devolucoes" />
     <ErpPeriodSummary title="Resumo da página atual" description="Crédito disponível pode ser usado em parcelas a receber do mesmo cliente." metrics={[
       { label: 'Devoluções', value: String(records.length) },
       { label: 'Valor devolvido', value: currency(sumMoney(records.map(record => Number(record.valor_total)))) },

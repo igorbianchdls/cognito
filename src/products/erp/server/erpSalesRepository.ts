@@ -1,3 +1,5 @@
+import { SALE_STAGE_SQL, saleKpiAggregates, saleKpiClause } from './erpSaleKpis'
+import { kpiColumns } from './erpFinanceKpis'
 // Part of the ERP repository, split by area from erpRepository.ts. erpRepository.ts re-exports the public names.
 import { validarCancelamentoVenda, validarConfirmacaoFinanceira, validarConversaoOrcamento, validarOrigemDocumento } from '../regras/vendas'
 import { conferirVersao, versaoMudou } from '../regras/geral'
@@ -175,22 +177,37 @@ export async function getErpSaleDetails(tenantId: number, idValue: string | numb
 }
 export async function listSaleRecords(input: ListInput): Promise<ErpEntityRecord[]> {
   const params: unknown[] = [input.tenantId]
-  const documentType = optionalText(input.filters?.tipo_documento)
-  const documentClause = documentType ? ` AND vendas.tipo_documento = $${params.push(documentType)}` : ''
+  const f = input.filters ?? {}
+  // Tipo de negociação: "venda" inclui os pedidos (o mesmo documento, antes da confirmação).
+  const documentType = optionalText(f.tipo_documento)
+  const documentClause = documentType === 'venda' ? ` AND vendas.tipo_documento IN ('venda', 'pedido')`
+    : documentType ? ` AND vendas.tipo_documento = $${params.push(documentType)}` : ''
+  const start = dateText(f.data_inicio), end = dateText(f.data_fim)
+  const startClause = start ? ` AND vendas.data_venda >= $${params.push(start)}` : ''
+  const endClause = end ? ` AND vendas.data_venda <= $${params.push(end)}` : ''
+  // Tipo de venda: avulsa (feita à mão, de orçamento ou OS) ou recorrente (gerada por contrato). Aceita os dois, separados por vírgula.
+  const saleKinds = text(f.tipo_venda).split(',').filter(kind => kind === 'avulsa' || kind === 'recorrente')
+  const kindClause = saleKinds.length === 1 ? (saleKinds[0] === 'recorrente' ? ` AND vendas.origem = 'contrato'` : ` AND vendas.origem IS DISTINCT FROM 'contrato'`) : ''
+  const itemKinds = text(f.tipo_item).split(',').filter(kind => kind === 'produto' || kind === 'servico')
+  const itemClause = itemKinds.length === 1 ? ` AND EXISTS (SELECT 1 FROM erp.vendas_itens AS i WHERE i.empresa_id = vendas.empresa_id AND i.venda_id = vendas.id AND i.excluido_em IS NULL AND i.${itemKinds[0] === 'produto' ? 'produto_id' : 'servico_id'} IS NOT NULL)` : ''
+  const sellerId = optionalNumericId(f.vendedor_id)
+  const sellerClause = sellerId ? ` AND vendas.vendedor_id = $${params.push(sellerId)}` : ''
   const rows = await runQuery<Record<string, unknown>>(
     `WITH rows AS (
        SELECT
          vendas.id::text,
          vendas.numero,
          vendas.data_venda,
-          vendas.status,
-          vendas.atendimento_status,
-          vendas.fiscal_status,
-          vendas.situacao,
-          vendas.tipo_documento,
-          vendas.validade_em,
-          vendas.versao,
-          vendas.total,
+         vendas.status,
+         vendas.atendimento_status,
+         vendas.fiscal_status,
+         vendas.situacao,
+         vendas.tipo_documento,
+         vendas.validade_em,
+         vendas.versao,
+         vendas.total,
+         vendas.origem,
+         ${SALE_STAGE_SQL} AS etapa,
          entidades.nome AS cliente,
          entidades.id::text AS entidade_id,
          COALESCE(resumo.primeiro_item, 'Sem itens') || CASE WHEN resumo.quantidade_itens > 1 THEN ' + ' || (resumo.quantidade_itens - 1)::text || CASE WHEN resumo.quantidade_itens = 2 THEN ' item' ELSE ' itens' END ELSE '' END AS descricao,
@@ -205,15 +222,22 @@ export async function listSaleRecords(input: ListInput): Promise<ErpEntityRecord
          SELECT (array_agg(itens.descricao ORDER BY itens.id))[1] AS primeiro_item, count(*)::int AS quantidade_itens
          FROM erp.vendas_itens AS itens WHERE itens.empresa_id = vendas.empresa_id AND itens.venda_id = vendas.id AND itens.excluido_em IS NULL
        ) AS resumo ON true
-        WHERE vendas.empresa_id = $1
-          AND vendas.excluido_em IS NULL
-          ${documentClause}
-      )
-      SELECT id, numero, data_venda, status, atendimento_status, fiscal_status, situacao, tipo_documento, validade_em, versao,
-        total, cliente, entidade_id, descricao, categoria, count(*) OVER ()::int AS __total
-     FROM rows
-     WHERE true${appendSearch(params, input.query)}${appendRecordStatusFilter(params, input.filters)}
-     ORDER BY data_venda DESC, id DESC${appendPagination(params, input)}`,
+       WHERE vendas.empresa_id = $1
+         AND vendas.excluido_em IS NULL
+         ${documentClause}${startClause}${endClause}${kindClause}${itemClause}${sellerClause}
+     ), base AS (
+       SELECT * FROM rows WHERE true${appendSearch(params, input.query)}
+     ), kpis AS (
+       SELECT ${saleKpiAggregates()} FROM base
+     ), pagina AS (
+       SELECT id, numero, data_venda, status, atendimento_status, fiscal_status, situacao, tipo_documento, validade_em, versao,
+         total, origem, etapa, cliente, entidade_id, descricao, categoria, count(*) OVER ()::int AS __total
+       FROM base
+       WHERE true${appendRecordStatusFilter(params, input.filters)}${saleKpiClause(input.filters)}
+       ORDER BY data_venda DESC, id DESC${appendPagination(params, input)}
+     )
+     SELECT pagina.*, kpis.* FROM kpis LEFT JOIN pagina ON true
+     ORDER BY data_venda DESC, id DESC`,
     params,
   )
 
@@ -231,9 +255,13 @@ export async function listSaleRecords(input: ListInput): Promise<ErpEntityRecord
     fiscal_status: String(row.fiscal_status ?? 'nao_emitida'),
     situacao: String(row.situacao ?? ''),
     tipo_documento: String(row.tipo_documento ?? 'venda'),
+    tipo_venda: row.origem === 'contrato' ? 'recorrente' : 'avulsa',
+    etapa: String(row.etapa ?? ''),
     validade: dateText(row.validade_em) || '',
     versao: Number(row.versao ?? 1),
     __total: Number(row.__total ?? 0),
+    __vazio: row.id == null,
+    ...kpiColumns(row),
   }))
 }
 export async function confirmErpSale(input: ConfirmSaleInput): Promise<ConfirmErpSaleResult> {
