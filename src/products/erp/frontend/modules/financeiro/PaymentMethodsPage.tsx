@@ -1,16 +1,16 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Loader2, Plus } from 'lucide-react'
 
-import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { ErpActionBar, ErpEmptyState, ErpFilterBar, ErpRowActions, ErpSearchField, ErpSegmentedField, ErpSelectField } from '@/products/erp/frontend/components/ErpListControls'
 import {
   CatalogPicker, DialogActions, DialogError, ErrorBanner, Field, NativeSelect, currency, erpJson, errorMessage, inputClass, percent,
-  primaryButtonClass, toNumber, type Option,
+  toNumber, type Option,
 } from '@/products/erp/frontend/modules/vendas/commercialUi'
 
 type Method = {
@@ -34,6 +34,9 @@ export function PaymentMethodsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState<Partial<Method> | null>(null)
+  const [query, setQuery] = useState('')
+  const [kind, setKind] = useState('')
+  const [situation, setSituation] = useState<'ativas' | 'inativas' | 'todas'>('ativas')
 
   const load = useCallback(async () => {
     setLoading(true); setError(null)
@@ -47,22 +50,32 @@ export function PaymentMethodsPage() {
     finally { setLoading(false) }
   }, [])
   useEffect(() => { void load() }, [load])
+  // Poucas formas por empresa: a lista vem inteira e os filtros são aplicados aqui.
+  const visible = useMemo(() => { const text = query.trim().toLocaleLowerCase('pt-BR'); return records.filter(record =>
+    (!text || record.nome.toLocaleLowerCase('pt-BR').includes(text)) && (!kind || record.tipo === kind)
+    && (situation === 'todas' || record.ativo === (situation === 'ativas'))) }, [kind, query, records, situation])
 
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
-    <ErpWorkspaceHeader section="Financeiro" title="Formas de pagamento" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]}
-      primaryAction={<Button className={primaryButtonClass} onClick={() => setEditing({ tipo: 'pix', ativo: true, repasse: 'unico', taxa_percentual: 0, taxa_fixa: 0, prazo_repasse_dias: 0 })}><Plus className="size-4" />Nova forma</Button>} />
+    <ErpWorkspaceHeader section="Financeiro" title="Formas de pagamento" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
+    <ErpActionBar actions={[{ label: 'Nova forma de pagamento', primary: true, icon: <Plus className="size-4" />, onClick: () => setEditing({ tipo: 'pix', ativo: true, repasse: 'unico', taxa_percentual: 0, taxa_fixa: 0, prazo_repasse_dias: 0 }) }]} />
+    <ErpFilterBar>
+      <ErpSearchField label="Pesquisar" value={query} onChange={setQuery} placeholder="Nome da forma" />
+      <ErpSelectField label="Tipo" value={kind} options={TYPES.map(item => [item.id, item.nome] as [string, string])} onChange={setKind} allLabel="Todos" />
+      <ErpSegmentedField label="Situação" value={situation} options={[['ativas', 'Ativas'], ['inativas', 'Inativas'], ['todas', 'Todas']]} onChange={setSituation} />
+    </ErpFilterBar>
     <ErrorBanner error={error} />
     <div className="min-h-[300px] min-w-0 flex-1 overflow-x-auto"><Table className="erp-workspace-table min-w-[900px] border-b border-[#e7e7e4]">
-      <TableHeader><TableRow className="bg-[#fbfbfa] hover:bg-[#fbfbfa]"><TableHead className="erp-table-identity-heading">Forma</TableHead><TableHead>Tipo</TableHead><TableHead>Maquininha</TableHead><TableHead className="text-right">Taxa</TableHead><TableHead>Repasse</TableHead><TableHead>Situação</TableHead></TableRow></TableHeader>
+      <TableHeader><TableRow className="bg-[#fbfbfa] hover:bg-[#fbfbfa]"><TableHead className="erp-table-identity-heading">Forma</TableHead><TableHead>Tipo</TableHead><TableHead>Maquininha</TableHead><TableHead className="text-right">Taxa</TableHead><TableHead>Repasse</TableHead><TableHead>Situação</TableHead><TableHead className="w-28" /></TableRow></TableHeader>
       <TableBody>
-        {loading ? <TableRow><TableCell colSpan={6} className="h-32 text-center"><Loader2 className="mx-auto size-5 animate-spin" /></TableCell></TableRow>
-          : records.length === 0 ? <TableRow><TableCell colSpan={6} className="h-32 text-center text-gray-500">Nenhuma forma de pagamento.</TableCell></TableRow>
-          : records.map(record => <TableRow key={record.id} className="cursor-pointer hover:bg-[#fafaf8]" onClick={() => setEditing(record)}>
+        {loading ? <TableRow><TableCell colSpan={7} className="h-32 text-center"><Loader2 className="mx-auto size-5 animate-spin" /></TableCell></TableRow>
+          : visible.length === 0 ? <TableRow><TableCell colSpan={7}><ErpEmptyState /></TableCell></TableRow>
+          : visible.map(record => <TableRow key={record.id} className="cursor-pointer hover:bg-[#fafaf8]" onClick={() => setEditing(record)}>
             <TableCell className="font-medium">{record.nome}</TableCell><TableCell>{typeLabel(record.tipo)}</TableCell>
             <TableCell>{record.conta_maquininha ? `${record.conta_maquininha} → ${record.conta_destino}` : '—'}</TableCell>
             <TableCell className="text-right tabular-nums">{record.conta_maquininha ? `${percent(record.taxa_percentual)}${record.taxa_fixa ? ` + ${currency(record.taxa_fixa)}` : ''}` : '—'}</TableCell>
             <TableCell>{record.conta_maquininha ? `${record.repasse === 'parcelado' ? 'Parcelado' : 'De uma vez'} · D+${record.prazo_repasse_dias}` : '—'}</TableCell>
             <TableCell><ErpStatusBadge status={record.ativo ? 'ativo' : 'inativo'} /></TableCell>
+            <TableCell className="text-right" onClick={event => event.stopPropagation()}><ErpRowActions items={[{ label: 'Editar', onClick: () => setEditing(record) }]} /></TableCell>
           </TableRow>)}
       </TableBody></Table></div>
     {editing ? <MethodDialog initial={editing} accounts={accounts} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load() }} /> : null}

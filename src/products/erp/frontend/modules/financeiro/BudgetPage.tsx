@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Loader2, Plus } from 'lucide-react'
 
-import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { ErpActionBar, ErpFilterBar, ErpFilterField, ErpSelectField, type ErpAction } from '@/products/erp/frontend/components/ErpListControls'
 import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone'
 import {
-  DialogActions, DialogError, ErrorBanner, Field, NativeSelect, currency, erpJson, errorMessage, inputClass, primaryButtonClass, toNumber, type Option,
+  DialogActions, DialogError, ErrorBanner, Field, currency, erpJson, errorMessage, inputClass, toNumber, type Option,
 } from '@/products/erp/frontend/modules/vendas/commercialUi'
 
 type Budget = { id: string; ano: number; nome: string; status: 'rascunho' | 'aprovado'; versao: number; resultado_orcado: string }
@@ -89,14 +89,19 @@ export function BudgetPage({ comparisonOnly = false }: { comparisonOnly?: boolea
 
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
     <ErpWorkspaceHeader section={comparisonOnly ? 'Relatórios' : 'Financeiro'} title={comparisonOnly ? 'Orçado × realizado' : 'Orçamento'}
-      menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]}
-      primaryAction={comparisonOnly ? undefined : <Button className={primaryButtonClass} onClick={() => setCreating(true)}><Plus className="size-4" />Novo orçamento</Button>} />
-    <div className="flex flex-wrap items-end gap-3 border-b border-[#e7e7e4] px-5 py-3 md:px-8 lg:px-10">
-      <Field label="Orçamento" className="min-w-64"><NativeSelect label="Orçamento" value={selected} onChange={setSelected} options={budgets.map(item => ({ id: item.id, nome: `${item.ano} · ${item.nome}` }))} placeholder={budgets.length ? undefined : 'Nenhum orçamento'} /></Field>
-      <Field label="Até o mês"><select aria-label="Até o mês" className={inputClass} value={untilMonth} onChange={event => setUntilMonth(event.target.value)}>{MONTHS.map((month, index) => <option key={month} value={index + 1}>{month}</option>)}</select></Field>
-      {budget ? <><ErpStatusBadge status={budget.status === 'aprovado' ? 'ativo' : 'rascunho'} label={budget.status === 'aprovado' ? 'Aprovado' : 'Rascunho'} />
-        {comparisonOnly ? null : <Button size="sm" variant="outline" onClick={() => void approve()}>{budget.status === 'aprovado' ? 'Voltar a rascunho' : 'Aprovar'}</Button>}</> : null}
-    </div>
+      menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
+    <ErpActionBar actions={comparisonOnly ? [] : [
+      { label: 'Novo orçamento', primary: true, icon: <Plus className="size-4" />, onClick: () => setCreating(true) },
+      ...(budget ? [
+        { label: 'Salvar valores', disabled: saving || !Object.keys(edits).length, onClick: () => void saveGrid() },
+        { label: budget.status === 'aprovado' ? 'Voltar a rascunho' : 'Aprovar orçamento', onClick: () => void approve() },
+      ] satisfies ErpAction[] : []),
+    ]} />
+    <ErpFilterBar>
+      <ErpSelectField label="Orçamento" value={selected} options={budgets.map(item => [item.id, `${item.ano} · ${item.nome}`] as [string, string])} onChange={setSelected} allLabel={budgets.length ? 'Selecione' : 'Nenhum orçamento'} />
+      <ErpSelectField label="Até o mês" value={String(untilMonth)} options={MONTHS.map((month, index) => [String(index + 1), month] as [string, string])} onChange={value => setUntilMonth(value || '12')} allLabel="Dezembro" />
+      {budget ? <ErpFilterField label="Situação"><ErpStatusBadge status={budget.status === 'aprovado' ? 'ativo' : 'rascunho'} label={budget.status === 'aprovado' ? 'Aprovado' : 'Rascunho'} /></ErpFilterField> : null}
+    </ErpFilterBar>
     <ErrorBanner error={error} />
     {loading ? <div className="grid h-40 place-items-center"><Loader2 className="size-5 animate-spin" /></div> : null}
     {comparison ? <section className="px-5 py-4 md:px-8 lg:px-10">
@@ -113,8 +118,7 @@ export function BudgetPage({ comparisonOnly = false }: { comparisonOnly?: boolea
       <p className="mt-2 text-xs text-gray-500">Desvio positivo é favorável (mais receita ou menos despesa que o orçado).</p>
     </section> : null}
     {!comparisonOnly && budget ? <section className="px-5 pb-6 md:px-8 lg:px-10">
-      <div className="mb-2 flex items-center justify-between"><h2 className="text-sm font-semibold">Valores orçados por categoria (positivos; a categoria define se soma ou subtrai)</h2>
-        <Button size="sm" disabled={saving || !Object.keys(edits).length} onClick={() => void saveGrid()}>{saving ? <Loader2 className="size-4 animate-spin" /> : null}Salvar valores</Button></div>
+      <h2 className="mb-2 text-sm font-semibold">Valores orçados por categoria (positivos; a categoria define se soma ou subtrai)</h2>
       <div className="overflow-x-auto rounded-md border"><Table className="min-w-[1200px]">
         <TableHeader><TableRow className="bg-[#fbfbfa]"><TableHead className="min-w-[200px]">Categoria</TableHead>{MONTHS.map(month => <TableHead key={month} className="w-24 text-right">{month}</TableHead>)}<TableHead className="text-right">Ano</TableHead></TableRow></TableHeader>
         <TableBody>{grid.map(([categoryId, row]) => <TableRow key={categoryId}>

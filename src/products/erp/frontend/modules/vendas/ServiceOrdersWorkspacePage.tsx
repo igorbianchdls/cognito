@@ -8,16 +8,9 @@ import { lineTotal, sumMoney } from '@/products/erp/shared/erpMoney';
 import { ErpMutation } from '@/products/erp/frontend/services/erpMutation';
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Check,
-  Eye,
   Loader2,
-  Play,
   Plus,
-  RotateCcw,
-  ShoppingBag,
   Trash2,
-  Wrench,
-  X,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -40,7 +33,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useErpAccess } from "@/products/erp/frontend/hooks/useErpAccess";
 import { ErpStatusBadge, ErpWorkspaceHeader } from "@/products/erp/frontend/components/ErpWorkspaceChrome";
-import { ErpActionBar, ErpEmptyState, ErpFilterBar, ErpMonthField, ErpSearchField, monthBounds, type ErpFilterValues, type ErpMoreFilter } from "@/products/erp/frontend/components/ErpListControls";
+import { ErpActionBar, ErpEmptyState, ErpRowActions, ErpFilterBar, ErpMonthField, ErpSearchField, monthBounds, type ErpFilterValues, type ErpMoreFilter } from "@/products/erp/frontend/components/ErpListControls";
 import { ErpAsyncCatalogSelect, type ErpCatalogRecord } from "@/products/erp/frontend/components/ErpAsyncCatalogSelect";
 import {
   parseErpResponse,
@@ -408,90 +401,17 @@ export function ServiceOrdersWorkspacePage() {
                   <TableCell className="text-right font-medium tabular-nums">
                     {formatErpCurrency(record.total)}
                   </TableCell>
-                  <TableCell>
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        title="Ver detalhes"
-                        onClick={() => void openDetails(record)}
-                      >
-                        <Eye className="size-4" />
-                      </Button>
-                      {canManage && record.status==='rascunho' && <Button variant="ghost" size="sm" onClick={()=>void editOrder(record)}>Editar</Button>}
-                      {canManage ? (
-                        <>
-                          {["rascunho", "orcamento_pendente"].includes(
-                            record.status,
-                          ) ? (
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              title="Aprovar"
-                              onClick={() => void runAction(record, "aprovar")}
-                            >
-                              <Check className="size-4" />
-                            </Button>
-                          ) : null}
-                          {record.status === "aprovada" ? (
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              title="Iniciar execução"
-                              onClick={() => void runAction(record, "iniciar")}
-                            >
-                              <Play className="size-4" />
-                            </Button>
-                          ) : null}
-                          {record.status === "em_execucao" ? (
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              title="Concluir"
-                              onClick={() => void runAction(record, "concluir")}
-                            >
-                              <Wrench className="size-4" />
-                            </Button>
-                          ) : null}
-                          {record.orcamento_id ? <Button size="icon" variant="ghost" title="Abrir orçamento" onClick={() => void openLinkedDocument(record.orcamento_id!)}><RotateCcw className="size-4" /></Button> : record.status !== "cancelada" && !record.venda_id ? (
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              title="Gerar orçamento"
-                              onClick={() =>
-                                void runAction(record, "gerar_orcamento")
-                              }
-                            >
-                              <RotateCcw className="size-4" />
-                            </Button>
-                          ) : null}
-                          {record.venda_id ? <Button size="icon" variant="ghost" title="Abrir venda" onClick={() => void openLinkedDocument(record.venda_id!)}><ShoppingBag className="size-4" /></Button> : record.status === "concluida" ? (
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              title="Gerar venda"
-                              onClick={() =>
-                                void runAction(record, "gerar_venda")
-                              }
-                            >
-                              <ShoppingBag className="size-4" />
-                            </Button>
-                          ) : null}
-                          {!["concluida", "cancelada"].includes(
-                            record.status,
-                          ) ? (
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              title="Cancelar"
-                              onClick={() => void runAction(record, "cancelar")}
-                            >
-                              <X className="size-4" />
-                            </Button>
-                          ) : null}
-                        </>
-                      ) : null}
-                    </div>
+                  <TableCell className="text-right">
+                    <ErpRowActions items={[
+                      { label: "Ver detalhes", onClick: () => void openDetails(record) },
+                      canManage && record.status === 'rascunho' && { label: "Editar", onClick: () => void editOrder(record) },
+                      canManage && ["rascunho", "orcamento_pendente"].includes(record.status) && { label: "Aprovar", onClick: () => void runAction(record, "aprovar") },
+                      canManage && record.status === "aprovada" && { label: "Iniciar execução", onClick: () => void runAction(record, "iniciar") },
+                      canManage && record.status === "em_execucao" && { label: "Concluir", onClick: () => void runAction(record, "concluir") },
+                      canManage && (record.orcamento_id ? { label: "Abrir orçamento", onClick: () => void openLinkedDocument(record.orcamento_id!) } : record.status !== "cancelada" && !record.venda_id && { label: "Gerar orçamento", onClick: () => void runAction(record, "gerar_orcamento") }),
+                      canManage && (record.venda_id ? { label: "Abrir venda", onClick: () => void openLinkedDocument(record.venda_id!) } : record.status === "concluida" && { label: "Gerar venda", onClick: () => void runAction(record, "gerar_venda") }),
+                      canManage && !["concluida", "cancelada"].includes(record.status) && { label: "Cancelar", destructive: true, onClick: () => void runAction(record, "cancelar") },
+                    ]} />
                   </TableCell>
                 </TableRow>
               ))

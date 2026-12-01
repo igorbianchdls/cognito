@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { LockKeyhole, Loader2, UnlockKeyhole } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,8 @@ import {
   parseErpResponse,
 } from "@/products/erp/frontend/services/erpProfessionalClient";
 import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone'
+import { ErpKpiCards, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { ErpActionBar, ErpEmptyState, ErpFilterBar, ErpRowActions, ErpSelectField } from '@/products/erp/frontend/components/ErpListControls'
 
 type Closure = {
   id: string;
@@ -39,6 +41,13 @@ type Closure = {
   motivo_reabertura?: string;
 };
 const today = () => erpClientToday();
+const MODULES: Array<[string, string]> = [["financeiro", "Financeiro"], ["vendas", "Vendas"], ["compras", "Compras"], ["estoque", "Estoque"], ["todos", "Todos os módulos"]];
+const moduleLabel = (id: string) => MODULES.find(([key]) => key === id)?.[1] ?? id;
+const CARDS = [
+  { id: "fechados", label: "Fechados", tone: "success" },
+  { id: "reabertos", label: "Reabertos", tone: "warning" },
+  { id: "todos", label: "Todos", tone: "info" },
+] as const;
 const firstDay = () => `${today().slice(0, 7)}-01`;
 
 export function PeriodClosuresPage() {
@@ -56,6 +65,11 @@ export function PeriodClosuresPage() {
   const [error, setError] = useState<string | null>(null);
   // Aviso do fechamento (ex.: transações do extrato não conciliadas no período).
   const [notice, setNotice] = useState<string | null>(null);
+  const [moduleFilter, setModuleFilter] = useState("");
+  const [kpi, setKpi] = useState<"fechados" | "reabertos" | "todos">("todos");
+  // A lista de fechamentos vem inteira (poucos por empresa); módulo filtra cartões e tabela, o cartão só a tabela.
+  const byModule = useMemo(() => records.filter((record) => !moduleFilter || record.modulo === moduleFilter), [moduleFilter, records]);
+  const visible = byModule.filter((record) => kpi === "todos" || (kpi === "reabertos") === Boolean(record.reaberto_em));
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -133,91 +147,55 @@ export function PeriodClosuresPage() {
     }
   }
   return (
-    <div className="grid gap-5">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-xs font-medium text-gray-500">ERP / Financeiro</p>
-          <h1 className="mt-1 text-2xl font-semibold">
-            Fechamentos de período
-          </h1>
-          <p className="mt-1 text-sm text-gray-600">
-            Bloqueie alterações retroativas em vendas, compras, financeiro e
-            estoque.
-          </p>
-        </div>
-        <Button disabled={!canManage} onClick={() => setOpen(true)}>
-          <LockKeyhole className="size-4" />
-          Fechar período
-        </Button>
-      </div>
-      {error ? (
-        <div className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-          {error}
-        </div>
-      ) : null}
-      {notice ? (
-        <div role="status" className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          Período fechado. {notice} Concilie em Financeiro → Conciliação bancária.
-        </div>
-      ) : null}
-      <div className="overflow-hidden rounded-md border">
-        <Table>
+    <div className="flex min-h-full min-w-0 flex-col bg-white">
+      <ErpWorkspaceHeader section="Financeiro" title="Fechamentos de período" menuItems={[{ label: "Atualizar dados", onSelect: () => void load() }]} />
+      <ErpActionBar actions={canManage ? [{ label: "Fechar período", primary: true, icon: <LockKeyhole className="size-4" />, onClick: () => setOpen(true) }] : []}>
+        <p className="text-[13px] text-[#6f6f6f]">Bloqueie alterações retroativas em vendas, compras, financeiro e estoque.</p>
+      </ErpActionBar>
+      <ErpFilterBar>
+        <ErpSelectField label="Módulo" value={moduleFilter} options={MODULES} onChange={setModuleFilter} allLabel="Todos" />
+      </ErpFilterBar>
+      <ErpKpiCards countOnly loading={loading} activeId={kpi} noun={["fechamento", "fechamentos"]} onSelect={(id) => setKpi(id as typeof kpi)}
+        cards={CARDS.map((card) => { const count = card.id === "todos" ? byModule.length : byModule.filter((record) => (card.id === "reabertos") === Boolean(record.reaberto_em)).length; return { ...card, count, amount: 0, value: count.toLocaleString("pt-BR") }; })} />
+      {error ? <div role="alert" className="mx-5 mt-4 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 md:mx-8 lg:mx-10">{error}</div> : null}
+      {notice ? <div role="status" className="mx-5 mt-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 md:mx-8 lg:mx-10">Período fechado. {notice} Concilie em Financeiro → Conciliação bancária.</div> : null}
+      <div className="min-h-[300px] min-w-0 flex-1 overflow-x-auto">
+        <Table className="erp-workspace-table min-w-[860px] border-b border-[#e7e7e4]">
           <TableHeader>
-            <TableRow className="bg-gray-50">
-              <TableHead>Modulo</TableHead>
-              <TableHead>Inicio</TableHead>
+            <TableRow className="bg-[#fbfbfa] hover:bg-[#fbfbfa]">
+              <TableHead>Módulo</TableHead>
+              <TableHead>Início</TableHead>
               <TableHead>Fim</TableHead>
               <TableHead>Motivo</TableHead>
-              <TableHead>Situacao</TableHead>
+              <TableHead>Situação</TableHead>
               <TableHead>Fechado em</TableHead>
               <TableHead className="w-28" />
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
-              <TableRow>
-                <TableCell colSpan={7} className="h-28 text-center">
-                  <Loader2 className="mx-auto size-5 animate-spin" />
-                </TableCell>
-              </TableRow>
-            ) : records.length ? (
-              records.map((record) => (
+              <TableRow><TableCell colSpan={7} className="h-28 text-center"><Loader2 className="mx-auto size-5 animate-spin" /></TableCell></TableRow>
+            ) : visible.length ? (
+              visible.map((record) => (
                 <TableRow key={record.id}>
-                  <TableCell className="font-medium">{record.modulo}</TableCell>
+                  <TableCell className="font-medium">{moduleLabel(record.modulo)}</TableCell>
                   <TableCell>{formatErpValue(record.periodo_inicio)}</TableCell>
                   <TableCell>{formatErpValue(record.periodo_fim)}</TableCell>
                   <TableCell>
                     {record.motivo || "-"}
                     {record.motivo_reabertura ? <p className="text-xs text-gray-500">Reabertura: {record.motivo_reabertura}</p> : null}
                   </TableCell>
-                  <TableCell>
-                    {record.reaberto_em ? "Reaberto" : "Fechado"}
-                  </TableCell>
+                  <TableCell>{record.reaberto_em ? "Reaberto" : "Fechado"}</TableCell>
                   <TableCell>{formatErpValue(record.fechado_em)}</TableCell>
-                  <TableCell>
-                    {!record.reaberto_em && canManage ? (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={saving}
-                        onClick={() => { setReopening(record); setReopenReason(""); setError(null); }}
-                      >
-                        <UnlockKeyhole className="size-4" />
-                        Reabrir
-                      </Button>
-                    ) : null}
+                  <TableCell className="text-right">
+                    <ErpRowActions items={[
+                      !record.reaberto_em && canManage && { label: "Reabrir período", disabled: saving, onClick: () => { setReopening(record); setReopenReason(""); setError(null); } },
+                    ]} />
                   </TableCell>
                 </TableRow>
               ))
             ) : (
-              <TableRow>
-                <TableCell
-                  colSpan={7}
-                  className="h-28 text-center text-gray-500"
-                >
-                  Nenhum período fechado.
-                </TableCell>
-              </TableRow>
+              <TableRow><TableCell colSpan={7}>{records.length ? <ErpEmptyState /> : <ErpEmptyState title="Nenhum período fechado" description="Feche um período para impedir alterações com data dentro dele." />}</TableCell></TableRow>
             )}
           </TableBody>
         </Table>

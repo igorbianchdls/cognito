@@ -180,3 +180,50 @@ export async function cartoesListas({ check, call, assert }) {
     return resumo
   })
 }
+
+// Devoluções (cartões por tratamento) e os filtros novos de "Mais filtros": faixa de valor, data de cadastro e recorrência.
+export async function cartoesDevolucoesEFiltros({ check, call, assert }) {
+  await check('Devoluções: cartões por tratamento iguais às linhas; filtros de valor, data de cadastro e recorrência', async () => {
+    const geral = (await call('/api/erp/devolucoes?pageSize=100')).data
+    assert.ok(geral.kpis && !geral.hasMore, 'a conferência usa a lista inteira numa página')
+    const tratamento = { abatimento: 'abater', credito: 'credito', reembolso: 'reembolso' }
+    for (const cartao of ['abatimento', 'credito', 'reembolso', 'todos']) {
+      const d = (await call(`/api/erp/devolucoes?pageSize=100${cartao === 'todos' ? '' : `&kpi=${cartao}`}`)).data
+      assert.deepEqual(d.kpis, geral.kpis, `devoluções/${cartao}: escolher o cartão não muda os números`)
+      assert.equal(d.records.length, geral.kpis[cartao].quantidade, `devoluções/${cartao}: quantidade`)
+      if (cartao !== 'todos') assert.ok(d.records.every(r => r.tratamento === tratamento[cartao]), `devoluções/${cartao}: tratamento`)
+      assert.equal(d.records.reduce((s, r) => s + centavos(r.valor_total), 0), centavos(geral.kpis[cartao].valor), `devoluções/${cartao}: valor`)
+    }
+    assert.ok(geral.kpis.todos.quantidade > 0, 'há devoluções')
+    const comCredito = (await call('/api/erp/devolucoes?pageSize=100&com_credito=1')).data
+    assert.deepEqual(comCredito.kpis, geral.kpis, '"com crédito" vale só para a tabela')
+
+    // Contas a pagar "CARTOES": parcelas de 100, 200 e 300 criadas hoje, sem recorrência.
+    const pagar = async extra => (await call(`/api/erp/contas-a-pagar?pageSize=100&query=CARTOES${extra}`)).data
+    assert.equal((await pagar('')).total, 3)
+    assert.equal((await pagar('&filter.faixa_valor=ate_100')).total, 0, 'até 100 exclui 100')
+    assert.equal((await pagar('&filter.faixa_valor=100_1000')).total, 3, 'de 100 a 1.000')
+    assert.equal((await pagar('&filter.faixa_valor=ate_100,acima_10000')).total, 0, 'faixas somam com OU')
+    assert.equal((await pagar('&filter.data_cadastro=hoje')).total, 3, 'cadastradas hoje')
+    assert.equal((await pagar('&filter.recorrencia=recorrente')).total, 0, 'nenhuma recorrente')
+    assert.equal((await pagar('&filter.recorrencia=unica')).total, 3, 'todas únicas')
+    assert.equal((await pagar('&filter.recorrencia=unica,recorrente')).total, 3, 'as duas juntas não filtram')
+    const k = (await pagar('&filter.faixa_valor=ate_100')).kpis
+    assert.equal(k.todos.quantidade, 0, 'o filtro de valor vale também para os cartões')
+
+    // Vendas, compras, produtos e serviços: cada linha dentro da faixa escolhida.
+    const dentro = (valor, min, max) => (min == null || valor >= min) && (max == null || valor < max)
+    for (const [url, campo] of [['/api/erp/vendas?pageSize=100&filter.tipo_documento=todos', 'total'], ['/api/erp/compras?pageSize=100', 'total'], ['/api/erp/produtos?pageSize=100', 'preco'], ['/api/erp/servicos?pageSize=100', 'preco']]) {
+      const todas = (await call(url)).data
+      const faixa = (await call(`${url}&filter.faixa_valor=100_1000`)).data
+      assert.equal(faixa.records.filter(r => !r.__vazio).length, faixa.total, url)
+      assert.ok(faixa.records.every(r => dentro(Number(r[campo]), 100, 1000)), `${url}: só valores de 100 a 1.000`)
+      if (todas.total <= todas.records.length) assert.equal(faixa.total, todas.records.filter(r => dentro(Number(r[campo]), 100, 1000)).length, `${url}: quantidade na faixa`)
+      const hoje = (await call(`${url}&filter.data_cadastro=hoje`)).data
+      assert.equal(hoje.total, todas.total, `${url}: tudo foi cadastrado hoje no teste`)
+    }
+    const clientes = (await call('/api/erp/clientes?pageSize=100')).data
+    assert.equal((await call('/api/erp/clientes?pageSize=100&filter.data_cadastro=hoje')).data.total, clientes.total, 'clientes cadastrados hoje')
+    return { devolucoes: Object.fromEntries(Object.entries(geral.kpis).map(([c, v]) => [c, v.quantidade])) }
+  })
+}

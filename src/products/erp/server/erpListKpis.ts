@@ -50,6 +50,10 @@ const DEFINITIONS: Record<ListKpiKind, KpiDefinition<string>> = {
     },
     valor: { entradas: 'quantidade', saidas: 'quantidade', transferencias: 'quantidade', ajustes: 'quantidade', todos: 'quantidade' },
   },
+  devolucoes: {
+    condicao: { abatimento: `tratamento = 'abater'`, credito: `tratamento = 'credito'`, reembolso: `tratamento = 'reembolso'`, todos: 'true' },
+    valor: { abatimento: 'valor_total', credito: 'valor_total', reembolso: 'valor_total', todos: 'valor_total' },
+  },
   inventarios: {
     condicao: { concluidos: `status = 'finalizado'`, andamento: `status IN ('rascunho', 'em_contagem')`, todos: 'true' },
     valor: { concluidos: '0', andamento: '0', todos: '0' },

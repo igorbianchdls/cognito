@@ -11,12 +11,13 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { ErpPeriodSummary, ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { ErpActionBar, ErpEmptyState, ErpFilterBar, ErpFilterField, ErpRowActions, ErpSegmentedField, ErpSelectField, ErpTotalsFooter } from '@/products/erp/frontend/components/ErpListControls'
 import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone'
 import { sumMoney } from '@/products/erp/shared/erpMoney'
 import {
   CatalogPicker, DialogActions, DialogError, ErrorBanner, Field, NativeSelect, currency, dateLabel, erpJson, errorMessage, inputClass,
-  percent, primaryButtonClass, toNumber, type Option,
+  percent, toNumber, type Option,
 } from './commercialUi'
 
 type Rule = {
@@ -72,33 +73,26 @@ export function CommissionsPage() {
   const total = (key: 'valor' | 'liberado' | 'pago' | 'a_pagar') => currency(sumMoney(summary.map(row => Number(row[key]))))
 
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
-    <ErpWorkspaceHeader section="Vendas" title="Comissões" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]}
-      primaryAction={tab === 'regras' ? <Button className={primaryButtonClass} onClick={() => editRule()}><Plus className="size-4" />Nova regra</Button> : undefined} />
-    <div className="flex flex-wrap items-end gap-3 border-b border-[#e7e7e4] px-5 py-3 md:px-8 lg:px-10">
-      <div className="flex rounded-md border border-[#dfdfdc] p-0.5" role="tablist">
-        {([['apagar', 'Comissões a pagar'], ['regras', 'Regras']] as const).map(([id, label]) =>
-          <button key={id} role="tab" aria-selected={tab === id} className={`rounded px-3 py-1.5 text-sm ${tab === id ? 'bg-[#111] text-white' : 'text-gray-600'}`} onClick={() => setTab(id)}>{label}</button>)}
-      </div>
+    <ErpWorkspaceHeader section="Vendas" title="Comissões" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
+    <ErpActionBar actions={tab === 'regras' ? [{ label: 'Nova regra', primary: true, icon: <Plus className="size-4" />, onClick: () => editRule() }] : []} />
+    <ErpFilterBar>
+      <ErpSegmentedField label="Ver" value={tab} options={[['apagar', 'Comissões a pagar'], ['regras', 'Regras']]} onChange={setTab} />
       {tab === 'apagar' ? <>
-        <Field label="De"><input type="date" className={inputClass} value={period.inicio} onChange={event => setPeriod(current => ({ ...current, inicio: event.target.value }))} /></Field>
-        <Field label="Até"><input type="date" className={inputClass} value={period.fim} onChange={event => setPeriod(current => ({ ...current, fim: event.target.value }))} /></Field>
-        <Field label="Vendedor" className="min-w-48"><NativeSelect label="Vendedor" value={sellerFilter} onChange={setSellerFilter} options={catalogs.responsibles} placeholder="Todos" /></Field>
+        <ErpFilterField label="De"><input type="date" className={inputClass} value={period.inicio} onChange={event => setPeriod(current => ({ ...current, inicio: event.target.value }))} /></ErpFilterField>
+        <ErpFilterField label="Até"><input type="date" className={inputClass} value={period.fim} onChange={event => setPeriod(current => ({ ...current, fim: event.target.value }))} /></ErpFilterField>
+        <ErpSelectField label="Vendedor" value={sellerFilter} options={catalogs.responsibles.map(item => [item.id, item.nome] as [string, string])} onChange={setSellerFilter} allLabel="Todos" />
       </> : null}
-    </div>
+    </ErpFilterBar>
     <ErrorBanner error={error} />
     {loading ? <div className="grid h-40 place-items-center"><Loader2 className="size-5 animate-spin" /></div> : tab === 'apagar' ? <>
-      <ErpPeriodSummary title="Resumo do período" description="Comissão sobre recebimento só é liberada quando o cliente paga; devoluções reduzem a comissão." metrics={[
-        { label: 'Gerado', value: total('valor') }, { label: 'Liberado', value: total('liberado') },
-        { label: 'Pago', value: total('pago'), tone: 'success' }, { label: 'A pagar', value: total('a_pagar') },
-      ]} />
       <div className="min-w-0 overflow-x-auto"><Table className="erp-workspace-table min-w-[860px] border-b border-[#e7e7e4]">
         <TableHeader><TableRow className="bg-[#fbfbfa] hover:bg-[#fbfbfa]"><TableHead className="erp-table-identity-heading">Vendedor</TableHead><TableHead className="text-right">Lançamentos</TableHead><TableHead className="text-right">Gerado</TableHead><TableHead className="text-right">Liberado</TableHead><TableHead className="text-right">Pago</TableHead><TableHead className="text-right">A pagar</TableHead><TableHead className="w-32" /></TableRow></TableHeader>
-        <TableBody>{summary.length === 0 ? <TableRow><TableCell colSpan={7} className="h-24 text-center text-gray-500">Nenhuma comissão no período. Comissões são geradas ao confirmar vendas com vendedor e regra aplicável.</TableCell></TableRow>
+        <TableBody>{summary.length === 0 ? <TableRow><TableCell colSpan={7}><ErpEmptyState title="Nenhuma comissão no período" description="Comissões são geradas ao confirmar vendas com vendedor e regra aplicável." /></TableCell></TableRow>
           : summary.map(row => <TableRow key={row.vendedor_id}>
             <TableCell className="font-medium">{row.vendedor}</TableCell><TableCell className="text-right tabular-nums">{row.lancamentos}</TableCell>
             <TableCell className="text-right tabular-nums">{currency(row.valor)}</TableCell><TableCell className="text-right tabular-nums">{currency(row.liberado)}</TableCell>
             <TableCell className="text-right tabular-nums">{currency(row.pago)}</TableCell><TableCell className="text-right font-medium tabular-nums">{currency(row.a_pagar)}</TableCell>
-            <TableCell className="text-right"><Button size="sm" variant="outline" disabled={!(Number(row.a_pagar) > 0)} onClick={() => setPaying(row)}>Pagar</Button></TableCell>
+            <TableCell className="text-right"><ErpRowActions items={[{ label: 'Pagar comissão', disabled: !(Number(row.a_pagar) > 0), onClick: () => setPaying(row) }]} /></TableCell>
           </TableRow>)}</TableBody></Table></div>
       <h2 className="px-5 pb-2 pt-6 text-sm font-semibold md:px-8 lg:px-10">Lançamentos</h2>
       <div className="min-w-0 overflow-x-auto"><Table className="erp-workspace-table min-w-[1000px] border-b border-[#e7e7e4]">
@@ -108,15 +102,20 @@ export function CommissionsPage() {
           <TableCell>{entry.base === 'recebimento' ? 'Recebimento' : 'Faturamento'}</TableCell><TableCell className="text-right tabular-nums">{currency(entry.valor_base)}</TableCell>
           <TableCell className="text-right tabular-nums">{percent(entry.percentual)}</TableCell><TableCell className="text-right tabular-nums">{currency(entry.valor)}</TableCell><TableCell className="text-right tabular-nums">{currency(entry.a_pagar)}</TableCell>
         </TableRow>)}</TableBody></Table></div>
+      <ErpTotalsFooter title="Totais do período" subtitle="Comissão sobre recebimento só é liberada quando o cliente paga; devoluções reduzem a comissão." items={[
+        { label: 'Gerado', value: total('valor') }, { label: 'Liberado', value: total('liberado') },
+        { label: 'Pago', value: total('pago') }, { label: 'A pagar', value: total('a_pagar') },
+      ]} />
     </> : <div className="min-w-0 overflow-x-auto"><Table className="erp-workspace-table min-w-[860px] border-b border-[#e7e7e4]">
-      <TableHeader><TableRow className="bg-[#fbfbfa] hover:bg-[#fbfbfa]"><TableHead className="erp-table-identity-heading">Regra</TableHead><TableHead>Vendedor</TableHead><TableHead>Vale para</TableHead><TableHead className="text-right">%</TableHead><TableHead>Base</TableHead><TableHead>Vigência</TableHead><TableHead>Situação</TableHead></TableRow></TableHeader>
-      <TableBody>{rules.length === 0 ? <TableRow><TableCell colSpan={7} className="h-24 text-center text-gray-500">Nenhuma regra. Crie uma regra geral e, se precisar, regras específicas por vendedor, produto, serviço ou categoria — a mais específica vale.</TableCell></TableRow>
+      <TableHeader><TableRow className="bg-[#fbfbfa] hover:bg-[#fbfbfa]"><TableHead className="erp-table-identity-heading">Regra</TableHead><TableHead>Vendedor</TableHead><TableHead>Vale para</TableHead><TableHead className="text-right">%</TableHead><TableHead>Base</TableHead><TableHead>Vigência</TableHead><TableHead>Situação</TableHead><TableHead className="w-28" /></TableRow></TableHeader>
+      <TableBody>{rules.length === 0 ? <TableRow><TableCell colSpan={8}><ErpEmptyState title="Nenhuma regra" description="Crie uma regra geral e, se precisar, regras específicas por vendedor, produto, serviço ou categoria — a mais específica vale." /></TableCell></TableRow>
         : rules.map(rule => <TableRow key={rule.id} className="cursor-pointer hover:bg-[#fafaf8]" onClick={() => editRule(rule)}>
           <TableCell className="font-medium">{rule.nome}</TableCell><TableCell>{rule.vendedor || 'Todos'}</TableCell>
           <TableCell>{rule.produto ? `Produto: ${rule.produto}` : rule.servico ? `Serviço: ${rule.servico}` : rule.categoria ? `Categoria: ${rule.categoria}` : 'Todas as vendas'}</TableCell>
           <TableCell className="text-right tabular-nums">{percent(rule.percentual)}</TableCell><TableCell>{rule.base === 'recebimento' ? 'Recebimento' : 'Faturamento'}</TableCell>
           <TableCell>{rule.vigencia_inicio || rule.vigencia_fim ? `${dateLabel(rule.vigencia_inicio)} a ${dateLabel(rule.vigencia_fim)}` : 'Sem prazo'}</TableCell>
           <TableCell><ErpStatusBadge status={rule.ativo ? 'ativo' : 'inativo'} /></TableCell>
+          <TableCell className="text-right" onClick={event => event.stopPropagation()}><ErpRowActions items={[{ label: 'Editar', onClick: () => editRule(rule) }]} /></TableCell>
         </TableRow>)}</TableBody></Table></div>}
     {ruleDraft ? <RuleDialog draft={ruleDraft} sellers={catalogs.responsibles} onClose={() => setRuleDraft(null)} onSaved={() => { setRuleDraft(null); void load() }} /> : null}
     {paying ? <PayDialog row={paying} until={period.fim} accounts={catalogs.financialAccounts} onClose={() => setPaying(null)} onPaid={() => { setPaying(null); void load() }} /> : null}

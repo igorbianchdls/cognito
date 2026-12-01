@@ -1,5 +1,6 @@
 "use client";
 
+import { createdRangeOptions, valueRangeOptions } from '@/products/erp/shared/listRangeFilters'
 import { useErpConfirmation, useErpPrompt } from '@/products/erp/frontend/components/ErpConfirmation';
 
 import {
@@ -498,4 +499,6 @@ export function PurchaseWorkspacePage() {
 const PURCHASE_FILTERS: ErpMoreFilter[] = [
   { id: "tipo_compra", label: "Tipo de compra", options: [["produto", "Produto"], ["servico", "Serviço"]] },
   { id: "status", label: "Recebimento", options: [["rascunho", "Rascunho"], ["confirmada", "Confirmada"], ["parcialmente_recebida", "Recebida em parte"], ["recebida", "Recebida"], ["cancelada", "Cancelada"]] },
+  { id: "faixa_valor", label: "Valor", multiple: true, options: valueRangeOptions() },
+  { id: "data_cadastro", label: "Data de cadastro", options: createdRangeOptions() },
 ];

@@ -1,4 +1,5 @@
 import { listKpiClause, listWithKpisSql } from './erpListKpis'
+import { createdRangeClause, valueRangeClause } from '../shared/listRangeFilters'
 import { kpiColumns } from './erpFinanceKpis'
 // Part of the ERP repository, split by area from erpRepository.ts. erpRepository.ts re-exports the public names.
 import { runQuery, type SQLClient } from '@/lib/postgres'
@@ -40,6 +41,7 @@ export async function listEntityRoleRecords(input: ListInput): Promise<ErpEntity
          versao,
          ativo,
          bloqueio_comercial,
+         criado_em,
          COALESCE((SELECT c.nome FROM erp.categorias_cadastro c WHERE c.empresa_id = entidades.empresa_id AND c.id = entidades.categoria_id), '') AS categoria,
          concat_ws(' ', nome, documento, email, cidade, (SELECT c.nome FROM erp.categorias_cadastro c WHERE c.empresa_id = entidades.empresa_id AND c.id = entidades.categoria_id),
            (SELECT string_agg(concat_ws(' ',c.nome,c.email,c.telefone),' ') FROM erp.entidades_contatos c WHERE c.empresa_id=entidades.empresa_id AND c.entidade_id=entidades.id AND c.ativo),
@@ -50,7 +52,7 @@ export async function listEntityRoleRecords(input: ListInput): Promise<ErpEntity
          AND excluido_em IS NULL
 `,
       columns: 'id, nome, documento, email, telefone, cidade, tipo_pessoa, versao, ativo, categoria',
-      above: `${appendSearch(params, input.query)}${appendTipoFilter(params, input.filters)}`,
+      above: `${appendSearch(params, input.query)}${appendTipoFilter(params, input.filters)}${createdRangeClause('criado_em', input.filters?.data_cadastro)}`,
       rowFilter: appendStatusFilter(input.filters) + listKpiClause('pessoas', input.filters?.kpi),
       order: 'nome ASC, id ASC', pagination: appendPagination(params, input),
     }),
@@ -75,6 +77,7 @@ export async function listEntityRoleRecords(input: ListInput): Promise<ErpEntity
 }
 export async function listProductRecords(input: ListInput): Promise<ErpEntityRecord[]> {
   const params: unknown[] = [input.tenantId]
+  const push = (value: unknown) => `$${params.push(value)}`
   const category = text(input.filters?.categoria)
   let categorySql = ''
   if (category && category !== '__all__') {
@@ -96,6 +99,7 @@ export async function listProductRecords(input: ListInput): Promise<ErpEntityRec
          produtos.estoque_minimo,
          produtos.versao,
          produtos.ativo,
+         produtos.criado_em,
          COALESCE(categorias.nome, '') AS categoria,
          concat_ws(' ', produtos.nome, produtos.sku, produtos.codigo, categorias.nome) AS searchable
        FROM erp.produtos AS produtos
@@ -106,7 +110,7 @@ export async function listProductRecords(input: ListInput): Promise<ErpEntityRec
          AND produtos.excluido_em IS NULL
 `,
       columns: 'id, nome, sku, unidade_medida, preco_venda, controla_estoque, estoque_minimo, categoria, versao, ativo',
-      above: `${appendSearch(params, input.query)}${categorySql}`,
+      above: `${appendSearch(params, input.query)}${categorySql}${valueRangeClause('preco_venda', input.filters?.faixa_valor, push)}${createdRangeClause('criado_em', input.filters?.data_cadastro)}`,
       rowFilter: appendStatusFilter(input.filters) + listKpiClause('itens', input.filters?.kpi),
       order: 'nome ASC, id ASC', pagination: appendPagination(params, input),
     }),
@@ -131,6 +135,7 @@ export async function listProductRecords(input: ListInput): Promise<ErpEntityRec
 }
 export async function listServiceRecords(input: ListInput): Promise<ErpEntityRecord[]> {
   const params: unknown[] = [input.tenantId]
+  const push = (value: unknown) => `$${params.push(value)}`
   const rows = await runQuery<Record<string, unknown>>(
     listWithKpisSql({
       kind: 'itens',
@@ -143,6 +148,7 @@ export async function listServiceRecords(input: ListInput): Promise<ErpEntityRec
          servicos.custo,
          servicos.versao,
          servicos.ativo,
+         servicos.criado_em,
          COALESCE(categorias.nome, '') AS categoria,
          concat_ws(' ', servicos.nome, servicos.codigo, servicos.descricao, servicos.categoria_id::text, categorias.nome) AS searchable
        FROM erp.servicos AS servicos
@@ -153,7 +159,7 @@ export async function listServiceRecords(input: ListInput): Promise<ErpEntityRec
          AND servicos.excluido_em IS NULL
 `,
       columns: 'id, nome, codigo, preco, custo, categoria, versao, ativo',
-      above: `${appendSearch(params, input.query)}`,
+      above: `${appendSearch(params, input.query)}${valueRangeClause('preco', input.filters?.faixa_valor, push)}${createdRangeClause('criado_em', input.filters?.data_cadastro)}`,
       rowFilter: appendStatusFilter(input.filters) + listKpiClause('itens', input.filters?.kpi),
       order: 'nome ASC, id ASC', pagination: appendPagination(params, input),
     }),

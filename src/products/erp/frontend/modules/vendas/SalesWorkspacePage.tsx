@@ -1,5 +1,6 @@
 "use client";
 
+import { createdRangeOptions, valueRangeOptions } from '@/products/erp/shared/listRangeFilters'
 import { useErpConfirmation } from '@/products/erp/frontend/components/ErpConfirmation';
 
 import { ErpMutation } from '@/products/erp/frontend/services/erpMutation';
@@ -489,6 +490,8 @@ export function SalesWorkspacePage({
     ...(catalogs.customers.length ? [{ id: "cliente_id", label: "Cliente", multiple: true, options: catalogs.customers.map(option => [option.id, option.nome] as [string, string]) }] : []),
     ...(catalogs.categories.length ? [{ id: "categoria_id", label: "Categoria financeira", multiple: true, options: catalogs.categories.map(option => [option.id, option.nome] as [string, string]) }] : []),
     ...(catalogs.costCenters.length ? [{ id: "centro_custo_id", label: "Centro de custo", multiple: true, options: catalogs.costCenters.map(option => [option.id, option.nome] as [string, string]) }] : []),
+    { id: "faixa_valor", label: "Valor", multiple: true, options: valueRangeOptions() },
+    { id: "data_cadastro", label: "Data de cadastro", options: createdRangeOptions() },
   ];
 
   return (

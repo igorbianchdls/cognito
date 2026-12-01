@@ -1,4 +1,5 @@
 // Part of the ERP repository, split by area from erpRepository.ts. erpRepository.ts re-exports the public names.
+import { createdRangeClause, recurrenceClause, valueRangeClause } from '../shared/listRangeFilters'
 import { validarBaixa } from '../regras/contas-receber'
 import { validarParcelas } from '../regras/geral'
 import { indiceDaOcorrencia, validarCalendario, validarOcorrencia } from '../regras/recorrencias'
@@ -177,12 +178,16 @@ export async function listErpPayments(input: { tenantId: number; type: 'receber'
   }))
 }
 
-/** Filtros de conta, categoria, centro de custo e forma de pagamento (ids; vários separados por vírgula), no WHERE das parcelas. */
+/** Filtros de conta, categoria, centro de custo, forma de pagamento, recorrência, faixa de valor e data de cadastro (ids; vários separados por vírgula), no WHERE das parcelas. */
 function titleRefFilters(params: unknown[], filters?: Record<string, string>) {
   const ids = (value: unknown) => String(value ?? '').split(',').filter(item => /^\d+$/.test(item))
   const clause = (column: string, value: unknown) => { const list = ids(value); return list.length ? ` AND ${column} = ANY($${params.push(list)}::bigint[])` : '' }
+  const push = (value: unknown) => `$${params.push(value)}`
   return clause('parcelas.conta_financeira_id', filters?.conta_financeira_id) + clause('contas.categoria_id', filters?.categoria_id)
     + clause('contas.centro_custo_id', filters?.centro_custo_id) + clause('parcelas.metodo_pagamento_id', filters?.metodo_pagamento_id)
+    + recurrenceClause('contas.recorrencia_financeira_id', filters?.recorrencia)
+    + valueRangeClause('parcelas.valor', filters?.faixa_valor, push)
+    + createdRangeClause('contas.criado_em', filters?.data_cadastro)
 }
 export async function listReceivables(input: ListInput): Promise<ErpEntityRecord[]> {
   const params: unknown[] = [input.tenantId]

@@ -1,5 +1,6 @@
 'use client'
 
+import { createdRangeOptions, valueRangeOptions } from '@/products/erp/shared/listRangeFilters'
 import { useErpConfirmation, useErpPrompt } from '@/products/erp/frontend/components/ErpConfirmation'
 
 import { useErpAccess } from '@/products/erp/frontend/hooks/useErpAccess'
@@ -177,6 +178,10 @@ export function ErpEntityPage({ config }: { config: ErpEntityConfig }) {
 
   // Os filtros do cadastro (situação, tipo, categoria…) no painel "Mais filtros".
   const moreFilters: ErpMoreFilter[] = config.filters.filter(filter => !(config.id === 'categorias' && filter.key === 'tipo')).map(filter => ({ id: filter.key, label: filter.label, options: filter.options.filter(option => option.value && option.value !== ERP_STATUS_ALL_VALUE).map(option => [option.value, option.label] as [string, string]) }))
+  if (['clientes', 'fornecedores', 'transportadoras', 'produtos', 'servicos'].includes(config.id)) {
+    if (['produtos', 'servicos'].includes(config.id)) moreFilters.push({ id: 'faixa_valor', label: 'Valor', options: valueRangeOptions() })
+    moreFilters.push({ id: 'data_cadastro', label: 'Data de cadastro', options: createdRangeOptions() })
+  }
   const moreValues: ErpFilterValues = Object.fromEntries(Object.entries(filters).filter(([, value]) => value && value !== ERP_STATUS_ALL_VALUE).map(([key, value]) => [key, [value]]))
   const applyMoreFilters = (values: ErpFilterValues) => { setFilters(Object.fromEntries(Object.entries(values).filter(([, list]) => list.length).map(([key, list]) => [key, list[0]]))); setPage(1) }
 

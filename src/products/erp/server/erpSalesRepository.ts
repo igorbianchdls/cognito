@@ -1,4 +1,5 @@
 import { SALE_STAGE_SQL, saleKpiAggregates, saleKpiClause } from './erpSaleKpis'
+import { createdRangeClause, valueRangeClause } from '../shared/listRangeFilters'
 import { kpiColumns } from './erpFinanceKpis'
 // Part of the ERP repository, split by area from erpRepository.ts. erpRepository.ts re-exports the public names.
 import { validarCancelamentoVenda, validarConfirmacaoFinanceira, validarConversaoOrcamento, validarOrigemDocumento } from '../regras/vendas'
@@ -196,6 +197,7 @@ export async function listSaleRecords(input: ListInput): Promise<ErpEntityRecord
   const ids = (value: unknown) => String(value ?? '').split(',').filter(item => /^\d+$/.test(item))
   const idClause = (column: string, value: unknown) => { const list = ids(value); return list.length ? ` AND ${column} = ANY($${params.push(list)}::bigint[])` : '' }
   const refClause = idClause('vendas.cliente_id', f.cliente_id) + idClause('vendas.categoria_id', f.categoria_id) + idClause('vendas.centro_custo_id', f.centro_custo_id)
+    + valueRangeClause('vendas.total', f.faixa_valor, value => `$${params.push(value)}`) + createdRangeClause('vendas.criado_em', f.data_cadastro)
   const origins = text(f.origem).split(',').filter(Boolean)
   const originClause = origins.length ? ` AND coalesce(vendas.origem, 'manual') = ANY($${params.push(origins)}::text[])` : ''
   const rows = await runQuery<Record<string, unknown>>(

@@ -1,16 +1,7 @@
 "use client";
 
+import { Loader2 } from "lucide-react";
 
-import {
-    Check,
-    Eye,
-    Loader2,
-    PackageCheck,
-    Pencil,
-    X
-} from "lucide-react";
-
-import { Button } from "@/components/ui/button";
 import {
     Table,
     TableBody,
@@ -20,14 +11,14 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { ErpPagination } from "@/products/erp/frontend/components/ErpPagination";
-import { ErpRecordIdentity } from '@/products/erp/frontend/components/ErpRecordIdentity';
+import { ErpEmptyState, ErpRowActions } from "@/products/erp/frontend/components/ErpListControls";
 import { ErpStatusBadge } from "@/products/erp/frontend/components/ErpWorkspaceChrome";
 import { formatErpValue } from "@/products/erp/frontend/services/erpProfessionalClient";
 
 import type { Dispatch, SetStateAction } from 'react';
 import { PurchaseRecord, formatCurrency, movementLabel } from './purchaseWorkspaceModel';
 
-// Table of purchases with the actions of each row.
+// Tabela de compras: Nº do pedido, data, previsão, nota, fornecedor, tipo, valor, movimento e "Ações" por linha.
 export function PurchasesTable({ canManage, canReturn, records, page, setPage, totalRecords, loading, returnPurchase, runAction, openDetails, openReceive, openEdit }: {
   canManage: boolean;
   canReturn: boolean;
@@ -44,130 +35,54 @@ export function PurchasesTable({ canManage, canReturn, records, page, setPage, t
 }) {
   return (
       <div className="min-h-[300px] min-w-0 flex-1 overflow-x-auto">
-        <Table className="erp-workspace-table min-w-[1240px] border-b border-[#e7e7e4]">
+        <Table className="erp-workspace-table min-w-[1180px] border-b border-[#e7e7e4]">
           <TableHeader>
             <TableRow className="bg-[#fbfbfa] hover:bg-[#fbfbfa]">
-              <TableHead>Número</TableHead>
-              <TableHead className="erp-table-identity-heading">Descrição</TableHead>
-              <TableHead>Fornecedor</TableHead>
-              <TableHead>Movimento</TableHead>
-              <TableHead>Data</TableHead>
-              <TableHead>Entrega</TableHead>
+              <TableHead>Nº do pedido</TableHead>
+              <TableHead>Compra</TableHead>
+              <TableHead>Previsão</TableHead>
+              <TableHead>Nº da NF</TableHead>
+              <TableHead className="erp-table-identity-heading">Fornecedor</TableHead>
+              <TableHead>Tipo</TableHead>
+              <TableHead className="text-right">Valor (R$)</TableHead>
+              <TableHead>Tipo de movimento</TableHead>
               <TableHead>Financeiro</TableHead>
-              <TableHead className="text-right">Total</TableHead>
-              <TableHead className="w-32" />
+              <TableHead className="w-28" />
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
-              <TableRow>
-                <TableCell
-                  colSpan={9}
-                  className="h-32 text-center text-gray-500"
-                >
-                  <Loader2 className="mx-auto mb-2 size-5 animate-spin" />
-                  Carregando
-                </TableCell>
-              </TableRow>
+              <TableRow><TableCell colSpan={10} className="h-32 text-center text-gray-500"><Loader2 className="mx-auto mb-2 size-5 animate-spin" />Carregando</TableCell></TableRow>
             ) : records.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={9}
-                  className="h-32 text-center text-gray-500"
-                >
-                  Nenhuma compra encontrada.
-                </TableCell>
-              </TableRow>
+              <TableRow><TableCell colSpan={10}><ErpEmptyState /></TableCell></TableRow>
             ) : (
               records.map((record) => (
                 <TableRow key={record.id}>
                   <TableCell><button type="button" className="font-medium text-[#245ea6] hover:underline" onClick={() => void openDetails(record)}>{record.numero}</button></TableCell>
-                  <TableCell><ErpRecordIdentity name={record.descricao} category={record.categoria} identityKey={'compra:' + record.id} icon={<PackageCheck className="size-5" />} /></TableCell>
-                  <TableCell>{record.fornecedor}</TableCell>
-                  <TableCell>
-                    <ErpStatusBadge status={record.tipo_movimento} label={record.devolvida ? 'Devolvida ao fornecedor' : movementLabel(record.tipo_movimento)} />
-                  </TableCell>
-                  <TableCell>{formatErpValue(record.data)}</TableCell>
-                  <TableCell>{record.entrega || "-"}</TableCell>
+                  <TableCell className="whitespace-nowrap">{formatErpValue(record.data)}</TableCell>
+                  <TableCell className="whitespace-nowrap">{record.entrega ? formatErpValue(record.entrega) : "—"}</TableCell>
+                  <TableCell>{record.nota_fiscal || "—"}</TableCell>
+                  <TableCell><p className="font-medium text-[#252525]">{record.fornecedor}</p><p className="mt-0.5 text-[12px] text-[#7a7a7a]">{record.descricao}{record.categoria ? ` · ${record.categoria}` : ''}</p></TableCell>
+                  <TableCell>{record.tipo_compra === 'servico' ? 'Serviço' : 'Produto'}</TableCell>
+                  <TableCell className="text-right font-medium tabular-nums">{formatCurrency(record.total)}</TableCell>
+                  <TableCell><ErpStatusBadge status={record.tipo_movimento} label={record.devolvida ? 'Devolvida ao fornecedor' : movementLabel(record.tipo_movimento)} /></TableCell>
                   <TableCell>{record.financeiro}</TableCell>
-                  <TableCell className="text-right font-medium tabular-nums">
-                    {formatCurrency(record.total)}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        title="Ver detalhes"
-                        onClick={() => void openDetails(record)}
-                      >
-                        <Eye className="size-4" />
-                      </Button>
-                      {canManage ? (
-                        <>
-                          {record.tipo_movimento === "cotacao" ? (
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              title="Editar cotacao"
-                              onClick={() => void openEdit(record)}
-                            >
-                              <Pencil className="size-4" />
-                            </Button>
-                          ) : null}
-                          {!["compra", "cancelada"].includes(
-                            record.tipo_movimento,
-                          ) ? (
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              title="Confirmar compra"
-                              onClick={() =>
-                                void runAction(record, "confirmar")
-                              }
-                            >
-                              <Check className="size-4" />
-                            </Button>
-                          ) : null}
-                          {record.tipo_movimento === "compra" &&
-                          ["confirmada", "parcialmente_recebida"].includes(
-                            record.status,
-                          ) ? (
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              title="Registrar recebimento"
-                              onClick={() => void openReceive(record)}
-                            >
-                              <PackageCheck className="size-4" />
-                            </Button>
-                          ) : null}
-                          {canReturn && record.tipo_movimento === 'compra' && record.status === 'recebida' && record.tipo_compra === 'produto' && <Button size="sm" variant="outline" onClick={() => void returnPurchase(record)}>Devolver ao fornecedor</Button>}
-                          {record.tipo_movimento !== "cancelada" ? (
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              title="Cancelar"
-                              onClick={() => void runAction(record, "cancelar")}
-                            >
-                              <X className="size-4" />
-                            </Button>
-                          ) : null}
-                        </>
-                      ) : null}
-                    </div>
+                  <TableCell className="text-right">
+                    <ErpRowActions items={[
+                      { label: "Ver detalhes", onClick: () => void openDetails(record) },
+                      canManage && record.tipo_movimento === "cotacao" && { label: "Editar", onClick: () => void openEdit(record) },
+                      canManage && !["compra", "cancelada"].includes(record.tipo_movimento) && { label: "Confirmar compra", onClick: () => void runAction(record, "confirmar") },
+                      canManage && record.tipo_movimento === "compra" && ["confirmada", "parcialmente_recebida"].includes(record.status) && { label: "Registrar recebimento", onClick: () => void openReceive(record) },
+                      canManage && canReturn && record.tipo_movimento === 'compra' && record.status === 'recebida' && record.tipo_compra === 'produto' && { label: "Devolver ao fornecedor", onClick: () => void returnPurchase(record) },
+                      canManage && record.tipo_movimento !== "cancelada" && { label: "Cancelar", destructive: true, onClick: () => void runAction(record, "cancelar") },
+                    ]} />
                   </TableCell>
                 </TableRow>
               ))
             )}
           </TableBody>
         </Table>
-        <div className="px-5 py-3 md:px-8 lg:px-10"><ErpPagination
-          page={page}
-          pageSize={50}
-          total={totalRecords}
-          onPageChange={setPage}
-        /></div>
+        <div className="px-5 py-3 md:px-8 lg:px-10"><ErpPagination page={page} pageSize={50} total={totalRecords} onPageChange={setPage} /></div>
       </div>
   );
 }

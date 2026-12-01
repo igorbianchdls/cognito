@@ -18,7 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { ErpStatusBadge } from '@/products/erp/frontend/components/ErpStatusBadge'
 import { ErpPagination } from '@/products/erp/frontend/components/ErpPagination'
 import { ErpKpiCards, ErpStatusBadge as WorkspaceStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
-import { ErpActionBar, ErpFilterBar, ErpTotalsFooter, ErpMonthField, ErpSearchField, appendFilterParams, monthBounds, type ErpAction, type ErpFilterValues, type ErpMoreFilter } from '@/products/erp/frontend/components/ErpListControls'
+import { ErpActionBar, ErpRowActions, ErpFilterBar, ErpTotalsFooter, ErpMonthField, ErpSearchField, appendFilterParams, monthBounds, type ErpAction, type ErpFilterValues, type ErpMoreFilter } from '@/products/erp/frontend/components/ErpListControls'
 import { listKpiCards, type KpiValues, type ListKpiKind } from '@/products/erp/shared/listKpis'
 import { erpClientMonthStart } from '@/products/erp/frontend/services/erpTimeZone'
 import { useRouter } from 'next/navigation'
@@ -190,6 +190,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
   // Cartões (contratos e situação do estoque), filtros de "Mais filtros" e período (movimentações).
   const kpiKind: ListKpiKind | null = config.resource === 'contratos' ? 'contratos' : config.resource === 'posicao-estoque' ? 'estoque' : config.resource === 'movimentacoes' ? 'movimentacoes' : config.resource === 'inventarios' ? 'inventarios' : null
   const countOnly = kpiKind === 'estoque' || kpiKind === 'movimentacoes' || kpiKind === 'inventarios'
+  const hasRowActions = Boolean(config.rowAction) || config.resource === 'contratos'
   const hasPeriod = ['movimentacoes', 'inventarios', 'transferencias'].includes(config.resource)
   const [kpis, setKpis] = useState<KpiValues | null>(null)
   const [kpi, setKpi] = useState('todos')
@@ -382,7 +383,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
       ) : (
         <div className={isWorkspace ? 'min-h-[300px] min-w-0 flex-1 overflow-x-auto' : 'overflow-x-auto rounded-md border border-gray-200 bg-white'}>
           <Table className={isWorkspace ? 'erp-workspace-table min-w-[1000px] border-b border-[#e7e7e4]' : undefined}>
-            <TableHeader><TableRow className={isWorkspace ? 'bg-[#fbfbfa] hover:bg-[#fbfbfa]' : 'hover:bg-white'}>{config.columns.map((column) => <TableHead key={column.key} className={cn(isWorkspace ? (['currency', 'number'].includes(column.kind ?? '') ? 'text-right' : undefined) : 'h-10 whitespace-nowrap bg-gray-50 text-xs font-semibold uppercase tracking-normal text-gray-500', column.key === identityColumn && 'erp-table-identity-heading')}>{column.label}</TableHead>)}{config.rowAction ? <TableHead className="w-28 bg-gray-50" /> : null}</TableRow></TableHeader>
+            <TableHeader><TableRow className={isWorkspace ? 'bg-[#fbfbfa] hover:bg-[#fbfbfa]' : 'hover:bg-white'}>{config.columns.map((column) => <TableHead key={column.key} className={cn(isWorkspace ? (['currency', 'number'].includes(column.kind ?? '') ? 'text-right' : undefined) : 'h-10 whitespace-nowrap bg-gray-50 text-xs font-semibold uppercase tracking-normal text-gray-500', column.key === identityColumn && 'erp-table-identity-heading')}>{column.label}</TableHead>)}{hasRowActions ? <TableHead className="w-28 bg-gray-50" /> : null}</TableRow></TableHeader>
             <TableBody>
               {records.length ? records.map((record) => (
                 <TableRow key={record.id}>
@@ -391,9 +392,12 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
                       {config.resource === 'contratos' && column.key === 'numero' ? <button className="font-medium text-[#245ea6] hover:underline" onClick={()=>setContractId(String(record.id))}>{String(record.numero)}</button> : ['nome', 'produto'].includes(column.key) ? <ErpRecordIdentity name={String(record[column.key] || '')} category={String(record.categoria || (config.resource === 'locais-estoque' ? record.tipo : '') || '')} identityKey={`${config.resource}:${record.id}`} /> : column.kind === 'status' ? (isWorkspace ? <WorkspaceStatusBadge status={String(record[column.key] || '')} tone={toneForStatus(record[column.key])} /> : <ErpStatusBadge label={formatValue(record[column.key])} tone={toneForStatus(record[column.key])} />) : formatValue(record[column.key], column.kind)}
                     </TableCell>
                   ))}
-                  {config.rowAction ? <TableCell className="text-right"><Button variant="ghost" size="sm" onClick={() => openRowAction(record)} disabled={String(record.status) !== 'pendente' || !access.can(getErpOperationCapability(config.rowAction.resource, true))}>{config.rowAction.label}</Button></TableCell> : null}
+                  {hasRowActions ? <TableCell className="text-right"><ErpRowActions items={[
+                    config.resource === 'contratos' && { label: 'Ver contrato', onClick: () => setContractId(String(record.id)) },
+                    config.rowAction && { label: config.rowAction.label, disabled: String(record.status) !== 'pendente' || !access.can(getErpOperationCapability(config.rowAction.resource, true)), onClick: () => openRowAction(record) },
+                  ]} /></TableCell> : null}
                 </TableRow>
-              )) : <TableRow><TableCell colSpan={config.columns.length + (config.rowAction ? 1 : 0)} className="h-32 text-center text-sm text-gray-500">Nenhum registro encontrado.</TableCell></TableRow>}
+              )) : <TableRow><TableCell colSpan={config.columns.length + (hasRowActions ? 1 : 0)} className="h-32 text-center text-sm text-gray-500">Nenhum registro encontrado.</TableCell></TableRow>}
             </TableBody>
           </Table>
           {kpis && config.resource === 'posicao-estoque' ? <ErpTotalsFooter title="Resumo dos produtos filtrados" subtitle={`${kpis.todos?.quantidade ?? 0} produto(s)`} items={[

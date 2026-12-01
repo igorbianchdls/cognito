@@ -82,7 +82,7 @@ function ErpPageContent({
   const moduleConfig = getErpModule(section, module)
   const operationConfig = moduleConfig ? ERP_OPERATION_CONFIGS[moduleConfig.id] : undefined
   const usesWorkspaceChrome =
-    (sectionConfig.id === 'financeiro' && ['contas-a-pagar', 'contas-a-receber', 'extrato', 'formas-pagamento', 'orcamento'].includes(moduleConfig?.id ?? '')) ||
+    (sectionConfig.id === 'financeiro' && ['contas-a-pagar', 'contas-a-receber', 'extrato', 'formas-pagamento', 'orcamento', 'fechamentos'].includes(moduleConfig?.id ?? '')) ||
     (sectionConfig.id === 'cadastros' && moduleConfig?.id === 'centros-custo') ||
     (sectionConfig.id === 'vendas' && ['orcamentos', 'pedidos', 'ordens-servico', 'contratos','notas-fiscais', 'devolucoes', 'tabelas-preco', 'gestao-comissoes', 'metas-vendas'].includes(moduleConfig?.id ?? '')) ||
     ['compras', 'estoque'].includes(sectionConfig.id) || Boolean(entityConfig)

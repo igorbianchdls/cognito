@@ -1,4 +1,5 @@
 import { listKpiClause, listWithKpisSql } from './erpListKpis'
+import { createdRangeClause, valueRangeClause } from '../shared/listRangeFilters'
 import { kpiColumns } from './erpFinanceKpis'
 // Part of the ERP repository, split by area from erpRepository.ts. erpRepository.ts re-exports the public names.
 import { validarCancelamentoCompra, validarConfirmacaoCompra, validarContaPagarDaCompra, validarDevolucaoCompra } from '../regras/compras'
@@ -705,6 +706,8 @@ export async function listPurchaseRecords(input: ListInput): Promise<ErpEntityRe
     documentType === 'cotacao' ? ` AND tipo_movimento = 'cotacao'` : documentType === 'compra' ? ` AND tipo_movimento <> 'cotacao'` : '',
     kind ? ` AND tipo_compra = $${params.push(kind)}` : '',
     responsible ? ` AND responsavel_id = $${params.push(String(responsible))}` : '',
+    valueRangeClause('total', f.faixa_valor, value => `$${params.push(value)}`),
+    createdRangeClause('criado_em', f.data_cadastro),
   ].join('')
   const rowFilter = appendRecordStatusFilter(params, input.filters) + listKpiClause('compras', f.kpi)
   const rows = await runQuery<Record<string, unknown>>(
@@ -722,6 +725,7 @@ export async function listPurchaseRecords(input: ListInput): Promise<ErpEntityRe
          compras.tipo_compra,
          compras.tipo_movimento,
          compras.responsavel_id::text AS responsavel_id,
+         compras.criado_em,
          compras.total,
          compras.gera_financeiro,
          entidades.nome AS fornecedor,
@@ -729,6 +733,8 @@ export async function listPurchaseRecords(input: ListInput): Promise<ErpEntityRe
          contas.tipo_lancamento,
          COALESCE(resumo.primeiro_item, 'Sem itens') || CASE WHEN resumo.quantidade_itens > 1 THEN ' + ' || (resumo.quantidade_itens - 1)::text || CASE WHEN resumo.quantidade_itens = 2 THEN ' item' ELSE ' itens' END ELSE '' END AS descricao,
          COALESCE(categorias.nome, '') AS categoria,
+         (SELECT string_agg(notas.numero, ', ' ORDER BY notas.id) FROM erp.notas_fiscais AS notas
+           WHERE notas.empresa_id = compras.empresa_id AND notas.compra_id = compras.id AND notas.excluido_em IS NULL) AS nota_fiscal,
          concat_ws(' ', compras.numero, entidades.nome, compras.status, compras.tipo_movimento, resumo.primeiro_item, categorias.nome, CASE WHEN compras.metadata ? 'devolucao_fornecedor' THEN 'Devolvida ao fornecedor' END) AS searchable
        FROM erp.compras AS compras
        JOIN erp.entidades AS entidades
@@ -747,7 +753,7 @@ export async function listPurchaseRecords(input: ListInput): Promise<ErpEntityRe
          AND compras.excluido_em IS NULL
          ${movementClause}
 `,
-      columns: 'id, numero, data_compra, data_prevista_entrega, status, tipo_compra, tipo_movimento, total, gera_financeiro, fornecedor, entidade_id, descricao, categoria, tipo_lancamento, versao, devolvida',
+      columns: 'id, numero, data_compra, data_prevista_entrega, status, tipo_compra, tipo_movimento, total, gera_financeiro, fornecedor, entidade_id, descricao, categoria, tipo_lancamento, versao, devolvida, nota_fiscal',
       above, rowFilter, order: 'data_compra DESC, id DESC', pagination: appendPagination(params, input),
     }),
     params,
@@ -761,6 +767,7 @@ export async function listPurchaseRecords(input: ListInput): Promise<ErpEntityRe
     categoria: String(row.categoria ?? ''),
     data: dateText(row.data_compra) || '',
     entrega: dateText(row.data_prevista_entrega) || '',
+    nota_fiscal: String(row.nota_fiscal ?? ''),
     total: Number(row.total ?? 0),
     tipo_compra: String(row.tipo_compra ?? ''),
     versao: Number(row.versao),

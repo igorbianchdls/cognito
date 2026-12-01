@@ -54,6 +54,12 @@ export const LIST_KPIS = {
     { id: 'inativos', label: 'Inativos' },
     { id: 'todos', label: 'Todos', tone: 'info' },
   ],
+  devolucoes: [
+    { id: 'abatimento', label: 'Abatimentos', tone: 'info' },
+    { id: 'credito', label: 'Créditos', tone: 'success' },
+    { id: 'reembolso', label: 'Reembolsos', tone: 'warning' },
+    { id: 'todos', label: 'Todas', tone: 'info' },
+  ],
   inventarios: [
     { id: 'concluidos', label: 'Concluídos', tone: 'success' },
     { id: 'andamento', label: 'Em andamento', tone: 'warning' },

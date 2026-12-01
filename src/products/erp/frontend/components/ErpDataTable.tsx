@@ -1,6 +1,3 @@
-import { IconBan, IconCheck, IconEdit, IconPackageExport, IconReceipt, IconX } from '@tabler/icons-react'
-
-import { Button } from '@/components/ui/button'
 import {
   Table,
   TableBody,
@@ -13,6 +10,7 @@ import { cn } from '@/lib/utils'
 import type { ErpEntityAction, ErpEntityConfig, ErpEntityRecord, ErpTableColumn } from '@/products/erp/shared/types'
 import { ErpStatusBadge } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { ErpRecordIdentity } from './ErpRecordIdentity'
+import { ErpRowActions } from './ErpListControls'
 
 function formatCellValue(record: ErpEntityRecord, column: ErpTableColumn, config: ErpEntityConfig) {
   const value = record[column.key]
@@ -41,13 +39,6 @@ function formatCellValue(record: ErpEntityRecord, column: ErpTableColumn, config
   }
 
   return String(value ?? '-')
-}
-
-function ActionIcon({ action }: { action: ErpEntityAction }) {
-  if (action.id === 'confirmar') return <IconCheck className="size-4" stroke={1.8} />
-  if (action.id === 'atender') return <IconPackageExport className="size-4" stroke={1.8} />
-  if (action.id === 'cancelar') return <IconX className="size-4" stroke={1.8} />
-  return <IconReceipt className="size-4" stroke={1.8} />
 }
 
 export function ErpDataTable({
@@ -79,7 +70,7 @@ export function ErpDataTable({
                 {column.label}
               </TableHead>
             ))}
-            <TableHead className="w-36 text-right" />
+            <TableHead className="w-28 text-right" />
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -91,33 +82,12 @@ export function ErpDataTable({
                 </TableCell>
               ))}
               <TableCell className="px-2 py-2 text-right">
-                {actions.length > 0 ? (
-                  <div className="flex justify-end gap-1">
-                    {actions.map((action) => (
-                      <Button
-                        key={action.id}
-                        variant={action.tone === 'danger' ? 'destructive' : 'ghost'}
-                        size="sm"
-                        aria-label={`${action.label} ${record.id}`}
-                        onClick={() => onAction?.(action, record)}
-                      >
-                        <ActionIcon action={action} />
-                        <span className="hidden lg:inline">{action.label}</span>
-                      </Button>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="flex justify-end gap-1">
-                    {onEdit ? <Button variant="ghost" size="icon" title="Editar" aria-label={`Editar ${record.id}`} onClick={() => onEdit(record)}>
-                      <IconEdit className="size-4" stroke={1.8} />
-                    </Button> : null}
-                    {onDeactivate && record.status !== 'inativo' && record.status !== 'pausado' ? (
-                      <Button variant="ghost" size="icon" title="Desativar" aria-label={`Desativar ${record.id}`} onClick={() => onDeactivate?.(record)}>
-                        <IconBan className="size-4" stroke={1.8} />
-                      </Button>
-                    ) : null}
-                  </div>
-                )}
+                <ErpRowActions items={actions.length > 0
+                  ? actions.map(action => ({ label: action.label, destructive: action.tone === 'danger', onClick: () => onAction?.(action, record) }))
+                  : [
+                      onEdit && { label: 'Editar', onClick: () => onEdit(record) },
+                      onDeactivate && record.status !== 'inativo' && record.status !== 'pausado' && { label: 'Inativar', destructive: true, onClick: () => onDeactivate(record) },
+                    ]} />
               </TableCell>
             </TableRow>
           ))}

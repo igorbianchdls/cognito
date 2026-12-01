@@ -1,4 +1,6 @@
 import { adjustSaleCommissions } from './erpCommissionAdjustments'
+import { listKpiAggregates, listKpiClause } from './erpListKpis'
+import { takeKpis } from './erpFinanceKpis'
 import { exigirRegra } from './erpRegras'
 import { validarAbatimentoDevolucao, validarQuantidadeDevolucao } from '../regras/vendas'
 import { runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
@@ -224,10 +226,10 @@ async function readReturn(client: Query, tenantId: number, id: number) {
 const reader = { query: async (sql: string, params?: unknown[]) => ({ rows: await runQuery<Record<string, unknown>>(sql, params ?? []) }) }
 export const getSaleReturn = (tenantId: number, id: number) => readReturn(reader, tenantId, id)
 
-export async function listSaleReturns(tenantId: number, input: { query?: string; vendaId?: number; clienteId?: number; comCredito?: boolean; page?: number; pageSize?: number } = {}) {
+export async function listSaleReturns(tenantId: number, input: { query?: string; vendaId?: number; clienteId?: number; comCredito?: boolean; kpi?: string; page?: number; pageSize?: number } = {}) {
   const limit = Math.min(100, Math.max(1, Number(input.pageSize) || 20)), offset = (Math.max(1, Number(input.page) || 1) - 1) * limit
-  const rows = await runQuery(
-    `SELECT * FROM (
+  // Busca, venda e cliente valem para a tabela e os cartões (Abatimentos, Créditos, Reembolsos, Todas); "com crédito" e o cartão escolhido, só para a tabela.
+  const base = `SELECT * FROM (
        SELECT d.id::text, d.numero, d.venda_id::text, v.numero AS venda, d.cliente_id::text, c.nome AS cliente, d.data_devolucao::text, d.tratamento,
          d.valor_total, d.valor_credito - coalesce((SELECT sum(p.valor) FROM erp.pagamentos p WHERE p.empresa_id = d.empresa_id AND p.devolucao_id = d.id
            AND p.origem = 'credito_cliente' AND p.estornado_em IS NULL AND p.estorno_de_pagamento_id IS NULL), 0) AS credito_disponivel
@@ -235,10 +237,14 @@ export async function listSaleReturns(tenantId: number, input: { query?: string;
        JOIN erp.vendas v ON v.empresa_id = d.empresa_id AND v.id = d.venda_id
        JOIN erp.entidades c ON c.empresa_id = d.empresa_id AND c.id = d.cliente_id
        WHERE d.empresa_id = $1 AND ($2::bigint IS NULL OR d.venda_id = $2) AND ($3::bigint IS NULL OR d.cliente_id = $3)
-     ) x WHERE (NOT $4::boolean OR credito_disponivel > 0) AND ($7::text IS NULL OR numero ILIKE $7 OR venda ILIKE $7 OR cliente ILIKE $7)
-     ORDER BY data_devolucao DESC, id DESC LIMIT $5 OFFSET $6`,
-    [tenantId, input.vendaId ?? null, input.clienteId ?? null, Boolean(input.comCredito), limit + 1, offset, input.query?.trim() ? `%${input.query.trim()}%` : null])
-  return { records: rows.slice(0, limit), hasMore: rows.length > limit, page: Math.max(1, Number(input.page) || 1), pageSize: limit }
+     ) x WHERE ($4::text IS NULL OR numero ILIKE $4 OR venda ILIKE $4 OR cliente ILIKE $4)`
+  const baseParams = [tenantId, input.vendaId ?? null, input.clienteId ?? null, input.query?.trim() ? `%${input.query.trim()}%` : null]
+  const [rows, totals] = await Promise.all([
+    runQuery(`${base} AND (NOT $5::boolean OR credito_disponivel > 0)${listKpiClause('devolucoes', input.kpi)}
+     ORDER BY data_devolucao DESC, id DESC LIMIT $6 OFFSET $7`, [...baseParams, Boolean(input.comCredito), limit + 1, offset]),
+    runQuery<Record<string, unknown>>(`SELECT ${listKpiAggregates('devolucoes')} FROM (${base}) b`, baseParams),
+  ])
+  return { records: rows.slice(0, limit), hasMore: rows.length > limit, page: Math.max(1, Number(input.page) || 1), pageSize: limit, kpis: takeKpis({ ...(totals[0] || {}) }) }
 }
 
 // Usa o crédito de uma devolução para quitar (total ou em parte) uma parcela a receber do mesmo cliente.

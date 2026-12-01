@@ -35,6 +35,7 @@ export type PurchaseRecord = {
   fornecedor: string;
   data: string;
   entrega: string;
+  nota_fiscal?: string;
   total: number;
   tipo_compra: string;
   tipo_movimento: string;

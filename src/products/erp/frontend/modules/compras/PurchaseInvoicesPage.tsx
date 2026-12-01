@@ -10,7 +10,8 @@ import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { parseErpResponse } from '@/products/erp/frontend/services/erpProfessionalClient'
 import { formatErpValue } from '@/products/erp/frontend/services/erpProfessionalClient'
-import { ErpFilterButton, ErpSearchToolbar, ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { ErpActionBar, ErpEmptyState, ErpFilterBar, ErpSearchField, ErpSelectField } from '@/products/erp/frontend/components/ErpListControls'
 import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone'
 
 type Option = { id: string; nome: string }
@@ -70,7 +71,6 @@ export function PurchaseInvoicesPage() {
   const [records, setRecords] = useState<Invoice[]>([])
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('')
-  const [filtersOpen, setFiltersOpen] = useState(false)
   const [catalogs, setCatalogs] = useState<Catalogs>({ categories: [], operationNatures: [], purchaseCandidates: [] })
   const [parsed, setParsed] = useState<ParsedInvoice | null>(null)
   const [categoryId, setCategoryId] = useState('')
@@ -124,14 +124,16 @@ export function PurchaseInvoicesPage() {
   }, [records, query, status])
 
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
-    <ErpWorkspaceHeader section="Compras" title="Notas de compra" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} primaryAction={<Button className="h-11 rounded-md bg-[#c9f20a] px-5 font-medium text-[#142000] shadow-none hover:bg-[#b9df09]" onClick={() => { setParsed(null); setPurchaseId(''); setError(null); setOpen(true) }}><FileUp className="size-4" />Importar XML</Button>} />
-    <ErpSearchToolbar query={query} onQueryChange={setQuery} placeholder="Pesquisar nas notas carregadas…" resultLabel={`${visibleRecords.length} de ${records.length} notas carregadas`}>
-      <ErpFilterButton active={Boolean(status)} onClick={() => setFiltersOpen(current => !current)} />
-    </ErpSearchToolbar>
-    {filtersOpen ? <div className="border-b border-[#e7e7e4] bg-[#fafaf8] px-5 py-3 md:px-8 lg:px-10"><select aria-label="Situação" value={status} onChange={event => setStatus(event.target.value)} className="h-10 rounded-md border border-[#dfdfdc] bg-white px-3 text-sm"><option value="">Todas as situações</option>{[...new Set(records.map(record => record.status))].map(value => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}</select></div> : null}
+    <ErpWorkspaceHeader section="Compras" title="Notas de compra" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
+    <ErpActionBar actions={[{ label: 'Importar XML da NF-e', primary: true, icon: <FileUp className="size-4" />, onClick: () => { setParsed(null); setPurchaseId(''); setError(null); setOpen(true) } }]} />
+    <ErpFilterBar>
+      <ErpSearchField label="Pesquisar" value={query} onChange={setQuery} placeholder="Número, fornecedor, chave ou compra" />
+      <ErpSelectField label="Situação" value={status} options={[...new Set(records.map(record => record.status))].map(value => [value, value.replaceAll('_', ' ')] as [string, string])} onChange={setStatus} allLabel="Todas" />
+    </ErpFilterBar>
+    <div className="erp-tablebar"><span>{visibleRecords.length} de {records.length} notas</span></div>
     {error ? <div role="alert" className="mx-5 mt-4 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 md:mx-8 lg:mx-10">{error}</div> : null}
     <div className="min-h-[300px] min-w-0 flex-1 overflow-x-auto"><Table className="erp-workspace-table min-w-[1100px] border-b border-[#e7e7e4]"><TableHeader><TableRow className="bg-[#fbfbfa] hover:bg-[#fbfbfa]"><TableHead>Emissão</TableHead><TableHead>Nota</TableHead><TableHead className="erp-table-identity-heading">Fornecedor</TableHead><TableHead>Chave de acesso</TableHead><TableHead className="text-right">Total</TableHead><TableHead>Vínculo</TableHead><TableHead>Situação</TableHead></TableRow></TableHeader><TableBody>
-      {loading ? <TableRow><TableCell colSpan={7} className="h-32 text-center"><Loader2 className="mx-auto size-5 animate-spin" /></TableCell></TableRow> : visibleRecords.length === 0 ? <TableRow><TableCell colSpan={7} className="h-32 text-center text-gray-500">{records.length ? 'Nenhuma nota corresponde aos filtros.' : 'Nenhuma NF-e de compra importada.'}</TableCell></TableRow> : visibleRecords.map((record) => <TableRow key={record.id}><TableCell>{formatErpValue(record.emitida_em)}</TableCell><TableCell className="font-medium">{record.numero}/{record.serie}</TableCell><TableCell>{record.fornecedor}</TableCell><TableCell className="max-w-56 truncate font-mono text-xs" title={record.chave_acesso}>{record.chave_acesso}</TableCell><TableCell className="text-right font-medium tabular-nums">{currency(record.valor_total)}</TableCell><TableCell>{record.compra_numero || 'Sem compra'}</TableCell><TableCell><ErpStatusBadge status={record.status} /></TableCell></TableRow>)}
+      {loading ? <TableRow><TableCell colSpan={7} className="h-32 text-center"><Loader2 className="mx-auto size-5 animate-spin" /></TableCell></TableRow> : visibleRecords.length === 0 ? <TableRow><TableCell colSpan={7}>{records.length ? <ErpEmptyState /> : <ErpEmptyState title="Nenhuma NF-e de compra importada" description="Importe o XML da nota para criar ou vincular a compra." />}</TableCell></TableRow> : visibleRecords.map((record) => <TableRow key={record.id}><TableCell>{formatErpValue(record.emitida_em)}</TableCell><TableCell className="font-medium">{record.numero}/{record.serie}</TableCell><TableCell>{record.fornecedor}</TableCell><TableCell className="max-w-56 truncate font-mono text-xs" title={record.chave_acesso}>{record.chave_acesso}</TableCell><TableCell className="text-right font-medium tabular-nums">{currency(record.valor_total)}</TableCell><TableCell>{record.compra_numero || 'Sem compra'}</TableCell><TableCell><ErpStatusBadge status={record.status} /></TableCell></TableRow>)}
     </TableBody></Table></div>
 
     <Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto"><DialogHeader><DialogTitle>Importar NF-e de compra</DialogTitle></DialogHeader><div className="grid gap-5 py-2">

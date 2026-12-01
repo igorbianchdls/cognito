@@ -10,10 +10,11 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { ErpSearchToolbar, ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { ErpActionBar, ErpEmptyState, ErpFilterBar, ErpRowActions, ErpSearchField } from '@/products/erp/frontend/components/ErpListControls'
 import {
   CatalogPicker, DialogActions, DialogError, ErrorBanner, Field, currency, dateLabel, erpJson, errorMessage, inputClass,
-  percent, primaryButtonClass, toNumber, type Option,
+  percent, toNumber, type Option,
 } from './commercialUi'
 
 type PriceTable = { id: string; nome: string; descricao: string | null; padrao: boolean; ativo: boolean; vigencia_inicio: string | null; vigencia_fim: string | null; versao: number; itens: number; clientes: number }
@@ -65,21 +66,23 @@ export function PriceTablesPage() {
   const visible = records
 
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
-    <ErpWorkspaceHeader section="Vendas" title="Tabelas de preço" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]}
-      primaryAction={<Button className={primaryButtonClass} onClick={() => setDraft(emptyDraft())}><Plus className="size-4" />Nova tabela</Button>} />
-    <ErpSearchToolbar query={query} onQueryChange={value => { setQuery(value); setPage(1) }} placeholder="Pesquisar tabelas…" resultLabel={`${visible.length} de ${total} tabelas`} />
+    <ErpWorkspaceHeader section="Vendas" title="Tabelas de preço" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
+    <ErpActionBar actions={[{ label: 'Nova tabela de preços', primary: true, icon: <Plus className="size-4" />, onClick: () => setDraft(emptyDraft()) }]} />
+    <ErpFilterBar><ErpSearchField label="Pesquisar" value={query} onChange={value => { setQuery(value); setPage(1) }} placeholder="Nome da tabela" /></ErpFilterBar>
+    <div className="erp-tablebar"><span>{visible.length} de {total} tabelas</span></div>
     <ErrorBanner error={error} />
     <div className="min-h-[300px] min-w-0 flex-1 overflow-x-auto"><Table className="erp-workspace-table min-w-[860px] border-b border-[#e7e7e4]">
-      <TableHeader><TableRow className="bg-[#fbfbfa] hover:bg-[#fbfbfa]"><TableHead className="erp-table-identity-heading">Tabela</TableHead><TableHead>Vigência</TableHead><TableHead className="text-right">Itens</TableHead><TableHead className="text-right">Clientes</TableHead><TableHead>Situação</TableHead></TableRow></TableHeader>
+      <TableHeader><TableRow className="bg-[#fbfbfa] hover:bg-[#fbfbfa]"><TableHead className="erp-table-identity-heading">Tabela</TableHead><TableHead>Vigência</TableHead><TableHead className="text-right">Itens</TableHead><TableHead className="text-right">Clientes</TableHead><TableHead>Situação</TableHead><TableHead className="w-28" /></TableRow></TableHeader>
       <TableBody>
-        {loading ? <TableRow><TableCell colSpan={5} className="h-32 text-center"><Loader2 className="mx-auto size-5 animate-spin" /></TableCell></TableRow>
-          : visible.length === 0 ? <TableRow><TableCell colSpan={5} className="h-32 text-center text-gray-500">{records.length ? 'Nenhuma tabela corresponde à pesquisa.' : 'Nenhuma tabela de preço. Sem tabela, a venda usa o preço do cadastro.'}</TableCell></TableRow>
+        {loading ? <TableRow><TableCell colSpan={6} className="h-32 text-center"><Loader2 className="mx-auto size-5 animate-spin" /></TableCell></TableRow>
+          : visible.length === 0 ? <TableRow><TableCell colSpan={6}>{query ? <ErpEmptyState /> : <ErpEmptyState title="Nenhuma tabela de preço" description="Sem tabela, a venda usa o preço do cadastro." />}</TableCell></TableRow>
           : visible.map(record => <TableRow key={record.id} className="cursor-pointer hover:bg-[#fafaf8]" onClick={() => void open(record)}>
             <TableCell><span className="font-medium">{record.nome}</span>{record.padrao ? <span className="ml-2 rounded bg-[#eef7c8] px-1.5 py-0.5 text-xs text-[#3b4d00]">Padrão</span> : null}{record.descricao ? <p className="truncate text-xs text-gray-500">{record.descricao}</p> : null}</TableCell>
             <TableCell>{record.vigencia_inicio || record.vigencia_fim ? `${dateLabel(record.vigencia_inicio)} a ${dateLabel(record.vigencia_fim)}` : 'Sem prazo'}</TableCell>
             <TableCell className="text-right tabular-nums">{record.itens}</TableCell>
             <TableCell className="text-right tabular-nums">{record.clientes}</TableCell>
             <TableCell><ErpStatusBadge status={record.ativo ? 'ativo' : 'inativo'} /></TableCell>
+            <TableCell className="text-right" onClick={event => event.stopPropagation()}><ErpRowActions items={[{ label: 'Editar', onClick: () => void open(record) }]} /></TableCell>
           </TableRow>)}
       </TableBody></Table></div>
     <ErpListPagination page={page} count={records.length} total={total} hasMore={page * 50 < total} loading={loading || Boolean(error)} onPage={setPage} />

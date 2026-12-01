@@ -1,25 +1,35 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
-import { Loader2, Plus } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ChevronLeft, ChevronRight, Loader2, Plus } from 'lucide-react'
 
-import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { ErpKpiCards, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { ErpActionBar, ErpEmptyState, ErpFilterBar, ErpFilterField, ErpRowActions, ErpSelectField } from '@/products/erp/frontend/components/ErpListControls'
 import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone'
-import { DialogActions, DialogError, ErrorBanner, Field, NativeSelect, currency, erpJson, errorMessage, inputClass, primaryButtonClass, toNumber, type Option } from './commercialUi'
+import { DialogActions, DialogError, ErrorBanner, Field, NativeSelect, currency, erpJson, errorMessage, inputClass, toNumber, type Option } from './commercialUi'
 
-type Goal = { mes: string; vendedor: string; meta: string; realizado: string; atingimento_percentual: string | null }
+type Goal = { mes: string; vendedor: string; vendedor_id?: string | null; meta: string; realizado: string; atingimento_percentual: string | null }
+type GoalDraft = { mes: string; vendedor_id: string; valor: string }
+const GOAL_CARDS = [
+  { id: 'atingidas', label: 'Atingidas', tone: 'success' },
+  { id: 'abaixo', label: 'Abaixo da meta', tone: 'warning' },
+  { id: 'todas', label: 'Todas', tone: 'info' },
+] as const
+const reached = (goal: Goal) => Number(goal.atingimento_percentual || 0) >= 100
 
 // Metas de venda por mês (da empresa ou por vendedor) e atingimento pelas vendas confirmadas (Fase 2E).
+// O ano inteiro vem de uma vez (no máximo 12 meses por vendedor), então cartões e filtros são calculados aqui sobre a lista completa.
 export function SalesGoalsPage() {
-  const year = erpClientToday().slice(0, 4)
+  const [year, setYear] = useState(erpClientToday().slice(0, 4))
+  const [seller, setSeller] = useState('')
+  const [kpi, setKpi] = useState<'atingidas' | 'abaixo' | 'todas'>('todas')
   const [records, setRecords] = useState<Goal[]>([])
   const [sellers, setSellers] = useState<Option[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState<GoalDraft | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true); setError(null)
@@ -33,29 +43,43 @@ export function SalesGoalsPage() {
     finally { setLoading(false) }
   }, [year])
   useEffect(() => { void load() }, [load])
+  const bySeller = useMemo(() => records.filter(goal => !seller || goal.vendedor === seller), [records, seller])
+  const visible = bySeller.filter(goal => kpi === 'todas' || (kpi === 'atingidas') === reached(goal))
+  const sellerNames = [...new Set(records.map(goal => goal.vendedor))].map(name => [name, name] as [string, string])
 
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
-    <ErpWorkspaceHeader section="Vendas" title="Metas de venda" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]}
-      primaryAction={<Button className={primaryButtonClass} onClick={() => setOpen(true)}><Plus className="size-4" />Definir meta</Button>} />
+    <ErpWorkspaceHeader section="Vendas" title="Metas de venda" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
+    <ErpActionBar actions={[{ label: 'Definir meta', primary: true, icon: <Plus className="size-4" />, onClick: () => setOpen({ mes: erpClientToday().slice(0, 7), vendedor_id: '', valor: '' }) }]} />
+    <ErpFilterBar>
+      <ErpFilterField label="Ano"><div className="erp-period">
+        <button type="button" className="erp-period-arrow" aria-label="Ano anterior" onClick={() => setYear(String(Number(year) - 1))}><ChevronLeft className="size-4" /></button>
+        <span className="erp-period-month">{year}</span>
+        <button type="button" className="erp-period-arrow" aria-label="Próximo ano" onClick={() => setYear(String(Number(year) + 1))}><ChevronRight className="size-4" /></button>
+      </div></ErpFilterField>
+      <ErpSelectField label="Vendedor" value={seller} options={sellerNames} onChange={setSeller} allLabel="Todos" />
+    </ErpFilterBar>
+    <ErpKpiCards countOnly loading={loading} activeId={kpi} noun={['meta', 'metas']} onSelect={id => setKpi(id as typeof kpi)}
+      cards={GOAL_CARDS.map(card => { const count = card.id === 'todas' ? bySeller.length : bySeller.filter(goal => (card.id === 'atingidas') === reached(goal)).length; return { ...card, count, amount: 0, value: count.toLocaleString('pt-BR') } })} />
     <ErrorBanner error={error} />
     <div className="min-w-0 overflow-x-auto"><Table className="erp-workspace-table min-w-[760px] border-b border-[#e7e7e4]">
-      <TableHeader><TableRow className="bg-[#fbfbfa] hover:bg-[#fbfbfa]"><TableHead>Mês</TableHead><TableHead className="erp-table-identity-heading">Vendedor</TableHead><TableHead className="text-right">Meta</TableHead><TableHead className="text-right">Realizado</TableHead><TableHead className="w-64">Atingimento</TableHead></TableRow></TableHeader>
+      <TableHeader><TableRow className="bg-[#fbfbfa] hover:bg-[#fbfbfa]"><TableHead>Mês</TableHead><TableHead className="erp-table-identity-heading">Vendedor</TableHead><TableHead className="text-right">Meta</TableHead><TableHead className="text-right">Realizado</TableHead><TableHead className="w-64">Atingimento</TableHead><TableHead className="w-28" /></TableRow></TableHeader>
       <TableBody>
-        {loading ? <TableRow><TableCell colSpan={5} className="h-28 text-center"><Loader2 className="mx-auto size-5 animate-spin" /></TableCell></TableRow>
-          : records.length === 0 ? <TableRow><TableCell colSpan={5} className="h-28 text-center text-gray-500">Nenhuma meta em {year}. Defina a meta do mês da empresa ou de cada vendedor.</TableCell></TableRow>
-          : records.map(row => { const pct = Number(row.atingimento_percentual || 0)
+        {loading ? <TableRow><TableCell colSpan={6} className="h-28 text-center"><Loader2 className="mx-auto size-5 animate-spin" /></TableCell></TableRow>
+          : visible.length === 0 ? <TableRow><TableCell colSpan={6}><ErpEmptyState title={records.length ? 'Nenhum resultado encontrado' : `Nenhuma meta em ${year}`} description={records.length ? undefined : 'Defina a meta do mês da empresa ou de cada vendedor.'} /></TableCell></TableRow>
+          : visible.map(row => { const pct = Number(row.atingimento_percentual || 0)
             return <TableRow key={`${row.mes}-${row.vendedor}`}>
               <TableCell>{row.mes.slice(5)}/{row.mes.slice(0, 4)}</TableCell><TableCell className="font-medium">{row.vendedor}</TableCell>
               <TableCell className="text-right tabular-nums">{currency(row.meta)}</TableCell><TableCell className="text-right tabular-nums">{currency(row.realizado)}</TableCell>
               <TableCell><div className="flex items-center gap-2"><div className="h-2 flex-1 overflow-hidden rounded bg-gray-100"><div className={`h-full ${pct >= 100 ? 'bg-emerald-500' : 'bg-[#c9f20a]'}`} style={{ width: `${Math.min(100, pct)}%` }} /></div><span className="w-14 text-right text-sm tabular-nums">{pct.toLocaleString('pt-BR')}%</span></div></TableCell>
+              <TableCell className="text-right"><ErpRowActions items={[{ label: 'Alterar meta', onClick: () => setOpen({ mes: row.mes.slice(0, 7), vendedor_id: row.vendedor_id ?? sellers.find(item => item.nome === row.vendedor)?.id ?? '', valor: String(Number(row.meta)) }) }]} /></TableCell>
             </TableRow> })}
       </TableBody></Table></div>
-    {open ? <GoalDialog sellers={sellers} onClose={() => setOpen(false)} onSaved={() => { setOpen(false); void load() }} /> : null}
+    {open ? <GoalDialog initial={open} sellers={sellers} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); void load() }} /> : null}
   </div>
 }
 
-function GoalDialog({ sellers, onClose, onSaved }: { sellers: Option[]; onClose: () => void; onSaved: () => void }) {
-  const [values, setValues] = useState({ mes: erpClientToday().slice(0, 7), vendedor_id: '', valor: '' })
+function GoalDialog({ initial, sellers, onClose, onSaved }: { initial: GoalDraft; sellers: Option[]; onClose: () => void; onSaved: () => void }) {
+  const [values, setValues] = useState(initial)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   async function save() {

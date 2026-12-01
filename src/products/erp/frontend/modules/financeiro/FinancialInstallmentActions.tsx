@@ -27,11 +27,15 @@ type Allocation = { categoria_id: string; centro_custo_id: string; valor: string
 const today = () => erpClientToday()
 const currency = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(value || 0))
 
-export function FinancialInstallmentActions({ record, side, entityName, accounts, methods, categories = [], costCenters = [], canManage, canReverse, onChanged }: {
+export function FinancialInstallmentActions({ record, side, entityName, accounts, methods, categories = [], costCenters = [], canManage, canReverse, onChanged, onClose }: {
   record: FinancialInstallment; side: 'receber' | 'pagar'; entityName: string; accounts: Option[]; methods: Option[]
   categories?: Option[]; costCenters?: Option[]; canManage: boolean; canReverse: boolean; onChanged: () => Promise<void>
+  /** Aberto a partir do menu "Ações" da linha: sem botão próprio, fecha chamando onClose. */
+  onClose?: () => void
 }) {
-  const [open, setOpen] = useState(false)
+  const [openState, setOpenState] = useState(Boolean(onClose))
+  const open = onClose ? true : openState
+  const setOpen = (next: boolean) => { if (onClose) { if (!next) onClose() } else setOpenState(next) }
   const [mode, setMode] = useState<'composicao' | 'adiantamento' | 'aplicacao' | 'devolucao' | 'renegociacao' | 'rateio'>('composicao')
   const [composition, setComposition] = useState<Composition | null>(null)
   const [advances, setAdvances] = useState<Advance[]>([])
@@ -111,7 +115,7 @@ export function FinancialInstallmentActions({ record, side, entityName, accounts
   const selectedAdvance = advances.find((item) => item.id === advanceId)
 
   return <>
-    <Button variant="ghost" size="icon" title="Composicao e operações financeiras" onClick={() => { setOpen(true); setMode('composicao'); setError(null) }}><WalletCards className="size-4" /></Button>
+    {onClose ? null : <Button variant="ghost" size="icon" title="Composicao e operações financeiras" onClick={() => { setOpen(true); setMode('composicao'); setError(null) }}><WalletCards className="size-4" /></Button>}
     <Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto"><DialogHeader><DialogTitle>Composicao financeira — {entityName}</DialogTitle><DialogDescription>Consulte os valores, créditos e histórico das operações deste lançamento.</DialogDescription></DialogHeader>
 
       {error ? <div className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div> : null}

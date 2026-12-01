@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ErpPagination } from '@/products/erp/frontend/components/ErpPagination'
 import { ErpKpiCards, ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
-import { ErpActionBar, ErpEmptyState, ErpFilterBar, ErpSearchField } from '@/products/erp/frontend/components/ErpListControls'
+import { ErpActionBar, ErpEmptyState, ErpFilterBar, ErpRowActions, ErpSearchField } from '@/products/erp/frontend/components/ErpListControls'
 import { useErpAccess } from '@/products/erp/frontend/hooks/useErpAccess'
 import { parseErpResponse } from '@/products/erp/frontend/services/erpProfessionalClient'
 import { listKpiCards, type KpiValues } from '@/products/erp/shared/listKpis'
@@ -68,17 +68,17 @@ export function CostCentersPage() {
     {error ? <div role="alert" className="mx-5 mt-4 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-[14px] text-rose-700 md:mx-8 lg:mx-10">{error}</div> : null}
     <div className="min-h-[300px] flex-1 overflow-x-auto">
       <Table className="erp-workspace-table min-w-[640px] border-b border-[#e7e7e4]">
-        <TableHeader><TableRow className="bg-[#fbfbfa] hover:bg-[#fbfbfa]"><TableHead>Código</TableHead><TableHead>Nome</TableHead><TableHead>Situação</TableHead><TableHead className="w-48" /></TableRow></TableHeader>
+        <TableHeader><TableRow className="bg-[#fbfbfa] hover:bg-[#fbfbfa]"><TableHead>Código</TableHead><TableHead>Nome</TableHead><TableHead>Situação</TableHead><TableHead className="w-28" /></TableRow></TableHeader>
         <TableBody>{loading ? <TableRow><TableCell colSpan={4} className="h-32 text-center text-[#777]"><Loader2 className="mx-auto mb-2 size-5 animate-spin" />Carregando</TableCell></TableRow>
           : records.length === 0 ? <TableRow><TableCell colSpan={4}><ErpEmptyState /></TableCell></TableRow>
           : records.map(record => <TableRow key={record.id}>
             <TableCell>{record.codigo || '—'}</TableCell>
             <TableCell className="font-medium text-[#252525]">{record.nome}</TableCell>
             <TableCell><ErpStatusBadge status={record.status} /></TableCell>
-            <TableCell className="text-right">{canManage ? <div className="flex justify-end gap-2">
-              <button type="button" className="erp-selection-action" onClick={() => open(record)}>Editar</button>
-              <button type="button" className="erp-selection-action" disabled={saving} onClick={() => void save({ nome: record.nome, codigo: record.codigo, status: record.status === 'ativo' ? 'inativo' : 'ativo' }, record)}>{record.status === 'ativo' ? 'Inativar' : 'Ativar'}</button>
-            </div> : null}</TableCell>
+            <TableCell className="text-right">{canManage ? <ErpRowActions items={[
+              { label: 'Editar', onClick: () => open(record) },
+              { label: record.status === 'ativo' ? 'Inativar' : 'Ativar', disabled: saving, onClick: () => void save({ nome: record.nome, codigo: record.codigo, status: record.status === 'ativo' ? 'inativo' : 'ativo' }, record) },
+            ]} /> : null}</TableCell>
           </TableRow>)}</TableBody>
       </Table>
       <div className="px-5 py-3 md:px-8 lg:px-10"><ErpPagination page={page} pageSize={50} total={total} onPageChange={setPage} /></div>

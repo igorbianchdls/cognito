@@ -1,5 +1,6 @@
 'use client'
 
+import { createdRangeOptions, recurrenceOptions, valueRangeOptions } from '@/products/erp/shared/listRangeFilters'
 import { useErpConfirmation } from '@/products/erp/frontend/components/ErpConfirmation'
 
 import { ErpAttachments, ErpPaymentReceipts, uploadErpAttachment } from '@/products/erp/frontend/components/ErpAttachments'
@@ -8,7 +9,7 @@ import { useErpAccess } from '@/products/erp/frontend/hooks/useErpAccess'
 import { ErpMutation } from '@/products/erp/frontend/services/erpMutation'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Banknote, FileSpreadsheet, History, Loader2, Plus, RotateCcw } from 'lucide-react'
+import { Banknote, FileSpreadsheet, Loader2, Plus, RotateCcw } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -26,7 +27,7 @@ import { ErpAsyncCatalogSelect } from '@/products/erp/frontend/components/ErpAsy
 import { parseErpResponse } from '@/products/erp/frontend/services/erpProfessionalClient'
 import { FinancialInstallmentActions } from './FinancialInstallmentActions'
 import { financeKpiCards, type FinanceKpi, type FinanceKpiValues } from '@/products/erp/shared/financeKpis'
-import { ErpActionBar, ErpFilterBar, monthBounds, ErpSelectField, ErpSelectionBar, ErpSelectionAction, ErpTotalsFooter, ErpMonthField, ErpSearchField, appendFilterParams, type ErpFilterValues, type ErpMoreFilter } from '@/products/erp/frontend/components/ErpListControls'
+import { ErpActionBar, ErpRowActions, ErpFilterBar, monthBounds, ErpSelectField, ErpSelectionBar, ErpSelectionAction, ErpTotalsFooter, ErpMonthField, ErpSearchField, appendFilterParams, type ErpFilterValues, type ErpMoreFilter } from '@/products/erp/frontend/components/ErpListControls'
 import { FinancialRecurrences } from './FinancialRecurrences'
 import { useRouter } from 'next/navigation'
 import { ErpKpiCards, ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
@@ -82,6 +83,7 @@ export function PayablesWorkspacePage({ purchaseOnly = false }: { purchaseOnly?:
   const [totalRecords, setTotalRecords] = useState(0)
   const [catalogs, setCatalogs] = useState<Catalogs>(emptyCatalogs)
   const [query, setQuery] = useState('')
+  const [operationsRecord, setOperationsRecord] = useState<Payable | null>(null)
   const [moreFilters, setMoreFilters] = useState<ErpFilterValues>({})
   const [account, setAccount] = useState('')
   const [period, setPeriod] = useState(() => erpClientMonthStart())
@@ -294,7 +296,12 @@ export function PayablesWorkspacePage({ purchaseOnly = false }: { purchaseOnly?:
               {tableColumns.visibility.natureza ? <TableCell><span className="text-[13px] text-[#5f5f5f]">{record.tipo_lancamento === 'previsao' ? 'Previsão' : 'Obrigação efetiva'}</span></TableCell> : null}
               {tableColumns.visibility.principal ? <TableCell className="text-right tabular-nums">{currency(record.valor)}</TableCell> : null}{tableColumns.visibility.dinheiro ? <TableCell className="text-right tabular-nums">{currency(record.valor_pago)}</TableCell> : null}{tableColumns.visibility.credito ? <TableCell className="text-right tabular-nums">{currency(record.credito)}</TableCell> : null}<TableCell className="text-right font-medium tabular-nums">{currency(record.saldo)}</TableCell>
               <TableCell><ErpStatusBadge status={record.status} /></TableCell>
-              <TableCell><div className="flex justify-end"><FinancialInstallmentActions record={record} side="pagar" entityName={record.fornecedor} accounts={catalogs.financialAccounts} methods={catalogs.paymentMethods} categories={catalogs.categories} costCenters={catalogs.costCenters} canManage={canManage} canReverse={canReverse} onChanged={loadData} /><Button variant="ghost" size="icon" title="Histórico" onClick={() => void openHistory(record)}><History className="size-4" /></Button>{canManage && record.tipo_lancamento === 'previsao' ? <Button variant="ghost" size="sm" disabled={saving} onClick={() => void makeEffective(record)}>Efetivar</Button> : null}{canSettle && record.tipo_lancamento === 'efetivo' && record.saldo > 0 && !['pago','cancelado','renegociado'].includes(record.status) ? <Button variant="ghost" size="icon" title="Registrar pagamento" onClick={() => openPayment(record)}><Banknote className="size-4" /></Button> : null}</div></TableCell>
+              <TableCell className="text-right"><ErpRowActions items={[
+                canSettle && record.tipo_lancamento === 'efetivo' && record.saldo > 0 && !['pago','cancelado','renegociado'].includes(record.status) && { label: 'Pagar', onClick: () => openPayment(record) },
+                canManage && record.tipo_lancamento === 'previsao' && { label: 'Efetivar', disabled: saving, onClick: () => void makeEffective(record) },
+                { label: 'Composição e operações', onClick: () => setOperationsRecord(record) },
+                { label: 'Histórico e anexos', onClick: () => void openHistory(record) },
+              ]} /></TableCell>
             </TableRow>
           })}
         </TableBody>
@@ -319,6 +326,7 @@ export function PayablesWorkspacePage({ purchaseOnly = false }: { purchaseOnly?:
       <div className="grid gap-2 md:col-span-2"><Label>Observacoes</Label><Textarea value={notes} onChange={(event) => setNotes(event.target.value)} /></div>
     </div><div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setExpenseOpen(false)}>Cancelar</Button><Button disabled={saving || !canManage} onClick={() => void saveExpense()}>{saving ? <Loader2 className="size-4 animate-spin" /> : null}Salvar despesa</Button></div></DialogContent></Dialog>
 
+    {operationsRecord ? <FinancialInstallmentActions key={operationsRecord.parcela_id} record={operationsRecord} side="pagar" entityName={operationsRecord.fornecedor} accounts={catalogs.financialAccounts} methods={catalogs.paymentMethods} categories={catalogs.categories} costCenters={catalogs.costCenters} canManage={canManage} canReverse={canReverse} onChanged={loadData} onClose={() => setOperationsRecord(null)} /> : null}
     <Dialog open={paymentOpen} onOpenChange={setPaymentOpen}><DialogContent className="max-w-xl"><DialogHeader><DialogTitle>Registrar pagamento</DialogTitle></DialogHeader><div className="grid gap-4 py-2 md:grid-cols-2"><FormInput label="Valor principal" value={paymentAmount} onChange={setPaymentAmount} type="number" /><FormInput label="Data do pagamento" value={paymentDate} onChange={setPaymentDate} type="date" /><FormSelect label="Conta de pagamento" value={financialAccountId} onChange={setFinancialAccountId} options={catalogs.financialAccounts.map((item) => [item.id, item.nome])} /><FormSelect label="Forma de pagamento" value={paymentMethodId} onChange={setPaymentMethodId} options={catalogs.paymentMethods.map((item) => [item.id, item.nome])} /><FormInput label="Juros" value={interest} onChange={setInterest} type="number" /><FormInput label="Multa" value={fine} onChange={setFine} type="number" /><FormInput label="Desconto" value={discount} onChange={setDiscount} type="number" /><FormInput label="Tarifa" value={fee} onChange={setFee} type="number" /><div className="md:col-span-2 rounded-md bg-gray-50 p-4"><p className="text-xs text-gray-500">Saída da conta financeira</p><p className="mt-1 text-xl font-semibold">{currency(cashOut)}</p></div><label className="grid gap-1 text-sm md:col-span-2"><span className="text-xs font-medium text-gray-600">Comprovante (opcional)</span><input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" className="text-sm" onChange={(event) => setReceiptFile(event.target.files?.[0] || null)} /></label></div><div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setPaymentOpen(false)}>Cancelar</Button><Button disabled={saving || !canSettle} onClick={() => void savePayment()}>{saving ? <Loader2 className="size-4 animate-spin" /> : null}Confirmar pagamento</Button></div></DialogContent></Dialog>
 
     <Dialog open={historyOpen} onOpenChange={setHistoryOpen}><DialogContent className="max-w-5xl"><DialogHeader><DialogTitle>Histórico de pagamentos</DialogTitle></DialogHeader>{selected ? <ErpAttachments documento="conta_pagar" registroId={selected.conta_id} canManage={access.can('erp.financeiro.gerenciar')} title="Anexos do título" /> : null}{selected && payments.length ? <ErpPaymentReceipts payments={payments} canManage={canSettle} /> : null}<div className="max-h-[60vh] overflow-auto rounded-md border"><Table><TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Parcela</TableHead><TableHead>Conta / metodo</TableHead><TableHead className="text-right">Principal</TableHead><TableHead className="text-right">Encargos</TableHead><TableHead className="text-right">Desconto</TableHead><TableHead className="text-right">Taxa</TableHead><TableHead className="text-right">Dinheiro</TableHead><TableHead>Situacao</TableHead><TableHead className="w-12" /></TableRow></TableHeader><TableBody>{payments.length === 0 ? <TableRow><TableCell colSpan={10} className="h-24 text-center text-gray-500">Nenhum pagamento registrado.</TableCell></TableRow> : payments.map((payment) => { const reversed = Boolean(payment.estornado_em || payment.estorno_de_pagamento_id); return <TableRow key={payment.id}><TableCell>{payment.data_pagamento}</TableCell><TableCell>{payment.numero_parcela}</TableCell><TableCell><p>{payment.conta_financeira || '-'}</p><p className="text-xs text-gray-500">{payment.metodo_pagamento || '-'}</p></TableCell><TableCell className="text-right">{currency(payment.valor)}</TableCell><TableCell className="text-right">{currency(payment.juros + payment.multa)}</TableCell><TableCell className="text-right">{currency(payment.desconto)}</TableCell><TableCell className="text-right">{currency(payment.taxa)}</TableCell><TableCell className="text-right font-medium">{currency(payment.valor_liquido)}</TableCell><TableCell><Badge variant="outline">{payment.estorno_de_pagamento_id ? 'Estorno' : payment.estornado_em ? 'Estornado' : 'Confirmado'}</Badge></TableCell><TableCell>{canReverse && !reversed ? <Button variant="ghost" size="icon" title="Estornar" disabled={saving} onClick={() => void reversePayment(payment)}><RotateCcw className="size-4" /></Button> : null}</TableCell></TableRow> })}</TableBody></Table></div></DialogContent></Dialog>
@@ -334,6 +342,9 @@ const PAYABLE_FILTERS: ErpMoreFilter[] = [
   { id: 'status', label: 'Situação', options: PAYABLE_STATUS },
   { id: 'origem', label: 'Origem', options: [['manual', 'Manual'], ['compra', 'Compra'], ['recorrencia', 'Recorrência'], ['xml', 'XML'], ['integracao', 'Integração']] },
   { id: 'tipo_lancamento', label: 'Lançamento', options: LAUNCH_TYPES },
+  { id: 'recorrencia', label: 'Recorrência', multiple: true, options: recurrenceOptions() },
+  { id: 'faixa_valor', label: 'Valor da parcela', multiple: true, options: valueRangeOptions() },
+  { id: 'data_cadastro', label: 'Data de cadastro', options: createdRangeOptions() },
 ]
 const PURCHASE_FILTERS: ErpMoreFilter[] = [PAYABLE_FILTERS[0], PAYABLE_FILTERS[2]]
 function Filter({ value, onChange, label, options }: { value: string; onChange: (value: string) => void; label: string; options: string[][] }) { return <select value={value} className="h-10 rounded-md bg-gray-50 px-3 text-sm" onChange={(event) => onChange(event.target.value)}><option value="">{label}</option>{options.map(([key, text]) => <option key={key} value={key}>{text}</option>)}</select> }
