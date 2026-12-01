@@ -10,7 +10,7 @@ import { ErpMutation } from '@/products/erp/frontend/services/erpMutation'
 
 import { useRouter } from 'next/navigation'
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
-import { Banknote, FileSpreadsheet, Loader2, RotateCcw } from 'lucide-react'
+import { Banknote, FileSpreadsheet, Loader2, Plus, RotateCcw } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -24,6 +24,7 @@ import { ErpRecordIdentity } from '@/products/erp/frontend/components/ErpRecordI
 import { ErpPagination } from '@/products/erp/frontend/components/ErpPagination'
 import { parseErpResponse } from '@/products/erp/frontend/services/erpProfessionalClient'
 import { FinancialInstallmentActions } from './FinancialInstallmentActions'
+import { FinancialEntryForm } from './FinancialEntryForm'
 import { financeKpiCards, type FinanceKpi, type FinanceKpiValues } from '@/products/erp/shared/financeKpis'
 import { ErpActionBar, ErpRowActions, ErpFilterBar, monthBounds, ErpSelectField, ErpSelectionBar, ErpSelectionAction, ErpTotalsFooter, ErpMonthField, ErpSearchField, appendFilterParams, type ErpFilterValues, type ErpMoreFilter } from '@/products/erp/frontend/components/ErpListControls'
 import { ErpKpiCards, ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
@@ -71,6 +72,7 @@ export function ReceivablesWorkspacePage() {
   const [catalogs, setCatalogs] = useState<Catalogs>({ financialAccounts: [], paymentMethods: [] })
   const [query, setQuery] = useState('')
   const deferredQuery = useDeferredValue(query)
+  const [incomeOpen, setIncomeOpen] = useState(false)
   const [operationsRecord, setOperationsRecord] = useState<Receivable | null>(null)
   const [moreFilters, setMoreFilters] = useState<ErpFilterValues>({})
   const [account, setAccount] = useState('')
@@ -191,6 +193,7 @@ export function ReceivablesWorkspacePage() {
   return <div className="flex min-h-full flex-col bg-white">
     <ErpWorkspaceHeader section="Financeiro" title="Contas a receber" menuItems={[{ label: 'Atualizar dados', onSelect: () => void loadData() }]} />
     <ErpActionBar actions={[
+      ...(access.can('erp.financeiro.gerenciar') ? [{ label: 'Nova receita', primary: true, icon: <Plus className="size-4" />, onClick: () => { setError(null); setIncomeOpen(true) } }] : []),
       { label: 'Importar planilha', icon: <FileSpreadsheet className="size-4" />, onClick: () => router.push('/erp/cadastros/importacoes') },
     ]} />
     <ErpFilterBar more={{ filters: [...RECEIVABLE_FILTERS, ...catalogFilters(catalogs)], values: moreFilters, onChange: values => { setMoreFilters(values); setPage(1) } }}>
@@ -229,6 +232,7 @@ export function ReceivablesWorkspacePage() {
       <div className="px-5 py-3 md:px-8 lg:px-10"><ErpPagination page={page} pageSize={50} total={totalRecords} onPageChange={setPage} /></div>
     </div>
 
+    {incomeOpen ? <FinancialEntryForm side="receber" open onOpenChange={setIncomeOpen} catalogs={{ ...catalogs, categories: catalogs.categories ?? [], costCenters: catalogs.costCenters ?? [] }} canSettle={canSettle} onSaved={loadData} /> : null}
     {operationsRecord ? <FinancialInstallmentActions key={operationsRecord.parcela_id} record={operationsRecord} side="receber" entityName={operationsRecord.cliente} accounts={catalogs.financialAccounts} methods={catalogs.paymentMethods} categories={catalogs.categories} costCenters={catalogs.costCenters} canManage={access.can('erp.financeiro.gerenciar')} canReverse={canReverse} onChanged={loadData} onClose={() => setOperationsRecord(null)} /> : null}
     <Dialog open={paymentOpen} onOpenChange={setPaymentOpen}><DialogContent className="max-w-xl"><DialogHeader><DialogTitle>Registrar recebimento</DialogTitle></DialogHeader><div className="grid gap-4 py-2 md:grid-cols-2"><FormInput label="Valor principal" value={paymentAmount} onChange={setPaymentAmount} type="number" /><FormInput label="Data do recebimento" value={paymentDate} onChange={setPaymentDate} type="date" /><FormSelect label="Conta de recebimento" value={financialAccountId} onChange={setFinancialAccountId} options={catalogs.financialAccounts} /><FormSelect label="Forma de recebimento" value={paymentMethodId} onChange={setPaymentMethodId} options={catalogs.paymentMethods} /><FormInput label="Juros" value={interest} onChange={setInterest} type="number" /><FormInput label="Multa" value={fine} onChange={setFine} type="number" /><FormInput label="Desconto" value={discount} onChange={setDiscount} type="number" /><FormInput label="Tarifa" value={fee} onChange={setFee} type="number" /><div className="md:col-span-2 rounded-md bg-gray-50 p-4"><p className="text-xs text-gray-500">Entrada liquida na conta</p><p className="mt-1 text-xl font-semibold">{currency(cashIn)}</p></div>{catalogs.paymentMethods.find((method) => String(method.id) === String(paymentMethodId))?.tipo === 'cartao_credito' ? <label className="grid gap-1 text-sm"><span className="text-xs font-medium text-gray-600">Parcelas no cartão</span><input type="number" min={1} max={24} className="h-10 rounded-md border px-3 text-sm" value={cardInstallments} onChange={(event) => setCardInstallments(event.target.value)} /></label> : null}<label className="grid gap-1 text-sm md:col-span-2"><span className="text-xs font-medium text-gray-600">Comprovante (opcional)</span><input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" className="text-sm" onChange={(event) => setReceiptFile(event.target.files?.[0] || null)} /></label></div><div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setPaymentOpen(false)}>Cancelar</Button><Button disabled={saving || !canSettle} onClick={() => void savePayment()}>{saving ? <Loader2 className="size-4 animate-spin" /> : null}Confirmar recebimento</Button></div></DialogContent></Dialog>
 

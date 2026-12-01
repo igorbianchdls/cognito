@@ -5,7 +5,7 @@ import { useErpConfirmation } from '@/products/erp/frontend/components/ErpConfir
 
 import { ErpMutation } from '@/products/erp/frontend/services/erpMutation';
 import { Plus, Printer } from "lucide-react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
     useCallback,
     useDeferredValue,
@@ -24,7 +24,7 @@ import { SaleEditorDialog } from './SaleEditorDialog';
 import { SaleFiscalDialog } from './SaleFiscalDialog';
 import { SaleFulfillDialog } from './SaleFulfillDialog';
 import { SalesTable } from './SalesTable';
-import { Catalogs, FulfillItem, SaleRecord, currency, emptyCatalogs, newItem, parseResponse, today } from './salesWorkspaceModel';
+import { Catalogs, FulfillItem, SaleRecord, currency, emptyCatalogs, emptySaleExtras, itemDescription, newItem, parseResponse, today } from './salesWorkspaceModel';
 import { useSaleForm } from './useSaleForm';
 
 /**
@@ -36,13 +36,16 @@ export function SalesWorkspacePage({
 }: {
   initialDocumentType?: SaleDocumentFilter;
 }) {
+  const router = useRouter();
   const tipo = useSearchParams().get("tipo");
   const startType: SaleDocumentFilter = initialDocumentType ?? (tipo === "orcamento" ? "orcamento" : tipo === "todos" ? "" : "venda");
   const confirmAction = useErpConfirmation()
 
   const [documentFilter, setDocumentFilter] = useState<SaleDocumentFilter>(startType);
   // Tipo do documento aberto no editor (nova venda, novo orçamento ou o que está sendo editado).
-  const [editorType, setEditorType] = useState<"venda" | "orcamento">("venda");
+  // ?novo=venda|orcamento (vindo do formulário de contrato) abre o formulário já no tipo escolhido.
+  const novo = useSearchParams().get("novo");
+  const [editorType, setEditorType] = useState<"venda" | "orcamento">(novo === "orcamento" ? "orcamento" : "venda");
   const isQuote = editorType === "orcamento";
   const [detailsType, setDetailsType] = useState<"venda" | "orcamento">("venda");
   const [period, setPeriod] = useState(() => erpClientMonthStart());
@@ -60,7 +63,7 @@ export function SalesWorkspacePage({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [editorOpen, setEditorOpen] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(novo === "venda" || novo === "orcamento");
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [fiscalOpen, setFiscalOpen] = useState(false);
   const [fiscalLoading, setFiscalLoading] = useState(false);
@@ -147,6 +150,7 @@ export function SalesWorkspacePage({
     setBillingEmails("");
     setBillingWhatsapp("");
     setNotes("");
+    form.setExtras(emptySaleExtras());
     setInstallments([
       {
         numero: 1,
@@ -163,7 +167,7 @@ export function SalesWorkspacePage({
 
 
   const [createOperation] = useState(()=>new ErpMutation(undefined,true));
-  async function saveSale() {
+  async function saveSale(again = false) {
     if (saving) return;
     if (discountError) {setError(discountError);return;}
     setSaving(true);
@@ -186,7 +190,7 @@ export function SalesWorkspacePage({
                 itens: items.map((item) => ({
                   tipo: item.tipo,
                   item_id: item.itemId,
-                  descricao: item.descricao,
+                  descricao: itemDescription(item),
                   quantidade: item.quantidade,
                   valor_unitario: item.valorUnitario,
                   desconto: item.desconto,
@@ -204,12 +208,33 @@ export function SalesWorkspacePage({
                   .filter(Boolean),
                 cobranca_whatsapp: billingWhatsapp,
                 observacoes: notes,
+                observacoes_pagamento: isQuote ? undefined : form.extras.observacoesPagamento,
+                tabela_preco_id: form.extras.tabelaPrecoId || null,
+                ...(!isQuote && items.some(item => item.tipo === 'produto') ? {
+                  transportadora_id: form.extras.transportadoraId || null, modalidade_frete: form.extras.modalidadeFrete || null,
+                  volumes: form.extras.volumes || null, peso_bruto: form.extras.pesoBruto || null,
+                } : {}),
 
       }};
       if (editingSale) await parseResponse(await fetch(`/api/erp/vendas/${editingSale.id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,expectedVersion:editingSale.version})}));
-      else await createOperation.submit('/api/erp/vendas',payload);
-      setEditorOpen(false);
+      else {
+        const created = await createOperation.submit<{ record?: { id?: string; versao?: number }; id?: string; versao?: number }>('/api/erp/vendas',payload);
+        // "Aprovado": confirma ao salvar (gera contas a receber e reserva estoque).
+        const createdId = String(created?.record?.id ?? created?.id ?? '');
+        if (!isQuote && form.extras.situacao === 'aprovado' && createdId) {
+          try {
+            await parseResponse(await fetch(`/api/erp/vendas/${createdId}/confirmar`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
+              body: JSON.stringify({ values: { expectedVersion: Number(created?.record?.versao ?? created?.versao ?? 1) } }) }));
+          } catch (confirmError) {
+            setEditorOpen(false); await loadData();
+            setError(`Venda salva em andamento, mas não confirmada: ${confirmError instanceof Error ? confirmError.message : 'confirme pela lista.'}`);
+            return;
+          }
+        }
+      }
       await loadData();
+      if (again && !editingSale) { const type = editorType; resetForm(); setEditorType(type); return; }
+      setEditorOpen(false);
     } catch (saveError) {
       setError(
         saveError instanceof Error
@@ -437,6 +462,9 @@ export function SalesWorkspacePage({
       setDiscountType(sale.tipo_desconto === "percentual" ? "percentual" : "valor");
       setFreight(String(sale.frete || 0));
       setNotes(String(sale.observacoes || ""));
+      form.setExtras({ ...emptySaleExtras(), situacao: 'em_andamento', tabelaPrecoId: String(sale.tabela_preco_id || ''), tabelaPrecoNome: '',
+        observacoesPagamento: String(sale.observacoes_pagamento || ''), transportadoraId: String(sale.transportadora_id || ''),
+        modalidadeFrete: String(sale.modalidade_frete || ''), volumes: sale.volumes == null ? '' : String(sale.volumes), pesoBruto: sale.peso_bruto == null ? '' : String(sale.peso_bruto), pesoLiquido: '' });
       setBillingEmails(
         Array.isArray(sale.cobranca_emails)
           ? sale.cobranca_emails.join(", ")
@@ -449,6 +477,7 @@ export function SalesWorkspacePage({
           tipo: item.tipo === "servico" ? "servico" : "produto",
           itemId: String(item.item_id || ""),
           descricao: String(item.descricao || ""),
+          nome: String(item.descricao || ""),
           unidade: "UN",
           quantidade: String(item.quantidade || 1),
           valorUnitario: String(item.valor_unitario || 0),
@@ -526,7 +555,8 @@ export function SalesWorkspacePage({
       <SalesTable records={records} loading={loading} selectedIds={selectedIds} setSelectedIds={setSelectedIds} showSaleColumns={documentFilter !== "orcamento"} canManage={canManage} page={page} totalRecords={totalRecords} setPage={setPage} openDetails={openDetails} openFiscalPreflight={openFiscalPreflight} openEdit={openEdit} runQuoteAction={runQuoteAction} runAction={runAction} openFulfill={openFulfill} />
       {kpis ? <ErpTotalsFooter title={documentFilter === "orcamento" ? "Total dos orçamentos" : "Total das vendas"} items={[{ label: "Total (R$)", value: currency(kpis.todos.valor) }]} /> : null}
 
-      <SaleEditorDialog editorOpen={editorOpen} setEditorOpen={setEditorOpen} isQuote={isQuote} editingSale={editingSale} catalogs={catalogs} setCatalogs={setCatalogs} saving={saving} saveSale={saveSale} form={form} />
+      <SaleEditorDialog editorOpen={editorOpen} setEditorOpen={setEditorOpen} isQuote={isQuote} editingSale={editingSale} catalogs={catalogs} setCatalogs={setCatalogs} saving={saving} saveSale={saveSale} form={form} error={editorOpen ? error : null}
+        onChangeType={type => { if (type === 'recorrente') { setEditorOpen(false); router.push('/erp/vendas/contratos?novo=1'); return; } setEditorType(type); }} />
       <SaleFulfillDialog fulfillOpen={fulfillOpen} setFulfillOpen={setFulfillOpen} fulfillSale={fulfillSale} fulfillItems={fulfillItems} setFulfillItems={setFulfillItems} saving={saving} fulfill={fulfill} />
       <SaleFiscalDialog fiscalOpen={fiscalOpen} setFiscalOpen={setFiscalOpen} fiscalLoading={fiscalLoading} fiscalResult={fiscalResult} />
       <ErpDocumentDetailsDialog

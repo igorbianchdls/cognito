@@ -228,3 +228,20 @@
   [data-sidebar="sidebar"], [data-slot="sidebar"], .erp-actions, .erp-filterbar, .erp-selected, .erp-workspace-header-actions { display: none !important; }
   .erp-kpi { break-inside: avoid; }
 }
+
+/* Formulários em tela cheia (ErpFullForm). */
+.erp-fullform-cancel { height: 40px; padding: 0 18px; border: 1px solid #c9ced4; border-radius: 6px; background: #f6f8fb; color: #1f4f9a; font-size: 14px; font-weight: 600; }
+.erp-fullform-cancel:hover { background: #eaf1fb; }
+.erp-fullform-save { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 20px; border-radius: 6px; background: #1a8a3c; color: #fff; font-size: 14px; font-weight: 600; }
+.erp-fullform-save:hover { background: #157432; }
+.erp-fullform-save:disabled { opacity: .55; cursor: not-allowed; }
+.erp-field { height: 40px; width: 100%; min-width: 0; border: 1px solid #c9ced4; border-radius: 6px; background: #fff; padding: 0 12px; font-size: 14px; color: #1f2328; }
+.erp-field:focus { outline: 2px solid #1f6feb33; border-color: #1f6feb; }
+.erp-field:disabled, .erp-field[readonly] { background: #f1f4f8; color: #6f757c; }
+textarea.erp-field { height: auto; min-height: 72px; padding: 8px 12px; }
+.erp-field-money { display: flex; }
+.erp-field-money > span { display: inline-flex; align-items: center; padding: 0 10px; border: 1px solid #c9ced4; border-right: 0; border-radius: 6px 0 0 6px; background: #f1f4f8; color: #5f6670; font-size: 13px; }
+.erp-field-money > .erp-field { border-radius: 0 6px 6px 0; }
+.erp-items-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.erp-items-table th { background: #f1f4f8; padding: 10px 8px; text-align: left; font-size: 13px; font-weight: 600; color: #3d434a; }
+.erp-items-table td { padding: 8px; vertical-align: top; border-bottom: 1px solid #eef0f3; }

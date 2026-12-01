@@ -92,21 +92,36 @@ export async function createSalesContract(
       "INVALID_REFERENCE",
       "Cliente ativo não encontrado.",
     );
-  const item = await client.query(
-    `SELECT id FROM erp.${v.servico_id ? "servicos" : "produtos"} WHERE empresa_id=$1 AND id=$2 AND ativo AND excluido_em IS NULL`,
-    [input.tenantId, v.servico_id || v.produto_id],
-  );
-  if (!item.rows[0])
-    throw new ErpDomainError("INVALID_REFERENCE", "Item ativo não encontrado.");
-  const total = lineTotal(v.quantidade, v.valor_unitario);
-  if (total <= 0)
-    throw new ErpDomainError(
-      "INVALID_AMOUNT",
-      "O contrato precisa ter valor positivo.",
+  // Itens: lista nova (`itens`) ou o item único do formato antigo.
+  const lines = (v.itens?.length ? v.itens : [{ produto_id: v.produto_id, servico_id: v.servico_id, descricao: v.item_descricao || v.descricao, quantidade: Number(v.quantidade), valor_unitario: v.valor_unitario!, desconto: 0 }])
+  const items: Array<{ produto_id: number | null; servico_id: number | null; descricao: string; quantidade: number; valor_unitario: number; desconto: number; total: number }> = []
+  for (const [index, line] of lines.entries()) {
+    const found = await client.query(
+      `SELECT id, nome FROM erp.${line.servico_id ? "servicos" : "produtos"} WHERE empresa_id=$1 AND id=$2 AND ativo AND excluido_em IS NULL`,
+      [input.tenantId, line.servico_id || line.produto_id],
     );
+    if (!found.rows[0]) throw new ErpDomainError("INVALID_REFERENCE", `Item ${index + 1}: produto ou serviço ativo não encontrado.`);
+    const desconto = Number(line.desconto || 0)
+    const total = lineTotal(line.quantidade, line.valor_unitario, desconto);
+    if (total <= 0) throw new ErpDomainError("INVALID_AMOUNT", `Item ${index + 1}: o valor precisa ser positivo.`);
+    items.push({ produto_id: line.produto_id ? Number(line.produto_id) : null, servico_id: line.servico_id ? Number(line.servico_id) : null,
+      descricao: (line.descricao || String(found.rows[0].nome)).slice(0, 500), quantidade: Number(line.quantidade), valor_unitario: Number(line.valor_unitario), desconto, total });
+  }
+  // Classificação e cobrança: só referências ativas desta empresa.
+  for (const [field, table, label] of [['categoria_id', 'categorias', 'Categoria'], ['centro_custo_id', 'centros_custo', 'Centro de custo'], ['conta_financeira_id', 'contas_financeiras', 'Conta'], ['metodo_pagamento_id', 'metodos_pagamento', 'Forma de pagamento']] as const) {
+    if (!v[field]) continue
+    const ref = await client.query(`SELECT 1 FROM erp.${table} WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL`, [input.tenantId, v[field]]);
+    if (!ref.rows[0]) throw new ErpDomainError("INVALID_REFERENCE", `${label} não encontrada nesta empresa.`);
+  }
+  if (v.vendedor_id) {
+    const seller = await client.query("SELECT 1 FROM erp.entidades WHERE empresa_id=$1 AND id=$2 AND eh_vendedor AND excluido_em IS NULL", [input.tenantId, v.vendedor_id]);
+    if (!seller.rows[0]) throw new ErpDomainError("INVALID_REFERENCE", "Vendedor não encontrado nesta empresa.");
+  }
+  const ref = (value: unknown) => value ? Number(value) : null
   const result = await client.query(
-    `INSERT INTO erp.contratos_vendas (empresa_id,cliente_id,numero,descricao,data_inicio,data_fim,periodicidade,dia_vencimento,proxima_geracao_em,status,chave_idempotencia,metadata,criado_por,atualizado_por)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$5,'rascunho',$9,$10::jsonb,$11,$11) RETURNING id`,
+    `INSERT INTO erp.contratos_vendas (empresa_id,cliente_id,numero,descricao,data_inicio,data_fim,periodicidade,dia_vencimento,proxima_geracao_em,status,chave_idempotencia,metadata,criado_por,atualizado_por,
+       categoria_id,centro_custo_id,conta_financeira_id,metodo_pagamento_id,observacoes,vendedor_id)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,coalesce($12::date,$5),'rascunho',$9,$10::jsonb,$11,$11,$13,$14,$15,$16,$17,$18) RETURNING id`,
     [
       input.tenantId,
       v.cliente_id,
@@ -119,12 +134,15 @@ export async function createSalesContract(
       key,
       JSON.stringify({ commercialRequest: v }),
       input.actorId,
+      v.data_primeira_venda || null,
+      ref(v.categoria_id), ref(v.centro_custo_id), ref(v.conta_financeira_id), ref(v.metodo_pagamento_id), v.observacoes || null, ref(v.vendedor_id),
     ],
   );
   const id = result.rows[0].id;
   const version = await client.query(
-    `INSERT INTO erp.contratos_vendas_versoes(empresa_id,contrato_id,numero,vigencia_inicio,vigencia_fim,periodicidade,dia_vencimento,motivo,cliente_snapshot,criado_por)
-    VALUES($1,$2,1,$3,$4,$5,$6,'Criação do contrato',$7::jsonb,$8) RETURNING id`,
+    `INSERT INTO erp.contratos_vendas_versoes(empresa_id,contrato_id,numero,vigencia_inicio,vigencia_fim,periodicidade,dia_vencimento,motivo,cliente_snapshot,criado_por,
+       categoria_id,centro_custo_id,conta_financeira_id,metodo_pagamento_id)
+    VALUES($1,$2,1,$3,$4,$5,$6,'Criação do contrato',$7::jsonb,$8,$9,$10,$11,$12) RETURNING id`,
     [
       input.tenantId,
       id,
@@ -134,24 +152,15 @@ export async function createSalesContract(
       v.dia_vencimento,
       JSON.stringify(customer.rows[0]),
       input.actorId,
+      ref(v.categoria_id), ref(v.centro_custo_id), ref(v.conta_financeira_id), ref(v.metodo_pagamento_id),
     ],
   );
-  await client.query(
-    `INSERT INTO erp.contratos_vendas_itens(empresa_id,contrato_id,contrato_versao_id,item_logico,produto_id,servico_id,descricao,quantidade,valor_unitario,total,criado_por,atualizado_por)
-    VALUES($1,$2,$3,'1',$4,$5,$6,$7,$8,$9,$10,$10)`,
-    [
-      input.tenantId,
-      id,
-      version.rows[0].id,
-      v.produto_id || null,
-      v.servico_id || null,
-      v.item_descricao || v.descricao,
-      v.quantidade,
-      v.valor_unitario,
-      total,
-      input.actorId,
-    ],
-  );
+  for (const [index, item] of items.entries())
+    await client.query(
+      `INSERT INTO erp.contratos_vendas_itens(empresa_id,contrato_id,contrato_versao_id,item_logico,produto_id,servico_id,descricao,quantidade,valor_unitario,desconto,total,criado_por,atualizado_por)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12)`,
+      [input.tenantId, id, version.rows[0].id, String(index + 1), item.produto_id, item.servico_id, item.descricao, item.quantidade, item.valor_unitario, item.desconto, item.total, input.actorId],
+    );
   // CT-10 e CT-11 (antes no banco, BD-40): a versão vale com item e dentro do contrato; o contrato só ativa com versão valendo.
   const firstVersionItems = Number((await client.query(
     "SELECT count(*)::int AS n FROM erp.contratos_vendas_itens WHERE empresa_id=$1 AND contrato_versao_id=$2",
@@ -403,8 +412,8 @@ export async function generateContractSales(input: Actor & { until?: string }) {
       const due = contractDueDate(start, end, v);
       await assertErpPeriodOpen(client,{tenantId:input.tenantId,module:'vendas',date:start});
       const sale = await client.query(
-        `INSERT INTO erp.vendas(empresa_id,cliente_id,numero,data_venda,data_competencia,status,situacao,origem,categoria_id,centro_custo_id,conta_financeira_id,metodo_pagamento_id,subtotal,total,condicao_pagamento,chave_idempotencia,criado_por,atualizado_por)
-        VALUES($1,$2,$3,$4,$4,'rascunho','em_aberto','contrato',$5,$6,$7,$8,$9,$9,$10::jsonb,$11,$12,$12) RETURNING id`,
+        `INSERT INTO erp.vendas(empresa_id,cliente_id,numero,data_venda,data_competencia,status,situacao,origem,categoria_id,centro_custo_id,conta_financeira_id,metodo_pagamento_id,subtotal,total,condicao_pagamento,chave_idempotencia,criado_por,atualizado_por,vendedor_id)
+        VALUES($1,$2,$3,$4,$4,'rascunho','em_aberto','contrato',$5,$6,$7,$8,$9,$9,$10::jsonb,$11,$12,$12,$13) RETURNING id`,
         [
           input.tenantId,
           c.cliente_id,
@@ -422,6 +431,7 @@ export async function generateContractSales(input: Actor & { until?: string }) {
           }),
           key,
           input.actorId,
+          c.vendedor_id ?? null,
         ],
       );
       const saleId = sale.rows[0].id;

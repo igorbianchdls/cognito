@@ -79,6 +79,21 @@ export async function readStockCountSnapshot(tenantId: number, localId: number, 
   return result
 }
 
+/** Contagem salva para depois: local, motivo e produtos com o que já foi contado. */
+export async function readInventoryDraft(tenantId: number, inventoryId: number) {
+  requiredId(inventoryId, 'Inventário')
+  const header = await runQuery<{ id: string; status: string; local_estoque_id: string; data: string; motivo: string | null }>(
+    `SELECT id::text, status, local_estoque_id::text, data_inventario::text AS data, metadata->>'motivo' AS motivo
+     FROM erp.inventarios WHERE empresa_id = $1 AND id = $2 AND excluido_em IS NULL`, [tenantId, inventoryId])
+  if (!header[0]) throw new ErpDomainError('NOT_FOUND', 'Inventário não encontrado.', 404)
+  if (header[0].status !== 'em_contagem') throw new ErpDomainError('INVALID_STATE', 'Este inventário já foi concluído.', 409)
+  const itens = await runQuery(
+    `SELECT i.produto_id::text, p.nome, i.quantidade_contada FROM erp.inventarios_itens i
+     JOIN erp.produtos p ON p.empresa_id = i.empresa_id AND p.id = i.produto_id
+     WHERE i.empresa_id = $1 AND i.inventario_id = $2 ORDER BY i.id`, [tenantId, inventoryId])
+  return { ...header[0], itens }
+}
+
 function optionalText(value: unknown) {
   const normalized = String(value ?? '').trim()
   return normalized || null
@@ -229,6 +244,39 @@ export async function applyStockMovement(
     [input.tenantId, input.produtoId, input.localEstoqueId, input.documentoEstoqueId || null,
       input.tipo, movementQuantity, inputCost, nextAverage, nextQuantity, input.origemTipo,
       input.origemId || null, input.chaveIdempotencia, input.actorId, requestHash, operationDate, input.motivo || null],
+  )
+  return created.rows[0]
+}
+
+/** Ajuste de custo médio: troca o custo do saldo sem mexer na quantidade e deixa o registro no histórico. */
+async function applyAverageCostAdjustment(
+  client: Pick<SQLClient, 'query'>,
+  input: ActorInput & { produtoId: number; localEstoqueId: number; custoMedio: number; chaveIdempotencia: string; dataOperacional?: string; motivo: string },
+) {
+  if (!Number.isFinite(input.custoMedio) || input.custoMedio < 0 || input.custoMedio >= 1e12) throw new ErpDomainError('STOCK_OPERATION_INVALID', 'Custo médio inválido.')
+  await stockLock(client, input.tenantId)
+  const custo = Number(input.custoMedio.toFixed(6))
+  const requestHash = fingerprint({ produto: input.produtoId, local: input.localEstoqueId, custo, tipo: 'ajuste_custo', data: input.dataOperacional })
+  const duplicate = await client.query(`SELECT id, request_hash FROM erp.movimentacoes_estoque WHERE empresa_id = $1 AND chave_idempotencia = $2`, [input.tenantId, input.chaveIdempotencia])
+  if (duplicate.rows[0]) { assertSameRequest(duplicate.rows[0].request_hash, requestHash); return { id: duplicate.rows[0].id } }
+  const operationDate = dateText(input.dataOperacional)
+  exigirRegra(validarDataMovimento({ data: operationDate, hoje: businessDay() }))
+  await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'estoque', date: operationDate })
+  const { balance } = await lockStockBalance(client, input.tenantId, input.produtoId, input.localEstoqueId)
+  const quantity = Number(balance.quantidade_fisica || 0)
+  if (quantity <= 0) throw new ErpDomainError('STOCK_OPERATION_INVALID', 'Só é possível ajustar o custo médio de um produto com saldo positivo neste local.')
+  await client.query(
+    `UPDATE erp.saldos_estoque SET custo_medio = $4, atualizado_em = now(), versao = versao + 1
+     WHERE empresa_id = $1 AND produto_id = $2 AND local_estoque_id = $3`,
+    [input.tenantId, input.produtoId, input.localEstoqueId, custo],
+  )
+  const created = await client.query(
+    `INSERT INTO erp.movimentacoes_estoque
+       (empresa_id, produto_id, local_estoque_id, tipo, quantidade, custo_unitario, custo_medio_apos, saldo_apos, origem_tipo,
+        chave_idempotencia, criado_por, request_hash, data_operacional, metadata)
+     VALUES ($1, $2, $3, 'ajuste_custo', 0, $4, $4, $5, 'manual', $6, $7, $8, $9, jsonb_build_object('motivo', $10::text, 'custo_anterior', $11::numeric))
+     RETURNING id, saldo_apos, custo_medio_apos`,
+    [input.tenantId, input.produtoId, input.localEstoqueId, custo, quantity, input.chaveIdempotencia, input.actorId, requestHash, operationDate, input.motivo, Number(balance.custo_medio || 0)],
   )
   return created.rows[0]
 }
@@ -540,7 +588,7 @@ async function listStockOperationPage(
 }
 
 // Movimentações: período (dia do movimento) e tipo (entrada, saída, ajuste, transferência). Sem cartões.
-const MOVEMENT_TYPES: Record<string, string[]> = { entrada: ['entrada'], saida: ['saida'], ajuste: ['ajuste_entrada', 'ajuste_saida'], transferencia: ['transferencia_entrada', 'transferencia_saida'], estorno: ['estorno'] }
+const MOVEMENT_TYPES: Record<string, string[]> = { entrada: ['entrada'], saida: ['saida'], ajuste: ['ajuste_entrada', 'ajuste_saida', 'ajuste_custo'], transferencia: ['transferencia_entrada', 'transferencia_saida'], estorno: ['estorno'] }
 const MOVEMENT_FILTERS: OperationFilterOptions = {
   above: (f, push) => {
     const date = (v?: string) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : ''
@@ -681,6 +729,28 @@ async function createStockOperationWithClient(client: Pick<SQLClient, 'query'>, 
       )
       return created.rows[0]
     }
+    if (input.resource === 'movimentacoes' && Array.isArray(input.values.itens)) {
+      // Vários produtos numa operação só (tudo ou nada). Tipo, local, data e motivo valem para todas as linhas.
+      const lines = input.values.itens as Record<string, unknown>[]
+      if (!lines.length || lines.length > 100) throw new ErpDomainError('STOCK_OPERATION_INVALID', 'Informe entre 1 e 100 produtos.')
+      const ids: string[] = []
+      for (const [index, line] of lines.entries()) {
+        const { itens: _ignored, ...common } = input.values
+        void _ignored
+        const created = await createStockOperationWithClient(client, { ...input, idempotencyKey: `${input.idempotencyKey}:${index}`, values: { ...common, ...line } })
+        ids.push(String(created.id))
+      }
+      return { id: ids[0], ids }
+    }
+    if (input.resource === 'movimentacoes' && input.values.tipo === 'ajuste_custo') {
+      const produtoId = requiredId(input.values.produto_id, 'Produto')
+      const localEstoqueId = await resolveStockLocation(client, { ...input, localEstoqueId: requiredId(input.values.local_estoque_id, 'Local de estoque') })
+      const motivo = optionalText(input.values.motivo)
+      if (!motivo) throw new ErpDomainError('STOCK_OPERATION_INVALID', 'Informe o motivo do ajuste.')
+      if (input.values.custo_unitario === undefined || input.values.custo_unitario === '') throw new ErpDomainError('STOCK_OPERATION_INVALID', 'Informe o novo custo médio.')
+      return applyAverageCostAdjustment(client, { ...input, produtoId, localEstoqueId, custoMedio: decimal(input.values.custo_unitario, 'Custo médio', true),
+        chaveIdempotencia: input.idempotencyKey, dataOperacional: dateText(input.values.data), motivo })
+    }
     if (input.resource === 'movimentacoes') {
       const produtoId = requiredId(input.values.produto_id, 'Produto')
       const localEstoqueId = await resolveStockLocation(client, {
@@ -725,14 +795,50 @@ async function createStockOperationWithClient(client: Pick<SQLClient, 'query'>, 
       if (!items.length || items.length > 200) throw new ErpDomainError('STOCK_OPERATION_INVALID', 'Informe entre 1 e 200 itens de contagem.')
       const productIds = items.map(item => requiredId(item.produto_id, 'Produto'))
       if (new Set(productIds).size !== productIds.length) throw new ErpDomainError('STOCK_OPERATION_INVALID', 'Produto repetido na contagem.')
-      const number = optionalText(input.values.numero) || await nextDocumentNumber(client, input.tenantId, 'inventario', operationDate)
-      const inventory = await client.query(
-        `INSERT INTO erp.inventarios
-           (empresa_id, numero, local_estoque_id, data_inventario, tipo, status, iniciado_em, finalizado_em, criado_por, atualizado_por, chave_idempotencia, metadata)
-         VALUES ($1, $2, $3, $4, 'parcial', 'finalizado', now(), now(), $5, $5, $6, $7::jsonb) RETURNING id`,
-        [input.tenantId, number, localEstoqueId, operationDate, input.actorId, input.idempotencyKey, JSON.stringify({ motivo: optionalText(input.values.motivo) })],
-      )
-      const inventoryId = Number(inventory.rows[0].id)
+      // "Salvar para depois": guarda a contagem como em andamento, sem ajustar o estoque. Ao continuar, a mesma
+      // contagem é atualizada; ao concluir, as diferenças viram ajustes.
+      const draft = input.values.salvar_para_depois === true || input.values.salvar_para_depois === 'sim'
+      const continuing = input.values.inventario_id === undefined || input.values.inventario_id === '' || input.values.inventario_id === null ? null : requiredId(input.values.inventario_id, 'Inventário')
+      let inventoryId: number
+      if (continuing) {
+        const found = await client.query(`SELECT id, status, local_estoque_id FROM erp.inventarios WHERE empresa_id = $1 AND id = $2 AND excluido_em IS NULL FOR UPDATE`, [input.tenantId, continuing])
+        if (!found.rows[0]) throw new ErpDomainError('NOT_FOUND', 'Inventário não encontrado.', 404)
+        if (found.rows[0].status !== 'em_contagem') throw new ErpDomainError('INVALID_STATE', 'Este inventário já foi concluído.', 409)
+        if (Number(found.rows[0].local_estoque_id) !== localEstoqueId) throw new ErpDomainError('STOCK_OPERATION_INVALID', 'O local da contagem não pode ser trocado.')
+        inventoryId = continuing
+        await client.query(`DELETE FROM erp.inventarios_itens WHERE empresa_id = $1 AND inventario_id = $2`, [input.tenantId, inventoryId])
+        await client.query(
+          `UPDATE erp.inventarios SET data_inventario = $3, status = $4, finalizado_em = CASE WHEN $4 = 'finalizado' THEN now() END,
+             metadata = metadata || $5::jsonb, atualizado_por = $6, atualizado_em = now(), versao = versao + 1
+           WHERE empresa_id = $1 AND id = $2`,
+          [input.tenantId, inventoryId, operationDate, draft ? 'em_contagem' : 'finalizado', JSON.stringify({ motivo: optionalText(input.values.motivo) }), input.actorId],
+        )
+      } else {
+        const number = optionalText(input.values.numero) || await nextDocumentNumber(client, input.tenantId, 'inventario', operationDate)
+        const inventory = await client.query(
+          `INSERT INTO erp.inventarios
+             (empresa_id, numero, local_estoque_id, data_inventario, tipo, status, iniciado_em, finalizado_em, criado_por, atualizado_por, chave_idempotencia, metadata)
+           VALUES ($1, $2, $3, $4, 'parcial', $7, now(), CASE WHEN $7 = 'finalizado' THEN now() END, $5, $5, $6, $8::jsonb) RETURNING id`,
+          [input.tenantId, number, localEstoqueId, operationDate, input.actorId, input.idempotencyKey, draft ? 'em_contagem' : 'finalizado', JSON.stringify({ motivo: optionalText(input.values.motivo) })],
+        )
+        inventoryId = Number(inventory.rows[0].id)
+      }
+      if (draft) {
+        // Na contagem em andamento a quantidade pode ficar em branco (produto ainda não contado).
+        for (const item of items) {
+          const produtoId = requiredId(item.produto_id, 'Produto')
+          const blank = item.quantidade_contada === undefined || item.quantidade_contada === null || item.quantidade_contada === ''
+          await client.query(
+            `INSERT INTO erp.inventarios_itens (empresa_id, inventario_id, produto_id, quantidade_sistema, quantidade_contada, custo_medio, contado_em, criado_por, atualizado_por)
+             SELECT $1, $2, $3, coalesce(s.quantidade_fisica, 0), $4, coalesce(s.custo_medio, 0), CASE WHEN $4::numeric IS NULL THEN NULL ELSE now() END, $5, $5
+             FROM erp.produtos p LEFT JOIN erp.saldos_estoque s ON s.empresa_id = p.empresa_id AND s.produto_id = p.id AND s.local_estoque_id = $6
+             WHERE p.empresa_id = $1 AND p.id = $3 AND p.ativo AND p.excluido_em IS NULL AND p.controla_estoque RETURNING id`,
+            [input.tenantId, inventoryId, produtoId, blank ? null : quantity(item.quantidade_contada, 'Quantidade contada', true), input.actorId, localEstoqueId],
+          
+          ).then(result => { if (!result.rows[0]) throw new ErpDomainError('STOCK_OPERATION_INVALID', 'A contagem aceita produtos ativos que controlam estoque.') })
+        }
+        return { id: String(inventoryId), status: 'em_contagem' }
+      }
       for (const item of [...items].sort((a,b) => Number(a.produto_id) - Number(b.produto_id))) {
       const produtoId = requiredId(item.produto_id, 'Produto')
       const counted = quantity(item.quantidade_contada, 'Quantidade contada', true)

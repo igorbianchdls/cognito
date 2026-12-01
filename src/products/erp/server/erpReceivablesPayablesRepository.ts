@@ -1194,6 +1194,7 @@ export async function createManualPayableRecord(client: SQLClient, input: Create
   }
 
   let firstInstallmentId = ''
+  let firstPayableId = ''
   // Recorrencias sao materializadas uma competencia por vez pelo processador.
   for (let occurrence = 0; occurrence < 1; occurrence += 1) {
     const occurrenceCompetence = shiftDate(competence, frequency, interval, occurrence)
@@ -1227,6 +1228,7 @@ export async function createManualPayableRecord(client: SQLClient, input: Create
       ],
     )
     const payableId = Number(payableResult.rows[0]?.id)
+    if (!firstPayableId) firstPayableId = String(payableId)
 
     for (const installment of installments) {
       const installmentResult = await client.query(
@@ -1272,6 +1274,8 @@ export async function createManualPayableRecord(client: SQLClient, input: Create
   if(recurrenceId)await client.query(`UPDATE erp.recorrencias_financeiras SET ativa=false,encerrada_em=now(),atualizado_por=$3 WHERE empresa_id=$1 AND id=$2 AND proxima_competencia IS NULL`,[input.tenantId,recurrenceId,input.actorId])
   const result: ErpEntityRecord = {
     id: firstInstallmentId,
+    // Título criado: usado pela tela para anexar arquivos e registrar o pagamento logo depois.
+    conta_id: firstPayableId,
     descricao: description,
     fornecedor: String(supplier.nome || ''),
     vencimento: firstDueDate,

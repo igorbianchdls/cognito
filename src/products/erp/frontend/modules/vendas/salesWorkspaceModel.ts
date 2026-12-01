@@ -57,6 +57,14 @@ export type SaleItem = {
   quantidade: string;
   valorUnitario: string;
   desconto: string;
+  /** Detalhes do item (texto livre, vai junto da descrição na venda e na nota). */
+  detalhes?: string;
+  /** Nome do produto ou serviço no cadastro. */
+  nome?: string;
+  /** Preço do cadastro, base da tabela de preços automática. */
+  precoCadastro?: number;
+  /** Valor unitário veio da tabela de preços aplicada. */
+  precoTabela?: boolean;
 };
 export type Installment = {
   numero: number;
@@ -124,4 +132,25 @@ export async function parseResponse<T>(response: Response): Promise<T> {
         : body.error?.message || "Não foi possível concluir a operação.",
     );
   return body as T;
+}
+
+/** Campos da venda que ficam fora das seções principais (situação, tabela de preços, pagamento, transporte). */
+export type SaleExtras = {
+  situacao: 'aprovado' | 'em_andamento';
+  tabelaPrecoId: string;
+  tabelaPrecoNome: string;
+  observacoesPagamento: string;
+  transportadoraId: string;
+  modalidadeFrete: string;
+  volumes: string;
+  pesoBruto: string;
+  pesoLiquido: string;
+};
+export const emptySaleExtras = (): SaleExtras => ({ situacao: 'aprovado', tabelaPrecoId: '', tabelaPrecoNome: '', observacoesPagamento: '', transportadoraId: '', modalidadeFrete: '', volumes: '', pesoBruto: '', pesoLiquido: '' });
+
+/** Descrição gravada no item: nome do cadastro e, se houver, os detalhes. */
+export function itemDescription(item: SaleItem) {
+  const nome = (item.nome || item.descricao || '').trim();
+  const detalhes = (item.detalhes || '').trim();
+  return detalhes ? `${nome} - ${detalhes}`.slice(0, 500) : nome;
 }

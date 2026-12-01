@@ -76,7 +76,7 @@ export type ErpModuleId =
   | 'orcamento'
   | 'metas-vendas'
 
-export type ErpEntityFieldType = 'text' | 'email' | 'tel' | 'number' | 'date' | 'select' | 'textarea'
+export type ErpEntityFieldType = 'text' | 'email' | 'tel' | 'number' | 'date' | 'select' | 'textarea' | 'checkboxes'
 
 export type ErpEntityRecord = {
   id: string
@@ -132,6 +132,16 @@ export type ErpEntityField = {
   placeholder?: string
   options?: ErpFilterOption[]
   required?: boolean
+  /** Seção do formulário em tela cheia ("Dados gerais", "Endereço"...). Sem seção: "Dados gerais". */
+  section?: string
+  /** Texto do ícone de ajuda (?) ao lado do rótulo. */
+  help?: string
+  /** Texto de apoio abaixo do campo. */
+  hint?: string
+  /** Colunas ocupadas na grade de 4 colunas. */
+  span?: 1 | 2 | 3 | 4
+  /** Mostra o campo só quando outro campo tem um dos valores ("tipo" = "PJ"). */
+  showWhen?: { key: string; values: string[] }
 }
 
 export type ErpEntityAction = {
@@ -160,4 +170,6 @@ export type ErpEntityConfig<TRecord extends ErpEntityRecord = ErpEntityRecord> =
   }
   actions?: ErpEntityAction[]
   statusMap?: Record<string, { label: string; tone: 'default' | 'success' | 'warning' | 'danger' }>
+  /** Assistente: ao criar, pede primeiro este campo (em cartões com descrição) e só depois mostra o formulário. */
+  chooseFirst?: { field: string; title: string; descriptions?: Record<string, string> }
 }

@@ -1,4 +1,5 @@
 import type { ErpEntityConfig, ErpEntityRecord } from '@/products/erp/shared/types'
+import { personFields } from './personFields'
 
 export const suppliersConfig: ErpEntityConfig<ErpEntityRecord> = {
   id: 'fornecedores',
@@ -17,13 +18,7 @@ export const suppliersConfig: ErpEntityConfig<ErpEntityRecord> = {
     { key: 'cidade', label: 'Cidade' },
     { key: 'status', label: 'Status', kind: 'status' },
   ],
-  fields: [
-    { key: 'status', label: 'Situação', type: 'select', options: [{value:'ativo',label:'Ativo'},{value:'inativo',label:'Inativo'}] },
-    { key: 'nome', label: 'Nome do fornecedor', type: 'text', required: true },
-    { key: 'tipo', label: 'Tipo de pessoa', type: 'select', required: true, options: [{value:'PF',label:'Pessoa física'},{value:'PJ',label:'Pessoa jurídica'}] },
-    { key: 'documento', label: 'CPF/CNPJ', type: 'text', required: true },
-    { key: 'categoria', label: 'Categoria', type: 'text', placeholder: 'Ex: Distribuicao, logistica ou insumos' },
-  ],
+  fields: personFields('fornecedor'),
   filters: [
     { key: 'status', label: 'Status', allLabel: 'Todos os status', options: [{ value: 'ativo', label: 'Ativo' }, { value: 'inativo', label: 'Inativo' }] },
   ],

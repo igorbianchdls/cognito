@@ -1,8 +1,10 @@
 'use client'
 
+import { ContractForm } from '@/products/erp/frontend/modules/vendas/ContractForm'
 import { ErpContractDetails } from './ErpContractDetails'
 import { ErpStockCountEditor } from './ErpStockCountEditor'
 import { ErpMutation } from '@/products/erp/frontend/services/erpMutation'
+import { StockMovementForm } from '@/products/erp/frontend/modules/estoque/StockMovementForm'
 import { useErpAccess } from '@/products/erp/frontend/hooks/useErpAccess'
 import { useCallback, useDeferredValue, useEffect, useRef, useState } from 'react'
 import { CheckCircle2, Download, Loader2, Play, Plus, RefreshCw, Search, Upload } from 'lucide-react'
@@ -21,7 +23,7 @@ import { ErpKpiCards, ErpStatusBadge as WorkspaceStatusBadge, ErpWorkspaceHeader
 import { ErpActionBar, ErpRowActions, ErpFilterBar, ErpTotalsFooter, ErpMonthField, ErpSearchField, appendFilterParams, monthBounds, type ErpAction, type ErpFilterValues, type ErpMoreFilter } from '@/products/erp/frontend/components/ErpListControls'
 import { listKpiCards, type KpiValues, type ListKpiKind } from '@/products/erp/shared/listKpis'
 import { erpClientMonthStart } from '@/products/erp/frontend/services/erpTimeZone'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { ERP_NAVIGATION, getErpSection } from '@/products/erp/shared/navigation'
 import { parseErpResponse } from '@/products/erp/frontend/services/erpProfessionalClient'
 import type { ErpOperationConfig, ErpOperationField } from '@/products/erp/shared/operations'
@@ -190,7 +192,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
   // Cartões (contratos e situação do estoque), filtros de "Mais filtros" e período (movimentações).
   const kpiKind: ListKpiKind | null = config.resource === 'contratos' ? 'contratos' : config.resource === 'posicao-estoque' ? 'estoque' : config.resource === 'movimentacoes' ? 'movimentacoes' : config.resource === 'inventarios' ? 'inventarios' : null
   const countOnly = kpiKind === 'estoque' || kpiKind === 'movimentacoes' || kpiKind === 'inventarios'
-  const hasRowActions = Boolean(config.rowAction) || config.resource === 'contratos'
+  const hasRowActions = Boolean(config.rowAction) || config.resource === 'contratos' || config.resource === 'inventarios'
   const hasPeriod = ['movimentacoes', 'inventarios', 'transferencias'].includes(config.resource)
   const [kpis, setKpis] = useState<KpiValues | null>(null)
   const [kpi, setKpi] = useState('todos')
@@ -236,12 +238,33 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
     : null
   const attentionCount = records.filter((record) => ['pendente', 'repor', 'vencido', 'falha', 'erro'].includes(String(record.status || record.situacao || ''))).length
 
+  // ?novo=1 (vindo do formulário de venda ao escolher "Venda recorrente") abre o novo contrato.
+  const searchParams = useSearchParams()
+  const [contractOpen, setContractOpen] = useState(() => config.resource === 'contratos' && searchParams.has('novo'))
+  const [movementOpen, setMovementOpen] = useState(false)
+  const [countDraft, setCountDraft] = useState<{ id: string; rows: Array<{ produto_id: string; nome: string; quantidade_contada: string }> } | null>(null)
   const openCreate = () => {
+    if (config.resource === 'contratos') { setError(''); setContractOpen(true); return }
+    if (config.resource === 'movimentacoes') { setError(''); setMovementOpen(true); return }
+    setCountDraft(null)
     setDialogMode('create')
     setSelectedRecord(null)
     setValues({})
     setError('')
     setDialogOpen(true)
+  }
+
+  // Inventário salvo para depois: reabre a contagem com o que já foi contado.
+  const continueCount = async (record: OperationRecord) => {
+    setError('')
+    try {
+      const draft = await parseResponse<{ local_estoque_id: string; data: string; motivo: string | null; itens: Array<{ produto_id: string; nome: string; quantidade_contada: string | null }> }>(
+        await fetch(`/api/erp/estoque/contagem?inventario=${encodeURIComponent(String(record.id))}`, { cache: 'no-store' }))
+      setCountDraft({ id: String(record.id), rows: draft.itens.map(item => ({ produto_id: item.produto_id, nome: item.nome, quantidade_contada: item.quantidade_contada == null ? '' : String(Number(item.quantidade_contada)) })) })
+      setDialogMode('create'); setSelectedRecord(null)
+      setValues({ local_estoque_id: draft.local_estoque_id, data: draft.data, motivo: draft.motivo || '' })
+      setDialogOpen(true)
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível abrir a contagem.') }
   }
 
   const openRowAction = (record: OperationRecord) => {
@@ -268,7 +291,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
       if (dialogMode === 'row' && selectedRecord) bodyValues.transacao_bancaria_id = selectedRecord.id
       await createOperation.submit(`/api/erp/operacoes/${encodeURIComponent(activeResource)}`,{values:bodyValues})
       setDialogOpen(false)
-      setSuccess(dialogMode === 'row' ? 'Operação concluída.' : 'Registro salvo.')
+      setSuccess(dialogMode === 'row' ? 'Operação concluída.' : additionalValues.salvar_para_depois ? 'Contagem salva. Continue pelo menu da linha quando quiser.' : 'Registro salvo.')
       await load()
       await onChanged?.()
     } catch (submitError) {
@@ -394,6 +417,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
                   ))}
                   {hasRowActions ? <TableCell className="text-right"><ErpRowActions items={[
                     config.resource === 'contratos' && { label: 'Ver contrato', onClick: () => setContractId(String(record.id)) },
+                    config.resource === 'inventarios' && { label: 'Continuar contagem', disabled: String(record.status) !== 'em_contagem' || !access.can('erp.estoque.ajustar'), onClick: () => void continueCount(record) },
                     config.rowAction && { label: config.rowAction.label, disabled: String(record.status) !== 'pendente' || !access.can(getErpOperationCapability(config.rowAction.resource, true)), onClick: () => openRowAction(record) },
                   ]} /></TableCell> : null}
                 </TableRow>
@@ -419,7 +443,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
               </div>
             ))}
           </div>
-          {activeResource === 'inventarios' && <ErpStockCountEditor key={`${dialogOpen}`} localId={values.local_estoque_id || ''} reason={values.motivo || ''} saving={saving} onSave={submit} />}
+          {activeResource === 'inventarios' && <ErpStockCountEditor key={`${dialogOpen}:${countDraft?.id ?? ''}`} localId={values.local_estoque_id || ''} reason={values.motivo || ''} saving={saving} onSave={submit} initialRows={countDraft?.rows} inventoryId={countDraft?.id} />}
           {error ? <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div> : null}
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>Cancelar</Button>
@@ -427,6 +451,9 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {movementOpen ? <StockMovementForm open={movementOpen} onOpenChange={setMovementOpen} canMove={access.can('erp.estoque.movimentar')} canAdjust={access.can('erp.estoque.ajustar')}
+        onSaved={() => { setSuccess('Movimentação registrada.'); void load(); void onChanged?.() }} /> : null}
 
       <Dialog open={ofxOpen} onOpenChange={setOfxOpen}>
         <DialogContent className="sm:max-w-lg">
@@ -439,6 +466,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
           <DialogFooter><Button variant="outline" onClick={() => setOfxOpen(false)} disabled={saving}>Cancelar</Button><Button onClick={() => void importOfx()} disabled={saving}>{saving ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}Importar</Button></DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    {contractOpen ? <ContractForm open onOpenChange={setContractOpen} onSaved={async () => { setSuccess('Contrato salvo.'); await load() }} /> : null}
+  </div>
   )
 }

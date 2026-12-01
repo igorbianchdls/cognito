@@ -5,6 +5,7 @@ import { Loader2, Search } from 'lucide-react'
 
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { ErpQuickCreate, type QuickCreateType } from './ErpQuickCreate'
 
 export type ErpCatalogRecord = {
   id: string
@@ -20,14 +21,19 @@ export type ErpCatalogRecord = {
   contato_cobranca_whatsapp?: string
 }
 
-export function ErpAsyncCatalogSelect({ label, type, value, selectedLabel, categoryType, onChange }: {
+export function ErpAsyncCatalogSelect({ label, type, value, selectedLabel, categoryType, onChange, creatable, placeholder }: {
   label?: string
   type: 'cliente' | 'fornecedor' | 'produto' | 'servico' | 'categoria'
   value: string
   selectedLabel?: string
   categoryType?: string
   onChange: (value: string, record: ErpCatalogRecord) => void
+  /** "Selecione ou crie": oferece o cadastro rápido no fim da lista (cliente, fornecedor, produto, serviço). */
+  creatable?: boolean
+  placeholder?: string
 }) {
+  const [creating, setCreating] = useState<string | null>(null)
+  const canCreate = creatable && type !== 'categoria'
   const [query, setQuery] = useState('')
   const deferredQuery = useDeferredValue(query)
   const [records, setRecords] = useState<ErpCatalogRecord[]>([])
@@ -57,7 +63,7 @@ export function ErpAsyncCatalogSelect({ label, type, value, selectedLabel, categ
     <Search className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-gray-400" />
     <Input
       value={open ? query : choiceLabel}
-      placeholder={value && !choiceLabel ? `Selecionado: ${value}` : 'Buscar por nome ou código'}
+      placeholder={value && !choiceLabel ? `Selecionado: ${value}` : placeholder || 'Buscar por nome ou código'}
       role="combobox"
       aria-expanded={open}
       className="pl-9"
@@ -85,7 +91,13 @@ export function ErpAsyncCatalogSelect({ label, type, value, selectedLabel, categ
           {detail ? <span className="block text-xs text-gray-500">{detail}</span> : null}
         </button>
       }) : null}
+      {canCreate && !loading ? <button type="button" className="mt-1 block w-full rounded border-t px-3 py-2 text-left text-sm font-medium text-[#1f6feb] hover:bg-[#eaf1fb]"
+        onMouseDown={(event) => event.preventDefault()} onClick={() => { setOpen(false); setCreating(query.trim()) }}>
+        + Cadastrar {query.trim() ? `"${query.trim()}"` : type === 'servico' ? 'novo serviço' : `novo ${type}`}
+      </button> : null}
     </div> : null}
+    {canCreate ? <ErpQuickCreate type={type as QuickCreateType} initialName={creating ?? ''} open={creating !== null} onClose={() => setCreating(null)}
+      onCreated={record => { setCreating(null); setChoice({ id: record.id, label: record.nome }); onChange(record.id, record) }} /> : null}
   </div>
 
   return label ? <div className="grid gap-2"><Label>{label}</Label>{control}</div> : control

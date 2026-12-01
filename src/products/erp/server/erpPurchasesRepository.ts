@@ -1166,6 +1166,10 @@ export async function createPurchaseRecord(client: SQLClient, input: CreateInput
   // The chosen stock location is where the goods arrive on receipt.
   const purchaseLocation = optionalNumericId(input.values.local_estoque_id)
   if (purchaseLocation) await client.query('UPDATE erp.compras SET local_estoque_id = $3 WHERE empresa_id = $1 AND id = $2', [input.tenantId, purchaseId, purchaseLocation])
+  // Número da nota ou documento do fornecedor.
+  const reference = optionalText(input.values.codigo_referencia)
+  if (reference && reference.length > 60) throw new ErpDomainError('VALIDATION_ERROR', 'Código de referência: até 60 caracteres.')
+  if (reference) await client.query('UPDATE erp.compras SET codigo_referencia = $3 WHERE empresa_id = $1 AND id = $2', [input.tenantId, purchaseId, reference])
 
   for (const item of items) {
     await client.query(
@@ -1271,7 +1275,7 @@ export async function updateErpPurchaseDraft(input: {
     await client.query(`UPDATE erp.compras_parcelas_previstas SET compra_id = $3 WHERE empresa_id = $1 AND compra_id = $2`, [input.tenantId, stagedId, id])
     const updated = await client.query(
       `UPDATE erp.compras AS target SET
-         fornecedor_id = source.fornecedor_id, numero = $4, data_compra = source.data_compra,
+         fornecedor_id = source.fornecedor_id, numero = $4, data_compra = source.data_compra, codigo_referencia = source.codigo_referencia,
          data_competencia = source.data_competencia, data_prevista_entrega = source.data_prevista_entrega,
          tipo_compra = source.tipo_compra, natureza_operacao_id = source.natureza_operacao_id,
          atualiza_estoque = source.atualiza_estoque,

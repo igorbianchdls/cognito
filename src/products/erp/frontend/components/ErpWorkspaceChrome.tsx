@@ -181,7 +181,7 @@ export function ErpStatusBadge({ status, label: customLabel, tone }: { status: s
     cotacao: 'Cotação', pedido_compra: 'Pedido de compra', pedido_recorrente: 'Pedido recorrente', compra: 'Compra',
     importada: 'Importada', recebida: 'Recebida', parcialmente_recebida: 'Recebida parcialmente',
     normal: 'Normal', repor: 'Repor', finalizado: 'Finalizado', finalizada: 'Finalizada', em_contagem: 'Em contagem',
-    entrada: 'Entrada', saida: 'Saída', ajuste_entrada: 'Ajuste de entrada', ajuste_saida: 'Ajuste de saída',
+    entrada: 'Entrada', saida: 'Saída', ajuste_entrada: 'Ajuste de entrada', ajuste_saida: 'Ajuste de saída', ajuste_custo: 'Ajuste de custo médio',
   }
   return (
     <span className={cn(

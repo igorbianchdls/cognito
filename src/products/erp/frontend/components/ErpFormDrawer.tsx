@@ -1,83 +1,39 @@
 'use client'
 
-import { useEffect, useState, type FormEvent } from 'react'
+// Formulário dos cadastros (clientes, fornecedores, transportadoras, produtos, serviços, categorias...) no padrão
+// de mercado: tela cheia, campos agrupados por seção, "Buscar dados" no CNPJ e no CEP, rodapé com Salvar ▾.
+// O nome do componente ficou do tempo em que era uma gaveta lateral.
+import { useEffect, useState } from 'react'
+import { Loader2, Search } from 'lucide-react'
 
 import { ErpRegistrationRelations } from './ErpRegistrationRelations'
 import { ErpAccountingSelect } from './ErpAccountingSelect'
+import { ErpFormField, ErpFormGrid, ErpFormSection, ErpFullForm } from './ErpFullForm'
 import { parseRegistrationRelations, type RegistrationRelations } from '@/products/erp/shared/registrationContracts'
-
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import {
-  Sheet,
-  SheetContent,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet'
-import { Textarea } from '@/components/ui/textarea'
+import { parseErpResponse } from '@/products/erp/frontend/services/erpProfessionalClient'
 import type { ErpEntityConfig, ErpEntityField } from '@/products/erp/shared/types'
 
-function FieldControl({
-  field,
-  value,
-  onChange,
-}: {
-  field: ErpEntityField
-  value: string
-  onChange: (value: string) => void
-}) {
+const COLLAPSED_SECTIONS = ['Observações', 'Pesos e dimensões', 'Outros contatos e endereços']
+
+function FieldControl({ field, value, onChange }: { field: ErpEntityField; value: string; onChange: (value: string) => void }) {
   if (field.type === 'select') {
-    return (
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger className="w-full bg-white ring-1 ring-gray-200">
-          <SelectValue placeholder={field.placeholder ?? `Selecione ${field.label.toLowerCase()}`} />
-        </SelectTrigger>
-        <SelectContent>
-          {field.options?.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    )
+    return <select id={field.key} className="erp-field" value={value} onChange={event => onChange(event.target.value)}>
+      <option value="">{field.placeholder ?? 'Selecione'}</option>
+      {field.options?.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+    </select>
   }
-
-  if (field.type === 'textarea') {
-    return (
-      <Textarea
-        value={value}
-        placeholder={field.placeholder}
-        className="min-h-[96px] bg-white ring-1 ring-gray-200"
-        onChange={(event) => onChange(event.target.value)}
-      />
-    )
+  if (field.type === 'checkboxes') {
+    const chosen = value.split(',').filter(Boolean)
+    return <div className="flex min-h-10 flex-wrap items-center gap-4">{field.options?.map(option => <label key={option.value} className="flex items-center gap-2 text-[14px]">
+      <input type="checkbox" className="size-4" checked={chosen.includes(option.value)}
+        onChange={event => onChange((event.target.checked ? [...chosen, option.value] : chosen.filter(item => item !== option.value)).join(','))} />{option.label}
+    </label>)}</div>
   }
-
-  return (
-    <Input
-      value={value}
-      id={field.key}
-      type={field.type}
-      step={field.type === 'number' ? 'any' : undefined}
-      placeholder={field.placeholder}
-      className="bg-white ring-1 ring-gray-200"
-      onChange={(event) => onChange(event.target.value)}
-    />
-  )
+  if (field.type === 'textarea') return <textarea id={field.key} className="erp-field" value={value} placeholder={field.placeholder} onChange={event => onChange(event.target.value)} />
+  return <input id={field.key} className="erp-field" value={value} type={field.type} step={field.type === 'number' ? 'any' : undefined} placeholder={field.placeholder} onChange={event => onChange(event.target.value)} />
 }
 
-export function ErpFormDrawer({
-  config,
-  open,
-  onOpenChange,
-  onSubmit,
-  initialValues,
-  fieldOptions,
-}: {
+export function ErpFormDrawer({ config, open, onOpenChange, onSubmit, initialValues, fieldOptions }: {
   config: ErpEntityConfig
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -85,102 +41,118 @@ export function ErpFormDrawer({
   initialValues?: Record<string, unknown> | null
   fieldOptions?: Record<string, Array<{ value: string; label: string }>>
 }) {
-  const hasRelations = ['clientes','fornecedores','vendedores'].includes(config.id)
-  const [relations, setRelations] = useState<RegistrationRelations>({contatos:[],enderecos:[]})
+  const hasRelations = ['clientes', 'fornecedores', 'vendedores', 'transportadoras'].includes(config.id)
+  const [relations, setRelations] = useState<RegistrationRelations>({ contatos: [], enderecos: [] })
   const [values, setValues] = useState<Record<string, string>>({})
   const [relationsReady, setRelationsReady] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [lookup, setLookup] = useState<'cnpj' | 'cep' | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (!open) return
-    setError(null)
+  const defaults = (): Record<string, string> => ({
+    ...(config.id === 'produtos' ? { unidade_medida: 'UN' } : {}),
+    ...(config.id === 'contas-financeiras' ? { status: 'ativo', padrao: 'nao', saldo_inicial: '0', data_saldo_inicial: new Date().toLocaleDateString('en-CA') } : {}),
+    ...(hasRelations && config.id !== 'vendedores' ? { tipo: 'PJ', papeis: ({ clientes: 'cliente', fornecedores: 'fornecedor', transportadoras: 'transportadora' } as Record<string, string>)[config.id] ?? '' } : {}),
+  })
+  function reset(source?: Record<string, unknown> | null) {
+    setError(null); setNotice(null)
     setRelationsReady(!hasRelations)
     if (hasRelations) {
       try {
-        const clean = (raw: unknown) => JSON.parse(String(raw || '[]')).map((row: Record<string,unknown>) => Object.fromEntries(Object.entries(row).map(([key,value])=>[key,value === null ? '' : value])))
-        setRelations(parseRegistrationRelations({contatos:clean(initialValues?.contatos_json),enderecos:clean(initialValues?.enderecos_json)}))
+        const clean = (raw: unknown) => JSON.parse(String(raw || '[]')).map((row: Record<string, unknown>) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, value === null ? '' : value])))
+        setRelations(parseRegistrationRelations({ contatos: clean(source?.contatos_json), enderecos: clean(source?.enderecos_json) }))
         setRelationsReady(true)
       } catch { setError('Não foi possível ler os contatos e endereços. Reabra o cadastro.'); return }
     }
-    setValues(Object.fromEntries(
-      Object.entries({ ...(config.id === 'produtos' ? { unidade_medida: 'UN' } : {}), ...initialValues }).map(([key, value]) => [key, value == null ? '' : String(value)]),
-    ))
+    setValues(Object.fromEntries(Object.entries({ ...defaults(), ...source }).map(([key, value]) => [key, value == null ? '' : String(value)])))
     setSaving(false)
-  }, [config.id, hasRelations, initialValues, open])
+  }
+  useEffect(() => { if (open) reset(initialValues) }, [open, initialValues]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (saving || (hasRelations && !relationsReady)) return
-    const missingField = config.fields.find((field) => field.required && !String(values[field.key] || '').trim())
-    if (missingField) {
-      setError(`${missingField.label} é obrigatório.`)
-      return
-    }
+  const set = (key: string, value: string) => setValues(current => ({ ...current, [key]: value }))
+  const visible = (field: ErpEntityField) => !field.showWhen || field.showWhen.values.includes(values[field.showWhen.key] ?? '')
 
-    setSaving(true)
-    setError(null)
+  async function runLookup(kind: 'cnpj' | 'cep') {
+    const numero = String(values[kind === 'cnpj' ? 'documento' : 'cep'] || '')
+    setLookup(kind); setError(null); setNotice(null)
     try {
-      const payload = Object.fromEntries(config.fields.map(field=>[field.key,values[field.key] ?? '']))
-      await onSubmit(hasRelations ? {...payload,...parseRegistrationRelations(relations)} : payload)
+      const data = await parseErpResponse<Record<string, string>>(await fetch(`/api/erp/consultas?tipo=${kind}&numero=${encodeURIComponent(numero)}`, { cache: 'no-store' }))
+      // Preenche só o que veio e ainda está vazio (no CNPJ, nome e endereço são substituídos).
+      setValues(current => {
+        const next = { ...current }
+        for (const [key, value] of Object.entries(data)) if (value && key !== 'situacao' && (kind === 'cnpj' || !next[key] || ['logradouro', 'bairro', 'cidade', 'uf'].includes(key))) next[key] = value
+        return next
+      })
+      if (data.situacao && data.situacao.toUpperCase() !== 'ATIVA') setNotice(`Situação na Receita: ${data.situacao}.`)
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível consultar.') }
+    finally { setLookup(null) }
+  }
+
+  async function submit(again: boolean) {
+    if (saving || (hasRelations && !relationsReady)) return
+    const missing = config.fields.find(field => visible(field) && field.required && !String(values[field.key] || '').trim())
+    if (missing) { setError(`${missing.label} é obrigatório.`); return }
+    setSaving(true); setError(null)
+    try {
+      const payload = Object.fromEntries(config.fields.filter(visible).map(field => [field.key, values[field.key] ?? '']))
+      await onSubmit(hasRelations ? { ...payload, ...parseRegistrationRelations(relations) } : payload)
+      if (again && !initialValues) { reset(null); return }
       onOpenChange(false)
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Não foi possível salvar.')
-    } finally {
-      setSaving(false)
-    }
+    } finally { setSaving(false) }
   }
 
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full gap-0 overflow-hidden p-0 sm:max-w-xl">
-        <form className="flex h-full flex-col" onSubmit={submit}>
-          <SheetHeader className="border-b border-gray-200 px-6 py-5">
-            <SheetTitle className="text-lg">{initialValues ? `Editar ${config.singularLabel}` : config.primaryActionLabel}</SheetTitle>
-            <p className="text-sm leading-6 text-gray-600">
-              Preencha os dados principais para salvar no ERP.
-            </p>
-          </SheetHeader>
-          <div className="flex-1 overflow-auto px-6 py-5">
-            <div className="grid gap-4">
-              {config.fields.map((field) => (
-                <div key={field.key} className="grid gap-2">
-                  <Label htmlFor={field.key}>
-                    {field.label}
-                    {field.required ? <span className="ml-1 text-rose-600">*</span> : null}
-                  </Label>
-                  {field.key === 'conta_contabil_id' || (config.id === 'contas-contabeis' && field.key === 'conta_pai_id') ? <ErpAccountingSelect
-                    value={values[field.key] || ''}
-                    selectedLabel={String(initialValues?.[field.key === 'conta_pai_id' ? 'conta_pai_label' : 'conta_contabil_label'] || '')}
-                    kind={field.key === 'conta_pai_id' ? 'sintetica' : 'analitica'}
-                    exclude={field.key === 'conta_pai_id' && initialValues?.id ? String(initialValues.id) : undefined}
-                    classification={field.key === 'conta_pai_id' ? values.classificacao || undefined : undefined}
-                    onChange={value=>setValues(current=>({...current,[field.key]:value}))}
-                  /> : <FieldControl
-                    field={{ ...field, options: fieldOptions?.[field.key] || field.options }}
-                    value={values[field.key] || ''}
-                    onChange={(value) => setValues((current) => ({ ...current, [field.key]: value }))}
-                  />}
-                </div>
-              ))}
-              {hasRelations && <ErpRegistrationRelations value={relations} onChange={setRelations} disabled={saving} />}
-              {error ? (
-                <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-                  {error}
-                </div>
-              ) : null}
-            </div>
-          </div>
-          <SheetFooter className="border-t border-gray-200 px-6 py-4">
-            <Button type="button" variant="outline" disabled={saving} onClick={() => onOpenChange(false)}>
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={saving || (hasRelations && !relationsReady)}>
-              {saving ? 'Salvando...' : initialValues ? 'Salvar alterações' : 'Salvar'}
-            </Button>
-          </SheetFooter>
-        </form>
-      </SheetContent>
-    </Sheet>
-  )
+  // Seções na ordem em que aparecem nos campos.
+  const sections: Array<[string, ErpEntityField[]]> = []
+  for (const field of config.fields) {
+    if (!visible(field)) continue
+    const name = field.section || 'Dados gerais'
+    const found = sections.find(([title]) => title === name)
+    if (found) found[1].push(field); else sections.push([name, [field]])
+  }
+  const isPerson = hasRelations && config.id !== 'vendedores'
+  const choose = !initialValues && config.chooseFirst ? config.chooseFirst : null
+  const chooseField = choose ? config.fields.find(field => field.key === choose.field) : null
+  if (choose && chooseField && !values[choose.field]) {
+    return <ErpFullForm open={open} onOpenChange={onOpenChange} title={config.primaryActionLabel} onSubmit={() => undefined} saveDisabled saveLabel="Continuar">
+      <ErpFormSection title={choose.title}>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{chooseField.options?.map(option => <button key={option.value} type="button"
+          className="rounded-md border border-[#d8dde4] bg-white p-4 text-left hover:border-[#245ea6] hover:bg-[#f5f8fc]" onClick={() => set(choose.field, option.value)}>
+          <span className="block text-[15px] font-semibold text-[#1f2328]">{option.label}</span>
+          {choose.descriptions?.[option.value] ? <span className="mt-1 block text-[13px] text-[#5b6470]">{choose.descriptions[option.value]}</span> : null}
+        </button>)}</div>
+      </ErpFormSection>
+    </ErpFullForm>
+  }
+
+  return <ErpFullForm open={open} onOpenChange={onOpenChange} title={initialValues ? `Editar ${config.singularLabel}` : config.primaryActionLabel}
+    saving={saving} error={error} onSubmit={() => submit(false)} saveLabel={initialValues ? 'Salvar alterações' : 'Salvar'} saveDisabled={hasRelations && !relationsReady}
+    saveMenu={initialValues ? [] : [{ label: 'Salvar e criar outro', onSelect: () => void submit(true) }]}>
+    {choose && chooseField ? <div className="text-[14px]"><button type="button" className="text-[#245ea6] hover:underline" onClick={() => set(choose.field, '')}>← Trocar tipo de conta</button></div> : null}
+    {notice ? <div role="status" className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-[14px] text-amber-900">{notice}</div> : null}
+    {sections.map(([title, fields]) => <ErpFormSection key={title} title={title} collapsible={COLLAPSED_SECTIONS.includes(title)} defaultOpen={!COLLAPSED_SECTIONS.includes(title) || fields.some(field => values[field.key])}>
+      <ErpFormGrid cols={4}>{fields.map(field => {
+        const control = field.key === 'conta_contabil_id' || (config.id === 'contas-contabeis' && field.key === 'conta_pai_id')
+          ? <ErpAccountingSelect value={values[field.key] || ''} selectedLabel={String(initialValues?.[field.key === 'conta_pai_id' ? 'conta_pai_label' : 'conta_contabil_label'] || '')}
+              kind={field.key === 'conta_pai_id' ? 'sintetica' : 'analitica'} exclude={field.key === 'conta_pai_id' && initialValues?.id ? String(initialValues.id) : undefined}
+              classification={field.key === 'conta_pai_id' ? values.classificacao || undefined : undefined} onChange={value => set(field.key, value)} />
+          : <FieldControl field={{ ...field, options: fieldOptions?.[field.key] || field.options }} value={values[field.key] || ''} onChange={value => set(field.key, value)} />
+        // "Buscar dados": CNPJ (pessoa jurídica) e CEP preenchem o cadastro pela consulta pública.
+        const lookupKind = isPerson && field.key === 'documento' && values.tipo === 'PJ' ? 'cnpj' : isPerson && field.key === 'cep' ? 'cep' : null
+        return <ErpFormField key={field.key} htmlFor={field.key} label={field.key === 'documento' && isPerson ? (values.tipo === 'PF' ? 'CPF' : values.tipo === 'Estrangeira' ? 'Documento estrangeiro' : 'CNPJ') : field.label}
+          required={field.required} help={field.help} hint={field.hint} span={field.span ?? (field.type === 'textarea' || field.type === 'checkboxes' ? 2 : 1)}>
+          {lookupKind ? <div className="flex gap-2">{control}
+            <button type="button" className="erp-fullform-cancel inline-flex shrink-0 items-center gap-1.5 px-3" disabled={lookup !== null} onClick={() => void runLookup(lookupKind)}>
+              {lookup === lookupKind ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}Buscar dados</button>
+          </div> : control}
+        </ErpFormField>
+      })}</ErpFormGrid>
+    </ErpFormSection>)}
+    {hasRelations ? <ErpFormSection title="Outros contatos e endereços" collapsible defaultOpen={(relations.contatos?.length ?? 0) + (relations.enderecos?.length ?? 0) > 0}>
+      <ErpRegistrationRelations value={relations} onChange={setRelations} disabled={saving} />
+    </ErpFormSection> : null}
+    {saving ? <span className="sr-only">Salvando</span> : null}
+  </ErpFullForm>
 }

@@ -1,4 +1,5 @@
 import { conferirVersao, versaoMudou } from '../regras/geral'
+import { saveEntityProfile, saveProductProfile, saveServiceProfile } from './erpRegistrationProfiles'
 import { productBrand, registerUnit } from './erpBrandsUnits'
 import { exigirRegra } from './erpRegras'
 import { runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
@@ -162,6 +163,10 @@ export async function getErpEntityRecord(input: {
       CASE tipo_pessoa WHEN 'fisica' THEN 'PF' WHEN 'juridica' THEN 'PJ' ELSE 'Estrangeira' END AS tipo,
       COALESCE((SELECT c.nome FROM erp.categorias_cadastro c WHERE c.empresa_id = entidades.empresa_id AND c.id = entidades.categoria_id), '') AS categoria,
       limite_credito, CASE WHEN bloqueio_comercial THEN 'sim' ELSE 'nao' END AS bloqueio_comercial, bloqueio_motivo, tabela_preco_id::text,
+      nome_fantasia, codigo, inscricao_estadual, inscricao_municipal, inscricao_suframa, indicador_inscricao_estadual,
+      CASE WHEN optante_simples THEN 'sim' ELSE 'nao' END AS optante_simples, celular, cep, logradouro, numero, complemento, bairro, uf, pais,
+      array_to_string(contato_cobranca_emails, ', ') AS contato_cobranca_emails, contato_cobranca_whatsapp, observacoes, data_abertura::text AS data_abertura,
+      concat_ws(',', CASE WHEN eh_cliente THEN 'cliente' END, CASE WHEN eh_fornecedor THEN 'fornecedor' END, CASE WHEN eh_transportadora THEN 'transportadora' END) AS papeis,
       CASE WHEN ativo THEN 'ativo' ELSE 'inativo' END AS status, versao,
       (SELECT COALESCE(jsonb_agg((to_jsonb(c) - 'empresa_id' - 'entidade_id' - 'ativo' - 'criado_em' - 'criado_por' - 'atualizado_em') || jsonb_build_object('id',c.id::text) ORDER BY c.id), '[]'::jsonb)::text FROM erp.entidades_contatos c WHERE c.empresa_id=entidades.empresa_id AND c.entidade_id=entidades.id AND c.ativo) AS contatos_json,
       (SELECT COALESCE(jsonb_agg((to_jsonb(e) - 'empresa_id' - 'entidade_id' - 'ativo' - 'criado_em' - 'criado_por' - 'atualizado_em') || jsonb_build_object('id',e.id::text) ORDER BY e.id), '[]'::jsonb)::text FROM erp.entidades_enderecos e WHERE e.empresa_id=entidades.empresa_id AND e.entidade_id=entidades.id AND e.ativo) AS enderecos_json
@@ -171,7 +176,10 @@ export async function getErpEntityRecord(input: {
       COALESCE(categorias.nome, '') AS categoria, produtos.preco_venda AS preco, coalesce(nullif(trim(produtos.unidade_medida), ''), 'UN') AS unidade_medida,
       CASE WHEN produtos.controla_estoque THEN 'sim' ELSE 'nao' END AS controla_estoque,
       CASE WHEN produtos.permite_estoque_negativo THEN 'sim' ELSE 'nao' END AS permite_estoque_negativo,
-      produtos.estoque_minimo, produtos.ponto_reposicao,
+      produtos.estoque_minimo, produtos.ponto_reposicao, produtos.marca_id::text AS marca_id,
+      produtos.codigo_barras, produtos.ncm, produtos.cest, produtos.origem, produtos.tipo_produto, produtos.peso_bruto, produtos.peso_liquido,
+      produtos.altura, produtos.largura, produtos.profundidade, produtos.estoque_maximo, produtos.centro_custo_id::text AS centro_custo_id,
+      produtos.custo AS custo_medio, COALESCE(produtos.descricao, '') AS observacoes,
       CASE WHEN produtos.ativo THEN 'ativo' ELSE 'pausado' END AS status, produtos.versao
       FROM erp.produtos LEFT JOIN erp.categorias_cadastro AS categorias
         ON categorias.empresa_id = produtos.empresa_id AND categorias.id = produtos.categoria_id
@@ -181,6 +189,7 @@ export async function getErpEntityRecord(input: {
       COALESCE(categorias.nome, '') AS categoria, servicos.preco, servicos.custo,
       COALESCE(servicos.codigo_tributacao_nacional, '') AS codigo_tributacao_nacional,
       COALESCE(servicos.codigo_servico_municipal, '') AS codigo_servico_municipal, COALESCE(servicos.codigo_nbs, '') AS codigo_nbs,
+      COALESCE(servicos.tipo_servico, '') AS tipo_servico, servicos.centro_custo_id::text AS centro_custo_id,
       CASE WHEN servicos.ativo THEN 'ativo' ELSE 'pausado' END AS status, servicos.versao
       FROM erp.servicos LEFT JOIN erp.categorias_cadastro AS categorias
         ON categorias.empresa_id = servicos.empresa_id AND categorias.id = servicos.categoria_id
@@ -332,6 +341,9 @@ export async function updateErpEntityRecord(input: UpdateInput): Promise<ErpEnti
 
     const updated = result.rows[0]
     if (!updated) exigirRegra(versaoMudou('Este registro'))
+    if (isEntityRoleModule(input.entityId)) await saveEntityProfile(client, input.tenantId, id, input.values, ({ clientes: 'cliente', fornecedores: 'fornecedor', transportadoras: 'transportadora', vendedores: 'vendedor' } as const)[input.entityId as 'clientes'])
+    if (input.entityId === 'produtos') await saveProductProfile(client, input.tenantId, id, input.values)
+    if (input.entityId === 'servicos') await saveServiceProfile(client, input.tenantId, id, input.values)
     const relations = isEntityRoleModule(input.entityId)
       ? await saveRegistrationRelations(client, input.tenantId, id, input.actorId, input.values) : undefined
     if (isEntityRoleModule(input.entityId) && optionalText(input.values.categoria)) await saveEntityCategory(client, input.tenantId, input.actorId, input.entityId, id, input.values.categoria)

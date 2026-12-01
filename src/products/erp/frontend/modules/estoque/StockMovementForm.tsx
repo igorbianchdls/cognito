@@ -1,0 +1,121 @@
+'use client'
+
+// Movimentação de estoque em duas etapas: primeiro o tipo, o local, a data e o motivo; depois os produtos.
+// Vários produtos vão numa operação só (tudo ou nada). "Ajuste de custo médio" troca o custo sem mexer na quantidade.
+import { useEffect, useState } from 'react'
+import { Plus, Trash2 } from 'lucide-react'
+
+import { ErpAsyncCatalogSelect } from '@/products/erp/frontend/components/ErpAsyncCatalogSelect'
+import { ErpFormField, ErpFormGrid, ErpFormSection, ErpFormSegmented, ErpFullForm } from '@/products/erp/frontend/components/ErpFullForm'
+import { ErpMutation } from '@/products/erp/frontend/services/erpMutation'
+import { parseErpResponse } from '@/products/erp/frontend/services/erpProfessionalClient'
+
+type Kind = 'entrada' | 'saida' | 'ajuste_entrada' | 'ajuste_saida' | 'ajuste_custo'
+type Line = { key: string; produto_id: string; nome: string; quantidade: string; custo: string }
+const KINDS: Array<{ value: Kind; label: string; adjust: boolean }> = [
+  { value: 'entrada', label: 'Entrada', adjust: false }, { value: 'saida', label: 'Saída', adjust: false },
+  { value: 'ajuste_entrada', label: 'Ajuste de entrada', adjust: true }, { value: 'ajuste_saida', label: 'Ajuste de saída', adjust: true },
+  { value: 'ajuste_custo', label: 'Ajuste de custo médio', adjust: true },
+]
+const newLine = (): Line => ({ key: crypto.randomUUID(), produto_id: '', nome: '', quantidade: '', custo: '' })
+const number = (value: string) => Number(value.replace(/\./g, '').replace(',', '.'))
+
+export function StockMovementForm({ open, onOpenChange, canMove, canAdjust, onSaved }: {
+  open: boolean; onOpenChange: (open: boolean) => void; canMove: boolean; canAdjust: boolean; onSaved: () => void
+}) {
+  const kinds = KINDS.filter(kind => kind.adjust ? canAdjust : canMove)
+  const [step, setStep] = useState<1 | 2>(1)
+  const [kind, setKind] = useState<Kind>(kinds[0]?.value ?? 'entrada')
+  const [locations, setLocations] = useState<Array<{ value: string; label: string }>>([])
+  const [local, setLocal] = useState('')
+  const [date, setDate] = useState(() => new Date().toLocaleDateString('en-CA'))
+  const [reason, setReason] = useState('')
+  const [lines, setLines] = useState<Line[]>([newLine()])
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [mutation] = useState(() => new ErpMutation(undefined, true))
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch(`/api/erp/operacoes/catalogos?${new URLSearchParams({ resource: 'movimentacoes', source: 'locations', q: '', limit: '50' })}`, { cache: 'no-store', signal: controller.signal })
+      .then(response => parseErpResponse<{ records: Array<{ value: string; label: string }> }>(response))
+      .then(body => { setLocations(body.records); if (body.records.length === 1) setLocal(body.records[0].value) })
+      .catch(() => undefined)
+    return () => controller.abort()
+  }, [])
+
+  const costOnly = kind === 'ajuste_custo'
+  const asksCost = kind === 'entrada' || kind === 'ajuste_entrada' || costOnly
+  const adjust = kind.startsWith('ajuste')
+  const update = (key: string, change: Partial<Line>) => setLines(current => current.map(line => line.key === key ? { ...line, ...change } : line))
+
+  function next() {
+    setError(null)
+    if (!local) { setError('Selecione o local de estoque.'); return }
+    if (adjust && !reason.trim()) { setError('Informe o motivo do ajuste.'); return }
+    setStep(2)
+  }
+
+  async function save(again: boolean) {
+    if (saving) return
+    setError(null)
+    const filled = lines.filter(line => line.produto_id)
+    if (!filled.length) { setError('Adicione ao menos um produto.'); return }
+    if (new Set(filled.map(line => line.produto_id)).size !== filled.length) { setError('Cada produto deve aparecer uma vez.'); return }
+    for (const line of filled) {
+      if (!costOnly && !(number(line.quantidade) > 0)) { setError(`Informe a quantidade de ${line.nome || 'cada produto'}.`); return }
+      if (costOnly && !(number(line.custo) >= 0 && line.custo.trim())) { setError(`Informe o novo custo médio de ${line.nome || 'cada produto'}.`); return }
+    }
+    setSaving(true)
+    try {
+      await mutation.submit('/api/erp/operacoes/movimentacoes', { values: {
+        tipo: kind, local_estoque_id: local, data: date, motivo: reason.trim() || undefined,
+        itens: filled.map(line => ({
+          produto_id: line.produto_id,
+          ...(costOnly ? { custo_unitario: number(line.custo) } : { quantidade: number(line.quantidade), ...(asksCost && line.custo.trim() ? { custo_unitario: number(line.custo) } : {}) }),
+        })),
+      } })
+      onSaved()
+      if (again) { setLines([newLine()]); setReason(''); setStep(1); return }
+      onOpenChange(false)
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível salvar.') }
+    finally { setSaving(false) }
+  }
+
+  return <ErpFullForm open={open} onOpenChange={onOpenChange} title="Nova movimentação de estoque" subtitle={`Etapa ${step} de 2`} saving={saving} error={error}
+    onSubmit={() => step === 1 ? next() : void save(false)} saveLabel={step === 1 ? 'Próximo' : 'Salvar'}
+    saveMenu={step === 2 ? [{ label: 'Salvar e criar outra', onSelect: () => void save(true) }] : []}
+    cancelLabel={step === 2 ? 'Voltar' : 'Cancelar'} onCancel={step === 2 ? () => setStep(1) : undefined}>
+    {step === 1 ? <ErpFormSection title="Informações da movimentação">
+      <ErpFormGrid cols={4}>
+        <ErpFormField label="Tipo" required span={4} help="Ajustes corrigem o estoque (perda, quebra, sobra, erro de lançamento). O ajuste de custo médio muda só o custo, não a quantidade.">
+          <ErpFormSegmented ariaLabel="Tipo de movimentação" value={kind} onChange={setKind} options={kinds.map(item => [item.value, item.label] as [Kind, string])} />
+        </ErpFormField>
+        <ErpFormField label="Local de estoque" required htmlFor="mov-local" span={2}>
+          <select id="mov-local" className="erp-field" value={local} onChange={event => setLocal(event.target.value)}>
+            <option value="">Selecione</option>
+            {locations.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        </ErpFormField>
+        <ErpFormField label="Data" required htmlFor="mov-data"><input id="mov-data" type="date" className="erp-field" value={date} onChange={event => setDate(event.target.value)} /></ErpFormField>
+        <ErpFormField label="Motivo" required={adjust} htmlFor="mov-motivo" span={4} hint={adjust ? 'Obrigatório nos ajustes; fica no histórico.' : undefined}>
+          <input id="mov-motivo" className="erp-field" value={reason} maxLength={300} onChange={event => setReason(event.target.value)} placeholder={adjust ? 'Ex.: Perda por avaria, contagem física' : 'Opcional'} />
+        </ErpFormField>
+      </ErpFormGrid>
+    </ErpFormSection> : <ErpFormSection title="Produtos" description={`${KINDS.find(item => item.value === kind)?.label} em ${locations.find(option => option.value === local)?.label ?? 'local selecionado'}, ${date.split('-').reverse().join('/')}.`}>
+      <div className="overflow-x-auto">
+        <table className="erp-items-table w-full min-w-[640px]">
+          <thead><tr><th>Produto *</th>{costOnly ? null : <th className="w-40">Quantidade *</th>}{asksCost ? <th className="w-48">{costOnly ? 'Novo custo médio (R$) *' : 'Custo unitário (R$)'}</th> : null}<th className="w-12" /></tr></thead>
+          <tbody>{lines.map((line, index) => <tr key={line.key}>
+            <td><ErpAsyncCatalogSelect label={`Produto ${index + 1}`} type="produto" value={line.produto_id} selectedLabel={line.nome} onChange={(value, record) => update(line.key, { produto_id: value, nome: String(record?.nome ?? '') })} /></td>
+            {costOnly ? null : <td><input aria-label={`Quantidade ${index + 1}`} className="erp-field erp-field-money" inputMode="decimal" value={line.quantidade} onChange={event => update(line.key, { quantidade: event.target.value })} /></td>}
+            {asksCost ? <td><input aria-label={`Custo ${index + 1}`} className="erp-field erp-field-money" inputMode="decimal" value={line.custo} placeholder={costOnly ? '' : 'Custo médio atual'} onChange={event => update(line.key, { custo: event.target.value })} /></td> : null}
+            <td><button type="button" aria-label={`Remover produto ${index + 1}`} disabled={lines.length === 1} className="p-2 text-[#5b6470] disabled:opacity-40" onClick={() => setLines(current => current.filter(item => item.key !== line.key))}><Trash2 className="size-4" /></button></td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+      <button type="button" className="mt-3 inline-flex items-center gap-1.5 text-[14px] font-medium text-[#245ea6] disabled:opacity-40" disabled={lines.length >= 100} onClick={() => setLines(current => [...current, newLine()])}><Plus className="size-4" />Adicionar produto</button>
+      {kind === 'entrada' || kind === 'ajuste_entrada' ? <p className="mt-2 text-[13px] text-[#5b6470]">Sem custo informado, a entrada usa o custo médio atual do produto.</p> : null}
+    </ErpFormSection>}
+  </ErpFullForm>
+}

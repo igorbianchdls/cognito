@@ -10,7 +10,7 @@ import {
 import { type ErpCatalogRecord } from "@/products/erp/frontend/components/ErpAsyncCatalogSelect";
 
 import type { Dispatch, SetStateAction } from "react";
-import { Catalogs, Customer, Installment, Option, SaleItem, addMonthsClamped, money, newItem, today } from './salesWorkspaceModel';
+import { Catalogs, Customer, Installment, Option, SaleItem, addMonthsClamped, emptySaleExtras, money, newItem, today, type SaleExtras } from './salesWorkspaceModel';
 
 // State of the sale/quote editor: fields, items, discount, installments and the totals derived from them.
 export function useSaleForm({ catalogs, setCatalogs }: { catalogs: Catalogs; setCatalogs: Dispatch<SetStateAction<Catalogs>> }) {
@@ -39,6 +39,7 @@ export function useSaleForm({ catalogs, setCatalogs }: { catalogs: Catalogs; set
   const [billingEmails, setBillingEmails] = useState("");
   const [billingWhatsapp, setBillingWhatsapp] = useState("");
   const [notes, setNotes] = useState("");
+  const [extras, setExtras] = useState<SaleExtras>(emptySaleExtras);
 
   const subtotal = useMemo(()=>sumMoney(items.map(item=>{
     if (!money(item.quantidade)) return 0;
@@ -102,6 +103,9 @@ export function useSaleForm({ catalogs, setCatalogs }: { catalogs: Catalogs; set
           ...row,
           itemId: id,
           descricao: selected?.nome || "",
+          nome: selected?.nome || "",
+          precoCadastro: Number(selected?.valor_padrao || 0),
+          precoTabela: false,
           unidade: selected?.unidade || "UN",
           valorUnitario: String(selected?.valor_padrao || 0),
         };
@@ -124,7 +128,7 @@ export function useSaleForm({ catalogs, setCatalogs }: { catalogs: Catalogs; set
     );
   }
 
-  return { customerId, setCustomerId, sellerId, setSellerId, number, setNumber, saleDate, setSaleDate, competence, setCompetence, validity, setValidity, deliveryForecast, setDeliveryForecast, categoryId, setCategoryId, costCenterId, setCostCenterId, items, setItems, discountType, setDiscountType, discount, setDiscount, freight, setFreight, installments, setInstallments, billingEmails, setBillingEmails, billingWhatsapp, setBillingWhatsapp, notes, setNotes, subtotal, appliedDiscount, discountError, total, selectCustomer, selectCatalogItem, changeInstallmentCount };
+  return { extras, setExtras, customerId, setCustomerId, sellerId, setSellerId, number, setNumber, saleDate, setSaleDate, competence, setCompetence, validity, setValidity, deliveryForecast, setDeliveryForecast, categoryId, setCategoryId, costCenterId, setCostCenterId, items, setItems, discountType, setDiscountType, discount, setDiscount, freight, setFreight, installments, setInstallments, billingEmails, setBillingEmails, billingWhatsapp, setBillingWhatsapp, notes, setNotes, subtotal, appliedDiscount, discountError, total, selectCustomer, selectCatalogItem, changeInstallmentCount };
 }
 
 export type SaleForm = ReturnType<typeof useSaleForm>;

@@ -17,15 +17,13 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Textarea } from '@/components/ui/textarea'
 import { ErpColumnSelector, useErpTableColumns } from '@/products/erp/frontend/components/ErpTableColumns'
 import { ErpRecordIdentity } from '@/products/erp/frontend/components/ErpRecordIdentity'
 import { ErpPagination } from '@/products/erp/frontend/components/ErpPagination'
-import { ErpAsyncCatalogSelect } from '@/products/erp/frontend/components/ErpAsyncCatalogSelect'
 import { parseErpResponse } from '@/products/erp/frontend/services/erpProfessionalClient'
 import { FinancialInstallmentActions } from './FinancialInstallmentActions'
+import { FinancialEntryForm } from './FinancialEntryForm'
 import { financeKpiCards, type FinanceKpi, type FinanceKpiValues } from '@/products/erp/shared/financeKpis'
 import { ErpActionBar, ErpRowActions, ErpFilterBar, monthBounds, ErpSelectField, ErpSelectionBar, ErpSelectionAction, ErpTotalsFooter, ErpMonthField, ErpSearchField, appendFilterParams, type ErpFilterValues, type ErpMoreFilter } from '@/products/erp/frontend/components/ErpListControls'
 import { FinancialRecurrences } from './FinancialRecurrences'
@@ -103,23 +101,8 @@ export function PayablesWorkspacePage({ purchaseOnly = false }: { purchaseOnly?:
   const [payments, setPayments] = useState<Payment[]>([])
   const [selected, setSelected] = useState<Payable | null>(null)
 
-  const [supplierId, setSupplierId] = useState('')
-  const [description, setDescription] = useState('')
-  const [amount, setAmount] = useState('')
-  const [competence, setCompetence] = useState(today())
-  const [dueDate, setDueDate] = useState(today())
-  const [categoryId, setCategoryId] = useState('')
-  const [costCenterId, setCostCenterId] = useState('')
   const [financialAccountId, setFinancialAccountId] = useState('')
   const [paymentMethodId, setPaymentMethodId] = useState('')
-  const [installmentCount, setInstallmentCount] = useState(1)
-  const [repeat, setRepeat] = useState(false)
-  const [frequency, setFrequency] = useState('mes')
-  const [occurrences, setOccurrences] = useState(12)
-  const [endType,setEndType]=useState('ocorrencias')
-  const [endDate,setEndDate]=useState('')
-  const [recurrenceInterval,setRecurrenceInterval]=useState(1)
-  const [notes, setNotes] = useState('')
 
   const [paymentAmount, setPaymentAmount] = useState('')
   const [paymentDate, setPaymentDate] = useState(today())
@@ -161,47 +144,8 @@ export function PayablesWorkspacePage({ purchaseOnly = false }: { purchaseOnly?:
   const selectedTotal = useMemo(() => records.filter((record) => selectedIds.has(record.parcela_id)).reduce((sum, record) => sum + record.saldo, 0), [records, selectedIds])
 
 
-  function openExpense() {
-    setSupplierId(''); setDescription(''); setAmount(''); setCompetence(today()); setDueDate(today())
-    setCategoryId(''); setCostCenterId(''); setFinancialAccountId(catalogs.financialAccounts.find((item) => item.padrao)?.id || '')
-    setPaymentMethodId(''); setInstallmentCount(1); setRepeat(false); setFrequency('mes'); setOccurrences(12); setNotes(''); setError(null); setExpenseOpen(true)
-  }
+  function openExpense() { setError(null); setExpenseOpen(true) }
 
-  function buildInstallments() {
-    const total = Number(String(amount).replace(',', '.')) || 0
-    const count = Math.min(48, Math.max(1, installmentCount))
-    const base = Math.floor((total * 100) / count) / 100
-    let allocated = 0
-    return Array.from({ length: count }, (_, index) => {
-      const value = index === count - 1 ? Number((total - allocated).toFixed(2)) : base
-      allocated += value
-      const [year, month, day] = dueDate.split('-').map(Number)
-      const date = new Date(Date.UTC(year, month - 1 + index, 1, 12))
-      const lastDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0, 12)).getUTCDate()
-      date.setUTCDate(Math.min(day, lastDay))
-      return { numero_parcela: index + 1, descricao: `Parcela ${index + 1}`, data_vencimento: date.toISOString().slice(0, 10), valor: value }
-    })
-  }
-
-  async function saveExpense() {
-    if (!canManage) return
-    setSaving(true); setError(null)
-    try {
-      await parseResponse(await fetch('/api/erp/contas-a-pagar', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
-        body: JSON.stringify({ values: {
-          fornecedor_id: supplierId, descricao: description, valor_total: amount,
-          data_competencia: competence, data_emissao: competence, data_vencimento: dueDate,
-          categoria_id: categoryId, centro_custo_id: costCenterId,
-          conta_financeira_id: financialAccountId, metodo_pagamento_id: paymentMethodId,
-          observacoes: notes, parcelas: buildInstallments(), repetir: repeat,
-          recorrencia: repeat ? { frequencia: frequency, intervalo: recurrenceInterval, termino_tipo:endType, quantidade_ocorrencias:endType==='ocorrencias'?occurrences:undefined,termino_em:endType==='data'?endDate:undefined } : undefined,
-        } }),
-      }))
-      setExpenseOpen(false); await loadData()
-    } catch (saveError) { setError(saveError instanceof Error ? saveError.message : 'Não foi possível salvar a despesa.') }
-    finally { setSaving(false) }
-  }
 
   function openPayment(record: Payable) {
     setSelected(record); setPaymentAmount(String(record.saldo)); setPaymentDate(today()); setInterest('0'); setFine('0'); setDiscount('0'); setFee('0')
@@ -316,15 +260,7 @@ export function PayablesWorkspacePage({ purchaseOnly = false }: { purchaseOnly?:
       <div className="px-5 py-3 md:px-8 lg:px-10"><ErpPagination page={page} pageSize={50} total={totalRecords} onPageChange={setPage} /></div>
     </div>
 
-    <Dialog open={expenseOpen} onOpenChange={setExpenseOpen}><DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto"><DialogHeader><DialogTitle>Nova despesa</DialogTitle></DialogHeader><div className="grid gap-4 py-2 md:grid-cols-2">
-      <ErpAsyncCatalogSelect label="Fornecedor *" type="fornecedor" value={supplierId} selectedLabel={catalogs.suppliers.find((item) => item.id === supplierId)?.nome} onChange={(value, record) => { setSupplierId(value); setCatalogs((current) => ({ ...current, suppliers: [record, ...current.suppliers.filter((item) => item.id !== record.id)] })) }} /><FormInput label="Descrição *" value={description} onChange={setDescription} />
-      <FormInput label="Valor *" value={amount} onChange={setAmount} type="number" /><FormSelect label="Categoria *" value={categoryId} onChange={setCategoryId} options={catalogs.categories.map((item) => [item.id, item.nome])} />
-      <FormInput label="Competência" value={competence} onChange={setCompetence} type="date" /><FormInput label="Primeiro vencimento" value={dueDate} onChange={setDueDate} type="date" />
-      <FormSelect label="Centro de custo" value={costCenterId} onChange={setCostCenterId} options={catalogs.costCenters.map((item) => [item.id, item.nome])} /><FormInput label="Parcelas" value={String(installmentCount)} onChange={(value) => setInstallmentCount(Math.min(48, Math.max(1, Number(value))))} type="number" />
-      <FormSelect label="Forma de pagamento" value={paymentMethodId} onChange={setPaymentMethodId} options={catalogs.paymentMethods.map((item) => [item.id, item.nome])} /><FormSelect label="Conta de pagamento" value={financialAccountId} onChange={setFinancialAccountId} options={catalogs.financialAccounts.map((item) => [item.id, item.nome])} />
-      <div className="flex items-center gap-3"><Switch checked={repeat} onCheckedChange={setRepeat} /><Label>Repetir lançamento</Label></div>{repeat ? <div className="grid gap-3"><FormSelect label="Frequência" value={frequency} onChange={setFrequency} options={ [['dia','Dia'],['semana','Semana'],['mes','Mês'],['ano','Ano']] }/><label className="grid gap-1 text-sm">Intervalo<Input type="number" min="1" value={recurrenceInterval} onChange={e=>setRecurrenceInterval(Number(e.target.value))}/></label><FormSelect label="Término" value={endType} onChange={setEndType} options={ [['ocorrencias','Por quantidade'],['data','Por data'],['indeterminado','Sem término']] }/>{endType==='ocorrencias'?<label className="grid gap-1 text-sm">Ocorrências (inclui a primeira)<Input type="number" min="1" max="366" value={occurrences} onChange={e=>setOccurrences(Number(e.target.value))}/></label>:endType==='data'?<label className="grid gap-1 text-sm">Última data de geração<Input type="date" min={competence} value={endDate} onChange={e=>setEndDate(e.target.value)}/></label>:null}</div>:<div/>}
-      <div className="grid gap-2 md:col-span-2"><Label>Observacoes</Label><Textarea value={notes} onChange={(event) => setNotes(event.target.value)} /></div>
-    </div><div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setExpenseOpen(false)}>Cancelar</Button><Button disabled={saving || !canManage} onClick={() => void saveExpense()}>{saving ? <Loader2 className="size-4 animate-spin" /> : null}Salvar despesa</Button></div></DialogContent></Dialog>
+    {expenseOpen ? <FinancialEntryForm side="pagar" open onOpenChange={setExpenseOpen} catalogs={catalogs} canSettle={canSettle} onSaved={loadData} /> : null}
 
     {operationsRecord ? <FinancialInstallmentActions key={operationsRecord.parcela_id} record={operationsRecord} side="pagar" entityName={operationsRecord.fornecedor} accounts={catalogs.financialAccounts} methods={catalogs.paymentMethods} categories={catalogs.categories} costCenters={catalogs.costCenters} canManage={canManage} canReverse={canReverse} onChanged={loadData} onClose={() => setOperationsRecord(null)} /> : null}
     <Dialog open={paymentOpen} onOpenChange={setPaymentOpen}><DialogContent className="max-w-xl"><DialogHeader><DialogTitle>Registrar pagamento</DialogTitle></DialogHeader><div className="grid gap-4 py-2 md:grid-cols-2"><FormInput label="Valor principal" value={paymentAmount} onChange={setPaymentAmount} type="number" /><FormInput label="Data do pagamento" value={paymentDate} onChange={setPaymentDate} type="date" /><FormSelect label="Conta de pagamento" value={financialAccountId} onChange={setFinancialAccountId} options={catalogs.financialAccounts.map((item) => [item.id, item.nome])} /><FormSelect label="Forma de pagamento" value={paymentMethodId} onChange={setPaymentMethodId} options={catalogs.paymentMethods.map((item) => [item.id, item.nome])} /><FormInput label="Juros" value={interest} onChange={setInterest} type="number" /><FormInput label="Multa" value={fine} onChange={setFine} type="number" /><FormInput label="Desconto" value={discount} onChange={setDiscount} type="number" /><FormInput label="Tarifa" value={fee} onChange={setFee} type="number" /><div className="md:col-span-2 rounded-md bg-gray-50 p-4"><p className="text-xs text-gray-500">Saída da conta financeira</p><p className="mt-1 text-xl font-semibold">{currency(cashOut)}</p></div><label className="grid gap-1 text-sm md:col-span-2"><span className="text-xs font-medium text-gray-600">Comprovante (opcional)</span><input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" className="text-sm" onChange={(event) => setReceiptFile(event.target.files?.[0] || null)} /></label></div><div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setPaymentOpen(false)}>Cancelar</Button><Button disabled={saving || !canSettle} onClick={() => void savePayment()}>{saving ? <Loader2 className="size-4 animate-spin" /> : null}Confirmar pagamento</Button></div></DialogContent></Dialog>

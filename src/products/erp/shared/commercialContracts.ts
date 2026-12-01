@@ -14,8 +14,25 @@ export const contractSchema = z
       .union([z.coerce.number().int().positive(), z.literal(""), z.null()])
       .optional(),
     item_descricao: z.string().trim().max(500).optional(),
-    quantidade: z.coerce.number().positive(),
-    valor_unitario: erpMoneySchema,
+    // Um item (formato antigo) ou vários em `itens`.
+    quantidade: z.coerce.number().positive().optional(),
+    valor_unitario: erpMoneySchema.optional(),
+    itens: z.array(z.object({
+      produto_id: z.union([z.coerce.number().int().positive(), z.literal(""), z.null()]).optional(),
+      servico_id: z.union([z.coerce.number().int().positive(), z.literal(""), z.null()]).optional(),
+      descricao: z.string().trim().max(500).optional(),
+      quantidade: z.coerce.number().positive(),
+      valor_unitario: erpMoneySchema,
+      desconto: erpMoneySchema.optional(),
+    }).strict().refine(i => Number(Boolean(i.produto_id)) + Number(Boolean(i.servico_id)) === 1, "Cada item precisa de um produto ou um serviço.")).min(1).max(100).optional(),
+    categoria_id: z.union([z.coerce.number().int().positive(), z.literal(""), z.null()]).optional(),
+    centro_custo_id: z.union([z.coerce.number().int().positive(), z.literal(""), z.null()]).optional(),
+    conta_financeira_id: z.union([z.coerce.number().int().positive(), z.literal(""), z.null()]).optional(),
+    metodo_pagamento_id: z.union([z.coerce.number().int().positive(), z.literal(""), z.null()]).optional(),
+    vendedor_id: z.union([z.coerce.number().int().positive(), z.literal(""), z.null()]).optional(),
+    observacoes: z.string().trim().max(2000).optional(),
+    /** Primeira geração de venda (padrão: início do contrato). */
+    data_primeira_venda: z.union([erpDateSchema, z.literal(""), z.null()]).optional(),
     data_inicio: erpDateSchema,
     data_fim: z.union([erpDateSchema, z.literal(""), z.null()]).optional(),
     periodicidade: z.enum([
@@ -34,8 +51,12 @@ export const contractSchema = z
   })
   .strict()
   .refine(
-    (v) => Number(Boolean(v.produto_id)) + Number(Boolean(v.servico_id)) === 1,
+    (v) => v.itens?.length || (Number(Boolean(v.produto_id)) + Number(Boolean(v.servico_id)) === 1 && v.quantidade && v.valor_unitario != null),
     "Escolha um serviço ou produto.",
+  )
+  .refine(
+    (v) => !v.data_primeira_venda || (v.data_primeira_venda >= v.data_inicio && (!v.data_fim || v.data_primeira_venda <= v.data_fim)),
+    "A primeira venda precisa estar dentro da vigência do contrato.",
   )
   .refine(
     (v) => !v.data_fim || v.data_fim >= v.data_inicio,

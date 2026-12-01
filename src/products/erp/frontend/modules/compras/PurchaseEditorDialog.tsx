@@ -1,21 +1,10 @@
 "use client";
 
 
-import {
-    CalendarDays,
-    Loader2,
-    Plus,
-    Trash2
-} from "lucide-react";
+import { ErpFormField, ErpFormSection, ErpFullForm } from '@/products/erp/frontend/components/ErpFullForm';
+import { Plus, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -28,30 +17,30 @@ import { CatalogItem, PurchaseCatalogs, formatCurrency, newItem } from './purcha
 import type { PurchaseForm } from './usePurchaseForm';
 
 // Dialog to create or edit a purchase.
-export function PurchaseEditorDialog({ catalogs, setCatalogs, editorOpen, setEditorOpen, editingPurchase, saving, savePurchase, itemCatalog, form }: {
+export function PurchaseEditorDialog({ catalogs, setCatalogs, editorOpen, setEditorOpen, editingPurchase, saving, savePurchase, itemCatalog, form, error, attachment, setAttachment, reference, setReference }: {
   catalogs: PurchaseCatalogs;
   setCatalogs: Dispatch<SetStateAction<PurchaseCatalogs>>;
   editorOpen: boolean;
   setEditorOpen: Dispatch<SetStateAction<boolean>>;
   editingPurchase: { id: string; version: number; } | null;
   saving: boolean;
-  savePurchase: () => Promise<void>;
+  savePurchase: (again?: boolean) => Promise<void>;
+  error?: string | null;
+  attachment: File | null;
+  reference: string;
+  setReference: (value: string) => void;
+  setAttachment: (file: File | null) => void;
   itemCatalog: CatalogItem[];
   form: PurchaseForm;
 }) {
   const { tipoCompra, setTipoCompra, tipoMovimento, setTipoMovimento, fornecedorId, setFornecedorId, numero, setNumero, dataCompra, setDataCompra, dataCompetencia, setDataCompetencia, dataEntrega, setDataEntrega, categoriaId, setCategoriaId, centroCustoId, setCentroCustoId, naturezaId, setNaturezaId, geraFinanceiro, setGeraFinanceiro, contaFinanceiraId, setContaFinanceiraId, metodoPagamentoId, setMetodoPagamentoId, items, setItems, desconto, setDesconto, frete, setFrete, seguro, setSeguro, outrasDespesas, setOutrasDespesas, impostosRetidos, setImpostosRetidos, installments, setInstallments, observacoes, setObservacoes, total, changeInstallmentCount, selectItem } = form;
   return (
-      <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
-        <DialogContent className="h-[94vh] max-w-[min(1180px,96vw)] gap-0 overflow-hidden p-0">
-          <DialogHeader className="border-b px-6 py-4">
-            <DialogTitle>
-              {editingPurchase ? "Editar cotacao" : "Nova compra"}
-            </DialogTitle>
-            <DialogDescription>Informe fornecedor, itens e condições de pagamento desta compra.</DialogDescription>
-          </DialogHeader>
-          <div className="overflow-y-auto">
-            <section className="grid gap-4 border-b px-6 py-5">
-              <h2 className="text-sm font-semibold">Informações da compra</h2>
+      <ErpFullForm open={editorOpen} onOpenChange={setEditorOpen} title={editingPurchase ? "Editar cotação" : tipoMovimento === 'cotacao' ? 'Nova cotação de compra' : tipoMovimento.includes('pedido') ? 'Novo pedido de compra' : 'Nova compra'}
+        number={numero || null} saving={saving} error={error} onSubmit={() => savePurchase(false)} saveLabel={editingPurchase ? 'Salvar alterações' : 'Salvar'}
+        saveMenu={editingPurchase ? [] : [{ label: 'Salvar e criar outra', onSelect: () => void savePurchase(true) }]}
+        subtitle={tipoMovimento === "compra" ? "Gera despesa efetiva" : tipoMovimento.includes("pedido") ? "Gera previsão financeira" : "Sem impacto financeiro"}>
+            <section className="grid gap-4 rounded-md bg-white px-4 py-4 shadow-[0_0_0_1px_#e6e9ee] md:px-5">
+              <h2 className="border-b border-[#e6e9ee] pb-3 text-[17px] font-semibold text-[#1f2328]">Informações da compra</h2>
               <div className="grid gap-4 md:grid-cols-4">
                 <div className="grid gap-2">
                   <Label>Tipo de compra</Label>
@@ -89,6 +78,7 @@ export function PurchaseEditorDialog({ catalogs, setCatalogs, editorOpen, setEdi
                 />
                 <ErpAsyncCatalogSelect
                   label="Fornecedor *"
+                  creatable
                   type="fornecedor"
                   value={fornecedorId}
                   onChange={(value, record) => {
@@ -98,10 +88,16 @@ export function PurchaseEditorDialog({ catalogs, setCatalogs, editorOpen, setEdi
                   selectedLabel={catalogs.suppliers.find((item) => item.id === fornecedorId)?.nome}
                 />
                 <FieldInput
-                  label="Número"
+                  label="Número do pedido"
                   value={numero}
                   onChange={setNumero}
                   placeholder="Automático"
+                />
+                <FieldInput
+                  label="Código de referência"
+                  value={reference}
+                  onChange={setReference}
+                  placeholder="Nº da nota ou documento do fornecedor"
                 />
                 <FieldInput
                   label="Data da compra"
@@ -151,9 +147,9 @@ export function PurchaseEditorDialog({ catalogs, setCatalogs, editorOpen, setEdi
               </div>
             </section>
 
-            <section className="grid gap-4 border-b px-6 py-5">
+            <section className="grid gap-4 rounded-md bg-white px-4 py-4 shadow-[0_0_0_1px_#e6e9ee] md:px-5">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold">Itens da compra</h2>
+                <h2 className="border-b border-[#e6e9ee] pb-3 text-[17px] font-semibold text-[#1f2328]">Itens da compra</h2>
                 <Button
                   variant="outline"
                   size="sm"
@@ -175,6 +171,7 @@ export function PurchaseEditorDialog({ catalogs, setCatalogs, editorOpen, setEdi
                     className="grid gap-2 rounded-md bg-gray-50 p-3 lg:grid-cols-[2fr_1.2fr_90px_110px_110px_40px]"
                   >
                     <ErpAsyncCatalogSelect
+                      creatable
                       type={tipoCompra}
                       value={item.itemId}
                       selectedLabel={itemCatalog.find((catalogItem) => catalogItem.id === item.itemId)?.nome}
@@ -307,9 +304,9 @@ export function PurchaseEditorDialog({ catalogs, setCatalogs, editorOpen, setEdi
               </div>
             </section>
 
-            <section className="grid gap-4 border-b px-6 py-5">
+            <section className="grid gap-4 rounded-md bg-white px-4 py-4 shadow-[0_0_0_1px_#e6e9ee] md:px-5">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold">
+                <h2 className="border-b border-[#e6e9ee] pb-3 text-[17px] font-semibold text-[#1f2328]">
                   Informações de pagamento
                 </h2>
                 <div className="flex items-center gap-2">
@@ -415,7 +412,7 @@ export function PurchaseEditorDialog({ catalogs, setCatalogs, editorOpen, setEdi
                 </p>
               )}
             </section>
-            <section className="grid gap-2 px-6 py-5">
+            <section className="grid gap-2 rounded-md bg-white px-4 py-4 shadow-[0_0_0_1px_#e6e9ee] md:px-5">
               <Label>Observações complementares</Label>
               <Textarea
                 value={observacoes}
@@ -423,27 +420,9 @@ export function PurchaseEditorDialog({ catalogs, setCatalogs, editorOpen, setEdi
                 onChange={(event) => setObservacoes(event.target.value)}
               />
             </section>
-          </div>
-          <div className="flex items-center justify-between border-t bg-white px-6 py-4">
-            <div className="flex items-center gap-2 text-sm text-gray-500">
-              <CalendarDays className="size-4" />
-              {tipoMovimento === "compra"
-                ? "Gera despesa efetiva"
-                : tipoMovimento.includes("pedido")
-                  ? "Gera previsão financeira"
-                  : "Sem impacto financeiro"}
-            </div>
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setEditorOpen(false)}>
-                Cancelar
-              </Button>
-              <Button disabled={saving} onClick={() => void savePurchase()}>
-                {saving ? <Loader2 className="size-4 animate-spin" /> : null}
-                {editingPurchase ? "Salvar alterações" : "Salvar compra"}
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+        <ErpFormSection title="Anexo" collapsible defaultOpen={false}>
+          <ErpFormField label="Arquivo" hint="Imagem ou PDF (nota, pedido, orçamento do fornecedor). Enviado ao salvar."><input type="file" accept="image/*,application/pdf" onChange={event => setAttachment(event.target.files?.[0] ?? null)} />{attachment ? <span className="text-[13px]">{attachment.name}</span> : null}</ErpFormField>
+        </ErpFormSection>
+      </ErpFullForm>
   );
 }

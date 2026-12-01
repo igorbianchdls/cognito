@@ -10,11 +10,14 @@ type CountRow = { key: string; produto_id: string; nome: string; quantidade_cont
 type Snapshot = { produto_id: string; produto: string; unidade: string | null; quantidade_sistema: string; quantidade_reservada: string }
 const display = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 4 })
 
-export function ErpStockCountEditor({ localId, reason, saving, onSave }: {
+export function ErpStockCountEditor({ localId, reason, saving, onSave, initialRows, inventoryId }: {
   localId: string; reason: string; saving: boolean
   onSave: (values: Record<string, unknown>) => Promise<void>
+  /** Contagem em andamento (salva para depois). */
+  initialRows?: Array<{ produto_id: string; nome: string; quantidade_contada: string }>
+  inventoryId?: string
 }) {
-  const [rows, setRows] = useState<CountRow[]>([{ key: 'initial', produto_id: '', nome: '', quantidade_contada: '' }])
+  const [rows, setRows] = useState<CountRow[]>(() => initialRows?.length ? initialRows.map(row => ({ ...row, key: crypto.randomUUID() })) : [{ key: 'initial', produto_id: '', nome: '', quantidade_contada: '' }])
   const [snapshot, setSnapshot] = useState<{ signature: string; records: Snapshot[] } | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -44,6 +47,17 @@ export function ErpStockCountEditor({ localId, reason, saving, onSave }: {
     } catch (failure) { if (attempt === revision.current) setError(failure instanceof Error ? failure.message : 'Não foi possível conferir o saldo.') }
     finally { if (attempt === revision.current) setLoading(false) }
   }
+  // Guarda o que já foi contado sem ajustar o estoque; quantidades em branco ficam para depois.
+  function saveForLater() {
+    setError('')
+    if (!localId) { setError('Selecione o local da contagem.'); return }
+    const filled = rows.filter(row => row.produto_id)
+    if (!filled.length) { setError('Adicione ao menos um produto.'); return }
+    if (new Set(filled.map(row => row.produto_id)).size !== filled.length) { setError('Cada produto deve aparecer uma vez.'); return }
+    if (filled.some(row => row.quantidade_contada.trim() && (!Number.isFinite(Number(row.quantidade_contada)) || Number(row.quantidade_contada) < 0))) { setError('Há uma quantidade inválida.'); return }
+    void onSave({ salvar_para_depois: true, ...(inventoryId ? { inventario_id: inventoryId } : {}),
+      itens: filled.map(row => ({ produto_id: Number(row.produto_id), quantidade_contada: row.quantidade_contada.trim() ? Number(row.quantidade_contada) : null })) })
+  }
   return <section className="space-y-4" aria-label="Produtos da contagem">
     <h2 className="font-semibold">Produtos da contagem</h2>
     <div className="space-y-3">{rows.map((row, index) => <fieldset key={row.key} disabled={saving || loading} className="grid gap-3 rounded border p-3 sm:grid-cols-[1fr_9rem_auto]">
@@ -63,7 +77,7 @@ export function ErpStockCountEditor({ localId, reason, saving, onSave }: {
       })}</tbody></table>
       <p className="mt-3 text-sm text-gray-600">Ao confirmar, as diferenças serão registradas como ajustes. Se o saldo mudar, será necessário revisar novamente.</p>
     </div>}
-    <div className="flex flex-wrap gap-2"><Button variant={currentSnapshot ? 'outline' : 'default'} disabled={saving || loading} onClick={() => void review()}>{loading ? 'Conferindo…' : currentSnapshot ? 'Revisar novamente' : 'Revisar diferenças'}</Button>
-    {currentSnapshot && <Button disabled={saving || loading} onClick={() => void onSave({ itens: rows.map(row => ({ produto_id: Number(row.produto_id), quantidade_contada: Number(row.quantidade_contada), quantidade_sistema: Number(currentSnapshot.find(item => item.produto_id === row.produto_id)!.quantidade_sistema) })) })}>{saving ? 'Salvando…' : 'Confirmar contagem'}</Button>}</div>
+    <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={saving || loading} onClick={saveForLater}>Salvar para depois</Button><Button variant={currentSnapshot ? 'outline' : 'default'} disabled={saving || loading} onClick={() => void review()}>{loading ? 'Conferindo…' : currentSnapshot ? 'Revisar novamente' : 'Revisar diferenças'}</Button>
+    {currentSnapshot && <Button disabled={saving || loading} onClick={() => void onSave({ ...(inventoryId ? { inventario_id: inventoryId } : {}), itens: rows.map(row => ({ produto_id: Number(row.produto_id), quantidade_contada: Number(row.quantidade_contada), quantidade_sistema: Number(currentSnapshot.find(item => item.produto_id === row.produto_id)!.quantidade_sistema) })) })}>{saving ? 'Salvando…' : 'Confirmar contagem'}</Button>}</div>
   </section>
 }

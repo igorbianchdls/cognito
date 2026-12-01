@@ -1,0 +1,125 @@
+// Campos completos dos cadastros (padrão de mercado): pessoa (fiscal, endereço, cobrança, papéis), produto (fiscal,
+// pesos e dimensões, estoque máximo, centro de custo) e serviço (tipo e centro de custo). Grava só as chaves enviadas,
+// então clientes da API que mandam apenas os campos básicos não apagam o resto.
+import type { SQLClient } from '@/lib/postgres'
+import { ErpDomainError } from '@/products/erp/shared/erpErrors'
+
+type Query = Pick<SQLClient, 'query'>
+type Values = Record<string, unknown>
+const has = (values: Values, key: string) => Object.prototype.hasOwnProperty.call(values, key)
+const textOrNull = (value: unknown, max = 200) => { const t = String(value ?? '').trim(); return t ? t.slice(0, max) : null }
+const fail = (message: string) => { throw new ErpDomainError('VALIDATION_ERROR', message, 422) }
+
+function numberOrNull(value: unknown, label: string) {
+  if (value === '' || value == null) return null
+  const n = Number(String(value).replace(',', '.'))
+  if (!Number.isFinite(n) || n < 0) fail(`${label} inválido.`)
+  return n
+}
+function dateOrNull(value: unknown, label: string) {
+  const t = String(value ?? '').trim()
+  if (!t) return null
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) fail(`${label}: use a data no formato AAAA-MM-DD.`)
+  return t
+}
+async function costCenter(client: Query, tenantId: number, value: unknown) {
+  if (value === '' || value == null || value === 'nenhum') return null
+  const id = Number(value)
+  if (!Number.isSafeInteger(id) || id <= 0) fail('Centro de custo inválido.')
+  const found = await client.query('SELECT 1 FROM erp.centros_custo WHERE empresa_id = $1 AND id = $2 AND excluido_em IS NULL', [tenantId, id])
+  if (!found.rows[0]) fail('Centro de custo não encontrado nesta empresa.')
+  return id
+}
+
+async function applyUpdate(client: Query, table: string, tenantId: number, id: number, sets: Array<[string, unknown]>) {
+  if (!sets.length) return
+  const params: unknown[] = [tenantId, id]
+  const sql = sets.map(([column, value]) => `${column} = $${params.push(value)}`).join(', ')
+  await client.query(`UPDATE erp.${table} SET ${sql} WHERE empresa_id = $1 AND id = $2`, params)
+}
+
+const ENTITY_TEXT: Array<[string, number]> = [
+  ['nome_fantasia', 200], ['codigo', 60], ['email', 200], ['telefone', 40], ['cidade', 120], ['inscricao_estadual', 30], ['inscricao_municipal', 30], ['inscricao_suframa', 30],
+  ['celular', 40], ['cep', 12], ['logradouro', 200], ['numero', 20], ['complemento', 120], ['bairro', 120], ['pais', 80],
+  ['contato_cobranca_whatsapp', 40], ['observacoes', 2000],
+]
+const IE_INDICATORS = ['contribuinte', 'contribuinte_isento', 'nao_contribuinte']
+const ROLES = { cliente: 'eh_cliente', fornecedor: 'eh_fornecedor', transportadora: 'eh_transportadora' } as const
+
+/** Pessoa: dados fiscais, endereço principal, cobrança, observações e papéis (cliente, fornecedor, transportadora). */
+// Contatos e endereço principal ficam nas tabelas próprias (entidades_contatos/entidades_enderecos); as colunas
+// antigas da entidade são só reflexo delas. Esses campos são validados aqui e gravados em saveRegistrationRelations.
+export const ENTITY_RELATION_FIELDS = ['email', 'telefone', 'celular', 'contato_cobranca_emails', 'contato_cobranca_whatsapp', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'uf', 'cep', 'pais']
+
+export async function saveEntityProfile(client: Query, tenantId: number, id: number, values: Values, ownRole?: keyof typeof ROLES | 'vendedor') {
+  const sets: Array<[string, unknown]> = []
+  for (const [key, max] of ENTITY_TEXT) if (has(values, key) && !ENTITY_RELATION_FIELDS.includes(key)) sets.push([key, textOrNull(values[key], max)])
+  if (has(values, 'uf')) {
+    const uf = String(values.uf ?? '').trim().toUpperCase()
+    if (uf && !/^[A-Z]{2}$/.test(uf)) fail('UF: use a sigla do estado com 2 letras.')
+  }
+  if (has(values, 'email') && String(values.email ?? '').trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(values.email).trim())) fail('E-mail inválido.')
+  if (has(values, 'indicador_inscricao_estadual')) {
+    const indicator = String(values.indicador_inscricao_estadual ?? '').trim()
+    if (indicator && !IE_INDICATORS.includes(indicator)) fail('Indicador de inscrição estadual inválido.')
+    sets.push(['indicador_inscricao_estadual', indicator || null])
+  }
+  if (has(values, 'optante_simples')) sets.push(['optante_simples', values.optante_simples === true || values.optante_simples === 'sim' || values.optante_simples === 'true'])
+  if (has(values, 'data_abertura')) sets.push(['data_abertura', dateOrNull(values.data_abertura, 'Abertura da empresa')])
+  if (has(values, 'contato_cobranca_emails')) {
+    const raw = Array.isArray(values.contato_cobranca_emails) ? values.contato_cobranca_emails : String(values.contato_cobranca_emails ?? '').split(/[,;\s]+/)
+    const emails = raw.map(item => String(item).trim().toLowerCase()).filter(Boolean)
+    if (emails.length > 10) fail('Informe até 10 e-mails de cobrança.')
+    if (emails.some(email => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))) fail('Há um e-mail de cobrança inválido.')
+  }
+  // Papéis marcados no mesmo cadastro. O papel da tela onde a pessoa está não é removido (o cadastro sumiria dela).
+  if (has(values, 'papeis')) {
+    const chosen = (Array.isArray(values.papeis) ? values.papeis : String(values.papeis ?? '').split(',')).map(item => String(item).trim())
+    for (const [role, column] of Object.entries(ROLES)) sets.push([column, chosen.includes(role) || role === ownRole])
+  }
+  await applyUpdate(client, 'entidades', tenantId, id, sets)
+}
+
+const ORIGINS = ['0', '1', '2', '3', '4', '5', '6', '7', '8']
+/** Produto: código de barras, fiscal (NCM, CEST, origem, tipo), pesos e dimensões, estoque máximo, centro de custo e observações. */
+export async function saveProductProfile(client: Query, tenantId: number, id: number, values: Values) {
+  const sets: Array<[string, unknown]> = []
+  if (has(values, 'codigo_barras')) {
+    const ean = String(values.codigo_barras ?? '').replace(/\D/g, '')
+    if (ean && ![8, 12, 13, 14].includes(ean.length)) fail('Código de barras (EAN/GTIN) deve ter 8, 12, 13 ou 14 dígitos.')
+    sets.push(['codigo_barras', ean || null])
+  }
+  if (has(values, 'ncm')) {
+    const ncm = String(values.ncm ?? '').replace(/\D/g, '')
+    if (ncm && ncm.length !== 8) fail('NCM deve ter 8 dígitos.')
+    sets.push(['ncm', ncm || null])
+  }
+  if (has(values, 'cest')) {
+    const cest = String(values.cest ?? '').replace(/\D/g, '')
+    if (cest && cest.length !== 7) fail('CEST deve ter 7 dígitos.')
+    sets.push(['cest', cest || null])
+  }
+  if (has(values, 'origem')) {
+    const origin = String(values.origem ?? '').trim()
+    if (origin && !ORIGINS.includes(origin)) fail('Origem da mercadoria inválida (0 a 8).')
+    sets.push(['origem', origin || null])
+  }
+  if (has(values, 'tipo_produto')) sets.push(['tipo_produto', textOrNull(values.tipo_produto, 60)])
+  for (const [key, label] of [['peso_bruto', 'Peso bruto'], ['peso_liquido', 'Peso líquido'], ['altura', 'Altura'], ['largura', 'Largura'], ['profundidade', 'Profundidade'], ['estoque_maximo', 'Estoque máximo']] as const)
+    if (has(values, key)) sets.push([key, numberOrNull(values[key], label)])
+  if (has(values, 'centro_custo_id')) sets.push(['centro_custo_id', await costCenter(client, tenantId, values.centro_custo_id)])
+  if (has(values, 'observacoes')) sets.push(['descricao', textOrNull(values.observacoes, 2000)])
+  await applyUpdate(client, 'produtos', tenantId, id, sets)
+}
+
+/** Serviço: tipo (prestado ou tomado) e centro de custo. */
+export async function saveServiceProfile(client: Query, tenantId: number, id: number, values: Values) {
+  const sets: Array<[string, unknown]> = []
+  if (has(values, 'tipo_servico')) {
+    const kind = String(values.tipo_servico ?? '').trim()
+    if (kind && !['prestado', 'tomado', 'ambos'].includes(kind)) fail('Tipo do serviço inválido.')
+    sets.push(['tipo_servico', kind || null])
+  }
+  if (has(values, 'centro_custo_id')) sets.push(['centro_custo_id', await costCenter(client, tenantId, values.centro_custo_id)])
+  await applyUpdate(client, 'servicos', tenantId, id, sets)
+}

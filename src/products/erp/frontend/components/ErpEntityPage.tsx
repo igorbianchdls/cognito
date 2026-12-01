@@ -103,11 +103,13 @@ export function ErpEntityPage({ config }: { config: ErpEntityConfig }) {
       // Produto: unidade escolhida da lista de unidades (guarda a abreviação) e marca.
       config.id === 'produtos' ? json('/api/erp/unidades-medida?filter.status=ativo&pageSize=100') : null,
       config.id === 'produtos' ? json('/api/erp/marcas?filter.status=ativo&pageSize=100') : null,
-    ]).then(([categories, units, brands]: Array<{ options?: Array<{ value: string; label: string }>; records?: Array<{ id: string; nome: string; abreviacao?: string }> } | null>) => {
+      ['produtos', 'servicos'].includes(config.id) ? json('/api/erp/centros-custo?filter.status=ativo&pageSize=100') : null,
+    ]).then(([categories, units, brands, centers]: Array<{ options?: Array<{ value: string; label: string }>; records?: Array<{ id: string; nome: string; abreviacao?: string }> } | null>) => {
       const options: Record<string, Array<{ value: string; label: string }>> = {}
       if (categoryType) options[config.id === 'servicos' ? 'categoria_id' : 'categoria'] = categories?.options || []
       if (units) options.unidade_medida = (units.records || []).map(unit => ({ value: String(unit.abreviacao), label: `${unit.abreviacao} — ${unit.nome}` }))
       if (brands) options.marca_id = [{ value: 'sem_marca', label: 'Sem marca' }, ...(brands.records || []).map(brand => ({ value: brand.id, label: brand.nome }))]
+      if (centers) options.centro_custo_id = (centers.records || []).map(center => ({ value: center.id, label: center.nome }))
       setFieldOptions(options)
       if (brands?.records?.length) setBrandOptions(brands.records.map(brand => [brand.id, brand.nome] as [string, string]))
     })

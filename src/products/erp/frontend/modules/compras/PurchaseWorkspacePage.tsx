@@ -1,5 +1,6 @@
 "use client";
 
+import { uploadErpAttachment } from '@/products/erp/frontend/components/ErpAttachments';
 import { createdRangeOptions, valueRangeOptions } from '@/products/erp/shared/listRangeFilters'
 import { useErpConfirmation, useErpPrompt } from '@/products/erp/frontend/components/ErpConfirmation';
 
@@ -110,8 +111,12 @@ export function PurchaseWorkspacePage() {
   }, [loadData]);
 
 
+  const [reference, setReference] = useState("");
+  const [attachment, setAttachment] = useState<File | null>(null);
   function resetForm() {
     const date = today();
+    setReference("");
+    setAttachment(null);
     setTipoCompra("produto");
     setTipoMovimento("cotacao");
     setFornecedorId("");
@@ -145,7 +150,7 @@ export function PurchaseWorkspacePage() {
   }
 
 
-  async function savePurchase() {
+  async function savePurchase(again = false) {
     setSaving(true);
     setError(null);
     try {
@@ -181,6 +186,7 @@ export function PurchaseWorkspacePage() {
               outras_despesas: outrasDespesas,
               impostos_retidos: impostosRetidos,
               observacoes,
+              codigo_referencia: reference,
               itens: items.map((item) => ({
                 produto_id: item.kind === "produto" ? item.itemId : null,
                 servico_id: item.kind === "servico" ? item.itemId : null,
@@ -206,9 +212,15 @@ export function PurchaseWorkspacePage() {
           }),
         },
       );
-      await parseResponse(response);
-      setEditorOpen(false);
+      const saved = await parseResponse<{ record?: { id?: string | number }; id?: string | number }>(response);
+      const savedId = String(saved?.record?.id ?? saved?.id ?? editingPurchase?.id ?? '');
+      if (attachment && savedId) {
+        try { await uploadErpAttachment('compra', savedId, attachment) }
+        catch (uploadError) { await loadData(); setError(`Compra salva, mas o anexo não foi enviado: ${uploadError instanceof Error ? uploadError.message : 'envie pelo detalhe da compra.'}`); return }
+      }
       await loadData();
+      if (again && !editingPurchase) { resetForm(); return; }
+      setEditorOpen(false);
     } catch (saveError) {
       setError(
         saveError instanceof Error
@@ -388,6 +400,7 @@ export function PurchaseWorkspacePage() {
       setTipoMovimento("cotacao");
       setFornecedorId(String(purchase.fornecedor_id || ""));
       setNumero(String(purchase.numero || ""));
+      setReference(String(purchase.codigo_referencia || ""));
       setDataCompra(String(purchase.data_compra || "").slice(0, 10));
       setDataCompetencia(
         String(purchase.data_competencia || purchase.data_compra || "").slice(
@@ -478,7 +491,7 @@ export function PurchaseWorkspacePage() {
       ) : null}
       <PurchasesTable canManage={canManage} canReturn={canReturn} records={records} page={page} setPage={setPage} totalRecords={totalRecords} loading={loading} returnPurchase={returnPurchase} runAction={runAction} openDetails={openDetails} openReceive={openReceive} openEdit={openEdit} />
 
-      <PurchaseEditorDialog catalogs={catalogs} setCatalogs={setCatalogs} editorOpen={editorOpen} setEditorOpen={setEditorOpen} editingPurchase={editingPurchase} saving={saving} savePurchase={savePurchase} itemCatalog={itemCatalog} form={form} />
+      <PurchaseEditorDialog catalogs={catalogs} setCatalogs={setCatalogs} editorOpen={editorOpen} setEditorOpen={setEditorOpen} editingPurchase={editingPurchase} saving={saving} savePurchase={savePurchase} itemCatalog={itemCatalog} form={form} error={editorOpen ? error : null} attachment={attachment} setAttachment={setAttachment} reference={reference} setReference={setReference} />
       <PurchaseReceiveDialog catalogs={catalogs} receiveOpen={receiveOpen} setReceiveOpen={setReceiveOpen} receivePurchase={receivePurchase} receiveItems={receiveItems} setReceiveItems={setReceiveItems} saving={saving} receive={receive} />
       <ErpDocumentDetailsDialog
         documentKind="compras"

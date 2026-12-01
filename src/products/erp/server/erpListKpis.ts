@@ -46,7 +46,7 @@ const DEFINITIONS: Record<ListKpiKind, KpiDefinition<string>> = {
   movimentacoes: {
     condicao: {
       entradas: `tipo = 'entrada'`, saidas: `tipo = 'saida'`, transferencias: `tipo IN ('transferencia_entrada', 'transferencia_saida')`,
-      ajustes: `tipo IN ('ajuste_entrada', 'ajuste_saida')`, todos: 'true',
+      ajustes: `tipo IN ('ajuste_entrada', 'ajuste_saida', 'ajuste_custo')`, todos: 'true',
     },
     valor: { entradas: 'quantidade', saidas: 'quantidade', transferencias: 'quantidade', ajustes: 'quantidade', todos: 'quantidade' },
   },

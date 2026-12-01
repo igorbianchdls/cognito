@@ -1,5 +1,5 @@
 {
- "date": "2026-12-01T14:52:45.223Z",
+ "date": "2026-12-01T19:36:16.415Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -3848,6 +3848,20 @@
    "column_default": null,
    "numeric_precision": 18,
    "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "compras",
+   "column_name": "codigo_referencia",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
    "is_identity": "NO",
    "is_generated": "NEVER",
    "generation_expression": null
@@ -9034,6 +9048,20 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "contratos_vendas",
+   "column_name": "vendedor_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
    "table_name": "contratos_vendas_arquivos",
    "column_name": "id",
    "data_type": "bigint",
@@ -12132,6 +12160,20 @@
    "column_name": "categoria_tipo",
    "data_type": "text",
    "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "entidades",
+   "column_name": "data_abertura",
+   "data_type": "date",
+   "udt_name": "date",
    "is_nullable": "YES",
    "column_default": null,
    "numeric_precision": null,
@@ -29203,6 +29245,14 @@
   {
    "schema": "erp",
    "table_name": "compras",
+   "name": "compras_codigo_referencia_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((codigo_referencia IS NULL) OR (length(codigo_referencia) <= 60)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "compras",
    "name": "compras_condicao_pagamento_object_chk",
    "type": "c",
    "validated": true,
@@ -31271,6 +31321,14 @@
    "type": "c",
    "validated": true,
    "definition": "CHECK (((dia_vencimento >= 1) AND (dia_vencimento <= 31)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "contratos_vendas",
+   "name": "contratos_vendas_vendedor_fk",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, vendedor_id) REFERENCES erp.entidades(empresa_id, id) ON DELETE RESTRICT"
   },
   {
    "schema": "erp",
@@ -33886,7 +33944,7 @@
    "name": "movimentacoes_estoque_quantidade_chk",
    "type": "c",
    "validated": true,
-   "definition": "CHECK (((quantidade <> (0)::numeric) AND (custo_unitario >= (0)::numeric) AND (custo_medio_apos >= (0)::numeric)))"
+   "definition": "CHECK ((((quantidade <> (0)::numeric) OR (tipo = 'ajuste_custo'::text)) AND (custo_unitario >= (0)::numeric) AND (custo_medio_apos >= (0)::numeric)))"
   },
   {
    "schema": "erp",
@@ -33910,7 +33968,7 @@
    "name": "movimentacoes_estoque_tipo_chk",
    "type": "c",
    "validated": true,
-   "definition": "CHECK ((tipo = ANY (ARRAY['entrada'::text, 'saida'::text, 'ajuste_entrada'::text, 'ajuste_saida'::text, 'transferencia_entrada'::text, 'transferencia_saida'::text, 'estorno'::text])))"
+   "definition": "CHECK ((tipo = ANY (ARRAY['entrada'::text, 'saida'::text, 'ajuste_entrada'::text, 'ajuste_saida'::text, 'transferencia_entrada'::text, 'transferencia_saida'::text, 'estorno'::text, 'ajuste_custo'::text])))"
   },
   {
    "schema": "erp",
@@ -39657,6 +39715,13 @@
    "indexname": "contratos_vendas_tenant_id_id_key",
    "tablespace": null,
    "indexdef": "CREATE UNIQUE INDEX contratos_vendas_tenant_id_id_key ON erp.contratos_vendas USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "contratos_vendas",
+   "indexname": "contratos_vendas_vendedor_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX contratos_vendas_vendedor_idx ON erp.contratos_vendas USING btree (empresa_id, vendedor_id) WHERE (vendedor_id IS NOT NULL)"
   },
   {
    "schemaname": "erp",
@@ -53081,6 +53146,12 @@
   },
   {
    "version": "20261201140000"
+  },
+  {
+   "version": "20261202100000"
+  },
+  {
+   "version": "20261202110000"
   }
  ]
 }

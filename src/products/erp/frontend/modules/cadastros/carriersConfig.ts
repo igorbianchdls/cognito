@@ -1,4 +1,5 @@
 import type { ErpEntityConfig, ErpEntityRecord } from '@/products/erp/shared/types'
+import { personFields } from './personFields'
 
 /** Transportadoras: cadastro de pessoas com o papel de transportadora (frete das vendas). */
 export const carriersConfig: ErpEntityConfig<ErpEntityRecord> = {
@@ -17,15 +18,7 @@ export const carriersConfig: ErpEntityConfig<ErpEntityRecord> = {
     { key: 'telefone', label: 'Telefone' },
     { key: 'status', label: 'Situação', kind: 'status' },
   ],
-  fields: [
-    { key: 'status', label: 'Situação', type: 'select', options: [{ value: 'ativo', label: 'Ativo' }, { value: 'inativo', label: 'Inativo' }] },
-    { key: 'nome', label: 'Nome', type: 'text', required: true },
-    { key: 'tipo', label: 'Tipo de pessoa', type: 'select', options: [{ value: 'PF', label: 'Pessoa física' }, { value: 'PJ', label: 'Pessoa jurídica' }] },
-    { key: 'documento', label: 'CPF/CNPJ', type: 'text' },
-    { key: 'email', label: 'E-mail', type: 'text' },
-    { key: 'telefone', label: 'Telefone', type: 'text' },
-    { key: 'cidade', label: 'Cidade', type: 'text' },
-  ],
+  fields: personFields('transportadora'),
   filters: [
     { key: 'status', label: 'Situação', allLabel: 'Todas', options: [{ value: 'ativo', label: 'Ativo' }, { value: 'inativo', label: 'Inativo' }] },
     { key: 'tipo', label: 'Tipo de pessoa', allLabel: 'Todos', options: [{ value: 'PF', label: 'Pessoa física' }, { value: 'PJ', label: 'Pessoa jurídica' }] },

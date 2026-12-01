@@ -1,4 +1,5 @@
 import { listKpiClause, listWithKpisSql } from './erpListKpis'
+import { saveEntityProfile, saveProductProfile, saveServiceProfile } from './erpRegistrationProfiles'
 import { productBrand, registerUnit } from './erpBrandsUnits'
 import { createdRangeClause, valueRangeClause } from '../shared/listRangeFilters'
 import { kpiColumns } from './erpFinanceKpis'
@@ -379,6 +380,7 @@ export async function createEntityRoleRecord(client: SQLClient, input: CreateInp
     ],
   )
   const id = Number(result.rows[0]?.id)
+  await saveEntityProfile(client, input.tenantId, id, input.values, ({ clientes: 'cliente', fornecedores: 'fornecedor', transportadoras: 'transportadora', vendedores: 'vendedor' } as const)[input.entityId as 'clientes'])
   await saveEntityCategory(client, input.tenantId, input.actorId, input.entityId, id, category)
   const relations = await saveRegistrationRelations(client, input.tenantId, id, input.actorId, input.values)
   if (input.entityId === 'clientes') await saveCustomerCommercialTerms(client, input.tenantId, id, input.actorId, input.values)
@@ -435,6 +437,7 @@ export async function createProductRecord(client: SQLClient, input: CreateInput)
     ],
   )
   await registerUnit(client, input.tenantId, input.actorId, productStockUnit(input.values.unidade_medida))
+  await saveProductProfile(client, input.tenantId, Number(result.rows[0]?.id), input.values)
   return { id: String(result.rows[0]?.id) }
 }
 export async function resolveServiceCategory(client: Pick<SQLClient, 'query'>, input: CreateInput | UpdateInput) {
@@ -490,6 +493,7 @@ export async function createServiceRecord(client: SQLClient, input: CreateInput)
       fiscal.nbs,
     ],
   )
+  await saveServiceProfile(client, input.tenantId, Number(result.rows[0]?.id), input.values)
   return { id: String(result.rows[0]?.id) }
 }
 export async function createCategoryRecord(client: SQLClient, input: CreateInput) {
