@@ -25,6 +25,7 @@ import { ErpPagination } from '@/products/erp/frontend/components/ErpPagination'
 import { ErpAsyncCatalogSelect } from '@/products/erp/frontend/components/ErpAsyncCatalogSelect'
 import { parseErpResponse } from '@/products/erp/frontend/services/erpProfessionalClient'
 import { FinancialInstallmentActions } from './FinancialInstallmentActions'
+import { financeKpiCards, financeKpiLabel, type FinanceKpi, type FinanceKpiValues } from '@/products/erp/shared/financeKpis'
 import { FinancialRecurrences } from './FinancialRecurrences'
 import {
   ErpBulkActionBar,
@@ -32,7 +33,7 @@ import {
   ErpFinanceTabs,
   ErpModuleWorkspaceTabs,
   ErpPeriodControl,
-  ErpSearchToolbar, ErpPeriodSummary,
+  ErpSearchToolbar, ErpKpiCards, ErpActiveFilters,
   ErpStatusBadge,
   ErpWorkspaceHeader,
 } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
@@ -94,6 +95,8 @@ export function PayablesWorkspacePage({ purchaseOnly = false }: { purchaseOnly?:
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
   const [periodSummary, setPeriodSummary] = useState({ overdue: 0, dueToday: 0, upcoming: 0, paid: 0, total: 0 })
+  const [kpi, setKpi] = useState<FinanceKpi>('todos')
+  const [kpis, setKpis] = useState<FinanceKpiValues | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [paymentOperation] = useState(() => new ErpMutation(undefined, true))
@@ -138,6 +141,7 @@ export function PayablesWorkspacePage({ purchaseOnly = false }: { purchaseOnly?:
       params.set('page', String(page)); params.set('pageSize', '50')
       if (query.trim()) params.set('query', query.trim())
       if (status) params.set('filter.status', status)
+      if (kpi !== 'todos') params.set('filter.kpi', kpi)
       if (origin) params.set('filter.origem', origin)
       if (launchType) params.set('filter.tipo_lancamento', launchType)
       const range = monthRange(period)
@@ -147,14 +151,15 @@ export function PayablesWorkspacePage({ purchaseOnly = false }: { purchaseOnly?:
         fetch(`/api/erp/contas-a-pagar${params.toString() ? `?${params}` : ''}`, { cache: 'no-store' }),
         fetch('/api/erp/compras/catalogos', { cache: 'no-store' }),
       ])
-      const payablesPage = await parseResponse<{ records: Payable[]; total: number; summary?: typeof periodSummary }>(payablesResponse)
+      const payablesPage = await parseResponse<{ records: Payable[]; total: number; summary?: typeof periodSummary; kpis?: FinanceKpiValues }>(payablesResponse)
       setRecords(payablesPage.records); setTotalRecords(payablesPage.total)
       setPeriodSummary(payablesPage.summary ?? { overdue: 0, dueToday: 0, upcoming: 0, paid: 0, total: 0 })
+      setKpis(payablesPage.kpis ?? null)
       setCatalogs(await parseResponse<Catalogs>(catalogsResponse))
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Não foi possível carregar as contas a pagar.')
     } finally { setLoading(false) }
-  }, [launchType, origin, page, period, query, status])
+  }, [launchType, origin, page, period, query, status, kpi])
 
   useEffect(() => { void loadData() }, [loadData])
 
@@ -275,22 +280,20 @@ export function PayablesWorkspacePage({ purchaseOnly = false }: { purchaseOnly?:
       primaryAction={!purchaseOnly && canManage ? <Button className="h-11 rounded-md bg-[#c9f20a] px-5 font-medium text-[#142000] shadow-none hover:bg-[#b9df09]" onClick={openExpense}><Plus className="size-4" />Adicionar</Button> : undefined}
     />
     {purchaseOnly ? <ErpModuleWorkspaceTabs sectionId="compras" moduleId="parcelas-a-pagar" /> : <ErpFinanceTabs activeHref="/erp/financeiro/contas-a-pagar" />}
-    <ErpPeriodSummary
-      title="Resumo do período"
-      description={new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(period)}
-      metrics={[
-        { label: 'Vencidos', value: currency(periodSummary.overdue), tone: 'danger' },
-        { label: 'Vencem hoje', value: currency(periodSummary.dueToday) },
-        { label: 'A vencer', value: currency(periodSummary.upcoming) },
-        { label: 'Pagos', value: currency(periodSummary.paid), tone: 'success' },
-        { label: 'Total do período', value: currency(periodSummary.total) },
-      ]}
-    />
     <ErpSearchToolbar query={query} onQueryChange={value => { setQuery(value); setPage(1) }} placeholder="Pesquisar lançamentos…" resultLabel={<>{totalRecords ? (page - 1) * 50 + 1 : 0}–{Math.min(page * 50, totalRecords)} de {totalRecords}</>} endActions={<ErpColumnSelector {...tableColumns} />}>
       <ErpPeriodControl month={period} onPrevious={() => changeMonth(-1)} onNext={() => changeMonth(1)} />
       <ErpFilterButton active={Boolean(status || origin || launchType)} onClick={() => setFiltersOpen(current => !current)} />
       {!purchaseOnly && canManage && <FinancialRecurrences onChanged={loadData} />}
     </ErpSearchToolbar>
+    <ErpKpiCards loading={!kpis} activeId={kpi} noun={['lançamento', 'lançamentos']} onSelect={id => { setKpi(id as FinanceKpi); setPage(1); setSelectedIds(new Set()) }}
+      cards={financeKpiCards(kpis, 'pagar').map(card => ({ ...card, value: currency(card.amount) }))} />
+    <ErpActiveFilters onClearAll={() => { setKpi('todos'); setStatus(''); setOrigin(''); setLaunchType(''); setQuery(''); setPage(1) }} filters={[
+      ...(kpi !== 'todos' ? [{ id: 'kpi', label: financeKpiLabel(kpi, 'pagar'), onRemove: () => { setKpi('todos'); setPage(1) } }] : []),
+      ...(status ? [{ id: 'status', label: `Situação: ${PAYABLE_LABELS[status] ?? status}`, onRemove: () => { setStatus(''); setPage(1) } }] : []),
+      ...(origin ? [{ id: 'origin', label: `Origem: ${PAYABLE_LABELS[origin] ?? origin}`, onRemove: () => { setOrigin(''); setPage(1) } }] : []),
+      ...(launchType ? [{ id: 'launch', label: PAYABLE_LABELS[launchType] ?? launchType, onRemove: () => { setLaunchType(''); setPage(1) } }] : []),
+      ...(query.trim() ? [{ id: 'query', label: `Busca: ${query.trim()}`, onRemove: () => { setQuery(''); setPage(1) } }] : []),
+    ]} />
     {filtersOpen ? <div className="flex flex-wrap gap-2 border-b border-[#e7e7e4] bg-[#fafaf8] px-5 py-3 md:px-8 lg:px-10"><Filter value={status} onChange={(value) => { setStatus(value); setPage(1) }} label="Todas as situações" options={[['aberto','Em aberto'],['parcial','Pago parcial'],['vencido','Vencido'],['pago','Pago'],['cancelado','Cancelado']]} />{!purchaseOnly ? <Filter value={origin} onChange={(value) => { setOrigin(value); setPage(1) }} label="Todas as origens" options={[['manual','Manual'],['compra','Compra'],['recorrencia','Recorrência'],['xml','XML'],['integracao','Integração']]} /> : null}<Filter value={launchType} onChange={(value) => { setLaunchType(value); setPage(1) }} label="Previsão e efetivo" options={[['previsao','Previsão'],['efetivo','Obrigação efetiva']]} /></div> : null}
     {error ? <div role="alert" className="mx-5 mt-4 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-[14px] text-rose-700 md:mx-8 lg:mx-10">{error}</div> : null}
     <div className="min-h-[300px] flex-1 overflow-x-auto">
@@ -340,3 +343,5 @@ export function PayablesWorkspacePage({ purchaseOnly = false }: { purchaseOnly?:
 function Filter({ value, onChange, label, options }: { value: string; onChange: (value: string) => void; label: string; options: string[][] }) { return <select value={value} className="h-10 rounded-md bg-gray-50 px-3 text-sm" onChange={(event) => onChange(event.target.value)}><option value="">{label}</option>{options.map(([key, text]) => <option key={key} value={key}>{text}</option>)}</select> }
 function FormInput({ label, value, onChange, type = 'text' }: { label: string; value: string; onChange: (value: string) => void; type?: string }) { return <div className="grid gap-2"><Label>{label}</Label><Input type={type} step={type === 'number' ? '0.01' : undefined} value={value} onChange={(event) => onChange(event.target.value)} /></div> }
 function FormSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: string[][] }) { return <div className="grid gap-2"><Label>{label}</Label><Filter value={value} onChange={onChange} label="Selecione" options={options} /></div> }
+
+const PAYABLE_LABELS: Record<string, string> = { aberto: 'Em aberto', parcial: 'Pago parcial', vencido: 'Vencido', pago: 'Pago', cancelado: 'Cancelado', manual: 'Manual', compra: 'Compra', recorrencia: 'Recorrência', xml: 'XML', integracao: 'Integração', previsao: 'Previsão', efetivo: 'Obrigação efetiva' }

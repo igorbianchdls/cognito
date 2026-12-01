@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { CalendarDays, ChevronLeft, ChevronRight, MoreVertical, Search, SlidersHorizontal } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, MoreVertical, Search, SlidersHorizontal, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -169,6 +169,53 @@ export function ErpPeriodSummary({ title, description, metrics }: {
       </div>
     </section>
   )
+}
+
+export type ErpKpiCard = {
+  id: string
+  label: string
+  value: string
+  count: number
+  tone?: 'danger' | 'warning' | 'success'
+}
+
+/**
+ * Cartões que também filtram a tabela: cada um mostra o valor e quantos registros tem; clicar mostra só esses
+ * (clicar de novo, ou no cartão de total, volta para todos). Os números vêm do servidor e não mudam ao escolher um cartão.
+ */
+export function ErpKpiCards({ cards, activeId, onSelect, noun = ['registro', 'registros'], loading }: {
+  cards: ErpKpiCard[]
+  activeId: string
+  onSelect: (id: string) => void
+  noun?: [string, string]
+  loading?: boolean
+}) {
+  const allId = cards[cards.length - 1]?.id
+  return <div className="erp-kpis" role="group" aria-label="Filtrar pelos totais">
+    {cards.map(card => {
+      const active = card.id === activeId
+      return <button key={card.id} type="button" aria-pressed={active}
+        className={cn('erp-kpi', active && 'erp-kpi-on', card.tone && `erp-kpi-${card.tone}`)}
+        onClick={() => onSelect(active && card.id !== allId ? allId : card.id)}>
+        <span className="erp-kpi-label">{card.label}</span>
+        <span className="erp-kpi-value">{loading ? '—' : card.value}</span>
+        <span className="erp-kpi-count">{loading ? '\u00a0' : `${card.count.toLocaleString('pt-BR')} ${card.count === 1 ? noun[0] : noun[1]}`}</span>
+      </button>
+    })}
+  </div>
+}
+
+/** Filtros ativos em etiquetas, cada uma com um x para tirar, e "Limpar filtros" quando há mais de um. */
+export function ErpActiveFilters({ filters, onClearAll }: {
+  filters: { id: string; label: string; onRemove: () => void }[]
+  onClearAll: () => void
+}) {
+  if (!filters.length) return null
+  return <div className="erp-active-filters">
+    {filters.map(filter => <span key={filter.id} className="erp-active-filter">{filter.label}
+      <button type="button" aria-label={`Tirar o filtro ${filter.label}`} onClick={filter.onRemove}><X className="size-3.5" /></button></span>)}
+    {filters.length > 1 ? <button type="button" className="erp-active-filters-clear" onClick={onClearAll}>Limpar filtros</button> : null}
+  </div>
 }
 
 export function ErpPeriodControl({ month, onPrevious, onNext }: {

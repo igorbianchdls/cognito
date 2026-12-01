@@ -10,6 +10,7 @@ import { assertErpPeriodOpen } from '@/products/erp/server/erpPeriodRepository'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { nonNegativeDecimal, paymentTotal, sumMoney } from '@/products/erp/shared/erpMoney'
 import { erpListOrder } from '@/products/erp/shared/readQueries'
+import { financeKpiAggregates, financeKpiClause, financeKpiColumns } from './erpFinanceKpis'
 import type { ErpEntityRecord } from '@/products/erp/shared/types'
 import { accountingLink } from './erpAccountingRepository'
 import { assertCommercialReplay as assertOperationReplay, commercialRequest } from './erpCommercialIdempotency'
@@ -235,7 +236,11 @@ export async function listReceivables(input: ListInput): Promise<ErpEntityRecord
          ${dueStartClause}
          ${dueEndClause}
          ${launchTypeClause}
-     )
+     ), base AS (
+       SELECT * FROM rows WHERE true${appendSearch(params, input.query)}
+     ), kpis AS (
+       SELECT ${financeKpiAggregates()} FROM base
+     ), pagina AS (
      SELECT *,
        count(*) OVER ()::int AS __total,
        sum(CASE WHEN status = 'vencido' THEN saldo ELSE 0 END) OVER () AS __summary_overdue,
@@ -243,9 +248,12 @@ export async function listReceivables(input: ListInput): Promise<ErpEntityRecord
        sum(CASE WHEN data_vencimento > ${ERP_TODAY_SQL} AND status NOT IN ('pago', 'cancelado', 'renegociado') THEN saldo ELSE 0 END) OVER () AS __summary_upcoming,
        sum(valor_pago) OVER () AS __summary_paid,
        sum(CASE WHEN status NOT IN ('cancelado', 'renegociado') THEN valor ELSE 0 END) OVER () AS __summary_total
-     FROM rows
-     WHERE true${appendSearch(params, input.query)}${appendRecordStatusFilter(params, input.filters)}
-     ORDER BY ${erpListOrder('financeiro', input.sort, 'data_vencimento ASC NULLS LAST')}, parcela_id DESC${appendPagination(params, input)}`,
+     FROM base
+     WHERE true${appendRecordStatusFilter(params, input.filters)}${financeKpiClause(input.filters)}
+     ORDER BY ${erpListOrder('financeiro', input.sort, 'data_vencimento ASC NULLS LAST')}, parcela_id DESC${appendPagination(params, input)}
+     )
+     SELECT pagina.*, kpis.* FROM kpis LEFT JOIN pagina ON true
+     ORDER BY ${erpListOrder('financeiro', input.sort, 'data_vencimento ASC NULLS LAST')}, parcela_id DESC`,
     params,
   )
 
@@ -283,6 +291,8 @@ export async function listReceivables(input: ListInput): Promise<ErpEntityRecord
     __summary_upcoming: Number(row.__summary_upcoming ?? 0),
     __summary_paid: Number(row.__summary_paid ?? 0),
     __summary_total: Number(row.__summary_total ?? 0),
+    __vazio: row.parcela_id == null,
+    ...financeKpiColumns(row),
   }))
 }
 export async function listPayables(input: ListInput): Promise<ErpEntityRecord[]> {
@@ -355,7 +365,11 @@ export async function listPayables(input: ListInput): Promise<ErpEntityRecord[]>
          ${launchTypeClause}
          ${dueStartClause}
          ${dueEndClause}
-     )
+     ), base AS (
+       SELECT * FROM rows WHERE true${appendSearch(params, input.query)}
+     ), kpis AS (
+       SELECT ${financeKpiAggregates()} FROM base
+     ), pagina AS (
      SELECT conta_id, parcela_id, conta_financeira_id, metodo_pagamento_id, descricao, numero_documento, origem, tipo_lancamento,
        numero_parcela, data_vencimento, valor, valor_pago, credito, renegociado, saldo,
        valor_bruto, valor_liquido_previsto, juros_previstos, multa_prevista, desconto_previsto,
@@ -366,9 +380,12 @@ export async function listPayables(input: ListInput): Promise<ErpEntityRecord[]>
        sum(CASE WHEN data_vencimento > ${ERP_TODAY_SQL} AND status NOT IN ('pago', 'cancelado', 'renegociado') THEN saldo ELSE 0 END) OVER () AS __summary_upcoming,
        sum(valor_pago) OVER () AS __summary_paid,
        sum(CASE WHEN status NOT IN ('cancelado', 'renegociado') THEN valor ELSE 0 END) OVER () AS __summary_total
-     FROM rows
-     WHERE true${appendSearch(params, input.query)}${appendRecordStatusFilter(params, input.filters)}
-     ORDER BY ${erpListOrder('financeiro', input.sort, 'data_vencimento ASC NULLS LAST')}, parcela_id DESC${appendPagination(params, input)}`,
+     FROM base
+     WHERE true${appendRecordStatusFilter(params, input.filters)}${financeKpiClause(input.filters)}
+     ORDER BY ${erpListOrder('financeiro', input.sort, 'data_vencimento ASC NULLS LAST')}, parcela_id DESC${appendPagination(params, input)}
+     )
+     SELECT pagina.*, kpis.* FROM kpis LEFT JOIN pagina ON true
+     ORDER BY ${erpListOrder('financeiro', input.sort, 'data_vencimento ASC NULLS LAST')}, parcela_id DESC`,
     params,
   )
 
@@ -408,6 +425,8 @@ export async function listPayables(input: ListInput): Promise<ErpEntityRecord[]>
     __summary_upcoming: Number(row.__summary_upcoming ?? 0),
     __summary_paid: Number(row.__summary_paid ?? 0),
     __summary_total: Number(row.__summary_total ?? 0),
+    __vazio: row.parcela_id == null,
+    ...financeKpiColumns(row),
   }))
 }
 export async function listFinancialAccountRecords(input: ListInput): Promise<ErpEntityRecord[]> {

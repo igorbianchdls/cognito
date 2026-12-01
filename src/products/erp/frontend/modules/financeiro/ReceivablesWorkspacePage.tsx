@@ -22,9 +22,10 @@ import { ErpRecordIdentity } from '@/products/erp/frontend/components/ErpRecordI
 import { ErpPagination } from '@/products/erp/frontend/components/ErpPagination'
 import { parseErpResponse } from '@/products/erp/frontend/services/erpProfessionalClient'
 import { FinancialInstallmentActions } from './FinancialInstallmentActions'
+import { financeKpiCards, financeKpiLabel, type FinanceKpi, type FinanceKpiValues } from '@/products/erp/shared/financeKpis'
 import {
   ErpBulkActionBar, ErpFilterButton, ErpFinanceTabs, ErpPeriodControl,
-  ErpSearchToolbar, ErpPeriodSummary, ErpStatusBadge, ErpWorkspaceHeader,
+  ErpSearchToolbar, ErpKpiCards, ErpActiveFilters, ErpStatusBadge, ErpWorkspaceHeader,
 } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { erpClientToday, erpClientMonthStart } from '@/products/erp/frontend/services/erpTimeZone'
 
@@ -74,6 +75,8 @@ export function ReceivablesWorkspacePage() {
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
   const [periodSummary, setPeriodSummary] = useState({ overdue: 0, dueToday: 0, upcoming: 0, paid: 0, total: 0 })
+  const [kpi, setKpi] = useState<FinanceKpi>('todos')
+  const [kpis, setKpis] = useState<FinanceKpiValues | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [paymentOperation] = useState(() => new ErpMutation(undefined, true))
@@ -102,6 +105,7 @@ export function ReceivablesWorkspacePage() {
       params.set('page', String(page)); params.set('pageSize', '50')
       if (deferredQuery.trim()) params.set('query', deferredQuery.trim())
       if (status) params.set('filter.status', status)
+      if (kpi !== 'todos') params.set('filter.kpi', kpi)
       const range = monthRange(period)
       params.set('filter.vencimento_inicio', range.start)
       params.set('filter.vencimento_fim', range.end)
@@ -109,13 +113,14 @@ export function ReceivablesWorkspacePage() {
         fetch(`/api/erp/contas-a-receber${params.size ? `?${params}` : ''}`, { cache: 'no-store' }),
         fetch('/api/erp/vendas/catalogos', { cache: 'no-store' }),
       ])
-      const recordsPage = await parseResponse<{ records: Receivable[]; total: number; summary?: typeof periodSummary }>(recordsResponse)
+      const recordsPage = await parseResponse<{ records: Receivable[]; total: number; summary?: typeof periodSummary; kpis?: FinanceKpiValues }>(recordsResponse)
       setRecords(recordsPage.records); setTotalRecords(recordsPage.total)
       setPeriodSummary(recordsPage.summary ?? { overdue: 0, dueToday: 0, upcoming: 0, paid: 0, total: 0 })
+      setKpis(recordsPage.kpis ?? null)
       setCatalogs(await parseResponse<Catalogs>(catalogsResponse))
     } catch (loadError) { setError(loadError instanceof Error ? loadError.message : 'Não foi possível carregar contas a receber.') }
     finally { setLoading(false) }
-  }, [deferredQuery, page, period, status])
+  }, [deferredQuery, page, period, status, kpi])
 
   useEffect(() => { void loadData() }, [loadData])
 
@@ -192,21 +197,17 @@ export function ReceivablesWorkspacePage() {
       secondaryAction={<Button variant="outline" className="h-11 rounded-md border-[#d9d9d5] px-4 font-normal" onClick={() => { window.location.href = '/erp/cadastros/importacoes' }}><FileSpreadsheet className="size-4" />Importar planilha<ChevronDown className="size-4" /></Button>}
     />
     <ErpFinanceTabs activeHref="/erp/financeiro/contas-a-receber" />
-    <ErpPeriodSummary
-      title="Resumo do período"
-      description={new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(period)}
-      metrics={[
-        { label: 'Vencidos', value: currency(periodSummary.overdue), tone: 'danger' },
-        { label: 'Vencem hoje', value: currency(periodSummary.dueToday) },
-        { label: 'A receber', value: currency(periodSummary.upcoming) },
-        { label: 'Recebidos', value: currency(periodSummary.paid), tone: 'success' },
-        { label: 'Total do período', value: currency(periodSummary.total) },
-      ]}
-    />
     <ErpSearchToolbar query={query} onQueryChange={value => { setQuery(value); setPage(1) }} placeholder="Pesquisar lançamentos…" resultLabel={<>{totalRecords ? (page - 1) * 50 + 1 : 0}–{Math.min(page * 50, totalRecords)} de {totalRecords}</>} endActions={<ErpColumnSelector {...tableColumns} />}>
       <ErpPeriodControl month={period} onPrevious={() => changeMonth(-1)} onNext={() => changeMonth(1)} />
       <ErpFilterButton active={Boolean(status)} onClick={() => setFiltersOpen(current => !current)} />
     </ErpSearchToolbar>
+    <ErpKpiCards loading={!kpis} activeId={kpi} noun={['lançamento', 'lançamentos']} onSelect={id => { setKpi(id as FinanceKpi); setPage(1); setSelectedIds(new Set()) }}
+      cards={financeKpiCards(kpis, 'receber').map(card => ({ ...card, value: currency(card.amount) }))} />
+    <ErpActiveFilters onClearAll={() => { setKpi('todos'); setStatus(''); setQuery(''); setPage(1) }} filters={[
+      ...(kpi !== 'todos' ? [{ id: 'kpi', label: financeKpiLabel(kpi, 'receber'), onRemove: () => { setKpi('todos'); setPage(1) } }] : []),
+      ...(status ? [{ id: 'status', label: `Situação: ${RECEIVABLE_STATUS[status] ?? status}`, onRemove: () => { setStatus(''); setPage(1) } }] : []),
+      ...(query.trim() ? [{ id: 'query', label: `Busca: ${query.trim()}`, onRemove: () => { setQuery(''); setPage(1) } }] : []),
+    ]} />
     {filtersOpen ? <div className="border-b border-[#e7e7e4] bg-[#fafaf8] px-5 py-3 md:px-8 lg:px-10"><select value={status} className="h-10 rounded-lg border border-[#dfdfdc] bg-white px-3 text-[14px]" onChange={(event) => { setStatus(event.target.value); setPage(1) }}><option value="">Todas as situações</option><option value="aberto">Em aberto</option><option value="parcial">Recebido parcial</option><option value="vencido">Vencido</option><option value="pago">Recebido</option><option value="cancelado">Cancelado</option></select></div> : null}
     {error ? <div role="alert" className="mx-5 mt-4 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-[14px] text-rose-700 md:mx-8 lg:mx-10">{error}</div> : null}
     <div className="min-h-[300px] flex-1 overflow-x-auto">
@@ -232,3 +233,5 @@ export function ReceivablesWorkspacePage() {
 
 function FormInput({ label, value, onChange, type = 'text' }: { label: string; value: string; onChange: (value: string) => void; type?: string }) { return <div className="grid gap-2"><Label>{label}</Label><Input type={type} step={type === 'number' ? '0.01' : undefined} value={value} onChange={(event) => onChange(event.target.value)} /></div> }
 function FormSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: Option[] }) { return <div className="grid gap-2"><Label>{label}</Label><select value={value} className="h-10 rounded-md bg-gray-50 px-3 text-sm" onChange={(event) => onChange(event.target.value)}><option value="">Selecione</option>{options.map((option) => <option key={option.id} value={option.id}>{option.nome}</option>)}</select></div> }
+
+const RECEIVABLE_STATUS: Record<string, string> = { aberto: 'Em aberto', parcial: 'Recebido parcial', vencido: 'Vencido', pago: 'Recebido', cancelado: 'Cancelado' }

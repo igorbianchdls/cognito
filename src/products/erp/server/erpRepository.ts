@@ -9,6 +9,7 @@ import type { ErpEntityRecord } from '@/products/erp/shared/types'
 import { accountingLink, accountingSummary, createAccountingAccount, listAccountingAccounts, lockAccountingCompany, updateAccountingAccount } from './erpAccountingRepository'
 import { financialCompositionSql } from './erpFinancialComposition'
 import { createPurchaseRecord, listPurchaseRecords } from './erpPurchasesRepository'
+import { takeFinanceKpis } from './erpFinanceKpis'
 import { FINANCIAL_CATEGORY_LEAF_SQL, createFinancialAccountRecord, createManualPayableRecord, financialAccountType, financialCategoryClassification, listFinancialAccountRecords, listPayables, listReceivables } from './erpReceivablesPayablesRepository'
 import { saveRegistrationRelations } from './erpRegistrationRelations'
 import { REGISTRATION_CATEGORY_TYPES, appendRegistrationEvent, createCategoryRecord, createEntityRoleRecord, createProductRecord, createRegistrationCategoryRecord, createServiceRecord, entityRoleColumn, isEntityRoleModule, listCategoryRecords, listEntityRoleRecords, listProductRecords, listRegistrationCategoryRecords, listServiceRecords, productStockUnit, registrationCategoryValues, resolveServiceCategory, serviceFiscalCodes } from './erpRegistrationsRepository'
@@ -51,7 +52,18 @@ export async function getErpOverview(tenantId: number) {
     comprasAbertas: Number(row.compras_abertas || 0), clientesAtivos: Number(row.clientes_ativos || 0),
   }
 }
+/** Linhas da lista sem os metadados da consulta (total, resumo, cartões e a linha que só leva os cartões). */
 export async function listErpEntityRecords(input: ListInput): Promise<ErpEntityRecord[]> {
+  return (await listErpEntityRows(input)).filter((row) => !row.__vazio).map(cleanListRecord)
+}
+const LIST_METADATA = ['__total', '__vazio', '__summary_overdue', '__summary_due_today', '__summary_upcoming', '__summary_paid', '__summary_total']
+function cleanListRecord(rawRecord: ErpEntityRecord) {
+  const record: Record<string, unknown> = { ...rawRecord }
+  for (const key of LIST_METADATA) delete record[key]
+  takeFinanceKpis(record)
+  return record as ErpEntityRecord
+}
+async function listErpEntityRows(input: ListInput): Promise<ErpEntityRecord[]> {
   if (isEntityRoleModule(input.entityId)) {
     return listEntityRoleRecords(input)
   }
@@ -96,15 +108,19 @@ export async function listErpEntityRecords(input: ListInput): Promise<ErpEntityR
   return []
 }
 export async function listErpEntityPage(input: ListInput) {
-  const rawRecords = await listErpEntityRecords(input)
+  const rawRecords = await listErpEntityRows(input)
   // As contagens e os totais financeiros acompanham as linhas da consulta.
   // Uma pagina fora do intervalo nao tem linha para carrega-los: recuperar
   // somente a primeira pagina com os mesmos filtros preserva esses metadados.
-  const metadataRecords = rawRecords.length === 0 && normalizedPage(input) > 1
-    ? await listErpEntityRecords({ ...input, page: 1, pageSize: 10 })
+  // Contas a receber e a pagar sempre trazem uma linha com os cartões, mesmo sem
+  // resultado (marcada __vazio), para os cartões não zerarem com o filtro.
+  const realRecords = rawRecords.filter((record) => !record.__vazio)
+  const metadataRecords = realRecords.length === 0 && normalizedPage(input) > 1
+    ? await listErpEntityRows({ ...input, page: 1, pageSize: 10 })
     : rawRecords
-  const total = metadataRecords.length > 0 ? Number(metadataRecords[0].__total ?? metadataRecords.length) : 0
-  const summaryRecord = metadataRecords[0] ?? {}
+  const firstReal = metadataRecords.find((record) => !record.__vazio)
+  const total = firstReal ? Number(firstReal.__total ?? metadataRecords.length) : 0
+  const summaryRecord: Record<string, unknown> = firstReal ?? {}
   const summary = {
     overdue: Number(summaryRecord.__summary_overdue ?? 0),
     dueToday: Number(summaryRecord.__summary_due_today ?? 0),
@@ -112,21 +128,13 @@ export async function listErpEntityPage(input: ListInput) {
     paid: Number(summaryRecord.__summary_paid ?? 0),
     total: Number(summaryRecord.__summary_total ?? 0),
   }
-  const records = rawRecords.map((rawRecord) => {
-    const record = { ...rawRecord }
-    delete record.__total
-    delete record.__summary_overdue
-    delete record.__summary_due_today
-    delete record.__summary_upcoming
-    delete record.__summary_paid
-    delete record.__summary_total
-    return record as ErpEntityRecord
-  })
+  const kpis = metadataRecords[0] ? takeFinanceKpis({ ...metadataRecords[0] }) : null
 
   return {
-    records,
+    records: realRecords.map(cleanListRecord),
     total,
     summary,
+    ...(kpis ? { kpis } : {}),
     page: normalizedPage(input),
     pageSize: normalizedPageSize(input),
   }

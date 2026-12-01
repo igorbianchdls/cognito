@@ -8,6 +8,7 @@ import vm from 'node:vm'
 import ts from 'typescript'
 import { db, restoreCatalog } from './evolution-fixture.mjs'
 import { fluxosComerciais } from './fluxos-comerciais.mjs'
+import { cartoesFinanceiros } from './cartoes-financeiros.mjs'
 
 // No .env reads, remote clients, or real identities. Only the pool transport and
 // external identity resolver are substituted. The ERP's pool wrapper runs unchanged.
@@ -966,6 +967,7 @@ try {
     assert.equal((await call('/api/erp/conciliacao/transacoes/'+transaction+'/desfazer',{method:'POST',body:{values:{motivo:'Conciliado errado'}}})).status,200)
     assert.deepEqual(await state(),{status:'pendente',ativos:0})
   })
+  await cartoesFinanceiros({check,call,db,assert})
   await fluxosComerciais({check,call,db,assert})
   await check('Logs contain correlation and status without submitted data',async()=>{
     assert(logs.some(line=>line.includes('"scope":"erp-api"')&&line.includes('"status":201')))

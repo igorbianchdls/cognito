@@ -41,6 +41,29 @@
 .erp-workspace-metric-danger { color: #a43b32; }
 .erp-workspace-metric-success { color: #287944; }
 
+/* Cartões que filtram a tabela (valor + quantidade). O escolhido ganha fundo e uma linha embaixo. */
+.erp-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; padding: 20px var(--erp-gutter) 16px; }
+.erp-kpi { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 14px 16px 16px; border: 1px solid var(--erp-rule); border-radius: 10px; background: #fff; text-align: left; cursor: pointer; transition: background-color .12s, border-color .12s; }
+.erp-kpi:hover { background: #fafaf8; border-color: #d6d6d2; }
+.erp-kpi:focus-visible { outline: 2px solid rgba(35, 131, 226, .5); outline-offset: 2px; }
+.erp-kpi::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: transparent; }
+.erp-kpi-on { background: #f7f7f5; border-color: #cfcfca; }
+.erp-kpi-on::after { background: #37352f; }
+.erp-kpi-danger.erp-kpi-on::after { background: #c4554d; }
+.erp-kpi-warning.erp-kpi-on::after { background: #cb912f; }
+.erp-kpi-success.erp-kpi-on::after { background: #448361; }
+.erp-kpi-label { color: var(--erp-quiet); font-size: 13px; line-height: 1.4; }
+.erp-kpi-value { margin-top: 4px; color: #202020; font-size: 22px; line-height: 1.2; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.erp-kpi-danger .erp-kpi-value { color: #a43b32; }
+.erp-kpi-success .erp-kpi-value { color: #287944; }
+.erp-kpi-count { color: var(--erp-quiet); font-size: 12px; line-height: 1.4; }
+
+.erp-active-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 var(--erp-gutter) 14px; }
+.erp-active-filter { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 4px 0 10px; border-radius: 999px; background: #f1f1ef; color: #37352f; font-size: 12.5px; }
+.erp-active-filter button { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 999px; color: #787774; }
+.erp-active-filter button:hover { background: rgba(55, 53, 47, .08); color: #37352f; }
+.erp-active-filters-clear { color: #787774; font-size: 12.5px; text-decoration: underline; }
+
 .erp-workspace-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px var(--erp-gutter); border-top: 1px solid var(--erp-rule); border-bottom: 1px solid var(--erp-rule); background: #fbfbfa; }
 .erp-workspace-search { width: 260px; max-width: 100%; flex-shrink: 0; }
 .erp-workspace-search-input { height: 36px; border: 1px solid #dededb; border-radius: 999px; background: #fff; font-size: 13px; box-shadow: none; }
@@ -97,6 +120,9 @@
   .erp-workspace-tabs-list { height: 56px; gap: 28px; }
   .erp-workspace-summary { padding-block: 32px; }
   .erp-workspace-summary-title { font-size: 23px; }
+  .erp-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-top: 14px; }
+  .erp-kpi { padding: 10px 12px 12px; }
+  .erp-kpi-value { font-size: 18px; }
   .erp-workspace-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 24px; }
   .erp-workspace-metric { min-width: 0; }
   .erp-workspace-metric-value { font-size: 25px; }
