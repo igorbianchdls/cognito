@@ -1,6 +1,6 @@
 // The sections of the Otto menu and the shortcuts of "Novo". Each ERP item shows only to profiles with its capability.
 import {
-  IconActivity, IconAdjustments, IconApi, IconAppWindow, IconArchive, IconArrowsExchange, IconArticle, IconBasket, IconBellRinging, IconBolt, IconBook, IconBriefcase, IconBriefcase2, IconBug, IconBuildingSkyscraper, IconBulb, IconCalendar, IconCalendarDollar, IconCashBanknote, IconCategory, IconChartArea, IconChartAreaLine, IconClipboardCheck, IconClipboardList, IconCoin, IconCompass, IconCreditCard, IconDatabase, IconFileAnalytics, IconFileImport, IconFileInvoice, IconFileText, IconFilter, IconFlag, IconFlame, IconHeadphones, IconLayoutDashboard, IconMessageCircle, IconMessageQuestion, IconPlayerPlay, IconReceipt, IconShoppingCart, IconSparkles2, IconSpeakerphone, IconTag, IconTransfer, IconTruck, IconUser, IconUsers, IconUsersGroup, IconVideo, IconWorld,
+  IconActivity, IconAdjustments, IconApi, IconAppWindow, IconArchive, IconArrowsExchange, IconArticle, IconBasket, IconBellRinging, IconBolt, IconBook, IconBriefcase, IconBriefcase2, IconBug, IconBuildingSkyscraper, IconBulb, IconCalendar, IconCalendarDollar, IconCashBanknote, IconCategory, IconChartArea, IconChartAreaLine, IconClipboardCheck, IconClipboardList, IconCoin, IconCompass, IconCreditCard, IconDatabase, IconFileAnalytics, IconFileImport, IconFileInvoice, IconFileText, IconFilter, IconFlag, IconFlame, IconHeadphones, IconLayoutDashboard, IconMessageCircle, IconMessageQuestion, IconPlayerPlay, IconReceipt, IconRuler, IconShoppingCart, IconSparkles2, IconSpeakerphone, IconTag, IconTransfer, IconTruck, IconUser, IconUsers, IconUsersGroup, IconVideo, IconWorld,
 } from "@tabler/icons-react"
 
 import type { ErpCapability } from "@/products/erp/shared/professionalContracts"
@@ -110,6 +110,8 @@ export const sections: Section[] = [
       { title: "Vendedores", url: "/erp/cadastros/vendedores", icon: IconBriefcase, capability: "erp.cadastros.visualizar" },
       { title: "Transportadoras", url: "/erp/cadastros/transportadoras", icon: IconTruck, capability: "erp.cadastros.visualizar" },
       { title: "Centros de custo", url: "/erp/cadastros/centros-custo", icon: IconFilter, capability: "erp.cadastros.visualizar" },
+      { title: "Unidades de medida", url: "/erp/cadastros/unidades-medida", icon: IconRuler, capability: "erp.cadastros.visualizar" },
+      { title: "Marcas", url: "/erp/cadastros/marcas", icon: IconTag, capability: "erp.cadastros.visualizar" },
       { title: "Categorias financeiras", url: "/erp/cadastros/categorias", icon: IconCategory, capability: "erp.cadastros.visualizar" },
       {
         title: "Importar e exportar", url: "/erp/cadastros/importacoes", icon: IconFileImport, capability: "erp.cadastros.visualizar",

@@ -48,6 +48,7 @@ export function ErpEntityPage({ config }: { config: ErpEntityConfig }) {
   const [editingRecord, setEditingRecord] = useState<ErpEntityRecord | null>(null)
   const loadRevision = useRef(0)
   const [fieldOptions, setFieldOptions] = useState<Record<string, Array<{ value: string; label: string }>>>({})
+  const [brandOptions, setBrandOptions] = useState<Array<[string, string]>>([])
   const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
   const pageSize = 50
@@ -96,14 +97,20 @@ export function ErpEntityPage({ config }: { config: ErpEntityConfig }) {
         .catch(() => setFieldOptions({}))
       return
     }
+    const json = (url: string) => fetch(url, { cache: 'no-store' }).then(response => response.ok ? response.json() : Promise.reject()).catch(() => null)
     void Promise.all([
-      categoryType
-        ? fetch(`/api/erp/catalogos/categorias?tipo=${categoryType}${config.id === 'servicos' ? '&identificador=id' : ''}`, { cache: 'no-store' })
-          .then((response) => response.ok ? response.json() : Promise.reject())
-          .then((body: { options?: Array<{ value: string; label: string }> }) => setFieldOptions({ [config.id === 'servicos' ? 'categoria_id' : 'categoria']: body.options || [] }))
-          .catch(() => setFieldOptions({}))
-        : Promise.resolve(),
-    ])
+      categoryType ? json(`/api/erp/catalogos/categorias?tipo=${categoryType}${config.id === 'servicos' ? '&identificador=id' : ''}`) : null,
+      // Produto: unidade escolhida da lista de unidades (guarda a abreviação) e marca.
+      config.id === 'produtos' ? json('/api/erp/unidades-medida?filter.status=ativo&pageSize=100') : null,
+      config.id === 'produtos' ? json('/api/erp/marcas?filter.status=ativo&pageSize=100') : null,
+    ]).then(([categories, units, brands]: Array<{ options?: Array<{ value: string; label: string }>; records?: Array<{ id: string; nome: string; abreviacao?: string }> } | null>) => {
+      const options: Record<string, Array<{ value: string; label: string }>> = {}
+      if (categoryType) options[config.id === 'servicos' ? 'categoria_id' : 'categoria'] = categories?.options || []
+      if (units) options.unidade_medida = (units.records || []).map(unit => ({ value: String(unit.abreviacao), label: `${unit.abreviacao} — ${unit.nome}` }))
+      if (brands) options.marca_id = [{ value: 'sem_marca', label: 'Sem marca' }, ...(brands.records || []).map(brand => ({ value: brand.id, label: brand.nome }))]
+      setFieldOptions(options)
+      if (brands?.records?.length) setBrandOptions(brands.records.map(brand => [brand.id, brand.nome] as [string, string]))
+    })
   }, [config])
 
   async function createRecord(values: Record<string, unknown>) {
@@ -180,6 +187,7 @@ export function ErpEntityPage({ config }: { config: ErpEntityConfig }) {
   const moreFilters: ErpMoreFilter[] = config.filters.filter(filter => !(config.id === 'categorias' && filter.key === 'tipo')).map(filter => ({ id: filter.key, label: filter.label, options: filter.options.filter(option => option.value && option.value !== ERP_STATUS_ALL_VALUE).map(option => [option.value, option.label] as [string, string]) }))
   if (['clientes', 'fornecedores', 'transportadoras', 'produtos', 'servicos'].includes(config.id)) {
     if (['produtos', 'servicos'].includes(config.id)) moreFilters.push({ id: 'faixa_valor', label: 'Valor', options: valueRangeOptions() })
+    if (config.id === 'produtos' && brandOptions.length) moreFilters.push({ id: 'marca_id', label: 'Marca', options: brandOptions })
     moreFilters.push({ id: 'data_cadastro', label: 'Data de cadastro', options: createdRangeOptions() })
   }
   const moreValues: ErpFilterValues = Object.fromEntries(Object.entries(filters).filter(([, value]) => value && value !== ERP_STATUS_ALL_VALUE).map(([key, value]) => [key, [value]]))

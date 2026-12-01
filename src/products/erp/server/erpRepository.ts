@@ -1,4 +1,5 @@
 import { conferirVersao, versaoMudou } from '../regras/geral'
+import { productBrand, registerUnit } from './erpBrandsUnits'
 import { exigirRegra } from './erpRegras'
 import { runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
 import { ERP_TODAY_SQL } from '@/products/erp/server/erpBusinessDate'
@@ -256,13 +257,16 @@ export async function updateErpEntityRecord(input: UpdateInput): Promise<ErpEnti
       result = await client.query(
         `UPDATE erp.produtos SET nome = $3, sku = $4, codigo = $4, preco_venda = $5,
            categoria_id = $6, ativo = $7, controla_estoque = $8, permite_estoque_negativo = $9,
-           estoque_minimo = $10, ponto_reposicao = $11, versao = versao + 1, atualizado_por = $12, unidade_medida = $14
+           estoque_minimo = $10, ponto_reposicao = $11, versao = versao + 1, atualizado_por = $12, unidade_medida = $14,
+           marca_id = CASE WHEN $15::boolean THEN $16::bigint ELSE marca_id END
          WHERE empresa_id = $1 AND id = $2 AND versao = $13 RETURNING *`,
         [input.tenantId, id, text(input.values.nome), optionalText(input.values.sku), money(input.values.preco),
           categoryId, activeFromStatus(input.values.status), input.values.controla_estoque !== 'nao',
           input.values.permite_estoque_negativo === 'sim', money(input.values.estoque_minimo),
-          money(input.values.ponto_reposicao), input.actorId, input.expectedVersion, stockUnit],
+          money(input.values.ponto_reposicao), input.actorId, input.expectedVersion, stockUnit,
+          'marca_id' in input.values, await productBrand(client, input.tenantId, input.values.marca_id)],
       )
+      await registerUnit(client, input.tenantId, input.actorId, stockUnit)
     } else if (input.entityId === 'servicos') {
       assertRequired(input.values.nome, 'Nome do serviço')
       const categoryId = await resolveServiceCategory(client, input)

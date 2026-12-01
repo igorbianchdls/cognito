@@ -1,4 +1,5 @@
 import { financialCompositionSql } from './erpFinancialComposition'
+import { adjustedPrice, type PriceAdjustRule } from '../shared/priceAdjust'
 import { ERP_TODAY_SQL } from './erpBusinessDate'
 import { excessoDeCredito, validarClienteLiberado, validarCredito, validarDescontoVendedor, validarPrecoTabela } from '../regras/vendas'
 import { validarCondicoesCliente } from '../regras/cadastros'
@@ -33,16 +34,31 @@ export async function resolvePriceTable(client: Query, tenantId: number, custome
 
 export type TablePrice = { preco: number; precoMinimo: number | null; descontoMaximo: number | null }
 // Preço da faixa de quantidade aplicável (maior quantidade mínima até a quantidade vendida).
-export async function tablePrice(client: Query, tenantId: number, tableId: number | null, kind: 'produto' | 'servico', itemId: number, quantity: number): Promise<TablePrice | null> {
+// Tabela automática: o preço é o do cadastro com o ajuste da tabela, para todos os itens do tipo dela
+// (todos_itens) ou só para os itens escolhidos; preço mínimo e desconto máximo continuam vindo da faixa do item.
+export async function tablePrice(client: Query, tenantId: number, tableId: number | null, kind: 'produto' | 'servico', itemId: number, quantity: number, catalogPrice?: number): Promise<TablePrice | null> {
   if (!tableId) return null
   const column = kind === 'servico' ? 'servico_id' : 'produto_id'
-  const result = await client.query(
-    `SELECT preco, preco_minimo, desconto_maximo_percentual FROM erp.tabelas_preco_itens
-     WHERE empresa_id = $1 AND tabela_preco_id = $2 AND ${column} = $3 AND excluido_em IS NULL AND quantidade_minima <= $4
-     ORDER BY quantidade_minima DESC LIMIT 1`,
-    [tenantId, tableId, itemId, quantity],
-  )
+  const [rule, result] = await Promise.all([
+    client.query(`SELECT tipo_itens, metodo_ajuste, ajuste_operacao, ajuste_tipo, ajuste_valor, arredondamento, todos_itens FROM erp.tabelas_preco WHERE empresa_id = $1 AND id = $2`, [tenantId, tableId]),
+    client.query(
+      `SELECT preco, preco_minimo, desconto_maximo_percentual FROM erp.tabelas_preco_itens
+       WHERE empresa_id = $1 AND tabela_preco_id = $2 AND ${column} = $3 AND excluido_em IS NULL AND quantidade_minima <= $4
+       ORDER BY quantidade_minima DESC LIMIT 1`,
+      [tenantId, tableId, itemId, quantity],
+    ),
+  ])
+  const table = rule.rows[0]
   const row = result.rows[0]
+  const accepts = !table || table.tipo_itens === 'ambos' || table.tipo_itens === (kind === 'servico' ? 'servicos' : 'produtos')
+  if (!accepts) return null
+  if (table?.metodo_ajuste === 'automatico' && (row || table.todos_itens) && catalogPrice != null) {
+    return {
+      preco: adjustedPrice(Number(catalogPrice), { ...(table as unknown as PriceAdjustRule), ajuste_valor: Number(table.ajuste_valor) }),
+      precoMinimo: row?.preco_minimo == null ? null : Number(row.preco_minimo),
+      descontoMaximo: row?.desconto_maximo_percentual == null ? null : Number(row.desconto_maximo_percentual),
+    }
+  }
   if (!row) return null
   return {
     preco: Number(row.preco),

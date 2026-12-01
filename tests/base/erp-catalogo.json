@@ -1,5 +1,5 @@
 {
- "date": "2026-11-30T12:55:36.836Z",
+ "date": "2026-12-01T14:52:45.223Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -14830,6 +14830,132 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "marcas",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "marcas",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "marcas",
+   "column_name": "nome",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "marcas",
+   "column_name": "ativo",
+   "data_type": "boolean",
+   "udt_name": "bool",
+   "is_nullable": "NO",
+   "column_default": "true",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "marcas",
+   "column_name": "criado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "marcas",
+   "column_name": "atualizado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "marcas",
+   "column_name": "excluido_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "marcas",
+   "column_name": "criado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "marcas",
+   "column_name": "atualizado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
    "table_name": "metas_vendas",
    "column_name": "id",
    "data_type": "bigint",
@@ -21088,6 +21214,20 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "produtos",
+   "column_name": "marca_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
    "table_name": "rateios_financeiros",
    "column_name": "id",
    "data_type": "bigint",
@@ -23314,6 +23454,104 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "tabelas_preco",
+   "column_name": "tipo_itens",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'ambos'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "tabelas_preco",
+   "column_name": "metodo_ajuste",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'manual'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "tabelas_preco",
+   "column_name": "ajuste_operacao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'subtrair'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "tabelas_preco",
+   "column_name": "ajuste_tipo",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'percentual'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "tabelas_preco",
+   "column_name": "ajuste_valor",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "NO",
+   "column_default": "0",
+   "numeric_precision": 18,
+   "numeric_scale": 4,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "tabelas_preco",
+   "column_name": "arredondamento",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'nenhum'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "tabelas_preco",
+   "column_name": "todos_itens",
+   "data_type": "boolean",
+   "udt_name": "bool",
+   "is_nullable": "NO",
+   "column_default": "false",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
    "table_name": "tabelas_preco_itens",
    "column_name": "id",
    "data_type": "bigint",
@@ -24352,6 +24590,146 @@
    "table_schema": "erp",
    "table_name": "transferencias_financeiras",
    "column_name": "pagamento_origem_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "unidades_medida",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "unidades_medida",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "unidades_medida",
+   "column_name": "nome",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "unidades_medida",
+   "column_name": "abreviacao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "unidades_medida",
+   "column_name": "ativo",
+   "data_type": "boolean",
+   "udt_name": "bool",
+   "is_nullable": "NO",
+   "column_default": "true",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "unidades_medida",
+   "column_name": "criado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "unidades_medida",
+   "column_name": "atualizado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "unidades_medida",
+   "column_name": "excluido_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "unidades_medida",
+   "column_name": "criado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "unidades_medida",
+   "column_name": "atualizado_por",
    "data_type": "bigint",
    "udt_name": "int8",
    "is_nullable": "YES",
@@ -33192,6 +33570,54 @@
   },
   {
    "schema": "erp",
+   "table_name": "marcas",
+   "name": "marcas_atualizado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (atualizado_por) REFERENCES shared.usuarios(id) ON DELETE SET NULL"
+  },
+  {
+   "schema": "erp",
+   "table_name": "marcas",
+   "name": "marcas_criado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (criado_por) REFERENCES shared.usuarios(id) ON DELETE SET NULL"
+  },
+  {
+   "schema": "erp",
+   "table_name": "marcas",
+   "name": "marcas_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "marcas",
+   "name": "marcas_empresa_id_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "marcas",
+   "name": "marcas_nome_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((btrim(nome) <> ''::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "marcas",
+   "name": "marcas_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
    "table_name": "metas_vendas",
    "name": "metas_vendas_atualizado_por_fkey",
    "type": "f",
@@ -35281,6 +35707,14 @@
   {
    "schema": "erp",
    "table_name": "produtos",
+   "name": "produtos_marca_fk",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, marca_id) REFERENCES erp.marcas(empresa_id, id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos",
    "name": "produtos_metadata_object_chk",
    "type": "c",
    "validated": true,
@@ -36217,6 +36651,38 @@
   {
    "schema": "erp",
    "table_name": "tabelas_preco",
+   "name": "tabelas_preco_ajuste_operacao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((ajuste_operacao = ANY (ARRAY['somar'::text, 'subtrair'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "tabelas_preco",
+   "name": "tabelas_preco_ajuste_tipo_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((ajuste_tipo = ANY (ARRAY['valor'::text, 'percentual'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "tabelas_preco",
+   "name": "tabelas_preco_ajuste_valor_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((ajuste_valor >= (0)::numeric))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "tabelas_preco",
+   "name": "tabelas_preco_arredondamento_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((arredondamento = ANY (ARRAY['nenhum'::text, 'inteiro'::text, 'final_90'::text, 'final_99'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "tabelas_preco",
    "name": "tabelas_preco_atualizado_por_fkey",
    "type": "f",
    "validated": true,
@@ -36237,6 +36703,14 @@
    "type": "f",
    "validated": true,
    "definition": "FOREIGN KEY (criado_por) REFERENCES shared.usuarios(id) ON DELETE SET NULL"
+  },
+  {
+   "schema": "erp",
+   "table_name": "tabelas_preco",
+   "name": "tabelas_preco_desconto_percentual_chk",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((NOT ((ajuste_tipo = 'percentual'::text) AND (ajuste_operacao = 'subtrair'::text) AND (ajuste_valor > (100)::numeric))))"
   },
   {
    "schema": "erp",
@@ -36265,6 +36739,14 @@
   {
    "schema": "erp",
    "table_name": "tabelas_preco",
+   "name": "tabelas_preco_metodo_ajuste_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((metodo_ajuste = ANY (ARRAY['manual'::text, 'automatico'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "tabelas_preco",
    "name": "tabelas_preco_nome_check",
    "type": "c",
    "validated": true,
@@ -36277,6 +36759,22 @@
    "type": "p",
    "validated": true,
    "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "tabelas_preco",
+   "name": "tabelas_preco_tipo_itens_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((tipo_itens = ANY (ARRAY['produtos'::text, 'servicos'::text, 'ambos'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "tabelas_preco",
+   "name": "tabelas_preco_todos_itens_chk",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((metodo_ajuste = 'automatico'::text) OR (NOT todos_itens)))"
   },
   {
    "schema": "erp",
@@ -36741,6 +37239,62 @@
    "type": "t",
    "validated": true,
    "definition": "TRIGGER DEFERRABLE INITIALLY DEFERRED"
+  },
+  {
+   "schema": "erp",
+   "table_name": "unidades_medida",
+   "name": "unidades_medida_abreviacao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((abreviacao ~ '^[A-Z0-9]{1,12}$'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "unidades_medida",
+   "name": "unidades_medida_atualizado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (atualizado_por) REFERENCES shared.usuarios(id) ON DELETE SET NULL"
+  },
+  {
+   "schema": "erp",
+   "table_name": "unidades_medida",
+   "name": "unidades_medida_criado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (criado_por) REFERENCES shared.usuarios(id) ON DELETE SET NULL"
+  },
+  {
+   "schema": "erp",
+   "table_name": "unidades_medida",
+   "name": "unidades_medida_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "unidades_medida",
+   "name": "unidades_medida_empresa_id_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "unidades_medida",
+   "name": "unidades_medida_nome_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((btrim(nome) <> ''::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "unidades_medida",
+   "name": "unidades_medida_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
   },
   {
    "schema": "erp",
@@ -39897,6 +40451,27 @@
   },
   {
    "schemaname": "erp",
+   "tablename": "marcas",
+   "indexname": "marcas_empresa_id_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX marcas_empresa_id_id_key ON erp.marcas USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "marcas",
+   "indexname": "marcas_nome_idx",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX marcas_nome_idx ON erp.marcas USING btree (empresa_id, lower(nome)) WHERE (excluido_em IS NULL)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "marcas",
+   "indexname": "marcas_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX marcas_pkey ON erp.marcas USING btree (id)"
+  },
+  {
+   "schemaname": "erp",
    "tablename": "metas_vendas",
    "indexname": "metas_vendas_pkey",
    "tablespace": null,
@@ -40535,6 +41110,13 @@
   {
    "schemaname": "erp",
    "tablename": "produtos",
+   "indexname": "produtos_marca_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX produtos_marca_idx ON erp.produtos USING btree (empresa_id, marca_id) WHERE (marca_id IS NOT NULL)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "produtos",
    "indexname": "produtos_pkey",
    "tablespace": null,
    "indexdef": "CREATE UNIQUE INDEX produtos_pkey ON erp.produtos USING btree (id)"
@@ -41000,6 +41582,27 @@
    "indexname": "transferencias_pendentes_idx",
    "tablespace": null,
    "indexdef": "CREATE INDEX transferencias_pendentes_idx ON erp.transferencias_financeiras USING btree (empresa_id, conta_destino_id, data_transferencia) WHERE ((status = 'pendente'::text) AND (excluido_em IS NULL))"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "unidades_medida",
+   "indexname": "unidades_medida_abreviacao_idx",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX unidades_medida_abreviacao_idx ON erp.unidades_medida USING btree (empresa_id, abreviacao) WHERE (excluido_em IS NULL)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "unidades_medida",
+   "indexname": "unidades_medida_empresa_id_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX unidades_medida_empresa_id_id_key ON erp.unidades_medida USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "unidades_medida",
+   "indexname": "unidades_medida_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX unidades_medida_pkey ON erp.unidades_medida USING btree (id)"
   },
   {
    "schemaname": "erp",
@@ -43701,6 +44304,46 @@
   },
   {
    "schemaname": "erp",
+   "tablename": "marcas",
+   "policyname": "marcas_delete_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "DELETE",
+   "qual": "\nCASE\n    WHEN (empresa_id = shared.erp_empresa_contexto()) THEN ( SELECT shared.has_erp_capability(shared.erp_empresa_contexto(), 'erp.cadastros.gerenciar'::text) AS has_erp_capability)\n    ELSE shared.has_erp_capability(empresa_id, 'erp.cadastros.gerenciar'::text)\nEND",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "marcas",
+   "policyname": "marcas_insert_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "INSERT",
+   "qual": null,
+   "with_check": "\nCASE\n    WHEN (empresa_id = shared.erp_empresa_contexto()) THEN ( SELECT shared.has_erp_capability(shared.erp_empresa_contexto(), 'erp.cadastros.gerenciar'::text) AS has_erp_capability)\n    ELSE shared.has_erp_capability(empresa_id, 'erp.cadastros.gerenciar'::text)\nEND"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "marcas",
+   "policyname": "marcas_select_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "SELECT",
+   "qual": "\nCASE\n    WHEN (empresa_id = shared.erp_empresa_contexto()) THEN ( SELECT shared.can_read_erp_module(shared.erp_empresa_contexto(), 'referencias'::text) AS can_read_erp_module)\n    ELSE shared.can_read_erp_module(empresa_id, 'referencias'::text)\nEND",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "marcas",
+   "policyname": "marcas_update_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "UPDATE",
+   "qual": "\nCASE\n    WHEN (empresa_id = shared.erp_empresa_contexto()) THEN ( SELECT shared.has_erp_capability(shared.erp_empresa_contexto(), 'erp.cadastros.gerenciar'::text) AS has_erp_capability)\n    ELSE shared.has_erp_capability(empresa_id, 'erp.cadastros.gerenciar'::text)\nEND",
+   "with_check": "\nCASE\n    WHEN (empresa_id = shared.erp_empresa_contexto()) THEN ( SELECT shared.has_erp_capability(shared.erp_empresa_contexto(), 'erp.cadastros.gerenciar'::text) AS has_erp_capability)\n    ELSE shared.has_erp_capability(empresa_id, 'erp.cadastros.gerenciar'::text)\nEND"
+  },
+  {
+   "schemaname": "erp",
    "tablename": "metas_vendas",
    "policyname": "metas_vendas_delete_policy",
    "permissive": "PERMISSIVE",
@@ -45041,6 +45684,46 @@
   },
   {
    "schemaname": "erp",
+   "tablename": "unidades_medida",
+   "policyname": "unidades_medida_delete_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "DELETE",
+   "qual": "\nCASE\n    WHEN (empresa_id = shared.erp_empresa_contexto()) THEN ( SELECT shared.has_erp_capability(shared.erp_empresa_contexto(), 'erp.cadastros.gerenciar'::text) AS has_erp_capability)\n    ELSE shared.has_erp_capability(empresa_id, 'erp.cadastros.gerenciar'::text)\nEND",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "unidades_medida",
+   "policyname": "unidades_medida_insert_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "INSERT",
+   "qual": null,
+   "with_check": "\nCASE\n    WHEN (empresa_id = shared.erp_empresa_contexto()) THEN ( SELECT shared.has_erp_capability(shared.erp_empresa_contexto(), 'erp.cadastros.gerenciar'::text) AS has_erp_capability)\n    ELSE shared.has_erp_capability(empresa_id, 'erp.cadastros.gerenciar'::text)\nEND"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "unidades_medida",
+   "policyname": "unidades_medida_select_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "SELECT",
+   "qual": "\nCASE\n    WHEN (empresa_id = shared.erp_empresa_contexto()) THEN ( SELECT shared.can_read_erp_module(shared.erp_empresa_contexto(), 'referencias'::text) AS can_read_erp_module)\n    ELSE shared.can_read_erp_module(empresa_id, 'referencias'::text)\nEND",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "unidades_medida",
+   "policyname": "unidades_medida_update_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "UPDATE",
+   "qual": "\nCASE\n    WHEN (empresa_id = shared.erp_empresa_contexto()) THEN ( SELECT shared.has_erp_capability(shared.erp_empresa_contexto(), 'erp.cadastros.gerenciar'::text) AS has_erp_capability)\n    ELSE shared.has_erp_capability(empresa_id, 'erp.cadastros.gerenciar'::text)\nEND",
+   "with_check": "\nCASE\n    WHEN (empresa_id = shared.erp_empresa_contexto()) THEN ( SELECT shared.has_erp_capability(shared.erp_empresa_contexto(), 'erp.cadastros.gerenciar'::text) AS has_erp_capability)\n    ELSE shared.has_erp_capability(empresa_id, 'erp.cadastros.gerenciar'::text)\nEND"
+  },
+  {
+   "schemaname": "erp",
    "tablename": "vendas",
    "policyname": "vendas_delete_policy",
    "permissive": "PERMISSIVE",
@@ -45709,6 +46392,14 @@
   },
   {
    "schema": "erp",
+   "relname": "marcas",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
    "relname": "metas_vendas",
    "relrowsecurity": true,
    "relforcerowsecurity": false,
@@ -46006,6 +46697,14 @@
   {
    "schema": "erp",
    "relname": "transferencias_financeiras",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "unidades_medida",
    "relrowsecurity": true,
    "relforcerowsecurity": false,
    "relkind": "r",
@@ -47385,6 +48084,13 @@
   },
   {
    "schema": "erp",
+   "table_name": "marcas",
+   "name": "set_atualizado_em",
+   "tgenabled": "O",
+   "definition": "CREATE TRIGGER set_atualizado_em BEFORE UPDATE ON erp.marcas FOR EACH ROW EXECUTE FUNCTION erp.set_atualizado_em()"
+  },
+  {
+   "schema": "erp",
    "table_name": "metas_vendas",
    "name": "set_atualizado_em",
    "tgenabled": "O",
@@ -47966,6 +48672,13 @@
   },
   {
    "schema": "erp",
+   "table_name": "unidades_medida",
+   "name": "set_atualizado_em",
+   "tgenabled": "O",
+   "definition": "CREATE TRIGGER set_atualizado_em BEFORE UPDATE ON erp.unidades_medida FOR EACH ROW EXECUTE FUNCTION erp.set_atualizado_em()"
+  },
+  {
+   "schema": "erp",
    "table_name": "vendas",
    "name": "a_preservar_chave",
    "tgenabled": "O",
@@ -48124,6 +48837,13 @@
    "name": "proteger_empresa",
    "tgenabled": "O",
    "definition": "CREATE TRIGGER proteger_empresa BEFORE UPDATE ON shared.empresas FOR EACH ROW EXECUTE FUNCTION shared.proteger_empresa()"
+  },
+  {
+   "schema": "shared",
+   "table_name": "empresas",
+   "name": "semear_unidades_medida",
+   "tgenabled": "O",
+   "definition": "CREATE TRIGGER semear_unidades_medida AFTER INSERT ON shared.empresas FOR EACH ROW EXECUTE FUNCTION erp.semear_unidades_medida()"
   },
   {
    "schema": "shared",
@@ -48334,7 +49054,7 @@
    "proconfig": [
     "search_path=pg_catalog"
    ],
-   "definition": "CREATE OR REPLACE FUNCTION erp.fiscal_issuer_for_operations(input_tenant_id bigint)\n RETURNS TABLE(tenant_id bigint, id bigint, cnpj text, inscricao_estadual text, endereco_codigo_municipio text)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n  SELECT * FROM erp.fiscal_issuer_for_operations(input_tenant_id,'producao');\n$function$\n"
+   "definition": "CREATE OR REPLACE FUNCTION erp.fiscal_issuer_for_operations(input_empresa_id bigint, input_ambiente text)\n RETURNS TABLE(empresa_id bigint, id bigint, cnpj text, inscricao_estadual text, endereco_codigo_municipio text)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n  SELECT c.empresa_id,c.id,c.cnpj,c.inscricao_estadual,c.endereco_codigo_municipio\n  FROM erp.configuracoes_fiscais c WHERE c.empresa_id=input_empresa_id AND c.ambiente=input_ambiente\n    AND c.padrao AND c.ativo AND c.excluido_em IS NULL\n    AND (shared.can_read_erp_module(input_empresa_id,'vendas') OR shared.can_read_erp_module(input_empresa_id,'compras')\n      OR shared.can_read_erp_module(input_empresa_id,'configuracoes'));\n$function$\n"
   },
   {
    "schema": "erp",
@@ -48343,7 +49063,7 @@
    "proconfig": [
     "search_path=pg_catalog"
    ],
-   "definition": "CREATE OR REPLACE FUNCTION erp.fiscal_issuer_for_operations(input_empresa_id bigint, input_ambiente text)\n RETURNS TABLE(empresa_id bigint, id bigint, cnpj text, inscricao_estadual text, endereco_codigo_municipio text)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n  SELECT c.empresa_id,c.id,c.cnpj,c.inscricao_estadual,c.endereco_codigo_municipio\n  FROM erp.configuracoes_fiscais c WHERE c.empresa_id=input_empresa_id AND c.ambiente=input_ambiente\n    AND c.padrao AND c.ativo AND c.excluido_em IS NULL\n    AND (shared.can_read_erp_module(input_empresa_id,'vendas') OR shared.can_read_erp_module(input_empresa_id,'compras')\n      OR shared.can_read_erp_module(input_empresa_id,'configuracoes'));\n$function$\n"
+   "definition": "CREATE OR REPLACE FUNCTION erp.fiscal_issuer_for_operations(input_tenant_id bigint)\n RETURNS TABLE(tenant_id bigint, id bigint, cnpj text, inscricao_estadual text, endereco_codigo_municipio text)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n  SELECT * FROM erp.fiscal_issuer_for_operations(input_tenant_id,'producao');\n$function$\n"
   },
   {
    "schema": "erp",
@@ -48623,6 +49343,15 @@
     "search_path=pg_catalog"
    ],
    "definition": "CREATE OR REPLACE FUNCTION erp.repassar_classificacao_categoria()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  UPDATE erp.categorias SET dre_grupo_id = NEW.dre_grupo_id, fora_dre = NEW.fora_dre\n  WHERE empresa_id = NEW.empresa_id AND categoria_pai_id = NEW.id\n    AND (dre_grupo_id IS DISTINCT FROM NEW.dre_grupo_id OR fora_dre IS DISTINCT FROM NEW.fora_dre);\n  RETURN NULL;\nEND $function$\n"
+  },
+  {
+   "schema": "erp",
+   "name": "semear_unidades_medida",
+   "prosecdef": true,
+   "proconfig": [
+    "search_path=pg_catalog"
+   ],
+   "definition": "CREATE OR REPLACE FUNCTION erp.semear_unidades_medida()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  INSERT INTO erp.unidades_medida (empresa_id, nome, abreviacao)\n  SELECT NEW.id, u.nome, u.abreviacao\n  FROM (VALUES ('Unidade', 'UN'), ('Peça', 'PC'), ('Caixa', 'CX'), ('Pacote', 'PCT'), ('Kit', 'KIT'), ('Quilograma', 'KG'),\n    ('Grama', 'G'), ('Litro', 'L'), ('Mililitro', 'ML'), ('Metro', 'M'), ('Metro quadrado', 'M2'), ('Metro cúbico', 'M3'), ('Hora', 'H')) AS u(nome, abreviacao)\n  ON CONFLICT DO NOTHING;\n  RETURN NEW;\nEND\n$function$\n"
   },
   {
    "schema": "erp",
@@ -50599,6 +51328,30 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "marcas",
+   "grantee": "erp_runtime",
+   "privilege_type": "DELETE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "marcas",
+   "grantee": "erp_runtime",
+   "privilege_type": "INSERT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "marcas",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "marcas",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
    "table_name": "metas_vendas",
    "grantee": "erp_runtime",
    "privilege_type": "DELETE"
@@ -51470,6 +52223,30 @@
   {
    "table_schema": "erp",
    "table_name": "transferencias_financeiras",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "unidades_medida",
+   "grantee": "erp_runtime",
+   "privilege_type": "DELETE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "unidades_medida",
+   "grantee": "erp_runtime",
+   "privilege_type": "INSERT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "unidades_medida",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "unidades_medida",
    "grantee": "erp_runtime",
    "privilege_type": "UPDATE"
   },
@@ -52298,6 +53075,12 @@
   },
   {
    "version": "20261201120000"
+  },
+  {
+   "version": "20261201130000"
+  },
+  {
+   "version": "20261201140000"
   }
  ]
 }

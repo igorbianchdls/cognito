@@ -33,6 +33,8 @@ const navigation: ErpNavigationItem[] = [
       { id: 'vendedores', label: 'Vendedores', href: '/erp/cadastros/vendedores', description: 'Responsáveis comerciais das vendas.' },
       { id: 'transportadoras', label: 'Transportadoras', href: '/erp/cadastros/transportadoras', description: 'Transportadoras usadas no frete das vendas.' },
       { id: 'centros-custo', label: 'Centros de custo', href: '/erp/cadastros/centros-custo', description: 'Centros de custo usados nos lançamentos e relatórios.' },
+      { id: 'unidades-medida', label: 'Unidades de medida', href: '/erp/cadastros/unidades-medida', description: 'Unidades padronizadas para os produtos (UN, KG, CX).' },
+      { id: 'marcas', label: 'Marcas', href: '/erp/cadastros/marcas', description: 'Marcas dos produtos.' },
       { id: 'produtos', label: 'Produtos', href: '/erp/cadastros/produtos', description: 'SKUs, preços e categorias.' },
       { id: 'servicos', label: 'Serviços', href: '/erp/cadastros/servicos', description: 'Serviços vendidos, preços e classificação.' },
       { id: 'categorias', label: 'Categorias financeiras', href: '/erp/cadastros/categorias', description: 'Receitas e despesas e o grupo da DRE de cada uma.' },

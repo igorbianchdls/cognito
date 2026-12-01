@@ -28,14 +28,12 @@ export async function fillSalePrices(tenantId: number, proposal: Proposal): Prom
   for (const [index, item] of dados.itens.entries()) {
     if (Number(item.valor_unitario) > 0) { itens.push(item); continue }
     const kind = item.tipo === 'servico' ? 'servico' : 'produto', itemId = Number(item.item_id), quantity = Number(item.quantidade)
-    const listed = await tablePrice(client, tenantId, tableId, kind, itemId, quantity)
-    let price = listed?.preco ?? 0
-    if (!price) {
-      const [catalog] = await runQuery<{ preco: string }>(kind === 'servico'
-        ? 'SELECT preco::text AS preco FROM erp.servicos WHERE empresa_id = $1 AND id = $2 AND ativo AND excluido_em IS NULL'
-        : 'SELECT preco_venda::text AS preco FROM erp.produtos WHERE empresa_id = $1 AND id = $2 AND ativo AND excluido_em IS NULL', [tenantId, itemId])
-      price = Number(catalog?.preco || 0)
-    }
+    const [catalog] = await runQuery<{ preco: string }>(kind === 'servico'
+      ? 'SELECT preco::text AS preco FROM erp.servicos WHERE empresa_id = $1 AND id = $2 AND ativo AND excluido_em IS NULL'
+      : 'SELECT preco_venda::text AS preco FROM erp.produtos WHERE empresa_id = $1 AND id = $2 AND ativo AND excluido_em IS NULL', [tenantId, itemId])
+    // Tabela automática usa o preço do cadastro com o ajuste da tabela.
+    const listed = await tablePrice(client, tenantId, tableId, kind, itemId, quantity, Number(catalog?.preco || 0))
+    const price = listed?.preco || Number(catalog?.preco || 0)
     if (!(price > 0)) throw new PluginError('INVALID_INPUT', `O item ${index + 1} não tem preço na tabela nem no cadastro; informe o valor_unitario.`, 400, undefined,
       [{ campo: `dados.itens.${index}.valor_unitario`, motivo: 'Sem preço cadastrado para este item.' }])
     itens.push({ ...item, valor_unitario: Number(price.toFixed(2)) })

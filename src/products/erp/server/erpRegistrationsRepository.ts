@@ -1,4 +1,5 @@
 import { listKpiClause, listWithKpisSql } from './erpListKpis'
+import { productBrand, registerUnit } from './erpBrandsUnits'
 import { createdRangeClause, valueRangeClause } from '../shared/listRangeFilters'
 import { kpiColumns } from './erpFinanceKpis'
 // Part of the ERP repository, split by area from erpRepository.ts. erpRepository.ts re-exports the public names.
@@ -100,6 +101,8 @@ export async function listProductRecords(input: ListInput): Promise<ErpEntityRec
          produtos.versao,
          produtos.ativo,
          produtos.criado_em,
+         produtos.marca_id::text AS marca_id,
+         COALESCE((SELECT m.nome FROM erp.marcas m WHERE m.empresa_id = produtos.empresa_id AND m.id = produtos.marca_id), '') AS marca,
          COALESCE(categorias.nome, '') AS categoria,
          concat_ws(' ', produtos.nome, produtos.sku, produtos.codigo, categorias.nome) AS searchable
        FROM erp.produtos AS produtos
@@ -109,8 +112,8 @@ export async function listProductRecords(input: ListInput): Promise<ErpEntityRec
        WHERE produtos.empresa_id = $1
          AND produtos.excluido_em IS NULL
 `,
-      columns: 'id, nome, sku, unidade_medida, preco_venda, controla_estoque, estoque_minimo, categoria, versao, ativo',
-      above: `${appendSearch(params, input.query)}${categorySql}${valueRangeClause('preco_venda', input.filters?.faixa_valor, push)}${createdRangeClause('criado_em', input.filters?.data_cadastro)}`,
+      columns: 'id, nome, sku, unidade_medida, preco_venda, controla_estoque, estoque_minimo, categoria, versao, ativo, marca_id, marca',
+      above: `${appendSearch(params, input.query)}${categorySql}${valueRangeClause('preco_venda', input.filters?.faixa_valor, push)}${brandFilter(input.filters?.marca_id, push)}${createdRangeClause('criado_em', input.filters?.data_cadastro)}`,
       rowFilter: appendStatusFilter(input.filters) + listKpiClause('itens', input.filters?.kpi),
       order: 'nome ASC, id ASC', pagination: appendPagination(params, input),
     }),
@@ -124,6 +127,8 @@ export async function listProductRecords(input: ListInput): Promise<ErpEntityRec
     categoria: String(row.categoria ?? ''),
     preco: Number(row.preco_venda ?? 0),
     unidade_medida: String(row.unidade_medida || 'UN'),
+    marca_id: String(row.marca_id ?? ''),
+    marca: String(row.marca ?? ''),
     controla_estoque: row.controla_estoque ? 'Sim' : 'Nao',
     estoque_minimo: Number(row.estoque_minimo ?? 0),
     versao: Number(row.versao ?? 1),
@@ -380,6 +385,11 @@ export async function createEntityRoleRecord(client: SQLClient, input: CreateInp
   await appendRegistrationEvent(client, { ...input, entityId: input.entityId, id }, 'criado', 1, {}, { ...input.values, relations })
   return { id: String(id) }
 }
+/** Filtro por marca (ids separados por vírgula). */
+function brandFilter(value: unknown, push: (v: unknown) => string) {
+  const ids = String(value ?? '').split(',').filter(id => /^\d+$/.test(id))
+  return ids.length ? ` AND marca_id::bigint = ANY(${push(ids)}::bigint[])` : ''
+}
 export function productStockUnit(value: unknown) {
   const unit = String(value ?? 'UN').trim().toUpperCase()
   if (!/^[A-Z0-9]{1,12}$/.test(unit)) throw new ErpDomainError('VALIDATION_ERROR', 'Informe uma unidade de estoque com até 12 letras ou números, como UN, KG ou M2.', 422)
@@ -403,9 +413,10 @@ export async function createProductRecord(client: SQLClient, input: CreateInput)
        ativo,
        criado_por,
        atualizado_por,
-       unidade_medida
+       unidade_medida,
+       marca_id
      )
-     VALUES ($1, $2, $3, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11, $12)
+     VALUES ($1, $2, $3, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11, $12, $13)
      RETURNING id`,
     [
       input.tenantId,
@@ -420,8 +431,10 @@ export async function createProductRecord(client: SQLClient, input: CreateInput)
       activeFromStatus(input.values.status),
       input.actorId,
       productStockUnit(input.values.unidade_medida),
+      await productBrand(client, input.tenantId, input.values.marca_id),
     ],
   )
+  await registerUnit(client, input.tenantId, input.actorId, productStockUnit(input.values.unidade_medida))
   return { id: String(result.rows[0]?.id) }
 }
 export async function resolveServiceCategory(client: Pick<SQLClient, 'query'>, input: CreateInput | UpdateInput) {

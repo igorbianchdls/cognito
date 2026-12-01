@@ -18,6 +18,7 @@ export async function listPriceTables(tenantId: number, input: { page?: number; 
   const limit = size(input.pageSize), offset = (page(input.page) - 1) * limit
   const rows = await runQuery(
     `SELECT t.id::text, t.nome, t.descricao, t.padrao, t.ativo, t.vigencia_inicio::text, t.vigencia_fim::text, t.versao,
+       t.tipo_itens, t.metodo_ajuste, t.ajuste_operacao, t.ajuste_tipo, t.ajuste_valor::float8 AS ajuste_valor, t.arredondamento, t.todos_itens,
        (SELECT count(*)::int FROM erp.tabelas_preco_itens i WHERE i.empresa_id = t.empresa_id AND i.tabela_preco_id = t.id AND i.excluido_em IS NULL) AS itens,
        (SELECT count(*)::int FROM erp.entidades e WHERE e.empresa_id = t.empresa_id AND e.tabela_preco_id = t.id AND e.excluido_em IS NULL) AS clientes,
        count(*) OVER ()::int AS total
@@ -31,7 +32,8 @@ export async function listPriceTables(tenantId: number, input: { page?: number; 
 
 export async function getPriceTable(tenantId: number, id: number) {
   const [table] = await runQuery(
-    `SELECT id::text, nome, descricao, padrao, ativo, vigencia_inicio::text, vigencia_fim::text, versao FROM erp.tabelas_preco
+    `SELECT id::text, nome, descricao, padrao, ativo, vigencia_inicio::text, vigencia_fim::text, versao,
+       tipo_itens, metodo_ajuste, ajuste_operacao, ajuste_tipo, ajuste_valor::float8 AS ajuste_valor, arredondamento, todos_itens FROM erp.tabelas_preco
      WHERE empresa_id = $1 AND id = $2 AND excluido_em IS NULL`, [tenantId, id])
   if (!table) throw new ErpDomainError('NOT_FOUND', 'Tabela de preço não encontrada.', 404)
   const items = await runQuery(
@@ -55,20 +57,30 @@ export async function savePriceTable(input: Actor & { id?: number; expectedVersi
     if (input.id) {
       const updated = await client.query(
         `UPDATE erp.tabelas_preco SET nome = $3, descricao = $4, padrao = $5, ativo = $6, vigencia_inicio = $7, vigencia_fim = $8,
-           versao = versao + 1, atualizado_por = $9
+           versao = versao + 1, atualizado_por = $9,
+           tipo_itens = coalesce($11, tipo_itens), metodo_ajuste = coalesce($12, metodo_ajuste), ajuste_operacao = coalesce($13, ajuste_operacao),
+           ajuste_tipo = coalesce($14, ajuste_tipo), ajuste_valor = coalesce($15, ajuste_valor), arredondamento = coalesce($16, arredondamento),
+           todos_itens = CASE WHEN coalesce($12, metodo_ajuste) = 'manual' THEN false ELSE coalesce($17, todos_itens) END
          WHERE empresa_id = $1 AND id = $2 AND excluido_em IS NULL AND versao = $10 RETURNING id`,
-        [input.tenantId, input.id, v.nome, v.descricao ?? null, v.padrao, v.ativo, v.vigencia_inicio ?? null, v.vigencia_fim ?? null, input.actorId, input.expectedVersion])
+        [input.tenantId, input.id, v.nome, v.descricao ?? null, v.padrao, v.ativo, v.vigencia_inicio ?? null, v.vigencia_fim ?? null, input.actorId, input.expectedVersion, ...ruleParams(v)])
       if (!updated.rows[0]) throw versionConflict()
       tableId = input.id
       await client.query(`UPDATE erp.tabelas_preco_itens SET excluido_em = now(), atualizado_por = $3 WHERE empresa_id = $1 AND tabela_preco_id = $2 AND excluido_em IS NULL`,
         [input.tenantId, tableId, input.actorId])
     } else {
       const created = await client.query(
-        `INSERT INTO erp.tabelas_preco (empresa_id, nome, descricao, padrao, ativo, vigencia_inicio, vigencia_fim, criado_por, atualizado_por)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8) RETURNING id`,
-        [input.tenantId, v.nome, v.descricao ?? null, v.padrao, v.ativo, v.vigencia_inicio ?? null, v.vigencia_fim ?? null, input.actorId])
+        `INSERT INTO erp.tabelas_preco (empresa_id, nome, descricao, padrao, ativo, vigencia_inicio, vigencia_fim, criado_por, atualizado_por,
+           tipo_itens, metodo_ajuste, ajuste_operacao, ajuste_tipo, ajuste_valor, arredondamento, todos_itens)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, coalesce($9, 'ambos'), coalesce($10, 'manual'), coalesce($11, 'subtrair'),
+           coalesce($12, 'percentual'), coalesce($13, 0), coalesce($14, 'nenhum'), coalesce($10, 'manual') = 'automatico' AND coalesce($15, false)) RETURNING id`,
+        [input.tenantId, v.nome, v.descricao ?? null, v.padrao, v.ativo, v.vigencia_inicio ?? null, v.vigencia_fim ?? null, input.actorId, ...ruleParams(v)])
       tableId = Number(created.rows[0].id)
     }
+    // Itens precisam ser do tipo que a tabela aceita (vale também para a regra já salva).
+    const saved = (await client.query('SELECT tipo_itens FROM erp.tabelas_preco WHERE empresa_id = $1 AND id = $2', [input.tenantId, tableId])).rows[0]
+    const accepted = String(saved?.tipo_itens ?? 'ambos')
+    if (accepted !== 'ambos' && v.itens.some(item => item.tipo !== (accepted === 'produtos' ? 'produto' : 'servico')))
+      throw new ErpDomainError('VALIDATION_ERROR', `Esta tabela aceita só ${accepted === 'produtos' ? 'produtos' : 'serviços'}.`)
     const seen = new Set<string>()
     for (const item of v.itens) {
       const key = `${item.tipo}:${item.item_id}:${item.quantidade_minima}`
@@ -87,6 +99,11 @@ export async function savePriceTable(input: Actor & { id?: number; expectedVersi
     return tableId
   })
   return getPriceTable(input.tenantId, id)
+}
+
+/** Parâmetros da regra, na ordem tipo_itens, metodo_ajuste, operação, tipo, valor, arredondamento, todos_itens (null = manter/padrão). */
+function ruleParams(v: PriceTableValues) {
+  return [v.tipo_itens ?? null, v.metodo_ajuste ?? null, v.ajuste_operacao ?? null, v.ajuste_tipo ?? null, v.ajuste_valor ?? null, v.arredondamento ?? null, v.todos_itens ?? null]
 }
 
 export async function deletePriceTable(input: Actor & { id: number; expectedVersion: number }) {

@@ -722,7 +722,7 @@ export async function createSaleRecord(client: SQLClient, input: CreateInput) {
     )
     if (!catalog.rows[0]) throw new ErpDomainError('VALIDATION_ERROR', `Item ${index + 1} não encontrado.`)
     // Sem valor informado, vale o preço da tabela (faixa de quantidade) ou o do cadastro.
-    const listed: TablePrice | null = await tablePrice(client, input.tenantId, priceTableId, tipo, itemId, quantity)
+    const listed: TablePrice | null = await tablePrice(client, input.tenantId, priceTableId, tipo, itemId, quantity, Number(catalog.rows[0].preco_catalogo ?? 0))
     const unitValue = positiveMoney(raw.valor_unitario) || (listed ? listed.preco : 0) || positiveMoney(catalog.rows[0].preco_catalogo)
     if (!unitValue) throw new ErpDomainError('VALIDATION_ERROR', `Valor unitário do item ${index + 1} precisa ser maior que zero.`)
     const gross = lineTotal(quantity, unitValue)

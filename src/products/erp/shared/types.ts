@@ -43,6 +43,8 @@ export type ErpModuleId =
   | 'contas-a-receber'
   | 'extrato'
   | 'centros-custo'
+  | 'unidades-medida'
+  | 'marcas'
   | 'contas-a-pagar'
   | 'contas-financeiras'
   | 'fluxo-de-caixa'

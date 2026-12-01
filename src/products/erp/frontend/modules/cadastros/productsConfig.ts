@@ -22,7 +22,8 @@ export const productsConfig: ErpEntityConfig<ErpEntityRecord> = {
   fields: [
     { key: 'nome', label: 'Nome do produto', type: 'text', required: true },
     { key: 'sku', label: 'SKU', type: 'text', required: true },
-    { key: 'unidade_medida', label: 'Unidade de estoque', type: 'text', required: true, placeholder: 'UN, KG, L ou M2' },
+    { key: 'unidade_medida', label: 'Unidade de medida', type: 'select', required: true },
+    { key: 'marca_id', label: 'Marca', type: 'select' },
     { key: 'categoria', label: 'Categoria', type: 'select' },
     { key: 'preco', label: 'Preço', type: 'number', required: true },
     { key: 'controla_estoque', label: 'Controlar estoque', type: 'select', options: [{ value: 'sim', label: 'Sim' }, { value: 'nao', label: 'Não' }] },

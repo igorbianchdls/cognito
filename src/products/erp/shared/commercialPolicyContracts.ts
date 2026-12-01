@@ -22,7 +22,20 @@ export const priceTableSchema = z.object({
   vigencia_inicio: optionalDate,
   vigencia_fim: optionalDate,
   itens: z.array(priceTableItemSchema).max(2000).default([]),
-}).strict().refine(v => !v.vigencia_inicio || !v.vigencia_fim || v.vigencia_fim >= v.vigencia_inicio, { message: 'Fim da vigência antes do início.', path: ['vigencia_fim'] })
+  // Regra da tabela. Campos omitidos mantêm o valor salvo (na criação: manual, produtos e serviços).
+  tipo_itens: z.enum(['produtos', 'servicos', 'ambos']).optional(),
+  metodo_ajuste: z.enum(['manual', 'automatico']).optional(),
+  ajuste_operacao: z.enum(['somar', 'subtrair']).optional(),
+  ajuste_tipo: z.enum(['valor', 'percentual']).optional(),
+  ajuste_valor: z.number().min(0).max(1e9).optional(),
+  arredondamento: z.enum(['nenhum', 'inteiro', 'final_90', 'final_99']).optional(),
+  todos_itens: z.boolean().optional(),
+}).strict()
+  .refine(v => !v.vigencia_inicio || !v.vigencia_fim || v.vigencia_fim >= v.vigencia_inicio, { message: 'Fim da vigência antes do início.', path: ['vigencia_fim'] })
+  .refine(v => !(v.ajuste_tipo === 'percentual' && v.ajuste_operacao === 'subtrair' && (v.ajuste_valor ?? 0) > 100), { message: 'Desconto acima de 100%.', path: ['ajuste_valor'] })
+  .refine(v => !v.todos_itens || v.metodo_ajuste === 'automatico', { message: '"Todos os itens" exige ajuste automático.', path: ['todos_itens'] })
+  .refine(v => !v.tipo_itens || v.tipo_itens === 'ambos' || v.itens.every(item => item.tipo === (v.tipo_itens === 'produtos' ? 'produto' : 'servico')),
+    { message: 'A tabela tem itens de um tipo que ela não aceita.', path: ['itens'] })
 export type PriceTableValues = z.infer<typeof priceTableSchema>
 
 export const commissionRuleSchema = z.object({
