@@ -186,3 +186,11 @@
 
 /* Acima da tabela: quantos registros e as colunas. */
 .erp-tablebar { display: flex; align-items: center; justify-content: flex-end; gap: 16px; padding: 0 var(--erp-gutter) 8px; color: var(--erp-quiet); font-size: 13px; }
+.erp-doc-type { display: inline-flex; height: 22px; align-items: center; padding: 0 8px; border-radius: 4px; background: #eef3e0; color: #3d4d12; font-size: 12px; font-weight: 500; }
+.erp-doc-type-quote { background: #eaf0f8; color: #23476e; }
+
+/* Imprimir: só a lista (cartões e tabela), sem menu, ações e filtros. */
+@media print {
+  [data-sidebar="sidebar"], [data-slot="sidebar"], .erp-actions, .erp-filterbar, .erp-selected, .erp-workspace-header-actions { display: none !important; }
+  .erp-kpi { break-inside: avoid; }
+}

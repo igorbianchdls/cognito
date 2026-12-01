@@ -112,7 +112,7 @@ function ErpPageContent({
             ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'pedidos' ? (
               <SalesWorkspacePage />
             ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'orcamentos' ? (
-              <SalesWorkspacePage documentType="orcamento" />
+              <SalesWorkspacePage initialDocumentType="orcamento" />
             ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'ordens-servico' ? (
               <ServiceOrdersWorkspacePage />
             ) : sectionConfig.id === 'compras' && moduleConfig?.id === 'pedidos-compra' ? (

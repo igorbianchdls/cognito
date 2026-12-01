@@ -60,8 +60,7 @@ export const sections: Section[] = [
   },
   {
     id: "vendas", title: "Vendas", items: [
-      { title: "Orçamentos", url: "/erp/vendas/orcamentos", icon: IconFileText, capability: "erp.vendas.visualizar" },
-      { title: "Pedidos", url: "/erp/vendas/pedidos", icon: IconShoppingCart, capability: "erp.vendas.visualizar" },
+      { title: "Vendas e orçamentos", url: "/erp/vendas/pedidos", icon: IconShoppingCart, capability: "erp.vendas.visualizar" },
       { title: "Ordens de serviço", url: "/erp/vendas/ordens-servico", icon: IconClipboardList, capability: "erp.vendas.visualizar" },
       { title: "Contratos", url: "/erp/vendas/contratos", icon: IconArticle, capability: "erp.vendas.visualizar" },
       { title: "Notas de serviço", url: "/erp/vendas/notas-fiscais", icon: IconReceipt, capability: "erp.vendas.visualizar" },
@@ -140,7 +139,7 @@ export const sections: Section[] = [
 /** "Novo" in the header: the most common records, for the categories that have them. */
 export const createActions: { title: string; url: string; capability?: ErpCapability; categorias: Categoria[] }[] = [
   { title: "Novo pedido de venda", url: "/erp/vendas/pedidos", capability: "erp.vendas.visualizar", categorias: ["gestao", "completo"] },
-  { title: "Novo orçamento", url: "/erp/vendas/orcamentos", capability: "erp.vendas.visualizar", categorias: ["gestao", "completo"] },
+  { title: "Novo orçamento", url: "/erp/vendas/pedidos?tipo=orcamento", capability: "erp.vendas.visualizar", categorias: ["gestao", "completo"] },
   { title: "Nova conta a pagar", url: "/erp/financeiro/contas-a-pagar", capability: "erp.financeiro.visualizar", categorias: ["gestao", "completo"] },
   { title: "Nova conta a receber", url: "/erp/financeiro/contas-a-receber", capability: "erp.financeiro.visualizar", categorias: ["gestao", "completo"] },
   { title: "Novo vídeo", url: "/marketing/editor", categorias: ["marketing", "completo"] },

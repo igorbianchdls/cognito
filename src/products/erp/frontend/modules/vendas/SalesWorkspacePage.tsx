@@ -3,10 +3,8 @@
 import { useErpConfirmation } from '@/products/erp/frontend/components/ErpConfirmation';
 
 import { ErpMutation } from '@/products/erp/frontend/services/erpMutation';
-import { sumMoney } from '@/products/erp/shared/erpMoney';
-import {
-    Plus
-} from "lucide-react";
+import { Plus, Printer } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import {
     useCallback,
     useDeferredValue,
@@ -14,9 +12,11 @@ import {
     useState
 } from "react";
 
-import { Button } from "@/components/ui/button";
 import { ErpDocumentDetailsDialog } from "@/products/erp/frontend/components/ErpDocumentDetailsDialog";
-import { ErpFilterButton, ErpPeriodSummary, ErpSearchToolbar, ErpWorkspaceHeader } from "@/products/erp/frontend/components/ErpWorkspaceChrome";
+import { ErpKpiCards, ErpWorkspaceHeader } from "@/products/erp/frontend/components/ErpWorkspaceChrome";
+import { ErpActionBar, ErpFilterBar, ErpMonthField, ErpMoreFilters, ErpSearchField, ErpSegmentedField, ErpSelectedFilters, appendFilterParams, monthBounds, type ErpFilterValues, type ErpMoreFilter } from "@/products/erp/frontend/components/ErpListControls";
+import { erpClientMonthStart } from "@/products/erp/frontend/services/erpTimeZone";
+import { saleKpiCards, type SaleDocumentFilter, type SaleKpi, type SaleKpiValues } from "@/products/erp/shared/salesKpis";
 import { useErpAccess } from "@/products/erp/frontend/hooks/useErpAccess";
 
 import { SaleEditorDialog } from './SaleEditorDialog';
@@ -26,14 +26,28 @@ import { SalesTable } from './SalesTable';
 import { Catalogs, FulfillItem, SaleRecord, currency, emptyCatalogs, newItem, parseResponse, today } from './salesWorkspaceModel';
 import { useSaleForm } from './useSaleForm';
 
+/**
+ * Vendas e orçamentos na mesma tela, como uma lista só: o "Tipo de negociação" (Todos | Vendas | Orçamentos) filtra a
+ * tabela, não troca de tela. Os endereços antigos (pedidos, orçamentos) abrem esta tela já filtrada.
+ */
 export function SalesWorkspacePage({
-  documentType = "venda",
+  initialDocumentType,
 }: {
-  documentType?: "venda" | "orcamento";
+  initialDocumentType?: SaleDocumentFilter;
 }) {
+  const tipo = useSearchParams().get("tipo");
+  const startType: SaleDocumentFilter = initialDocumentType ?? (tipo === "orcamento" ? "orcamento" : tipo === "todos" ? "" : "venda");
   const confirmAction = useErpConfirmation()
 
-  const isQuote = documentType === "orcamento";
+  const [documentFilter, setDocumentFilter] = useState<SaleDocumentFilter>(startType);
+  // Tipo do documento aberto no editor (nova venda, novo orçamento ou o que está sendo editado).
+  const [editorType, setEditorType] = useState<"venda" | "orcamento">("venda");
+  const isQuote = editorType === "orcamento";
+  const [detailsType, setDetailsType] = useState<"venda" | "orcamento">("venda");
+  const [period, setPeriod] = useState(() => erpClientMonthStart());
+  const [moreFilters, setMoreFilters] = useState<ErpFilterValues>({});
+  const [kpi, setKpi] = useState<SaleKpi>("todos");
+  const [kpis, setKpis] = useState<SaleKpiValues | null>(null);
   const canManage = useErpAccess().can("erp.vendas.gerenciar");
   const [records, setRecords] = useState<SaleRecord[]>([]);
   const [page, setPage] = useState(1);
@@ -41,8 +55,6 @@ export function SalesWorkspacePage({
   const [catalogs, setCatalogs] = useState<Catalogs>(emptyCatalogs);
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
-  const [status, setStatus] = useState("");
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -77,8 +89,12 @@ export function SalesWorkspacePage({
       params.set("page", String(page));
       params.set("pageSize", "50");
       if (deferredQuery.trim()) params.set("query", deferredQuery.trim());
-      if (status) params.set("filter.status", status);
-      params.set("filter.tipo_documento", documentType);
+      if (documentFilter) params.set("filter.tipo_documento", documentFilter);
+      const range = monthBounds(period);
+      params.set("filter.data_inicio", range.start);
+      params.set("filter.data_fim", range.end);
+      appendFilterParams(params, moreFilters);
+      if (kpi !== "todos") params.set("filter.kpi", kpi);
       const [salesResponse, catalogsResponse] = await Promise.all([
         fetch(`/api/erp/vendas${params.size ? `?${params}` : ""}`, {
           cache: "no-store",
@@ -88,20 +104,22 @@ export function SalesWorkspacePage({
       const salesPage = await parseResponse<{
         records: SaleRecord[];
         total: number;
+        kpis?: SaleKpiValues;
       }>(salesResponse);
       setRecords(salesPage.records);
       setTotalRecords(salesPage.total);
+      setKpis(salesPage.kpis ?? null);
       setCatalogs(await parseResponse<Catalogs>(catalogsResponse));
     } catch (loadError) {
       setError(
         loadError instanceof Error
           ? loadError.message
-          : `Não foi possível carregar ${isQuote ? "os orçamentos" : "as vendas"}.`,
+          : "Não foi possível carregar as vendas e orçamentos.",
       );
     } finally {
       setLoading(false);
     }
-  }, [deferredQuery, documentType, isQuote, page, status]);
+  }, [deferredQuery, documentFilter, kpi, moreFilters, page, period]);
 
   useEffect(() => {
     void loadData();
@@ -154,7 +172,7 @@ export function SalesWorkspacePage({
                 numero: number,
                 data_venda: saleDate,
                 data_competencia: competence,
-                tipo_documento: documentType,
+                tipo_documento: editorType,
                 validade_em: validity || null,
                 previsao_entrega: deliveryForecast || null,
                 categoria_id: categoryId,
@@ -276,6 +294,7 @@ export function SalesWorkspacePage({
   }
 
   async function openDetails(record: SaleRecord) {
+    setDetailsType(record.tipo_documento === "orcamento" ? "orcamento" : "venda");
     setDetailsOpen(true);
     setDetailsLoading(true);
     setDetails(null);
@@ -399,6 +418,7 @@ export function SalesWorkspacePage({
       }>(await fetch(`/api/erp/vendas/${record.id}`, { cache: "no-store" }));
       const sale = body.sale;
       setEditingSale({ id: record.id, version: Number(sale.versao || 1) });
+      setEditorType(record.tipo_documento === "orcamento" ? "orcamento" : "venda");
       setCustomerId(String(sale.cliente_id || ""));
       setNumber(String(sale.numero || ""));
       setSellerId(String(sale.vendedor_id || ""));
@@ -453,53 +473,47 @@ export function SalesWorkspacePage({
     }
   }
 
+  function openCreate(type: "venda" | "orcamento", itemType: "produto" | "servico") {
+    resetForm();
+    setEditorType(type);
+    if (itemType === "servico") setItems([{ ...newItem(), tipo: "servico" }]);
+    setEditorOpen(true);
+  }
+
+  const saleFilters: ErpMoreFilter[] = [
+    { id: "tipo_venda", label: "Tipo de venda", multiple: true, options: [["avulsa", "Venda avulsa"], ["recorrente", "Venda recorrente"]] },
+    { id: "tipo_item", label: "Tipo de item", options: [["produto", "Produto"], ["servico", "Serviço"]] },
+    ...(catalogs.responsibles.length ? [{ id: "vendedor_id", label: "Vendedor", options: catalogs.responsibles.map(option => [option.id, option.nome] as [string, string]) }] : []),
+  ];
+
   return (
     <div className="flex min-h-full min-w-0 flex-col bg-white">
-      <ErpWorkspaceHeader
-        section="Vendas"
-        title={isQuote ? "Orçamentos" : "Pedidos de venda"}
-        menuItems={[{ label: "Atualizar dados", onSelect: () => void loadData() }]}
-        primaryAction={canManage ? <Button
-          aria-label={isQuote ? "Adicionar orçamento" : "Adicionar venda"}
-          className="h-11 rounded-md bg-[#c9f20a] px-5 font-medium text-[#142000] shadow-none hover:bg-[#b9df09]"
-          onClick={() => { resetForm(); setEditorOpen(true); }}
-        ><Plus className="size-4" />Adicionar</Button> : undefined}
-      />
-      <ErpPeriodSummary title="Resumo desta página" description="Considera os registros carregados com os filtros atuais." metrics={[
-        { label: isQuote ? 'Orçamentos' : 'Pedidos', value: String(records.length) },
-        { label: isQuote ? 'Em andamento' : 'Rascunhos', value: String(records.filter(record => record.status !== 'cancelada' && (isQuote ? ['em_andamento','enviada'].includes(record.situacao) : record.status === 'rascunho')).length) },
-        { label: isQuote ? 'Aprovados' : 'Confirmados', value: String(records.filter(record => record.status !== 'cancelada' && (isQuote ? record.situacao === 'aprovado' : record.status === 'confirmada')).length), tone: 'success' },
-        { label: isQuote ? 'Recusados' : 'Cancelados', value: String(records.filter(record => isQuote ? record.situacao === 'recusado' : record.status === 'cancelada').length), tone: 'danger' },
-        { label: 'Valor listado', value: currency(sumMoney(records.map(record => record.total))) },
+      <ErpWorkspaceHeader section="Vendas" title="Vendas" menuItems={[{ label: "Atualizar dados", onSelect: () => void loadData() }]} />
+      <ErpActionBar actions={[
+        ...(canManage ? [
+          { label: "Nova venda de produto", primary: true, icon: <Plus className="size-4" />, onClick: () => openCreate("venda", "produto") },
+          { label: "Nova venda de serviço", onClick: () => openCreate("venda", "servico") },
+          { label: "Novo orçamento", onClick: () => openCreate("orcamento", "produto") },
+        ] : []),
+        { label: "Imprimir", icon: <Printer className="size-4" />, onClick: () => window.print() },
       ]} />
-      <ErpSearchToolbar
-        query={query}
-        onQueryChange={value => { setQuery(value); setPage(1); }}
-        placeholder="Pesquisar por descrição, número ou cliente…"
-        resultLabel={<>{totalRecords ? (page - 1) * 50 + 1 : 0}–{Math.min(page * 50, totalRecords)} de {totalRecords}</>}
-      ><ErpFilterButton active={Boolean(status)} onClick={() => setFiltersOpen(current => !current)} /></ErpSearchToolbar>
-      {filtersOpen ? <div className="flex flex-wrap gap-2 border-b border-[#e7e7e4] bg-[#fafaf8] px-5 py-3 md:px-8 lg:px-10">
-        <select
-          aria-label="Situação"
-          value={status}
-          className="h-10 rounded-md border border-[#dfdfdc] bg-white px-3 text-sm"
-          onChange={(event) => {
-            setStatus(event.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">Todas as situações</option>
-          <option value="rascunho">Rascunho</option>
-          <option value="confirmada">Confirmada</option>
-          <option value="cancelada">Cancelada</option>
-        </select>
-      </div> : null}
+      <ErpFilterBar>
+        <ErpMonthField month={period} onChange={month => { setPeriod(month); setPage(1); }} />
+        <ErpSearchField value={query} onChange={value => { setQuery(value); setPage(1); }} />
+        <ErpSegmentedField label="Tipo de negociação" value={documentFilter} options={[["", "Todos"], ["venda", "Vendas"], ["orcamento", "Orçamentos"]]}
+          onChange={value => { setDocumentFilter(value); setPage(1); }} />
+        <ErpMoreFilters filters={saleFilters} values={moreFilters} onApply={values => { setMoreFilters(values); setPage(1); }} />
+      </ErpFilterBar>
+      <ErpSelectedFilters filters={saleFilters} values={moreFilters} onChange={values => { setMoreFilters(values); setPage(1); }} />
+      <ErpKpiCards loading={!kpis} activeId={kpi} noun={["documento", "documentos"]} onSelect={id => { setKpi(id as SaleKpi); setPage(1); }}
+        cards={saleKpiCards(kpis, documentFilter).map(card => ({ ...card, value: currency(card.amount) }))} />
+      <div className="erp-tablebar"><span>{totalRecords ? (page - 1) * 50 + 1 : 0}–{Math.min(page * 50, totalRecords)} de {totalRecords}</span></div>
       {error ? (
         <div role="alert" className="mx-5 mt-4 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 md:mx-8 lg:mx-10">
           {error}
         </div>
       ) : null}
-      <SalesTable records={records} loading={loading} isQuote={isQuote} canManage={canManage} page={page} totalRecords={totalRecords} setPage={setPage} openDetails={openDetails} openFiscalPreflight={openFiscalPreflight} openEdit={openEdit} runQuoteAction={runQuoteAction} runAction={runAction} openFulfill={openFulfill} />
+      <SalesTable records={records} loading={loading} showSaleColumns={documentFilter !== "orcamento"} canManage={canManage} page={page} totalRecords={totalRecords} setPage={setPage} openDetails={openDetails} openFiscalPreflight={openFiscalPreflight} openEdit={openEdit} runQuoteAction={runQuoteAction} runAction={runAction} openFulfill={openFulfill} />
 
       <SaleEditorDialog editorOpen={editorOpen} setEditorOpen={setEditorOpen} isQuote={isQuote} editingSale={editingSale} catalogs={catalogs} setCatalogs={setCatalogs} saving={saving} saveSale={saveSale} form={form} />
       <SaleFulfillDialog fulfillOpen={fulfillOpen} setFulfillOpen={setFulfillOpen} fulfillSale={fulfillSale} fulfillItems={fulfillItems} setFulfillItems={setFulfillItems} saving={saving} fulfill={fulfill} />
@@ -508,7 +522,7 @@ export function SalesWorkspacePage({
         documentKind="vendas"
         open={detailsOpen}
         onOpenChange={setDetailsOpen}
-        title={`Detalhes ${isQuote ? "do orçamento" : "da venda"}`}
+        title={`Detalhes ${detailsType === "orcamento" ? "do orçamento" : "da venda"}`}
         loading={detailsLoading}
         document={details?.sale}
         items={details?.items}

@@ -30,9 +30,9 @@ import { formatErpValue } from "@/products/erp/frontend/services/erpProfessional
 
 import { SaleRecord, currency } from './salesWorkspaceModel';
 
-// Table of sales or quotes with the actions of each row.
-export function SalesTable({ records, loading, isQuote, canManage, page, totalRecords, setPage, openDetails, openFiscalPreflight, openEdit, runQuoteAction, runAction, openFulfill }: {
-  records: SaleRecord[]; loading: boolean; isQuote: boolean; canManage: boolean; page: number; totalRecords: number;
+// Vendas e orçamentos na mesma tabela; as ações de cada linha dependem do tipo do documento.
+export function SalesTable({ records, loading, showSaleColumns, canManage, page, totalRecords, setPage, openDetails, openFiscalPreflight, openEdit, runQuoteAction, runAction, openFulfill }: {
+  records: SaleRecord[]; loading: boolean; showSaleColumns: boolean; canManage: boolean; page: number; totalRecords: number;
   setPage: (page: number) => void;
   openDetails: (record: SaleRecord) => Promise<void>; openFiscalPreflight: (record: SaleRecord) => Promise<void>;
   openEdit: (record: SaleRecord) => Promise<void>; openFulfill: (record: SaleRecord) => Promise<void>;
@@ -44,14 +44,15 @@ export function SalesTable({ records, loading, isQuote, canManage, page, totalRe
         <Table className="erp-workspace-table min-w-[1240px] border-b border-[#e7e7e4]">
           <TableHeader>
             <TableRow className="bg-[#fbfbfa] hover:bg-[#fbfbfa]">
+              <TableHead>Data</TableHead>
               <TableHead>Número</TableHead>
+              <TableHead>Tipo</TableHead>
               <TableHead className="erp-table-identity-heading">Descrição</TableHead>
               <TableHead>Cliente</TableHead>
-              <TableHead>{isQuote ? "Validade" : "Data"}</TableHead>
               <TableHead className="text-right">Total</TableHead>
               <TableHead>Situação</TableHead>
-              {!isQuote ? <TableHead>Atendimento</TableHead> : null}
-              {!isQuote ? <TableHead>Fiscal</TableHead> : null}
+              {showSaleColumns ? <TableHead>Atendimento</TableHead> : null}
+              {showSaleColumns ? <TableHead>Fiscal</TableHead> : null}
               <TableHead className="w-64" />
             </TableRow>
           </TableHeader>
@@ -59,7 +60,7 @@ export function SalesTable({ records, loading, isQuote, canManage, page, totalRe
             {loading ? (
               <TableRow>
                 <TableCell
-                  colSpan={isQuote ? 7 : 9}
+                  colSpan={showSaleColumns ? 10 : 8}
                   className="h-32 text-center text-gray-500"
                 >
                   <Loader2 className="mx-auto mb-2 size-5 animate-spin" />
@@ -69,29 +70,30 @@ export function SalesTable({ records, loading, isQuote, canManage, page, totalRe
             ) : records.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={isQuote ? 7 : 9}
+                  colSpan={showSaleColumns ? 10 : 8}
                   className="h-32 text-center text-gray-500"
                 >
-                  Nenhum {isQuote ? "orcamento" : "pedido"} encontrado.
+                  Nenhuma venda ou orçamento encontrado com esses filtros.
                 </TableCell>
               </TableRow>
             ) : (
-              records.map((record) => (
+              records.map((record) => {
+                const isQuote = record.tipo_documento === "orcamento";
+                return (
                 <TableRow key={record.id}>
+                  <TableCell className="whitespace-nowrap">{formatErpValue(record.data)}{isQuote && record.validade ? <p className="mt-0.5 text-[12px] text-[#7a7a7a]">Válido até {formatErpValue(record.validade)}</p> : null}</TableCell>
                   <TableCell><button type="button" className="font-medium text-[#245ea6] hover:underline" onClick={() => void openDetails(record)}>{record.numero}</button></TableCell>
+                  <TableCell className="whitespace-nowrap"><span className={isQuote ? "erp-doc-type erp-doc-type-quote" : "erp-doc-type"}>{isQuote ? "Orçamento" : "Venda"}</span>{record.tipo_venda === "recorrente" ? <p className="mt-0.5 text-[12px] text-[#7a7a7a]">Recorrente</p> : null}</TableCell>
                   <TableCell><ErpRecordIdentity name={record.descricao} category={record.categoria} identityKey={'venda:' + record.id} icon={<FileCheck2 className="size-5" />} /></TableCell>
                   <TableCell>{record.cliente}</TableCell>
-                  <TableCell>
-                    {formatErpValue(isQuote ? record.validade : record.data)}
-                  </TableCell>
                   <TableCell className="text-right font-medium tabular-nums">
                     {currency(record.total)}
                   </TableCell>
                   <TableCell>
                     <ErpStatusBadge status={isQuote && record.status !== 'cancelada' ? record.situacao : record.status} />
                   </TableCell>
-                  {!isQuote ? <TableCell><ErpStatusBadge status={record.atendimento_status} label={record.atendimento_status === 'parcial' ? 'Parcial' : undefined} /></TableCell> : null}
-                  {!isQuote ? <TableCell><ErpStatusBadge status={record.fiscal_status} /></TableCell> : null}
+                  {showSaleColumns ? <TableCell>{isQuote ? <span className="text-[#aaa]">—</span> : <ErpStatusBadge status={record.atendimento_status} label={record.atendimento_status === 'parcial' ? 'Parcial' : undefined} />}</TableCell> : null}
+                  {showSaleColumns ? <TableCell>{isQuote ? <span className="text-[#aaa]">—</span> : <ErpStatusBadge status={record.fiscal_status} />}</TableCell> : null}
                   <TableCell>
                     <div className="flex justify-end gap-1">
                       <Button
@@ -213,7 +215,8 @@ export function SalesTable({ records, loading, isQuote, canManage, page, totalRe
                     </div>
                   </TableCell>
                 </TableRow>
-              ))
+                );
+              })
             )}
           </TableBody>
         </Table>

@@ -43,6 +43,8 @@ export type SaleRecord = {
   atendimento_status: string;
   fiscal_status: string;
   situacao: string;
+  tipo_documento: string;
+  tipo_venda?: string;
   validade?: string;
   versao: number;
 };
