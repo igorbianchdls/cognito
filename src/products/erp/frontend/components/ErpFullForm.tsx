@@ -56,13 +56,15 @@ export function ErpFullForm({
           </header>
           <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4 md:px-8 md:py-5">
             <div className="mx-auto grid max-w-[1400px] gap-4">{children}
-              {error ? <div role="alert" className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-[14px] text-rose-700">{error}</div> : null}
+              {error ? <div className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-[14px] text-rose-700">{error}</div> : null}
             </div>
           </div>
           <footer className="flex items-center gap-3 border-t border-[#dfe3e8] bg-white px-5 py-3 md:px-8">
             <button type="button" className="erp-fullform-cancel" disabled={saving} onClick={() => (onCancel ? onCancel() : onOpenChange(false))}>{cancelLabel}</button>
             {footerExtra}
-            <div className="ml-auto flex">
+            {/* O erro também aparece aqui, ao lado do Salvar: no fim da página ele pode estar fora de vista. */}
+            {error ? <p role="alert" title={error} className="ml-auto min-w-0 truncate text-[13px] font-medium text-rose-700">{error}</p> : null}
+            <div className={cn('flex', !error && 'ml-auto')}>
               <button type="submit" className={cn('erp-fullform-save', menu.length && 'rounded-r-none')} disabled={saving || saveDisabled}>
                 {saving ? <Loader2 className="size-4 animate-spin" /> : null}{saveLabel}
               </button>

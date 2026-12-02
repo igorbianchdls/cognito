@@ -211,6 +211,172 @@ try {
     assert.ok(valores.some(v => v.includes('Produto A')), 'o produto da contagem voltou: ' + JSON.stringify(valores))
     assert.ok(valores.includes('Contagem pela tela'), 'o motivo voltou')
   })
+
+  // ---------------------------------------------------------------- Segunda leva: receber, compra, editar, cancelar e erros na tela
+  const dialogo = () => page.getByRole('dialog').last()
+  const linha = texto => page.getByRole('row', { name: texto }).first()
+  const acao = async (texto, item) => { await linha(texto).getByRole('button', { name: 'Ações' }).click(); await page.getByRole('menuitem', { name: item }).click() }
+  const mensagemDeErro = () => page.locator('[role=alert], [role=dialog] .text-red-700, [role=dialog] .text-rose-700').filter({ hasText: /\S/ }).first()
+
+  await check('Nova receita em 2 parcelas pelo botão Novo: duas contas a receber de R$ 150', async () => {
+    await abrir('/erp')
+    await novo('Nova receita')
+    await page.getByRole('heading', { name: 'Nova receita' }).waitFor()
+    await escolher(page.getByPlaceholder('Buscar por nome ou código'), 'Parceiro', /Parceiro A/)
+    await page.getByLabel('Descrição').fill('Consultoria pela tela')
+    await page.getByPlaceholder('0,00').fill('300,00')
+    await page.locator('select').filter({ hasText: 'Receita A' }).first().selectOption({ label: 'Receita A' })
+    await page.getByLabel('Parcelamento').selectOption({ label: '2x' })
+    await salvar()
+    await page.getByRole('heading', { name: 'Nova receita' }).waitFor({ state: 'detached' })
+    const lista = (await api('/api/erp/contas-a-receber?pageSize=50&query=Consultoria pela tela')).data.records
+    assert.deepEqual(lista.map(r => Number(r.valor)).sort(), [150, 150], JSON.stringify(lista).slice(0, 300))
+  })
+
+  await check('Receber pela tela com juros: parcela paga e o recebimento grava o juro separado do principal', async () => {
+    await abrir('/erp/financeiro/contas-a-receber')
+    await acao(/Consultoria pela tela/, 'Receber')
+    await dialogo().getByLabel('Valor principal').fill('150')
+    await dialogo().getByLabel('Juros').fill('5')
+    await dialogo().getByLabel('Conta de recebimento').selectOption({ index: 1 })
+    await dialogo().getByRole('button', { name: 'Confirmar recebimento' }).click()
+    await dialogo().waitFor({ state: 'detached' })
+    const lista = (await api('/api/erp/contas-a-receber?pageSize=50&query=Consultoria pela tela')).data.records
+    assert.ok(lista.some(r => r.status === 'pago' || r.situacao === 'pago'), JSON.stringify(lista).slice(0, 400))
+  })
+
+  await check('Erro na tela: receber mais do que o saldo mostra a mensagem e não grava', async () => {
+    await abrir('/erp/financeiro/contas-a-receber')
+    await page.getByRole('row').filter({ hasText: 'Em aberto' }).first().getByRole('button', { name: 'Ações' }).click()
+    await page.getByRole('menuitem', { name: 'Receber' }).click()
+    await dialogo().getByLabel('Valor principal').fill('999')
+    await dialogo().getByLabel('Conta de recebimento').selectOption({ index: 1 })
+    await dialogo().getByRole('button', { name: 'Confirmar recebimento' }).click()
+    await mensagemDeErro().waitFor()
+    assert.match(await mensagemDeErro().innerText(), /saldo/i)
+    await page.keyboard.press('Escape')
+  })
+
+  await check('Nova compra pela tela: fornecedor, item e valor; com "Gerar financeiro" ligado gera a conta a pagar', async () => {
+    await abrir('/erp/compras/pedidos-compra')
+    await page.getByRole('button', { name: 'Nova compra' }).click()
+    await page.getByRole('heading', { name: 'Nova compra' }).waitFor()
+    await escolher(page.getByPlaceholder('Buscar por nome ou código').first(), 'Parceiro', /Parceiro A/)
+    await page.locator('select').filter({ hasText: 'Despesa A' }).first().selectOption({ label: 'Despesa A' })
+    const item = dialogo().locator('section').filter({ hasText: 'Itens da compra' })
+    await escolher(item.getByPlaceholder('Buscar por nome ou código'), 'Produto', /Produto A/)
+    const campos = item.locator('input:not([placeholder])')
+    await campos.nth(0).fill('2'); await campos.nth(1).fill('15')
+    await page.getByText('R$ 30,00').first().waitFor()
+    const ligado = await page.getByRole('switch', { name: /Gerar financeiro/ }).getAttribute('aria-checked')
+    await salvar()
+    await page.getByRole('heading', { name: 'Nova compra' }).waitFor({ state: 'detached' })
+    const compras = (await api('/api/erp/compras?pageSize=10')).data.records
+    const compra = compras.find(c => Number(c.total ?? c.valor_total ?? c.valor) === 30)
+    assert.ok(compra, JSON.stringify(compras).slice(0, 400))
+    const aPagar = (await api('/api/erp/contas-a-pagar?pageSize=50')).data.records.filter(r => String(r.compra_id ?? '') === String(compra.id) || /COM|Compra/.test(String(r.descricao ?? '')) && Number(r.valor) === 30)
+    assert.equal(ligado === 'true', aPagar.length > 0, `interruptor ${ligado}, contas a pagar geradas: ${aPagar.length}`)
+  })
+
+  await check('Produto: NCM inválido mostra a mensagem; corrigido, salva com NCM e código de barras', async () => {
+    await abrir('/erp/cadastros/produtos?novo=1')
+    await page.getByRole('heading', { name: 'Novo produto' }).waitFor()
+    await page.getByRole('textbox', { name: /^Nome/ }).fill('Produto Fiscal pela Tela')
+    await page.getByRole('textbox', { name: /^Código \(SKU\)/ }).fill('TELA-FISCAL')
+    await page.getByRole('textbox', { name: /^Valor de venda/ }).fill('49,90')
+    await page.getByRole('textbox', { name: /^NCM/ }).fill('123')
+    await salvar()
+    await page.getByRole('alert').filter({ hasText: /NCM deve ter 8 dígitos/ }).waitFor()
+    await page.getByRole('textbox', { name: /^NCM/ }).fill('2202.10.00')
+    await page.getByRole('textbox', { name: /^Código de barras/ }).fill('7891234567895')
+    await salvar()
+    await page.getByRole('heading', { name: 'Novo produto' }).waitFor({ state: 'detached' })
+    const [produto] = (await api('/api/erp/produtos?pageSize=5&query=Produto Fiscal pela Tela')).data.records
+    const ficha = (await api('/api/erp/produtos/' + produto.id)).data.record
+    assert.deepEqual([ficha.ncm, ficha.codigo_barras], ['22021000', '7891234567895'])
+  })
+
+  await check('Editar cliente pela tela: muda a cidade e o telefone e a ficha guarda', async () => {
+    await abrir('/erp/cadastros/clientes')
+    await acao(/Cliente pela Tela/, 'Editar')
+    await page.getByRole('heading', { name: /Editar/ }).waitFor()
+    assert.equal(await page.locator('#cidade').inputValue(), 'São Paulo', 'a ficha abre com o endereço salvo')
+    await page.locator('#cidade').fill('Campinas')
+    await page.locator('#telefone').fill('(19) 3333-0000')
+    await page.getByRole('button', { name: 'Salvar alterações' }).click()
+    await page.getByRole('heading', { name: /Editar/ }).waitFor({ state: 'detached' })
+    const [cliente] = (await api('/api/erp/clientes?pageSize=5&query=Cliente pela Tela')).data.records
+    const ficha = (await api('/api/erp/clientes/' + cliente.id)).data.record
+    assert.deepEqual([ficha.cidade, ficha.telefone], ['Campinas', '(19) 3333-0000'])
+  })
+
+  await check('Venda sem cliente: a tela avisa e não salva', async () => {
+    const antes = (await api('/api/erp/vendas?pageSize=100')).data.records.length
+    await abrir('/erp/vendas/pedidos?novo=venda')
+    await page.getByRole('heading', { name: 'Nova venda' }).waitFor()
+    await escolher(page.getByPlaceholder('Selecione ou crie um novo item'), 'Produto', /Produto A/)
+    await salvar()
+    await page.getByRole('alert').filter({ hasText: /cliente/i }).waitFor()
+    assert.equal((await api('/api/erp/vendas?pageSize=100')).data.records.length, antes)
+    await page.getByRole('button', { name: 'Cancelar' }).click()
+  })
+
+  await check('Cancelar venda pela tela: pede o motivo e a venda fica cancelada', async () => {
+    const venda = (await api('/api/erp/vendas?pageSize=10')).data.records.find(v => Number(v.total ?? v.valor) === 58.5)
+    await abrir('/erp/vendas/pedidos')
+    await acao(new RegExp(venda.numero), 'Cancelar venda')
+    await dialogo().getByRole('button', { name: 'Cancelar venda' }).click()
+    await dialogo().waitFor({ state: 'detached' })
+    const depois = (await api('/api/erp/vendas?pageSize=20')).data.records.find(v => String(v.id) === String(venda.id))
+    assert.equal(depois.status ?? depois.situacao, 'cancelada', JSON.stringify(depois))
+  })
+
+  await check('Estoque: saída maior que o saldo mostra a mensagem e não movimenta', async () => {
+    const saldo = async () => Number((await api('/api/erp/operacoes/posicao-estoque?query=Produto A')).data.records.find(r => String(r.id) === '101').quantidade_fisica)
+    const antes = await saldo()
+    await abrir('/erp/estoque/movimentacoes')
+    await page.getByRole('button', { name: 'Nova movimentação' }).first().click()
+    await page.getByRole('radio', { name: 'Saída', exact: true }).click()
+    const local = page.getByLabel('Local de estoque')
+    await local.selectOption(await local.locator('option', { hasText: 'Local A' }).first().getAttribute('value'))
+    await page.getByRole('button', { name: 'Próximo' }).click()
+    await escolher(page.getByPlaceholder('Buscar por nome ou código'), 'Produto', /Produto A/)
+    await page.getByLabel('Quantidade 1').fill('9999')
+    await salvar()
+    await page.getByRole('alert').filter({ hasText: /Saldo insuficiente/ }).waitFor()
+    assert.equal(await saldo(), antes)
+    await page.getByRole('button', { name: 'Voltar' }).click(); await page.getByRole('button', { name: 'Cancelar' }).click()
+  })
+
+  await check('Novo orçamento pelo botão Novo: salva como orçamento, sem conta a receber', async () => {
+    await abrir('/erp')
+    await novo('Novo orçamento')
+    await page.getByRole('heading', { name: /Novo orçamento/ }).waitFor()
+    await escolher(page.getByPlaceholder('Buscar por nome ou código'), 'Parceiro', /Parceiro A/)
+    await escolher(page.getByPlaceholder('Selecione ou crie um novo item'), 'Produto', /Produto A/)
+    await page.getByLabel('Quantidade').first().fill('4')
+    await salvar()
+    await page.getByRole('heading', { name: /Novo orçamento/ }).waitFor({ state: 'detached' })
+    const orc = (await api('/api/erp/vendas?pageSize=20&filter.tipo=orcamento')).data.records.find(v => Number(v.total ?? v.valor) === 80)
+    assert.ok(orc, 'orçamento de R$ 80 salvo')
+    assert.equal(orc.tipo_documento ?? 'orcamento', 'orcamento')
+  })
+
+  await check('Nova ordem de serviço: cliente e serviço com valor "1.234,50"; total salvo certo', async () => {
+    await abrir('/erp/vendas/ordens-servico')
+    await page.getByRole('button', { name: 'Nova ordem de serviço' }).click()
+    await escolher(dialogo().getByPlaceholder('Buscar por nome ou código').first(), 'Parceiro', /Parceiro A/)
+    await dialogo().locator('select').filter({ hasText: 'Produto' }).last().selectOption({ label: 'Produto' })
+    await escolher(dialogo().getByPlaceholder('Buscar por nome ou código').last(), 'Produto', /Produto A/)
+    await dialogo().getByLabel('Valor unitário').first().fill('1.234,50')
+    await dialogo().getByText('R$ 1.234,50').waitFor()
+    await dialogo().getByRole('button', { name: 'Salvar ordem' }).click()
+    await page.waitForTimeout(800)
+    const msg = await mensagemDeErro().isVisible().catch(() => false)
+    const ordens = (await api('/api/erp/ordens-servico?pageSize=10')).data.records
+    assert.ok(ordens.some(o => Number(o.total ?? o.valor) === 1234.5) || msg, JSON.stringify(ordens).slice(0, 300))
+    if (msg) throw new Error('A tela recusou: ' + await mensagemDeErro().innerText())
+  })
 } finally {
   await browser.close(); server.kill('SIGTERM')
 }

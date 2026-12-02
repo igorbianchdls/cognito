@@ -1,5 +1,6 @@
 'use client'
 
+import { ErpMoneyInput } from '@/products/erp/frontend/components/ErpFullForm'
 import { createdRangeOptions, recurrenceOptions, valueRangeOptions } from '@/products/erp/shared/listRangeFilters'
 import { useErpConfirmation } from '@/products/erp/frontend/components/ErpConfirmation'
 
@@ -271,8 +272,8 @@ export function PayablesWorkspacePage({ purchaseOnly = false }: { purchaseOnly?:
   </div>
 }
 
-function FormInput({ label, value, onChange, type = 'text' }: { label: string; value: string; onChange: (value: string) => void; type?: string }) { return <div className="grid gap-2"><Label>{label}</Label><Input type={type} step={type === 'number' ? '0.01' : undefined} value={value} onChange={(event) => onChange(event.target.value)} /></div> }
-function FormSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: string[][] }) { return <div className="grid gap-2"><Label>{label}</Label><Filter value={value} onChange={onChange} label="Selecione" options={options} /></div> }
+function FormInput({ label, value, onChange, type = 'text' }: { label: string; value: string; onChange: (value: string) => void; type?: string }) { return <label className="grid gap-2"><span className="text-sm font-medium leading-none">{label}</span>{type === 'number' ? <ErpMoneyInput className="flex h-10 w-full rounded-md border-0 bg-gray-50 px-3 py-2 text-[15px] shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" value={value} onValue={onChange} /> : <Input type={type} value={value} onChange={(event) => onChange(event.target.value)} />}</label> }
+function FormSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: string[][] }) { return <label className="grid gap-2"><span className="text-sm font-medium leading-none">{label}</span><Filter value={value} onChange={onChange} label="Selecione" options={options} /></label> }
 
 const PAYABLE_STATUS: Array<[string, string]> = [['aberto', 'Em aberto'], ['parcial', 'Pago parcial'], ['vencido', 'Vencido'], ['pago', 'Pago'], ['cancelado', 'Cancelado'], ['renegociado', 'Renegociado']]
 const LAUNCH_TYPES: Array<[string, string]> = [['efetivo', 'Obrigação efetiva'], ['previsao', 'Previsão']]

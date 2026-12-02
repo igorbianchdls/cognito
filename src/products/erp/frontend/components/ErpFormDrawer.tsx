@@ -8,7 +8,7 @@ import { Loader2, Search } from 'lucide-react'
 
 import { ErpRegistrationRelations } from './ErpRegistrationRelations'
 import { ErpAccountingSelect } from './ErpAccountingSelect'
-import { ErpFormField, ErpFormGrid, ErpFormSection, ErpFullForm } from './ErpFullForm'
+import { ErpFormField, ErpFormGrid, ErpFormSection, ErpFullForm, ErpMoneyInput } from './ErpFullForm'
 import { parseRegistrationRelations, type RegistrationRelations } from '@/products/erp/shared/registrationContracts'
 import { parseErpResponse } from '@/products/erp/frontend/services/erpProfessionalClient'
 import type { ErpEntityConfig, ErpEntityField } from '@/products/erp/shared/types'
@@ -29,8 +29,9 @@ function FieldControl({ field, value, onChange }: { field: ErpEntityField; value
         onChange={event => onChange((event.target.checked ? [...chosen, option.value] : chosen.filter(item => item !== option.value)).join(','))} />{option.label}
     </label>)}</div>
   }
+  if (field.type === 'number') return <ErpMoneyInput id={field.key} className="erp-field" value={value} placeholder={field.placeholder} onValue={onChange} />
   if (field.type === 'textarea') return <textarea id={field.key} className="erp-field" value={value} placeholder={field.placeholder} onChange={event => onChange(event.target.value)} />
-  return <input id={field.key} className="erp-field" value={value} type={field.type} step={field.type === 'number' ? 'any' : undefined} placeholder={field.placeholder} onChange={event => onChange(event.target.value)} />
+  return <input id={field.key} className="erp-field" value={value} type={field.type} placeholder={field.placeholder} onChange={event => onChange(event.target.value)} />
 }
 
 export function ErpFormDrawer({ config, open, onOpenChange, onSubmit, initialValues, fieldOptions }: {

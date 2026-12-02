@@ -1,6 +1,7 @@
 "use client";
 
 
+import { ErpMoneyInput } from '@/products/erp/frontend/components/ErpFullForm';
 import { ErpFormField, ErpFormSection, ErpFullForm } from '@/products/erp/frontend/components/ErpFullForm';
 import { Plus, Trash2 } from "lucide-react";
 
@@ -61,7 +62,7 @@ export function PurchaseEditorDialog({ catalogs, setCatalogs, editorOpen, setEdi
                         setItems([{ ...newItem(), kind: "servico" }]);
                       }}
                     >
-                      Servicos
+                      Serviços
                     </button>
                   </div>
                 </div>
@@ -165,6 +166,9 @@ export function PurchaseEditorDialog({ catalogs, setCatalogs, editorOpen, setEdi
                 </Button>
               </div>
               <div className="grid gap-2">
+                <div aria-hidden className="hidden gap-2 px-3 text-[12px] font-medium text-[#5f6670] lg:grid lg:grid-cols-[2fr_1.2fr_90px_110px_110px_40px]">
+                  <span>{tipoCompra === "servico" ? "Serviço" : "Produto"}</span><span>Detalhes do item</span><span className="text-right">Quantidade</span><span className="text-right">Valor unitário (R$)</span><span className="text-right">Desconto (%)</span><span />
+                </div>
                 {items.map((item) => (
                   <div
                     key={item.rowId}
@@ -196,58 +200,9 @@ export function PurchaseEditorDialog({ catalogs, setCatalogs, editorOpen, setEdi
                         )
                       }
                     />
-                    <Input
-                      value={item.quantidade}
-                      type="number"
-                      min="0.0001"
-                      step="0.0001"
-                      title="Quantidade"
-                      onChange={(event) =>
-                        setItems((current) =>
-                          current.map((row) =>
-                            row.rowId === item.rowId
-                              ? { ...row, quantidade: event.target.value }
-                              : row,
-                          ),
-                        )
-                      }
-                    />
-                    <Input
-                      value={item.valorUnitario}
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      title="Valor unitário"
-                      onChange={(event) =>
-                        setItems((current) =>
-                          current.map((row) =>
-                            row.rowId === item.rowId
-                              ? { ...row, valorUnitario: event.target.value }
-                              : row,
-                          ),
-                        )
-                      }
-                    />
-                    <Input
-                      value={item.percentualDesconto}
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="0.01"
-                      title="Desconto percentual"
-                      onChange={(event) =>
-                        setItems((current) =>
-                          current.map((row) =>
-                            row.rowId === item.rowId
-                              ? {
-                                  ...row,
-                                  percentualDesconto: event.target.value,
-                                }
-                              : row,
-                          ),
-                        )
-                      }
-                    />
+                    <ErpMoneyInput aria-label="Quantidade" title="Quantidade" className="flex h-10 w-full rounded-md border-0 bg-white px-3 text-right text-[15px] shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" value={item.quantidade} onValue={(value) => setItems((current) => current.map((row) => row.rowId === item.rowId ? { ...row, quantidade: value } : row))} />
+                    <ErpMoneyInput aria-label="Valor unitário" title="Valor unitário" className="flex h-10 w-full rounded-md border-0 bg-white px-3 text-right text-[15px] shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" value={item.valorUnitario} onValue={(value) => setItems((current) => current.map((row) => row.rowId === item.rowId ? { ...row, valorUnitario: value } : row))} />
+                    <ErpMoneyInput aria-label="Desconto (%)" title="Desconto (%)" className="flex h-10 w-full rounded-md border-0 bg-white px-3 text-right text-[15px] shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" value={item.percentualDesconto} onValue={(value) => setItems((current) => current.map((row) => row.rowId === item.rowId ? { ...row, percentualDesconto: value } : row))} />
                     <Button
                       variant="ghost"
                       size="icon"
@@ -408,7 +363,7 @@ export function PurchaseEditorDialog({ catalogs, setCatalogs, editorOpen, setEdi
                 </>
               ) : (
                 <p className="text-sm text-gray-500">
-                  Esta compra não criara lançamento financeiro.
+                  {geraFinanceiro ? 'As parcelas aparecem aqui depois que você adicionar os itens com valor.' : 'Esta compra não criará lançamento financeiro.'}
                 </p>
               )}
             </section>
