@@ -11,6 +11,7 @@ import { fluxosComerciais } from './fluxos-comerciais.mjs'
 import { cartoesFinanceiros, cartoesVendas, cartoesListas, cartoesDevolucoesEFiltros } from './cartoes-financeiros.mjs'
 import { cadastrosNovos } from './cadastros-novos.mjs'
 import { contadoresMenu, formularios } from './formularios.mjs'
+import { cenariosNegocio } from './cenarios-negocio.mjs'
 
 // No .env reads, remote clients, or real identities. Only the pool transport and
 // external identity resolver are substituted. The ERP's pool wrapper runs unchanged.
@@ -105,8 +106,17 @@ try {
   const routes=load('@/products/erp/api/routeCatalog').ERP_API_ROUTES.map(route=>({...route,module:load(resolve(root,route.route)),segments:route.path.split('/').filter(Boolean)}))
     .sort((a,b)=>b.segments.length-a.segments.length || a.segments.filter(part=>part.startsWith('[')).length-b.segments.filter(part=>part.startsWith('[')).length)
   const actors={'owner-a':{tenantId:1,userId:1},'owner-b':{tenantId:2,userId:1},reader:{tenantId:1,userId:2},seller:{tenantId:1,userId:3}}
+  // --serve-ui: abre as telas reais do ERP no navegador (tests/erp/telas-ui.mjs), com a pessoa dona da empresa A.
+  const serveUi=process.argv.includes('--serve-ui')
+  if(serveUi) await db.exec("UPDATE shared.usuarios_empresas SET perfil_acesso_id='administrador' WHERE empresa_id=1 AND usuario_id=1")
   server=createServer(async(req,res)=>{
     try {
+      if(serveUi&&!req.url.startsWith('/api/')){
+        const asset=req.url.startsWith('/bundle.js')?'bundle.js':req.url.startsWith('/styles.css')?'styles.css':'index.html'
+        res.writeHead(200,{'content-type':asset.endsWith('.js')?'application/javascript':asset.endsWith('.css')?'text/css':'text/html','cache-control':'no-store'})
+        res.end(readFileSync(resolve(root,'.cache/erp-ui',asset)));return
+      }
+      if(serveUi&&!req.headers['x-test-identity'])req.headers['x-test-identity']='owner-a'
       const url=new URL(req.url,base),parts=url.pathname.split('/').filter(Boolean),route=routes.find(route=>route.segments.length===parts.length&&route.segments.every((segment,index)=>segment.startsWith('[')||segment===parts[index]))
       if(!route||!route.module[req.method]){res.writeHead(404);res.end();return}
       const params=Object.fromEntries(route.segments.flatMap((segment,index)=>segment.startsWith('[')?[[segment.slice(1,-1),decodeURIComponent(parts[index])]]:[]))
@@ -117,6 +127,7 @@ try {
     }catch(error){originalError(error);res.writeHead(500);res.end(JSON.stringify({unexpected:error.message}))}
   })
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));base='http://127.0.0.1:'+server.address().port
+  if(serveUi){originalInfo(JSON.stringify({uiFixture:base}));await new Promise(done=>{process.once('SIGTERM',done);process.once('SIGINT',done)});process.exit(0)}
   await check('All session routes reject unauthenticated HTTP requests',async()=>{
     let checked=0
     for(const route of routes.filter(route=>route.authentication==='session'))for(const method of route.methods){const result=await call(route.path.replace(/\[[^\]]+\]/g,'1'),{method,token:null});assert.equal(result.status,401);checked++}
@@ -980,6 +991,7 @@ try {
   await cadastrosNovos({check,call,db,assert})
   await formularios({check,call,db,assert})
   await contadoresMenu({check,call,db,assert})
+  await cenariosNegocio({check,call,db,assert})
   await check('Logs contain correlation and status without submitted data',async()=>{
     assert(logs.some(line=>line.includes('"scope":"erp-api"')&&line.includes('"status":201')))
     assert(!logs.join('\n').includes('crud@example.invalid'));assert(!logs.join('\n').includes('Observação inicial'));assert(!logs.join('\n').includes('local-test-secret'))
