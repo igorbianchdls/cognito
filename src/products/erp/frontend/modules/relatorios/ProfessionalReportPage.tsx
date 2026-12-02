@@ -98,7 +98,7 @@ const reports: Record<ReportId, ReportDefinition> = {
   },
   "dre-caixa": {
     title: "Resultado dos pagamentos por caixa",
-    description: "Recebimentos e pagamentos por data, líquidos de taxas e com estornos na data da reversão. Categorias distribuídas pelos rateios. Exclui adiantamentos, transferências e aplicações de crédito.",
+    description: "Recebimentos e pagamentos por data, líquidos de taxas e com o estorno na data do lançamento estornado (anula o valor no mesmo mês). Categorias distribuídas pelos rateios. Exclui adiantamentos, transferências e aplicações de crédito.",
     currency: ["valor"],
     numeric: [],
     chartLabel: "categoria",

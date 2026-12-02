@@ -28,7 +28,7 @@ export function StockMovementForm({ open, onOpenChange, canMove, canAdjust, onSa
   const [kind, setKind] = useState<Kind>(kinds[0]?.value ?? 'entrada')
   const [locations, setLocations] = useState<Array<{ value: string; label: string }>>([])
   const [local, setLocal] = useState('')
-  const [date, setDate] = useState(() => new Date().toLocaleDateString('en-CA'))
+  const today = new Date().toLocaleDateString('pt-BR')
   const [reason, setReason] = useState('')
   const [lines, setLines] = useState<Line[]>([newLine()])
   const [saving, setSaving] = useState(false)
@@ -69,7 +69,7 @@ export function StockMovementForm({ open, onOpenChange, canMove, canAdjust, onSa
     setSaving(true)
     try {
       await mutation.submit('/api/erp/operacoes/movimentacoes', { values: {
-        tipo: kind, local_estoque_id: local, data: date, motivo: reason.trim() || undefined,
+        tipo: kind, local_estoque_id: local, motivo: reason.trim() || undefined,
         itens: filled.map(line => ({
           produto_id: line.produto_id,
           ...(costOnly ? { custo_unitario: number(line.custo) } : { quantidade: number(line.quantidade), ...(asksCost && line.custo.trim() ? { custo_unitario: number(line.custo) } : {}) }),
@@ -97,12 +97,14 @@ export function StockMovementForm({ open, onOpenChange, canMove, canAdjust, onSa
             {locations.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
         </ErpFormField>
-        <ErpFormField label="Data" required htmlFor="mov-data"><input id="mov-data" type="date" className="erp-field" value={date} onChange={event => setDate(event.target.value)} /></ErpFormField>
+        <ErpFormField label="Data" help="Movimentos de estoque ficam sempre na data de hoje. A data de uma compra ou venda antiga continua no próprio documento.">
+          <div className="flex h-10 items-center text-[14px] text-[#1f2328]">Hoje, {today}</div>
+        </ErpFormField>
         <ErpFormField label="Motivo" required={adjust} htmlFor="mov-motivo" span={4} hint={adjust ? 'Obrigatório nos ajustes; fica no histórico.' : undefined}>
           <input id="mov-motivo" className="erp-field" value={reason} maxLength={300} onChange={event => setReason(event.target.value)} placeholder={adjust ? 'Ex.: Perda por avaria, contagem física' : 'Opcional'} />
         </ErpFormField>
       </ErpFormGrid>
-    </ErpFormSection> : <ErpFormSection title="Produtos" description={`${KINDS.find(item => item.value === kind)?.label} em ${locations.find(option => option.value === local)?.label ?? 'local selecionado'}, ${date.split('-').reverse().join('/')}.`}>
+    </ErpFormSection> : <ErpFormSection title="Produtos" description={`${KINDS.find(item => item.value === kind)?.label} em ${locations.find(option => option.value === local)?.label ?? 'local selecionado'}, hoje.`}>
       <div className="overflow-x-auto">
         <table className="erp-items-table w-full min-w-[640px]">
           <thead><tr><th>Produto *</th>{costOnly ? null : <th className="w-40">Quantidade *</th>}{asksCost ? <th className="w-48">{costOnly ? 'Novo custo médio (R$) *' : 'Custo unitário (R$)'}</th> : null}<th className="w-12" /></tr></thead>

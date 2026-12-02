@@ -936,6 +936,7 @@ export async function reverseErpPayment(input: ReversePaymentInput) {
          taxa,
          valor_liquido,
          data_pagamento,
+         data_pagamento::text AS data_original,
          estornado_em,
          estorno_de_pagamento_id
        FROM erp.pagamentos
@@ -963,7 +964,10 @@ export async function reverseErpPayment(input: ReversePaymentInput) {
       return { payment, reversal: existingReversal.rows[0] || null }
     }
 
-    const reversalDate = erpToday()
+    // O estorno desfaz o recebimento/pagamento na data dele (o mês original deixa de contar esse valor), para o
+    // fluxo de caixa, o saldo das contas e o painel mostrarem o mesmo passado. Se aquele mês estiver fechado, é
+    // preciso reabrir o período antes de estornar.
+    const reversalDate = String(payment.data_original)
     await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'financeiro', date: reversalDate })
 
     const receivableInstallmentId = payment.conta_receber_parcela_id

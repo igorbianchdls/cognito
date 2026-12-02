@@ -416,7 +416,15 @@ export async function cenariosNegocio({ check, call, db, assert }) {
     assert.equal(bloqueado.status, 409); assert.equal(bloqueado.data.error.code, 'PERIOD_CLOSED')
     assert.equal(Number((await q("SELECT count(*)::int n FROM erp.contas_pagar WHERE empresa_id=1 AND numero_documento='c23-junho'"))[0].n), 0)
     ok(await call('/api/erp/fechamentos', { method: 'PATCH', body: { id: Number(fechamento.record.id), motivo: 'Lançamento esquecido' } }))
-    ok(await lancar('c23-junho-2'), 201)
+    const junho = ok(await lancar('c23-junho-2'), 201)
+    ok(await post(`/api/erp/contas-pagar-parcelas/${junho.installments[0].id}/baixar`, { values: { valor: 80, conta_financeira_id: 2201, data_pagamento: '2026-06-20' } }, 'c23-pago'))
+    // Estornar um pagamento de junho mexe em junho: com o mês fechado de novo, é recusado.
+    const outro = ok(await post('/api/erp/fechamentos', { modulo: 'financeiro', periodo_inicio: '2026-06-01', periodo_fim: '2026-06-30', motivo: 'Fechar de novo' }))
+    const pagamento = (await q("SELECT id FROM erp.pagamentos WHERE chave_idempotencia='c23-pago'"))[0].id
+    const estorno = await post(`/api/erp/pagamentos/${pagamento}/estornar`, { motivo: 'Pago errado' }, 'c23-estorno')
+    assert.equal(estorno.status, 409); assert.equal(estorno.data.error.code, 'PERIOD_CLOSED')
+    ok(await call('/api/erp/fechamentos', { method: 'PATCH', body: { id: Number(outro.record.id), motivo: 'Corrigir pagamento' } }))
+    ok(await post(`/api/erp/pagamentos/${pagamento}/estornar`, { motivo: 'Pago errado' }, 'c23-estorno-2'))
   })
 
   await check('Cenário 24 — DRE de agosto bate centavo a centavo: receita, despesas por categoria do rateio e taxa do cartão', async () => {
@@ -444,11 +452,14 @@ export async function cenariosNegocio({ check, call, db, assert }) {
     // Entradas realizadas em agosto (só estes cenários): 100 + 200 (após o estorno) + 180 + 150. Cartão entra só no repasse; transferência não é entrada.
     const fluxo = await fluxoAgosto()
     const entradas = dinheiro(Number(fluxo.entradas_realizadas) - Number(fluxoInicial.entradas_realizadas)), saidas = dinheiro(Number(fluxo.saidas_realizadas) - Number(fluxoInicial.saidas_realizadas))
-    // Agosto: 100 + 205 (estornado depois) + 200 + 180 + 150. O estorno entra como saída na data em que foi feito (hoje),
-    // não em agosto. Cartão entra só no repasse; transferência entre contas não é entrada.
-    assert.equal(entradas, 835, JSON.stringify({ entradas, saidas, fluxo, fluxoInicial }))
+    // Agosto: 100 + 200 (após o estorno) + 180 + 150. O estorno tem a data do recebimento estornado (20/08), então
+    // anula os 205 no próprio agosto: fluxo de caixa e saldo das contas contam o mesmo passado.
+    // Cartão entra só no repasse; transferência entre contas não é entrada.
+    assert.equal(dinheiro(entradas - saidas), 630, JSON.stringify({ entradas, saidas, fluxo, fluxoInicial }))
     const [estorno] = await q("SELECT e.data_pagamento::text AS data, e.valor_liquido::text AS valor FROM erp.pagamentos o JOIN erp.pagamentos e ON e.estorno_de_pagamento_id=o.id WHERE o.chave_idempotencia='c3-resto'")
-    assert.deepEqual(estorno, { data: hoje, valor: '205.00' }, 'o estorno sai na data em que foi feito')
+    assert.deepEqual(estorno, { data: '2026-08-20', valor: '205.00' }, 'o estorno tem a data do recebimento estornado')
+    const saldoFinalFluxo = dinheiro(fluxo.saldo_mes) - dinheiro(fluxoInicial.saldo_mes)
+    assert.equal(saldoFinalFluxo, 630, 'o fluxo de agosto soma o mesmo que mudou nos saldos das contas')
     const aging = ok(await call(`/api/erp/relatorios/aging-receber?from=2026-01-01&to=${hoje}`)).records.find(r => r.cliente === 'Cliente Cenários')
     const aberto = Number((await q(`SELECT coalesce(sum(p.valor - p.valor_pago),0)::numeric(14,2) AS v FROM erp.contas_receber c JOIN erp.contas_receber_parcelas p ON p.conta_receber_id=c.id
       WHERE c.empresa_id=1 AND c.cliente_id=2201 AND c.excluido_em IS NULL AND p.excluido_em IS NULL AND p.status IN ('aberto','parcial','vencido')`))[0].v)

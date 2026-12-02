@@ -262,7 +262,8 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
         await fetch(`/api/erp/estoque/contagem?inventario=${encodeURIComponent(String(record.id))}`, { cache: 'no-store' }))
       setCountDraft({ id: String(record.id), rows: draft.itens.map(item => ({ produto_id: item.produto_id, nome: item.nome, quantidade_contada: item.quantidade_contada == null ? '' : String(Number(item.quantidade_contada)) })) })
       setDialogMode('create'); setSelectedRecord(null)
-      setValues({ local_estoque_id: draft.local_estoque_id, data: draft.data, motivo: draft.motivo || '' })
+      // A contagem é concluída na data de hoje (regra do estoque); a data original fica no histórico.
+      setValues({ local_estoque_id: draft.local_estoque_id, motivo: draft.motivo || '' })
       setDialogOpen(true)
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível abrir a contagem.') }
   }

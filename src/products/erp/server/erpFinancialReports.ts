@@ -6,8 +6,8 @@ import { financialCompositionSql } from './erpRepository'
 const today = ERP_TODAY_SQL
 
 /**
- * Fluxo de caixa mensal: realizado (pagamentos e adiantamentos, líquidos, estornos na data da
- * reversão) e previsto (saldo das parcelas em aberto pelo vencimento; atrasadas entram no mês atual).
+ * Fluxo de caixa mensal: realizado (pagamentos e adiantamentos, líquidos; o estorno de um pagamento tem a data
+ * do pagamento estornado, então anula o valor no mesmo mês) e previsto (saldo das parcelas em aberto pelo vencimento; atrasadas entram no mês atual).
  * Contas a pagar em previsão entram no previsto, porque representam saídas esperadas.
  * Transferências entre contas não alteram o caixa total e ficam de fora, exceto as da conta da maquininha
  * (cartão): o saldo da maquininha ainda não é dinheiro disponível; o caixa recebe o repasse ao banco (realizado

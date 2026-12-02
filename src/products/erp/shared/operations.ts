@@ -82,7 +82,6 @@ export const ERP_OPERATION_CONFIGS: Record<string, ErpOperationConfig> = {
     ],
     fields: [
       { key: 'numero', label: 'Número', type: 'text', placeholder: 'Gerado automaticamente se vazio' },
-      { key: 'data', label: 'Data da contagem', type: 'date' },
       { key: 'local_estoque_id', label: 'Local', type: 'select', optionSource: 'locations', required: true },
       { key: 'produto_id', label: 'Produto', type: 'select', optionSource: 'products', required: true },
         { key: 'quantidade_contada', label: 'Quantidade contada', type: 'number', required: true },
@@ -98,7 +97,6 @@ export const ERP_OPERATION_CONFIGS: Record<string, ErpOperationConfig> = {
     ],
     fields: [
       { key: 'numero', label: 'Número', type: 'text', placeholder: 'Gerado automaticamente se vazio' },
-      { key: 'data', label: 'Data', type: 'date' },
       { key: 'local_origem_id', label: 'Local de origem', type: 'select', optionSource: 'locations', required: true },
       { key: 'local_destino_id', label: 'Local de destino', type: 'select', optionSource: 'locations', required: true },
       { key: 'produto_id', label: 'Produto', type: 'select', optionSource: 'products', required: true },
