@@ -13,14 +13,14 @@ export const categoriaInfo: Record<Categoria, { nome: string; descricao: string 
 }
 
 /** Sections of the menu (their ids in nav/secoes.ts). */
-export type SecaoId = 'vendas' | 'compras' | 'estoque' | 'financeiro' | 'cadastros' | 'marketing' | 'notas' | 'analytics' | 'crm'
+export type SecaoId = 'inicio' | 'vendas' | 'compras' | 'estoque' | 'financeiro' | 'relatorios' | 'cadastros' | 'ajustes' | 'marketing' | 'notas' | 'analytics' | 'crm'
 
 /** The sections each category shows, in the order they appear. */
 export const secoesPorCategoria: Record<Categoria, SecaoId[]> = {
   marketing: ['marketing', 'notas', 'analytics', 'crm'],
-  gestao: ['financeiro', 'vendas', 'cadastros', 'compras', 'estoque'],
+  gestao: ['inicio', 'vendas', 'financeiro', 'compras', 'estoque', 'relatorios', 'cadastros', 'ajustes'],
   atendimento: ['crm'],
-  completo: ['marketing', 'notas', 'analytics', 'financeiro', 'vendas', 'cadastros', 'compras', 'estoque', 'crm'],
+  completo: ['marketing', 'notas', 'analytics', 'inicio', 'vendas', 'financeiro', 'compras', 'estoque', 'relatorios', 'cadastros', 'ajustes', 'crm'],
 }
 
 /** Where the app opens (the "/" address) for each category. */

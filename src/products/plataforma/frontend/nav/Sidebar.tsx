@@ -9,7 +9,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { Building2, ChartLine, FileText, Inbox, Megaphone, MessagesSquare, PanelLeft, Search, Settings, SquarePen, CircleHelp } from "lucide-react"
+import { Building2, ChartLine, ChevronRight, FileText, Inbox, Megaphone, MessagesSquare, PanelLeft, Search, Settings, SquarePen, CircleHelp } from "lucide-react"
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -29,16 +29,26 @@ import { useNotasOpcional } from "@/products/notas/frontend/NotasProvider"
 import { ArvoreNotas } from "@/products/notas/frontend/ArvoreNotas"
 import x from "./sidebar.module.css"
 
+const BADGE_TEXT: Record<string, (n: number) => string> = {
+  receber: (n) => `${n} recebimento(s) vencendo até hoje`, pagar: (n) => `${n} pagamento(s) vencendo até hoje`,
+  conciliar: (n) => `${n} lançamento(s) do banco para conciliar`,
+}
+const FECHADAS_KEY = "otto.menu.gruposFechados"
+function lerFechados(): Record<string, boolean> {
+  try { return JSON.parse(window.localStorage.getItem(FECHADAS_KEY) || "{}") } catch { return {} }
+}
+
 const ICONES: Record<ProdutoId, React.ComponentType<{ size?: number; strokeWidth?: number }>> = {
   erp: Building2, marketing: Megaphone, crm: MessagesSquare, notas: FileText, analytics: ChartLine,
 }
 
-function Item({ item, pathname, onNavigate }: { item: NavigationItem; pathname: string; onNavigate: (url: string) => void }) {
+function Item({ item, pathname, onNavigate, count }: { item: NavigationItem; pathname: string; onNavigate: (url: string) => void; count?: number }) {
   const active = isActive(item, pathname)
   const childActive = item.children?.find((child) => isActive(child, pathname))
   return <li>
     <button type="button" className={cn(x.item, active && !childActive && x.itemOn)} aria-current={active ? "page" : undefined} onClick={() => onNavigate(item.url)}>
       {item.icon ? <item.icon /> : null}<span>{item.title}</span>
+      {count ? <em className={x.contador} title={BADGE_TEXT[item.badge!]?.(count)} aria-label={BADGE_TEXT[item.badge!]?.(count)}>{count > 99 ? "99+" : count}</em> : null}
     </button>
     {item.children && active ? <ul>
       {item.children.map((child) => <li key={child.url}>
@@ -72,9 +82,33 @@ export function AppSidebar({ className, style, ...props }: React.ComponentProps<
   React.useEffect(() => { if (daPagina) setAba(daPagina) }, [daPagina])
   const aberta = abas.find((p) => p.id === aba) ?? abas.find((p) => p.id === daPagina) ?? abas[0]
 
+  // Grupos que abrem e fecham; a escolha fica guardada neste navegador. Um grupo com a página atual sempre aparece aberto.
+  const [fechados, setFechados] = React.useState<Record<string, boolean>>({})
+  React.useEffect(() => { setFechados(lerFechados()) }, []) // eslint-disable-line react-hooks/set-state-in-effect
+  const estaFechado = (section: { id: string; collapsedByDefault?: boolean }) => fechados[section.id] ?? Boolean(section.collapsedByDefault)
+  const alternar = (section: { id: string; collapsedByDefault?: boolean }) => setFechados((atual) => {
+    const proximo = { ...atual, [section.id]: !(atual[section.id] ?? Boolean(section.collapsedByDefault)) }
+    try { window.localStorage.setItem(FECHADAS_KEY, JSON.stringify(proximo)) } catch { /* sem armazenamento: vale só nesta visita */ }
+    return proximo
+  })
+
+  // Contadores do financeiro (vencendo até hoje, a conciliar). Atualiza ao trocar de página e a cada 5 minutos.
+  const podeVerFinanceiro = access.can("erp.financeiro.visualizar")
+  const [contadores, setContadores] = React.useState<Record<string, number>>({})
+  React.useEffect(() => {
+    if (!podeVerFinanceiro || aba !== "erp") return
+    const controller = new AbortController()
+    const carregar = () => fetch("/api/erp/menu/contadores", { cache: "no-store", signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : {})).then((body) => setContadores(body ?? {})).catch(() => undefined)
+    void carregar()
+    const timer = window.setInterval(carregar, 5 * 60 * 1000)
+    return () => { controller.abort(); window.clearInterval(timer) }
+  }, [podeVerFinanceiro, aba, pathname])
+
   const shortcuts = createActions.filter((action) => action.categorias.includes(categoria) && allowed(action))
   const searchable = abas.flatMap((p) => grupos(p.secoes)).flatMap(({ section, items }) => items.flatMap((item) => [
     { ...item, context: section.title }, ...(item.children ?? []).map((child) => ({ ...child, icon: undefined, context: item.title })),
+    ...(item.tabs ?? []).map((tab) => ({ title: tab.title, url: tab.url, icon: undefined, context: item.title })),
   ]))
   const searchResults = searchable.filter((item) =>
     ((item.context ?? "") + " " + item.title).toLocaleLowerCase("pt-BR").includes(query.trim().toLocaleLowerCase("pt-BR")))
@@ -83,6 +117,8 @@ export function AppSidebar({ className, style, ...props }: React.ComponentProps<
   const navigate = (url: string) => {
     setSearchOpen(false)
     setQuery("")
+    // "Novo" (…?novo=) na própria página: a tela já montada não relê o endereço; recarrega para abrir o formulário.
+    if (url.includes("novo=") && url.split("?")[0] === pathname) { window.location.assign(url); return }
     router.push(url)
     fecharNoCelular()
   }
@@ -147,10 +183,20 @@ export function AppSidebar({ className, style, ...props }: React.ComponentProps<
             {aberta?.id === "notas" && notas ? <ArvoreNotas aoAbrir={fecharNoCelular} /> : null}
             {aberta && !(aberta.id === "notas" && notas) ? (access.loading && aberta.id === "erp"
               ? <p className={x.aviso} role="status">Carregando menu…</p>
-              : grupos(aberta.secoes).map(({ section, items }, _i, todos) => <div key={section.id} className={x.grupo} role="group" aria-label={section.title}>
-                {todos.length > 1 ? <div className={x.titulo}>{section.title}</div> : null}
-                <ul>{items.map((item) => <Item key={item.url + item.title} item={item} pathname={pathname} onNavigate={navigate} />)}</ul>
-              </div>)) : null}
+              : grupos(aberta.secoes).map(({ section, items }, _i, todos) => {
+                const temAtual = items.some((item) => isActive(item, pathname))
+                const recolhivel = todos.length > 1 && Boolean(section.title) && !section.alwaysOpen
+                const aberto = !recolhivel || temAtual || !estaFechado(section)
+                return <div key={section.id} className={x.grupo} role="group" aria-label={section.title || undefined}>
+                  {todos.length > 1 && section.title ? (recolhivel
+                    ? <button type="button" className={cn(x.titulo, x.tituloBotao)} aria-expanded={aberto} disabled={temAtual} onClick={() => alternar(section)}>
+                        <span>{section.title}</span><ChevronRight className={cn(x.seta, aberto && x.setaAberta)} size={14} />
+                      </button>
+                    : <div className={x.titulo}>{section.title}</div>) : null}
+                  {aberto ? <ul>{items.map((item) => <Item key={item.url + item.title} item={item} pathname={pathname} onNavigate={navigate}
+                    count={item.badge ? contadores[item.badge] : undefined} />)}</ul> : null}
+                </div>
+              })) : null}
           </div>
 
           <div className={x.rodape}>

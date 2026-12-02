@@ -36,6 +36,7 @@ import {
   ProfessionalReportPage,
 } from '@/products/erp/frontend/modules/relatorios/ProfessionalReportPage'
 import { DreReportPage } from '@/products/erp/frontend/modules/relatorios/DreReportPage'
+import { ErpReportsIndex } from '@/products/erp/frontend/modules/relatorios/ErpReportsIndex'
 import { GroupedReportPage, isGroupedReport } from '@/products/erp/frontend/modules/relatorios/GroupedReportPage'
 import { getErpEntityConfig } from '@/products/erp/frontend/modules/entityRegistry'
 import { OverviewPage } from '@/products/erp/frontend/modules/overview/OverviewPage'
@@ -73,10 +74,12 @@ function ErpPageContent({
   section = 'overview',
   module,
   dashboardRecords,
+  reportsIndex,
 }: {
   section?: ErpSectionId
   module?: ErpModuleId
   dashboardRecords?: boolean
+  reportsIndex?: boolean
 }) {
   const entityConfig = getErpEntityConfig(section, module)
   const sectionConfig = getErpSection(section)
@@ -93,10 +96,10 @@ function ErpPageContent({
         <PageContainer className="h-auto min-h-0 flex-1 bg-white">
           <ErpShell
             sectionId={sectionConfig.id}
-            moduleId={moduleConfig?.id}
-            hideSectionTabs={usesWorkspaceChrome || ['overview', 'dashboards'].includes(sectionConfig.id)}
+            moduleId={reportsIndex ? undefined : moduleConfig?.id}
+            hideSectionTabs={reportsIndex || usesWorkspaceChrome || ['overview', 'dashboards'].includes(sectionConfig.id)}
           >
-            {sectionConfig.id === 'overview' ? (
+            {reportsIndex ? <ErpReportsIndex /> : sectionConfig.id === 'overview' ? (
               <OverviewPage />
             ) : sectionConfig.id === 'dashboards' &&
               DASHBOARD_IDS.includes(moduleConfig?.id as DashboardId) ? (
@@ -176,6 +179,7 @@ export default function ErpPage(props: {
   section?: ErpSectionId
   module?: ErpModuleId
   dashboardRecords?: boolean
+  reportsIndex?: boolean
 }) {
   return (
     <Suspense fallback={<div className="p-8 text-sm text-slate-500">Carregando ERP…</div>}>

@@ -17,7 +17,7 @@ import { ErpPagination } from '@/products/erp/frontend/components/ErpPagination'
 import { ErpKpiCards, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { ErpActionBar, ErpFilterBar, ErpSegmentedField, ErpSearchField, type ErpFilterValues, type ErpMoreFilter } from '@/products/erp/frontend/components/ErpListControls'
 import { listKpiCards, type KpiValues, type ListKpiKind } from '@/products/erp/shared/listKpis'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { getErpSection } from '@/products/erp/shared/navigation'
 import { ERP_STATUS_ALL_VALUE } from '@/products/erp/shared/constants'
 import { erpClient } from '@/products/erp/frontend/services/erpClient'
@@ -44,7 +44,9 @@ export function ErpEntityPage({ config }: { config: ErpEntityConfig }) {
   const [kpi, setKpi] = useState('todos')
   const [kpis, setKpis] = useState<KpiValues | null>(null)
   const [records, setRecords] = useState<ErpEntityRecord[]>([])
-  const [drawerOpen, setDrawerOpen] = useState(false)
+  // ?novo=1 (botão "Novo" do menu) abre o formulário de cadastro.
+  const askedNew = useSearchParams().has('novo')
+  const [drawerOpen, setDrawerOpen] = useState(askedNew)
   const [editingRecord, setEditingRecord] = useState<ErpEntityRecord | null>(null)
   const loadRevision = useRef(0)
   const [fieldOptions, setFieldOptions] = useState<Record<string, Array<{ value: string; label: string }>>>({})

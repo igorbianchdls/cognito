@@ -87,7 +87,7 @@ export function ContractForm({ open, onOpenChange, onSaved }: { open: boolean; o
     subtitle="As vendas são geradas automaticamente a cada período">
     <ErpFormSection title="Informações">
       <div className="mb-4"><ErpFormField label="Tipo da venda"><ErpFormSegmented ariaLabel="Tipo da venda" value="recorrente" options={[['orcamento', 'Orçamento'], ['venda', 'Venda avulsa'], ['recorrente', 'Venda recorrente (contrato)']]}
-        onChange={value => { if (value !== 'recorrente') { onOpenChange(false); router.push(`/erp/vendas/vendas?novo=${value}`) } }} /></ErpFormField></div>
+        onChange={value => { if (value !== 'recorrente') { onOpenChange(false); router.push(`/erp/vendas/pedidos?novo=${value}`) } }} /></ErpFormField></div>
       <ErpFormGrid cols={4}>
         <ErpFormField label="Número do contrato" help="Deixe em branco para numerar automaticamente."><input className="erp-field" placeholder="Automático" value={form.numero} onChange={event => set('numero', event.target.value)} /></ErpFormField>
         <ErpFormField label="Cliente" required span={2}><ErpAsyncCatalogSelect type="cliente" creatable value={form.clienteId} selectedLabel={form.clienteNome} onChange={(id, record) => setForm(current => ({ ...current, clienteId: id, clienteNome: record.nome }))} /></ErpFormField>

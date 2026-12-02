@@ -14,7 +14,7 @@ import { ErpKpiCards, ErpWorkspaceHeader } from "@/products/erp/frontend/compone
 import { ErpActionBar, ErpFilterBar, ErpMonthField, ErpSearchField, appendFilterParams, monthBounds, type ErpFilterValues, type ErpMoreFilter } from "@/products/erp/frontend/components/ErpListControls";
 import { listKpiCards, type KpiValues } from "@/products/erp/shared/listKpis";
 import { erpClientMonthStart } from "@/products/erp/frontend/services/erpTimeZone";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useErpAccess } from "@/products/erp/frontend/hooks/useErpAccess";
 
 import { PurchaseEditorDialog } from './PurchaseEditorDialog';
@@ -41,7 +41,9 @@ export function PurchaseWorkspacePage() {
   const [moreFilters, setMoreFilters] = useState<ErpFilterValues>({});
   const [kpi, setKpi] = useState("todos");
   const [kpis, setKpis] = useState<KpiValues | null>(null);
-  const [editorOpen, setEditorOpen] = useState(false);
+  // ?novo=1 (botão "Novo" do menu) abre a nova compra.
+  const askedNew = useSearchParams().has("novo");
+  const [editorOpen, setEditorOpen] = useState(askedNew);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [receiveOpen, setReceiveOpen] = useState(false);
   const [receivePurchase, setReceivePurchase] = useState<PurchaseRecord | null>(

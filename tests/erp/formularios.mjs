@@ -96,3 +96,20 @@ export async function formularios({ check, call, db, assert }) {
     assert.equal((await inv('inv-depois-3', { local_estoque_id: 101, motivo: 'De novo', inventario_id: id, salvar_para_depois: true, itens: [{ produto_id: produtos[0], quantidade_contada: 1 }] })).status, 409, 'concluído não reabre')
   })
 }
+
+// Contadores do menu: recebimentos e pagamentos vencendo até hoje e lançamentos do banco a conciliar.
+export async function contadoresMenu({ check, call, db, assert }) {
+  await check('Contadores do menu: batem com as parcelas em aberto vencidas ou do dia e com o extrato pendente', async () => {
+    const r = await call('/api/erp/menu/contadores')
+    assert.equal(r.status, 200, JSON.stringify(r.data))
+    const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
+    const conta = async (sql) => Number((await db.query(sql, [hoje])).rows[0].n)
+    const receber = await conta(`SELECT count(*)::int n FROM erp.contas_receber_parcelas p JOIN erp.contas_receber c ON c.id=p.conta_receber_id
+      WHERE p.empresa_id=1 AND p.excluido_em IS NULL AND c.excluido_em IS NULL AND p.status IN ('aberto','parcial','vencido') AND p.data_vencimento <= $1::date`)
+    const pagar = await conta(`SELECT count(*)::int n FROM erp.contas_pagar_parcelas p JOIN erp.contas_pagar c ON c.id=p.conta_pagar_id
+      WHERE p.empresa_id=1 AND p.excluido_em IS NULL AND c.excluido_em IS NULL AND p.status IN ('aberto','parcial','vencido') AND p.data_vencimento <= $1::date`)
+    assert.equal(r.data.receber, receber); assert.equal(r.data.pagar, pagar)
+    assert.equal(typeof r.data.conciliar, 'number')
+    assert.ok(receber + pagar > 0, 'a base de teste tem contas vencidas')
+  })
+}

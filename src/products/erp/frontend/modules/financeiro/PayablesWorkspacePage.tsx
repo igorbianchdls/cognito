@@ -27,7 +27,7 @@ import { FinancialEntryForm } from './FinancialEntryForm'
 import { financeKpiCards, type FinanceKpi, type FinanceKpiValues } from '@/products/erp/shared/financeKpis'
 import { ErpActionBar, ErpRowActions, ErpFilterBar, monthBounds, ErpSelectField, ErpSelectionBar, ErpSelectionAction, ErpTotalsFooter, ErpMonthField, ErpSearchField, appendFilterParams, type ErpFilterValues, type ErpMoreFilter } from '@/products/erp/frontend/components/ErpListControls'
 import { FinancialRecurrences } from './FinancialRecurrences'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { ErpKpiCards, ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { erpClientToday, erpClientMonthStart } from '@/products/erp/frontend/services/erpTimeZone'
 
@@ -93,7 +93,9 @@ export function PayablesWorkspacePage({ purchaseOnly = false }: { purchaseOnly?:
   const [saving, setSaving] = useState(false)
   const [paymentOperation] = useState(() => new ErpMutation(undefined, true))
   const [error, setError] = useState<string | null>(null)
-  const [expenseOpen, setExpenseOpen] = useState(false)
+  // ?novo=1 (botão "Novo" do menu) abre a nova despesa.
+  const askedNew = useSearchParams().has('novo')
+  const [expenseOpen, setExpenseOpen] = useState(askedNew)
   const [paymentOpen, setPaymentOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   // Comprovante opcional enviado junto com a baixa (anexado ao pagamento).

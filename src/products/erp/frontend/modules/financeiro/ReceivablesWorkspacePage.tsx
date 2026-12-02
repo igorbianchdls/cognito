@@ -8,7 +8,7 @@ import { useErpAccess } from '@/products/erp/frontend/hooks/useErpAccess'
 
 import { ErpMutation } from '@/products/erp/frontend/services/erpMutation'
 
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { Banknote, FileSpreadsheet, Loader2, Plus, RotateCcw } from 'lucide-react'
 
@@ -72,7 +72,9 @@ export function ReceivablesWorkspacePage() {
   const [catalogs, setCatalogs] = useState<Catalogs>({ financialAccounts: [], paymentMethods: [] })
   const [query, setQuery] = useState('')
   const deferredQuery = useDeferredValue(query)
-  const [incomeOpen, setIncomeOpen] = useState(false)
+  // ?novo=1 (botão "Novo" do menu) abre a nova receita.
+  const askedNew = useSearchParams().has('novo')
+  const [incomeOpen, setIncomeOpen] = useState(askedNew)
   const [operationsRecord, setOperationsRecord] = useState<Receivable | null>(null)
   const [moreFilters, setMoreFilters] = useState<ErpFilterValues>({})
   const [account, setAccount] = useState('')

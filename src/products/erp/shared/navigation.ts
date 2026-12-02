@@ -145,6 +145,49 @@ export const ERP_TAB_GROUPS: { id: string; label: string; tabs: { id: string; la
     ],
   },
   {
+    id: 'comissoes-metas', label: 'Comissões e metas',
+    tabs: [
+      { id: 'comissoes', label: 'Comissões', section: 'vendas', module: 'gestao-comissoes', href: '/erp/vendas/gestao-comissoes' },
+      { id: 'metas', label: 'Metas', section: 'vendas', module: 'metas-vendas', href: '/erp/vendas/metas-vendas' },
+    ],
+  },
+  {
+    id: 'orcamento-anual', label: 'Orçamento',
+    tabs: [
+      { id: 'orcamento', label: 'Orçamento', section: 'financeiro', module: 'orcamento', href: '/erp/financeiro/orcamento' },
+      { id: 'orcado-realizado', label: 'Orçado × realizado', section: 'relatorios', module: 'orcado-realizado', href: '/erp/relatorios/orcado-realizado' },
+    ],
+  },
+  {
+    id: 'movimentacoes-estoque', label: 'Movimentações',
+    tabs: [
+      { id: 'movimentacoes', label: 'Movimentações', section: 'estoque', module: 'movimentacoes', href: '/erp/estoque/movimentacoes' },
+      { id: 'transferencias', label: 'Transferências', section: 'estoque', module: 'transferencias', href: '/erp/estoque/transferencias' },
+    ],
+  },
+  {
+    id: 'produtos-kits', label: 'Produtos',
+    tabs: [
+      { id: 'produtos', label: 'Produtos', section: 'cadastros', module: 'produtos', href: '/erp/cadastros/produtos' },
+      { id: 'kits', label: 'Kits', section: 'estoque', module: 'kits', href: '/erp/estoque/kits' },
+    ],
+  },
+  {
+    id: 'equipe-frete', label: 'Vendedores e transportadoras',
+    tabs: [
+      { id: 'vendedores', label: 'Vendedores', section: 'cadastros', module: 'vendedores', href: '/erp/cadastros/vendedores' },
+      { id: 'transportadoras', label: 'Transportadoras', section: 'cadastros', module: 'transportadoras', href: '/erp/cadastros/transportadoras' },
+    ],
+  },
+  {
+    id: 'unidades-marcas', label: 'Unidades, marcas e conversões',
+    tabs: [
+      { id: 'unidades', label: 'Unidades de medida', section: 'cadastros', module: 'unidades-medida', href: '/erp/cadastros/unidades-medida' },
+      { id: 'marcas', label: 'Marcas', section: 'cadastros', module: 'marcas', href: '/erp/cadastros/marcas' },
+      { id: 'conversoes', label: 'Conversões', section: 'estoque', module: 'conversoes-unidades', href: '/erp/estoque/conversoes-unidades' },
+    ],
+  },
+  {
     id: 'dados', label: 'Importar e exportar',
     tabs: [
       { id: 'importar', label: 'Importar e exportar', section: 'cadastros', module: 'importacoes', href: '/erp/cadastros/importacoes' },

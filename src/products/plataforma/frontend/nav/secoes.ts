@@ -1,6 +1,6 @@
 // The sections of the Otto menu and the shortcuts of "Novo". Each ERP item shows only to profiles with its capability.
 import {
-  IconActivity, IconAdjustments, IconApi, IconAppWindow, IconArchive, IconArrowsExchange, IconArticle, IconBasket, IconBellRinging, IconBolt, IconBook, IconBriefcase, IconBriefcase2, IconBug, IconBuildingSkyscraper, IconBulb, IconCalendar, IconCalendarDollar, IconCashBanknote, IconCategory, IconChartArea, IconChartAreaLine, IconClipboardCheck, IconClipboardList, IconCoin, IconCompass, IconCreditCard, IconDatabase, IconFileAnalytics, IconFileImport, IconFileInvoice, IconFileText, IconFilter, IconFlag, IconFlame, IconHeadphones, IconLayoutDashboard, IconMessageCircle, IconMessageQuestion, IconPlayerPlay, IconReceipt, IconRuler, IconShoppingCart, IconSparkles2, IconSpeakerphone, IconTag, IconTransfer, IconTruck, IconUser, IconUsers, IconUsersGroup, IconVideo, IconWorld,
+  IconActivity, IconAdjustments, IconArrowBackUp, IconBuildingWarehouse, IconChartPie, IconHome, IconReportAnalytics, IconTags, IconTarget, IconApi, IconAppWindow, IconArchive, IconArrowsExchange, IconArticle, IconBasket, IconBellRinging, IconBolt, IconBook, IconBriefcase, IconBriefcase2, IconBug, IconBuildingSkyscraper, IconBulb, IconCalendar, IconCalendarDollar, IconCashBanknote, IconCategory, IconChartArea, IconChartAreaLine, IconClipboardCheck, IconClipboardList, IconCoin, IconCompass, IconCreditCard, IconDatabase, IconFileAnalytics, IconFileImport, IconFileInvoice, IconFileText, IconFilter, IconFlag, IconFlame, IconHeadphones, IconLayoutDashboard, IconMessageCircle, IconMessageQuestion, IconPlayerPlay, IconReceipt, IconRuler, IconShoppingCart, IconSparkles2, IconSpeakerphone, IconTag, IconTransfer, IconTruck, IconUser, IconUsers, IconUsersGroup, IconVideo, IconWorld,
 } from "@tabler/icons-react"
 
 import type { ErpCapability } from "@/products/erp/shared/professionalContracts"
@@ -21,10 +21,12 @@ export type NavigationItem = {
   tabs?: { title: string; url: string }[]
   exactActive?: boolean
   capability?: ErpCapability
+  /** Número de pendências ao lado do item (contadores do menu). */
+  badge?: "receber" | "pagar" | "conciliar"
   children?: NavigationItem[]
 }
 /** alwaysOpen: the section has no open/close arrow; its items always show. */
-export type Section = { id: SecaoId; title: string; items: NavigationItem[]; alwaysOpen?: boolean }
+export type Section = { id: SecaoId; title: string; items: NavigationItem[]; alwaysOpen?: boolean; collapsedByDefault?: boolean }
 
 /** The sections that open and close. Each ERP item shows only to profiles with its capability. */
 export const sections: Section[] = [
@@ -59,60 +61,107 @@ export const sections: Section[] = [
     ],
   },
   {
+    // Início do ERP: o resumo do dia, sem título de grupo.
+    id: "inicio", title: "", items: [
+      { title: "Início", url: "/erp", icon: IconHome, exactActive: true },
+    ],
+  },
+  {
     id: "vendas", title: "Vendas", items: [
       { title: "Vendas e orçamentos", url: "/erp/vendas/pedidos", icon: IconShoppingCart, capability: "erp.vendas.visualizar" },
       { title: "Ordens de serviço", url: "/erp/vendas/ordens-servico", icon: IconClipboardList, capability: "erp.vendas.visualizar" },
       { title: "Contratos", url: "/erp/vendas/contratos", icon: IconArticle, capability: "erp.vendas.visualizar" },
       { title: "Notas de serviço", url: "/erp/vendas/notas-fiscais", icon: IconReceipt, capability: "erp.vendas.visualizar" },
-      // Atalho: a mesma lista de Contas a receber, como no menu de vendas do Conta Azul.
-      { title: "Parcelas a receber", url: "/erp/financeiro/contas-a-receber", icon: IconCoin, capability: "erp.financeiro.visualizar" },
-    ],
-  },
-  {
-    id: "compras", title: "Compras", items: [
-      { title: "Pedidos de compra", url: "/erp/compras/pedidos-compra", icon: IconBasket, capability: "erp.compras.visualizar" },
-      { title: "Notas de compra", url: "/erp/compras/notas-compra", icon: IconFileInvoice, capability: "erp.compras.visualizar" },
-      { title: "Parcelas a pagar", url: "/erp/compras/parcelas-a-pagar", icon: IconCalendarDollar, capability: "erp.compras.visualizar" },
-    ],
-  },
-  {
-    id: "estoque", title: "Estoque", items: [
-      { title: "Situação", url: "/erp/estoque/posicao-estoque", icon: IconArchive, capability: "erp.estoque.visualizar" },
-      { title: "Movimentações", url: "/erp/estoque/movimentacoes", icon: IconArrowsExchange, capability: "erp.estoque.visualizar" },
-      { title: "Inventários", url: "/erp/estoque/inventarios", icon: IconClipboardCheck, capability: "erp.estoque.visualizar" },
-      { title: "Transferências", url: "/erp/estoque/transferencias", icon: IconTransfer, capability: "erp.estoque.visualizar" },
+      { title: "Devoluções", url: "/erp/vendas/devolucoes", icon: IconArrowBackUp, capability: "erp.vendas.visualizar" },
+      {
+        title: "Comissões e metas", url: "/erp/vendas/gestao-comissoes", icon: IconTarget, capability: "erp.vendas.visualizar",
+        activePaths: ["/erp/vendas/gestao-comissoes", "/erp/vendas/metas-vendas"],
+        tabs: [{ title: "Comissões", url: "/erp/vendas/gestao-comissoes" }, { title: "Metas de venda", url: "/erp/vendas/metas-vendas" }],
+      },
     ],
   },
   {
     id: "financeiro", title: "Financeiro", items: [
-      { title: "Contas a pagar", url: "/erp/financeiro/contas-a-pagar", icon: IconCreditCard, capability: "erp.financeiro.visualizar" },
-      { title: "Contas a receber", url: "/erp/financeiro/contas-a-receber", icon: IconCoin, capability: "erp.financeiro.visualizar" },
-      { title: "Extrato de movimentações", url: "/erp/financeiro/extrato", icon: IconArrowsExchange, capability: "erp.financeiro.visualizar" },
+      { title: "Contas a receber", url: "/erp/financeiro/contas-a-receber", icon: IconCoin, capability: "erp.financeiro.visualizar", badge: "receber" },
+      { title: "Contas a pagar", url: "/erp/financeiro/contas-a-pagar", icon: IconCreditCard, capability: "erp.financeiro.visualizar", badge: "pagar",
+        activePaths: ["/erp/compras/parcelas-a-pagar"] },
+      { title: "Extrato", url: "/erp/financeiro/extrato", icon: IconArrowsExchange, capability: "erp.financeiro.visualizar" },
       {
-        title: "Contas bancárias", url: "/erp/financeiro/contas-financeiras", icon: IconCashBanknote, capability: "erp.financeiro.visualizar",
+        title: "Contas bancárias", url: "/erp/financeiro/contas-financeiras", icon: IconCashBanknote, capability: "erp.financeiro.visualizar", badge: "conciliar",
         activePaths: ["/erp/financeiro/contas-financeiras", "/erp/financeiro/transferencias-financeiras", "/erp/financeiro/conciliacao-bancaria"],
-        tabs: [{ title: "Transferências", url: "/erp/financeiro/transferencias-financeiras" }, { title: "Conciliação", url: "/erp/financeiro/conciliacao-bancaria" }],
+        tabs: [{ title: "Transferências entre contas", url: "/erp/financeiro/transferencias-financeiras" }, { title: "Conciliação bancária", url: "/erp/financeiro/conciliacao-bancaria" }],
       },
+      {
+        title: "Orçamento", url: "/erp/financeiro/orcamento", icon: IconChartPie, capability: "erp.financeiro.visualizar",
+        activePaths: ["/erp/financeiro/orcamento", "/erp/relatorios/orcado-realizado"],
+        tabs: [{ title: "Orçado × realizado", url: "/erp/relatorios/orcado-realizado" }],
+      },
+    ],
+  },
+  {
+    id: "compras", title: "Compras", items: [
+      { title: "Compras", url: "/erp/compras/pedidos-compra", icon: IconBasket, capability: "erp.compras.visualizar" },
+      { title: "Notas de compra", url: "/erp/compras/notas-compra", icon: IconFileInvoice, capability: "erp.compras.visualizar" },
+    ],
+  },
+  {
+    id: "estoque", title: "Estoque", items: [
+      { title: "Situação do estoque", url: "/erp/estoque/posicao-estoque", icon: IconArchive, capability: "erp.estoque.visualizar" },
+      {
+        title: "Movimentações", url: "/erp/estoque/movimentacoes", icon: IconArrowsExchange, capability: "erp.estoque.visualizar",
+        activePaths: ["/erp/estoque/movimentacoes", "/erp/estoque/transferencias"],
+        tabs: [{ title: "Transferências de estoque", url: "/erp/estoque/transferencias" }],
+      },
+      { title: "Inventários", url: "/erp/estoque/inventarios", icon: IconClipboardCheck, capability: "erp.estoque.visualizar" },
+    ],
+  },
+  {
+    id: "relatorios", title: "Relatórios", items: [
+      {
+        title: "Relatórios", url: "/erp/relatorios", icon: IconReportAnalytics, capability: "erp.relatorios.visualizar",
+        activePaths: ["/erp/relatorios"], excludePaths: ["/erp/relatorios/orcado-realizado"],
+        tabs: [{ title: "DRE", url: "/erp/relatorios/dre" }, { title: "Fluxo de caixa", url: "/erp/relatorios/fluxo-de-caixa" },
+          { title: "Contas em atraso", url: "/erp/relatorios/contas-em-atraso" }, { title: "Margem", url: "/erp/relatorios/margem" },
+          { title: "Relatório de vendas", url: "/erp/relatorios/vendas" }, { title: "Relatório de compras", url: "/erp/relatorios/compras" }],
+      },
+      { title: "Dashboards", url: "/erp/dashboards/visao-geral", icon: IconLayoutDashboard, capability: "erp.relatorios.visualizar", activePaths: ["/erp/dashboards"] },
+    ],
+  },
+  {
+    // O que as outras áreas usam no dia a dia.
+    id: "cadastros", title: "Cadastros", items: [
+      { title: "Clientes", url: "/erp/cadastros/clientes", icon: IconUser, capability: "erp.cadastros.visualizar" },
+      { title: "Fornecedores", url: "/erp/cadastros/fornecedores", icon: IconTruck, capability: "erp.cadastros.visualizar" },
+      {
+        title: "Produtos", url: "/erp/cadastros/produtos", icon: IconTag, capability: "erp.cadastros.visualizar",
+        activePaths: ["/erp/cadastros/produtos", "/erp/estoque/kits"], tabs: [{ title: "Kits", url: "/erp/estoque/kits" }],
+      },
+      { title: "Serviços", url: "/erp/cadastros/servicos", icon: IconBriefcase2, capability: "erp.cadastros.visualizar" },
+      {
+        title: "Vendedores e transportadoras", url: "/erp/cadastros/vendedores", icon: IconUsersGroup, capability: "erp.cadastros.visualizar",
+        activePaths: ["/erp/cadastros/vendedores", "/erp/cadastros/transportadoras"],
+        tabs: [{ title: "Vendedores", url: "/erp/cadastros/vendedores" }, { title: "Transportadoras", url: "/erp/cadastros/transportadoras" }],
+      },
+    ],
+  },
+  {
+    // Tabelas que se ajustam de vez em quando: fechado por padrão.
+    id: "ajustes", title: "Ajustes do ERP", collapsedByDefault: true, items: [
+      { title: "Categorias financeiras", url: "/erp/cadastros/categorias", icon: IconCategory, capability: "erp.cadastros.visualizar" },
+      { title: "Centros de custo", url: "/erp/cadastros/centros-custo", icon: IconFilter, capability: "erp.cadastros.visualizar" },
+      { title: "Formas de pagamento", url: "/erp/financeiro/formas-pagamento", icon: IconCreditCard, capability: "erp.financeiro.visualizar" },
+      { title: "Tabelas de preço", url: "/erp/vendas/tabelas-preco", icon: IconTags, capability: "erp.vendas.visualizar" },
+      {
+        title: "Unidades, marcas e conversões", url: "/erp/cadastros/unidades-medida", icon: IconRuler, capability: "erp.cadastros.visualizar",
+        activePaths: ["/erp/cadastros/unidades-medida", "/erp/cadastros/marcas", "/erp/estoque/conversoes-unidades"],
+        tabs: [{ title: "Marcas", url: "/erp/cadastros/marcas" }, { title: "Conversões de unidade", url: "/erp/estoque/conversoes-unidades" }],
+      },
+      { title: "Locais de estoque", url: "/erp/estoque/locais-estoque", icon: IconBuildingWarehouse, capability: "erp.estoque.visualizar" },
       {
         title: "Contabilidade", url: "/erp/cadastros/contas-contabeis", icon: IconBook, capability: "erp.financeiro.visualizar",
         activePaths: ["/erp/cadastros/contas-contabeis", "/erp/financeiro/fechamentos"],
         tabs: [{ title: "Plano de contas", url: "/erp/cadastros/contas-contabeis" }, { title: "Fechamentos", url: "/erp/financeiro/fechamentos" }],
       },
-    ],
-  },
-  {
-    // O que as outras áreas usam: um lugar só para clientes, fornecedores, produtos, serviços e afins.
-    id: "cadastros", title: "Cadastros", items: [
-      { title: "Clientes", url: "/erp/cadastros/clientes", icon: IconUser, capability: "erp.cadastros.visualizar" },
-      { title: "Fornecedores", url: "/erp/cadastros/fornecedores", icon: IconTruck, capability: "erp.cadastros.visualizar" },
-      { title: "Produtos", url: "/erp/cadastros/produtos", icon: IconTag, capability: "erp.cadastros.visualizar" },
-      { title: "Serviços", url: "/erp/cadastros/servicos", icon: IconBriefcase2, capability: "erp.cadastros.visualizar" },
-      { title: "Vendedores", url: "/erp/cadastros/vendedores", icon: IconBriefcase, capability: "erp.cadastros.visualizar" },
-      { title: "Transportadoras", url: "/erp/cadastros/transportadoras", icon: IconTruck, capability: "erp.cadastros.visualizar" },
-      { title: "Centros de custo", url: "/erp/cadastros/centros-custo", icon: IconFilter, capability: "erp.cadastros.visualizar" },
-      { title: "Unidades de medida", url: "/erp/cadastros/unidades-medida", icon: IconRuler, capability: "erp.cadastros.visualizar" },
-      { title: "Marcas", url: "/erp/cadastros/marcas", icon: IconTag, capability: "erp.cadastros.visualizar" },
-      { title: "Categorias financeiras", url: "/erp/cadastros/categorias", icon: IconCategory, capability: "erp.cadastros.visualizar" },
       {
         title: "Importar e exportar", url: "/erp/cadastros/importacoes", icon: IconFileImport, capability: "erp.cadastros.visualizar",
         activePaths: ["/erp/cadastros/importacoes", "/erp/cadastros/automacoes"],
@@ -145,10 +194,13 @@ export const sections: Section[] = [
 
 /** "Novo" in the header: the most common records, for the categories that have them. */
 export const createActions: { title: string; url: string; capability?: ErpCapability; categorias: Categoria[] }[] = [
-  { title: "Novo pedido de venda", url: "/erp/vendas/pedidos", capability: "erp.vendas.visualizar", categorias: ["gestao", "completo"] },
-  { title: "Novo orçamento", url: "/erp/vendas/pedidos?tipo=orcamento", capability: "erp.vendas.visualizar", categorias: ["gestao", "completo"] },
-  { title: "Nova conta a pagar", url: "/erp/financeiro/contas-a-pagar", capability: "erp.financeiro.visualizar", categorias: ["gestao", "completo"] },
-  { title: "Nova conta a receber", url: "/erp/financeiro/contas-a-receber", capability: "erp.financeiro.visualizar", categorias: ["gestao", "completo"] },
+  { title: "Nova venda", url: "/erp/vendas/pedidos?novo=venda", capability: "erp.vendas.gerenciar", categorias: ["gestao", "completo"] },
+  { title: "Novo orçamento", url: "/erp/vendas/pedidos?novo=orcamento", capability: "erp.vendas.gerenciar", categorias: ["gestao", "completo"] },
+  { title: "Nova receita", url: "/erp/financeiro/contas-a-receber?novo=1", capability: "erp.financeiro.gerenciar", categorias: ["gestao", "completo"] },
+  { title: "Nova despesa", url: "/erp/financeiro/contas-a-pagar?novo=1", capability: "erp.financeiro.gerenciar", categorias: ["gestao", "completo"] },
+  { title: "Nova compra", url: "/erp/compras/pedidos-compra?novo=1", capability: "erp.compras.gerenciar", categorias: ["gestao", "completo"] },
+  { title: "Novo cliente", url: "/erp/cadastros/clientes?novo=1", capability: "erp.cadastros.gerenciar", categorias: ["gestao", "completo"] },
+  { title: "Novo produto", url: "/erp/cadastros/produtos?novo=1", capability: "erp.cadastros.gerenciar", categorias: ["gestao", "completo"] },
   { title: "Novo vídeo", url: "/marketing/editor", categorias: ["marketing", "completo"] },
   { title: "Novo contato", url: "/crm/contatos", categorias: ["atendimento", "completo"] },
   ...(RECURSOS.videos ? [{ title: "Gerar vídeo com IA", url: "/marketing/videos", categorias: ["marketing", "completo"] as Categoria[] }] : []),
@@ -169,7 +221,7 @@ export function isActive(item: NavigationItem, pathname: string): boolean {
 export type ProdutoId = "erp" | "marketing" | "crm" | "notas" | "analytics"
 export type Produto = { id: ProdutoId; nome: string; inicio: string; secoes: SecaoId[]; caminhos: string[] }
 export const produtos: Produto[] = [
-  { id: "erp", nome: "ERP", inicio: "/erp", secoes: ["financeiro", "vendas", "cadastros", "compras", "estoque"], caminhos: ["/erp"] },
+  { id: "erp", nome: "ERP", inicio: "/erp", secoes: ["inicio", "vendas", "financeiro", "compras", "estoque", "relatorios", "cadastros", "ajustes"], caminhos: ["/erp"] },
   { id: "marketing", nome: "Marketing", inicio: "/marketing/editor", secoes: ["marketing"], caminhos: ["/marketing", "/drive"] },
   { id: "crm", nome: "CRM", inicio: "/crm", secoes: ["crm"], caminhos: ["/crm"] },
   { id: "notas", nome: "Notas", inicio: "/notas", secoes: ["notas"], caminhos: ["/notas", "/artefatos"] },
