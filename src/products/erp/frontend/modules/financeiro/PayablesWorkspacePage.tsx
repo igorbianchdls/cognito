@@ -24,7 +24,7 @@ import { ErpRecordIdentity } from '@/products/erp/frontend/components/ErpRecordI
 import { ErpPagination } from '@/products/erp/frontend/components/ErpPagination'
 import { parseErpResponse } from '@/products/erp/frontend/services/erpProfessionalClient'
 import { FinancialInstallmentActions } from './FinancialInstallmentActions'
-import { FinancialEntryForm } from './FinancialEntryForm'
+import { DeleteFinancialTitleDialog, FinancialEntryForm } from './FinancialEntryForm'
 import { financeKpiCards, type FinanceKpi, type FinanceKpiValues } from '@/products/erp/shared/financeKpis'
 import { ErpActionBar, ErpRowActions, ErpFilterBar, monthBounds, ErpSelectField, ErpSelectionBar, ErpSelectionAction, ErpTotalsFooter, ErpMonthField, ErpSearchField, appendFilterParams, type ErpFilterValues, type ErpMoreFilter } from '@/products/erp/frontend/components/ErpListControls'
 import { FinancialRecurrences } from './FinancialRecurrences'
@@ -97,6 +97,9 @@ export function PayablesWorkspacePage({ purchaseOnly = false }: { purchaseOnly?:
   // ?novo=1 (botão "Novo" do menu) abre a nova despesa.
   const askedNew = useSearchParams().has('novo')
   const [expenseOpen, setExpenseOpen] = useState(askedNew)
+  // Editar e excluir um lançamento (os feitos à mão, ainda sem recebimento/pagamento).
+  const [editTitle, setEditTitle] = useState<{ contaId: string; partyName: string } | null>(null)
+  const [deleteTitle, setDeleteTitle] = useState<{ contaId: string; label: string } | null>(null)
   const [paymentOpen, setPaymentOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   // Comprovante opcional enviado junto com a baixa (anexado ao pagamento).
@@ -246,6 +249,8 @@ export function PayablesWorkspacePage({ purchaseOnly = false }: { purchaseOnly?:
               <TableCell className="text-right"><ErpRowActions items={[
                 canSettle && record.tipo_lancamento === 'efetivo' && record.saldo > 0 && !['pago','cancelado','renegociado'].includes(record.status) && { label: 'Pagar', onClick: () => openPayment(record) },
                 canManage && record.tipo_lancamento === 'previsao' && { label: 'Efetivar', disabled: saving, onClick: () => void makeEffective(record) },
+                access.can('erp.financeiro.gerenciar') && record.origem === 'manual' && Number(record.valor_pago) === 0 && !['pago','cancelado','renegociado','parcial'].includes(record.status) && { label: 'Editar', onClick: () => setEditTitle({ contaId: String(record.conta_id), partyName: record.fornecedor }) },
+                access.can('erp.financeiro.gerenciar') && record.origem === 'manual' && Number(record.valor_pago) === 0 && !['pago','cancelado','renegociado','parcial'].includes(record.status) && { label: 'Excluir', onClick: () => setDeleteTitle({ contaId: String(record.conta_id), label: `${record.descricao} · ${record.fornecedor}` }) },
                 { label: 'Composição e operações', onClick: () => setOperationsRecord(record) },
                 { label: 'Histórico e anexos', onClick: () => void openHistory(record) },
               ]} /></TableCell>
@@ -264,6 +269,8 @@ export function PayablesWorkspacePage({ purchaseOnly = false }: { purchaseOnly?:
     </div>
 
     {expenseOpen ? <FinancialEntryForm side="pagar" open onOpenChange={setExpenseOpen} catalogs={catalogs} canSettle={canSettle} onSaved={loadData} /> : null}
+    {editTitle ? <FinancialEntryForm key={editTitle.contaId} side="pagar" open onOpenChange={open => { if (!open) setEditTitle(null) }} catalogs={catalogs} canSettle={canSettle} onSaved={loadData} editing={editTitle} /> : null}
+    {deleteTitle ? <DeleteFinancialTitleDialog side="pagar" contaId={deleteTitle.contaId} label={deleteTitle.label} onClose={() => setDeleteTitle(null)} onDone={loadData} /> : null}
 
     {operationsRecord ? <FinancialInstallmentActions key={operationsRecord.parcela_id} record={operationsRecord} side="pagar" entityName={operationsRecord.fornecedor} accounts={catalogs.financialAccounts} methods={catalogs.paymentMethods} categories={catalogs.categories} costCenters={catalogs.costCenters} canManage={canManage} canReverse={canReverse} onChanged={loadData} onClose={() => setOperationsRecord(null)} /> : null}
     <Dialog open={paymentOpen} onOpenChange={setPaymentOpen}><DialogContent className="max-w-xl"><DialogHeader><DialogTitle>Registrar pagamento</DialogTitle></DialogHeader><div className="grid gap-4 py-2 md:grid-cols-2"><FormInput label="Valor principal" value={paymentAmount} onChange={setPaymentAmount} type="number" /><FormInput label="Data do pagamento" value={paymentDate} onChange={setPaymentDate} type="date" /><FormSelect label="Conta de pagamento" value={financialAccountId} onChange={setFinancialAccountId} options={catalogs.financialAccounts.map((item) => [item.id, item.nome])} /><FormSelect label="Forma de pagamento" value={paymentMethodId} onChange={setPaymentMethodId} options={catalogs.paymentMethods.map((item) => [item.id, item.nome])} /><FormInput label="Juros" value={interest} onChange={setInterest} type="number" /><FormInput label="Multa" value={fine} onChange={setFine} type="number" /><FormInput label="Desconto" value={discount} onChange={setDiscount} type="number" /><FormInput label="Tarifa" value={fee} onChange={setFee} type="number" /><div className="md:col-span-2 rounded-md bg-gray-50 p-4"><p className="text-xs text-gray-500">Saída da conta financeira</p><p className="mt-1 text-xl font-semibold">{currency(cashOut)}</p></div><label className="grid gap-1 text-sm md:col-span-2"><span className="text-xs font-medium text-gray-600">Comprovante (opcional)</span><input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" className="text-sm" onChange={(event) => setReceiptFile(event.target.files?.[0] || null)} /></label></div><div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setPaymentOpen(false)}>Cancelar</Button><Button disabled={saving || !canSettle} onClick={() => void savePayment()}>{saving ? <Loader2 className="size-4 animate-spin" /> : null}Confirmar pagamento</Button></div></DialogContent></Dialog>

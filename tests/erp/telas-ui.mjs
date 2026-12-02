@@ -377,6 +377,45 @@ try {
     assert.ok(ordens.some(o => Number(o.total ?? o.valor) === 1234.5) || msg, JSON.stringify(ordens).slice(0, 300))
     if (msg) throw new Error('A tela recusou: ' + await mensagemDeErro().innerText())
   })
+
+  // ---------------------------------------------------------------- Editar e excluir lançamentos
+  await check('Editar despesa pela tela: abre preenchida, muda descrição e valor, salva por cima', async () => {
+    await abrir('/erp/financeiro/contas-a-pagar')
+    await acao(/Aluguel pela tela/, 'Editar')
+    await page.getByRole('heading', { name: 'Editar despesa' }).waitFor()
+    await page.getByRole('button', { name: 'Salvar alterações' }).and(page.locator(':not([disabled])')).waitFor()
+    assert.equal(await page.getByLabel('Descrição').inputValue(), 'Aluguel pela tela', 'abre com os dados do lançamento')
+    assert.equal(await page.getByPlaceholder('0,00').inputValue(), '1234,56')
+    assert.equal(await page.getByRole('switch', { name: 'Habilitar rateio' }).count(), 0, 'sem rateio na edição')
+    await page.getByLabel('Descrição').fill('Aluguel de dezembro')
+    await page.getByPlaceholder('0,00').fill('1.300,00')
+    await page.getByRole('button', { name: 'Salvar alterações' }).click()
+    await page.getByRole('heading', { name: 'Editar despesa' }).waitFor({ state: 'detached' })
+    const lista = (await api('/api/erp/contas-a-pagar?pageSize=50&query=Aluguel de dezembro')).data.records
+    assert.deepEqual(lista.map(r => Number(r.valor)), [1300], JSON.stringify(lista).slice(0, 300))
+    assert.equal((await api('/api/erp/contas-a-pagar?pageSize=50&query=Aluguel pela tela')).data.records.length, 0, 'não criou outro')
+  })
+
+  await check('Excluir despesa pela tela: pede o motivo e o lançamento sai da lista', async () => {
+    await abrir('/erp/financeiro/contas-a-pagar')
+    await acao(/Aluguel de dezembro/, 'Excluir')
+    await page.getByRole('dialog', { name: 'Excluir despesa' }).waitFor()
+    await page.getByRole('button', { name: 'Excluir', exact: true }).click()
+    await page.getByRole('alert').filter({ hasText: /motivo/ }).waitFor()
+    await page.getByLabel('Motivo').fill('Lançado em duplicidade')
+    await page.getByRole('button', { name: 'Excluir', exact: true }).click()
+    await page.getByRole('dialog', { name: 'Excluir despesa' }).waitFor({ state: 'detached' })
+    assert.equal((await api('/api/erp/contas-a-pagar?pageSize=50&query=Aluguel de dezembro')).data.records.length, 0)
+    await page.getByText('Aluguel de dezembro').waitFor({ state: 'detached' })
+  })
+
+  await check('Lançamento já recebido não oferece Editar nem Excluir', async () => {
+    await abrir('/erp/financeiro/contas-a-receber')
+    await page.getByRole('row').filter({ hasText: 'Pago' }).first().getByRole('button', { name: 'Ações' }).click()
+    const itens = await page.getByRole('menuitem').allInnerTexts()
+    assert.ok(!itens.includes('Editar') && !itens.includes('Excluir'), JSON.stringify(itens))
+    await page.keyboard.press('Escape')
+  })
 } finally {
   await browser.close(); server.kill('SIGTERM')
 }

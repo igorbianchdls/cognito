@@ -2,7 +2,7 @@
 
 // Nova receita / Nova despesa (padrão de mercado): informações do lançamento, rateio opcional, repetição (despesa),
 // condição de pagamento com "Recebido/Pago" já na criação, observações e anexo. Tela cheia com Salvar ▾.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 
 import { ErpAsyncCatalogSelect } from '@/products/erp/frontend/components/ErpAsyncCatalogSelect'
@@ -28,9 +28,14 @@ function addMonths(date: string, months: number) {
   return target.toISOString().slice(0, 10)
 }
 
-export function FinancialEntryForm({ side, open, onOpenChange, catalogs, onSaved, canSettle }: {
+type TitleResponse = { versao: string; record: Record<string, string | null>; installments: Array<{ vencimento: string; valor: string | number }> }
+const titleDate = (value: unknown) => String(value ?? '').slice(0, 10)
+
+export function FinancialEntryForm({ side, open, onOpenChange, catalogs, onSaved, canSettle, editing }: {
   side: 'receber' | 'pagar'; open: boolean; onOpenChange: (open: boolean) => void
   catalogs: FinancialEntryCatalogs; onSaved: () => Promise<void> | void; canSettle: boolean
+  /** Editar um lançamento existente (feito à mão, sem recebimento/pagamento): carrega os dados e salva por cima. */
+  editing?: { contaId: string; partyName: string }
 }) {
   const receita = side === 'receber'
   const blank = () => ({
@@ -44,6 +49,23 @@ export function FinancialEntryForm({ side, open, onOpenChange, catalogs, onSaved
   const [tab, setTab] = useState<'obs' | 'anexo'>('obs')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Edição: versão lida (para não salvar por cima de outra alteração) e as parcelas originais.
+  const [loaded, setLoaded] = useState<{ versao: string; parcelas: Array<{ data_vencimento: string; valor: number }>; key: string } | null>(null)
+  useEffect(() => {
+    if (!editing) return
+    let active = true
+    fetch(`/api/erp/titulos/${side}/${editing.contaId}`, { cache: 'no-store' }).then(response => parseErpResponse<TitleResponse>(response)).then(body => {
+      if (!active) return
+      const r = body.record, parcelas = body.installments.map(p => ({ data_vencimento: titleDate(p.vencimento), valor: Number(p.valor) }))
+      const total = Number(r.valor_total || 0)
+      setForm(current => ({ ...current, partyId: String(r[receita ? 'cliente_id' : 'fornecedor_id'] || ''), partyName: editing.partyName,
+        competence: titleDate(r.data_competencia), description: String(r.descricao || ''), amount: total.toFixed(2).replace('.', ','),
+        categoryId: String(r.categoria_id || ''), costCenterId: String(r.centro_custo_id || ''), reference: String(r.numero_documento || ''),
+        notes: String(r.observacoes || ''), accountId: String(r.conta_financeira_id || ''), installments: Math.max(1, parcelas.length), dueDate: parcelas[0]?.data_vencimento || current.dueDate }))
+      setLoaded({ versao: body.versao, parcelas, key: `${total.toFixed(2)}|${parcelas.length}|${parcelas[0]?.data_vencimento}` })
+    }).catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Não foi possível abrir o lançamento.') })
+    return () => { active = false }
+  }, [editing, side, receita])
   // A tela monta o formulário só quando aberto, então cada abertura começa limpa.
   const set = <K extends keyof ReturnType<typeof blank>>(key: K, value: ReturnType<typeof blank>[K]) => setForm(current => ({ ...current, [key]: value }))
 
@@ -73,9 +95,32 @@ export function FinancialEntryForm({ side, open, onOpenChange, catalogs, onSaved
     return null
   }
 
+  async function saveEdit() {
+    if (!editing || !loaded) return
+    setSaving(true); setError(null)
+    // Sem mudar valor, número de parcelas e 1º vencimento, mantém as parcelas como estavam (datas e centavos).
+    const unchanged = `${total.toFixed(2)}|${parts.length}|${form.dueDate}` === loaded.key
+    try {
+      await parseErpResponse(await fetch(`/api/erp/titulos/${side}/${editing.contaId}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json', 'If-Match': `"${loaded.versao}"` },
+        body: JSON.stringify({ values: {
+          [receita ? 'cliente_id' : 'fornecedor_id']: Number(form.partyId), descricao: form.description.trim(), valor_total: total,
+          data_competencia: form.competence, data_emissao: form.competence, categoria_id: Number(form.categoryId),
+          centro_custo_id: form.costCenterId ? Number(form.costCenterId) : null, conta_financeira_id: form.accountId ? Number(form.accountId) : null,
+          numero_documento: form.reference.trim() || null, observacoes: form.notes.trim() || null,
+          parcelas: unchanged ? loaded.parcelas : parts.map(p => ({ data_vencimento: p.data_vencimento, valor: p.valor })),
+        } }),
+      }))
+      await onSaved()
+      onOpenChange(false)
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível salvar as alterações.') }
+    finally { setSaving(false) }
+  }
+
   async function save(again: boolean) {
     const problem = validate()
     if (problem) { setError(problem); return }
+    if (editing) { await saveEdit(); return }
     setSaving(true); setError(null)
     const category = form.split ? form.splits[0].categoria_id : form.categoryId
     const splits = form.split ? form.splits.map(row => ({ categoria_id: row.categoria_id, centro_custo_id: row.centro_custo_id || null, valor: parseMoney(row.valor) })) : []
@@ -132,8 +177,9 @@ export function FinancialEntryForm({ side, open, onOpenChange, catalogs, onSaved
   }
 
   const options = (list: Option[]) => list.map(item => <option key={item.id} value={item.id}>{item.nome}</option>)
-  return <ErpFullForm open={open} onOpenChange={onOpenChange} title={receita ? 'Nova receita' : 'Nova despesa'} saving={saving} error={error}
-    onSubmit={() => save(false)} saveMenu={[{ label: `Salvar e criar outra`, onSelect: () => void save(true) }]}>
+  return <ErpFullForm open={open} onOpenChange={onOpenChange} title={editing ? (receita ? 'Editar receita' : 'Editar despesa') : receita ? 'Nova receita' : 'Nova despesa'} saving={saving} error={error}
+    onSubmit={() => save(false)} saveLabel={editing ? 'Salvar alterações' : 'Salvar'} saveDisabled={Boolean(editing && !loaded)}
+    saveMenu={editing ? [] : [{ label: `Salvar e criar outra`, onSelect: () => void save(true) }]}>
     <ErpFormSection title="Informações do lançamento">
       <ErpFormGrid cols={4}>
         <ErpFormField label={receita ? 'Cliente' : 'Fornecedor'} required>
@@ -147,7 +193,7 @@ export function FinancialEntryForm({ side, open, onOpenChange, catalogs, onSaved
         <ErpFormField label="Valor" required><div className="erp-field-money"><span>R$</span><input className="erp-field" inputMode="decimal" placeholder="0,00" value={form.amount} onChange={event => set('amount', event.target.value)} /></div></ErpFormField>
       </ErpFormGrid>
       <div className="mt-4 grid gap-4 md:grid-cols-[auto_1fr_1fr_1fr] md:items-end">
-        <ErpFormToggle label="Habilitar rateio" checked={form.split} onChange={value => set('split', value)} />
+        {editing ? <span /> : <ErpFormToggle label="Habilitar rateio" checked={form.split} onChange={value => set('split', value)} />}
         {form.split ? null : <>
           <ErpFormField label="Categoria" required help="Classifica o lançamento no resultado (DRE). Escolha a categoria mais específica.">
             <select className="erp-field" value={form.categoryId} onChange={event => set('categoryId', event.target.value)}><option value="">Selecione</option>{options(catalogs.categories)}</select>
@@ -174,7 +220,7 @@ export function FinancialEntryForm({ side, open, onOpenChange, catalogs, onSaved
       </div> : null}
     </ErpFormSection>
 
-    <ErpFormSection title="Condição de pagamento" aside={receita ? null : <ErpFormToggle label="Repetir lançamento?" checked={form.repeat} onChange={value => set('repeat', value)} />}>
+    <ErpFormSection title="Condição de pagamento" aside={receita || editing ? null : <ErpFormToggle label="Repetir lançamento?" checked={form.repeat} onChange={value => set('repeat', value)} />}>
       {form.repeat ? <div className="mb-4 grid gap-4 rounded-md bg-[#f6f8fb] p-3 md:grid-cols-4">
         <ErpFormField label="Repetir a cada"><div className="flex gap-2"><input type="number" min={1} className="erp-field w-20" value={form.interval} onChange={event => set('interval', Math.max(1, Number(event.target.value)))} />
           <select className="erp-field" value={form.frequency} onChange={event => set('frequency', event.target.value)}><option value="dia">dia(s)</option><option value="semana">semana(s)</option><option value="mes">mês(es)</option><option value="ano">ano(s)</option></select></div></ErpFormField>
@@ -188,14 +234,14 @@ export function FinancialEntryForm({ side, open, onOpenChange, catalogs, onSaved
         <ErpFormField label={form.installments > 1 ? '1º vencimento' : 'Vencimento'} required><input type="date" className="erp-field" value={form.dueDate} onChange={event => set('dueDate', event.target.value)} /></ErpFormField>
         <ErpFormField label="Forma de pagamento"><select className="erp-field" value={form.methodId} onChange={event => set('methodId', event.target.value)}><option value="">Selecione</option>{options(catalogs.paymentMethods)}</select></ErpFormField>
         <ErpFormField label={receita ? 'Conta de recebimento' : 'Conta de pagamento'}><select className="erp-field" value={form.accountId} onChange={event => set('accountId', event.target.value)}><option value="">Selecione</option>{options(catalogs.financialAccounts)}</select></ErpFormField>
-        <label className="mb-2.5 flex items-center gap-2 text-[14px]" title={form.installments > 1 ? 'Disponível no lançamento à vista' : `Registra o ${receita ? 'recebimento' : 'pagamento'} na data de vencimento`}>
+        {editing ? <span /> : <label className="mb-2.5 flex items-center gap-2 text-[14px]" title={form.installments > 1 ? 'Disponível no lançamento à vista' : `Registra o ${receita ? 'recebimento' : 'pagamento'} na data de vencimento`}>
           <input type="checkbox" className="size-4" disabled={!canSettle || form.installments > 1} checked={form.settled} onChange={event => set('settled', event.target.checked)} />{receita ? 'Recebido' : 'Pago'}
-        </label>
+        </label>}
       </div>
       {form.installments > 1 && total > 0 ? <p className="mt-3 text-[13px] text-[#5f6670]">{form.installments} parcelas: {parts.map(p => `${p.data_vencimento.split('-').reverse().join('/')} ${brl(p.valor)}`).join(' · ')}</p> : null}
 
       <div className="mt-5 border-b border-[#e6e9ee]" role="tablist">
-        {([['obs', 'Observações'], ['anexo', 'Anexo']] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+        {(editing ? [['obs', 'Observações']] as const : [['obs', 'Observações'], ['anexo', 'Anexo']] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
           className={`w-40 border-b-2 pb-2 text-[14px] font-medium ${tab === id ? 'border-[#1f6feb] text-[#1f6feb]' : 'border-transparent text-[#3d434a]'}`}>{label}</button>)}
       </div>
       {tab === 'obs'
@@ -203,4 +249,39 @@ export function FinancialEntryForm({ side, open, onOpenChange, catalogs, onSaved
         : <ErpFormField label="Arquivo" hint="Imagem ou PDF (nota, boleto, comprovante)." className="mt-3"><input type="file" accept="image/*,application/pdf" onChange={event => set('file', event.target.files?.[0] ?? null)} />{form.file ? <span className="text-[13px]">{form.file.name}</span> : null}</ErpFormField>}
     </ErpFormSection>
   </ErpFullForm>
+}
+
+/** Excluir um lançamento feito à mão (sem recebimento/pagamento), com o motivo. Lançamentos de venda, compra ou contrato
+ *  são cancelados no documento de origem; o servidor explica quando não dá. */
+export function DeleteFinancialTitleDialog({ side, contaId, label, onClose, onDone }: {
+  side: 'receber' | 'pagar'; contaId: string; label: string; onClose: () => void; onDone: () => Promise<void> | void
+}) {
+  const [reason, setReason] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  async function confirm() {
+    if (reason.trim().length < 3) { setError('Informe o motivo da exclusão.'); return }
+    setSaving(true); setError(null)
+    try {
+      const current = await fetch(`/api/erp/titulos/${side}/${contaId}`, { cache: 'no-store' })
+      const body = await parseErpResponse<TitleResponse>(current)
+      await parseErpResponse(await fetch(`/api/erp/titulos/${side}/${contaId}`, {
+        method: 'DELETE', headers: { 'Content-Type': 'application/json', 'If-Match': `"${body.versao}"` }, body: JSON.stringify({ motivo: reason.trim() }),
+      }))
+      await onDone(); onClose()
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível excluir.') }
+    finally { setSaving(false) }
+  }
+  return <div role="dialog" aria-modal="true" aria-label={`Excluir ${side === 'receber' ? 'receita' : 'despesa'}`} className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4">
+    <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
+      <h2 className="text-[18px] font-semibold text-[#1f2328]">Excluir {side === 'receber' ? 'receita' : 'despesa'}?</h2>
+      <p className="mt-2 text-[14px] text-[#5f6670]">{label}. Todas as parcelas do lançamento serão excluídas. Fica registrado no histórico com o motivo.</p>
+      <label className="mt-4 grid gap-1.5 text-[13px] text-[#3d434a]">Motivo<input className="erp-field" autoFocus value={reason} maxLength={300} onChange={event => setReason(event.target.value)} placeholder="Ex.: lançado em duplicidade" /></label>
+      {error ? <p role="alert" className="mt-3 text-[13px] text-rose-700">{error}</p> : null}
+      <div className="mt-5 flex justify-end gap-2">
+        <button type="button" className="erp-fullform-cancel" disabled={saving} onClick={onClose}>Cancelar</button>
+        <button type="button" className="rounded-md bg-rose-600 px-4 py-2 text-[14px] font-medium text-white hover:bg-rose-700 disabled:opacity-50" disabled={saving} onClick={() => void confirm()}>Excluir</button>
+      </div>
+    </div>
+  </div>
 }
