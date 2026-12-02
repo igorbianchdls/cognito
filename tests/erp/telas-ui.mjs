@@ -90,7 +90,7 @@ try {
     await page.waitForURL('**/erp/relatorios/dre')
   })
 
-  await check('Nova venda pelo botão Novo: cliente, produto, quantidade, salvar → venda confirmada de R$ 60 com conta a receber', async () => {
+  await check('Nova venda pelo botão Novo: cliente, produto, quantidade, desconto "1,50", salvar → venda confirmada de R$ 58,50', async () => {
     await abrir('/erp')
     await novo('Nova venda')
     await page.getByRole('heading', { name: 'Nova venda' }).waitFor()
@@ -99,10 +99,14 @@ try {
     await escolher(page.getByPlaceholder('Selecione ou crie um novo item'), 'Produto', /Produto A/)
     await page.locator('tbody input[type=number]').first().fill('3')
     await page.getByText('R$ 60,00').first().waitFor()
+    assert.ok(!(await page.getByLabel('Valor unitário').inputValue()).includes('.'), 'valor com vírgula, não ponto')
+    // Desconto digitado no formato brasileiro.
+    await page.getByLabel('Desconto da venda').fill('1,50')
+    await page.getByText('R$ 58,50').first().waitFor()
     await salvar()
     await page.getByRole('heading', { name: 'Nova venda' }).waitFor({ state: 'detached' })
     const vendas = (await api('/api/erp/vendas?pageSize=10')).data.records
-    const venda = vendas.find(v => Number(v.total ?? v.valor) === 60)
+    const venda = vendas.find(v => Number(v.total ?? v.valor) === 58.5)
     assert.ok(venda, JSON.stringify(vendas))
     assert.equal(venda.status ?? venda.situacao, 'confirmada')
     await page.getByText(venda.numero).first().waitFor()

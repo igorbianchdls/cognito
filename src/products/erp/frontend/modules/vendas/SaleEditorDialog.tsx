@@ -9,11 +9,12 @@ import { Plus, Tag, Trash2 } from "lucide-react";
 import { lineTotal } from '@/products/erp/shared/erpMoney';
 import { adjustedPrice, type PriceAdjustRule } from '@/products/erp/shared/priceAdjust';
 import { ErpAsyncCatalogSelect } from "@/products/erp/frontend/components/ErpAsyncCatalogSelect";
-import { ErpFormField, ErpFormGrid, ErpFormSection, ErpFormSegmented, ErpFormTotals, ErpFullForm } from "@/products/erp/frontend/components/ErpFullForm";
+import { ErpFormField, ErpFormGrid, ErpFormSection, ErpFormSegmented, ErpFormTotals, ErpFullForm, ErpMoneyInput as DecimalInput } from "@/products/erp/frontend/components/ErpFullForm";
 import { parseErpResponse } from "@/products/erp/frontend/services/erpProfessionalClient";
 import { Catalogs, Option, SaleItem, currency, money, newItem } from './salesWorkspaceModel';
 import type { SaleForm } from './useSaleForm';
 import { CustomerCreditHint } from './CustomerCreditHint';
+
 
 type PriceTableRule = PriceAdjustRule & { id: string; nome: string; tipo_itens: string; metodo_ajuste: string; todos_itens: boolean };
 type PriceTableRow = { tipo: string; item_id: string; preco: string | number; quantidade_minima: string | number };
@@ -147,8 +148,8 @@ export function SaleEditorDialog({ editorOpen, setEditorOpen, isQuote, editingSa
               updateItem(item.rowId, price == null ? { quantidade: event.target.value } : { quantidade: event.target.value, valorUnitario: price.toFixed(2), precoTabela: true });
             }} /></td>
             <td><div className="erp-field-money"><span title={item.precoTabela ? 'Preço da tabela aplicada' : undefined}>{item.precoTabela ? <Tag className="size-3.5 text-[#1f6feb]" /> : 'R$'}</span>
-              <input className="erp-field text-right" type="number" min="0" step="0.01" value={item.valorUnitario} onChange={event => updateItem(item.rowId, { valorUnitario: event.target.value, precoTabela: false })} /></div></td>
-            <td><input className="erp-field text-right" type="number" min="0" step="0.01" value={item.desconto} onChange={event => updateItem(item.rowId, { desconto: event.target.value })} /></td>
+              <DecimalInput aria-label="Valor unitário" className="erp-field text-right" value={item.valorUnitario} onValue={value => updateItem(item.rowId, { valorUnitario: value, precoTabela: false })} /></div></td>
+            <td><DecimalInput aria-label="Desconto do item" className="erp-field text-right" value={item.desconto} onValue={value => updateItem(item.rowId, { desconto: value })} /></td>
             <td className="pt-4 text-right font-medium tabular-nums">{currency(itemTotal)}</td>
             <td><button type="button" aria-label="Remover item" disabled={items.length === 1} className="mt-2.5 text-[#5f6670] disabled:opacity-30" onClick={() => setItems(current => current.filter(row => row.rowId !== item.rowId))}><Trash2 className="size-4" /></button></td>
           </tr>
@@ -160,8 +161,8 @@ export function SaleEditorDialog({ editorOpen, setEditorOpen, isQuote, editingSa
     <ErpFormSection title="Valor">
       <div className="mb-4 flex flex-wrap items-end gap-6">
         <ErpFormField label="Desconto"><div className="flex gap-2"><ErpFormSegmented ariaLabel="Tipo de desconto" value={discountType} options={[['valor', 'R$'], ['percentual', '%']]} onChange={setDiscountType} />
-          <input className="erp-field w-36 text-right" type="number" min="0" step="0.01" value={discount} onChange={event => setDiscount(event.target.value)} /></div></ErpFormField>
-        {hasProducts || money(freight) ? <ErpFormField label="Frete"><div className="erp-field-money w-40"><span>R$</span><input className="erp-field text-right" type="number" min="0" step="0.01" value={freight} onChange={event => setFreight(event.target.value)} /></div></ErpFormField> : null}
+          <DecimalInput aria-label="Desconto da venda" className="erp-field w-36 text-right" value={discount} onValue={setDiscount} /></div></ErpFormField>
+        {hasProducts || money(freight) ? <ErpFormField label="Frete"><div className="erp-field-money w-40"><span>R$</span><DecimalInput aria-label="Frete" className="erp-field text-right" value={freight} onValue={setFreight} /></div></ErpFormField> : null}
       </div>
       <ErpFormTotals title={isQuote ? 'Total do orçamento' : 'Total da venda'} items={[
         { label: 'Itens (R$)', value: currency(subtotal) }, ...(money(freight) ? [{ label: 'Frete (R$)', value: currency(money(freight)) }] : []),
@@ -189,7 +190,7 @@ export function SaleEditorDialog({ editorOpen, setEditorOpen, isQuote, editingSa
         <tbody>{installments.map((row, index) => <tr key={row.numero}>
           <td className="pt-4">{row.numero}/{installments.length}</td>
           <td><input type="date" className="erp-field" value={row.vencimento} onChange={event => setInstallments(current => current.map((item, i) => i === index ? { ...item, vencimento: event.target.value } : item))} /></td>
-          <td><input type="number" step="0.01" className="erp-field text-right" value={row.valor} onChange={event => setInstallments(current => current.map((item, i) => i === index ? { ...item, valor: event.target.value } : item))} /></td>
+          <td><DecimalInput aria-label={`Valor da parcela ${index + 1}`} className="erp-field text-right" value={row.valor} onValue={value => setInstallments(current => current.map((item, i) => i === index ? { ...item, valor: value } : item))} /></td>
           <td><select className="erp-field" value={row.metodoPagamentoId} onChange={event => setInstallments(current => current.map((item, i) => i === index ? { ...item, metodoPagamentoId: event.target.value } : item))}><option value="">Selecione</option>{catalogs.paymentMethods.map(option => <option key={option.id} value={option.id}>{option.nome}</option>)}</select></td>
           <td><select className="erp-field" value={row.contaFinanceiraId} onChange={event => setInstallments(current => current.map((item, i) => i === index ? { ...item, contaFinanceiraId: event.target.value } : item))}><option value="">Selecione</option>{catalogs.financialAccounts.map(option => <option key={option.id} value={option.id}>{option.nome}</option>)}</select></td>
         </tr>)}</tbody>

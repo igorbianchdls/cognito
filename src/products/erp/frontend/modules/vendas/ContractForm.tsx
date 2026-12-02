@@ -8,7 +8,7 @@ import { Plus, Trash2 } from 'lucide-react'
 
 import { lineTotal, sumMoney } from '@/products/erp/shared/erpMoney'
 import { ErpAsyncCatalogSelect } from '@/products/erp/frontend/components/ErpAsyncCatalogSelect'
-import { ErpFormField, ErpFormGrid, ErpFormSection, ErpFormSegmented, ErpFormTotals, ErpFullForm } from '@/products/erp/frontend/components/ErpFullForm'
+import { ErpFormField, ErpFormGrid, ErpFormSection, ErpFormSegmented, ErpFormTotals, ErpFullForm, ErpMoneyInput } from '@/products/erp/frontend/components/ErpFullForm'
 import { ErpMutation } from '@/products/erp/frontend/services/erpMutation'
 import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone'
 
@@ -124,8 +124,8 @@ export function ContractForm({ open, onOpenChange, onSaved }: { open: boolean; o
             <td><ErpAsyncCatalogSelect type={line.tipo} creatable value={line.itemId} selectedLabel={line.nome} placeholder="Selecione ou crie um novo item" onChange={(id, record) => updateLine(line.rowId, { itemId: id, nome: record.nome, valor: String(record.valor_padrao || 0) })} /></td>
             <td><input className="erp-field" maxLength={300} placeholder="Opcional" value={line.detalhes} onChange={event => updateLine(line.rowId, { detalhes: event.target.value })} /></td>
             <td><input className="erp-field text-right" type="number" min="0.0001" step="0.0001" value={line.quantidade} onChange={event => updateLine(line.rowId, { quantidade: event.target.value })} /></td>
-            <td><div className="erp-field-money"><span>R$</span><input className="erp-field text-right" type="number" min="0" step="0.01" value={line.valor} onChange={event => updateLine(line.rowId, { valor: event.target.value })} /></div></td>
-            <td><input className="erp-field text-right" type="number" min="0" step="0.01" value={line.desconto} onChange={event => updateLine(line.rowId, { desconto: event.target.value })} /></td>
+            <td><div className="erp-field-money"><span>R$</span><ErpMoneyInput aria-label="Valor unitário" className="erp-field text-right" value={line.valor} onValue={value => updateLine(line.rowId, { valor: value })} /></div></td>
+            <td><ErpMoneyInput aria-label="Desconto do item" className="erp-field text-right" value={line.desconto} onValue={value => updateLine(line.rowId, { desconto: value })} /></td>
             <td className="pt-4 text-right font-medium tabular-nums">{brl(total)}</td>
             <td><button type="button" aria-label="Remover item" disabled={lines.length === 1} className="mt-2.5 text-[#5f6670] disabled:opacity-30" onClick={() => setLines(current => current.filter(item => item.rowId !== line.rowId))}><Trash2 className="size-4" /></button></td>
           </tr>

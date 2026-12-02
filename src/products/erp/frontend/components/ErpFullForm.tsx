@@ -4,7 +4,7 @@
 // cartões (as opcionais recolhíveis), campos com asterisco e ajuda, e rodapé fixo com "Cancelar" à esquerda e
 // "Salvar ▾" à direita (com "Salvar e criar outro" e outras ações no menu).
 import * as DialogPrimitive from '@radix-ui/react-dialog'
-import { cloneElement, isValidElement, useId, useState, type FormEvent, type ReactElement, type ReactNode } from 'react'
+import { cloneElement, isValidElement, useId, useState, type FormEvent, type InputHTMLAttributes, type ReactElement, type ReactNode } from 'react'
 import { ChevronDown, CircleHelp, Loader2, X } from 'lucide-react'
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -155,4 +155,11 @@ export function ErpFormTotals({ title, items }: { title: string; items: Array<{ 
       <p className={cn('text-[15px] tabular-nums', item.tone === 'danger' && 'text-rose-600', item.tone === 'strong' && 'font-semibold')}>{item.value}</p>
     </div>)}</div>
   </div>
+}
+
+// Valor em reais no formato brasileiro: mostra com vírgula ("20,00") e aceita "1.234,56"; guarda com ponto ("1234.56"),
+// que é o que o servidor e os cálculos usam.
+export function ErpMoneyInput({ value, onValue, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'> & { value: string | number; onValue: (value: string) => void }) {
+  return <input {...props} type="text" inputMode="decimal" value={String(value ?? '').replace('.', ',')}
+    onChange={event => { const raw = event.target.value.replace(/[^\d,.-]/g, ''); onValue(raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw) }} />
 }
