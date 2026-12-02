@@ -81,7 +81,7 @@ const result = await build({
 function sourceFiles(path) { return readdirSync(path, { withFileTypes: true }).flatMap(e => e.isDirectory() ? sourceFiles(resolve(path, e.name)) : /\.(ts|tsx)$/.test(e.name) ? [resolve(path, e.name)] : []) }
 const text = ['src/products/erp/frontend', 'src/products/plataforma/frontend', 'src/components'].flatMap(dir => sourceFiles(resolve(root, dir))).map(f => readFileSync(f, 'utf8')).join('\n')
 const css = await compile(readFileSync('src/app/globals.css', 'utf8'), { base: resolve('src/app'), onDependency: () => {} })
-const tailwind = css.build([...new Set([...text.split(/[\s"'`<>{},;]+/), ...(text.match(/[\w-]+-\[[^\]\s]+\]/g) || [])])])
+const tailwind = css.build([...new Set([...text.split(/[\s"'`{},;]+/), ...(text.match(/[\w-]+-\[[^\]\s]+\]/g) || [])])])
 const modules = existsSync(resolve(output, 'bundle.css')) ? readFileSync(resolve(output, 'bundle.css'), 'utf8') : ''
 writeFileSync(resolve(output, 'styles.css'), tailwind + '\n' + modules)
 writeFileSync(resolve(output, 'index.html'), '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/styles.css"><style>:root{--font-geist-sans:system-ui,sans-serif}body{margin:0}</style></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>')

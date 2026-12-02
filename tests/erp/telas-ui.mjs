@@ -416,6 +416,103 @@ try {
     assert.ok(!itens.includes('Editar') && !itens.includes('Excluir'), JSON.stringify(itens))
     await page.keyboard.press('Escape')
   })
+
+  // ---------------------------------------------------------------- Terceira leva: perfis de acesso e celular
+  await api('/api/erp/titulos/pagar', { method: 'POST', headers: { 'Idempotency-Key': 'telas-perfis' }, body: JSON.stringify({ values: { fornecedor_id: 101, descricao: 'Despesa para os perfis', valor_total: 90,
+    data_competencia: new Date().toLocaleDateString('en-CA'), data_emissao: new Date().toLocaleDateString('en-CA'), categoria_id: 101, conta_financeira_id: 101, parcelas: [{ data_vencimento: new Date().toLocaleDateString('en-CA'), valor: 90 }] } }) })
+  const comPerfil = async (perfil, opcoes = {}) => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', ...opcoes })
+    await ctx.addCookies([{ name: 'identidade', value: perfil, url: base }])
+    const p = await ctx.newPage()
+    p.on('pageerror', e => problemas.push('Erro na tela (' + perfil + '): ' + e.message))
+    const ir = async path => { await p.goto(base + path); await p.locator('nav[aria-label="Menu do Otto"], button[aria-label="Abrir o menu"]').first().waitFor({ state: 'attached' }); await p.waitForTimeout(900) }
+    const nav = p.getByRole('navigation', { name: 'Menu do Otto' })
+    const grupos = () => nav.locator('[role=group]').evaluateAll(gs => gs.map(g => g.getAttribute('aria-label')).filter(Boolean))
+    return { ctx, p, ir, nav, grupos, foto: nome => p.screenshot({ path: resolve(shots, nome + '.png') }) }
+  }
+
+  await check('Perfil "consulta": vê tudo, mas sem botão Novo, sem lançar, importar, pagar, editar ou excluir', async () => {
+    const { ctx, p, ir, nav, grupos, foto } = await comPerfil('consulta')
+    try {
+      await ir('/erp')
+      assert.deepEqual(await grupos(), ['Vendas', 'Financeiro', 'Compras', 'Estoque', 'Relatórios', 'Cadastros', 'Ajustes do ERP'])
+      assert.equal(await nav.getByRole('button', { name: 'Novo' }).count(), 0, 'sem botão Novo')
+      await ir('/erp/financeiro/contas-a-pagar')
+      for (const botao of ['Nova despesa', 'Importar planilha']) assert.equal(await p.getByRole('button', { name: botao }).count(), 0, botao)
+      await p.getByRole('row').filter({ hasText: 'Em aberto' }).first().getByRole('button', { name: 'Ações' }).click()
+      const itens = await p.getByRole('menuitem').allInnerTexts()
+      for (const proibido of ['Pagar', 'Editar', 'Excluir']) assert.ok(!itens.includes(proibido), `${proibido} em ${JSON.stringify(itens)}`)
+      await p.keyboard.press('Escape')
+      await ir('/erp/cadastros/clientes')
+      assert.equal(await p.getByRole('button', { name: 'Novo cliente' }).count(), 0)
+      await foto('perfil-consulta')
+    } finally { await ctx.close() }
+  })
+
+  await check('Perfil "vendas": menu só com Vendas e Cadastros; abrir o financeiro pelo endereço mostra "Sem acesso"', async () => {
+    const { ctx, p, ir, nav, grupos, foto } = await comPerfil('vendas')
+    try {
+      await ir('/erp')
+      assert.deepEqual(await grupos(), ['Vendas', 'Cadastros', 'Ajustes do ERP'])
+      await nav.getByRole('button', { name: 'Novo' }).click()
+      const novos = await p.getByRole('menuitem').allInnerTexts()
+      assert.ok(novos.includes('Nova venda') && !novos.includes('Nova despesa') && !novos.includes('Nova compra'), JSON.stringify(novos))
+      await p.keyboard.press('Escape')
+      await ir('/erp/financeiro/contas-a-pagar')
+      await p.getByRole('heading', { name: 'Sem acesso a Financeiro' }).waitFor()
+      assert.equal(await p.getByRole('button', { name: 'Importar planilha' }).count(), 0)
+      await foto('perfil-vendas-sem-acesso')
+      await p.getByRole('link', { name: 'Voltar ao início' }).click()
+      await p.waitForURL('**/erp')
+    } finally { await ctx.close() }
+  })
+
+  await check('Perfil "estoque": movimenta o estoque e não entra em Vendas', async () => {
+    const { ctx, p, ir, grupos } = await comPerfil('estoque')
+    try {
+      await ir('/erp')
+      assert.deepEqual(await grupos(), ['Estoque', 'Cadastros', 'Ajustes do ERP'])
+      await ir('/erp/estoque/movimentacoes')
+      await p.getByRole('button', { name: 'Nova movimentação' }).waitFor()
+      await ir('/erp/vendas/pedidos')
+      await p.getByRole('heading', { name: 'Sem acesso a Vendas' }).waitFor()
+    } finally { await ctx.close() }
+  })
+
+  await check('Celular: telas principais cabem na largura (sem rolagem para o lado) e o Salvar dos formulários fica à vista', async () => {
+    const { devices } = require('playwright-core')
+    const { ctx, p, ir, foto } = await comPerfil('owner-a', { ...devices['iPhone 13'], locale: 'pt-BR' })
+    try {
+      const largas = []
+      for (const [nome, path] of [['inicio', '/erp'], ['receber', '/erp/financeiro/contas-a-receber'], ['venda', '/erp/vendas/pedidos?novo=venda'], ['despesa', '/erp/financeiro/contas-a-pagar?novo=1'],
+        ['cliente', '/erp/cadastros/clientes?novo=1'], ['compra', '/erp/compras/pedidos-compra'], ['estoque', '/erp/estoque/posicao-estoque'], ['relatorios', '/erp/relatorios'], ['dre', '/erp/relatorios/dre']]) {
+        await ir(path); await p.waitForTimeout(400)
+        const { scroll, w } = await p.evaluate(() => ({ scroll: document.documentElement.scrollWidth, w: innerWidth }))
+        if (scroll > w + 1) largas.push(`${nome}: ${scroll}px`)
+        if (['venda', 'despesa', 'cliente'].includes(nome)) {
+          const salvar = p.getByRole('button', { name: 'Salvar', exact: true })
+          assert.ok(await salvar.isVisible() && (await salvar.boundingBox()).y + 20 < 844, `Salvar à vista em ${nome}`)
+        }
+        await foto('celular-' + nome)
+      }
+      assert.deepEqual(largas, [], 'telas mais largas que o celular')
+    } finally { await ctx.close() }
+  })
+
+  await check('Celular: o menu abre pelo botão, navega e fecha sozinho', async () => {
+    const { devices } = require('playwright-core')
+    const { ctx, p, ir, foto } = await comPerfil('owner-a', { ...devices['iPhone 13'], locale: 'pt-BR' })
+    try {
+      await ir('/erp')
+      await p.getByRole('button', { name: 'Abrir o menu' }).click()
+      const nav = p.getByRole('navigation', { name: 'Menu do Otto' })
+      await nav.locator('li').getByRole('button', { name: /^Contas a pagar/ }).click()
+      await p.waitForURL('**/erp/financeiro/contas-a-pagar')
+      await p.getByRole('heading', { name: 'Contas a pagar' }).waitFor()
+      await nav.waitFor({ state: 'hidden' })
+      await foto('celular-menu-navegou')
+    } finally { await ctx.close() }
+  })
 } finally {
   await browser.close(); server.kill('SIGTERM')
 }

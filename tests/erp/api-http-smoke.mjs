@@ -105,10 +105,13 @@ try {
   postgres=load('@/lib/postgres')
   const routes=load('@/products/erp/api/routeCatalog').ERP_API_ROUTES.map(route=>({...route,module:load(resolve(root,route.route)),segments:route.path.split('/').filter(Boolean)}))
     .sort((a,b)=>b.segments.length-a.segments.length || a.segments.filter(part=>part.startsWith('[')).length-b.segments.filter(part=>part.startsWith('[')).length)
-  const actors={'owner-a':{tenantId:1,userId:1},'owner-b':{tenantId:2,userId:1},reader:{tenantId:1,userId:2},seller:{tenantId:1,userId:3}}
+  const actors={'owner-a':{tenantId:1,userId:1},'owner-b':{tenantId:2,userId:1},reader:{tenantId:1,userId:2},seller:{tenantId:1,userId:3},consulta:{tenantId:1,userId:4},vendas:{tenantId:1,userId:5},estoque:{tenantId:1,userId:6}}
   // --serve-ui: abre as telas reais do ERP no navegador (tests/erp/telas-ui.mjs), com a pessoa dona da empresa A.
   const serveUi=process.argv.includes('--serve-ui')
-  if(serveUi) await db.exec("UPDATE shared.usuarios_empresas SET perfil_acesso_id='administrador' WHERE empresa_id=1 AND usuario_id=1")
+  // Pessoas com os perfis reais "consulta", "vendas" e "estoque" (o navegador escolhe pelo cookie "identidade").
+  if(serveUi) await db.exec(`UPDATE shared.usuarios_empresas SET perfil_acesso_id='administrador' WHERE empresa_id=1 AND usuario_id=1;
+    INSERT INTO shared.usuarios(id,email,full_name,clerk_user_id) VALUES(4,'consulta@example.invalid','Consulta','local_consulta'),(5,'vendas@example.invalid','Vendas','local_vendas'),(6,'estoque@example.invalid','Estoque','local_estoque');
+    INSERT INTO shared.usuarios_empresas(empresa_id,usuario_id,role,status,perfil_acesso_id) VALUES(1,4,'member','active','consulta'),(1,5,'member','active','vendas'),(1,6,'member','active','estoque');`)
   server=createServer(async(req,res)=>{
     try {
       if(serveUi&&!req.url.startsWith('/api/')){
@@ -116,7 +119,7 @@ try {
         res.writeHead(200,{'content-type':asset.endsWith('.js')?'application/javascript':asset.endsWith('.css')?'text/css':'text/html','cache-control':'no-store'})
         res.end(readFileSync(resolve(root,'.cache/erp-ui',asset)));return
       }
-      if(serveUi&&!req.headers['x-test-identity'])req.headers['x-test-identity']='owner-a'
+      if(serveUi&&!req.headers['x-test-identity'])req.headers['x-test-identity']=/(?:^|;\s*)identidade=(\w[\w-]*)/.exec(req.headers.cookie||'')?.[1]||'owner-a'
       const url=new URL(req.url,base),parts=url.pathname.split('/').filter(Boolean),route=routes.find(route=>route.segments.length===parts.length&&route.segments.every((segment,index)=>segment.startsWith('[')||segment===parts[index]))
       if(!route||!route.module[req.method]){res.writeHead(404);res.end();return}
       const params=Object.fromEntries(route.segments.flatMap((segment,index)=>segment.startsWith('[')?[[segment.slice(1,-1),decodeURIComponent(parts[index])]]:[]))

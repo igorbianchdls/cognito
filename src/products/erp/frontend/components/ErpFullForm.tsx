@@ -55,7 +55,7 @@ export function ErpFullForm({
             </div>
           </header>
           <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4 md:px-8 md:py-5">
-            <div className="mx-auto grid max-w-[1400px] gap-4">{children}
+            <div className="mx-auto grid max-w-[1400px] grid-cols-[minmax(0,1fr)] gap-4">{children}
               {error ? <div className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-[14px] text-rose-700">{error}</div> : null}
             </div>
           </div>
@@ -86,7 +86,7 @@ export function ErpFormSection({ title, children, collapsible, defaultOpen = tru
 }) {
   const [open, setOpen] = useState(defaultOpen)
   const shown = !collapsible || open
-  return <section className="rounded-md bg-white px-4 py-4 shadow-[0_0_0_1px_#e6e9ee] md:px-5">
+  return <section className="min-w-0 rounded-md bg-white px-4 py-4 shadow-[0_0_0_1px_#e6e9ee] md:px-5">
     <div className={cn('flex items-center gap-3', shown && 'mb-4 border-b border-[#e6e9ee] pb-3')}>
       {collapsible
         ? <button type="button" aria-expanded={open} onClick={() => setOpen(value => !value)} className="flex flex-1 items-center justify-between text-left">
@@ -142,7 +142,7 @@ export function ErpFormToggle({ label, checked, onChange, disabled, help }: { la
 export function ErpFormSegmented<T extends string>({ value, options, onChange, disabled, ariaLabel }: {
   value: T; options: Array<[T, string]>; onChange: (value: T) => void; disabled?: boolean; ariaLabel?: string
 }) {
-  return <div role="radiogroup" aria-label={ariaLabel} className="inline-flex w-fit shrink-0 overflow-hidden rounded-md border border-[#c9ced4]">
+  return <div role="radiogroup" aria-label={ariaLabel} className="inline-flex w-fit max-w-full shrink-0 flex-wrap overflow-hidden rounded-md border border-[#c9ced4]">
     {options.map(([id, label]) => <button key={id} type="button" role="radio" aria-checked={value === id} disabled={disabled} onClick={() => onChange(id)}
       className={cn('border-r border-[#c9ced4] px-3.5 py-2 text-[14px] font-medium last:border-r-0', value === id ? 'bg-[#1f6feb] text-white' : 'bg-[#f6f8fb] text-[#1f4f9a] hover:bg-[#eaf1fb]')}>{label}</button>)}
   </div>

@@ -215,7 +215,7 @@ export function PayablesWorkspacePage({ purchaseOnly = false }: { purchaseOnly?:
     <ErpWorkspaceHeader section={purchaseOnly ? 'Compras' : 'Financeiro'} title={purchaseOnly ? 'Parcelas a pagar' : 'Contas a pagar'} menuItems={[{ label: 'Atualizar dados', onSelect: () => void loadData() }]} />
     <ErpActionBar actions={[
       ...(!purchaseOnly && canManage ? [{ label: 'Nova despesa', primary: true, icon: <Plus className="size-4" />, onClick: openExpense }] : []),
-      ...(!purchaseOnly ? [{ label: 'Importar planilha', icon: <FileSpreadsheet className="size-4" />, onClick: () => router.push('/erp/cadastros/importacoes') }] : []),
+      ...(!purchaseOnly && access.can('erp.financeiro.gerenciar') ? [{ label: 'Importar planilha', icon: <FileSpreadsheet className="size-4" />, onClick: () => router.push('/erp/cadastros/importacoes') }] : []),
     ]}>{!purchaseOnly && canManage ? <FinancialRecurrences onChanged={loadData} /> : null}</ErpActionBar>
     <ErpFilterBar more={{ filters: [...(purchaseOnly ? PURCHASE_FILTERS : PAYABLE_FILTERS), ...catalogFilters(catalogs)], values: moreFilters, onChange: values => { setMoreFilters(values); setPage(1) } }}>
       <ErpMonthField month={period} onChange={month => { setPeriod(month); setPage(1); setSelectedIds(new Set()) }} />

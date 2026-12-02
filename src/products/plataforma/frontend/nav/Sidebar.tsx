@@ -153,7 +153,8 @@ export function AppSidebar({ className, style, ...props }: React.ComponentProps<
               <Inbox size={18} strokeWidth={1.8} />
               {unread ? <span className={x.contador}>{unread > 99 ? "99+" : unread}</span> : null}
             </Link>
-            <DropdownMenu>
+            {/* Sem nada para criar (perfil só de consulta), o botão "Novo" não aparece. */}
+            {shortcuts.length || (notas && aberta?.id === "notas") ? <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button type="button" className={x.icone} title="Novo" aria-label="Novo"><SquarePen size={18} strokeWidth={1.8} /></button>
               </DropdownMenuTrigger>
@@ -161,7 +162,7 @@ export function AppSidebar({ className, style, ...props }: React.ComponentProps<
                 {notas && aberta?.id === "notas" ? <DropdownMenuItem onSelect={() => { void notas.criar({ espaco: notas.arvore?.pode_editar_equipe === false ? "particular" : "equipe" }); fecharNoCelular() }}>Nova página</DropdownMenuItem> : null}
                 {shortcuts.map((action) => <DropdownMenuItem key={action.title} onSelect={() => navigate(action.url)}>{action.title}</DropdownMenuItem>)}
               </DropdownMenuContent>
-            </DropdownMenu>
+            </DropdownMenu> : null}
           </div>
 
           <button type="button" className={x.busca} onClick={buscar}>

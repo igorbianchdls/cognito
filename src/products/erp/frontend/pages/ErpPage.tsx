@@ -1,5 +1,8 @@
 'use client'
 
+import type { ErpCapability } from '@/products/erp/shared/professionalContracts'
+import { useErpAccess } from '@/products/erp/frontend/hooks/useErpAccess'
+import Link from 'next/link'
 import { Suspense } from 'react'
 import { ErpConfirmationProvider } from '@/products/erp/frontend/components/ErpConfirmation'
 import { DashboardRouter } from '@/products/erp/frontend/modules/dashboards/DashboardRouter'
@@ -70,6 +73,21 @@ function ErpPlaceholderPage({
   )
 }
 
+const SECTION_CAPABILITY: Partial<Record<string, ErpCapability>> = {
+  vendas: 'erp.vendas.visualizar', financeiro: 'erp.financeiro.visualizar', compras: 'erp.compras.visualizar', estoque: 'erp.estoque.visualizar',
+  cadastros: 'erp.cadastros.visualizar', relatorios: 'erp.relatorios.visualizar', dashboards: 'erp.relatorios.visualizar',
+}
+
+function ErpNoAccess({ area }: { area: string }) {
+  return <div className="grid min-h-[60vh] place-items-center px-6">
+    <div className="max-w-md text-center">
+      <h1 className="text-[20px] font-semibold text-[#1f2328]">Sem acesso a {area}</h1>
+      <p className="mt-2 text-[14px] text-[#5f6670]">O seu perfil de acesso não inclui esta área. Se precisar dela, peça a quem administra a empresa para ajustar o seu perfil em Configurações.</p>
+      <Link href="/erp" className="mt-5 inline-block rounded-md border border-[#d8dde4] px-4 py-2 text-[14px] font-medium text-[#1f2328] hover:bg-[#f6f8fb]">Voltar ao início</Link>
+    </div>
+  </div>
+}
+
 function ErpPageContent({
   section = 'overview',
   module,
@@ -85,6 +103,10 @@ function ErpPageContent({
   const sectionConfig = getErpSection(section)
   const moduleConfig = getErpModule(section, module)
   const operationConfig = moduleConfig ? ERP_OPERATION_CONFIGS[moduleConfig.id] : undefined
+  // Área que o perfil não pode ver: uma tela clara de "sem acesso" (e não a lista vazia com erro).
+  const access = useErpAccess()
+  const needed = reportsIndex ? 'erp.relatorios.visualizar' : SECTION_CAPABILITY[sectionConfig.id]
+  const blocked = Boolean(needed && !access.loading && !access.error && !access.can(needed))
   const usesWorkspaceChrome =
     (sectionConfig.id === 'financeiro' && ['contas-a-pagar', 'contas-a-receber', 'extrato', 'formas-pagamento', 'orcamento', 'fechamentos'].includes(moduleConfig?.id ?? '')) ||
     (sectionConfig.id === 'cadastros' && ['centros-custo', 'unidades-medida', 'marcas'].includes(moduleConfig?.id ?? '')) ||
@@ -97,9 +119,9 @@ function ErpPageContent({
           <ErpShell
             sectionId={sectionConfig.id}
             moduleId={reportsIndex ? undefined : moduleConfig?.id}
-            hideSectionTabs={reportsIndex || usesWorkspaceChrome || ['overview', 'dashboards'].includes(sectionConfig.id)}
+            hideSectionTabs={blocked || reportsIndex || usesWorkspaceChrome || ['overview', 'dashboards'].includes(sectionConfig.id)}
           >
-            {reportsIndex ? <ErpReportsIndex /> : sectionConfig.id === 'overview' ? (
+            {blocked ? <ErpNoAccess area={sectionConfig.label} /> : reportsIndex ? <ErpReportsIndex /> : sectionConfig.id === 'overview' ? (
               <OverviewPage />
             ) : sectionConfig.id === 'dashboards' &&
               DASHBOARD_IDS.includes(moduleConfig?.id as DashboardId) ? (
