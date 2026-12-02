@@ -11,7 +11,7 @@ export async function cenariosNegocio({ check, call, db, assert }) {
   }
   // Saldo da conta como o painel financeiro mostra (saldo inicial + recebido − pago).
   const saldoConta = async (conta, ate = '2026-10-31') => {
-    const painel = await call(`/api/erp/dashboards/financeiro?from=2026-10-01&to=${ate}`)
+    const painel = await call(`/api/erp/dashboards/financeiro?from=${ate.slice(0, 8)}01&to=${ate}`)
     assert.equal(painel.status, 200, JSON.stringify(painel.data))
     const achado = JSON.stringify(painel.data).match(new RegExp(`\\{"id":"${conta}","label":"[^"]+","value":(-?[\\d.]+)`))
     assert.ok(achado, `conta ${conta} no painel`)
@@ -83,5 +83,377 @@ export async function cenariosNegocio({ check, call, db, assert }) {
     assert.equal(await saldoConta(2101), 735.5, 'saldo não muda')
     assert.equal(Number((await q('SELECT count(*)::int n FROM erp.pagamentos WHERE empresa_id=1 AND conta_receber_parcela_id=$1 AND estornado_em IS NULL', [parcela.id]))[0].n), 1, 'um pagamento só')
     return { total: venda.total, estoque: 7, saldo: 735.5 }
+  })
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Cenários 2 a 25: a mesma empresa ao longo de agosto de 2026 (competência e datas de pagamento), com cadastros
+  // próprios. Movimentos de estoque usam o dia de hoje (regra do ERP); por isso o CMV é conferido no mês atual.
+  // "esperado" acumula o que cada cenário lança, para o fechamento (24 e 25) conferir a soma de tudo.
+  // ---------------------------------------------------------------------------------------------------------------
+  const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })
+  const mesAtual = hoje.slice(0, 7)
+  const fimMesAtual = new Date(Date.UTC(Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7)), 0)).toISOString().slice(0, 10)
+  const post = (path, body, chave) => call(path, { method: 'POST', body, ...(chave ? { headers: { 'Idempotency-Key': chave } } : {}) })
+  const ok = (r, status = [200, 201]) => { assert.ok([].concat(status).includes(r.status), `${r.status}: ${JSON.stringify(r.data).slice(0, 400)}`); return r.data }
+  const dinheiro = v => Math.round(Number(v) * 100) / 100
+  await db.exec(`INSERT INTO erp.entidades(id,empresa_id,nome,eh_cliente,eh_fornecedor) VALUES(2201,1,'Cliente Cenários',true,true);
+    INSERT INTO erp.entidades(id,empresa_id,nome,eh_fornecedor) VALUES(2202,1,'Fornecedor Cenários',true);
+    INSERT INTO erp.entidades(id,empresa_id,nome,eh_vendedor) VALUES(2203,1,'Vendedora Cenários',true);
+    INSERT INTO erp.produtos(id,empresa_id,nome,sku,preco_venda,custo,controla_estoque,permite_estoque_negativo) VALUES(2201,1,'Produto Cenários','CEN-1',60,0,true,false),(2202,1,'Produto Cenários 2','CEN-2',25,0,true,false);
+    INSERT INTO erp.servicos(id,empresa_id,nome,preco) VALUES(2201,1,'Consultoria Cenários',200);
+    INSERT INTO erp.contas_financeiras(id,empresa_id,nome,tipo,saldo_inicial,data_saldo_inicial) VALUES(2201,1,'Banco Cenários','banco',1000,'2026-08-01'),(2202,1,'Caixa Cenários','caixa',0,'2026-08-01');
+    INSERT INTO erp.locais_estoque(id,empresa_id,nome,codigo,padrao) VALUES(2201,1,'Depósito Cenários','DEP-CEN',false);
+    INSERT INTO erp.centros_custo(id,empresa_id,nome,codigo) VALUES(2201,1,'Comercial Cenários','CC-COM'),(2202,1,'Administrativo Cenários','CC-ADM');`)
+  const estrutura = ok(await call('/api/erp/catalogos/categorias?estrutura=1'))
+  const grupo = codigo => estrutura.grupos.find(g => g.codigo === codigo).value
+  const categoria = async (nome, tipo, codigo) => Number(ok(await post('/api/erp/categorias', { values: { nome, tipo, dre_grupo_id: grupo(codigo), status: 'ativo' } })).record.id)
+  const cat = {
+    receita: await categoria('Receita Cenários', 'receita', 1),
+    adm: await categoria('Despesas administrativas Cenários', 'despesa', 5),
+    comercial: await categoria('Despesas comerciais Cenários', 'despesa', 6),
+    compras: await categoria('Compras Cenários', 'despesa', 3),
+    taxas: await categoria('Taxas de cartão Cenários', 'despesa', 6),
+  }
+  const esperado = { receita: 0, saldo: { 2201: 1000, 2202: 0 } }
+  const dre = async (inicio, fim) => ok(await call(`/api/erp/relatorios/dre?inicio=${inicio}&fim=${fim}`))
+  const linhaDre = (relatorio, nome) => { for (const g of relatorio.grupos) { const c = g.categorias.find(x => x.nome === nome); if (c) return dinheiro(c.total) } return 0 }
+  const cmvDoMes = async () => dinheiro((await dre(`${mesAtual}-01`, fimMesAtual)).grupos.find(g => g.codigo === 3).categorias.filter(c => c.nome.startsWith('CMV')).reduce((s, c) => s + c.total, 0))
+  const fluxoAgosto = async () => ok(await call('/api/erp/relatorios/fluxo-de-caixa?from=2026-08-01&to=2026-08-31')).records.find(r => String(r.competencia).startsWith('2026-08')) ?? { entradas_realizadas: 0, saidas_realizadas: 0 }
+  const fluxoInicial = await fluxoAgosto()
+  const saldo = conta => saldoConta(conta, '2026-08-31')
+  const venda = async (chave, values) => Number(ok(await post('/api/erp/vendas', { values: { cliente_id: 2201, data_venda: '2026-08-05', categoria_id: cat.receita, conta_financeira_id: 2201, local_estoque_id: 2201, ...values } }, chave), 201).record.id)
+  const parcelaReceber = async vendaId => (await parcelasReceber(vendaId))
+  const baixarReceber = (parcela, chave, values) => post(`/api/erp/contas-receber-parcelas/${parcela}/baixar`, { values: { conta_financeira_id: 2201, ...values } }, chave)
+  const titulo = async (lado, chave, values) => ok(await post(`/api/erp/titulos/${lado}`, { values: { [lado === 'pagar' ? 'fornecedor_id' : 'cliente_id']: lado === 'pagar' ? 2202 : 2201,
+    data_competencia: '2026-08-10', data_emissao: '2026-08-10', conta_financeira_id: 2201, categoria_id: lado === 'pagar' ? cat.adm : cat.receita, ...values } }, chave), 201)
+  const estoqueEm = local => async produto => estoque(produto, local)
+  const deposito = estoqueEm(2201)
+  const versaoCompra = async id => Number((await q('SELECT versao FROM erp.compras WHERE id=$1', [id]))[0].versao)
+  void versaoCompra
+
+  await check('Cenário 2 — venda em 3 vezes de R$ 100: parcelas 33,33 + 33,33 + 33,34; soma diferente do total é recusada', async () => {
+    const itens = [{ tipo: 'servico', item_id: 2201, quantidade: 1, valor_unitario: 100 }]
+    const errada = await post('/api/erp/vendas', { values: { cliente_id: 2201, data_venda: '2026-08-05', categoria_id: cat.receita, conta_financeira_id: 2201, itens,
+      parcelas: [{ data_vencimento: '2026-09-05', valor: 33.33 }, { data_vencimento: '2026-10-05', valor: 33.33 }, { data_vencimento: '2026-11-05', valor: 33.33 }] } }, 'c2-errada')
+    assert.equal(errada.status, 422, '99,99 não fecha com 100')
+    const id = await venda('c2-venda', { itens, parcelas: [{ data_vencimento: '2027-01-05', valor: 33.33 }, { data_vencimento: '2027-02-05', valor: 33.33 }, { data_vencimento: '2027-03-05', valor: 33.34 }] })
+    ok(await acaoVenda(id, 'confirmar'))
+    const parcelas = await parcelasReceber(id)
+    assert.deepEqual(parcelas.map(p => [p.numero_parcela, p.valor, p.data_vencimento, p.status]),
+      [[1, '33.33', '2027-01-05', 'aberto'], [2, '33.33', '2027-02-05', 'aberto'], [3, '33.34', '2027-03-05', 'aberto']])
+    assert.equal(dinheiro(parcelas.reduce((s, p) => s + Number(p.valor), 0)), 100, 'soma exata, sem centavo perdido')
+    esperado.receita += 100
+  })
+
+  let parcelaC3
+  await check('Cenário 3 — recebimento parcial e depois o restante com juros: situação, valor recebido e saldo da conta', async () => {
+    const id = await venda('c3-venda', { itens: [{ tipo: 'servico', item_id: 2201, quantidade: 1, valor_unitario: 300 }], parcelas: [{ data_vencimento: '2026-08-10', valor: 300 }] })
+    ok(await acaoVenda(id, 'confirmar'))
+    parcelaC3 = (await parcelasReceber(id))[0].id
+    ok(await baixarReceber(parcelaC3, 'c3-parcial', { valor: 100, data_pagamento: '2026-08-12' }))
+    assert.deepEqual((await parcelasReceber(id)).map(p => [p.valor_pago, p.status]), [['100.00', 'parcial']])
+    ok(await baixarReceber(parcelaC3, 'c3-resto', { valor: 200, juros: 5, data_pagamento: '2026-08-20' }))
+    const [p] = await parcelasReceber(id)
+    assert.deepEqual([p.valor_pago, p.status, p.titulo], ['300.00', 'pago', 'pago'], 'juros não contam como principal pago')
+    assert.deepEqual((await q("SELECT valor::text, juros::text, valor_liquido::text FROM erp.pagamentos WHERE chave_idempotencia='c3-resto'"))[0], { valor: '200.00', juros: '5.00', valor_liquido: '205.00' })
+    esperado.receita += 300
+    esperado.saldo[2201] += 100 + 205
+    assert.equal(await saldo(2201), esperado.saldo[2201], '1.000 + 100 + 205')
+  })
+
+  await check('Cenário 4 — estorno de um recebimento: parcela volta a parcial, saldo volta; receber de novo quita', async () => {
+    const pagamento = (await q("SELECT id FROM erp.pagamentos WHERE chave_idempotencia='c3-resto'"))[0].id
+    ok(await post(`/api/erp/pagamentos/${pagamento}/estornar`, { motivo: 'Cheque devolvido' }, 'c4-estorno'))
+    assert.deepEqual((await q('SELECT valor_pago::text, status FROM erp.contas_receber_parcelas WHERE id=$1', [parcelaC3]))[0], { valor_pago: '100.00', status: 'parcial' })
+    esperado.saldo[2201] -= 205
+    assert.equal(await saldo(2201), esperado.saldo[2201], 'o estorno tira os 205 (com juros) do saldo')
+    // Estornar de novo devolve o estorno que já existe: não tira duas vezes.
+    ok(await post(`/api/erp/pagamentos/${pagamento}/estornar`, { motivo: 'Repetido' }, 'c4-estorno-2'))
+    assert.equal(Number((await q('SELECT count(*)::int n FROM erp.pagamentos WHERE estorno_de_pagamento_id=$1', [pagamento]))[0].n), 1, 'um estorno só')
+    assert.equal(await saldo(2201), esperado.saldo[2201], 'saldo igual depois do pedido repetido')
+    ok(await baixarReceber(parcelaC3, 'c4-novo', { valor: 200, data_pagamento: '2026-08-22' }))
+    assert.deepEqual((await q('SELECT valor_pago::text, status FROM erp.contas_receber_parcelas WHERE id=$1', [parcelaC3]))[0], { valor_pago: '300.00', status: 'pago' })
+    esperado.saldo[2201] += 200
+    assert.equal(await saldo(2201), esperado.saldo[2201])
+  })
+
+  let vendaConvertida
+  await check('Cenário 5 — orçamento aprovado e convertido: a venda sai com os mesmos itens, total e parcelas; converter de novo não duplica', async () => {
+    const orc = await venda('c5-orcamento', { tipo_documento: 'orcamento', itens: [{ tipo: 'servico', item_id: 2201, quantidade: 2, valor_unitario: 150 }],
+      parcelas: [{ data_vencimento: '2026-09-05', valor: 100 }, { data_vencimento: '2026-10-05', valor: 200 }] })
+    const acao = async action => ok(await post(`/api/erp/orcamentos/${orc}/acao`, { action, expectedVersion: await versaoVenda(orc) }))
+    await acao('enviar'); await acao('aprovar')
+    ok(await post(`/api/erp/orcamentos/${orc}/converter`, { expectedVersion: await versaoVenda(orc) }))
+    const [v] = await q(`SELECT v.id, v.total::text, v.status, v.categoria_id::text,
+        (SELECT string_agg(i.quantidade::float8::text || 'x' || i.valor_unitario::float8::text, ',') FROM erp.vendas_itens i WHERE i.venda_id=v.id AND i.excluido_em IS NULL) AS itens,
+        (SELECT string_agg(p.valor::text, ',' ORDER BY p.numero_parcela) FROM erp.vendas_recebimentos_previstos p WHERE p.venda_id=v.id AND p.excluido_em IS NULL) AS parcelas
+      FROM erp.vendas v WHERE v.venda_origem_id=$1 AND v.tipo_documento='venda'`, [orc])
+    assert.deepEqual([v.total, v.itens, v.parcelas, v.categoria_id], ['300.00', '2x150', '100.00,200.00', String(cat.receita)])
+    await post(`/api/erp/orcamentos/${orc}/converter`, { expectedVersion: await versaoVenda(orc) })
+    assert.equal(Number((await q("SELECT count(*)::int n FROM erp.vendas WHERE venda_origem_id=$1 AND tipo_documento='venda'", [orc]))[0].n), 1)
+    if (v.status === 'rascunho') ok(await acaoVenda(Number(v.id), 'confirmar'))
+    assert.deepEqual((await parcelasReceber(Number(v.id))).map(p => p.valor), ['100.00', '200.00'], 'contas a receber da venda convertida')
+    // A venda nasce na data da conversão (quando o cliente aprovou), não na data do orçamento: entra na DRE do mês atual.
+    assert.deepEqual((await q('SELECT data_venda::text AS d, data_competencia::text AS c FROM erp.vendas WHERE id=$1', [v.id]))[0], { d: hoje, c: hoje })
+    vendaConvertida = Number(v.id)
+  })
+
+  await check('Cenário 8 — contrato mensal: uma venda por mês até hoje com o valor do contrato; processar de novo não duplica', async () => {
+    const [a, m] = hoje.split('-').map(Number)
+    const inicio = `${m <= 2 ? a - 1 : a}-${String(((m + 9) % 12) + 1).padStart(2, '0')}-01`
+    ok(await post('/api/erp/operacoes/contratos', { values: { cliente_id: 2201, numero: 'CT-CENARIOS', descricao: 'Suporte mensal', servico_id: 2201, quantidade: 1, valor_unitario: 250,
+      data_inicio: inicio, periodicidade: 'mensal', dia_vencimento: 10, categoria_id: cat.receita } }, 'c8-contrato'), 201)
+    const contrato = Number((await q("SELECT id FROM erp.contratos_vendas WHERE empresa_id=1 AND numero='CT-CENARIOS'"))[0].id)
+    const geradas = async () => q(`SELECT g.competencia::text, v.total::text, v.cliente_id::text FROM erp.contratos_vendas_geracoes g JOIN erp.vendas v ON v.id=g.venda_id WHERE g.contrato_id=$1 ORDER BY g.competencia`, [contrato])
+    ok(await post('/api/erp/contratos/processar', { ate: hoje }))
+    const primeira = await geradas()
+    assert.equal(primeira.length, 3, `três meses desde ${inicio}: ${JSON.stringify(primeira)}`)
+    assert.ok(primeira.every(g => g.total === '250.00' && g.cliente_id === '2201'))
+    ok(await post('/api/erp/contratos/processar', { ate: hoje }))
+    assert.equal((await geradas()).length, 3, 'reprocessar não duplica')
+  })
+
+  let compra1
+  await check('Cenário 10 — compra em 2 vezes recebida: estoque entra, custo médio, contas a pagar e situação da compra', async () => {
+    const r = ok(await post('/api/erp/compras', { values: { fornecedor_id: 2202, data_compra: '2026-08-03', categoria_id: cat.compras, conta_financeira_id: 2201, local_estoque_id: 2201,
+      tipo_movimento: 'compra', gera_financeiro: true, itens: [{ produto_id: 2201, quantidade: 10, valor_unitario: 30 }],
+      parcelas: [{ data_vencimento: '2026-09-03', valor: 150 }, { data_vencimento: '2026-10-03', valor: 150 }] } }, 'c10-compra'), 201)
+    compra1 = Number(r.record.id)
+    ok(await post(`/api/erp/compras/${compra1}/confirmar`, { values: {} }))
+    const aPagar = await q("SELECT p.numero_parcela, p.valor::text, p.status FROM erp.contas_pagar c JOIN erp.contas_pagar_parcelas p ON p.empresa_id=c.empresa_id AND p.conta_pagar_id=c.id WHERE c.compra_id=$1 ORDER BY p.numero_parcela", [compra1])
+    assert.deepEqual(aPagar.map(p => [p.numero_parcela, p.valor, p.status]), [[1, '150.00', 'aberto'], [2, '150.00', 'aberto']])
+    assert.deepEqual(await deposito(2201), { fisica: 0, reservada: 0, custo: 0 }, 'confirmar não mexe no estoque')
+    const item = (await q('SELECT id FROM erp.compras_itens WHERE compra_id=$1', [compra1]))[0].id
+    ok(await post(`/api/erp/compras/${compra1}/receber`, { items: [{ item_id: Number(item), quantidade: 10 }] }, 'c10-receber'))
+    assert.deepEqual(await deposito(2201), { fisica: 10, reservada: 0, custo: 30 })
+    assert.equal((await q('SELECT status FROM erp.compras WHERE id=$1', [compra1]))[0].status, 'recebida')
+  })
+
+  await check('Cenário 11 — segunda compra a outro preço: custo médio ponderado (10 × 30 + 5 × 42) ÷ 15 = 34', async () => {
+    const r = ok(await post('/api/erp/compras', { values: { fornecedor_id: 2202, data_compra: '2026-08-04', categoria_id: cat.compras, conta_financeira_id: 2201, local_estoque_id: 2201,
+      tipo_movimento: 'compra', gera_financeiro: true, itens: [{ produto_id: 2201, quantidade: 5, valor_unitario: 42 }], parcelas: [{ data_vencimento: '2026-09-04', valor: 210 }] } }, 'c11-compra'), 201)
+    const id = Number(r.record.id)
+    ok(await post(`/api/erp/compras/${id}/confirmar`, { values: {} }))
+    const item = (await q('SELECT id FROM erp.compras_itens WHERE compra_id=$1', [id]))[0].id
+    ok(await post(`/api/erp/compras/${id}/receber`, { items: [{ item_id: Number(item), quantidade: 5 }] }, 'c11-receber'))
+    assert.deepEqual(await deposito(2201), { fisica: 15, reservada: 0, custo: 34 })
+  })
+
+  await check('Cenário 6 — venda pela tabela de preços com vendedora: preço da tabela aplicado e comissão da regra mais específica', async () => {
+    const tabela = Number(ok(await post('/api/erp/tabelas-preco', { values: { nome: 'Tabela Cenários', itens: [{ tipo: 'produto', item_id: 2201, preco: 50 }] } }), 201).record.id)
+    ok(await post('/api/erp/comissoes/regras', { values: { nome: 'Vendedora Cenários no produto', vendedor_id: 2203, produto_id: 2201, percentual: 8 } }), 201)
+    const id = await venda('c6-venda', { vendedor_id: 2203, tabela_preco_id: tabela, itens: [{ tipo: 'produto', item_id: 2201, quantidade: 2 }], parcelas: [{ data_vencimento: '2026-09-05', valor: 100 }] })
+    const [item] = await q('SELECT valor_unitario::float8 AS unit, preco_tabela::float8 AS tabela, total::text FROM erp.vendas_itens WHERE venda_id=$1', [id])
+    assert.deepEqual(item, { unit: 50, tabela: 50, total: '100.00' }, 'sem preço informado, usa o da tabela (não o do cadastro, 60)')
+    ok(await acaoVenda(id, 'confirmar'))
+    assert.deepEqual((await q('SELECT vendedor_id::text, percentual::float8 AS pct, valor::text FROM erp.comissoes_lancamentos WHERE venda_id=$1', [id])),
+      [{ vendedor_id: '2203', pct: 8, valor: '8.00' }], '8% de 100')
+    assert.deepEqual(await deposito(2201), { fisica: 15, reservada: 2, custo: 34 })
+    ok(await acaoVenda(id, 'atender'))
+    assert.deepEqual(await deposito(2201), { fisica: 13, reservada: 0, custo: 34 })
+    esperado.receita += 100
+  })
+
+  let vendaC12
+  await check('Cenário 12 — venda depois das compras: sai do estoque pelo custo médio (34) e o CMV do mês sobe 3 × 34', async () => {
+    const cmvAntes = await cmvDoMes()
+    vendaC12 = await venda('c12-venda', { itens: [{ tipo: 'produto', item_id: 2201, quantidade: 3, valor_unitario: 60 }], parcelas: [{ data_vencimento: '2026-08-15', valor: 180 }] })
+    ok(await acaoVenda(vendaC12, 'confirmar')); ok(await acaoVenda(vendaC12, 'atender'))
+    assert.deepEqual(await deposito(2201), { fisica: 10, reservada: 0, custo: 34 })
+    const [saida] = await q('SELECT tipo, quantidade::float8 AS q, custo_unitario::float8 AS custo FROM erp.movimentacoes_estoque WHERE empresa_id=1 AND produto_id=2201 ORDER BY id DESC LIMIT 1')
+    assert.deepEqual(saida, { tipo: 'saida', q: -3, custo: 34 })
+    assert.equal(dinheiro(await cmvDoMes() - cmvAntes), -102, 'CMV na DRE: −3 × 34')
+    esperado.receita += 180
+  })
+
+  await check('Cenário 7 — devolução parcial de venda já paga: estoque volta pelo custo e o reembolso vira conta a pagar ao cliente', async () => {
+    const [parcela] = await parcelasReceber(vendaC12)
+    ok(await baixarReceber(parcela.id, 'c7-pago', { valor: 180, data_pagamento: '2026-08-15' }))
+    esperado.saldo[2201] += 180
+    const item = Number((await q('SELECT id FROM erp.vendas_itens WHERE venda_id=$1', [vendaC12]))[0].id)
+    const devolucao = ok(await post(`/api/erp/vendas/${vendaC12}/devolucoes`, { values: { data_devolucao: '2026-08-25', tratamento: 'reembolso', motivo: 'Produto com defeito',
+      categoria_id: cat.comercial, data_vencimento: '2026-08-30', itens: [{ venda_item_id: item, quantidade: 1 }] } }, 'c7-devolucao'), 201)
+    assert.equal(Number(devolucao.record.valor_total), 60)
+    assert.deepEqual(await deposito(2201), { fisica: 11, reservada: 0, custo: 34 }, 'a unidade volta ao estoque sem mudar o custo médio')
+    assert.deepEqual((await q('SELECT fornecedor_id::text, valor_total::text FROM erp.contas_pagar WHERE id=$1', [devolucao.record.conta_pagar_id]))[0], { fornecedor_id: '2201', valor_total: '60.00' })
+    assert.equal(await saldo(2201), esperado.saldo[2201], 'o reembolso ainda não saiu do caixa: é uma conta a pagar')
+    // Não devolve mais do que foi vendido.
+    assert.equal((await post(`/api/erp/vendas/${vendaC12}/devolucoes`, { values: { data_devolucao: '2026-08-26', tratamento: 'credito', motivo: 'Demais', itens: [{ venda_item_id: item, quantidade: 3 }] } }, 'c7-demais')).status, 422)
+  })
+
+  await check('Cenário 9 — venda cancelada: parcelas canceladas e reserva de estoque desfeita', async () => {
+    const id = await venda('c9-venda', { itens: [{ tipo: 'produto', item_id: 2201, quantidade: 2, valor_unitario: 60 }], parcelas: [{ data_vencimento: '2026-09-10', valor: 120 }] })
+    ok(await acaoVenda(id, 'confirmar'))
+    assert.equal((await deposito(2201)).reservada, 2)
+    ok(await call(`/api/erp/vendas/${id}/cancelar`, { method: 'POST', body: { values: { expectedVersion: await versaoVenda(id), motivo: 'Cliente desistiu' } } }))
+    assert.deepEqual(await deposito(2201), { fisica: 11, reservada: 0, custo: 34 })
+    assert.deepEqual((await parcelasReceber(id)).map(p => p.status), ['cancelado'])
+    assert.equal((await q('SELECT status FROM erp.vendas WHERE id=$1', [id]))[0].status, 'cancelada')
+  })
+
+  await check('Cenário 13 — despesa com rateio em 2 categorias e 2 centros de custo: cada parte no lugar certo; rateio que não fecha é recusado', async () => {
+    const base = { fornecedor_id: 2202, descricao: 'Marketing e escritório', numero_documento: 'C13', valor_total: 1000, data_competencia: '2026-08-10', data_emissao: '2026-08-10',
+      categoria_id: cat.adm, conta_financeira_id: 2201, parcelas: [{ data_vencimento: '2026-08-25', valor: 1000 }] }
+    const errada = await post('/api/erp/contas-a-pagar', { values: { ...base, numero_documento: 'C13-X', rateios: [{ categoria_id: cat.adm, centro_custo_id: 2202, valor: 600 }, { categoria_id: cat.comercial, centro_custo_id: 2201, valor: 300 }] } }, 'c13-errada')
+    assert.equal(errada.status, 422, 'rateio de 900 numa despesa de 1.000')
+    const criada = ok(await post('/api/erp/contas-a-pagar', { values: { ...base, rateios: [{ categoria_id: cat.adm, centro_custo_id: 2202, valor: 600 }, { categoria_id: cat.comercial, centro_custo_id: 2201, valor: 400 }] } }, 'c13-despesa'), 201)
+    const conta = Number(criada.record?.conta_id ?? criada.conta_id)
+    assert.deepEqual(await q('SELECT categoria_id::text, centro_custo_id::text, valor::text FROM erp.rateios_financeiros WHERE conta_pagar_id=$1 AND excluido_em IS NULL ORDER BY valor DESC', [conta]),
+      [{ categoria_id: String(cat.adm), centro_custo_id: '2202', valor: '600.00' }, { categoria_id: String(cat.comercial), centro_custo_id: '2201', valor: '400.00' }])
+  })
+
+  await check('Cenário 14 — despesa repetida todo mês: três competências (set, out, nov) e reprocessar não duplica', async () => {
+    ok(await post('/api/erp/contas-a-pagar', { values: { fornecedor_id: 2202, descricao: 'Aluguel Cenários', numero_documento: 'ALUGUEL-CEN', valor_total: 500, data_competencia: '2026-09-05', data_emissao: '2026-09-05',
+      categoria_id: cat.adm, conta_financeira_id: 2201, parcelas: [{ data_vencimento: '2026-09-10', valor: 500 }],
+      repetir: true, recorrencia: { frequencia: 'mes', intervalo: 1, termino_tipo: 'ocorrencias', quantidade_ocorrencias: 3 } } }, 'c14-aluguel'), 201)
+    const lista = async () => (await q("SELECT c.data_competencia::text AS comp, p.data_vencimento::text AS venc, p.valor::text FROM erp.contas_pagar c JOIN erp.contas_pagar_parcelas p ON p.conta_pagar_id=c.id WHERE c.empresa_id=1 AND c.descricao='Aluguel Cenários' AND c.excluido_em IS NULL ORDER BY c.data_competencia"))
+    ok(await post('/api/erp/recorrencias/processar', { ate: '2026-12-31' }))
+    assert.deepEqual((await lista()).map(r => [r.comp, r.venc, r.valor]), [['2026-09-05', '2026-09-10', '500.00'], ['2026-10-05', '2026-10-10', '500.00'], ['2026-11-05', '2026-11-10', '500.00']])
+    ok(await post('/api/erp/recorrencias/processar', { ate: '2027-06-30' }))
+    assert.equal((await lista()).length, 3, 'termina na terceira, mesmo processando mais meses')
+  })
+
+  await check('Cenário 15 — movimentação com vários produtos e uma linha inválida: nada é gravado', async () => {
+    const antes = [await deposito(2201), await deposito(2202)]
+    const movs = async () => Number((await q('SELECT count(*)::int n FROM erp.movimentacoes_estoque WHERE empresa_id=1 AND produto_id IN (2201,2202)'))[0].n)
+    const quantas = await movs()
+    const r = await post('/api/erp/operacoes/movimentacoes', { values: { tipo: 'entrada', local_estoque_id: 2201, itens: [{ produto_id: 2202, quantidade: 5, custo_unitario: 10 }, { produto_id: 2201, quantidade: 0 }] } }, 'c15-lote')
+    assert.equal(r.status, 422)
+    assert.deepEqual([await deposito(2201), await deposito(2202)], antes)
+    assert.equal(await movs(), quantas)
+    // Corrigida, entra tudo de uma vez.
+    ok(await post('/api/erp/operacoes/movimentacoes', { values: { tipo: 'entrada', local_estoque_id: 2201, itens: [{ produto_id: 2202, quantidade: 5, custo_unitario: 10 }, { produto_id: 2201, quantidade: 1, custo_unitario: 34 }] } }, 'c15-lote-ok'), 201)
+    assert.deepEqual([await deposito(2201), await deposito(2202)], [{ fisica: 12, reservada: 0, custo: 34 }, { fisica: 5, reservada: 0, custo: 10 }])
+  })
+
+  await check('Cenário 16 — inventário salvo para depois e concluído: só ajusta ao concluir, pela diferença e pelo custo médio', async () => {
+    const inv = (chave, values) => post('/api/erp/operacoes/inventarios', { values: { local_estoque_id: 2201, motivo: 'Contagem de agosto', ...values } }, chave)
+    const rascunho = ok(await inv('c16-parcial', { salvar_para_depois: true, itens: [{ produto_id: 2201, quantidade_contada: 11 }, { produto_id: 2202, quantidade_contada: null }] }), 201)
+    assert.deepEqual(await deposito(2201), { fisica: 12, reservada: 0, custo: 34 }, 'salvar para depois não ajusta')
+    ok(await inv('c16-fim', { inventario_id: rascunho.record.id, itens: [{ produto_id: 2201, quantidade_contada: 11, quantidade_sistema: 12 }, { produto_id: 2202, quantidade_contada: 5, quantidade_sistema: 5 }] }), 201)
+    assert.deepEqual([await deposito(2201), await deposito(2202)], [{ fisica: 11, reservada: 0, custo: 34 }, { fisica: 5, reservada: 0, custo: 10 }])
+    const [ajuste] = await q("SELECT tipo, quantidade::float8 AS q, custo_unitario::float8 AS custo FROM erp.movimentacoes_estoque WHERE empresa_id=1 AND produto_id=2201 AND origem_tipo='inventario' ORDER BY id DESC LIMIT 1")
+    assert.deepEqual(ajuste, { tipo: 'ajuste_saida', q: -1, custo: 34 }, 'falta de 1 unidade, sem mexer no produto 2 que bateu')
+  })
+
+  await check('Cenário 17 — ajuste de custo médio: quantidade igual, custo novo e registro no histórico', async () => {
+    ok(await post('/api/erp/operacoes/movimentacoes', { values: { tipo: 'ajuste_custo', local_estoque_id: 2201, motivo: 'Nota do fornecedor corrigida', itens: [{ produto_id: 2202, custo_unitario: 12 }] } }, 'c17-custo'), 201)
+    assert.deepEqual(await deposito(2202), { fisica: 5, reservada: 0, custo: 12 })
+  })
+
+  await check('Cenário 18 — transferência entre locais: o saldo total da empresa não muda e o custo vai junto', async () => {
+    const total = async () => Number((await q('SELECT coalesce(sum(quantidade_fisica),0)::float8 AS t FROM erp.saldos_estoque WHERE empresa_id=1 AND produto_id=2202'))[0].t)
+    const antes = await total()
+    ok(await post('/api/erp/operacoes/transferencias', { values: { data: hoje, local_origem_id: 2201, local_destino_id: 101, produto_id: 2202, quantidade: 2 } }, 'c18-transf'), 201)
+    assert.deepEqual([await deposito(2202), await estoque(2202, 101)], [{ fisica: 3, reservada: 0, custo: 12 }, { fisica: 2, reservada: 0, custo: 12 }])
+    assert.equal(await total(), antes)
+    assert.equal((await post('/api/erp/operacoes/transferencias', { values: { data: hoje, local_origem_id: 2201, local_destino_id: 101, produto_id: 2202, quantidade: 50 } }, 'c18-demais')).status, 422, 'mais do que há no local')
+  })
+
+  await check('Cenário 19 — transferência entre contas bancárias: sai de uma, entra na outra; mesma conta é recusada', async () => {
+    ok(await post('/api/erp/operacoes/transferencias-financeiras', { values: { data: '2026-08-28', conta_origem_id: 2201, conta_destino_id: 2202, valor: 300, descricao: 'Troco do caixa' } }, 'c19-transf'), 201)
+    esperado.saldo[2201] -= 300; esperado.saldo[2202] += 300
+    assert.deepEqual([await saldo(2201), await saldo(2202)], [esperado.saldo[2201], esperado.saldo[2202]])
+    assert.equal((await post('/api/erp/operacoes/transferencias-financeiras', { values: { data: '2026-08-28', conta_origem_id: 2201, conta_destino_id: 2201, valor: 10 } }, 'c19-mesma')).status, 422)
+  })
+
+  let maquininha
+  await check('Cenário 20 — recebimento no cartão pela maquininha: taxa de 2% como despesa, líquido na maquininha e repasse previsto em 30 dias', async () => {
+    maquininha = Number(ok(await post('/api/erp/contas-financeiras', { values: { nome: 'Maquininha Cenários', tipo: 'maquininha', saldo_inicial: 0, data_saldo_inicial: '2026-08-01', status: 'ativo' } }), 201).record.id)
+    const adquirente = Number(ok(await post('/api/erp/fornecedores', { values: { nome: 'Adquirente Cenários', tipo: 'PJ', status: 'ativo' } }), 201).record.id)
+    const forma = ok(await post('/api/erp/financeiro/formas-pagamento', { values: { nome: 'Crédito Cenários', tipo: 'cartao_credito', taxa_percentual: 2, prazo_repasse_dias: 30, repasse: 'unico',
+      conta_maquininha_id: maquininha, conta_destino_id: 2201, categoria_taxa_id: cat.taxas, adquirente_id: adquirente } }), 201)
+    const t = await titulo('receber', 'c20-titulo', { descricao: 'Venda no cartão', numero_documento: 'C20', valor_total: 200, parcelas: [{ data_vencimento: '2026-08-18', valor: 200 }] })
+    const pago = ok(await post(`/api/erp/contas-receber-parcelas/${t.installments[0].id}/baixar`, { values: { valor: 200, data_pagamento: '2026-08-18', metodo_pagamento_id: Number(forma.id), conta_financeira_id: 2201 } }, 'c20-baixa'))
+    assert.deepEqual([pago.cartao.taxa, pago.cartao.liquido], [4, 196])
+    assert.deepEqual(pago.cartao.repasses.map(r => [r.data, Number(r.valor)]), [['2026-09-17', 196]])
+    assert.equal(await saldo(maquininha), 196, '200 recebidos − 4 de taxa, ainda na maquininha')
+    assert.equal(await saldo(2201), esperado.saldo[2201], 'o banco só recebe no repasse')
+    esperado.receita += 200
+  })
+
+  let pagamentoC21
+  await check('Cenário 21 — conciliação: extrato importado casa com o recebimento; desfazer devolve o lançamento para pendente', async () => {
+    const t = await titulo('receber', 'c21-titulo', { descricao: 'Pix de cliente', numero_documento: 'C21', valor_total: 150, conta_financeira_id: 2202, parcelas: [{ data_vencimento: '2026-08-29', valor: 150 }] })
+    ok(await post(`/api/erp/contas-receber-parcelas/${t.installments[0].id}/baixar`, { values: { valor: 150, data_pagamento: '2026-08-29', conta_financeira_id: 2202 } }, 'c21-baixa'))
+    esperado.receita += 150; esperado.saldo[2202] += 150
+    pagamentoC21 = Number((await q("SELECT id FROM erp.pagamentos WHERE chave_idempotencia='c21-baixa'"))[0].id)
+    const csv = ['Data;Histórico;Valor;Saldo', '29/08/2026;PIX CENARIOS CLIENTE;150,00;450,00'].join('\n')
+    ok(await post('/api/erp/bancos/importar-ofx', { accountId: 2202, fileName: 'extrato-cenarios.csv', content: csv, format: 'csv',
+      mapping: { coluna_data: 'Data', coluna_descricao: 'Histórico', coluna_valor: 'Valor', coluna_saldo: 'Saldo', formato_data: 'dd/mm/aaaa', separador: ';' } }), 201)
+    const transacao = Number((await q("SELECT id FROM erp.transacoes_bancarias WHERE empresa_id=1 AND descricao='PIX CENARIOS CLIENTE'"))[0].id)
+    const estado = async () => (await q('SELECT status FROM erp.transacoes_bancarias WHERE id=$1', [transacao]))[0].status
+    const contador = async () => ok(await call('/api/erp/menu/contadores')).conciliar
+    const pendentes = await contador()
+    assert.equal(await estado(), 'pendente')
+    ok(await post('/api/erp/operacoes/conciliar-transacao', { values: { transacao_bancaria_id: transacao, pagamento_id: pagamentoC21 } }, 'c21-conciliar'), 201)
+    assert.equal(await estado(), 'conciliada')
+    assert.equal(await contador(), pendentes - 1, 'o contador do menu baixa um')
+    assert.equal(await saldo(2202), esperado.saldo[2202], 'conciliar não muda o saldo')
+    ok(await post(`/api/erp/conciliacao/transacoes/${transacao}/desfazer`, { values: { motivo: 'Conferir de novo' } }))
+    assert.equal(await estado(), 'pendente')
+    assert.equal(await contador(), pendentes)
+  })
+
+  await check('Cenário 22 — renegociação: duas parcelas vencidas de 200 viram três de 120 com R$ 40 de desconto; soma que não fecha é recusada', async () => {
+    const t = await titulo('receber', 'c22-titulo', { descricao: 'Serviço antigo', numero_documento: 'C22', valor_total: 400, data_competencia: '2026-07-01', data_emissao: '2026-07-01',
+      parcelas: [{ data_vencimento: '2026-07-10', valor: 200 }, { data_vencimento: '2026-07-20', valor: 200 }] })
+    const origens = t.installments.map(i => Number(i.id))
+    const renegociar = (chave, values) => post('/api/erp/financeiro/renegociar', { values: { lado: 'receber', entidade_id: 2201, data_acordo: '2026-08-12', origens, encargos: 0, categoria_ajuste_id: cat.comercial, ...values } }, chave)
+    assert.equal((await renegociar('c22-errada', { numero: 'AC-CEN-0', motivo: 'Soma errada', desconto: 40, destinos: [{ data_vencimento: '2026-09-12', valor: 300 }] })).status, 422)
+    const acordo = ok(await renegociar('c22-acordo', { numero: 'AC-CEN-1', motivo: 'Acordo com o cliente', desconto: 40,
+      destinos: [{ data_vencimento: '2026-09-12', valor: 120 }, { data_vencimento: '2026-10-12', valor: 120 }, { data_vencimento: '2026-11-12', valor: 120 }] }), 201)
+    assert.deepEqual((await q('SELECT status FROM erp.contas_receber_parcelas WHERE id=ANY($1::bigint[]) ORDER BY id', [origens])).map(r => r.status), ['renegociado', 'renegociado'])
+    assert.deepEqual((await q('SELECT valor::text, status FROM erp.contas_receber_parcelas WHERE conta_receber_id=$1 ORDER BY numero_parcela', [acordo.titulo_id])).map(r => [r.valor, r.status]),
+      [['120.00', 'aberto'], ['120.00', 'aberto'], ['120.00', 'aberto']])
+  })
+
+  await check('Cenário 23 — mês fechado: bloqueia lançar e receber com data do mês; reabrir libera', async () => {
+    const fechamento = ok(await post('/api/erp/fechamentos', { modulo: 'financeiro', periodo_inicio: '2026-06-01', periodo_fim: '2026-06-30', motivo: 'Fechamento de junho' }))
+    const lancar = chave => post('/api/erp/titulos/pagar', { values: { fornecedor_id: 2202, descricao: 'Despesa de junho', numero_documento: chave, valor_total: 80, data_competencia: '2026-06-15', data_emissao: '2026-06-15',
+      categoria_id: cat.adm, conta_financeira_id: 2201, parcelas: [{ data_vencimento: '2026-06-30', valor: 80 }] } }, chave)
+    const bloqueado = await lancar('c23-junho')
+    assert.equal(bloqueado.status, 409); assert.equal(bloqueado.data.error.code, 'PERIOD_CLOSED')
+    assert.equal(Number((await q("SELECT count(*)::int n FROM erp.contas_pagar WHERE empresa_id=1 AND numero_documento='c23-junho'"))[0].n), 0)
+    ok(await call('/api/erp/fechamentos', { method: 'PATCH', body: { id: Number(fechamento.record.id), motivo: 'Lançamento esquecido' } }))
+    ok(await lancar('c23-junho-2'), 201)
+  })
+
+  await check('Cenário 24 — DRE de agosto bate centavo a centavo: receita, despesas por categoria do rateio e taxa do cartão', async () => {
+    const r = await dre('2026-08-01', '2026-08-31')
+    const lancamentos = ok(await call(`/api/erp/relatorios/dre?inicio=2026-08-01&fim=2026-08-31&categoria_id=${cat.receita}`)).records
+    assert.equal(linhaDre(r, 'Receita Cenários'), esperado.receita, `receita de agosto (${esperado.receita}): ${JSON.stringify(lancamentos)}`)
+    assert.equal(linhaDre(r, 'Despesas administrativas Cenários'), -600, 'parte administrativa do rateio')
+    assert.equal(linhaDre(r, 'Despesas comerciais Cenários'), -440, 'parte comercial do rateio (400) + desconto concedido no acordo de 12/08 (40)')
+    assert.equal(linhaDre(r, 'Taxas de cartão Cenários'), -4, 'taxa da maquininha')
+    const mesDaConversao = ok(await call(`/api/erp/relatorios/dre?inicio=${mesAtual}-01&fim=${fimMesAtual}&categoria_id=${cat.receita}`)).records
+    const numeroConvertida = (await q('SELECT numero FROM erp.vendas WHERE id=$1', [vendaConvertida]))[0].numero
+    assert.ok(mesDaConversao.some(l => Number(l.valor) === 300 && l.descricao.includes(numeroConvertida)), 'a venda do orçamento está no mês da conversão')
+    // A venda cancelada (cenário 9) e o orçamento não entram; julho e setembro ficam nos seus meses.
+    assert.equal(linhaDre(await dre('2026-09-01', '2026-09-30'), 'Despesas administrativas Cenários'), -500, 'aluguel de setembro')
+    assert.equal(linhaDre(await dre('2026-07-01', '2026-07-31'), 'Receita Cenários'), 400, 'título renegociado continua em julho')
+    // Visão de caixa: só o que entrou de fato em agosto nas categorias de receita.
+    const caixa = ok(await call('/api/erp/relatorios/dre?inicio=2026-08-01&fim=2026-08-31&visao=caixa'))
+    assert.ok(linhaDre(caixa, 'Receita Cenários') > 0)
+    return { receita: esperado.receita }
+  })
+
+  await check('Cenário 25 — fechamento do caixa: saldos das contas, entradas de agosto no fluxo e contas em atraso do cliente', async () => {
+    assert.deepEqual([await saldo(2201), await saldo(2202), await saldo(maquininha)], [esperado.saldo[2201], esperado.saldo[2202], 196],
+      'banco: 1.000 + 100 + 200 + 180 − 300; caixa: 300 + 150; maquininha: 196')
+    // Entradas realizadas em agosto (só estes cenários): 100 + 200 (após o estorno) + 180 + 150. Cartão entra só no repasse; transferência não é entrada.
+    const fluxo = await fluxoAgosto()
+    const entradas = dinheiro(Number(fluxo.entradas_realizadas) - Number(fluxoInicial.entradas_realizadas)), saidas = dinheiro(Number(fluxo.saidas_realizadas) - Number(fluxoInicial.saidas_realizadas))
+    // Agosto: 100 + 205 (estornado depois) + 200 + 180 + 150. O estorno entra como saída na data em que foi feito (hoje),
+    // não em agosto. Cartão entra só no repasse; transferência entre contas não é entrada.
+    assert.equal(entradas, 835, JSON.stringify({ entradas, saidas, fluxo, fluxoInicial }))
+    const [estorno] = await q("SELECT e.data_pagamento::text AS data, e.valor_liquido::text AS valor FROM erp.pagamentos o JOIN erp.pagamentos e ON e.estorno_de_pagamento_id=o.id WHERE o.chave_idempotencia='c3-resto'")
+    assert.deepEqual(estorno, { data: hoje, valor: '205.00' }, 'o estorno sai na data em que foi feito')
+    const aging = ok(await call(`/api/erp/relatorios/aging-receber?from=2026-01-01&to=${hoje}`)).records.find(r => r.cliente === 'Cliente Cenários')
+    const aberto = Number((await q(`SELECT coalesce(sum(p.valor - p.valor_pago),0)::numeric(14,2) AS v FROM erp.contas_receber c JOIN erp.contas_receber_parcelas p ON p.conta_receber_id=c.id
+      WHERE c.empresa_id=1 AND c.cliente_id=2201 AND c.excluido_em IS NULL AND p.excluido_em IS NULL AND p.status IN ('aberto','parcial','vencido')`))[0].v)
+    assert.equal(Number(aging.total), aberto, 'contas em atraso = tudo o que o cliente ainda deve')
+    assert.ok(Number(aging.vencido) > 0 && Number(aging.a_vencer) > 0, 'tem parcela vencida (renegociação) e a vencer (venda em 3 vezes)')
+    return { saldos: esperado.saldo, entradasAgosto: 630 }
   })
 }
