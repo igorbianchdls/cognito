@@ -87,9 +87,9 @@ export function CostCentersPage() {
       <DialogContent className="max-w-md">
         <DialogHeader><DialogTitle>{editing?.id ? 'Editar centro de custo' : 'Novo centro de custo'}</DialogTitle></DialogHeader>
         <div className="grid gap-4 py-2">
-          <div className="grid gap-2"><Label>Nome</Label><Input value={form.nome} onChange={event => setForm(current => ({ ...current, nome: event.target.value }))} autoFocus /></div>
-          <div className="grid gap-2"><Label>Código</Label><Input value={form.codigo} onChange={event => setForm(current => ({ ...current, codigo: event.target.value }))} /></div>
-          <div className="grid gap-2"><Label>Situação</Label><select className="erp-select" value={form.status} onChange={event => setForm(current => ({ ...current, status: event.target.value }))}><option value="ativo">Ativo</option><option value="inativo">Inativo</option></select></div>
+          <label className="grid gap-2"><span className="text-sm font-medium leading-none">Nome</span><Input value={form.nome} onChange={event => setForm(current => ({ ...current, nome: event.target.value }))} autoFocus /></label>
+          <label className="grid gap-2"><span className="text-sm font-medium leading-none">Código</span><Input value={form.codigo} onChange={event => setForm(current => ({ ...current, codigo: event.target.value }))} /></label>
+          <label className="grid gap-2"><span className="text-sm font-medium leading-none">Situação</span><select className="erp-select" value={form.status} onChange={event => setForm(current => ({ ...current, status: event.target.value }))}><option value="ativo">Ativo</option><option value="inativo">Inativo</option></select></label>
         </div>
         <DialogFooter><Button variant="outline" onClick={() => setEditing(null)}>Cancelar</Button><Button disabled={saving || !form.nome.trim()} onClick={() => void save()}>Salvar</Button></DialogFooter>
       </DialogContent>

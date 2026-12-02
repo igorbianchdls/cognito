@@ -65,6 +65,7 @@ export function ErpAsyncCatalogSelect({ label, type, value, selectedLabel, categ
       value={open ? query : choiceLabel}
       placeholder={value && !choiceLabel ? `Selecionado: ${value}` : placeholder || 'Buscar por nome ou código'}
       role="combobox"
+      aria-label={label || placeholder || 'Buscar por nome ou código'}
       aria-expanded={open}
       className="pl-9"
       onFocus={() => { setQuery(''); setOpen(true) }}

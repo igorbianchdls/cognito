@@ -116,7 +116,7 @@ function SimpleCatalogPage({ config }: { config: CatalogConfig }) {
       <DialogContent className="max-w-md">
         <DialogHeader><DialogTitle>{editing?.id ? `Editar ${config.singular}` : config.newLabel}</DialogTitle></DialogHeader>
         <div className="grid gap-4 py-2">
-          <div className="grid gap-2"><Label>Nome</Label><Input value={form.nome} placeholder={config.withAbbreviation ? 'Quilograma' : ''} onChange={event => setForm(current => ({ ...current, nome: event.target.value }))} autoFocus /></div>
+          <label className="grid gap-2"><span className="text-sm font-medium leading-none">Nome</span><Input value={form.nome} placeholder={config.withAbbreviation ? 'Quilograma' : ''} onChange={event => setForm(current => ({ ...current, nome: event.target.value }))} autoFocus /></label>
           {config.withAbbreviation ? <div className="grid gap-2"><Label>Abreviação</Label>
             <Input value={form.abreviacao} placeholder="KG" maxLength={12} onChange={event => setForm(current => ({ ...current, abreviacao: event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') }))} />
             <p className="text-[12px] text-[#777]">É o que aparece no produto, nas compras e nas notas. Até 12 letras ou números.{editing?.produtos ? ' Em uso por produtos: só o nome pode mudar.' : ''}</p>

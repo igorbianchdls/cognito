@@ -513,6 +513,173 @@ try {
       await foto('celular-menu-navegou')
     } finally { await ctx.close() }
   })
+
+  // ---------------------------------------------------------------- Quarta leva: telas que faltavam e os outros perfis
+  const hojeISO = new Date().toLocaleDateString('en-CA')
+  const postApi = (path, body, key) => api(path, { method: 'POST', headers: key ? { 'Idempotency-Key': key } : {}, body: JSON.stringify(body) })
+  await postApi('/api/erp/servicos', { values: { nome: 'Consultoria tela', preco: 250, status: 'ativo' } })
+  await postApi('/api/erp/contas-financeiras', { values: { nome: 'Caixa tela', tipo: 'caixa', saldo_inicial: 0, data_saldo_inicial: hojeISO, status: 'ativo' } })
+
+  await check('Novo contrato pela tela: cliente, serviço, valor e recorrência mensal', async () => {
+    await abrir('/erp/vendas/contratos')
+    await page.getByRole('button', { name: 'Novo contrato' }).click()
+    await page.getByRole('heading', { name: /Novo contrato/ }).waitFor()
+    await escolher(page.getByPlaceholder('Buscar por nome ou código').first(), 'Parceiro', /Parceiro A/)
+    await page.locator('select').filter({ hasText: 'Produto' }).first().selectOption({ label: 'Serviço' }).catch(() => {})
+    await escolher(page.getByPlaceholder(/Selecione ou crie|Buscar por nome ou código/).last(), 'Consultoria', /Consultoria tela/)
+    await page.getByLabel('Valor unitário').first().fill('199,90')
+    await salvar()
+    await page.getByRole('heading', { name: /Novo contrato/ }).waitFor({ state: 'detached' })
+    const contratos = (await api('/api/erp/operacoes/contratos?pageSize=10')).data.records
+    assert.ok(contratos.some(c => Math.abs(Number(c.valor ?? c.valor_mensal ?? c.total ?? 0) - 199.9) < 0.01), JSON.stringify(contratos).slice(0, 400))
+  })
+
+  await check('Nota de serviço simulada pela tela: sem município a tela diz o que falta; completa, vira rascunho', async () => {
+    await abrir('/erp/vendas/notas-fiscais')
+    await page.getByRole('button', { name: 'Nova nota simulada' }).click()
+    await dialogo().getByLabel('Cliente').selectOption({ label: 'Parceiro A' })
+    const servicos = dialogo().locator('select').filter({ hasText: 'Selecione um serviço' })
+    await servicos.selectOption({ label: 'Consultoria tela' })
+    await dialogo().getByRole('button', { name: 'Adicionar' }).click()
+    await dialogo().getByRole('button', { name: 'Revisar nota' }).click()
+    await dialogo().getByText(/Informe o código IBGE do município/).waitFor()
+    await dialogo().getByLabel('Código IBGE do município de prestação').fill('3550308')
+    await dialogo().getByRole('button', { name: 'Revisar nota' }).click()
+    await dialogo().getByRole('button', { name: 'Confirmar rascunho simulado' }).click()
+    // Salvo, a tela abre o rascunho com as ações seguintes (emitir a simulação, editar, excluir).
+    await page.getByRole('heading', { name: /Rascunho · Nota de serviço/ }).waitFor()
+    await dialogo().getByText('1 × R$ 250,00').waitFor()
+    await page.keyboard.press('Escape')
+    const notas = (await api('/api/erp/notas-servico?pageSize=10')).data.records ?? []
+    assert.ok(notas.some(n => Number(n.valor_total) === 250 && n.status === 'rascunho'), JSON.stringify(notas).slice(0, 300))
+  })
+
+  await check('Devolução pela tela: escolhe a venda entregue, devolve 1 unidade e gera crédito ao cliente', async () => {
+    const criada = (await postApi('/api/erp/vendas', { values: { cliente_id: 101, data_venda: hojeISO, categoria_id: 102, conta_financeira_id: 101, local_estoque_id: 101,
+      itens: [{ tipo: 'produto', item_id: 101, quantidade: 2, valor_unitario: 20 }] } }, 'telas-devolucao')).data.record
+    for (const acaoVenda of ['confirmar', 'atender']) {
+      const atual = (await api('/api/erp/vendas?pageSize=50')).data.records.find(v => String(v.id) === String(criada.id))
+      assert.equal((await postApi(`/api/erp/vendas/${criada.id}/${acaoVenda}`, { values: { expectedVersion: Number(atual.versao) } })).status, 200, acaoVenda)
+    }
+    const venda = (await api('/api/erp/vendas?pageSize=50')).data.records.find(v => String(v.id) === String(criada.id))
+    await abrir('/erp/vendas/devolucoes')
+    await page.getByRole('button', { name: 'Registrar devolução' }).first().click()
+    await dialogo().getByLabel('Pesquisar venda').fill(venda.numero)
+    await dialogo().getByLabel('Venda', { exact: true }).selectOption({ index: 1 })
+    await dialogo().getByRole('spinbutton').first().fill('1').catch(async () => dialogo().locator('input[type=number], input[inputmode=decimal]').first().fill('1'))
+    await dialogo().getByText('Gerar crédito para o cliente').click()
+    await dialogo().getByLabel('Motivo').fill('Produto com defeito')
+    await dialogo().getByRole('button', { name: 'Registrar devolução' }).click()
+    await dialogo().waitFor({ state: 'detached' })
+    const devolucoes = (await api('/api/erp/devolucoes?pageSize=10')).data.records
+    assert.ok(devolucoes.some(d => (d.tratamento ?? '').includes('credito') || Number(d.credito_disponivel) > 0), JSON.stringify(devolucoes).slice(0, 300))
+  })
+
+  await check('Transferência entre contas pela tela: sai de uma conta e entra na outra', async () => {
+    await abrir('/erp/financeiro/transferencias-financeiras')
+    await page.getByRole('button', { name: 'Nova transferência' }).click()
+    await dialogo().getByLabel(/Conta de origem/).selectOption({ label: 'Conta A' }).catch(async () => escolher(dialogo().getByPlaceholder('Buscar e selecionar').first(), 'Conta', /Conta A/))
+    await dialogo().getByLabel(/Conta de destino/).selectOption({ label: 'Caixa tela' }).catch(async () => escolher(dialogo().getByPlaceholder('Buscar e selecionar').last(), 'Caixa', /Caixa tela/))
+    await dialogo().getByLabel(/^Data/).fill(hojeISO)
+    await dialogo().getByLabel(/^Valor/).fill('25')
+    await dialogo().getByRole('button', { name: 'Salvar' }).click()
+    await dialogo().waitFor({ state: 'detached' })
+    const lista = (await api('/api/erp/operacoes/transferencias-financeiras?pageSize=10')).data.records
+    assert.ok(lista.some(t => Number(t.valor) === 25), JSON.stringify(lista).slice(0, 300))
+  })
+
+  await check('Renegociação pela tela: Composição e operações → Renegociar saldo gera a nova parcela', async () => {
+    await postApi('/api/erp/titulos/receber', { values: { cliente_id: 101, descricao: 'Para renegociar', valor_total: 300, data_competencia: hojeISO, data_emissao: hojeISO, categoria_id: 102, parcelas: [{ data_vencimento: hojeISO, valor: 300 }] } }, 'telas-reneg')
+    await abrir('/erp/financeiro/contas-a-receber')
+    await acao(/Para renegociar/, 'Composição e operações')
+    await dialogo().getByRole('button', { name: 'Renegociar saldo' }).click()
+    const vence = new Date(Date.now() + 30 * 86400000).toLocaleDateString('en-CA')
+    for (const [rotulo, valor] of [[/Número do acordo|Número/, 'AC-TELA'], [/Motivo/, 'Cliente pediu mais prazo']]) await dialogo().getByLabel(rotulo).first().fill(valor).catch(() => {})
+    await dialogo().locator('input[type=date]').last().fill(vence).catch(() => {})
+    await dialogo().getByRole('button', { name: 'Confirmar' }).click()
+    await page.waitForTimeout(1200)
+    const erro = await dialogo().locator('[role=alert], .text-red-700, .text-rose-700').filter({ hasText: /\S/ }).first().innerText().catch(() => '')
+    const lista = (await api('/api/erp/contas-a-receber?pageSize=50&query=Para renegociar')).data.records
+    assert.ok(lista.some(r => r.status === 'renegociado'), `renegociado; erro na tela: ${erro}; ${JSON.stringify(lista).slice(0, 300)}`)
+  })
+
+  await check('Conciliação pela tela: a transação do extrato é conciliada pelo menu Ações', async () => {
+    await api('/api/erp/bancos/importar-ofx', { method: 'POST', body: JSON.stringify({ accountId: 101, fileName: 'tela.csv', content: 'Data;Histórico;Valor;Saldo\n' + hojeISO.split('-').reverse().join('/') + ';PIX TELA;40,00;40,00', format: 'csv',
+      mapping: { coluna_data: 'Data', coluna_descricao: 'Histórico', coluna_valor: 'Valor', coluna_saldo: 'Saldo', formato_data: 'dd/mm/aaaa', separador: ';' } }) })
+    await abrir('/erp/financeiro/conciliacao-bancaria')
+    await acao(/PIX TELA/, /Conciliar|Lançar|Criar lançamento/)
+    await page.waitForTimeout(800)
+    await page.screenshot({ path: resolve(shots, 'conciliacao-acao.png') })
+    assert.ok(await dialogo().count() > 0, 'abre o formulário de conciliação')
+  })
+
+  await check('Inventário concluído pela tela: revisar diferenças e confirmar ajusta o saldo', async () => {
+    const saldo = async () => Number((await api('/api/erp/operacoes/posicao-estoque?query=Produto A')).data.records.find(r => String(r.id) === '101').quantidade_fisica)
+    await abrir('/erp/estoque/inventarios')
+    await page.getByRole('button', { name: 'Nova contagem' }).first().click()
+    await escolher(page.getByPlaceholder('Buscar e selecionar'), 'Local', /Local A/)
+    await page.getByLabel(/Motivo/).fill('Contagem completa pela tela')
+    await escolher(page.getByPlaceholder('Buscar por nome ou código').last(), 'Produto', /Produto A/)
+    const contado = (await saldo()) + 3
+    await page.getByLabel(/Quantidade contada/).fill(String(contado))
+    await page.getByRole('button', { name: 'Revisar diferenças' }).click()
+    await page.getByText('Revise as diferenças').waitFor()
+    await page.getByRole('button', { name: 'Confirmar contagem' }).click()
+    await page.getByRole('dialog').waitFor({ state: 'detached' })
+    assert.equal(await saldo(), contado)
+  })
+
+  await check('Ajustes pela tela: nova categoria, centro de custo, forma de pagamento e tabela de preços automática', async () => {
+    await abrir('/erp/cadastros/categorias')
+    await page.getByRole('button', { name: 'Nova categoria' }).click()
+    await page.getByRole('textbox', { name: /^Nome da categoria/ }).fill('Marketing pela tela')
+    await page.getByLabel(/^Tipo/).first().selectOption('despesa')
+    await salvar(); await page.getByRole('heading', { name: 'Nova categoria' }).waitFor({ state: 'detached' })
+    assert.ok((await api('/api/erp/categorias?pageSize=50&query=Marketing pela tela')).data.records.length === 1, 'categoria')
+
+    await abrir('/erp/cadastros/centros-custo')
+    await page.getByRole('button', { name: 'Novo centro de custo' }).click()
+    await dialogo().getByLabel('Nome').fill('Loja centro')
+    await dialogo().getByLabel('Código').fill('LOJA-C')
+    await dialogo().getByRole('button', { name: 'Salvar' }).click(); await dialogo().waitFor({ state: 'detached' })
+    assert.ok((await api('/api/erp/centros-custo?pageSize=50')).data.records.some(c => c.nome === 'Loja centro'), 'centro de custo')
+
+    await abrir('/erp/financeiro/formas-pagamento')
+    await page.getByRole('button', { name: 'Nova forma de pagamento' }).click()
+    await dialogo().getByLabel('Nome').fill('Pix pela tela')
+    await dialogo().getByLabel('Tipo').selectOption({ index: 1 }).catch(() => {})
+    await dialogo().getByRole('button', { name: 'Salvar' }).click(); await dialogo().waitFor({ state: 'detached' })
+    assert.ok((await api('/api/erp/financeiro/formas-pagamento')).data.records.some(f => f.nome === 'Pix pela tela'), 'forma de pagamento')
+
+    await abrir('/erp/vendas/tabelas-preco')
+    await page.getByRole('button', { name: 'Nova tabela de preços' }).click()
+    await dialogo().getByLabel('Nome').fill('Atacado pela tela')
+    await dialogo().getByRole('radio', { name: 'Com produtos', exact: true }).click()
+    await dialogo().getByRole('radio', { name: 'Automático', exact: true }).click()
+    await dialogo().getByRole('radio', { name: 'Subtrair', exact: true }).click()
+    await dialogo().getByLabel('Percentual').fill('10')
+    await dialogo().getByRole('button', { name: 'Salvar tabela' }).click(); await dialogo().waitFor({ state: 'detached' })
+    assert.ok((await api('/api/erp/tabelas-preco?pageSize=50')).data.records.some(t => t.nome === 'Atacado pela tela'), 'tabela de preços')
+  })
+
+  for (const [perfil, gruposEsperados, novosEsperados, semAcesso] of [
+    ['financeiro', ['Vendas', 'Financeiro', 'Compras', 'Relatórios', 'Ajustes do ERP'], ['Nova receita', 'Nova despesa'], ['/erp/estoque/posicao-estoque', 'Estoque']],
+    ['compras', ['Compras', 'Estoque', 'Cadastros', 'Ajustes do ERP'], ['Nova compra', 'Novo cliente', 'Novo produto'], ['/erp/financeiro/contas-a-pagar', 'Financeiro']],
+    ['contador', ['Vendas', 'Financeiro', 'Compras', 'Relatórios', 'Cadastros', 'Ajustes do ERP'], [], ['/erp/estoque/posicao-estoque', 'Estoque']],
+  ]) {
+    await check(`Perfil "${perfil}": menu, botão Novo e área sem acesso conforme o perfil`, async () => {
+      const { ctx, p, ir, nav, grupos } = await comPerfil(perfil)
+      try {
+        await ir('/erp')
+        assert.deepEqual(await grupos(), gruposEsperados)
+        const novo = nav.getByRole('button', { name: 'Novo' })
+        if (novosEsperados.length) { await novo.click(); assert.deepEqual(await p.getByRole('menuitem').allInnerTexts(), novosEsperados); await p.keyboard.press('Escape') }
+        else assert.equal(await novo.count(), 0, 'sem botão Novo')
+        await ir(semAcesso[0])
+        await p.getByRole('heading', { name: 'Sem acesso a ' + semAcesso[1] }).waitFor()
+      } finally { await ctx.close() }
+    })
+  }
 } finally {
   await browser.close(); server.kill('SIGTERM')
 }

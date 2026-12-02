@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode, cloneElement, isValidElement, useId, type ReactElement } from 'react'
 import { Loader2 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -40,7 +40,12 @@ export const primaryButtonClass = 'h-11 rounded-md bg-[#c9f20a] px-5 font-medium
 export const inputClass = 'h-10 w-full rounded-md border border-[#dfdfdc] bg-white px-3 text-sm disabled:opacity-60'
 
 export function Field({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
-  return <div className={`grid gap-1.5 ${className || ''}`}><Label className="text-xs font-medium text-gray-600">{label}</Label>{children}</div>
+  // Rótulo ligado ao campo quando ele é uma caixa de texto ou de seleção simples.
+  const autoId = useId()
+  const simple = isValidElement(children) && typeof children.type === 'string' && ['input', 'select', 'textarea'].includes(children.type)
+  const element = children as ReactElement<{ id?: string }>
+  const id = simple ? element.props.id ?? autoId : undefined
+  return <div className={`grid gap-1.5 ${className || ''}`}><Label htmlFor={id} className="text-xs font-medium text-gray-600">{label}</Label>{simple && !element.props.id ? cloneElement(element, { id }) : children}</div>
 }
 
 export function NativeSelect({ value, onChange, options, placeholder, disabled, label }: {
