@@ -97,7 +97,7 @@ try {
     await escolher(page.getByPlaceholder('Buscar por nome ou código'), 'Parceiro', /Parceiro A/)
     await page.locator('select').filter({ hasText: 'Receita A' }).first().selectOption({ label: 'Receita A' })
     await escolher(page.getByPlaceholder('Selecione ou crie um novo item'), 'Produto', /Produto A/)
-    await page.locator('tbody input[type=number]').first().fill('3')
+    await page.getByLabel('Quantidade').first().fill('3')
     await page.getByText('R$ 60,00').first().waitFor()
     assert.ok(!(await page.getByLabel('Valor unitário').inputValue()).includes('.'), 'valor com vírgula, não ponto')
     // Desconto digitado no formato brasileiro.

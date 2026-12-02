@@ -1,5 +1,6 @@
 "use client";
 import { ErpDocumentDetailsDialog } from '../../components/ErpDocumentDetailsDialog';
+import { ErpMoneyInput } from '@/products/erp/frontend/components/ErpFullForm';
 import { ErpCommercialDocumentButtons } from '../../components/ErpCommercialDocumentButtons';
 import { ErpPagination } from '../../components/ErpPagination';
 import { ErpHistoryPanel } from '@/products/erp/frontend/components/ErpHistoryPanel';
@@ -550,18 +551,17 @@ export function ServiceOrdersWorkspacePage() {
                       />
                       {(["quantidade", "valor", "desconto"] as const).map(
                         (key) => (
-                          <Input
+                          <ErpMoneyInput
                             key={key}
-                            type="number"
-                            min="0"
-                            step="0.01"
                             title={key}
+                            aria-label={key === "quantidade" ? "Quantidade" : key === "valor" ? "Valor unitário" : "Desconto"}
+                            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-right text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                             value={item[key]}
-                            onChange={(event) =>
+                            onValue={(value) =>
                               setItems((current) =>
                                 current.map((row) =>
                                   row.rowId === item.rowId
-                                    ? { ...row, [key]: event.target.value }
+                                    ? { ...row, [key]: value }
                                     : row,
                                 ),
                               )
@@ -610,7 +610,7 @@ export function ServiceOrdersWorkspacePage() {
             <Button variant="outline" onClick={() => setEditorOpen(false)}>
               Cancelar
             </Button>
-            <label className="text-sm">Desconto geral<Input type="number" step="0.01" value={generalDiscount} onChange={e=>setGeneralDiscount(e.target.value)}/></label>
+            <label className="text-sm">Desconto geral<ErpMoneyInput className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-right text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50" value={generalDiscount} onValue={setGeneralDiscount}/></label>
             <Button disabled={saving || !canManage} onClick={() => void save()}>
               {saving ? <Loader2 className="size-4 animate-spin" /> : null}
               Salvar ordem

@@ -123,7 +123,7 @@ export function ContractForm({ open, onOpenChange, onSaved }: { open: boolean; o
             <td><select className="erp-field" value={line.tipo} onChange={event => updateLine(line.rowId, { ...newLine(event.target.value as Line['tipo']), rowId: line.rowId })}><option value="servico">Serviço</option><option value="produto">Produto</option></select></td>
             <td><ErpAsyncCatalogSelect type={line.tipo} creatable value={line.itemId} selectedLabel={line.nome} placeholder="Selecione ou crie um novo item" onChange={(id, record) => updateLine(line.rowId, { itemId: id, nome: record.nome, valor: String(record.valor_padrao || 0) })} /></td>
             <td><input className="erp-field" maxLength={300} placeholder="Opcional" value={line.detalhes} onChange={event => updateLine(line.rowId, { detalhes: event.target.value })} /></td>
-            <td><input className="erp-field text-right" type="number" min="0.0001" step="0.0001" value={line.quantidade} onChange={event => updateLine(line.rowId, { quantidade: event.target.value })} /></td>
+            <td><ErpMoneyInput aria-label="Quantidade" className="erp-field text-right" value={line.quantidade} onValue={value => updateLine(line.rowId, { quantidade: value })} /></td>
             <td><div className="erp-field-money"><span>R$</span><ErpMoneyInput aria-label="Valor unitário" className="erp-field text-right" value={line.valor} onValue={value => updateLine(line.rowId, { valor: value })} /></div></td>
             <td><ErpMoneyInput aria-label="Desconto do item" className="erp-field text-right" value={line.desconto} onValue={value => updateLine(line.rowId, { desconto: value })} /></td>
             <td className="pt-4 text-right font-medium tabular-nums">{brl(total)}</td>

@@ -157,9 +157,12 @@ export function ErpFormTotals({ title, items }: { title: string; items: Array<{ 
   </div>
 }
 
-// Valor em reais no formato brasileiro: mostra com vírgula ("20,00") e aceita "1.234,56"; guarda com ponto ("1234.56"),
-// que é o que o servidor e os cálculos usam.
-export function ErpMoneyInput({ value, onValue, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'> & { value: string | number; onValue: (value: string) => void }) {
-  return <input {...props} type="text" inputMode="decimal" value={String(value ?? '').replace('.', ',')}
-    onChange={event => { const raw = event.target.value.replace(/[^\d,.-]/g, ''); onValue(raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw) }} />
+// Número no formato brasileiro (valores em reais, quantidades, percentuais): mostra com vírgula ("20,00") e aceita
+// "1.234,56"; entrega com ponto ("1234.56"), que é o que o servidor e os cálculos usam. Enquanto o campo está em foco,
+// mostra exatamente o que a pessoa digitou (para "1," não virar "1" no meio da digitação).
+export function ErpMoneyInput({ value, onValue, onBlur, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'> & { value: string | number | null | undefined; onValue: (value: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  return <input {...props} type="text" inputMode="decimal" value={draft ?? String(value ?? '').replace('.', ',')}
+    onBlur={event => { setDraft(null); onBlur?.(event) }}
+    onChange={event => { const raw = event.target.value.replace(/[^\d,.-]/g, ''); setDraft(raw); onValue(raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw) }} />
 }

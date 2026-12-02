@@ -143,9 +143,9 @@ export function SaleEditorDialog({ editorOpen, setEditorOpen, isQuote, editingSa
                 if (table) setItems(current => current.map(row => { if (row.rowId !== item.rowId) return row; const price = tablePriceFor(row, table); return price == null ? row : { ...row, valorUnitario: price.toFixed(2), precoTabela: true } }));
               }} /></td>
             <td><input className="erp-field" maxLength={300} placeholder="Opcional" value={item.detalhes || ''} onChange={event => updateItem(item.rowId, { detalhes: event.target.value })} /></td>
-            <td><input className="erp-field text-right" type="number" min="0.0001" step="0.0001" value={item.quantidade} onChange={event => {
-              const next = { ...item, quantidade: event.target.value }; const price = table ? tablePriceFor(next, table) : null;
-              updateItem(item.rowId, price == null ? { quantidade: event.target.value } : { quantidade: event.target.value, valorUnitario: price.toFixed(2), precoTabela: true });
+            <td><DecimalInput aria-label="Quantidade" className="erp-field text-right" value={item.quantidade} onValue={quantidade => {
+              const next = { ...item, quantidade }; const price = table ? tablePriceFor(next, table) : null;
+              updateItem(item.rowId, price == null ? { quantidade } : { quantidade, valorUnitario: price.toFixed(2), precoTabela: true });
             }} /></td>
             <td><div className="erp-field-money"><span title={item.precoTabela ? 'Preço da tabela aplicada' : undefined}>{item.precoTabela ? <Tag className="size-3.5 text-[#1f6feb]" /> : 'R$'}</span>
               <DecimalInput aria-label="Valor unitário" className="erp-field text-right" value={item.valorUnitario} onValue={value => updateItem(item.rowId, { valorUnitario: value, precoTabela: false })} /></div></td>
@@ -210,7 +210,7 @@ export function SaleEditorDialog({ editorOpen, setEditorOpen, isQuote, editingSa
         <ErpFormField label="Transportadora"><select className="erp-field" value={extras.transportadoraId} onChange={event => setExtra('transportadoraId', event.target.value)}><option value="">Nenhuma</option>{carriers.map(item => <option key={item.id} value={item.id}>{item.nome}</option>)}</select></ErpFormField>
         <ErpFormField label="Modalidade do frete"><select className="erp-field" value={extras.modalidadeFrete} onChange={event => setExtra('modalidadeFrete', event.target.value)}>{FREIGHT_MODES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></ErpFormField>
         <ErpFormField label="Volumes"><input type="number" min="0" step="1" className="erp-field" value={extras.volumes} onChange={event => setExtra('volumes', event.target.value)} /></ErpFormField>
-        <ErpFormField label="Peso bruto (kg)"><input type="number" min="0" step="0.001" className="erp-field" value={extras.pesoBruto} onChange={event => setExtra('pesoBruto', event.target.value)} /></ErpFormField>
+        <ErpFormField label="Peso bruto (kg)"><DecimalInput className="erp-field" value={extras.pesoBruto} onValue={value => setExtra('pesoBruto', value)} /></ErpFormField>
       </ErpFormGrid>
     </ErpFormSection> : null}
 
