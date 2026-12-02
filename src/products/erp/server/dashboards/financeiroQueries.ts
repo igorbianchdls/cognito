@@ -122,7 +122,7 @@ export async function financeiroQueries(ctx: DashboardContext): Promise<Dashboar
     {
       key: 'realizado',
       title: 'Fluxo de caixa realizado',
-      description: 'Movimentos de caixa por data; estornos afetam a data de sua realização.',
+      description: 'Movimentos de caixa por data; um estorno anula o valor na data do lançamento estornado.',
       kind: 'bar',
       format: 'currency',
       series: [

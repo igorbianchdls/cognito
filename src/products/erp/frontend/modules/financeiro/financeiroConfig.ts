@@ -111,7 +111,7 @@ export const financialAccountsConfig: ErpEntityConfig<ErpEntityRecord> = {
   primaryActionLabel: 'Nova conta financeira',
   columns: [
     { key: 'nome', label: 'Nome', width: 'min-w-[220px]' },
-    { key: 'tipo', label: 'Tipo' },
+    { key: 'tipo_nome', label: 'Tipo' },
     { key: 'banco', label: 'Banco' },
     { key: 'conta_contabil', label: 'Conta contábil', width: 'min-w-[200px]' },
     { key: 'agencia', label: 'Agência' },

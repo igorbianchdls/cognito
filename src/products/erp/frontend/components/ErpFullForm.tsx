@@ -4,7 +4,7 @@
 // cartões (as opcionais recolhíveis), campos com asterisco e ajuda, e rodapé fixo com "Cancelar" à esquerda e
 // "Salvar ▾" à direita (com "Salvar e criar outro" e outras ações no menu).
 import * as DialogPrimitive from '@radix-ui/react-dialog'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { cloneElement, isValidElement, useId, useState, type FormEvent, type ReactElement, type ReactNode } from 'react'
 import { ChevronDown, CircleHelp, Loader2, X } from 'lucide-react'
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -108,12 +108,18 @@ export function ErpFormField({ label, required, help, hint, span, children, html
   label: ReactNode; required?: boolean; help?: string; hint?: ReactNode; span?: 1 | 2 | 3 | 4 | 6 | 'full'; children: ReactNode; htmlFor?: string; className?: string
 }) {
   const spans = { 1: '', 2: 'md:col-span-2', 3: 'md:col-span-3', 4: 'md:col-span-4', 6: 'md:col-span-6', full: 'md:col-span-full' }
+  // Rótulo ligado ao campo (leitor de tela e clique no rótulo): uma caixa de texto ou de seleção simples recebe id próprio.
+  const autoId = useId()
+  const simple = !htmlFor && isValidElement(children) && typeof children.type === 'string' && ['input', 'select', 'textarea'].includes(children.type)
+  const element = children as ReactElement<{ id?: string }>
+  const fieldId = htmlFor ?? (simple ? element.props.id ?? autoId : undefined)
+  const content = simple && !element.props.id ? cloneElement(element, { id: fieldId }) : children
   return <div className={cn('grid content-start gap-1.5', span ? spans[span] : '', className)}>
-    <label htmlFor={htmlFor} className="flex items-center gap-1 text-[13px] text-[#3d434a]">
+    <label htmlFor={fieldId} className="flex items-center gap-1 text-[13px] text-[#3d434a]">
       {label}{required ? <span className="text-rose-600" aria-hidden>*</span> : null}
       {help ? <TooltipProvider delayDuration={150}><Tooltip><TooltipTrigger asChild><button type="button" className="text-[#5f6670]" aria-label={`Ajuda: ${typeof label === 'string' ? label : ''}`}><CircleHelp className="size-3.5" /></button></TooltipTrigger><TooltipContent className="max-w-xs text-[12px]">{help}</TooltipContent></Tooltip></TooltipProvider> : null}
     </label>
-    {children}
+    {content}
     {hint ? <p className="text-[12px] text-[#6f757c]">{hint}</p> : null}
   </div>
 }
@@ -134,7 +140,7 @@ export function ErpFormToggle({ label, checked, onChange, disabled, help }: { la
 export function ErpFormSegmented<T extends string>({ value, options, onChange, disabled, ariaLabel }: {
   value: T; options: Array<[T, string]>; onChange: (value: T) => void; disabled?: boolean; ariaLabel?: string
 }) {
-  return <div role="radiogroup" aria-label={ariaLabel} className="inline-flex w-fit overflow-hidden rounded-md border border-[#c9ced4]">
+  return <div role="radiogroup" aria-label={ariaLabel} className="inline-flex w-fit shrink-0 overflow-hidden rounded-md border border-[#c9ced4]">
     {options.map(([id, label]) => <button key={id} type="button" role="radio" aria-checked={value === id} disabled={disabled} onClick={() => onChange(id)}
       className={cn('border-r border-[#c9ced4] px-3.5 py-2 text-[14px] font-medium last:border-r-0', value === id ? 'bg-[#1f6feb] text-white' : 'bg-[#f6f8fb] text-[#1f4f9a] hover:bg-[#eaf1fb]')}>{label}</button>)}
   </div>

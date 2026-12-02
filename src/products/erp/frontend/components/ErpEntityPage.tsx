@@ -205,7 +205,7 @@ export function ErpEntityPage({ config }: { config: ErpEntityConfig }) {
         menuItems={[{ label: 'Atualizar dados', onSelect: () => void loadRecords() }]}
       />
       <ErpActionBar actions={[
-        ...(canManage && config.fields.length > 0 ? [{ label: `Novo ${config.singularLabel}`, primary: true, icon: <Plus className="size-4" />, onClick: () => { setEditingRecord(null); setDrawerOpen(true) } }] : []),
+        ...(canManage && config.fields.length > 0 ? [{ label: config.primaryActionLabel, primary: true, icon: <Plus className="size-4" />, onClick: () => { setEditingRecord(null); setDrawerOpen(true) } }] : []),
         ...(canManage && config.id === 'produtos' ? [{ label: 'Novo kit de produtos', accent: true, onClick: () => router.push('/erp/estoque/kits') }] : []),
         ...(canManage && ['clientes', 'fornecedores', 'produtos', 'servicos'].includes(config.id) ? [{ label: 'Importar planilha', onClick: () => router.push('/erp/cadastros/importacoes') }] : []),
       ]} />

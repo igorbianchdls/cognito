@@ -39,7 +39,7 @@ export const ERP_OPERATION_CONFIGS: Record<string, ErpOperationConfig> = {
   },
   movimentacoes: {
     moduleId: 'movimentacoes', resource: 'movimentacoes', title: 'Movimentações de estoque',
-    description: 'Razão imutavel de entradas, saídas, ajustes, transferências e estornos.', primaryAction: 'Novo ajuste',
+    description: 'Razão imutavel de entradas, saídas, ajustes, transferências e estornos.', primaryAction: 'Nova movimentação',
     columns: [
       { key: 'data', label: 'Data/hora', kind: 'date' }, { key: 'tipo', label: 'Tipo de movimentação', kind: 'status' },
       { key: 'produto', label: 'Produto' }, { key: 'local', label: 'Local' }, { key: 'quantidade', label: 'Total movimentado', kind: 'number' },

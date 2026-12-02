@@ -127,7 +127,7 @@ export function SaleEditorDialog({ editorOpen, setEditorOpen, isQuote, editingSa
         : <button type="button" className="inline-flex items-center gap-1.5 rounded-md bg-[#1f6feb] px-3 py-1.5 font-medium text-white" onClick={() => setPickingTable(true)}><Tag className="size-4" />{extras.tabelaPrecoId ? 'Trocar tabela de preços' : 'Aplicar tabela de preços à venda'}</button>}
     </div>}>
       <div className="overflow-x-auto"><table className="erp-items-table min-w-[960px]">
-        <thead><tr><th className="w-[110px]">Tipo</th><th>Produtos/Serviços <span className="text-rose-600">*</span></th><th>Detalhes do item</th><th className="w-[110px]">Quantidade <span className="text-rose-600">*</span></th>
+        <thead><tr><th className="w-[130px]">Tipo</th><th>Produtos/Serviços <span className="text-rose-600">*</span></th><th>Detalhes do item</th><th className="w-[110px]">Quantidade <span className="text-rose-600">*</span></th>
           <th className="w-[150px]">Valor unitário <span className="text-rose-600">*</span></th><th className="w-[120px]">Desconto</th><th className="w-[130px] text-right">Total</th><th className="w-10" /></tr></thead>
         <tbody>{items.map(item => {
           const catalog = item.tipo === 'produto' ? catalogs.products : catalogs.services;

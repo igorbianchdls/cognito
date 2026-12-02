@@ -27,6 +27,7 @@
     "erp:api-catalog": "node scripts/erp/api-catalog.mjs",
     "erp:api-catalog:write": "node scripts/erp/api-catalog.mjs --write",
     "erp:api-http-smoke": "node tests/erp/api-http-smoke.mjs",
+    "erp:telas-ui": "node tests/erp/telas-ui.mjs",
     "erp:stage6": "node tests/erp/stage6-validation.mjs",
     "erp:stage6:strict": "node tests/erp/stage6-validation.mjs --require-external",
     "erp:stage6:concurrency": "node tests/erp/stage6-two-connections.mjs",

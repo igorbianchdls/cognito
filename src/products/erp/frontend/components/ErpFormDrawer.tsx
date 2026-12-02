@@ -53,6 +53,7 @@ export function ErpFormDrawer({ config, open, onOpenChange, onSubmit, initialVal
   const defaults = (): Record<string, string> => ({
     ...(config.id === 'produtos' ? { unidade_medida: 'UN' } : {}),
     ...(config.id === 'contas-financeiras' ? { status: 'ativo', padrao: 'nao', saldo_inicial: '0', data_saldo_inicial: new Date().toLocaleDateString('en-CA') } : {}),
+    ...(config.fields.some(field => field.key === 'status') ? { status: 'ativo' } : {}),
     ...(hasRelations && config.id !== 'vendedores' ? { tipo: 'PJ', papeis: ({ clientes: 'cliente', fornecedores: 'fornecedor', transportadoras: 'transportadora' } as Record<string, string>)[config.id] ?? '' } : {}),
   })
   function reset(source?: Record<string, unknown> | null) {

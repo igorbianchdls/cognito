@@ -133,7 +133,7 @@ export function FinancialEntryForm({ side, open, onOpenChange, catalogs, onSaved
 
   const options = (list: Option[]) => list.map(item => <option key={item.id} value={item.id}>{item.nome}</option>)
   return <ErpFullForm open={open} onOpenChange={onOpenChange} title={receita ? 'Nova receita' : 'Nova despesa'} saving={saving} error={error}
-    cancelLabel="Voltar" onSubmit={() => save(false)} saveMenu={[{ label: `Salvar e criar outra`, onSelect: () => void save(true) }]}>
+    onSubmit={() => save(false)} saveMenu={[{ label: `Salvar e criar outra`, onSelect: () => void save(true) }]}>
     <ErpFormSection title="Informações do lançamento">
       <ErpFormGrid cols={4}>
         <ErpFormField label={receita ? 'Cliente' : 'Fornecedor'} required>

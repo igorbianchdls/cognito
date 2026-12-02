@@ -48,7 +48,7 @@ function Item({ item, pathname, onNavigate, count }: { item: NavigationItem; pat
   return <li>
     <button type="button" className={cn(x.item, active && !childActive && x.itemOn)} aria-current={active ? "page" : undefined} onClick={() => onNavigate(item.url)}>
       {item.icon ? <item.icon /> : null}<span>{item.title}</span>
-      {count ? <em className={x.contador} title={BADGE_TEXT[item.badge!]?.(count)} aria-label={BADGE_TEXT[item.badge!]?.(count)}>{count > 99 ? "99+" : count}</em> : null}
+      {count ? <em className={x.pendencias} title={BADGE_TEXT[item.badge!]?.(count)} aria-label={BADGE_TEXT[item.badge!]?.(count)}>{count > 99 ? "99+" : count}</em> : null}
     </button>
     {item.children && active ? <ul>
       {item.children.map((child) => <li key={child.url}>
