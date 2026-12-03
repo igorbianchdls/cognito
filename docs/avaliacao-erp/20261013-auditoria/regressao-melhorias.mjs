@@ -9,7 +9,7 @@ const professional = load('@/products/erp/server/servicos/ordensServicoRepositor
 const returns = load('@/products/erp/server/vendas/returnsRepository')
 const finance = load('@/products/erp/server/erpFinanceRepository')
 const management = load('@/products/erp/server/erpManagementRepository')
-const stockRepo = load('@/products/erp/server/erpStockRepository')
+const stockRepo = load('@/products/erp/server/estoque/stockRepository')
 let lastQuery = ''
 const results = [], rollback = new Error('QA_ROLLBACK_ONLY')
 try {

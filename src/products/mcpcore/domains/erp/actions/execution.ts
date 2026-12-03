@@ -10,7 +10,7 @@ import { createServiceInvoice } from '@/products/erp/server/fiscal/serviceInvoic
 import { createServiceOrder } from '@/products/erp/server/servicos/ordensServicoRepository'
 import { serviceOrderCreateSchema } from '@/products/erp/shared/professionalContracts'
 import { createManagementOperation } from '@/products/erp/server/erpManagementRepository'
-import { createStockOperation } from '@/products/erp/server/erpStockRepository'
+import { createStockOperation } from '@/products/erp/server/estoque/stockRepository'
 import { createSalesContract } from '@/products/erp/server/vendas/salesContracts'
 import { proposalEntity, proposalValues, type Proposal } from '../schemas/actionContracts'
 import { executeOperation, operationSnapshot } from './operations'

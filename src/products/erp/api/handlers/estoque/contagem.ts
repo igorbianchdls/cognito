@@ -2,7 +2,7 @@ import { withErpHttp } from '@/products/erp/api/http/handler'
 import { NextResponse } from 'next/server'
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
 import { erpErrorResponse, erpFailure } from '@/products/erp/api/http/responses'
-import { readInventoryDraft, readStockCountSnapshot } from '@/products/erp/server/erpStockRepository'
+import { readInventoryDraft, readStockCountSnapshot } from '@/products/erp/server/estoque/stockRepository'
 
  async function handleGET(request: Request) {
   const access = await resolveErpAccess('erp.estoque.ajustar')

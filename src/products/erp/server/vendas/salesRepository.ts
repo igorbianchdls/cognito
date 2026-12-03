@@ -14,7 +14,7 @@ import { assertErpPeriodOpen } from '@/products/erp/server/erpPeriodRepository'
 import {
     releaseStockForSale,
     reserveStockForSale
-} from '@/products/erp/server/erpStockRepository'
+} from '@/products/erp/server/estoque/stockRepository'
 import { assertCommercialReplay } from '@/products/erp/shared/commercialContracts'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { discountAmount, lineTotal, sumMoney } from '@/products/erp/shared/erpMoney'

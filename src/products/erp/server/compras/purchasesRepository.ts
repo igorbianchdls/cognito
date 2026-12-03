@@ -14,7 +14,7 @@ import { assertErpPeriodOpen } from '@/products/erp/server/erpPeriodRepository'
 import {
     receiveStockForPurchase,
     reverseStockForPurchase
-} from '@/products/erp/server/erpStockRepository'
+} from '@/products/erp/server/estoque/stockRepository'
 import { parseNfeXml } from '@/products/erp/server/fiscal/nfeParser'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import type { ErpEntityRecord } from '@/products/erp/shared/types'

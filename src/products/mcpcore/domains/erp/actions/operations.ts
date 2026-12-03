@@ -4,7 +4,7 @@ import { updateErpEntityRecord,getErpEntityRecord,confirmErpSale,confirmErpPurch
   settleReceivableInstallment,settlePayableInstallment,reverseErpPayment,updateErpSaleDraft,updateErpPurchaseDraft } from '@/products/erp/server/erpRepository'
 import { getErpTransactionClient } from '@/lib/postgres'
 import { archiveRegistration,archiveCommercialDraft,changeManualFinancialTitle } from '@/products/erp/server/erpCrudRepository'
-import { attendStockForSale } from '@/products/erp/server/erpStockRepository'
+import { attendStockForSale } from '@/products/erp/server/estoque/stockRepository'
 import { receivePurchaseItems } from '@/products/erp/server/servicos/ordensServicoRepository'
 import { convertQuoteToSale,runQuoteAction,runServiceOrderAction,createServiceOrder,lockCommercialConversion } from '@/products/erp/server/servicos/ordensServicoRepository'
 import {serviceOrderCreateSchema} from '@/products/erp/shared/professionalContracts'

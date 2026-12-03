@@ -7,13 +7,13 @@ Caminhos relativos a `src/products/erp/server/`. Legenda no [README](README.md).
 
 - **Físico**: o que está no local. **Reservado**: separado para vendas confirmadas. **Disponível** = físico − reservado.
 - Só produto com **controla estoque** tem saldo. Serviços nunca.
-- Fonte única de movimento: `erpStockRepository.ts` → `applyStockMovement()`. Toda entrada/saída passa por ela.
+- Fonte única de movimento: `estoque/stockRepository.ts` → `applyStockMovement()`. Toda entrada/saída passa por ela.
 
 ## Movimentos
 
 | # | Regra | Onde | Mensagem | Teste |
 |---|---|---|---|---|
-| ES-01 | Só produto ativo que controla estoque movimenta saldo. | `erpStockRepository.ts` → `lockStockBalance()` | "Produto N não encontrado ou inativo." / "O produto X não controla estoque." | ❌ |
+| ES-01 | Só produto ativo que controla estoque movimenta saldo. | `estoque/stockRepository.ts` → `lockStockBalance()` | "Produto N não encontrado ou inativo." / "O produto X não controla estoque." | ❌ |
 | ES-02 | Local de estoque precisa estar ativo e permitir o tipo de operação (entrada, saída, reserva…). Sem local informado, usa o padrão da empresa. | `resolveStockLocation()`; `ensureDefaultStockLocation()` | "Local de estoque não encontrado ou inativo." / "Este local não permite operações de X." | ❌ |
 | ES-03 | Saída não pode deixar o **disponível** negativo. | `regras/estoque.ts` → `validarSaidaEstoque()` | "Saldo insuficiente para X. Disponível para saída: N. …" | ✅ `etapas-4-5.test.ts` (ES-03) |
 | ES-04 | Movimentos de estoque usam **sempre o dia atual** (GE-01); a data histórica fica só no documento de origem. Contagem e transferência também. | `regras/estoque.ts` → `validarDataMovimento()` | "Movimentos de estoque devem usar o dia atual. …" / "A contagem deve ser registrada no dia atual." / "A transferência deve ser registrada no dia atual." | ✅ `etapas-4-5.test.ts` (ES-03/04) · O chat (`movimentar_estoque`) não aceita mais `data` (2026-11-26). |

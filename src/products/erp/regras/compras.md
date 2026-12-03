@@ -40,7 +40,7 @@ Confirmar gera a conta a pagar; **receber** é que aumenta o estoque. São etapa
 |---|---|---|---|---|
 | CP-20 | Só se recebe mercadoria de compra confirmada: rascunho (cotação ou compra não confirmada) e cancelada não. | **`regras/compras.ts` → `validarRecebimentoCompra()`**, via `servicos/ordensServicoRepository.ts` → `receivePurchaseItems()` (bloqueio de rascunho desde 2026-11-26) | "Confirme a compra antes de receber a mercadoria." / "Compra cancelada não pode ser recebida." | ✅ `regras/etapa-9.test.ts` |
 | CP-21 | Só se recebe item que controla estoque, até o saldo pendente do item (recebimento parcial permitido). | `receivePurchaseItems()` | "Item não controla estoque." / "Quantidade excede o saldo pendente de {item}." | ❌ (ferramenta `receber_compra` publicada, ainda não testada) |
-| CP-22 | Receber dá entrada no estoque no local escolhido (ou no local da compra / padrão) e atualiza o custo médio. | `receivePurchaseItems()`; `erpStockRepository.ts` → `applyStockMovement()` | — | ❌ |
+| CP-22 | Receber dá entrada no estoque no local escolhido (ou no local da compra / padrão) e atualiza o custo médio. | `receivePurchaseItems()`; `estoque/stockRepository.ts` → `applyStockMovement()` | — | ❌ |
 
 > A conferir: `receivePurchaseItems()` só recusa compra **cancelada**; não exige que esteja confirmada. Decidir se rascunho pode ser recebido.
 

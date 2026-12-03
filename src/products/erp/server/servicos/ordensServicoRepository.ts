@@ -29,7 +29,7 @@ import {
 import {
   createFinalStockDocument,
   resolveStockLocation,
-} from "@/products/erp/server/erpStockRepository";
+} from "@/products/erp/server/estoque/stockRepository";
 import { ErpDomainError } from "@/products/erp/shared/erpErrors";
 import { assertErpPeriodOpen } from "@/products/erp/server/erpPeriodRepository";
 import type {

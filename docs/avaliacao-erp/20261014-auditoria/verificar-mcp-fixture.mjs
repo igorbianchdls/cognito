@@ -9,7 +9,7 @@ const professional = load('@/products/erp/server/servicos/ordensServicoRepositor
 const returns = load('@/products/erp/server/vendas/returnsRepository')
 const finance = load('@/products/erp/server/erpFinanceRepository')
 const management = load('@/products/erp/server/erpManagementRepository')
-const stockRepo = load('@/products/erp/server/erpStockRepository')
+const stockRepo = load('@/products/erp/server/estoque/stockRepository')
 
 const contracts=load('@/products/erp/server/vendas/salesContracts')
 const commercial=load('@/products/erp/server/vendas/commercialRepository'), budget=load('@/products/erp/server/erpBudget')

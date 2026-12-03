@@ -4,7 +4,7 @@ import {writeFile,readFile} from 'node:fs/promises'
 import {connection} from '../../../scripts/erp/evolution-db.mjs'
 import {sourceLoader} from '../../../tests/erp/accounting-test-runtime.mjs'
 config({path:'.env.local',quiet:true})
-const load=sourceLoader(),pg=load('@/lib/postgres'),ctx=load('@/lib/erpDatabaseContext'),repo=load('@/products/erp/server/erpRepository'),professional=load('@/products/erp/server/servicos/ordensServicoRepository'),stock=load('@/products/erp/server/erpStockRepository'),imports=load('@/products/erp/server/erpImportRepository'),routines=load('@/products/erp/server/erpRoutineRepository')
+const load=sourceLoader(),pg=load('@/lib/postgres'),ctx=load('@/lib/erpDatabaseContext'),repo=load('@/products/erp/server/erpRepository'),professional=load('@/products/erp/server/servicos/ordensServicoRepository'),stock=load('@/products/erp/server/estoque/stockRepository'),imports=load('@/products/erp/server/erpImportRepository'),routines=load('@/products/erp/server/erpRoutineRepository')
 const actor={tenantId:2,actorId:3},tag='QA-OTTO-COM-CAD-'+Date.now(),results=[],rollback=new Error('QA_ROLLBACK');let seq=0,lastQuery=''
 const key=()=>tag+'-'+(++seq)
 const raw=connection();await raw.connect();await raw.query('BEGIN');await raw.query(await readFile('supabase/migrations/20261015010000_fix_supplier_product_write_policies.sql','utf8'));await raw.query("SELECT set_config('app.erp_empresa_id','2',true),set_config('app.erp_tenant_id','2',true),set_config('app.erp_user_id','3',true)");await raw.query('SET LOCAL ROLE erp_runtime');

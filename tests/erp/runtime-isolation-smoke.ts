@@ -7,7 +7,7 @@ import { Client } from 'pg'
 import { buildPostgresPoolConfig, closePool, runQuery } from '../../src/lib/postgres'
 import { runWithErpDatabaseContext } from '../../src/lib/erpDatabaseContext'
 import { listManagementOperation, searchErpOperationsCatalog } from '../../src/products/erp/server/erpManagementRepository'
-import { listStockOperation } from '../../src/products/erp/server/erpStockRepository'
+import { listStockOperation } from '../../src/products/erp/server/estoque/stockRepository'
 
 config({ path: '.env.local' })
 assert(process.env.SUPABASE_DB_URL, 'SUPABASE_DB_URL nao configurada.')

@@ -10,7 +10,7 @@ import type {CommercialDocumentKind} from './vendas/documentos/commercialPdf'
 import { runQuery } from '@/lib/postgres'
 import { ErpDomainError } from '../shared/erpErrors'
 import {listServiceInvoices,getServiceInvoice,validateServiceInvoice,getServiceInvoicePdf} from './fiscal/serviceInvoiceRepository'
-import { listStockOperation } from '@/products/erp/server/erpStockRepository'
+import { listStockOperation } from '@/products/erp/server/estoque/stockRepository'
 import type { ErpConnectedModuleId } from '@/products/erp/shared/moduleAccess'
 import { financialSummary, installmentDetails, registrationDetails, commercialPage, analysis,financialTitle } from './erpReadQueries'
 

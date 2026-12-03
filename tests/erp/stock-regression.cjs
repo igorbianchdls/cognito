@@ -48,7 +48,7 @@ const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Fortaleza'}).fo
       }, record, record.exports);
       return record.exports;
     }
-    const stock = load('src/products/erp/server/erpStockRepository.ts');
+    const stock = load('src/products/erp/server/estoque/stockRepository.ts');
     await db.exec(`
       INSERT INTO shared.empresas(id,name,slug) VALUES(1,'Local audit','local-audit');
       INSERT INTO shared.usuarios(id,email,full_name) VALUES(1,'owner@example.invalid','Owner'),(2,'adjuster@example.invalid','Adjuster');
