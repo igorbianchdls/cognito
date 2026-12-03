@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { createUnit, listUnits } from '../../../server/erpBrandsUnits'
+import { createUnit, listUnits } from '../../../server/cadastros/brandsUnits'
 import { resolveErpApiAccess } from '../../http/access'
 import { parseErpBody } from '../../http/responses'
 import { withErpHttp } from '../../http/handler'

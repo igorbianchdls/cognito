@@ -26,7 +26,7 @@ Caminhos relativos a `src/products/erp/server/`. Legenda no [README](README.md).
 
 | # | Regra | Onde | Mensagem | Teste |
 |---|---|---|---|---|
-| CB-20 | Forma de pagamento tem nome e tipo válidos; taxa de 0 a 100%, taxa fixa ≥ 0, repasse de 0 a 365 dias. | `erpPaymentMethods.ts` → `savePaymentMethod()` | "Informe o nome da forma de pagamento." / "Confira taxa (0 a 100%), taxa fixa e prazo do repasse (0 a 365 dias)." | ❌ |
+| CB-20 | Forma de pagamento tem nome e tipo válidos; taxa de 0 a 100%, taxa fixa ≥ 0, repasse de 0 a 365 dias. | `cadastros/paymentMethods.ts` → `savePaymentMethod()` | "Informe o nome da forma de pagamento." / "Confira taxa (0 a 100%), taxa fixa e prazo do repasse (0 a 365 dias)." | ❌ |
 | CB-21 | Cartão pela maquininha exige: conta do tipo "maquininha", conta bancária do repasse, categoria de despesa da taxa e adquirente cadastrada como fornecedor. Só cartão de crédito/débito usa maquininha. | `savePaymentMethod()` | "Escolha uma conta financeira do tipo "maquininha"." / "Escolha a adquirente (cadastrada como fornecedor) …" | ❌ |
 | CB-22 | Recebimento no cartão entra na maquininha; a taxa é calculada pelo ERP e não pode passar do recebimento (CR-14). | `erpCardReceipts.ts` → `applyCardReceipt()` | "A taxa do cartão não pode ser maior que o recebimento." | ❌ |
 | CB-23 | Recebimento no cartão cujo repasse já foi conciliado com o banco só é estornado depois de desfazer essa conciliação. | `erpCardReceipts.ts` → `cancelCardReceipt()` | "Este recebimento no cartão já teve repasse conciliado com o banco. …" | ❌ |

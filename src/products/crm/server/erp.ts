@@ -1,6 +1,6 @@
 // Ponte do CRM com o ERP: o contato (ou a empresa) vira cliente do ERP e o negócio vira orçamento ou venda, pelas mesmas
 // operações da API v1 do ERP, como a pessoa (perfil, capacidades, período fechado e versão valem igual à tela do ERP).
-// Os campos seguem o cadastro de clientes (erpRegistrationsRepository: nome, tipo, documento, email, telefone) e a venda
+// Os campos seguem o cadastro de clientes (cadastros/registrationsRepository: nome, tipo, documento, email, telefone) e a venda
 // (erpSalesRepository.createSaleRecord: cliente_id, tipo_documento, data_venda, itens com tipo, item_id, quantidade,
 // valor_unitario e desconto em reais).
 import { InboxError, type Person } from './db'

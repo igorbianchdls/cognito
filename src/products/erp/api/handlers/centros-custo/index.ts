@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { createCostCenter, listCostCenters } from '../../../server/erpCostCenters'
+import { createCostCenter, listCostCenters } from '../../../server/cadastros/costCenters'
 import { resolveErpApiAccess } from '../../http/access'
 import { parseErpBody } from '../../http/responses'
 import { withErpHttp } from '../../http/handler'
