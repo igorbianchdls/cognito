@@ -12,7 +12,7 @@ const management = load('@/products/erp/server/erpManagementRepository')
 const stockRepo = load('@/products/erp/server/estoque/stockRepository')
 
 const contracts=load('@/products/erp/server/vendas/salesContracts')
-const commercial=load('@/products/erp/server/vendas/commercialRepository'), budget=load('@/products/erp/server/erpBudget')
+const commercial=load('@/products/erp/server/vendas/commercialRepository'), budget=load('@/products/erp/server/contabilidade/budget')
 
 import { writeFile } from 'node:fs/promises'
 const actor={tenantId:2,actorId:3}, results=[], findings=[], rollback=new Error('QA_ROLLBACK_ONLY')
@@ -48,7 +48,7 @@ await context.runWithErpDatabaseContext({tenantId:2,userId:3,timeZone:'America/S
  const commissions=async(seller)=>commercial.commissionReport(2,{inicio:today,fim:today,vendedor_id:seller})
  const cashReceipt=async(saleId,value)=>{const ar=await rowsAR(saleId);return repo.settleReceivableInstallment({...actor,id:Number(ar[0].id),idempotencyKey:key('PAY'),values:{valor:value,conta_financeira_id:21,metodo_pagamento_id:21,data_pagamento:today}})}
 
- const periods=load('@/products/erp/server/erpPeriodRepository')
+ const periods=load('@/products/erp/server/contabilidade/periodRepository')
  const title=async(side,value=1000,entity)=>{
   if(side==='receber'){const s=await makeSale([{tipo:'servico',item_id:65,quantidade:1,valor_unitario:value}],entity?{cliente_id:entity}:{});return {id:Number((await rowsAR(s.saleId))[0].id),saleId:s.saleId,entity:entity||294}}
   const t=await repo.createErpEntityRecord({...actor,entityId:'contas-a-pagar',idempotencyKey:key('AP'),values:{fornecedor_id:entity||295,descricao:key('QA-OTTO-FIN'),valor_total:value,categoria_id:128,data_competencia:today,data_vencimento:today,conta_financeira_id:21,metodo_pagamento_id:21}});return {id:Number(t.id),entity:entity||295}
@@ -56,7 +56,7 @@ await context.runWithErpDatabaseContext({tenantId:2,userId:3,timeZone:'America/S
  const settle=(side,id,values,k=key('SETTLE'))=>(side==='receber'?repo.settleReceivableInstallment:repo.settlePayableInstallment)({...actor,id,idempotencyKey:k,values:{conta_financeira_id:21,metodo_pagamento_id:21,data_pagamento:today,...values}})
  const composition=(side,id)=>finance.getInstallmentComposition(2,side,id)
 
- const reports=load('@/products/erp/server/erpFinancialReports'),cash=load('@/products/erp/server/financeiro/cashReport'),dre=load('@/products/erp/server/erpDreReport'),common=load('@/products/erp/server/dashboards/common'),bank=load('@/products/erp/server/financeiro/bankImportRepository')
+ const reports=load('@/products/erp/server/erpFinancialReports'),cash=load('@/products/erp/server/financeiro/cashReport'),dre=load('@/products/erp/server/contabilidade/dreReport'),common=load('@/products/erp/server/dashboards/common'),bank=load('@/products/erp/server/financeiro/bankImportRepository')
  const sum=rows=>Math.round(rows.reduce((s,r)=>s+Number(r.valor||0),0)*100)/100
  const flow=async()=>(await client.query(reports.cashFlowSql(),[2,today,today])).rows[0]
  const result=async(type)=>sum((await client.query(type==='caixa'?cash.cashResultSql:reports.accrualResultSql(),[2,today,today])).rows)

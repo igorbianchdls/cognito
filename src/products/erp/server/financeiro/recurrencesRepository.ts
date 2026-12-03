@@ -1,7 +1,7 @@
 import { runQuery, withTransaction } from '@/lib/postgres'
 import { ErpDomainError } from '../../shared/erpErrors'
 import { createErpEntityWithClient, shiftDate, recurrenceOccurrenceIndex } from '../erpRepository'
-import { assertErpPeriodOpen } from '../erpPeriodRepository'
+import { assertErpPeriodOpen } from '../contabilidade/periodRepository'
 import { exigirRegra } from '../erpRegras'
 import { validarOcorrencia } from '../../regras/recorrencias'
 import { erpDateSchema } from '@/products/erp/shared/erpTransport'

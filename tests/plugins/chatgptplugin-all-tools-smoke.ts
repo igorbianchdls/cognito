@@ -22,7 +22,7 @@ import {getPluginConfig} from '../../src/products/mcpcore/hosts/chatgpt/config'
 import {getServiceInvoicePdf,getServiceInvoice} from '../../src/products/erp/server/fiscal/serviceInvoiceRepository'
 import {createServiceInvoiceLinkToken,verifyServiceInvoiceLinkToken} from '../../src/products/erp/server/fiscal/serviceInvoiceLinks'
 import {GET as downloadInvoice} from '../../src/products/erp/api/handlers/notas-servico/publicLink'
-import {closeErpPeriod} from '../../src/products/erp/server/erpPeriodRepository'
+import {closeErpPeriod} from '../../src/products/erp/server/contabilidade/periodRepository'
 import {GET as downloadCommercial} from '../../src/products/erp/api/handlers/documentos-comerciais/publicLink'
 
 // Real MCP SDK, repositories, approvals and RLS. Authentication is a fixture.

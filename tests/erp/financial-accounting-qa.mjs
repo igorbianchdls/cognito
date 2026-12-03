@@ -4,7 +4,7 @@ import {sourceLoader} from './accounting-test-runtime.mjs'
 import {config} from 'dotenv'
 import {connection} from '../../scripts/erp/evolution-db.mjs'
 config({path:'.env.local',quiet:true});mkdirSync('.cache/accounting',{recursive:true})
-const load=sourceLoader(),pg=load('@/lib/postgres'),ctx=load('@/lib/erpDatabaseContext'),dre=load('@/products/erp/server/erpDreReport'),db=connection(),checks=[]
+const load=sourceLoader(),pg=load('@/lib/postgres'),ctx=load('@/lib/erpDatabaseContext'),dre=load('@/products/erp/server/contabilidade/dreReport'),db=connection(),checks=[]
 const from='2026-10-01',to='2026-10-14',day=v=>v instanceof Date?v.toISOString().slice(0,10):String(v).slice(0,10),within=v=>v&&day(v)>=from&&day(v)<=to
 const round=v=>Math.sign(v)*Math.round((Math.abs(v)+1e-9)*100)/100,near=(a,b)=>assert(Math.abs(a-b)<0.021,`${a} != ${b}`)
 try{

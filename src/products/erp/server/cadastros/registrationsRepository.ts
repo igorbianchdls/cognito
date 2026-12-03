@@ -9,7 +9,7 @@ import { saveCustomerCommercialTerms } from '@/products/erp/server/vendas/commer
 import type { ErpConnectedModuleId } from '@/products/erp/shared/moduleAccess'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import type { ErpEntityRecord } from '@/products/erp/shared/types'
-import { accountingLink } from '../erpAccountingRepository'
+import { accountingLink } from '../contabilidade/accountingRepository'
 import { FINANCIAL_CATEGORY_LEAF_SQL, financialCategoryClassification } from '../financeiro/receivablesPayablesRepository'
 import { saveRegistrationRelations } from './registrationRelations'
 import { activeFromStatus, appendPagination, appendSearch, appendStatusFilter, appendTipoFilter, assertRequired, displayPersonType, editableModuleTables, money, normalizePersonType, numericId, optionalNumericId, optionalText, resolveCategoryId, saveEntityCategory, text, type CreateInput, type EditableModuleId, type ListInput, type UpdateInput } from '../erpRepositoryCore'

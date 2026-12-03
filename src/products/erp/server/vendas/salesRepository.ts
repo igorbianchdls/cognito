@@ -10,7 +10,7 @@ import { runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
 import { erpToday } from '@/products/erp/server/erpBusinessDate'
 import { assertCustomerCredit, assertDiscountLimit, assertTablePriceRules, cancelSaleCommissions, generateSaleCommissions, resolvePriceTable, saleSeller, saleTransport, sellerRules, tablePrice, type TablePrice } from '@/products/erp/server/vendas/commercialRules'
 import { nextDocumentNumber } from '@/products/erp/server/erpDocumentNumbers'
-import { assertErpPeriodOpen } from '@/products/erp/server/erpPeriodRepository'
+import { assertErpPeriodOpen } from '@/products/erp/server/contabilidade/periodRepository'
 import {
     releaseStockForSale,
     reserveStockForSale

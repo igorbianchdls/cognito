@@ -1,7 +1,7 @@
 import {validarParcelas} from '../regras/geral'
 import {exigirRegra} from './erpRegras'
 import type { SQLClient } from '@/lib/postgres'
-import { assertErpPeriodOpen } from './erpPeriodRepository'
+import { assertErpPeriodOpen } from './contabilidade/periodRepository'
 import { ErpDomainError } from '../shared/erpErrors'
 
 export type FinancialSide='pagar'|'receber'

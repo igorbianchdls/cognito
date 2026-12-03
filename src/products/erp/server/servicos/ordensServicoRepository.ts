@@ -11,7 +11,7 @@ import { nextDocumentNumber } from '@/products/erp/server/erpDocumentNumbers'
 import { runRecoverableErpAutomation } from '../erpAutomationRunner'
 import { isRetiredErpReport } from '@/products/erp/shared/reportCatalog'
 import { agingSql, cashFlowSql, commissionSummarySql, marginSql } from '../erpFinancialReports'
-import { dreCategoryRecords } from '../erpDreReport'
+import { dreCategoryRecords } from '../contabilidade/dreReport'
 import { processPurchaseRecurrences } from '../financeiro/recurrencesRepository'
 import { erpDateSchema } from '@/products/erp/shared/erpTransport'
 import { lineTotal, sumMoney } from '@/products/erp/shared/erpMoney'
@@ -31,7 +31,7 @@ import {
   resolveStockLocation,
 } from "@/products/erp/server/estoque/stockRepository";
 import { ErpDomainError } from "@/products/erp/shared/erpErrors";
-import { assertErpPeriodOpen } from "@/products/erp/server/erpPeriodRepository";
+import { assertErpPeriodOpen } from "@/products/erp/server/contabilidade/periodRepository";
 import type {
   FiscalPreflightIssue,
   FiscalPreflightResult,

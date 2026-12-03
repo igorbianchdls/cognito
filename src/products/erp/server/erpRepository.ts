@@ -8,7 +8,7 @@ import { saveCustomerCommercialTerms } from '@/products/erp/server/vendas/commer
 import type { ErpConnectedModuleId } from '@/products/erp/shared/moduleAccess'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import type { ErpEntityRecord } from '@/products/erp/shared/types'
-import { accountingLink, accountingSummary, createAccountingAccount, listAccountingAccounts, lockAccountingCompany, updateAccountingAccount } from './erpAccountingRepository'
+import { accountingLink, accountingSummary, createAccountingAccount, listAccountingAccounts, lockAccountingCompany, updateAccountingAccount } from './contabilidade/accountingRepository'
 import { financialCompositionSql } from './financeiro/financialComposition'
 import { createPurchaseRecord, listPurchaseRecords } from './compras/purchasesRepository'
 import { takeKpis } from './financeiro/financeKpis'

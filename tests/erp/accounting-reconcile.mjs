@@ -4,7 +4,7 @@ import {sourceLoader} from './accounting-test-runtime.mjs'
 import {config} from 'dotenv'
 import {connection} from '../../scripts/erp/evolution-db.mjs'
 config({path:'.env.local',quiet:true});mkdirSync('.cache/accounting',{recursive:true})
-const load=sourceLoader(),pg=load('@/lib/postgres'),ctx=load('@/lib/erpDatabaseContext'),dre=load('@/products/erp/server/erpDreReport'),db=connection(),checks=[]
+const load=sourceLoader(),pg=load('@/lib/postgres'),ctx=load('@/lib/erpDatabaseContext'),dre=load('@/products/erp/server/contabilidade/dreReport'),db=connection(),checks=[]
 const from='2026-09-01',to='2026-09-30',day=v=>v instanceof Date?v.toISOString().slice(0,10):String(v).slice(0,10),within=v=>v&&day(v)>=from&&day(v)<=to
 const round=v=>Math.sign(v)*Math.round((Math.abs(v)+1e-9)*100)/100,near=(a,b)=>assert(Math.abs(a-b)<0.021,`${a} != ${b}`)
 try{
@@ -59,7 +59,7 @@ try{
   rateios_financeiros:[{id:1,empresa_id:2,conta_receber_id:1,categoria_id:10,valor:30},{id:2,empresa_id:2,conta_receber_id:1,categoria_id:11,valor:70}],
   renegociacoes:[],devolucoes:[],movimentacoes_estoque:[],documentos_estoque:[]}
  async function fixtureQuery(sql,params){let transformed=sql,values=[...params],defs=[];for(const [table,rows]of Object.entries(fixtures)){values.push(JSON.stringify(rows));defs.push(`fixture_${table} AS (SELECT * FROM jsonb_populate_recordset(NULL::erp.${table},$${values.length}::jsonb))`);transformed=transformed.replaceAll('erp.'+table+' ','fixture_'+table+' ')}const recursive=/^WITH RECURSIVE /i.test(transformed);assert(!recursive);return(await db.query(/^WITH /i.test(transformed)?'WITH '+defs.join(',')+', '+transformed.replace(/^WITH /i,''):'WITH '+defs.join(',')+' '+transformed,values)).rows}
- const fixtureLoad=sourceLoader({'@/lib/postgres':{runQuery:fixtureQuery}}),fixtureDre=fixtureLoad('@/products/erp/server/erpDreReport')
+ const fixtureLoad=sourceLoader({'@/lib/postgres':{runQuery:fixtureQuery}}),fixtureDre=fixtureLoad('@/products/erp/server/contabilidade/dreReport')
  const comp=await fixtureDre.dreReport(2,{inicio:from,fim:to,visao:'competencia'}),cash=await fixtureDre.dreReport(2,{inicio:from,fim:to,visao:'caixa'}),reversed=await fixtureDre.dreReport(2,{inicio:'2026-10-01',fim:'2026-10-31',visao:'caixa'})
  near(comp.subtotais.lucro_liquido,100);near(cash.subtotais.lucro_liquido,40);near(reversed.subtotais.lucro_liquido,-40)
  assert.deepEqual(cash.grupos.find(g=>g.codigo===1).categorias.map(c=>c.total).sort((a,b)=>a-b),[12,28])

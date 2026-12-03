@@ -36,7 +36,7 @@ Valem para todas as áreas do ERP. Quando uma regra de área depende de uma dest
 
 | # | Regra | Onde | Mensagem | Teste |
 |---|---|---|---|---|
-| GE-40 | Nada pode ser criado, alterado ou excluído com data dentro de um período fechado do módulo (ou fechado para "todos"), até ele ser reaberto. | `erpPeriodRepository.ts` → `assertErpPeriodOpen()`; banco: triggers `validar_periodo_comercial_financeiro` e funções `exigir_periodos_abertos`, `validar_periodo_operacional_aberto` | "O período esta fechado para o módulo …" (`PERIOD_CLOSED`) | ❌ |
+| GE-40 | Nada pode ser criado, alterado ou excluído com data dentro de um período fechado do módulo (ou fechado para "todos"), até ele ser reaberto. | `contabilidade/periodRepository.ts` → `assertErpPeriodOpen()`; banco: triggers `validar_periodo_comercial_financeiro` e funções `exigir_periodos_abertos`, `validar_periodo_operacional_aberto` | "O período esta fechado para o módulo …" (`PERIOD_CLOSED`) | ❌ |
 
 ## Empresa e acesso
 

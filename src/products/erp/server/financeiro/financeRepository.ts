@@ -1,5 +1,5 @@
 import { runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
-import { assertErpPeriodOpen } from '@/products/erp/server/erpPeriodRepository'
+import { assertErpPeriodOpen } from '@/products/erp/server/contabilidade/periodRepository'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { decimalNumber, decimalText, scaledDecimal } from '@/products/erp/shared/erpMoney'
 import { requireOperationKey } from '@/products/erp/server/financeiro/settlementIdentity'

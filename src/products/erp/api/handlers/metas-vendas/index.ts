@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { salesGoalsReport, saveSalesGoal } from '../../../server/erpBudget'
+import { salesGoalsReport, saveSalesGoal } from '../../../server/contabilidade/budget'
 import { erpToday } from '../../../server/erpBusinessDate'
 import { resolveErpApiAccess } from '../../http/access'
 import { parseErpBody } from '../../http/responses'

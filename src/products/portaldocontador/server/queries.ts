@@ -1,7 +1,7 @@
 import { runQuery, runWithErpReadSnapshot } from "@/lib/postgres";
 import type { ErpAccessContext } from "@/products/erp/server/erpAccess";
 import { erpReadService } from "@/products/erp/server/erpReadService";
-import { dreReportRecords } from "@/products/erp/server/erpDreReport";
+import { dreReportRecords } from "@/products/erp/server/contabilidade/dreReport";
 import { listProfessionalReport } from "@/products/erp/server/servicos/ordensServicoRepository";
 import { requirePortalCapability } from "./access";
 import type {

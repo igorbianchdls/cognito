@@ -1,6 +1,6 @@
 import { runQuery, withTransaction } from '@/lib/postgres'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
-import { dreReport } from './erpDreReport'
+import { dreReport } from './dreReport'
 
 // Fase 2E: orçamento financeiro anual e metas de venda.
 type Actor = { tenantId: number; actorId: number }

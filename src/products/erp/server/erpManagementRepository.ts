@@ -4,7 +4,7 @@ import { isRetiredErpOperationReport } from '@/products/erp/shared/reportCatalog
 import { createSalesContract, generateContractSales } from './vendas/salesContracts'
 import { runQuery, withTransaction } from '@/lib/postgres'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
-import { assertErpPeriodOpen } from '@/products/erp/server/erpPeriodRepository'
+import { assertErpPeriodOpen } from '@/products/erp/server/contabilidade/periodRepository'
 import { readOperationPage } from './erpOperationPagination'
 import { erpToday } from '@/products/erp/server/erpBusinessDate'
 

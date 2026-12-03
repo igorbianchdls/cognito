@@ -12,7 +12,7 @@ const management = load('@/products/erp/server/erpManagementRepository')
 const stockRepo = load('@/products/erp/server/estoque/stockRepository')
 
 const contracts=load('@/products/erp/server/vendas/salesContracts')
-const commercial=load('@/products/erp/server/vendas/commercialRepository'), budget=load('@/products/erp/server/erpBudget')
+const commercial=load('@/products/erp/server/vendas/commercialRepository'), budget=load('@/products/erp/server/contabilidade/budget')
 
 import { writeFile } from 'node:fs/promises'
 const actor={tenantId:2,actorId:3}, results=[], findings=[], rollback=new Error('QA_ROLLBACK_ONLY')

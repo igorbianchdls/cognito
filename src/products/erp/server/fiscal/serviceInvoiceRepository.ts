@@ -12,7 +12,7 @@ import {renderServiceInvoicePdf,SERVICE_INVOICE_PDF_LAYOUT_VERSION} from './serv
 import {serviceInvoiceSimulator} from './serviceInvoiceSimulator'
 import {buildDps,nfseAccessKey,simulatedNfseXml} from './nfseDps'
 import {financialCompositionSql,reverseErpPayment} from '../erpRepository'
-import {assertErpPeriodOpen} from '../erpPeriodRepository'
+import {assertErpPeriodOpen} from '../contabilidade/periodRepository'
 import {fiscalPdfPath,uploadFiscalPdf,readFiscalPdf} from './fiscalPdfStorage'
 
 type Row=Record<string,unknown>

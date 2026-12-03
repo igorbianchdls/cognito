@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { accountingOptions } from '../../../server/erpAccountingRepository'
+import { accountingOptions } from '../../../server/contabilidade/accountingRepository'
 import { resolveErpApiAccess } from '../../http/access'
 import { withErpHttp } from '../../http/handler'
 import { ErpDomainError } from '../../../shared/erpErrors'

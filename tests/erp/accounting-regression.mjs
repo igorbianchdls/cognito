@@ -7,7 +7,7 @@ import {connection} from '../../scripts/erp/evolution-db.mjs'
 config({path:'.env.local',quiet:true});mkdirSync('.cache/accounting',{recursive:true})
 const migrations=['20261012110000_erp_contas_contabeis.sql','20261012111000_erp_classificacao_contabil_demo.sql'].map(file=>({file,sql:readFileSync('supabase/migrations/'+file,'utf8')}))
 const digests=Object.fromEntries(migrations.map(m=>[m.file,createHash('sha256').update(m.sql).digest('hex')]))
-const load=sourceLoader(),pg=load('@/lib/postgres'),context=load('@/lib/erpDatabaseContext'),repo=load('@/products/erp/server/erpRepository'),accounting=load('@/products/erp/server/erpAccountingRepository'),dre=load('@/products/erp/server/erpDreReport')
+const load=sourceLoader(),pg=load('@/lib/postgres'),context=load('@/lib/erpDatabaseContext'),repo=load('@/products/erp/server/erpRepository'),accounting=load('@/products/erp/server/contabilidade/accountingRepository'),dre=load('@/products/erp/server/contabilidade/dreReport')
 const db=connection(),checks=[];let serial=0
 async function denied(fn,code){const point='negative_'+(++serial);await db.query('SAVEPOINT '+point);try{await assert.rejects(fn,e=>!code||e.code===code)}finally{await db.query('ROLLBACK TO '+point);await db.query('RELEASE '+point)}}
 const near=(a,b)=>assert(Math.abs(Number(a)-Number(b))<0.011,`${a} != ${b}`)

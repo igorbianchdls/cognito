@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server'
 
 import { erpErrorResponse, parseErpBody } from '@/products/erp/api/http/responses'
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
-import { closeErpPeriod, listErpPeriodClosures, reopenErpPeriod } from '@/products/erp/server/erpPeriodRepository'
+import { closeErpPeriod, listErpPeriodClosures, reopenErpPeriod } from '@/products/erp/server/contabilidade/periodRepository'
 import { periodCloseSchema, periodReopenSchema } from '@/products/erp/shared/professionalContracts'
 
  async function handleGET() {

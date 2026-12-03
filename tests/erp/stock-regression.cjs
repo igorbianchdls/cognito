@@ -41,7 +41,7 @@ const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Fortaleza'}).fo
       vm.runInThisContext('(function(require,module,exports){' + code + '\n})', { filename:file })(name => {
         if (name === '@/lib/postgres') return pg;
         if (name === '@/products/erp/shared/erpErrors') return load('src/products/erp/shared/erpErrors.ts');
-        if (name === '@/products/erp/server/erpPeriodRepository') return load('src/products/erp/server/erpPeriodRepository.ts');
+        if (name === '@/products/erp/server/contabilidade/periodRepository') return load('src/products/erp/server/contabilidade/periodRepository.ts');
         if (name.startsWith('@/')) return load('src/' + name.slice(2) + '.ts');
         if (name.startsWith('.')) return load(path.resolve(path.dirname(file), name + '.ts'));
         return require(name);
@@ -182,7 +182,7 @@ const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Fortaleza'}).fo
       await assert.rejects(stock.readStockCountSnapshot(1,101,[101,999]),e=>e.code==='VALIDATION_ERROR');return {products:2,missingProductRejected:true};
     });
     await scenario('Closed stock period rejects new movement',async()=>{
-      const period=load('src/products/erp/server/erpPeriodRepository.ts');const closed=await period.closeErpPeriod({tenantId:1,actorId:1,modulo:'estoque',periodo_inicio:today,periodo_fim:today,motivo:'Local regression'});
+      const period=load('src/products/erp/server/contabilidade/periodRepository.ts');const closed=await period.closeErpPeriod({tenantId:1,actorId:1,modulo:'estoque',periodo_inicio:today,periodo_fim:today,motivo:'Local regression'});
       await assert.rejects(stock.applyStockMovement(client,{tenantId:1,actorId:1,produtoId:101,localEstoqueId:101,quantidade:1,custoUnitario:20,tipo:'entrada',origemTipo:'manual',chaveIdempotencia:'closed-output'}),e=>e.code==='PERIOD_CLOSED');
       await period.reopenErpPeriod({tenantId:1,actorId:1,id:Number(closed.id)});return {closedAndReopened:true};
     });

@@ -10,7 +10,7 @@ import { validarPrevisao } from '../../regras/contas-receber'
 import { runQuery, runWithErpTransactionClient, withTransaction, type SQLClient } from '@/lib/postgres'
 import { erpToday } from '@/products/erp/server/erpBusinessDate'
 import { nextDocumentNumber } from '@/products/erp/server/erpDocumentNumbers'
-import { assertErpPeriodOpen } from '@/products/erp/server/erpPeriodRepository'
+import { assertErpPeriodOpen } from '@/products/erp/server/contabilidade/periodRepository'
 import {
     receiveStockForPurchase,
     reverseStockForPurchase

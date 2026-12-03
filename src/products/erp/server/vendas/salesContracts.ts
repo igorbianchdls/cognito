@@ -3,7 +3,7 @@ import { exigirRegra } from '../erpRegras';
 import { erpToday } from '@/products/erp/server/erpBusinessDate'
 import { nextDocumentNumber } from '@/products/erp/server/erpDocumentNumbers'
 import { runQuery, withTransaction, type SQLClient } from "@/lib/postgres";
-import { assertErpPeriodOpen } from '../erpPeriodRepository';
+import { assertErpPeriodOpen } from '../contabilidade/periodRepository';
 import {
   contractSchema,
   assertCommercialReplay,

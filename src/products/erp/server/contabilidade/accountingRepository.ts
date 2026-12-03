@@ -1,7 +1,7 @@
 import { runQuery, type SQLClient } from '@/lib/postgres'
-import { accountingAccountSchema, accountingLinkSchema, ACCOUNTING_CLASSIFICATIONS } from '../shared/accountingContracts'
-import { ErpDomainError } from '../shared/erpErrors'
-import type { ErpEntityRecord } from '../shared/types'
+import { accountingAccountSchema, accountingLinkSchema, ACCOUNTING_CLASSIFICATIONS } from '../../shared/accountingContracts'
+import { ErpDomainError } from '../../shared/erpErrors'
+import type { ErpEntityRecord } from '../../shared/types'
 
 type Actor = { tenantId: number; actorId: number; values: Record<string, unknown> }
 export async function lockAccountingCompany(client: Pick<SQLClient, 'query'>, company: number) {
