@@ -6,7 +6,7 @@ import { kpiColumns } from './erpFinanceKpis'
 // Part of the ERP repository, split by area from erpRepository.ts. erpRepository.ts re-exports the public names.
 import { runQuery, type SQLClient } from '@/lib/postgres'
 import { saveCustomerCommercialTerms } from '@/products/erp/server/erpCommercialRules'
-import type { ErpConnectedModuleId } from '@/products/erp/server/erpModuleRegistry'
+import type { ErpConnectedModuleId } from '@/products/erp/shared/moduleAccess'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import type { ErpEntityRecord } from '@/products/erp/shared/types'
 import { accountingLink } from './erpAccountingRepository'

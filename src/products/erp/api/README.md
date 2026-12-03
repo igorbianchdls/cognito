@@ -51,7 +51,7 @@ Use um ambiente local/de testes com sessão autenticada. A API executa operaçõ
 - PATCH individual: `{ "values": { ... }, "expectedVersion": 1 }`.
 - DELETE individual: `{ "expectedVersion": 2 }`. **Desativa** o cadastro e preserva o histórico. Não é exclusão física.
 
-Outros módulos usam `[entityId]` para consultas e algumas criações. Não suponha que todos aceitam edição e exclusão por essa rota; consulte o registro de módulos em `server/erpModuleRegistry.ts`.
+Outros módulos usam `[entityId]` para consultas e algumas criações. Não suponha que todos aceitam edição e exclusão por essa rota; consulte o registro de módulos em `shared/moduleAccess.ts`.
 
 ### Contas a pagar e a receber
 

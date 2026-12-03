@@ -40,7 +40,6 @@ const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Fortaleza'}).fo
       const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020 } }).outputText;
       vm.runInThisContext('(function(require,module,exports){' + code + '\n})', { filename:file })(name => {
         if (name === '@/lib/postgres') return pg;
-        if (name === '@/products/erp/server/erpApi') return load('src/products/erp/shared/erpErrors.ts');
         if (name === '@/products/erp/shared/erpErrors') return load('src/products/erp/shared/erpErrors.ts');
         if (name === '@/products/erp/server/erpPeriodRepository') return load('src/products/erp/server/erpPeriodRepository.ts');
         if (name.startsWith('@/')) return load('src/' + name.slice(2) + '.ts');

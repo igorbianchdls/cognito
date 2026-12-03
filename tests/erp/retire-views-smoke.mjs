@@ -13,7 +13,7 @@ function repository(file){
  const exports={};
  vm.runInNewContext(compiled.outputText,{exports,module:{exports},require:id=>{
   if(id==='@/lib/postgres')return {runQuery:async()=>{queries++;return [];},withTransaction:()=>{throw Error('Unexpected transaction');}};
-  if(id==='@/products/erp/server/erpApi'||id==='@/products/erp/shared/erpErrors')return {ErpDomainError:DomainError};
+  if(id==='@/products/erp/shared/erpErrors')return {ErpDomainError:DomainError};
   if(id==='@/products/erp/shared/erpTransport')return {erpDateSchema:{safeParse:value=>/^\d{4}-\d{2}-\d{2}$/.test(value||'')?{success:true,data:value}:{success:false}}};
   if(id==='./erpCashReport')return {cashResultSql:()=>''};
   if(id==='./erpFinancialReports')return {cashFlowSql:()=>'SELECT 1',accrualResultSql:()=>'SELECT 1',agingSql:()=>'SELECT 1',commissionSummarySql:()=>'SELECT 1',commissionReleasedSql:()=>'SELECT 1',marginSql:()=>'SELECT 1',cmvSql:()=>'SELECT 1',accrualAllocationSql:()=>'SELECT 1'};
