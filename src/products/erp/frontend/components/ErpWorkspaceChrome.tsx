@@ -182,6 +182,7 @@ export function ErpStatusBadge({ status, label: customLabel, tone }: { status: s
     importada: 'Importada', recebida: 'Recebida', parcialmente_recebida: 'Recebida parcialmente',
     normal: 'Normal', repor: 'Repor', finalizado: 'Finalizado', finalizada: 'Finalizada', em_contagem: 'Em contagem',
     entrada: 'Entrada', saida: 'Saída', ajuste_entrada: 'Ajuste de entrada', ajuste_saida: 'Ajuste de saída', ajuste_custo: 'Ajuste de custo médio',
+    credito: 'Crédito', debito: 'Débito', conciliada: 'Conciliada', ignorada: 'Ignorada',
   }
   return (
     <span className={cn(

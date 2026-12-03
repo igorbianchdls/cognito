@@ -96,7 +96,7 @@ export function BankReconciliationPage() {
       setError(
         loadError instanceof Error
           ? loadError.message
-          : "Não foi possível carregar as sugestoes.",
+          : "Não foi possível carregar as sugestões.",
       );
     } finally {
       setLoading(false);
@@ -186,7 +186,7 @@ export function BankReconciliationPage() {
       setError(
         actionError instanceof Error
           ? actionError.message
-          : "Não foi possível ignorar a transacao.",
+          : "Não foi possível ignorar a transação.",
       );
     } finally {
       setBusy(null);
@@ -225,21 +225,21 @@ export function BankReconciliationPage() {
   }
 
   return (
-    <div className="grid gap-7">
+    <div className="flex min-w-0 flex-col">
       <ErpOperationsWorkspacePage
-        embedded
         config={ERP_OPERATION_CONFIGS["conciliacao-bancaria"]} refreshRevision={refreshRevision} onChanged={refreshAll}
       />
+      <div className="grid gap-7 px-5 pb-10 pt-6 md:px-8 lg:px-10">
       <BankStatementTools refreshRevision={refreshRevision} onChanged={refreshAll} />
       <section className="border-t pt-6">
         <div className="mb-4 flex items-center justify-between">
           <div>
             <h2 className="text-base font-semibold">
-              Sugestoes de correspondencia
+              Sugestões de correspondência
             </h2>
             <p className="mt-1 text-sm text-gray-600">
-              Correspondencias exatas podem ser confirmadas; casos aproximados
-              permanecem para revisao.
+              Correspondências exatas podem ser confirmadas; casos aproximados
+              ficam para revisão.
             </p>
           </div>
           <Button
@@ -263,8 +263,8 @@ export function BankReconciliationPage() {
                 <TableHead>Data</TableHead>
                 <TableHead>Extrato</TableHead>
                 <TableHead className="text-right">Valor</TableHead>
-                <TableHead>Correspondencia</TableHead>
-                <TableHead>Diferenca</TableHead>
+                <TableHead>Correspondência</TableHead>
+                <TableHead>Diferença</TableHead>
                 <TableHead className="w-28" />
               </TableRow>
             </TableHeader>
@@ -283,7 +283,7 @@ export function BankReconciliationPage() {
                     <TableCell className="text-right">
                       {formatErpCurrency(suggestion.valor)}
                     </TableCell>
-                    <TableCell>{suggestion.tipo === "repasse" ? "Repasse do cartão" : suggestion.tipo === "repasse_divergente" ? "Repasse do cartão (valor diferente)" : suggestion.tipo}</TableCell>
+                    <TableCell>{suggestion.tipo === "repasse" ? "Repasse do cartão" : suggestion.tipo === "repasse_divergente" ? "Repasse do cartão (valor diferente)" : suggestion.tipo === "exata" ? "Exata" : suggestion.tipo === "aproximada" ? "Aproximada" : suggestion.tipo}</TableCell>
                     <TableCell>
                       {formatErpCurrency(suggestion.diferenca_valor)} /{" "}
                       {suggestion.diferenca_dias} dia(s)
@@ -321,7 +321,7 @@ export function BankReconciliationPage() {
                     colSpan={6}
                     className="h-28 text-center text-gray-500"
                   >
-                    Nenhuma sugestao pendente.
+                    Nenhuma sugestão pendente.
                   </TableCell>
                 </TableRow>
               )}
@@ -331,7 +331,7 @@ export function BankReconciliationPage() {
       </section>
       <section className="border-t pt-6">
         <div className="mb-4">
-          <h2 className="text-base font-semibold">Conciliacoes recentes</h2>
+          <h2 className="text-base font-semibold">Conciliações recentes</h2>
           <p className="mt-1 text-sm text-gray-600">
             Histórico ativo com possibilidade de desfazer sem apagar o registro
             original.
@@ -342,7 +342,7 @@ export function BankReconciliationPage() {
             <TableHeader>
               <TableRow className="bg-gray-50">
                 <TableHead>Data</TableHead>
-                <TableHead className="erp-table-identity-heading">Descricao</TableHead>
+                <TableHead className="erp-table-identity-heading">Descrição</TableHead>
                 <TableHead>Origem</TableHead>
                 <TableHead className="text-right">Valor</TableHead>
                 <TableHead>Conciliada em</TableHead>
@@ -355,7 +355,7 @@ export function BankReconciliationPage() {
                   <TableRow key={item.transacao_bancaria_id}>
                     <TableCell>{formatErpValue(item.data)}</TableCell>
                     <TableCell>{item.descricao}</TableCell>
-                    <TableCell>{item.origem_conciliacao}</TableCell>
+                    <TableCell>{item.origem_conciliacao === "sugerida" ? "Sugestão" : "Manual"}</TableCell>
                     <TableCell className="text-right">
                       {formatErpCurrency(item.valor_conciliado)}
                     </TableCell>
@@ -386,6 +386,7 @@ export function BankReconciliationPage() {
           </Table>
         </div>
       </section>
+      </div>
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
         <DialogContent>
           <DialogHeader>
@@ -393,7 +394,7 @@ export function BankReconciliationPage() {
           </DialogHeader>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="grid gap-2">
-              <Label>Tolerancia em dias</Label>
+              <Label>Tolerância em dias</Label>
               <Input
                 type="number"
                 min="0"
@@ -403,7 +404,7 @@ export function BankReconciliationPage() {
               />
             </label>
             <label className="grid gap-2">
-              <Label>Tolerancia de valor</Label>
+              <Label>Tolerância de valor (R$)</Label>
               <Input
                 type="number"
                 min="0"

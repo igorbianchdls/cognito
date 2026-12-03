@@ -603,14 +603,28 @@ try {
     assert.ok(lista.some(r => r.status === 'renegociado'), `renegociado; erro na tela: ${erro}; ${JSON.stringify(lista).slice(0, 300)}`)
   })
 
-  await check('Conciliação pela tela: a transação do extrato é conciliada pelo menu Ações', async () => {
+  await check('Conciliação pela tela: cartões, e a transação do extrato é conciliada com o recebimento pelo menu Ações', async () => {
+    // Um recebimento de R$ 40 hoje na conta 101 e a mesma entrada no extrato dessa conta.
+    await postApi('/api/erp/titulos/receber', { values: { cliente_id: 101, descricao: 'Recebimento para conciliar', valor_total: 40, data_competencia: hojeISO, data_emissao: hojeISO, categoria_id: 102, parcelas: [{ data_vencimento: hojeISO, valor: 40 }] } }, 'telas-concilia')
+    const [parcela] = (await api('/api/erp/contas-a-receber?pageSize=5&query=Recebimento para conciliar')).data.records
+    const baixa = await postApi(`/api/erp/contas-receber-parcelas/${parcela.id}/baixar`, { values: { valor: 40, conta_financeira_id: 101, data_pagamento: hojeISO } }, 'telas-concilia-baixa')
+    assert.equal(baixa.status, 200, JSON.stringify(baixa.data).slice(0, 300))
     await api('/api/erp/bancos/importar-ofx', { method: 'POST', body: JSON.stringify({ accountId: 101, fileName: 'tela.csv', content: 'Data;Histórico;Valor;Saldo\n' + hojeISO.split('-').reverse().join('/') + ';PIX TELA;40,00;40,00', format: 'csv',
       mapping: { coluna_data: 'Data', coluna_descricao: 'Histórico', coluna_valor: 'Valor', coluna_saldo: 'Saldo', formato_data: 'dd/mm/aaaa', separador: ';' } }) })
     await abrir('/erp/financeiro/conciliacao-bancaria')
-    await acao(/PIX TELA/, /Conciliar|Lançar|Criar lançamento/)
-    await page.waitForTimeout(800)
+    await page.getByRole('heading', { name: 'Conciliação bancária' }).waitFor()
+    await page.getByRole('button', { name: /Pendentes/ }).first().waitFor()
+    await page.getByRole('button', { name: 'Adicionar transação' }).waitFor()
+    await acao(/PIX TELA/, 'Conciliar')
+    await dialogo().getByText(/Transação do extrato: .*PIX TELA/).waitFor()
+    await escolher(dialogo().getByPlaceholder('Buscar e selecionar'), 'conciliar', /Recebimento para conciliar/)
     await page.screenshot({ path: resolve(shots, 'conciliacao-acao.png') })
-    assert.ok(await dialogo().count() > 0, 'abre o formulário de conciliação')
+    await dialogo().getByRole('button', { name: 'Salvar' }).click()
+    await dialogo().waitFor({ state: 'detached' })
+    const [transacao] = (await api('/api/erp/operacoes/conciliacao-bancaria?query=PIX TELA')).data.records
+    assert.equal(transacao.status, 'conciliada')
+    await linha(/PIX TELA/).getByText('Conciliada').waitFor()
+    await page.screenshot({ path: resolve(shots, 'conciliacao-tela.png'), fullPage: true })
   })
 
   await check('Inventário concluído pela tela: revisar diferenças e confirmar ajusta o saldo', async () => {

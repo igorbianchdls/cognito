@@ -65,6 +65,13 @@ export const LIST_KPIS = {
     { id: 'andamento', label: 'Em andamento', tone: 'warning' },
     { id: 'todos', label: 'Todos', tone: 'info' },
   ],
+  // Conciliação: transações do extrato. Valor com sinal (crédito soma, débito subtrai).
+  conciliacao: [
+    { id: 'pendentes', label: 'Pendentes', tone: 'warning' },
+    { id: 'conciliadas', label: 'Conciliadas', tone: 'success' },
+    { id: 'ignoradas', label: 'Ignoradas' },
+    { id: 'todos', label: 'Todas', tone: 'info' },
+  ],
   notas: [
     { id: 'canceladas', label: 'Notas canceladas', tone: 'danger' },
     { id: 'pendentes', label: 'Pendentes', tone: 'warning' },

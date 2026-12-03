@@ -167,6 +167,8 @@ export async function listManagementOperation(tenantId: number, resource: string
        JOIN erp.contas_financeiras AS contas ON contas.empresa_id = transacoes.empresa_id AND contas.id = transacoes.conta_financeira_id
        WHERE transacoes.empresa_id = $1 AND transacoes.excluido_em IS NULL`,
       'data DESC, id DESC', input,
+      { kind: 'conciliacao',
+        above: (f, push) => (['credito', 'debito'].includes(f.tipo) ? ` AND tipo = ${push(f.tipo)}` : '') },
     )
   }
   if (resource === 'transferencias-financeiras') {
@@ -235,7 +237,7 @@ export async function createManagementOperation(input: ActorInput & {
       const accountId = requiredId(input.values.conta_financeira_id, 'Conta financeira')
       const value = amount(input.values.valor, 'Valor')
       const type = String(input.values.tipo || 'credito')
-      if (!['credito', 'debito'].includes(type)) throw new ErpDomainError('VALIDATION_ERROR', 'Tipo de transacao inválido.')
+      if (!['credito', 'debito'].includes(type)) throw new ErpDomainError('VALIDATION_ERROR', 'Tipo de transação inválido.')
       const transaction = await client.query(
         `INSERT INTO erp.transacoes_bancarias
            (empresa_id, conta_financeira_id, identificador_externo, data_transacao, tipo,
@@ -252,7 +254,7 @@ export async function createManagementOperation(input: ActorInput & {
     }
     if (input.resource === 'conciliar-transacao' && input.values.transferencia_financeira_id) {
       // Repasse da maquininha: o crédito no banco confirma a transferência pendente (data e valor do extrato).
-      const transactionId = requiredId(input.values.transacao_bancaria_id, 'Transacao bancária')
+      const transactionId = requiredId(input.values.transacao_bancaria_id, 'Transação bancária')
       const transferId = requiredId(input.values.transferencia_financeira_id, 'Repasse')
       const transaction = (await client.query(
         `SELECT * FROM erp.transacoes_bancarias WHERE empresa_id = $1 AND id = $2 AND status = 'pendente' AND excluido_em IS NULL FOR UPDATE`,
@@ -283,7 +285,7 @@ export async function createManagementOperation(input: ActorInput & {
       return rememberReconciliation({ id: String(reconciliation.rows[0].id), status: 'concluida', valor_conciliado: credited, diferenca: Math.round((credited - expected) * 100) / 100 })
     }
     if (input.resource === 'conciliar-transacao') {
-      const transactionId = requiredId(input.values.transacao_bancaria_id, 'Transacao bancária')
+      const transactionId = requiredId(input.values.transacao_bancaria_id, 'Transação bancária')
       const paymentId = requiredId(input.values.pagamento_id, 'Pagamento')
       const transactionResult = await client.query(
         `SELECT * FROM erp.transacoes_bancarias

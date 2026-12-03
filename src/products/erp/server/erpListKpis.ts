@@ -58,6 +58,10 @@ const DEFINITIONS: Record<ListKpiKind, KpiDefinition<string>> = {
     condicao: { concluidos: `status = 'finalizado'`, andamento: `status IN ('rascunho', 'em_contagem')`, todos: 'true' },
     valor: { concluidos: '0', andamento: '0', todos: '0' },
   },
+  conciliacao: {
+    condicao: { pendentes: `status = 'pendente'`, conciliadas: `status = 'conciliada'`, ignoradas: `status = 'ignorada'`, todos: 'true' },
+    valor: Object.fromEntries(['pendentes', 'conciliadas', 'ignoradas', 'todos'].map(id => [id, `CASE WHEN tipo = 'debito' THEN -valor ELSE valor END`])),
+  },
   notas: {
     condicao: {
       canceladas: `status IN ('cancelada', 'denegada')`, pendentes: `status NOT IN ('emitida', 'corrigida', 'cancelada', 'denegada')`,

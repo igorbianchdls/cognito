@@ -29,7 +29,7 @@ export type ErpOperationConfig = {
 export const ERP_OPERATION_CONFIGS: Record<string, ErpOperationConfig> = {
   'posicao-estoque': {
     moduleId: 'posicao-estoque', resource: 'posicao-estoque', title: 'Situação do estoque',
-    description: 'Saldo físico, reservas, disponibilidade, custo médio e necessidade de reposicao por local.',
+    description: 'Saldo físico, reservas, disponibilidade, custo médio e necessidade de reposição por local.',
     columns: [
       { key: 'produto', label: 'Produto' }, { key: 'sku', label: 'SKU' }, { key: 'local_estoque', label: 'Local' },
       { key: 'unidade_medida', label: 'U.M.' }, { key: 'quantidade_reservada', label: 'Reservado', kind: 'number' },
@@ -159,7 +159,7 @@ export const ERP_OPERATION_CONFIGS: Record<string, ErpOperationConfig> = {
   },
   'conciliacao-bancaria': {
     moduleId: 'conciliacao-bancaria', resource: 'conciliacao-bancaria', title: 'Conciliação bancária',
-    description: 'Transacoes do extrato comparadas com recebimentos e pagamentos do ERP.', primaryAction: 'Adicionar transacao',
+    description: 'Transações do extrato comparadas com recebimentos e pagamentos do ERP.', primaryAction: 'Adicionar transação',
     columns: [
       { key: 'data', label: 'Data', kind: 'date' }, { key: 'conta', label: 'Conta' }, { key: 'descricao', label: 'Descrição' },
       { key: 'tipo', label: 'Tipo', kind: 'status' }, { key: 'valor', label: 'Valor', kind: 'currency' },

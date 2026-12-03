@@ -45,7 +45,7 @@ function formatValue(value: unknown, kind?: string) {
     const [year, month, day] = normalized.split('-')
     return year && month && day ? `${day}/${month}/${year}` : String(value)
   }
-  if (typeof value === 'boolean') return value ? 'Sim' : 'Nao'
+  if (typeof value === 'boolean') return value ? 'Sim' : 'Não'
   return String(value).replaceAll('_', ' ')
 }
 
@@ -72,6 +72,8 @@ function AsyncCatalogSelect({ resource, source, value, onChange, required, trans
   const selectedLabel = value && selection.value === value ? selection.label : ''
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
+  // Fecha a lista um pouco depois de sair do campo (para o clique na opção valer); voltar ao campo cancela.
+  const closeTimer = useRef<number | undefined>(undefined)
 
   useEffect(() => {
     if (!open) return
@@ -95,12 +97,12 @@ function AsyncCatalogSelect({ resource, source, value, onChange, required, trans
         required={required && !value}
         role="combobox"
         aria-expanded={open}
-        onFocus={() => { setQuery(''); setOpen(true) }}
-        onBlur={() => window.setTimeout(() => setOpen(false), 120)}
+        onFocus={() => { window.clearTimeout(closeTimer.current); setQuery(''); setOpen(true) }}
+        onBlur={() => { closeTimer.current = window.setTimeout(() => setOpen(false), 120) }}
         onChange={(event) => { setQuery(event.target.value); setOpen(true) }}
       />
       {open ? (
-        <div className="absolute z-50 mt-1 max-h-56 w-full overflow-y-auto rounded-md border border-gray-200 bg-white p-1 shadow-lg">
+        <div role="listbox" className="mt-1 max-h-56 w-full overflow-y-auto rounded-md border border-gray-200 bg-white p-1 shadow-sm">
           {loading ? <div className="flex items-center gap-2 px-3 py-2 text-sm text-gray-500"><Loader2 className="size-4 animate-spin" />Buscando</div> : null}
           {!loading && !options.length ? <div className="px-3 py-2 text-sm text-gray-500">Nenhum resultado.</div> : null}
           {!loading ? options.map((option) => (
@@ -190,7 +192,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
   const loadRevision=useRef(0)
   const router = useRouter()
   // Cartões (contratos e situação do estoque), filtros de "Mais filtros" e período (movimentações).
-  const kpiKind: ListKpiKind | null = config.resource === 'contratos' ? 'contratos' : config.resource === 'posicao-estoque' ? 'estoque' : config.resource === 'movimentacoes' ? 'movimentacoes' : config.resource === 'inventarios' ? 'inventarios' : null
+  const kpiKind: ListKpiKind | null = config.resource === 'contratos' ? 'contratos' : config.resource === 'posicao-estoque' ? 'estoque' : config.resource === 'movimentacoes' ? 'movimentacoes' : config.resource === 'inventarios' ? 'inventarios' : config.resource === 'conciliacao-bancaria' ? 'conciliacao' : null
   const countOnly = kpiKind === 'estoque' || kpiKind === 'movimentacoes' || kpiKind === 'inventarios'
   const hasRowActions = Boolean(config.rowAction) || config.resource === 'contratos' || config.resource === 'inventarios'
   const hasPeriod = ['movimentacoes', 'inventarios', 'transferencias'].includes(config.resource)
@@ -292,7 +294,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
       if (dialogMode === 'row' && selectedRecord) bodyValues.transacao_bancaria_id = selectedRecord.id
       await createOperation.submit(`/api/erp/operacoes/${encodeURIComponent(activeResource)}`,{values:bodyValues})
       setDialogOpen(false)
-      setSuccess(dialogMode === 'row' ? 'Operação concluída.' : additionalValues.salvar_para_depois ? 'Contagem salva. Continue pelo menu da linha quando quiser.' : 'Registro salvo.')
+      setSuccess(dialogMode === 'row' ? (activeResource === 'conciliar-transacao' ? 'Transação conciliada.' : 'Operação concluída.') : additionalValues.salvar_para_depois ? 'Contagem salva. Continue pelo menu da linha quando quiser.' : 'Registro salvo.')
       await load()
       await onChanged?.()
     } catch (submitError) {
@@ -355,7 +357,8 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
     { id: 'periodicidade', label: 'Periodicidade', options: [['mensal', 'Mensal'], ['trimestral', 'Trimestral'], ['semestral', 'Semestral'], ['anual', 'Anual']] },
     { id: 'status', label: 'Situação', options: [['rascunho', 'Rascunho'], ['ativo', 'Ativo'], ['pausado', 'Pausado'], ['encerrado', 'Encerrado'], ['cancelado', 'Cancelado']] },
   ] : config.resource === 'posicao-estoque' ? (locations.length ? [{ id: 'local_estoque_id', label: 'Local de estoque', options: locations.map(option => [option.value, option.label] as [string, string]) }] : [])
-    : config.resource === 'movimentacoes' ? [{ id: 'tipo', label: 'Tipo', multiple: true, options: [['entrada', 'Entrada'], ['saida', 'Saída'], ['ajuste', 'Ajuste'], ['transferencia', 'Transferência'], ['estorno', 'Estorno']] }] : []
+    : config.resource === 'movimentacoes' ? [{ id: 'tipo', label: 'Tipo', multiple: true, options: [['entrada', 'Entrada'], ['saida', 'Saída'], ['ajuste', 'Ajuste'], ['transferencia', 'Transferência'], ['estorno', 'Estorno']] }]
+    : config.resource === 'conciliacao-bancaria' ? [{ id: 'tipo', label: 'Tipo', options: [['credito', 'Crédito (entrada)'], ['debito', 'Débito (saída)']] }] : []
 
   return (
     <div className={isWorkspace ? 'flex min-h-full min-w-0 flex-col bg-white' : 'space-y-6'}>
@@ -388,7 +391,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
       {isWorkspace ? null : <section className="grid border-y border-gray-200 bg-gray-50/60 sm:grid-cols-3">
         <div className="px-4 py-4"><div className="text-xs font-medium text-gray-500">Registros</div><div className="mt-1 text-xl font-semibold text-gray-950">{total}</div></div>
         <div className="border-t border-gray-200 px-4 py-4 sm:border-l sm:border-t-0"><div className="text-xs font-medium text-gray-500">Atenção nesta página</div><div className="mt-1 text-xl font-semibold text-gray-950">{attentionCount}</div></div>
-        <div className="border-t border-gray-200 px-4 py-4 sm:border-l sm:border-t-0"><div className="text-xs font-medium text-gray-500">{currencyColumn ? `${currencyColumn.label} nesta página` : 'Atualizacao'}</div><div className="mt-1 text-xl font-semibold text-gray-950">{monetaryTotal === null ? 'Em tempo real' : formatValue(monetaryTotal, 'currency')}</div></div>
+        <div className="border-t border-gray-200 px-4 py-4 sm:border-l sm:border-t-0"><div className="text-xs font-medium text-gray-500">{currencyColumn ? `${currencyColumn.label} nesta página` : 'Atualização'}</div><div className="mt-1 text-xl font-semibold text-gray-950">{monetaryTotal === null ? 'Em tempo real' : formatValue(monetaryTotal, 'currency')}</div></div>
       </section>}
 
       {error && !dialogOpen ? <div role="alert" className={`${isWorkspace ? 'mx-5 mt-4 md:mx-8 lg:mx-10' : ''} rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700`}>{error}</div> : null}
@@ -435,7 +438,9 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader><DialogTitle>{dialogMode === 'row' ? config.rowAction?.label : config.primaryAction}</DialogTitle><DialogDescription>Preencha os dados obrigatórios para concluir a operação.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>{dialogMode === 'row' ? config.rowAction?.label : config.primaryAction}</DialogTitle><DialogDescription>{dialogMode === 'row' && selectedRecord && config.resource === 'conciliacao-bancaria'
+            ? `Transação do extrato: ${formatValue(selectedRecord.data, 'date')} · ${String(selectedRecord.descricao ?? '')} · ${String(selectedRecord.tipo) === 'debito' ? '−' : ''}${formatValue(selectedRecord.valor, 'currency')}. Escolha o recebimento ou pagamento do ERP que corresponde a ela.`
+            : 'Preencha os dados obrigatórios para concluir a operação.'}</DialogDescription></DialogHeader>
           <div className="grid gap-4 py-2 sm:grid-cols-2">
             {activeFields.filter(field => activeResource !== 'inventarios' || !['produto_id', 'quantidade_contada'].includes(field.key)).map((field) => (
               <div key={field.key} className="space-y-2">
@@ -458,7 +463,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
 
       <Dialog open={ofxOpen} onOpenChange={setOfxOpen}>
         <DialogContent className="sm:max-w-lg">
-          <DialogHeader><DialogTitle>Importar extrato OFX</DialogTitle><DialogDescription>Transacoes repetidas são identificadas automaticamente pelo banco e pelo arquivo.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>Importar extrato OFX</DialogTitle><DialogDescription>Transações repetidas são identificadas automaticamente pelo banco e pelo arquivo.</DialogDescription></DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-2"><Label htmlFor="ofx-account">Conta financeira *</Label><AsyncCatalogSelect resource={config.resource} source="accounts" value={ofxAccountId} onChange={setOfxAccountId} required /></div>
             <div className="space-y-2"><Label htmlFor="ofx-file">Arquivo OFX *</Label><Input id="ofx-file" type="file" accept=".ofx,application/x-ofx" onChange={(event) => setOfxFile(event.target.files?.[0] || null)} /></div>
