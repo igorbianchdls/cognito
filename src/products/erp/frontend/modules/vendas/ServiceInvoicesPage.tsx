@@ -12,6 +12,7 @@ import {Table,TableHeader,TableBody,TableHead,TableRow,TableCell} from '@/compon
 import {ErpWorkspaceHeader,ErpSearchToolbar,ErpKpiCards,ErpStatusBadge} from '../../components/ErpWorkspaceChrome'
 import {ErpRecordIdentity} from '../../components/ErpRecordIdentity'
 import {parseErpResponse,ErpRequestError} from '../../services/erpProfessionalClient'
+import {FiscalCertificateSection} from './FiscalCertificateSection'
 import {serviceInvoiceInputSchema,serviceInvoiceTotals,SIMULATION_NOTICE,type ServiceInvoiceInput} from '../../../shared/serviceInvoiceContracts'
 
 type Note={id:string;numero:string;cliente:string;status:string;versao:number;valor_total:number;data_competencia:string;erro_mensagem?:string;pdf_url:string
@@ -155,6 +156,7 @@ export function ServiceInvoicesPage(){
    </fieldset>}
    {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
    <div className="flex justify-end gap-2"><Button variant="outline" disabled={busy} onClick={()=>setFiscalForm(null)}>Fechar</Button><Button disabled={busy} onClick={()=>void saveFiscal()}>Salvar dados fiscais</Button></div>
+   <FiscalCertificateSection enabled={!!fiscal}/>
   </DialogContent></Dialog>
  </div>
 }
