@@ -1,7 +1,7 @@
 import { isDryRun } from '@/lib/dryRun'
 import {createHash} from 'node:crypto'
 import {ErpDomainError} from '../../../shared/erpErrors'
-import {fiscalStorageConfiguration} from '../../fiscal/fiscalPdfStorage'
+import {fiscalStorageConfiguration} from '../../fiscal/pdf/fiscalPdfStorage'
 import type {CommercialDocumentKind} from './commercialPdf'
 export const COMMERCIAL_PDF_BUCKET='erp-comercial'
 const MAX=2*1024*1024

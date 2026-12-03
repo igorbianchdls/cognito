@@ -1,5 +1,5 @@
 import {create as createQr} from 'qrcode'
-import {SIMULATION_NOTICE} from '../../shared/serviceInvoiceContracts'
+import {SIMULATION_NOTICE} from '../../../shared/serviceInvoiceContracts'
 
 export const SERVICE_INVOICE_PDF_LAYOUT_VERSION=2
 type Row=Record<string,unknown>

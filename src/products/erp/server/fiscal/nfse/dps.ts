@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { validarCompetencia } from '../../regras/notas-servico'
+import { validarCompetencia } from '../../../regras/notas-servico'
 
 // DPS (Declaração de Prestação de Serviço) no formato da NFS-e Nacional. É o pedido que um provedor real recebe:
 // a simulação monta e valida exatamente este conteúdo; ligar o provedor real passa a ser só trocar o adaptador.

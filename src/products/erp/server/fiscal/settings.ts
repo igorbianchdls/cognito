@@ -1,7 +1,7 @@
 import {z} from 'zod'
 import {runQuery,withTransaction} from '@/lib/postgres'
 import {ErpDomainError} from '../../shared/erpErrors'
-import {validCnpj} from './nfseDps'
+import {validCnpj} from './nfse/dps'
 
 // Dados fiscais da empresa (prestador do DPS). Na simulação só o ambiente de homologação é usado.
 type Row=Record<string,unknown>

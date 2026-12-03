@@ -13,7 +13,7 @@ import { createSaleReturn } from '@/products/erp/server/vendas/returnsRepository
 import { makePayableEffective } from '@/products/erp/server/financeiro/financeRepository'
 import { PluginError } from '../../../shared/contracts'
 import { purchaseValues,type Proposal } from '../schemas/actionContracts'
-import {editServiceInvoice,actOnServiceInvoice} from '@/products/erp/server/fiscal/serviceInvoiceRepository'
+import {editServiceInvoice,actOnServiceInvoice} from '@/products/erp/server/fiscal/nfse/serviceInvoiceRepository'
 import {serviceInvoiceInputSchema} from '@/products/erp/shared/serviceInvoiceContracts'
 import {changeSalesContractState} from '@/products/erp/server/vendas/salesContracts'
 import {editSnapshot,type EditSnapshot} from './editSnapshot'

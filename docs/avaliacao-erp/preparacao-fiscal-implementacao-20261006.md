@@ -42,8 +42,8 @@ A emissão permanece desativada. A entrega prepara armazenamento, contratos, per
 | --- | --- |
 | `supabase/migrations/20261006010000_prepare_erp_fiscal_integration.sql` | Alterações de schema, índices, integridade, congelamento e políticas de acesso. |
 | `src/products/erp/shared/fiscalContracts.ts` | Validação de pedidos/retornos e interface do futuro adaptador de emissão, consulta e cancelamento. |
-| `src/products/erp/server/fiscal/fiscalIntegrationRepository.ts` | `recordFiscalAttempt` e `recordFiscalReturn`: persistência autenticada com idempotência/deduplicação. Não enviam pedidos externos. |
-| `src/products/erp/server/fiscal/nfeParser.ts` | Extração do ambiente, dados originais de emitente/destinatário, número dos itens, descontos e tributos do XML. |
+| `src/products/erp/server/fiscal/integrationRepository.ts` | `recordFiscalAttempt` e `recordFiscalReturn`: persistência autenticada com idempotência/deduplicação. Não enviam pedidos externos. |
+| `src/products/erp/server/fiscal/nfe/nfeParser.ts` | Extração do ambiente, dados originais de emitente/destinatário, número dos itens, descontos e tributos do XML. |
 | `src/products/erp/server/core/repository.ts` | Importação de XML de compra compatível com os novos campos e a proteção do documento. |
 | `src/products/erp/server/core/historyRepository.ts` | Associação fiscal ao fluxo existente de arquivos privados. |
 | `src/products/erp/server/servicos/ordensServicoRepository.ts` | Pré-validação de venda com ambiente explícito. |

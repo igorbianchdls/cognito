@@ -10,7 +10,7 @@ import { portalQuerySchema, type PortalTable } from "../shared/contracts";
 import { loadDashboard } from "@/products/erp/server/relatorios/dashboards/dashboardService";
 import { dashboardToday } from "@/products/erp/shared/dashboardContracts";
 import { attachmentDownload } from "@/products/erp/server/core/attachments";
-import { getServiceInvoicePdf } from "@/products/erp/server/fiscal/serviceInvoiceRepository";
+import { getServiceInvoicePdf } from "@/products/erp/server/fiscal/nfse/serviceInvoiceRepository";
 import { ErpDomainError } from "@/products/erp/shared/erpErrors";
 import { portalResponse, withPortalCompany, portalId } from "./http";
 import { runWithErpReadSnapshot } from "@/lib/postgres";

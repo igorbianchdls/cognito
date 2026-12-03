@@ -1,6 +1,6 @@
 import { isDryRun } from '@/lib/dryRun'
 import { createHash } from 'node:crypto'
-import { ErpDomainError } from '../../shared/erpErrors'
+import { ErpDomainError } from '../../../shared/erpErrors'
 
 export const FISCAL_PDF_BUCKET = 'erp-fiscal'
 export const FISCAL_PDF_MAX_BYTES = 2 * 1024 * 1024

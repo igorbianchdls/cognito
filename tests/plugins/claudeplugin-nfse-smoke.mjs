@@ -25,8 +25,8 @@ function load(name,parent=resolve(root,'entry.ts')) {
   return record.exports;
 }
 const postgres=load('@/lib/postgres'); const context=load('@/lib/erpDatabaseContext');let queue=Promise.resolve();
-const storageObjects=new Map(),fiscalStorage=load('@/products/erp/server/fiscal/fiscalPdfStorage');
-stubs['./fiscalPdfStorage']={...fiscalStorage,uploadFiscalPdf:async(file,bytes)=>{assert.equal(bytes.length,file.tamanho);if(storageObjects.has(file.caminho))assert.deepEqual(storageObjects.get(file.caminho),bytes);else storageObjects.set(file.caminho,Buffer.from(bytes));},readFiscalPdf:async file=>{assert(storageObjects.has(file.caminho));return Buffer.from(storageObjects.get(file.caminho));}};
+const storageObjects=new Map(),fiscalStorage=load('@/products/erp/server/fiscal/pdf/fiscalPdfStorage');
+stubs['../pdf/fiscalPdfStorage']={...fiscalStorage,uploadFiscalPdf:async(file,bytes)=>{assert.equal(bytes.length,file.tamanho);if(storageObjects.has(file.caminho))assert.deepEqual(storageObjects.get(file.caminho),bytes);else storageObjects.set(file.caminho,Buffer.from(bytes));},readFiscalPdf:async file=>{assert(storageObjects.has(file.caminho));return Buffer.from(storageObjects.get(file.caminho));}};
 stubs['@/lib/postgres']={...postgres,runQuery(sql,params){
   const ambient=postgres.getErpTransactionClient();if(ambient)return ambient.query(sql,params).then(r=>r.rows);
   const saved=context.getErpDatabaseContext();
@@ -137,7 +137,7 @@ async function main(){
     const listed=await tool('listar_notas_servico',{status:'emitida'});assert(listed.records.some(r=>Number(r.id)===id));
   });
   await check('Link temporário abre PDF e XML sem sessão e recusa token adulterado ou expirado',async()=>{
-    const {GET}=load('@/products/erp/api/handlers/notas-servico/publicLink'),links=load('@/products/erp/server/fiscal/serviceInvoiceLinks');
+    const {GET}=load('@/products/erp/api/handlers/notas-servico/publicLink'),links=load('@/products/erp/server/fiscal/nfse/serviceInvoiceLinks');
     const fetchLink=async url=>{const token=new URL(url).pathname.split('/').pop();return GET(new Request(url),{params:Promise.resolve({token})})};
     const n=await note(id),pdf=await fetchLink(n.record.pdf_url);assert.equal(pdf.status,200);assert.equal(pdf.headers.get('content-type'),'application/pdf');
     assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0,5).toString(),'%PDF-');assert.match(pdf.headers.get('cache-control'),/no-store/);
@@ -164,7 +164,7 @@ async function main(){
     const pdfs=(await db.query('SELECT versao,layout_versao FROM erp.notas_fiscais_pdfs WHERE empresa_id=2 AND nota_fiscal_id=$1 ORDER BY versao,layout_versao',[id])).rows;
     assert(pdfs.length>=3,'versões de PDF: '+pdfs.length);mkdirSync(OUT,{recursive:true});
     const files=await context.runWithErpDatabaseContext({tenantId:2,userId:1,readOnly:true},async()=>{
-      const repository=load('@/products/erp/server/fiscal/serviceInvoiceRepository');return [await repository.getServiceInvoicePdf(2,id,pdfs[0].versao,pdfs[0].layout_versao),await repository.getServiceInvoicePdf(2,id,pdfs.at(-1).versao,pdfs.at(-1).layout_versao)];});
+      const repository=load('@/products/erp/server/fiscal/nfse/serviceInvoiceRepository');return [await repository.getServiceInvoicePdf(2,id,pdfs[0].versao,pdfs[0].layout_versao),await repository.getServiceInvoicePdf(2,id,pdfs.at(-1).versao,pdfs.at(-1).layout_versao)];});
     writeFileSync(`${OUT}/nota-rascunho.pdf`,files[0].bytes);writeFileSync(`${OUT}/nota-cancelada.pdf`,files[1].bytes);
     assert.equal(files[1].bytes.subarray(0,5).toString(),'%PDF-');
   });

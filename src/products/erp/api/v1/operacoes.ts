@@ -18,7 +18,7 @@ import { contractExecutionBody, recurrenceExecutionBody, reversePaymentBody } fr
 import { commercialDeleteBody } from '../contracts/commercialDeletion'
 import { financialTitleDeleteBody } from '../contracts/financialTitles'
 
-import { fiscalSettingsSchema as fiscal_fiscalSettings_fiscalSettingsSchema } from '../../server/fiscal/fiscalSettings'
+import { fiscalSettingsSchema as fiscal_fiscalSettings_fiscalSettingsSchema } from '../../server/fiscal/settings'
 import { corpoConfirmar as anexos_confirmar_corpoConfirmar } from '../handlers/anexos/confirmar'
 import { prepareSchema as anexos_index_prepareSchema } from '../handlers/anexos/index'
 import { corpoDevolver as compras_devolver_corpoDevolver } from '../handlers/compras/devolver'

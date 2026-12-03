@@ -1,22 +1,24 @@
-import { listKpiAggregates, listKpiClause } from '../core/listKpis'
-import { takeKpis } from '../financeiro/financeKpis'
-import {erpToday} from '../core/businessDate'
+import { listKpiAggregates, listKpiClause } from '../../core/listKpis'
+import { takeKpis } from '../../financeiro/financeKpis'
+import {erpToday} from '../../core/businessDate'
 import {createHash} from 'node:crypto'
 import {withTransaction,runQuery,runWithErpTransactionClient,type SQLClient} from '@/lib/postgres'
 import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
-import {ErpDomainError} from '../../shared/erpErrors'
-import {canonicalRequest} from '../../shared/commercialContracts'
+import {ErpDomainError} from '../../../shared/erpErrors'
+import {canonicalRequest} from '../../../shared/commercialContracts'
 import {serviceInvoiceInputSchema,serviceInvoiceTotals,invoiceKeySchema,serviceInvoiceActionSchema,SIMULATION_NOTICE,
- type ServiceInvoiceInput,type ServiceInvoiceAction} from '../../shared/serviceInvoiceContracts'
-import {renderServiceInvoicePdf,SERVICE_INVOICE_PDF_LAYOUT_VERSION} from './serviceInvoicePdf'
-import {serviceInvoiceSimulator} from './serviceInvoiceSimulator'
-import {buildDps,nfseAccessKey,simulatedNfseXml} from './nfseDps'
-import {financialCompositionSql,reverseErpPayment} from '../core/repository'
-import {assertErpPeriodOpen} from '../contabilidade/periodRepository'
-import {fiscalPdfPath,uploadFiscalPdf,readFiscalPdf} from './fiscalPdfStorage'
+ type ServiceInvoiceInput,type ServiceInvoiceAction} from '../../../shared/serviceInvoiceContracts'
+import {renderServiceInvoicePdf,SERVICE_INVOICE_PDF_LAYOUT_VERSION} from '../pdf/serviceInvoicePdf'
+import {getFiscalProvider} from '../providers/registry'
+import {buildDps,nfseAccessKey,simulatedNfseXml} from './dps'
+import {financialCompositionSql,reverseErpPayment} from '../../core/repository'
+import {assertErpPeriodOpen} from '../../contabilidade/periodRepository'
+import {fiscalPdfPath,uploadFiscalPdf,readFiscalPdf} from '../pdf/fiscalPdfStorage'
 
 type Row=Record<string,unknown>
 const PROVIDER='simulador_local'
+const provider=()=>getFiscalProvider(PROVIDER)
+const request=(row:Row,payload:Record<string,unknown>={})=>({ambiente:'homologacao' as const,referencia_externa:String(row.referencia_externa),payload,token_secret_ref:''})
 const markers={demo:true,simulado:true,sem_validade_fiscal:true,aviso:SIMULATION_NOTICE}
 const fingerprint=(value:unknown)=>createHash('sha256').update(canonicalRequest(value)).digest('hex')
 function context(company:number,actor?:number){
@@ -255,7 +257,7 @@ export async function actOnServiceInvoice(company:number,actor:number,id:number,
     await references(client,company,serviceInvoiceInputSchema.parse(detail.input))
     if(Number(row.valor_total)<=0)throw new ErpDomainError('VALIDATION_ERROR','O total da nota deve ser maior que zero.')
     const prepared=await prepareDps(client,company,row,detail)
-    result=serviceInvoiceSimulator.emit(data.cenario,prepared.dps as {infDPS:{nDPS:number;serie:string}})
+    result=await provider().emit(request(row,{cenario:data.cenario,dps:prepared.dps}))
     // A tentativa exige o estado preparado; só o provedor simulado chega aqui.
     await client.query(`UPDATE erp.notas_fiscais SET status='aguardando_retorno',simulacao_cenario=$3,numero_dps=$4,serie_dps=$5,emitente_snapshot=$6::jsonb,
       integracao_snapshot=integracao_snapshot||$7::jsonb,payload_enviado=$8::jsonb,protocolo=$9,codigo_municipio_emissao=COALESCE($10,codigo_municipio_emissao) WHERE empresa_id=$1 AND id=$2`,
@@ -265,13 +267,13 @@ export async function actOnServiceInvoice(company:number,actor:number,id:number,
      integracao_snapshot:{...(row.integracao_snapshot as Row||{}),dps:prepared.dps,retencoes:prepared.retencoes,valor_liquido:prepared.valorLiquido}}
    }else if(data.acao==='consultar'){
     if(row.status!=='aguardando_retorno')throw new ErpDomainError('INVALID_STATE','A nota não está aguardando resultado. Use a consulta de detalhes.',409)
-    result=serviceInvoiceSimulator.consult()
+    result=await provider().consult(request(row))
    }else{
     if(row.status!=='emitida')throw new ErpDomainError('INVALID_STATE','Só notas simuladas emitidas podem ser canceladas.',409)
     // Leiaute nacional: código do motivo (1 erro na emissão, 2 serviço não prestado, 9 outros) e justificativa de 15 a 255 caracteres.
     if(!data.codigo_motivo)throw new ErpDomainError('VALIDATION_ERROR','Informe o código do motivo do cancelamento (1 erro na emissão, 2 serviço não prestado, 9 outros).',422,{campos:[{campo:'cMotivo',mensagem:'Obrigatório.'}]})
     if(!data.motivo||data.motivo.length<15)throw new ErpDomainError('VALIDATION_ERROR','A justificativa do cancelamento precisa ter ao menos 15 caracteres.',422,{campos:[{campo:'xMotivo',mensagem:'Mínimo de 15 caracteres.'}]})
-    result=serviceInvoiceSimulator.cancel(data.codigo_motivo)
+    result=await provider().cancel(request(row,{codigo_motivo:data.codigo_motivo}))
     await reverseRetention(client,company,actor,row,data.motivo)
    }
    const before=row.status

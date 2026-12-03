@@ -4,10 +4,10 @@ import {createHash} from 'node:crypto'
 import {connection} from '../../scripts/erp/evolution-db.mjs'
 import {runWithErpDatabaseContext} from '../../src/lib/erpDatabaseContext'
 import {runWithErpTransactionClient,type SQLClient} from '../../src/lib/postgres'
-import {recordFiscalAttempt,recordFiscalReturn} from '../../src/products/erp/server/fiscal/fiscalIntegrationRepository'
+import {recordFiscalAttempt,recordFiscalReturn} from '../../src/products/erp/server/fiscal/integrationRepository'
 import {importErpPurchaseInvoice} from '../../src/products/erp/server/core/repository'
 import {getDocumentHistory,getDocumentFile} from '../../src/products/erp/server/core/historyRepository'
-import {parseNfeXml} from '../../src/products/erp/server/fiscal/nfeParser'
+import {parseNfeXml} from '../../src/products/erp/server/fiscal/nfe/nfeParser'
 
 const db=connection()
 const migration=readFileSync('supabase/migrations/20261006010000_prepare_erp_fiscal_integration.sql','utf8').replace(/^BEGIN;\s*/,'').replace(/COMMIT;\s*$/,'')

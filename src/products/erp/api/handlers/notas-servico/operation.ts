@@ -4,7 +4,7 @@ import {withErpHttp} from '../../http/handler'
 import {resolveErpApiAccess} from '../../http/access'
 import {parseErpBody,erpFailure} from '../../http/responses'
 import {serviceInvoiceActionSchema,simulationScenarioSchema} from '../../../shared/serviceInvoiceContracts'
-import {actOnServiceInvoice,validateServiceInvoice,getServiceInvoicePdf,getServiceInvoiceXml} from '../../../server/fiscal/serviceInvoiceRepository'
+import {actOnServiceInvoice,validateServiceInvoice,getServiceInvoicePdf,getServiceInvoiceXml} from '../../../server/fiscal/nfse/serviceInvoiceRepository'
 
 type RouteContext={params:Promise<{id:string;operation?:string}>}
 const access=async(manage=false)=>resolveErpApiAccess(manage?'erp.vendas.gerenciar':'erp.vendas.visualizar')

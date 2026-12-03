@@ -15,7 +15,7 @@ import {
     receiveStockForPurchase,
     reverseStockForPurchase
 } from '@/products/erp/server/estoque/stockRepository'
-import { parseNfeXml } from '@/products/erp/server/fiscal/nfeParser'
+import { parseNfeXml } from '@/products/erp/server/fiscal/nfe/nfeParser'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import type { ErpEntityRecord } from '@/products/erp/shared/types'
 import { assertCommercialReplay as assertOperationReplay, commercialRequest } from '../vendas/commercialIdempotency'

@@ -1,7 +1,7 @@
 import { runWithErpDatabaseContext } from '@/lib/erpDatabaseContext'
 import { withErpHttp } from '../../http/handler'
-import { verifyServiceInvoiceLinkToken } from '../../../server/fiscal/serviceInvoiceLinks'
-import { getServiceInvoicePdf, getServiceInvoiceXml } from '../../../server/fiscal/serviceInvoiceRepository'
+import { verifyServiceInvoiceLinkToken } from '../../../server/fiscal/nfse/serviceInvoiceLinks'
+import { getServiceInvoicePdf, getServiceInvoiceXml } from '../../../server/fiscal/nfse/serviceInvoiceRepository'
 
 type RouteContext = { params: Promise<{ token: string }> }
 // Sem sessão: o token assinado e com validade curta é a credencial. A leitura roda com o contexto

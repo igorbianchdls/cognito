@@ -6,8 +6,8 @@ import {runInNewContext} from 'node:vm'
 import {connection} from '../../scripts/erp/evolution-db.mjs'
 import {runWithErpDatabaseContext,getErpDatabaseContext} from '../../src/lib/erpDatabaseContext'
 import {runWithErpTransactionClient,closePool,assertErpTenantScopedQuery,type SQLClient} from '../../src/lib/postgres'
-import {fiscalPdfPath,uploadFiscalPdf,readFiscalPdf,fiscalStorageConfiguration} from '../../src/products/erp/server/fiscal/fiscalPdfStorage'
-import {createServiceInvoice,editServiceInvoice,actOnServiceInvoice,getServiceInvoice,getServiceInvoicePdf} from '../../src/products/erp/server/fiscal/serviceInvoiceRepository'
+import {fiscalPdfPath,uploadFiscalPdf,readFiscalPdf,fiscalStorageConfiguration} from '../../src/products/erp/server/fiscal/pdf/fiscalPdfStorage'
+import {createServiceInvoice,editServiceInvoice,actOnServiceInvoice,getServiceInvoice,getServiceInvoicePdf} from '../../src/products/erp/server/fiscal/nfse/serviceInvoiceRepository'
 import {serviceInvoiceInputSchema} from '../../src/products/erp/shared/serviceInvoiceContracts'
 
 dotenv.config({path:'.env.local',quiet:true})

@@ -6,8 +6,8 @@ import {connection} from '../../scripts/erp/evolution-db.mjs'
 import {installFiscalStorageFixture} from './fiscal-storage-fixture.mjs'
 import {runWithErpDatabaseContext,getErpDatabaseContext} from '../../src/lib/erpDatabaseContext'
 import {runWithErpTransactionClient,closePool,type SQLClient} from '../../src/lib/postgres'
-import {createServiceInvoice,getServiceInvoice,getServiceInvoicePdf,generateServiceInvoicePdf,actOnServiceInvoice} from '../../src/products/erp/server/fiscal/serviceInvoiceRepository'
-import {renderServiceInvoicePdf,SERVICE_INVOICE_PDF_LAYOUT_VERSION,type InvoicePdf} from '../../src/products/erp/server/fiscal/serviceInvoicePdf'
+import {createServiceInvoice,getServiceInvoice,getServiceInvoicePdf,generateServiceInvoicePdf,actOnServiceInvoice} from '../../src/products/erp/server/fiscal/nfse/serviceInvoiceRepository'
+import {renderServiceInvoicePdf,SERVICE_INVOICE_PDF_LAYOUT_VERSION,type InvoicePdf} from '../../src/products/erp/server/fiscal/pdf/serviceInvoicePdf'
 import {serviceInvoiceInputSchema} from '../../src/products/erp/shared/serviceInvoiceContracts'
 
 config({path:'.env.local',quiet:true})
