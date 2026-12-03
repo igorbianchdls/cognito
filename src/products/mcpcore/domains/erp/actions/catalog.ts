@@ -8,6 +8,7 @@ import {toolDescription} from '../tools/descriptions'
 import {documentInputSchema} from '../tools/inputDocumentation'
 import { PluginError,type PluginPrincipal } from '../../../shared/contracts'
 import type { PluginConfig } from '../../../shared/config'
+import { DUAS_ETAPAS_DESCRICAO } from '@/products/mcpcore/shared/textos'
 
 export type ActionDefinition = {name:string;title:string;description:string;schema:z.AnyZodObject;write:true;destructive:boolean;
   kinds:readonly Proposal['tipo'][];
@@ -117,7 +118,7 @@ function definition(spec:Spec):ActionDefinition {
   }).strict(),spec.name)
   return {name:spec.name,title:spec.title,write:true,destructive:spec.destructive,kinds,schema,
     kindFor:input=>spec.kind || spec.types?.[String(input.tipo)],
-    description:`${toolDescription(spec.name)} Duas etapas: prévia com chave_operacao e dados (sem rascunho_id), mostrada ao usuário; após confirmação explícita, execute com empresa_id e rascunho_id. Só status saved com registro_id confirma.`,
+    description:`${toolDescription(spec.name)} ${DUAS_ETAPAS_DESCRICAO}`,
     requiredCapabilities:input=>{
       // A execução revalida as permissões da proposta salva dentro da transação.
       if(!previewOnly(input))return []

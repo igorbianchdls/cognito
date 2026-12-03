@@ -12,7 +12,7 @@ export const VERSAO = '1.0.0'
 export const comandoCli = (op: Pick<Operacao, 'ferramenta'>) => op.ferramenta.replace(/^analytics_/, '').replace(/_/g, '-')
 export const BASE = '/api/analytics/v1'
 
-const siteId = () => z.string().uuid().describe('Site ou app (id de GET /sites).')
+const siteId = () => z.string().uuid().describe('Site ou app medido (id de GET /sites; no conector, de analytics_listar_sites).')
 /** A entrada completa de uma operação: a dela, mais site_id quando é de um site. */
 export const entradaCompleta = (op: Operacao) => op.porSite ? op.entrada().extend({ site_id: siteId() }) : op.entrada()
 
@@ -62,7 +62,7 @@ export function especificacao(origem = 'https://ottogestao.com.br') {
     const { noCaminho, props, req } = camposFora(op)
     const todos = paraJsonSchema(op.entrada()) as { properties: Record<string, Json> }
     const parametros: Json[] = [...noCaminho].map(n => ({ name: n === 'site_id' ? 'site' : n, in: 'path', required: true,
-      schema: n === 'site_id' ? { type: 'string', format: 'uuid' } : { type: 'string' }, description: n === 'site_id' ? 'Site ou app (id de GET /sites).' : todos.properties[n]?.description }))
+      schema: n === 'site_id' ? { type: 'string', format: 'uuid' } : { type: 'string' }, description: n === 'site_id' ? 'Site ou app medido (id de GET /sites; no conector, de analytics_listar_sites).' : todos.properties[n]?.description }))
     const corpo = op.metodo !== 'GET' && op.metodo !== 'DELETE'
     if (!corpo) for (const [k, s] of Object.entries(props)) parametros.push({ name: k, in: 'query', required: req.includes(k), schema: s, description: s.description,
       ...(s.type === 'array' || s.type === 'object' ? { 'x-formato': 'JSON na URL' } : {}) })

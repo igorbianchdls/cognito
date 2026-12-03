@@ -15,7 +15,7 @@ function ferramenta(op: Operacao): WorkspaceTool {
   const schema = entradaCompleta(op).extend(extra).strict()
   return tool({
     name: op.ferramenta, title: op.titulo, write: op.escopo === 'escrita', destructive: op.metodo === 'DELETE',
-    description: op.descricao + (op.porSite ? ' Use site_id de analytics_listar_sites.' : '') + (op.impacto ? ' Pede confirmação: mostre a prévia à pessoa e chame de novo com confirmado: true.' : ''),
+    description: op.descricao + (op.impacto ? ' Pede confirmação: mostre a prévia à pessoa e chame de novo com confirmado: true.' : ''),
     schema,
     run: async (input, ctx) => {
       const { empresa_id: _e, confirmado, ...entrada } = input as Record<string, unknown>

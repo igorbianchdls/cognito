@@ -7,7 +7,7 @@ import { ErpMutation } from '@/products/erp/frontend/services/erpMutation'
 import { StockMovementForm } from '@/products/erp/frontend/modules/estoque/StockMovementForm'
 import { useErpAccess } from '@/products/erp/frontend/hooks/useErpAccess'
 import { useCallback, useDeferredValue, useEffect, useRef, useState } from 'react'
-import { CheckCircle2, Download, Loader2, Play, Plus, RefreshCw, Search, Upload } from 'lucide-react'
+import { CheckCircle2, Download, Loader2, Play, Plus, Upload } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -17,7 +17,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 import { ErpRecordIdentity } from './ErpRecordIdentity'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { ErpStatusBadge } from '@/products/erp/frontend/components/ErpStatusBadge'
 import { ErpPagination } from '@/products/erp/frontend/components/ErpPagination'
 import { ErpKpiCards, ErpStatusBadge as WorkspaceStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { ErpActionBar, ErpRowActions, ErpFilterBar, ErpTotalsFooter, ErpMonthField, ErpSearchField, appendFilterParams, monthBounds, type ErpAction, type ErpFilterValues, type ErpMoreFilter } from '@/products/erp/frontend/components/ErpListControls'
@@ -161,10 +160,9 @@ function FieldControl({ field, value, resource, onChange, transactionId }: {
   )
 }
 
-export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChanged, embedded = false }: { config: ErpOperationConfig; refreshRevision?: number; onChanged?: () => Promise<void>; /** Dentro de outra tela (ex.: Conciliação): sem o cabeçalho e a barra de filtros da lista. */ embedded?: boolean }) {
+export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChanged }: { config: ErpOperationConfig; refreshRevision?: number; onChanged?: () => Promise<void> }) {
   const isSalesWorkspace = config.resource === 'contratos'
   const isStockWorkspace = getErpSection('estoque').modules.some(module => module.id === config.moduleId)
-  const isWorkspace = !embedded
   const ownerSection = ERP_NAVIGATION.find(section => section.modules.some(module => module.id === config.moduleId))
   const identityColumn = config.columns.find(column => ['nome', 'produto', 'descricao'].includes(column.key))?.key ?? config.columns[0]?.key
   const workspaceTitles: Record<string, string> = {
@@ -234,11 +232,6 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
 
   useEffect(() => { void load(); return()=>{++loadRevision.current} }, [load, refreshRevision])
 
-  const currencyColumn = config.resource === 'posicao-estoque' ? config.columns.find(column => column.key === 'valor_estoque') : config.columns.find((column) => column.kind === 'currency')
-  const monetaryTotal = currencyColumn
-    ? records.reduce((sum, record) => sum + Number(record[currencyColumn.key] || 0), 0)
-    : null
-  const attentionCount = records.filter((record) => ['pendente', 'repor', 'vencido', 'falha', 'erro'].includes(String(record.status || record.situacao || ''))).length
 
   // ?novo=1 (vindo do formulário de venda ao escolher "Venda recorrente") abre o novo contrato.
   const searchParams = useSearchParams()
@@ -361,9 +354,9 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
     : config.resource === 'conciliacao-bancaria' ? [{ id: 'tipo', label: 'Tipo', options: [['credito', 'Crédito (entrada)'], ['debito', 'Débito (saída)']] }] : []
 
   return (
-    <div className={isWorkspace ? 'flex min-h-full min-w-0 flex-col bg-white' : 'space-y-6'}>
+    <div className="flex min-h-full min-w-0 flex-col bg-white">
       {contractId && <ErpContractDetails id={contractId} onClose={()=>setContractId(null)} onSaved={()=>void load()} />}
-      {isWorkspace ? <>
+      <>
         <ErpWorkspaceHeader section={ownerSection?.label ?? (isStockWorkspace ? 'Estoque' : 'Vendas')} title={isSalesWorkspace ? 'Contratos' : workspaceTitles[config.moduleId] ?? config.title} menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
         <ErpActionBar actions={workspaceActions} />
         <ErpFilterBar more={{ filters: workspaceFilters, values: moreFilters, onChange: values => { setMoreFilters(values); setPage(1) } }}>
@@ -373,50 +366,25 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
         {kpiKind ? <ErpKpiCards countOnly={countOnly} loading={!kpis} activeId={kpi} onSelect={id => { setKpi(id); setPage(1) }}
           cards={listKpiCards(kpiKind, kpis).map(card => ({ ...card, value: formatValue(card.amount, 'currency') + (kpiKind === 'contratos' ? '/mês' : '') }))} /> : null}
         <div className="erp-tablebar"><span>{total ? (page - 1) * 50 + 1 : 0}–{Math.min(page * 50, total)} de {total}</span></div>
-      </> : <header className="flex flex-col gap-4 border-b border-gray-200 pb-5 lg:flex-row lg:items-end lg:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-normal text-gray-950">{config.title}</h1>
-          <p className="mt-1 max-w-3xl text-sm leading-6 text-gray-600">{config.description}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" asChild>
-            <a href={`/api/erp/operacoes/${encodeURIComponent(config.resource)}?format=csv&query=${encodeURIComponent(deferredQuery)}`}><Download className="size-4" />Exportar</a>
-          </Button>
-          {config.moduleId === 'conciliacao-bancaria' ? <Button variant="outline" size="sm" onClick={() => { setError(''); setOfxOpen(true) }}><Upload className="size-4" />Importar OFX</Button> : null}
-          {config.processAction && canCreate ? <Button variant="outline" size="sm" onClick={() => void process()} disabled={saving}><Play className="size-4" />{config.processAction.label}</Button> : null}
-          {config.primaryAction && canCreate ? <Button size="sm" onClick={openCreate}><Plus className="size-4" />{config.primaryAction}</Button> : null}
-        </div>
-      </header>}
+      </>
 
-      {isWorkspace ? null : <section className="grid border-y border-gray-200 bg-gray-50/60 sm:grid-cols-3">
-        <div className="px-4 py-4"><div className="text-xs font-medium text-gray-500">Registros</div><div className="mt-1 text-xl font-semibold text-gray-950">{total}</div></div>
-        <div className="border-t border-gray-200 px-4 py-4 sm:border-l sm:border-t-0"><div className="text-xs font-medium text-gray-500">Atenção nesta página</div><div className="mt-1 text-xl font-semibold text-gray-950">{attentionCount}</div></div>
-        <div className="border-t border-gray-200 px-4 py-4 sm:border-l sm:border-t-0"><div className="text-xs font-medium text-gray-500">{currencyColumn ? `${currencyColumn.label} nesta página` : 'Atualização'}</div><div className="mt-1 text-xl font-semibold text-gray-950">{monetaryTotal === null ? 'Em tempo real' : formatValue(monetaryTotal, 'currency')}</div></div>
-      </section>}
 
-      {error && !dialogOpen ? <div role="alert" className={`${isWorkspace ? 'mx-5 mt-4 md:mx-8 lg:mx-10' : ''} rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700`}>{error}</div> : null}
-      {success ? <div role="status" className={`${isWorkspace ? 'mx-5 mt-4 md:mx-8 lg:mx-10' : ''} flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700`}><CheckCircle2 className="size-4" />{success}</div> : null}
+      {error && !dialogOpen ? <div role="alert" className={`mx-5 mt-4 md:mx-8 lg:mx-10 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700`}>{error}</div> : null}
+      {success ? <div role="status" className={`mx-5 mt-4 md:mx-8 lg:mx-10 flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700`}><CheckCircle2 className="size-4" />{success}</div> : null}
 
-      {isWorkspace ? null : <div className="flex items-center gap-2">
-        <div className="relative max-w-md flex-1">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
-          <Input value={query} onChange={(event) => { setQuery(event.target.value); setPage(1) }} placeholder="Buscar em todos os registros" className="h-10 pl-9" />
-        </div>
-        <Button variant="ghost" size="icon" onClick={() => void load()} title="Atualizar"><RefreshCw className="size-4" /></Button>
-      </div>}
 
       {loading ? (
-        <div className={isWorkspace ? 'space-y-2 px-5 py-4 md:px-8 lg:px-10' : 'space-y-2'}><Skeleton className="h-10 w-full" /><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>
+        <div className='space-y-2 px-5 py-4 md:px-8 lg:px-10'><Skeleton className="h-10 w-full" /><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>
       ) : (
-        <div className={isWorkspace ? 'min-h-[300px] min-w-0 flex-1 overflow-x-auto' : 'overflow-x-auto rounded-md border border-gray-200 bg-white'}>
-          <Table className={isWorkspace ? 'erp-workspace-table min-w-[1000px] border-b border-[#e7e7e4]' : undefined}>
-            <TableHeader><TableRow className={isWorkspace ? 'bg-[#fbfbfa] hover:bg-[#fbfbfa]' : 'hover:bg-white'}>{config.columns.map((column) => <TableHead key={column.key} className={cn(isWorkspace ? (['currency', 'number'].includes(column.kind ?? '') ? 'text-right' : undefined) : 'h-10 whitespace-nowrap bg-gray-50 text-xs font-semibold uppercase tracking-normal text-gray-500', column.key === identityColumn && 'erp-table-identity-heading')}>{column.label}</TableHead>)}{hasRowActions ? <TableHead className="w-28 bg-gray-50" /> : null}</TableRow></TableHeader>
+        <div className='min-h-[300px] min-w-0 flex-1 overflow-x-auto'>
+          <Table className='erp-workspace-table min-w-[1000px] border-b border-[#e7e7e4]'>
+            <TableHeader><TableRow className='bg-[#fbfbfa] hover:bg-[#fbfbfa]'>{config.columns.map((column) => <TableHead key={column.key} className={cn(['currency', 'number'].includes(column.kind ?? '') && 'text-right', column.key === identityColumn && 'erp-table-identity-heading')}>{column.label}</TableHead>)}{hasRowActions ? <TableHead className="w-28 bg-gray-50" /> : null}</TableRow></TableHeader>
             <TableBody>
               {records.length ? records.map((record) => (
                 <TableRow key={record.id}>
                   {config.columns.map((column) => (
-                    <TableCell key={column.key} className={isWorkspace && ['currency', 'number'].includes(column.kind ?? '') ? 'whitespace-nowrap text-right font-medium tabular-nums' : 'whitespace-nowrap text-sm text-gray-700'}>
-                      {config.resource === 'contratos' && column.key === 'numero' ? <button className="font-medium text-[#245ea6] hover:underline" onClick={()=>setContractId(String(record.id))}>{String(record.numero)}</button> : ['nome', 'produto'].includes(column.key) ? <ErpRecordIdentity name={String(record[column.key] || '')} category={String(record.categoria || (config.resource === 'locais-estoque' ? record.tipo : '') || '')} identityKey={`${config.resource}:${record.id}`} /> : column.kind === 'status' ? (isWorkspace ? <WorkspaceStatusBadge status={String(record[column.key] || '')} tone={toneForStatus(record[column.key])} /> : <ErpStatusBadge label={formatValue(record[column.key])} tone={toneForStatus(record[column.key])} />) : formatValue(record[column.key], column.kind)}
+                    <TableCell key={column.key} className={['currency', 'number'].includes(column.kind ?? '') ? 'whitespace-nowrap text-right font-medium tabular-nums' : 'whitespace-nowrap text-sm text-gray-700'}>
+                      {config.resource === 'contratos' && column.key === 'numero' ? <button className="font-medium text-[#245ea6] hover:underline" onClick={()=>setContractId(String(record.id))}>{String(record.numero)}</button> : ['nome', 'produto'].includes(column.key) ? <ErpRecordIdentity name={String(record[column.key] || '')} category={String(record.categoria || (config.resource === 'locais-estoque' ? record.tipo : '') || '')} identityKey={`${config.resource}:${record.id}`} /> : column.kind === 'status' ? <WorkspaceStatusBadge status={String(record[column.key] || '')} tone={toneForStatus(record[column.key])} /> : formatValue(record[column.key], column.kind)}
                     </TableCell>
                   ))}
                   {hasRowActions ? <TableCell className="text-right"><ErpRowActions items={[
@@ -432,7 +400,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
             { label: 'Total disponível', value: Number(kpis.soma_disponivel?.valor ?? 0).toLocaleString('pt-BR') },
             { label: 'Custo total (R$)', value: formatValue(kpis.todos?.valor ?? 0, 'currency') },
           ]} /> : null}
-          <div className={isWorkspace ? 'px-5 py-3 md:px-8 lg:px-10' : undefined}><ErpPagination page={page} pageSize={50} total={total} onPageChange={setPage} /></div>
+          <div className='px-5 py-3 md:px-8 lg:px-10'><ErpPagination page={page} pageSize={50} total={total} onPageChange={setPage} /></div>
         </div>
       )}
 

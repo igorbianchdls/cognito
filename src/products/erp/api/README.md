@@ -175,6 +175,8 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/catalogos/categorias` | GET | session | 1 MiB | `erp.cadastros.visualizar` |
 | `/api/erp/catalogos/contas-contabeis` | GET | session | 1 MiB | `erp.cadastros.visualizar` |
 | `/api/erp/catalogos/credito-cliente` | GET | session | 1 MiB | `erp.cadastros.visualizar` |
+| `/api/erp/centros-custo/[id]` | PATCH | session | 1 MiB | `erp.cadastros.gerenciar` |
+| `/api/erp/centros-custo` | GET, POST | session | 1 MiB | `erp.cadastros.gerenciar`, `erp.cadastros.visualizar` |
 | `/api/erp/comissoes/pagar` | POST | session | 1 MiB | `erp.financeiro.gerenciar` |
 | `/api/erp/comissoes/regras/[id]` | PATCH, DELETE | session | 1 MiB | `erp.vendas.gerenciar` |
 | `/api/erp/comissoes/regras` | GET, POST | session | 1 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
@@ -192,6 +194,7 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/conciliacao/sugestoes` | GET | session | 1 MiB | `erp.financeiro.visualizar` |
 | `/api/erp/conciliacao/transacoes/[id]/desfazer` | POST | session | 1 MiB | `erp.financeiro.gerenciar` |
 | `/api/erp/conciliacao/transacoes/[id]/ignorar` | POST | session | 1 MiB | `erp.financeiro.gerenciar` |
+| `/api/erp/consultas` | GET | session | 1 MiB | `erp.cadastros.visualizar` |
 | `/api/erp/contas-pagar-parcelas/[id]/baixar` | POST | session | 1 MiB | `erp.financeiro.baixar` |
 | `/api/erp/contas-receber-parcelas/[id]/baixar` | POST | session | 1 MiB | `erp.financeiro.baixar` |
 | `/api/erp/contratos/[id]` | GET, PATCH | session | 1 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
@@ -203,6 +206,7 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/devolucoes` | GET | session | 1 MiB | `erp.vendas.visualizar` |
 | `/api/erp/documentos-comerciais/[tipo]/[id]/pdf` | GET, POST | session | 1 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/estoque/contagem` | GET | session | 1 MiB | `erp.estoque.ajustar` |
+| `/api/erp/extrato` | GET | session | 1 MiB | `erp.financeiro.visualizar` |
 | `/api/erp/fechamentos` | GET, POST, PATCH | session | 1 MiB | `erp.configuracoes.gerenciar`, `erp.financeiro.visualizar` |
 | `/api/erp/financeiro/[operation]` | GET, POST | session | 1 MiB | `erp.financeiro.estornar`, `erp.financeiro.gerenciar`, `erp.financeiro.visualizar` |
 | `/api/erp/financeiro/formas-pagamento` | GET, POST | session | 1 MiB | `erp.financeiro.gerenciar`, `erp.financeiro.visualizar` |
@@ -210,6 +214,9 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/importacoes/[type]` | GET, POST | session | 4 MiB | `erp.cadastros.gerenciar`, `erp.cadastros.visualizar` |
 | `/api/erp/importacoes/lotes/[id]` | GET | session | 4 MiB | `erp.cadastros.visualizar` |
 | `/api/erp/internal/automacoes` | GET | cron | 1 MiB | Sessão / regra dinâmica |
+| `/api/erp/marcas/[id]` | PATCH | session | 1 MiB | `erp.cadastros.gerenciar` |
+| `/api/erp/marcas` | GET, POST | session | 1 MiB | `erp.cadastros.gerenciar`, `erp.cadastros.visualizar` |
+| `/api/erp/menu/contadores` | GET | session | 1 MiB | `erp.financeiro.visualizar` |
 | `/api/erp/metas-vendas` | GET, POST | session | 1 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/notas-compra` | GET, POST | session | 1 MiB | `erp.compras.gerenciar`, `erp.compras.visualizar` |
 | `/api/erp/notas-servico/[id]/[operation]` | GET, POST | session | 0.0625 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
@@ -236,6 +243,8 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/tabelas-preco` | GET, POST | session | 1 MiB | `erp.cadastros.gerenciar`, `erp.cadastros.visualizar` |
 | `/api/erp/titulos/[side]/[id]` | GET, PATCH, DELETE | session | 1 MiB | `erp.financeiro.gerenciar`, `erp.financeiro.visualizar` |
 | `/api/erp/titulos/[side]` | GET, POST | session | 1 MiB | `erp.financeiro.gerenciar`, `erp.financeiro.visualizar` |
+| `/api/erp/unidades-medida/[id]` | PATCH | session | 1 MiB | `erp.cadastros.gerenciar` |
+| `/api/erp/unidades-medida` | GET, POST | session | 1 MiB | `erp.cadastros.gerenciar`, `erp.cadastros.visualizar` |
 | `/api/erp/vendas/[id]/atender-parcial` | POST | session | 1 MiB | `erp.vendas.gerenciar` |
 | `/api/erp/vendas/[id]/atender` | POST | session | 1 MiB | `erp.vendas.gerenciar` |
 | `/api/erp/vendas/[id]/cancelar` | POST | session | 1 MiB | `erp.vendas.gerenciar` |

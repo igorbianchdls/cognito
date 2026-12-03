@@ -15,8 +15,9 @@ import { createServiceInvoiceLinkToken, SERVICE_INVOICE_LINK_TTL_SECONDS, SERVIC
 import { createCommercialLink,COMMERCIAL_LINK_PATH } from '@/products/erp/server/documents/commercialDocumentLinks'
 import { QUOTE_SITUATIONS } from '@/products/erp/shared/quoteLifecycle'
 import { runQuery } from '@/lib/postgres'
+import { EMPRESA_ID_DESCRICAO } from '@/products/mcpcore/shared/textos'
 
-export const companySchema = z.number().int().positive().optional().describe('ID autorizado da empresa já escolhida. Se desconhecido, omita: a única empresa autorizada é selecionada pelo servidor. Em COMPANY_REQUIRED, consulte meu_acesso e peça a escolha; com várias empresas, envie o ID escolhido. Nunca invente o ID.')
+export const companySchema = z.number().int().positive().optional().describe(EMPRESA_ID_DESCRICAO)
 const company = companySchema
 const paging = { empresa_id: company, busca: z.string().trim().max(200).optional(),
   pagina: z.number().int().min(1).max(10000).default(1), por_pagina: z.number().int().min(10).max(50).default(20) }

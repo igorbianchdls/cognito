@@ -11,7 +11,9 @@ function files(path) {
 }
 const verbs = new Set(['GET','POST','PUT','PATCH','DELETE','HEAD','OPTIONS'])
 const routes = []
-for (const file of files(resolve(root, 'src/app/api/erp')).filter(file => file.endsWith('route.ts')).sort()) {
+// A API v1 (/api/erp/v1) tem catálogo próprio (OpenAPI em src/products/erp/api/v1) e fica fora desta lista.
+const ownCatalog = /^src\/app\/api\/erp\/v1\//
+for (const file of files(resolve(root, 'src/app/api/erp')).filter(file => file.endsWith('route.ts') && !ownCatalog.test(normalized(file))).sort()) {
   const source = ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true)
   const exports = source.statements.filter(ts.isExportDeclaration)
   assert.equal(exports.length, 1, `${normalized(file)}: expected one handler export`)

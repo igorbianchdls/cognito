@@ -14,8 +14,9 @@ import { sessaoErpDaPessoa } from '@/products/erp/server/erpSessaoDaPessoa'
 import { doServidor } from '@/products/analytics/server/pg'
 import type { ErpCapability } from '@/products/erp/shared/professionalContracts'
 import type { ToolDefinition } from './catalog'
+import { DUAS_ETAPAS_DESCRICAO, EMPRESA_ID_DESCRICAO } from '@/products/mcpcore/shared/textos'
 
-const empresa = z.number().int().positive().optional().describe('ID autorizado da empresa já escolhida. Se desconhecido, omita: a única empresa autorizada é selecionada pelo servidor. Em COMPANY_REQUIRED, consulte meu_acesso e peça a escolha; com várias empresas, envie o ID escolhido. Nunca invente o ID.')
+const empresa = z.number().int().positive().optional().describe(EMPRESA_ID_DESCRICAO)
 const saida = z.object({}).passthrough().describe('Resposta da operação do ERP, como na API v1.')
 
 function ferramenta(op: OperacaoErp): ToolDefinition {
@@ -47,7 +48,7 @@ function ferramenta(op: OperacaoErp): ToolDefinition {
   }
   return {
     name: op.ferramenta!.nome, title: op.titulo, write: escrita, output: saida, capabilities: op.capacidade ? [op.capacidade] : [],
-    description: `${op.descricao}${escrita ? ' Envie empresa_id, chave_operacao (UUID) e dados para receber a prévia; mostre-a e só depois da confirmação explícita chame de novo com rascunho_id.' : ''} (API: ${op.metodo} /api/erp/v1${op.caminho})`,
+    description: `${op.descricao}${escrita ? ' ' + DUAS_ETAPAS_DESCRICAO : ''} (API: ${op.metodo} /api/erp/v1${op.caminho})`,
     schema,
     execute: async (_q, companyId, input, ctx) => {
       if (!ctx.principal) throw new ErpDomainError('AUTH_REQUIRED', 'Conexão sem pessoa identificada.', 401)
