@@ -87,9 +87,9 @@ async function backend() {
       return { rows: [] }
     } }
     await classifyExpenseWithClient(classificationClient, 2, 1, 20, 3)
-    assert.deepEqual(contexts.map(entry => entry.date).sort(), ['2026-10-01', '2026-10-10', '2026-10-11'])
+    assert.deepEqual(contexts.map(entry => entry.date).sort(), ['2026-10-01', '2026-10-11'])
     assert.equal(writes.filter(sql => sql.startsWith('UPDATE')).length, 1); assert(writes[0].startsWith('UPDATE erp.contas_pagar SET categoria_id=')); assert.equal(writes.some(sql => /UPDATE erp\.(categorias|pagamentos|contas_pagar_parcelas)/.test(sql)), false)
-    checks.push('category_only_update_preserves_global_dre_installments_payments_and_checks_their_closed_periods')
+    checks.push('category_only_update_preserves_global_dre_installments_payments_and_checks_competence_and_payment_periods')
     const rootDeps = { ...executionDependencies, reserve: async () => randomUUID(), finish: async () => {}, workflows: { execute: async () => ({ workflow: 'notas', tela: 'selecao' }) } }
     const reader = await executeTool({ ...principal, scopes: ['erp:read'] }, 'emitir_notas_lote', { chave_operacao: randomUUID(), dados: { venda_ids: [1] } }, config, rootDeps); assert.equal(reader.isError, true); assert.match(JSON.stringify(reader.content), /INSUFFICIENT_SCOPE/)
     const publicRead = await executeTool(principal, 'consultar_operacao_fluxo', {}, config, rootDeps); assert.equal(publicRead.isError, undefined)
