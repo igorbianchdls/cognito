@@ -28,7 +28,7 @@ try{
   const read=load('@/products/erp/server/erpReadService').erpReadService
   const mcp=await read.report(2,'dre','2026-09-01','2026-09-30',{});near(mcp.summary.lucro_liquido,a.subtotais.lucro_liquido)
   const portal=load('@/products/portaldocontador/server/queries');assert(Object.keys(portal).length>0)
-  const professional=load('@/products/erp/server/erpProfessionalRepository')
+  const professional=load('@/products/erp/server/servicos/ordensServicoRepository')
   for(const [name,expected] of [['dre-competencia',a.subtotais.lucro_liquido],['dre-caixa',b.subtotais.lucro_liquido]]) {
    const flat=await professional.listProfessionalReport({tenantId:2,report:name,from:'2026-09-01',to:'2026-09-30'})
    near(flat.reduce((sum,row)=>sum+Number(row.valor),0),expected)

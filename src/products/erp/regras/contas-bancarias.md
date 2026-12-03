@@ -36,9 +36,9 @@ Caminhos relativos a `src/products/erp/server/`. Legenda no [README](README.md).
 | # | Regra | Onde | Mensagem | Teste |
 |---|---|---|---|---|
 | CB-30 | Extrato (OFX ou CSV) é importado por conta; o mesmo arquivo na mesma conta não é importado duas vezes. | `erpBankImportRepository.ts` → `importErpBankStatement()` (hash do arquivo) | — | ❌ |
-| CB-31 | Sugestões de conciliação comparam valor e data entre extrato e pagamentos/transferências da mesma conta. Sugestão não prova nada: precisa de confirmação. | `erpProfessionalRepository.ts` → `suggestBankReconciliations()` | — | ❌ (sem extrato na empresa de teste) |
+| CB-31 | Sugestões de conciliação comparam valor e data entre extrato e pagamentos/transferências da mesma conta. Sugestão não prova nada: precisa de confirmação. | `servicos/ordensServicoRepository.ts` → `suggestBankReconciliations()` | — | ❌ (sem extrato na empresa de teste) |
 | CB-32 | Conciliar: o pagamento e o extrato são da mesma conta; crédito no extrato concilia com recebimento, débito com pagamento; precisa haver saldo conciliável. | `erpManagementRepository.ts` → `createManagementOperation()` (conciliação) | "Pagamento e extrato pertencem a contas diferentes." / "Crédito deve conciliar com recebimento e débito com pagamento." / "Não existe saldo conciliavel entre os movimentos." | ❌ |
 | CB-33 | Repasse do cartão concilia com crédito no banco, na conta do repasse. | idem | "Repasse do cartão concilia com crédito no banco." / "O repasse é para outra conta." | ❌ |
 | CB-34 | Conciliação não cria baixa: só liga o extrato a um pagamento já registrado. Pode ser desfeita. | idem; `undoBankReconciliation()` | "Conciliação ativa não encontrada." | ❌ |
 | CB-35 | Regras automáticas de lançamento casam por texto da descrição do extrato (mínimo 3 letras). | `erpBankRules.ts` → `saveLaunchRule()`, `applyLaunchRules()` | "Informe ao menos 3 letras do texto que aparece na descrição do extrato." | ❌ |
-| CB-36 | Transação do extrato pode ser marcada como ignorada (não some, só sai das pendências). | `erpProfessionalRepository.ts` → `setBankTransactionIgnored()` | — | ❌ |
+| CB-36 | Transação do extrato pode ser marcada como ignorada (não some, só sai das pendências). | `servicos/ordensServicoRepository.ts` → `setBankTransactionIgnored()` | — | ❌ |

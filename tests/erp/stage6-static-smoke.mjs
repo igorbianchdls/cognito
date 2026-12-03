@@ -20,7 +20,7 @@ check('catalogo central contém todos os relatórios retirados', () => {
 
 check('links antigos são tratados antes de carregar relatório', () => {
   const page = read('src/app/erp/[section]/[module]/page.tsx')
-  const api = read('src/products/erp/server/erpProfessionalRepository.ts')
+  const api = read('src/products/erp/server/servicos/ordensServicoRepository.ts')
   assert(page.includes('isRetiredErpReport'))
   assert(page.includes('Relatório descontinuado'))
   assert(api.includes('REPORT_RETIRED'))

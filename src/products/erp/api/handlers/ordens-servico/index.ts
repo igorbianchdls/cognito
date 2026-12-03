@@ -5,7 +5,7 @@ import { NextResponse } from 'next/server'
 
 import { erpErrorResponse, parseErpBody } from '@/products/erp/api/http/responses'
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
-import { createServiceOrder, serviceOrderPage } from '@/products/erp/server/erpProfessionalRepository'
+import { createServiceOrder, serviceOrderPage } from '@/products/erp/server/servicos/ordensServicoRepository'
 import { serviceOrderCreateSchema } from '@/products/erp/shared/professionalContracts'
 
  async function handleGET(request: Request) {

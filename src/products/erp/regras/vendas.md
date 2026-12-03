@@ -20,9 +20,9 @@ Venda:      rascunho → confirmada → atendida (entregue) → [devolução par
 | VD-02 | Orçamento vencido (validade antes de hoje, GE-01) precisa ter a validade renovada antes de enviar, aprovar ou converter. | `regras/vendas.ts` → `validarOrcamentoVigente()` | "Orçamento vencido. Renove a validade no orçamento antes de enviar, aprovar ou converter." | ✅ `etapas-4-5.test.ts` (VD-01/02/03), `etapa-6.test.ts` |
 | VD-03 | Orçamento aprovado não volta para "enviado". | `regras/vendas.ts` → `validarAcaoOrcamento()` | "Orçamento aprovado não pode voltar para enviado." | ✅ `etapas-4-5.test.ts` (VD-01/02/03) |
 | VD-04 | Recusar e cancelar exigem motivo. | chat: `schemas/actionContracts.ts`; tela | — | 🧪 |
-| VD-05 | "Enviar" só registra que foi enviado; não manda e-mail nem mensagem. | `erpProfessionalRepository.ts` → `runQuoteAction()` | — | 🧪 |
+| VD-05 | "Enviar" só registra que foi enviado; não manda e-mail nem mensagem. | `servicos/ordensServicoRepository.ts` → `runQuoteAction()` | — | 🧪 |
 | VD-06 | Editar um orçamento o reabre como "em andamento" e apaga aprovação e envio anteriores. | `vendas/salesRepository.ts` → `updateErpSaleDraft()` | Aviso na prévia do chat | ❌ (editar dava erro até 2026-11-25) |
-| VD-07 | Converter exige pelo menos um item ativo; se a OS de origem estiver cancelada, não converte. Converter de novo reaproveita a venda já gerada. | `erpProfessionalRepository.ts` → `convertQuoteWithClient()` | "O orçamento precisa de pelo menos um item ativo." / "A ordem de serviço de origem está cancelada." | 🧪 |
+| VD-07 | Converter exige pelo menos um item ativo; se a OS de origem estiver cancelada, não converte. Converter de novo reaproveita a venda já gerada. | `servicos/ordensServicoRepository.ts` → `convertQuoteWithClient()` | "O orçamento precisa de pelo menos um item ativo." / "A ordem de serviço de origem está cancelada." | 🧪 |
 | VD-08 | Não se confirma um orçamento nem um pedido: primeiro converte em venda, depois confirma a venda. Só venda gera conta a receber. **`regras/vendas.ts` → `validarConfirmacaoFinanceira()`** (antes também no banco, BD-42; teste `etapa-9.test.ts`). | `vendas/salesRepository.ts` → `confirmErpSale()` | "Converta o orçamento em venda antes de confirmar o financeiro." | ❌ |
 | VD-09 | Conversões válidas: orçamento → pedido ou venda; pedido → venda. O documento novo é do mesmo cliente da origem. | **`regras/vendas.ts` → `validarOrigemDocumento()`**, em `createSaleRecord()` para toda venda com origem (antes no banco, BD-42); o cliente igual ao da origem continua garantido no banco | "Conversão inválida: orçamento vira pedido ou venda, e pedido vira venda." | ✅ `regras/etapa-9.test.ts` |
 
@@ -56,10 +56,10 @@ Venda:      rascunho → confirmada → atendida (entregue) → [devolução par
 
 | # | Regra | Onde | Mensagem | Teste |
 |---|---|---|---|---|
-| VD-30 | Só se entrega venda confirmada com entrega pendente ou parcial. Mesma regra e mensagem para a entrega total (chat) e a parcial (tela). | **`regras/vendas.ts` → `validarEntrega()`**, chamada por `erpStockRepository.ts` → `attendStockForSale()` e `erpProfessionalRepository.ts` → `attendSaleItems()` | "Venda precisa estar confirmada e com entrega pendente para atender." (`INVALID_STATE`) | ✅ `regras/vendas.test.ts` · 🧪 |
+| VD-30 | Só se entrega venda confirmada com entrega pendente ou parcial. Mesma regra e mensagem para a entrega total (chat) e a parcial (tela). | **`regras/vendas.ts` → `validarEntrega()`**, chamada por `erpStockRepository.ts` → `attendStockForSale()` e `servicos/ordensServicoRepository.ts` → `attendSaleItems()` | "Venda precisa estar confirmada e com entrega pendente para atender." (`INVALID_STATE`) | ✅ `regras/vendas.test.ts` · 🧪 |
 | VD-31 | Entregar dá baixa física no estoque e consome a reserva; marca a quantidade entregue em cada item. | idem | — | 🧪 (até 2026-11-25 a versão do chat não marcava os itens) |
-| VD-32 | Entrega parcial: não se entrega mais que o saldo pendente do item, e cada item aparece uma vez. | `erpProfessionalRepository.ts` → `attendSaleItems()` | "Quantidade excede o saldo pendente de {item}." / "Informe cada item apenas uma vez no atendimento." | ❌ (o chat só faz entrega total) |
-| VD-33 | A entrega sai do mesmo local de estoque da reserva. | `erpProfessionalRepository.ts` → `attendSaleItems()` | "O local informado é diferente do local reservado nesta venda. …" | ❌ |
+| VD-32 | Entrega parcial: não se entrega mais que o saldo pendente do item, e cada item aparece uma vez. | `servicos/ordensServicoRepository.ts` → `attendSaleItems()` | "Quantidade excede o saldo pendente de {item}." / "Informe cada item apenas uma vez no atendimento." | ❌ (o chat só faz entrega total) |
+| VD-33 | A entrega sai do mesmo local de estoque da reserva. | `servicos/ordensServicoRepository.ts` → `attendSaleItems()` | "O local informado é diferente do local reservado nesta venda. …" | ❌ |
 
 ## Cancelar
 

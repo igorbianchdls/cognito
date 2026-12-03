@@ -43,7 +43,7 @@ try{
  for(const resource of ['fluxo-de-caixa','dre','aging-receber','aging-pagar']){
   await assert.rejects(management.listManagementOperation(1,resource),e=>e.status===410&&e.code==='REPORT_RETIRED');checks++;
  }
- const professional=repository('src/products/erp/server/erpProfessionalRepository.ts');
+ const professional=repository('src/products/erp/server/servicos/ordensServicoRepository.ts');
  for(const report of ['dre','fluxo-diario','fluxo-mensal']){
   await assert.rejects(professional.listProfessionalReport({tenantId:1,report}),e=>e.status===410&&e.code==='REPORT_RETIRED');checks++;
  }

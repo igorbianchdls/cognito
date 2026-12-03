@@ -46,7 +46,7 @@ A emissão permanece desativada. A entrega prepara armazenamento, contratos, per
 | `src/products/erp/server/fiscal/nfeParser.ts` | Extração do ambiente, dados originais de emitente/destinatário, número dos itens, descontos e tributos do XML. |
 | `src/products/erp/server/erpRepository.ts` | Importação de XML de compra compatível com os novos campos e a proteção do documento. |
 | `src/products/erp/server/erpHistoryRepository.ts` | Associação fiscal ao fluxo existente de arquivos privados. |
-| `src/products/erp/server/erpProfessionalRepository.ts` | Pré-validação de venda com ambiente explícito. |
+| `src/products/erp/server/servicos/ordensServicoRepository.ts` | Pré-validação de venda com ambiente explícito. |
 | `src/products/erp/api/handlers/vendas/pre-validacao-fiscal.ts` | GET de pré-validação: `?ambiente=homologacao` ou `?ambiente=producao`; produção continua sendo o padrão quando omitido. |
 
 `recordFiscalReturn` só aceita contexto autenticado do ERP. Quando o endpoint de webhook for implementado, o chamador deve validar a identidade/autenticidade do provedor antes de usar essa função. Não há endpoint público de webhook nesta entrega.

@@ -1,5 +1,5 @@
 import { runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
-import { suggestBankReconciliations } from '@/products/erp/server/erpProfessionalRepository'
+import { suggestBankReconciliations } from '@/products/erp/server/servicos/ordensServicoRepository'
 import { createManagementOperation } from '@/products/erp/server/erpManagementRepository'
 import { classifyExpenseWithClient } from '@/products/erp/server/erpCrudRepository'
 import { createServiceInvoice, actOnServiceInvoice } from '@/products/erp/server/fiscal/serviceInvoiceRepository'

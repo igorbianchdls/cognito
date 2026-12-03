@@ -12,7 +12,7 @@ import {createSaleRecord} from '../../src/products/erp/server/erpRepository'
 import {archiveCommercialDocument,commercialDocumentPdf} from '../../src/products/erp/server/vendas/documentos/commercialDocumentRepository'
 import {listAttachments,attachmentDownload} from '../../src/products/erp/server/erpAttachments'
 import {erpToday} from '../../src/products/erp/server/erpBusinessDate'
-import {createServiceOrder} from '../../src/products/erp/server/erpProfessionalRepository'
+import {createServiceOrder} from '../../src/products/erp/server/servicos/ordensServicoRepository'
 import {serviceOrderCreateSchema} from '../../src/products/erp/shared/professionalContracts'
 import {signErpDocumentFile} from '../../src/products/erp/server/erpStorage'
 config({path:'.env.local',quiet:true})

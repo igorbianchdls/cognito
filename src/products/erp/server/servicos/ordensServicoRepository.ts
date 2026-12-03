@@ -1,22 +1,22 @@
-import { serviceOrderKpiAggregates, serviceOrderKpiClause } from './erpListKpis'
-import { takeKpis } from './erpFinanceKpis'
-import { validarAcaoOrcamento, validarConversaoOrcamento, situacaoAposAcaoOrcamento } from '../regras/vendas';
-import { proximaSituacaoOS } from '../regras/ordens-servico';
-import { validarEntrega } from '../regras/vendas';
-import { validarRecebimentoCompra } from '../regras/compras';
-import { exigirRegra } from './erpRegras';
+import { serviceOrderKpiAggregates, serviceOrderKpiClause } from '../erpListKpis'
+import { takeKpis } from '../erpFinanceKpis'
+import { validarAcaoOrcamento, validarConversaoOrcamento, situacaoAposAcaoOrcamento } from '../../regras/vendas';
+import { proximaSituacaoOS } from '../../regras/ordens-servico';
+import { validarEntrega } from '../../regras/vendas';
+import { validarRecebimentoCompra } from '../../regras/compras';
+import { exigirRegra } from '../erpRegras';
 import { ERP_TODAY_SQL } from '@/products/erp/server/erpBusinessDate'
 import { erpToday } from '@/products/erp/server/erpBusinessDate'
 import { nextDocumentNumber } from '@/products/erp/server/erpDocumentNumbers'
-import { runRecoverableErpAutomation } from './erpAutomationRunner'
+import { runRecoverableErpAutomation } from '../erpAutomationRunner'
 import { isRetiredErpReport } from '@/products/erp/shared/reportCatalog'
-import { agingSql, cashFlowSql, commissionSummarySql, marginSql } from './erpFinancialReports'
-import { dreCategoryRecords } from './erpDreReport'
-import { processPurchaseRecurrences } from './erpRoutineRepository'
+import { agingSql, cashFlowSql, commissionSummarySql, marginSql } from '../erpFinancialReports'
+import { dreCategoryRecords } from '../erpDreReport'
+import { processPurchaseRecurrences } from '../erpRoutineRepository'
 import { erpDateSchema } from '@/products/erp/shared/erpTransport'
 import { lineTotal, sumMoney } from '@/products/erp/shared/erpMoney'
 import { assertCommercialReplay } from '@/products/erp/shared/commercialContracts'
-import { commercialRequest, assertCommercialReplay as assertDeliveryReplay } from './vendas/commercialIdempotency'
+import { commercialRequest, assertCommercialReplay as assertDeliveryReplay } from '../vendas/commercialIdempotency'
 import { runQuery, withTransaction, type SQLClient } from "@/lib/postgres";
 import { processDueSalesContracts } from "@/products/erp/server/erpManagementRepository";
 import {

@@ -5,7 +5,7 @@ config({ path: '.env.local', quiet: true })
 const load = sourceLoader(), pg = load('@/lib/postgres')
 const context = load('@/lib/erpDatabaseContext')
 const repo = load('@/products/erp/server/erpRepository')
-const professional = load('@/products/erp/server/erpProfessionalRepository')
+const professional = load('@/products/erp/server/servicos/ordensServicoRepository')
 let lastQuery = ''
 const results = [], rollback = new Error('QA_ROLLBACK_ONLY')
 try {

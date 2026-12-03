@@ -9,7 +9,7 @@ import {getErpDatabaseContext,runWithErpDatabaseContext} from '../../src/lib/erp
 import {closePool,withTransaction} from '../../src/lib/postgres'
 import {createSalesContract} from '../../src/products/erp/server/vendas/salesContracts'
 import {createErpEntityRecord,getErpPurchaseDetails} from '../../src/products/erp/server/erpRepository'
-import {receivePurchaseItems} from '../../src/products/erp/server/erpProfessionalRepository'
+import {receivePurchaseItems} from '../../src/products/erp/server/servicos/ordensServicoRepository'
 import {closePluginDatabase} from '../../src/products/mcpcore/shared/database'
 import {loadPluginPrincipal} from '../../src/products/mcpcore/auth/resolvePrincipal'
 import {executionDependencies} from '../../src/products/mcpcore/application/executeTool'

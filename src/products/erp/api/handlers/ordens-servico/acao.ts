@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server'
 
 import { erpErrorResponse, parseErpBody } from '@/products/erp/api/http/responses'
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
-import { runServiceOrderAction } from '@/products/erp/server/erpProfessionalRepository'
+import { runServiceOrderAction } from '@/products/erp/server/servicos/ordensServicoRepository'
 import { serviceOrderActionSchema } from '@/products/erp/shared/professionalContracts'
 
  async function handlePOST(request: Request, context: { params: Promise<{ id: string }> }) {

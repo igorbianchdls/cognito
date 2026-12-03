@@ -223,7 +223,7 @@ async function main() {
     assert.equal((await management.processDueSalesContracts({tenantId:1,actorId:1,until:'2026-02-28'})).total,1)
   })
   await test('OS usa valores exatos e compara conteudo na repeticao',async()=>{
-    const professional=integration('@/products/erp/server/erpProfessionalRepository'),schemas=load('@/products/erp/shared/professionalContracts')
+    const professional=integration('@/products/erp/server/servicos/ordensServicoRepository'),schemas=load('@/products/erp/shared/professionalContracts')
     const svc=await repo.createErpEntityRecord({tenantId:1,actorId:1,entityId:'servicos',values:{nome:'OS teste',preco:10}})
     const values=schemas.serviceOrderCreateSchema.parse({cliente_id:101,data_inicio:'2026-01-01',itens:[{tipo:'servico',item_id:svc.id,descricao:'Servico',quantidade:'1.5',valor_unitario:'2.01',desconto:0}]})
     const request={tenantId:1,actorId:1,values,idempotencyKey:'os-teste'}
@@ -243,7 +243,7 @@ async function main() {
     const created=await repo.createErpEntityRecord(request);assert.equal((await repo.createErpEntityRecord(request)).id,created.id)
     await assert.rejects(()=>repo.createErpEntityRecord({...request,values:{...values,desconto:1}}),/outro conteúdo/)
     await repo.updateErpSaleDraft({tenantId:1,actorId:1,id:created.id,expectedVersion:1,values:{...values,observacoes:'Editado'}})
-    const professional=integration('@/products/erp/server/erpProfessionalRepository')
+    const professional=integration('@/products/erp/server/servicos/ordensServicoRepository')
     const converted=await professional.convertQuoteToSale({tenantId:1,actorId:1,quoteId:Number(created.id),expectedVersion:2});assert(converted.sale.id)
     await assert.rejects(()=>repo.confirmErpSale({tenantId:1,actorId:1,saleId:converted.sale.id,expectedVersion:99}),/alterada/)
     await repo.confirmErpSale({tenantId:1,actorId:1,saleId:converted.sale.id,expectedVersion:1})
@@ -313,7 +313,7 @@ async function main() {
   })
   await test('conciliacao preserva identidade do pagamento e desfaz vinculos',async()=>{
     const management=integration('@/products/erp/server/erpManagementRepository')
-    const professional=integration('@/products/erp/server/erpProfessionalRepository')
+    const professional=integration('@/products/erp/server/servicos/ordensServicoRepository')
     const payment=(await db.query("SELECT id,origem FROM erp.pagamentos WHERE tipo='pagar' AND estorno_de_pagamento_id IS NULL LIMIT 1")).rows[0]
     const bank=await management.createManagementOperation({tenantId:1,actorId:1,resource:'conciliacao-bancaria',idempotencyKey:'extrato-etapa-4',values:{conta_financeira_id:101,data:'2026-02-01',tipo:'debito',valor:100,descricao:'Extrato ficticio'}})
     await management.createManagementOperation({tenantId:1,actorId:1,resource:'conciliar-transacao',idempotencyKey:'conciliar-etapa-4',values:{transacao_bancaria_id:bank.id,pagamento_id:payment.id,valor_conciliado:100}})
@@ -335,7 +335,7 @@ async function main() {
     assert.equal(reversal.reversal.id,replay.reversal.id);assert.equal(Number(await scalar('SELECT count(*) FROM erp.pagamentos WHERE estorno_de_pagamento_id IS NOT NULL')),1)
   })
   await test('etapa 5: relatórios disponíveis executam sem views retiradas',async()=>{
-    const professional=integration('@/products/erp/server/erpProfessionalRepository')
+    const professional=integration('@/products/erp/server/servicos/ordensServicoRepository')
     for(const report of ['dre-caixa','posicao-financeira','vendas-clientes','vendas-vendedores','vendas-produtos','compras-fornecedores','compras-categorias','valor-estoque']){
       const rows=await professional.listProfessionalReport({tenantId:1,report,from:'2026-01-01',to:'2026-12-31'})
       assert(Array.isArray(rows),report)
@@ -373,7 +373,7 @@ async function main() {
     const billing=await history.getBillingHistory(1,'101');assert(Array.isArray(billing.notifications));assert(Array.isArray(billing.executions))
   })
   await test('etapa 5: rotinas preservam conclusão e histórico de tentativas',async()=>{
-    const professional=integration('@/products/erp/server/erpProfessionalRepository')
+    const professional=integration('@/products/erp/server/servicos/ordensServicoRepository')
     const input={tenantId:1,actorId:1,tipo:'estoque_minimo',competencia:'2026-09-10'}
     const first=await professional.runErpAutomation(input),again=await professional.runErpAutomation(input)
     assert.equal(first.id,again.id)
@@ -434,7 +434,7 @@ async function main() {
   await test('etapa 5: consultas novas executam com o papel restrito da aplicação',async()=>{
     await db.exec("BEGIN; SET LOCAL ROLE erp_runtime; SELECT set_config('app.erp_tenant_id','1',true),set_config('app.erp_user_id','1',true)")
     try{
-      const professional=integration('@/products/erp/server/erpProfessionalRepository'),history=integration('@/products/erp/server/erpHistoryRepository')
+      const professional=integration('@/products/erp/server/servicos/ordensServicoRepository'),history=integration('@/products/erp/server/erpHistoryRepository')
       await history.getDocumentHistory(1,'contas-receber','101');await history.getBillingHistory(1,'101')
       await professional.getProfessionalOverview(1)
       for(const report of ['dre-caixa','posicao-financeira','vendas-clientes','vendas-vendedores','vendas-produtos','compras-fornecedores','compras-categorias','valor-estoque'])await professional.listProfessionalReport({tenantId:1,report,from:'2026-01-01',to:'2026-12-31'})
@@ -446,7 +446,7 @@ async function main() {
   await test('etapa 5: estorno permanece no período da reversão e rateios preservam centavos',async()=>{
     await db.exec("INSERT INTO erp.categorias(id,tenant_id,nome,tipo) VALUES(903,1,'Categoria ficticia B','despesa'),(904,1,'Categoria ficticia C','despesa')")
     await finance.replaceFinancialAllocations({tenantId:1,actorId:1,financialSide:'pagar',titleId:101,values:{rateios:[{categoria_id:902,valor:333.33},{categoria_id:903,valor:333.33},{categoria_id:904,valor:333.34}]}})
-    const professional=integration('@/products/erp/server/erpProfessionalRepository')
+    const professional=integration('@/products/erp/server/servicos/ordensServicoRepository')
     const feb=await professional.listProfessionalReport({tenantId:1,report:'dre-caixa',from:'2026-02-01',to:'2026-02-28'})
     const paid=feb.filter(r=>r.tipo==='pagamento');assert.equal(paid.length,3);assert.equal(Math.round(paid.reduce((sum,r)=>sum+Number(r.valor),0)*100),-10000)
     const reversalDate=String(await scalar('SELECT data_pagamento::text FROM erp.pagamentos WHERE estorno_de_pagamento_id IS NOT NULL LIMIT 1'))

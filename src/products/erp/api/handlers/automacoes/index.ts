@@ -5,7 +5,7 @@ import { NextResponse } from 'next/server'
 import { listAutomationExecutions } from '../../../server/erpAutomationSchedule'
 import { erpErrorResponse, parseErpBody } from '@/products/erp/api/http/responses'
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
-import { runErpAutomation } from '@/products/erp/server/erpProfessionalRepository'
+import { runErpAutomation } from '@/products/erp/server/servicos/ordensServicoRepository'
 import { automationRunSchema } from '@/products/erp/shared/professionalContracts'
 
  async function handleGET(request: Request) {
