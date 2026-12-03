@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { createSaleReturn, listSaleReturns } from '../../../server/erpReturnsRepository'
+import { createSaleReturn, listSaleReturns } from '../../../server/vendas/returnsRepository'
 import { saleReturnSchema } from '../../../shared/commercialPolicyContracts'
 import { readErpIdempotencyKey } from '../../../shared/erpTransport'
 import { ErpDomainError } from '../../../shared/erpErrors'

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { listPriceTables, savePriceTable } from '../../../server/erpCommercialRepository'
+import { listPriceTables, savePriceTable } from '../../../server/vendas/commercialRepository'
 import { priceTableSchema } from '../../../shared/commercialPolicyContracts'
 import { resolveErpApiAccess } from '../../http/access'
 import { parseErpBody } from '../../http/responses'

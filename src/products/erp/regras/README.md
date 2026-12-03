@@ -12,7 +12,7 @@ Quem precisa de dados do banco (o servidor) busca os dados e chama a regra.
 ```ts
 // regras/vendas.ts — pura
 export function validarCredito({ limite, emAberto, valorVenda }) { … }   // VD-22
-// server/erpCommercialRules.ts — busca e chama
+// server/vendas/commercialRules.ts — busca e chama
 validarCredito({ limite, emAberto: await buscarEmAberto(cliente), valorVenda })
 ```
 
@@ -79,7 +79,7 @@ Regras repetidas ou inconsistentes encontradas ao montar o catálogo. São as pr
 |---|---|---|
 | ~~Entrega de venda~~ | **Regra unificada (etapa 2)**: `regras/vendas.ts` → `validarEntrega()`. As duas implementações da entrega continuam (total e parcial), com a mesma regra e mensagem. Antes: duas implementações: `erpStockRepository.ts` → `attendStockForSale()` (chat, entrega total) e `erpProfessionalRepository.ts` → `attendSaleItems()` (tela, entrega parcial). A do chat não atualizava os itens até 2026-11-25. | VD-30 a VD-33 |
 | ~~Baixa a receber × a pagar~~ | **Resolvido (etapa 2)**: `regras/contas-receber.ts` → `validarBaixa()` para os dois lados. Antes: `settleReceivableInstallment()` e `settlePayableInstallment()` são quase cópias (mesmas regras de saldo, conta, idempotência). | CR-10 a CR-17 |
-| ~~Parcelas somam o total~~ | **Resolvido (etapa 2)**: `regras/geral.ts` → `validarParcelas()` em vendas, compras e títulos. Antes: Conferido em `erpSalesRepository.ts` → `validateSaleInstallments()` e de novo em `createSaleRecord()`, além do contrato do chat. | VD-12 |
+| ~~Parcelas somam o total~~ | **Resolvido (etapa 2)**: `regras/geral.ts` → `validarParcelas()` em vendas, compras e títulos. Antes: Conferido em `vendas/salesRepository.ts` → `validateSaleInstallments()` e de novo em `createSaleRecord()`, além do contrato do chat. | VD-12 |
 | ~~Conflito de versão~~ | **Resolvido em vendas, compras e cadastros (etapa 2)**: `regras/geral.ts` → `conferirVersao()`. Antes: Mesma situação com dois códigos e mensagens: `VERSION_CONFLICT` "Venda alterada; atualize antes de continuar." e `VALIDATION_ERROR` "CONFLITO_VERSAO: esta venda foi alterada por outra pessoa." | GE-04 |
 | ~~"Hoje"~~ | **Resolvido (etapa 1):** GE-01 e NS-15 migraram para `regras/geral.ts` e `regras/notas-servico.ts`; emissão individual e lote usam a mesma função. | GE-01, NS-15 |
 | Etapas 4 e 5 | **Migradas**: ciclo do orçamento (VD-01..03), OS (OS-03), contratos (CT-02, CT-06), cancelamento e devolução de venda (VD-41..43, VD-51, VD-53), compras (CP-10, CP-31, CP-40..43) e estoque (ES-03, ES-04, ES-10). Mesmas mensagens e códigos de antes. Testes em `etapas-4-5.test.ts`. | — |

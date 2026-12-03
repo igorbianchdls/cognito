@@ -65,7 +65,7 @@ Caminhos relativos a `src/products/erp/server/`. Legenda e camadas no [README](R
 
 | # | Regra | Onde | Mensagem | Teste |
 |---|---|---|---|---|
-| CR-40 | Crédito de devolução só abate parcela em aberto **do mesmo cliente**, até o crédito disponível e até o saldo da parcela. | `erpReturnsRepository.ts` → `useCustomerCredit()` | "Escolha uma parcela em aberto do mesmo cliente." / "Crédito disponível: X." / "Saldo da parcela: X." | ❌ |
+| CR-40 | Crédito de devolução só abate parcela em aberto **do mesmo cliente**, até o crédito disponível e até o saldo da parcela. | `vendas/returnsRepository.ts` → `useCustomerCredit()` | "Escolha uma parcela em aberto do mesmo cliente." / "Crédito disponível: X." / "Saldo da parcela: X." | ❌ |
 | CR-41 | Crédito de venda cancelada ou não confirmada não pode ser usado. | idem | "O crédito pertence a uma venda cancelada ou não confirmada. …" | ❌ |
 | CR-42 | Usar crédito exige permissão de registrar baixas. | idem | "Seu perfil não permite registrar baixas." | ❌ |
 

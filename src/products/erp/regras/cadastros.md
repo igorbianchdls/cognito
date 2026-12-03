@@ -10,7 +10,7 @@ Caminhos relativos a `src/products/erp/server/`. Legenda no [README](README.md).
 | CD-01 | Uma mesma pessoa pode ter vários papéis (cliente, fornecedor, vendedor, transportadora). Ex.: reembolso exige o cliente também como fornecedor (VD-55). | `cadastros/registrationsRepository.ts` → `createEntityRoleRecord()` | "Tipo de entidade inválido." | 🧪 |
 | CD-02 | CPF/CNPJ e código são únicos na empresa (entre cadastros não excluídos). | banco: índices únicos `entidades (empresa_id, documento)` e `(empresa_id, codigo)` | erro de duplicidade (`DUPLICATE_OPERATION`) | ❌ |
 | CD-03 | E-mail e telefone ficam no contato principal; endereço no endereço principal (comercial/cobrança). Contato ou endereço só se ligam ao próprio cadastro. | `cadastros/registrationRelations.ts` → `saveRegistrationRelations()`; chat: `schemas/actionContracts.ts` → `proposalValues()` | "Contato ou endereço não pertence a este cadastro." | 🧪 |
-| CD-04 | Cliente tem limite de crédito (≥ 0 ou sem limite), bloqueio comercial (com motivo obrigatório) e tabela de preço da empresa. | **`regras/cadastros.ts` → `validarCondicoesCliente()`** (limite e bloqueio), via `erpCommercialRules.ts` → `saveCustomerCommercialTerms()`; a tabela de preço é conferida no banco | "Limite de crédito inválido." / "Informe o motivo do bloqueio comercial." | ✅ `regras/cadastros.test.ts` · 🧪 |
+| CD-04 | Cliente tem limite de crédito (≥ 0 ou sem limite), bloqueio comercial (com motivo obrigatório) e tabela de preço da empresa. | **`regras/cadastros.ts` → `validarCondicoesCliente()`** (limite e bloqueio), via `vendas/commercialRules.ts` → `saveCustomerCommercialTerms()`; a tabela de preço é conferida no banco | "Limite de crédito inválido." / "Informe o motivo do bloqueio comercial." | ✅ `regras/cadastros.test.ts` · 🧪 |
 | CD-05 | Documentos (vendas, notas, OS) guardam fotografia do cliente; mudar o cadastro não altera documentos já feitos (NS-03, OS-10). | — | — | 🧪 |
 
 ## Produtos e serviços
@@ -27,7 +27,7 @@ Caminhos relativos a `src/products/erp/server/`. Legenda no [README](README.md).
 | # | Regra | Onde | Mensagem | Teste |
 |---|---|---|---|---|
 | CD-20 | Categoria de cadastro é de produto, serviço, cliente ou fornecedor; subcategoria do mesmo tipo; no máximo 2 níveis. (Diferente da categoria **financeira**, CO-01.) | `cadastros/registrationsRepository.ts` → `registrationCategoryValues()` | "Categoria de cadastro é de produto, serviço, cliente ou fornecedor." / "Categorias têm no máximo 2 níveis." | ❌ |
-| CD-21 | Tabela de preço: sem item repetido na mesma faixa de quantidade; só se exclui se nenhum cliente a usa. | `erpCommercialRepository.ts` | "Item repetido na mesma faixa de quantidade." / "Tabela usada por N cliente(s); troque a tabela deles antes de excluir." | ❌ |
+| CD-21 | Tabela de preço: sem item repetido na mesma faixa de quantidade; só se exclui se nenhum cliente a usa. | `vendas/commercialRepository.ts` | "Item repetido na mesma faixa de quantidade." / "Tabela usada por N cliente(s); troque a tabela deles antes de excluir." | ❌ |
 
 ## Excluir
 

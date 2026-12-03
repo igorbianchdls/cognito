@@ -1,5 +1,5 @@
 import {createHmac,timingSafeEqual} from 'node:crypto'
-import {ErpDomainError} from '../../shared/erpErrors'
+import {ErpDomainError} from '../../../shared/erpErrors'
 import type {CommercialDocumentKind} from './commercialPdf'
 export const COMMERCIAL_LINK_PATH='/api/public/documentos-comerciais/'
 export const COMMERCIAL_LINK_TTL_SECONDS=900

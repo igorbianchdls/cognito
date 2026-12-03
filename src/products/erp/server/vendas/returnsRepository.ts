@@ -1,8 +1,8 @@
-import { adjustSaleCommissions } from './erpCommissionAdjustments'
-import { listKpiAggregates, listKpiClause } from './erpListKpis'
-import { takeKpis } from './erpFinanceKpis'
-import { exigirRegra } from './erpRegras'
-import { validarAbatimentoDevolucao, validarQuantidadeDevolucao } from '../regras/vendas'
+import { adjustSaleCommissions } from './commissionAdjustments'
+import { listKpiAggregates, listKpiClause } from '../erpListKpis'
+import { takeKpis } from '../erpFinanceKpis'
+import { exigirRegra } from '../erpRegras'
+import { validarAbatimentoDevolucao, validarQuantidadeDevolucao } from '../../regras/vendas'
 import { runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { erpToday } from '@/products/erp/server/erpBusinessDate'
@@ -11,7 +11,7 @@ import { createManualFinancialTitle } from '@/products/erp/server/erpCrudReposit
 import { createFinalStockDocument } from '@/products/erp/server/erpStockRepository'
 import { assertErpPeriodOpen } from '@/products/erp/server/erpPeriodRepository'
 import { nextDocumentNumber } from '@/products/erp/server/erpDocumentNumbers'
-import { commercialRequest, assertCommercialReplay } from './erpCommercialIdempotency'
+import { commercialRequest, assertCommercialReplay } from './commercialIdempotency'
 import type { CreditUseValues, SaleReturnValues } from '@/products/erp/shared/commercialPolicyContracts'
 
 // Fase 1.5 — devolução de venda e crédito do cliente.

@@ -215,7 +215,7 @@ async function main() {
     assert.equal(new Date(cycle.periodo_fim).toISOString().slice(0,10),'2026-02-27');assert(cycle.contrato_versao_id)
     assert.equal((await management.processDueSalesContracts({tenantId:1,actorId:1,until:'2026-01-31'})).total,0)
     assert.equal(await scalar('SELECT count(*)::int FROM erp.contratos_vendas_geracoes_tentativas'),1)
-    const contracts=integration('@/products/erp/server/erpSalesContracts'),detail=await contracts.getSalesContract(1,Number(first.id))
+    const contracts=integration('@/products/erp/server/vendas/salesContracts'),detail=await contracts.getSalesContract(1,Number(first.id))
     const revision={tenantId:1,actorId:1,id:Number(first.id),expectedVersion:Number(detail.record.versao),inicio:'2026-02-28',motivo:'Reajuste teste',itens:detail.versions[0].itens.map(i=>({id:String(i.id),quantidade:1,valor_unitario:120}))}
     await contracts.reviseSalesContract(revision)
     await assert.rejects(()=>contracts.reviseSalesContract(revision),/alterado/)

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { deletePriceTable, getPriceTable, savePriceTable } from '../../../server/erpCommercialRepository'
+import { deletePriceTable, getPriceTable, savePriceTable } from '../../../server/vendas/commercialRepository'
 import { priceTableSchema } from '../../../shared/commercialPolicyContracts'
 import { erpVersionSchema } from '../../../shared/erpTransport'
 import { ErpDomainError } from '../../../shared/erpErrors'

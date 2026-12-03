@@ -9,7 +9,7 @@ import {runWithErpTransactionClient,assertErpTenantScopedQuery,closePool,type SQ
 import {getServiceInvoice,createServiceInvoice,editServiceInvoice,actOnServiceInvoice,getServiceInvoicePdf,getServiceInvoiceXml} from '../../src/products/erp/server/fiscal/serviceInvoiceRepository'
 import {serviceInvoiceInputSchema} from '../../src/products/erp/shared/serviceInvoiceContracts'
 import {createSaleRecord} from '../../src/products/erp/server/erpRepository'
-import {archiveCommercialDocument,commercialDocumentPdf} from '../../src/products/erp/server/documents/commercialDocumentRepository'
+import {archiveCommercialDocument,commercialDocumentPdf} from '../../src/products/erp/server/vendas/documentos/commercialDocumentRepository'
 import {listAttachments,attachmentDownload} from '../../src/products/erp/server/erpAttachments'
 import {erpToday} from '../../src/products/erp/server/erpBusinessDate'
 import {createServiceOrder} from '../../src/products/erp/server/erpProfessionalRepository'

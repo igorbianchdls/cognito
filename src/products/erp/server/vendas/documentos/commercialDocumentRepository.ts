@@ -1,9 +1,9 @@
 import {createHash} from 'node:crypto'
 import {runQuery,withTransaction,runWithErpReadSnapshot,type SQLClient} from '@/lib/postgres'
 import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
-import {ErpDomainError} from '../../shared/erpErrors'
-import {discountAmount} from '../../shared/erpMoney'
-import {quoteSituation} from '../../shared/quoteLifecycle'
+import {ErpDomainError} from '../../../shared/erpErrors'
+import {discountAmount} from '../../../shared/erpMoney'
+import {quoteSituation} from '../../../shared/quoteLifecycle'
 import {renderCommercialPdf,COMMERCIAL_PDF_LAYOUT_VERSION,type CommercialPdf,type CommercialDocumentKind} from './commercialPdf'
 import {commercialPdfPath,uploadCommercialPdf,readCommercialPdf,type CommercialFile} from './commercialPdfStorage'
 type Row=Record<string,unknown>

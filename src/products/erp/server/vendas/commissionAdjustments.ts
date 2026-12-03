@@ -1,10 +1,10 @@
 import type { SQLClient } from '@/lib/postgres'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
-import { financialCompositionSql } from './erpFinancialComposition'
-import { assertErpPeriodOpen } from './erpPeriodRepository'
-import { erpToday } from './erpBusinessDate'
-import { exigirRegra } from './erpRegras'
-import { validarAjusteComissao, validarProvisaoComissaoAberta } from '../regras/contas-pagar'
+import { financialCompositionSql } from '../erpFinancialComposition'
+import { assertErpPeriodOpen } from '../erpPeriodRepository'
+import { erpToday } from '../erpBusinessDate'
+import { exigirRegra } from '../erpRegras'
+import { validarAjusteComissao, validarProvisaoComissaoAberta } from '../../regras/contas-pagar'
 
 type Query = Pick<SQLClient, 'query'>
 type AdjustmentInput = { tenantId: number; actorId: number; saleId: number; motivo: string; cancel?: boolean; reductions?: Array<{ itemId: number; valor: number }> }

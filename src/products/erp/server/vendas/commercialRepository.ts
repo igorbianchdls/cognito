@@ -3,7 +3,7 @@ import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { erpToday } from '@/products/erp/server/erpBusinessDate'
 import { commissionReleasedSql } from '@/products/erp/server/erpFinancialReports'
 import { createManualFinancialTitle } from '@/products/erp/server/erpCrudRepository'
-import { commercialRequest, assertCommercialReplay } from './erpCommercialIdempotency'
+import { commercialRequest, assertCommercialReplay } from './commercialIdempotency'
 import type { CommissionPaymentValues, CommissionRuleValues, PriceTableValues } from '@/products/erp/shared/commercialPolicyContracts'
 
 // Fase 1 — cadastro de tabelas de preço e regras de comissão, relatório e pagamento de comissões.

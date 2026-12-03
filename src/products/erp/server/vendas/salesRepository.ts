@@ -1,14 +1,14 @@
-import { SALE_STAGE_SQL, saleKpiAggregates, saleKpiClause } from './erpSaleKpis'
-import { createdRangeClause, valueRangeClause } from '../shared/listRangeFilters'
-import { kpiColumns } from './erpFinanceKpis'
+import { SALE_STAGE_SQL, saleKpiAggregates, saleKpiClause } from './saleKpis'
+import { createdRangeClause, valueRangeClause } from '../../shared/listRangeFilters'
+import { kpiColumns } from '../erpFinanceKpis'
 // Part of the ERP repository, split by area from erpRepository.ts. erpRepository.ts re-exports the public names.
-import { validarCancelamentoVenda, validarConfirmacaoFinanceira, validarConversaoOrcamento, validarOrigemDocumento } from '../regras/vendas'
-import { conferirVersao, versaoMudou } from '../regras/geral'
-import { validarParcelas } from '../regras/geral'
-import { exigirRegra } from './erpRegras'
+import { validarCancelamentoVenda, validarConfirmacaoFinanceira, validarConversaoOrcamento, validarOrigemDocumento } from '../../regras/vendas'
+import { conferirVersao, versaoMudou } from '../../regras/geral'
+import { validarParcelas } from '../../regras/geral'
+import { exigirRegra } from '../erpRegras'
 import { runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
 import { erpToday } from '@/products/erp/server/erpBusinessDate'
-import { assertCustomerCredit, assertDiscountLimit, assertTablePriceRules, cancelSaleCommissions, generateSaleCommissions, resolvePriceTable, saleSeller, saleTransport, sellerRules, tablePrice, type TablePrice } from '@/products/erp/server/erpCommercialRules'
+import { assertCustomerCredit, assertDiscountLimit, assertTablePriceRules, cancelSaleCommissions, generateSaleCommissions, resolvePriceTable, saleSeller, saleTransport, sellerRules, tablePrice, type TablePrice } from '@/products/erp/server/vendas/commercialRules'
 import { nextDocumentNumber } from '@/products/erp/server/erpDocumentNumbers'
 import { assertErpPeriodOpen } from '@/products/erp/server/erpPeriodRepository'
 import {
@@ -20,8 +20,8 @@ import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { discountAmount, lineTotal, sumMoney } from '@/products/erp/shared/erpMoney'
 import { quoteIsClosed } from '@/products/erp/shared/quoteLifecycle'
 import type { ErpEntityRecord } from '@/products/erp/shared/types'
-import { FINANCIAL_CATEGORY_LEAF_SQL, paymentMethodId } from './erpReceivablesPayablesRepository'
-import { appendPagination, appendRecordStatusFilter, appendSearch, dateText, jsonObject, money, normalizedIdempotencyKey, numericId, optionalNumericId, optionalText, positiveMoney, stringArray, text, type ConfirmErpSaleResult, type ConfirmSaleInput, type CreateInput, type IdActionInput, type InstallmentRow, type ListInput, type NormalizedInstallment, type ReceivableRow, type SaleRow } from './erpRepositoryCore'
+import { FINANCIAL_CATEGORY_LEAF_SQL, paymentMethodId } from '../erpReceivablesPayablesRepository'
+import { appendPagination, appendRecordStatusFilter, appendSearch, dateText, jsonObject, money, normalizedIdempotencyKey, numericId, optionalNumericId, optionalText, positiveMoney, stringArray, text, type ConfirmErpSaleResult, type ConfirmSaleInput, type CreateInput, type IdActionInput, type InstallmentRow, type ListInput, type NormalizedInstallment, type ReceivableRow, type SaleRow } from '../erpRepositoryCore'
 
 function validateSaleInstallments(sale: SaleRow, installments: NormalizedInstallment[]) {
   // GE-11, GE-12 (regras/geral.ts)

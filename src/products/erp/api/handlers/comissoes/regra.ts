@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { deleteCommissionRule, saveCommissionRule } from '../../../server/erpCommercialRepository'
+import { deleteCommissionRule, saveCommissionRule } from '../../../server/vendas/commercialRepository'
 import { commissionRuleSchema } from '../../../shared/commercialPolicyContracts'
 import { erpVersionSchema } from '../../../shared/erpTransport'
 import { ErpDomainError } from '../../../shared/erpErrors'

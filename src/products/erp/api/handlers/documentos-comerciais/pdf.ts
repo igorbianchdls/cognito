@@ -2,7 +2,7 @@ import {z} from 'zod'
 import {withErpHttp} from '../../http/handler'
 import {resolveErpApiAccess} from '../../http/access'
 import {parseErpBody} from '../../http/responses'
-import {commercialDocumentPdf,archiveCommercialDocument} from '../../../server/documents/commercialDocumentRepository'
+import {commercialDocumentPdf,archiveCommercialDocument} from '../../../server/vendas/documentos/commercialDocumentRepository'
 
 type Context={params:Promise<{tipo:string;id:string}>}
 const kind=z.enum(['orcamento','ordem_servico'])

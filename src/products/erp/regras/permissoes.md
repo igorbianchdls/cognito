@@ -46,5 +46,5 @@ Capacidades sem o prefixo `erp.`. Fonte: `shared.permissoes_perfil` (banco).
 - **Vendas e Compras criam cadastros, mas não excluem** (CD-31 exige consulta de todas as áreas). **Decidido manter (2026-11-26)**: excluir é sensível; quem precisa pede ao administrador.
 - **Resumo de crédito do cliente (2026-11-26)**: quem vê o cadastro do cliente (`cadastros.visualizar`) vê em aberto, vencido, limite e disponível (VD-22), sem acesso aos títulos.
   Tela: formulário de venda, abaixo do cliente (`frontend/modules/vendas/CustomerCreditHint.tsx`, rota `/api/erp/catalogos/credito-cliente`).
-  Chat: `obter_cadastro` de cliente traz `credito`. Fonte única: `erpCommercialRules.ts` → `customerCreditSummary()`, a mesma conta da trava de crédito.
+  Chat: `obter_cadastro` de cliente traz `credito`. Fonte única: `vendas/commercialRules.ts` → `customerCreditSummary()`, a mesma conta da trava de crédito.
 - **Compras recebe mercadoria (2026-11-26)**: o perfil Compras ganhou `estoque.movimentar` (migração `20261126040000_erp_perfil_compras_recebe.sql`). Ajustar estoque continua com Estoque e Administrador.

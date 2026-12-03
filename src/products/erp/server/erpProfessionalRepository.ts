@@ -16,7 +16,7 @@ import { processPurchaseRecurrences } from './erpRoutineRepository'
 import { erpDateSchema } from '@/products/erp/shared/erpTransport'
 import { lineTotal, sumMoney } from '@/products/erp/shared/erpMoney'
 import { assertCommercialReplay } from '@/products/erp/shared/commercialContracts'
-import { commercialRequest, assertCommercialReplay as assertDeliveryReplay } from './erpCommercialIdempotency'
+import { commercialRequest, assertCommercialReplay as assertDeliveryReplay } from './vendas/commercialIdempotency'
 import { runQuery, withTransaction, type SQLClient } from "@/lib/postgres";
 import { processDueSalesContracts } from "@/products/erp/server/erpManagementRepository";
 import {

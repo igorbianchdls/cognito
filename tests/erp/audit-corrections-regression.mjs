@@ -76,7 +76,7 @@ try {
 
 import crypto from 'node:crypto'
 const errors = load('src/products/erp/shared/erpErrors.ts', {})
-const identity = load('src/products/erp/server/erpCommercialIdempotency.ts', {'node:crypto':crypto,'../shared/erpErrors':errors})
+const identity = load('src/products/erp/server/vendas/commercialIdempotency.ts', {'node:crypto':crypto,'../shared/erpErrors':errors})
 const noWrite = {query:async sql=>{assert.match(sql,/^SELECT pg_advisory_xact_lock/);return {rows:[]}}}
 const firstHash=await identity.commercialRequest(noWrite,2,'devolucao','key',{saleId:1,values:{a:1,b:2}})
 assert.equal(firstHash,await identity.commercialRequest(noWrite,2,'devolucao','key',{values:{b:2,a:1},saleId:1}))
@@ -99,8 +99,8 @@ const replayClient={query:async(sql)=>{
  writes++;throw new Error('Unexpected replay query '+sql)
 }}
 const deps={'@/lib/postgres':{withTransaction:fn=>fn(replayClient)},'@/products/erp/shared/erpErrors':errors,'./erpCommercialIdempotency':identity}
-const returns=isolated('src/products/erp/server/erpReturnsRepository.ts',deps)
-const commercial=isolated('src/products/erp/server/erpCommercialRepository.ts',deps)
+const returns=isolated('src/products/erp/server/vendas/returnsRepository.ts',deps)
+const commercial=isolated('src/products/erp/server/vendas/commercialRepository.ts',deps)
 for(const [operation,run,payload] of [
  ['devolucao',v=>returns.createSaleReturn({tenantId:2,actorId:3,saleId:1,idempotencyKey:'key',values:v}),v=>({saleId:1,values:v})],
  ['credito_devolucao',v=>returns.useCustomerCredit({tenantId:2,actorId:3,returnId:71,idempotencyKey:'key',values:v}),v=>({returnId:71,values:v})],

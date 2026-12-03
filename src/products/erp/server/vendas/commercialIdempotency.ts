@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { SQLClient } from '@/lib/postgres'
-import { ErpDomainError } from '../shared/erpErrors'
+import { ErpDomainError } from '../../shared/erpErrors'
 
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical)

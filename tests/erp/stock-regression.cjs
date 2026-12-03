@@ -190,7 +190,7 @@ const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Fortaleza'}).fo
       await db.exec('SAVEPOINT changed_link');await assert.rejects(db.query('UPDATE erp.saldos_estoque SET produto_id=102 WHERE empresa_id=1 AND produto_id=101'),e=>e.code==='23514');await db.exec('ROLLBACK TO SAVEPOINT changed_link');return {rejected:true};
     });
     await scenario('Contract backlog is generated once and resumes after pause',async()=>{
-      const contracts=load('src/products/erp/server/erpSalesContracts.ts');
+      const contracts=load('src/products/erp/server/vendas/salesContracts.ts');
       const created=await contracts.createSalesContract(client,{tenantId:1,actorId:1,idempotencyKey:'contract-backlog',values:{cliente_id:101,descricao:'Local recurring service',data_inicio:'2026-01-31',periodicidade:'mensal',dia_vencimento:15,produto_id:101,quantidade:1,valor_unitario:20}});
       const first=await contracts.generateContractSales({tenantId:1,actorId:1,until:'2026-05-31'});assert.equal(first.total,5);assert.equal(first.skipped.length,0);assert.equal(first.remaining,0);
       const repeated=await contracts.generateContractSales({tenantId:1,actorId:1,until:'2026-05-31'});assert.equal(repeated.total,0);
@@ -199,7 +199,7 @@ const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Fortaleza'}).fo
       return {backlogCycles:5,repeated:0,resumedCycles:1};
     });
     await scenario('Contract cycle limit resumes without duplicate generations',async()=>{
-      const contracts=load('src/products/erp/server/erpSalesContracts.ts');
+      const contracts=load('src/products/erp/server/vendas/salesContracts.ts');
       await contracts.createSalesContract(client,{tenantId:1,actorId:1,idempotencyKey:'contract-cycle-limit',values:{cliente_id:101,descricao:'Long overdue contract',data_inicio:'2024-01-31',periodicidade:'mensal',dia_vencimento:15,produto_id:101,quantidade:1,valor_unitario:20}});
       const first=await contracts.generateContractSales({tenantId:1,actorId:1,until:'2026-12-31'});assert.equal(first.total,24);assert.equal(first.remaining,1);
       const second=await contracts.generateContractSales({tenantId:1,actorId:1,until:'2026-12-31'});assert.equal(second.total,12);assert.equal(second.remaining,0);
@@ -207,7 +207,7 @@ const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Fortaleza'}).fo
       return {firstBatch:24,secondBatch:12,repeated:0};
     });
     await scenario('Contract global batch limit leaves a resumable backlog',async()=>{
-      const contracts=load('src/products/erp/server/erpSalesContracts.ts');
+      const contracts=load('src/products/erp/server/vendas/salesContracts.ts');
       for(let index=0;index<9;index++)await contracts.createSalesContract(client,{tenantId:1,actorId:1,idempotencyKey:'contract-global-limit-'+index,values:{cliente_id:101,descricao:'Batch contract '+index,data_inicio:'2024-01-31',periodicidade:'mensal',dia_vencimento:15,produto_id:101,quantidade:1,valor_unitario:20}});
       const batches=[];for(let index=0;index<3;index++){const batch=await contracts.generateContractSales({tenantId:1,actorId:1,until:'2026-12-31'});assert.equal(batch.skipped.length,0);assert(batch.total<=200);batches.push(batch.total);if(index===0)assert.equal(batch.total,200);if(index===2)assert.equal(batch.remaining,0)}
       assert.equal(batches.reduce((sum,value)=>sum+value,0),324);
@@ -215,7 +215,7 @@ const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Fortaleza'}).fo
       return {batches,uniqueCycles:324};
     });
     await scenario('Contract revision preserves prior cycles and uses new conditions afterwards',async()=>{
-      const contracts=load('src/products/erp/server/erpSalesContracts.ts');
+      const contracts=load('src/products/erp/server/vendas/salesContracts.ts');
       const created=await contracts.createSalesContract(client,{tenantId:1,actorId:1,idempotencyKey:'contract-revision',values:{cliente_id:101,descricao:'Revised contract',data_inicio:'2026-01-31',periodicidade:'mensal',dia_vencimento:15,produto_id:101,quantidade:1,valor_unitario:20}});
       assert.equal((await contracts.generateContractSales({tenantId:1,actorId:1,until:'2026-02-28'})).total,2);
       const header=(await db.query('SELECT versao FROM erp.contratos_vendas WHERE empresa_id=1 AND id=$1',[created.id])).rows[0];

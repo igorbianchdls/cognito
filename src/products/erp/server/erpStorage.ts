@@ -1,5 +1,5 @@
 import { ErpDomainError } from '../shared/erpErrors'
-import { commercialStorageConfiguration } from './documents/commercialPdfStorage'
+import { commercialStorageConfiguration } from './vendas/documentos/commercialPdfStorage'
 import { fiscalStorageConfiguration } from './fiscal/fiscalPdfStorage'
 
 type DocumentFile = { bucket: string; caminho: string; nome: string }

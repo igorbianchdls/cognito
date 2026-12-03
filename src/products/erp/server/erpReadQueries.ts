@@ -1,5 +1,5 @@
 import { erpListOrder } from '@/products/erp/shared/readQueries'
-import { getCustomerCreditSummary } from './erpCommercialRules'
+import { getCustomerCreditSummary } from './vendas/commercialRules'
 import { ERP_TODAY_SQL } from '@/products/erp/server/erpBusinessDate'
 import { runQuery, type SQLClient } from '@/lib/postgres'
 import { financialCompositionSql, getErpEntityRecord } from '@/products/erp/server/erpRepository'

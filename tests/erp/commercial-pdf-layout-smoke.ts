@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {mkdirSync,writeFileSync} from 'node:fs'
-import {renderCommercialPdf,type CommercialPdf} from '../../src/products/erp/server/documents/commercialPdf'
+import {renderCommercialPdf,type CommercialPdf} from '../../src/products/erp/server/vendas/documentos/commercialPdf'
 const root='output/pdf',cache='.cache/commercial-documents';mkdirSync(root,{recursive:true});mkdirSync(cache,{recursive:true})
 const data:CommercialPdf={kind:'orcamento',number:'ORC-DEMO-001',status:'Em andamento',date:'2026-10-10',validUntil:'2026-10-25',delivery:'2026-10-20',
  issuer:{nome:'Creatto Tecnologia - Demonstração',documento:'39562381000138',logradouro:'Rua de Aracati',numero:'1450',bairro:'Meireles',cidade:'Fortaleza',uf:'CE',cep:'60115081'},

@@ -6,12 +6,12 @@ const load = sourceLoader(), pg = load('@/lib/postgres')
 const context = load('@/lib/erpDatabaseContext')
 const repo = load('@/products/erp/server/erpRepository')
 const professional = load('@/products/erp/server/erpProfessionalRepository')
-const returns = load('@/products/erp/server/erpReturnsRepository')
+const returns = load('@/products/erp/server/vendas/returnsRepository')
 const finance = load('@/products/erp/server/erpFinanceRepository')
 const management = load('@/products/erp/server/erpManagementRepository')
 const stockRepo = load('@/products/erp/server/erpStockRepository')
 
-const contracts=load('@/products/erp/server/erpSalesContracts')
+const contracts=load('@/products/erp/server/vendas/salesContracts')
 const actor={tenantId:2,actorId:3}, results=[], rollback=new Error('QA_ROLLBACK_ONLY')
 let lastQuery=''
 try {

@@ -1,5 +1,5 @@
 import { commercialDeleteBody } from '../../contracts/commercialDeletion'
-import { deleteCommercialDraft } from '../../../server/erpCommercialDeletion'
+import { deleteCommercialDraft } from '../../../server/vendas/commercialDeletion'
 import { withErpHttp } from '@/products/erp/api/http/handler'
 import { erpFailure, parseErpBody, erpErrorResponse as erpFailureResponse } from "@/products/erp/api/http/responses"
 import { erpUpdateEnvelopeSchema } from '../../../shared/erpTransport'

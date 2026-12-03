@@ -11,7 +11,7 @@ import { createServiceOrder } from '@/products/erp/server/erpProfessionalReposit
 import { serviceOrderCreateSchema } from '@/products/erp/shared/professionalContracts'
 import { createManagementOperation } from '@/products/erp/server/erpManagementRepository'
 import { createStockOperation } from '@/products/erp/server/erpStockRepository'
-import { createSalesContract } from '@/products/erp/server/erpSalesContracts'
+import { createSalesContract } from '@/products/erp/server/vendas/salesContracts'
 import { proposalEntity, proposalValues, type Proposal } from '../schemas/actionContracts'
 import { executeOperation, operationSnapshot } from './operations'
 import { proposalReferences } from './references'
