@@ -5,11 +5,11 @@ import { kpiColumns } from '../financeiro/financeKpis'
 import { validarCancelamentoVenda, validarConfirmacaoFinanceira, validarConversaoOrcamento, validarOrigemDocumento } from '../../regras/vendas'
 import { conferirVersao, versaoMudou } from '../../regras/geral'
 import { validarParcelas } from '../../regras/geral'
-import { exigirRegra } from '../erpRegras'
+import { exigirRegra } from '../core/exigirRegra'
 import { runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
-import { erpToday } from '@/products/erp/server/erpBusinessDate'
+import { erpToday } from '@/products/erp/server/core/businessDate'
 import { assertCustomerCredit, assertDiscountLimit, assertTablePriceRules, cancelSaleCommissions, generateSaleCommissions, resolvePriceTable, saleSeller, saleTransport, sellerRules, tablePrice, type TablePrice } from '@/products/erp/server/vendas/commercialRules'
-import { nextDocumentNumber } from '@/products/erp/server/erpDocumentNumbers'
+import { nextDocumentNumber } from '@/products/erp/server/core/documentNumbers'
 import { assertErpPeriodOpen } from '@/products/erp/server/contabilidade/periodRepository'
 import {
     releaseStockForSale,
@@ -21,7 +21,7 @@ import { discountAmount, lineTotal, sumMoney } from '@/products/erp/shared/erpMo
 import { quoteIsClosed } from '@/products/erp/shared/quoteLifecycle'
 import type { ErpEntityRecord } from '@/products/erp/shared/types'
 import { FINANCIAL_CATEGORY_LEAF_SQL, paymentMethodId } from '../financeiro/receivablesPayablesRepository'
-import { appendPagination, appendRecordStatusFilter, appendSearch, dateText, jsonObject, money, normalizedIdempotencyKey, numericId, optionalNumericId, optionalText, positiveMoney, stringArray, text, type ConfirmErpSaleResult, type ConfirmSaleInput, type CreateInput, type IdActionInput, type InstallmentRow, type ListInput, type NormalizedInstallment, type ReceivableRow, type SaleRow } from '../erpRepositoryCore'
+import { appendPagination, appendRecordStatusFilter, appendSearch, dateText, jsonObject, money, normalizedIdempotencyKey, numericId, optionalNumericId, optionalText, positiveMoney, stringArray, text, type ConfirmErpSaleResult, type ConfirmSaleInput, type CreateInput, type IdActionInput, type InstallmentRow, type ListInput, type NormalizedInstallment, type ReceivableRow, type SaleRow } from '../core/repositoryCore'
 
 function validateSaleInstallments(sale: SaleRow, installments: NormalizedInstallment[]) {
   // GE-11, GE-12 (regras/geral.ts)

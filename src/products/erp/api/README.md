@@ -21,7 +21,7 @@ Plugin MCP → aplicação do plugin → erp/server + erp/shared → mesmo banco
 | `server` | Regras, consultas, transações, auditoria, integridade e banco. |
 | `shared` | Contratos e tipos reutilizáveis pelo SaaS, API e plugin. |
 
-As consultas antes localizadas em `chatgptplugin/application/cardQueries.ts` e `erpQueries.ts` agora estão em `server/erpReadQueries.ts` e `erpReadService.ts`. Os arquivos do plugin reexportam esses serviços para compatibilidade. O MCP chama esses serviços diretamente: não precisa fazer uma chamada HTTP para o próprio SaaS. As escritas pelo plugin continuam sujeitas à sua revisão/aprovação.
+As consultas antes localizadas em `chatgptplugin/application/cardQueries.ts` e `erpQueries.ts` agora estão em `server/core/readQueries.ts` e `core/readService.ts`. Os arquivos do plugin reexportam esses serviços para compatibilidade. O MCP chama esses serviços diretamente: não precisa fazer uma chamada HTTP para o próprio SaaS. As escritas pelo plugin continuam sujeitas à sua revisão/aprovação.
 
 `server/erpApi.ts` é um adaptador de compatibilidade para consumidores antigos. Novos handlers importam `api/http/responses`; serviços importam erros de `shared/erpErrors`.
 

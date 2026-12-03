@@ -3,7 +3,7 @@ import { erpFailure, erpErrorResponse as erpFailureResponse } from "@/products/e
 import { NextResponse } from 'next/server'
 
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
-import { getErpOverview } from '@/products/erp/server/erpRepository'
+import { getErpOverview } from '@/products/erp/server/core/repository'
 
  async function handleGET() {
   const tenant = await resolveErpAccess('erp.relatorios.visualizar')

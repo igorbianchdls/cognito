@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto'
 
 import { runQuery, withTransaction, runWithErpReadSnapshot } from '@/lib/postgres'
-import { createErpEntityWithClient, listErpEntityRecords } from '@/products/erp/server/erpRepository'
-import { ErpDomainError } from '../shared/erpErrors'
+import { createErpEntityWithClient, listErpEntityRecords } from '@/products/erp/server/core/repository'
+import { ErpDomainError } from '../../shared/erpErrors'
 import type { ErpConnectedModuleId } from '@/products/erp/shared/moduleAccess'
 
 type ImportType = 'clientes' | 'fornecedores' | 'produtos' | 'servicos'

@@ -7,15 +7,15 @@ import {installFiscalStorageFixture} from './fiscal-storage-fixture.mjs'
 import {runWithErpDatabaseContext} from '../../src/lib/erpDatabaseContext'
 import {runWithErpTransactionClient,assertErpTenantScopedQuery,closePool,type SQLClient} from '../../src/lib/postgres'
 import {createServiceOrder,getServiceOrder,serviceOrderPage,runServiceOrderAction,convertQuoteToSale,runQuoteAction} from '../../src/products/erp/server/servicos/ordensServicoRepository'
-import {createSaleRecord,updateErpSaleDraft} from '../../src/products/erp/server/erpRepository'
+import {createSaleRecord,updateErpSaleDraft} from '../../src/products/erp/server/core/repository'
 import {serviceOrderCreateSchema} from '../../src/products/erp/shared/professionalContracts'
-import {erpToday} from '../../src/products/erp/server/erpBusinessDate'
+import {erpToday} from '../../src/products/erp/server/core/businessDate'
 import {commercialDocumentPdf,archiveCommercialDocument} from '../../src/products/erp/server/vendas/documentos/commercialDocumentRepository'
 import {createCommercialLink,verifyCommercialLink} from '../../src/products/erp/server/vendas/documentos/commercialDocumentLinks'
 import {proposalSchema,proposalPreview} from '../../src/products/mcpcore/actions/contracts'
 import {operationSnapshot,executeOperation} from '../../src/products/mcpcore/actions/operations'
 import {tools} from '../../src/products/mcpcore/tools/catalog'
-import {erpReadService} from '../../src/products/erp/server/erpReadService'
+import {erpReadService} from '../../src/products/erp/server/core/readService'
 
 // Real ERP, database roles, constraints and repositories. Everything rolls back.
 // Only Storage is in memory; no production objects are uploaded by this suite.

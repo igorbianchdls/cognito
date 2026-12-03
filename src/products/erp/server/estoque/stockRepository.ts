@@ -1,15 +1,15 @@
-import type { OperationFilterOptions, OperationKpiOptions } from '../erpOperationPagination'
+import type { OperationFilterOptions, OperationKpiOptions } from '../core/operationPagination'
 import { validarEntrega } from '../../regras/vendas'
-import { exigirRegra } from '../erpRegras'
+import { exigirRegra } from '../core/exigirRegra'
 import { validarDataMovimento, validarReservaEstoque, validarSaidaEstoque } from '../../regras/estoque'
 import { runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
-import type { ErpOperationListInput, ErpOperationPage } from '@/products/erp/server/erpManagementRepository'
+import type { ErpOperationListInput, ErpOperationPage } from '@/products/erp/server/core/operationsRepository'
 import { assertErpPeriodOpen } from '@/products/erp/server/contabilidade/periodRepository'
 import { createHash } from 'node:crypto'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
-import { readOperationPage } from '../erpOperationPagination'
-import { erpToday } from '@/products/erp/server/erpBusinessDate'
-import { nextDocumentNumber } from '@/products/erp/server/erpDocumentNumbers'
+import { readOperationPage } from '../core/operationPagination'
+import { erpToday } from '@/products/erp/server/core/businessDate'
+import { nextDocumentNumber } from '@/products/erp/server/core/documentNumbers'
 
 const businessDay = () => erpToday()
 

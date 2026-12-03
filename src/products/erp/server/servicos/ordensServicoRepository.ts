@@ -1,13 +1,13 @@
-import { serviceOrderKpiAggregates, serviceOrderKpiClause } from '../erpListKpis'
+import { serviceOrderKpiAggregates, serviceOrderKpiClause } from '../core/listKpis'
 import { takeKpis } from '../financeiro/financeKpis'
 import { validarAcaoOrcamento, validarConversaoOrcamento, situacaoAposAcaoOrcamento } from '../../regras/vendas';
 import { proximaSituacaoOS } from '../../regras/ordens-servico';
 import { validarEntrega } from '../../regras/vendas';
 import { validarRecebimentoCompra } from '../../regras/compras';
-import { exigirRegra } from '../erpRegras';
-import { ERP_TODAY_SQL } from '@/products/erp/server/erpBusinessDate'
-import { erpToday } from '@/products/erp/server/erpBusinessDate'
-import { nextDocumentNumber } from '@/products/erp/server/erpDocumentNumbers'
+import { exigirRegra } from '../core/exigirRegra';
+import { ERP_TODAY_SQL } from '@/products/erp/server/core/businessDate'
+import { erpToday } from '@/products/erp/server/core/businessDate'
+import { nextDocumentNumber } from '@/products/erp/server/core/documentNumbers'
 import { runRecoverableErpAutomation } from '../automacoes/automationRunner'
 import { isRetiredErpReport } from '@/products/erp/shared/reportCatalog'
 import { agingSql, cashFlowSql, commissionSummarySql, marginSql } from '../relatorios/financialReports'
@@ -18,14 +18,14 @@ import { lineTotal, sumMoney } from '@/products/erp/shared/erpMoney'
 import { assertCommercialReplay } from '@/products/erp/shared/commercialContracts'
 import { commercialRequest, assertCommercialReplay as assertDeliveryReplay } from '../vendas/commercialIdempotency'
 import { runQuery, withTransaction, type SQLClient } from "@/lib/postgres";
-import { processDueSalesContracts } from "@/products/erp/server/erpManagementRepository";
+import { processDueSalesContracts } from "@/products/erp/server/core/operationsRepository";
 import {
   createSaleRecord,
   createOrUpdatePurchasePayable,
   getErpSaleDetails,
   processErpFinancialRecurrences,
   financialCompositionSql,
-} from "@/products/erp/server/erpRepository";
+} from "@/products/erp/server/core/repository";
 import {
   createFinalStockDocument,
   resolveStockLocation,

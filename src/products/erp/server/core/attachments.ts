@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { runQuery, withTransaction } from '@/lib/postgres'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
-import { checkErpStoredFile, signErpDocumentFile, signErpUploadFile } from './erpStorage'
+import { checkErpStoredFile, signErpDocumentFile, signErpUploadFile } from './storage'
 
 // Anexos (Fase 2B). O navegador envia o arquivo direto ao bucket privado por um link assinado; o banco registra o
 // arquivo como pendente e só o lista depois da confirmação. Permissões e empresa são conferidas pelas funções

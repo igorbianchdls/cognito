@@ -8,13 +8,13 @@ import {runWithErpDatabaseContext} from '../../src/lib/erpDatabaseContext'
 import {runWithErpTransactionClient,assertErpTenantScopedQuery,closePool,type SQLClient} from '../../src/lib/postgres'
 import {getServiceInvoice,createServiceInvoice,editServiceInvoice,actOnServiceInvoice,getServiceInvoicePdf,getServiceInvoiceXml} from '../../src/products/erp/server/fiscal/serviceInvoiceRepository'
 import {serviceInvoiceInputSchema} from '../../src/products/erp/shared/serviceInvoiceContracts'
-import {createSaleRecord} from '../../src/products/erp/server/erpRepository'
+import {createSaleRecord} from '../../src/products/erp/server/core/repository'
 import {archiveCommercialDocument,commercialDocumentPdf} from '../../src/products/erp/server/vendas/documentos/commercialDocumentRepository'
-import {listAttachments,attachmentDownload} from '../../src/products/erp/server/erpAttachments'
-import {erpToday} from '../../src/products/erp/server/erpBusinessDate'
+import {listAttachments,attachmentDownload} from '../../src/products/erp/server/core/attachments'
+import {erpToday} from '../../src/products/erp/server/core/businessDate'
 import {createServiceOrder} from '../../src/products/erp/server/servicos/ordensServicoRepository'
 import {serviceOrderCreateSchema} from '../../src/products/erp/shared/professionalContracts'
-import {signErpDocumentFile} from '../../src/products/erp/server/erpStorage'
+import {signErpDocumentFile} from '../../src/products/erp/server/core/storage'
 config({path:'.env.local',quiet:true})
 const report:{checks:unknown[];rolledBack:boolean;originalRowsUnchanged:boolean;[key:string]:unknown}={checks:[],rolledBack:false,originalRowsUnchanged:false},db=connection(),company=2,user=3
 const fixture=installFiscalStorageFixture({buckets:['erp-fiscal','erp-comercial']})

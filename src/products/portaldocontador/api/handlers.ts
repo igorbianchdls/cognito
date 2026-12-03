@@ -9,7 +9,7 @@ import { portalCsv, PORTAL_EXPORT_LIMIT } from "../server/csv";
 import { portalQuerySchema, type PortalTable } from "../shared/contracts";
 import { loadDashboard } from "@/products/erp/server/relatorios/dashboards/dashboardService";
 import { dashboardToday } from "@/products/erp/shared/dashboardContracts";
-import { attachmentDownload } from "@/products/erp/server/erpAttachments";
+import { attachmentDownload } from "@/products/erp/server/core/attachments";
 import { getServiceInvoicePdf } from "@/products/erp/server/fiscal/serviceInvoiceRepository";
 import { ErpDomainError } from "@/products/erp/shared/erpErrors";
 import { portalResponse, withPortalCompany, portalId } from "./http";

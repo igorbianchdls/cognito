@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { readMenuCounters } from '../../../server/erpMenuCounters'
+import { readMenuCounters } from '../../../server/core/menuCounters'
 import { resolveErpApiAccess } from '../../http/access'
 import { withErpHttp } from '../../http/handler'
 

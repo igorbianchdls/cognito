@@ -1,4 +1,4 @@
-import { erpToday } from '@/products/erp/server/erpBusinessDate'
+import { erpToday } from '@/products/erp/server/core/businessDate'
 import { withTransaction } from '@/lib/postgres'
 import { getErpDatabaseContext } from '@/lib/erpDatabaseContext'
 import { ErpDomainError } from '../../../shared/erpErrors'
@@ -13,7 +13,7 @@ import {
 } from '../../../shared/dashboardContracts'
 import type { DashboardAccess } from './dashboardService'
 import type { ErpCapability } from '../../../shared/professionalContracts'
-import { financialRows } from '../../erpReadQueries'
+import { financialRows } from '../../core/readQueries'
 import { cashAllocationSql } from '../../financeiro/cashReport'
 import { accountBalancesSql, cashMovementsSql } from './common'
 

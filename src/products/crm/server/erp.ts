@@ -31,7 +31,7 @@ export function valoresDaVenda(v: VendaErp, hoje: string) {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function chamar(p: Person, opId: string, caminho: Record<string, string>, corpo: unknown, chave?: string, query?: Record<string, string>): Promise<any> {
   const [{ OPERACOES_ERP }, { executarOperacaoErp }, { sessaoErpDaPessoa }] = await Promise.all([
-    import('@/products/erp/api/v1/operacoes'), import('@/products/erp/api/v1/executar'), import('@/products/erp/server/erpSessaoDaPessoa')])
+    import('@/products/erp/api/v1/operacoes'), import('@/products/erp/api/v1/executar'), import('@/products/erp/server/core/sessaoDaPessoa')])
   const op = OPERACOES_ERP.find(o => o.id === opId)
   if (!op) throw new InboxError('ERP', `Operação do ERP indisponível (${opId}).`, 503)
   const sessao = await sessaoErpDaPessoa(p.userId, { clerkOrganizationId: p.orgId })

@@ -43,7 +43,7 @@ try{
    const q=load('@/products/portaldocontador/shared/contracts').portalQuerySchema.parse({from,to,report,pageSize:100})
    const result=await portal.portalReports(session,q),last=result.records.find(r=>String(r.linha).includes('Lucro líquido'));near(Number(last.valor),round(expected))
    const tool=load('@/products/mcpcore/tools/catalog').tools.find(t=>t.name==='consultar_relatorio'),input=tool.schema.parse({empresa_id:2,tipo:report,inicio:from,fim:to,por_pagina:50})
-   const resultTool=await tool.execute(load('@/products/erp/server/erpReadService').erpReadService,2,input)
+   const resultTool=await tool.execute(load('@/products/erp/server/core/readService').erpReadService,2,input)
    near(resultTool.records.reduce((s,r)=>s+Number(r.valor),0),round(expected))
   }
   checks.push('Actual Portal report functions and consultar_relatorio tool implementations match both independent totals')

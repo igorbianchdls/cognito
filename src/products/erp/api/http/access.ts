@@ -1,4 +1,4 @@
-import { resolveErpSession } from '../../server/erpAccess'
+import { resolveErpSession } from '../../server/core/access'
 import type { ErpCapability } from '../../shared/professionalContracts'
 import { ErpDomainError } from '../../shared/erpErrors'
 import { erpHttpContext } from './context'

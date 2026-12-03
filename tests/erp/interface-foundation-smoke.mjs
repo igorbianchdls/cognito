@@ -166,8 +166,8 @@ async function main() {
     runQuery:async(s,p)=>(await db.query(s,p)).rows,
   }
   let permitted=true
-  const integration=loader({'@/lib/postgres':fakePostgres,'@/products/erp/server/erpAccess':{resolveErpAccess:async()=>permitted?{tenantId:1,sharedUserId:1}:null}})
-  const repo=integration('@/products/erp/server/erpRepository')
+  const integration=loader({'@/lib/postgres':fakePostgres,'@/products/erp/server/core/access':{resolveErpAccess:async()=>permitted?{tenantId:1,sharedUserId:1}:null}})
+  const repo=integration('@/products/erp/server/core/repository')
   const scalar=async sql=>Object.values((await db.query(sql)).rows[0])[0]
   await test('cadastro grava contatos e enderecos e preserva ids na edicao',async()=>{
     const values={nome:'Cliente de teste',tipo:'PJ',documento:'',contatos:[{nome:'Financeiro',email:'financeiro@example.invalid',finalidades:['financeiro'],principais:['financeiro']}],enderecos:[{identificacao:'Escritorio',logradouro:'Rua de teste',cidade:'Cidade ficticia',finalidades:['prestacao'],principais:['prestacao']}]}
@@ -202,7 +202,7 @@ async function main() {
     await assert.rejects(()=>repo.createErpEntityRecord({tenantId:1,actorId:1,entityId:'servicos',values:{nome:'Invalido',preco:'10',categoria_id:'999999'}}),/categoria ativa/)
   })
   await test('contrato cria versao efetivada e gera ciclo completo sem duplicar',async()=>{
-    const management=integration('@/products/erp/server/erpManagementRepository')
+    const management=integration('@/products/erp/server/core/operationsRepository')
     const svc=await repo.createErpEntityRecord({tenantId:1,actorId:1,entityId:'servicos',values:{nome:'Servico recorrente',preco:'100'}})
     const values={cliente_id:101,descricao:'Contrato teste',servico_id:svc.id,quantidade:1,valor_unitario:'100',data_inicio:'2026-01-31',periodicidade:'mensal',dia_vencimento:31}
     const request={tenantId:1,actorId:1,resource:'contratos',values,idempotencyKey:'contrato-teste'}
@@ -312,7 +312,7 @@ async function main() {
     assert.equal(result.total,50)
   })
   await test('conciliacao preserva identidade do pagamento e desfaz vinculos',async()=>{
-    const management=integration('@/products/erp/server/erpManagementRepository')
+    const management=integration('@/products/erp/server/core/operationsRepository')
     const professional=integration('@/products/erp/server/servicos/ordensServicoRepository')
     const payment=(await db.query("SELECT id,origem FROM erp.pagamentos WHERE tipo='pagar' AND estorno_de_pagamento_id IS NULL LIMIT 1")).rows[0]
     const bank=await management.createManagementOperation({tenantId:1,actorId:1,resource:'conciliacao-bancaria',idempotencyKey:'extrato-etapa-4',values:{conta_financeira_id:101,data:'2026-02-01',tipo:'debito',valor:100,descricao:'Extrato ficticio'}})
@@ -325,7 +325,7 @@ async function main() {
   })
   await test('transferencia e estorno repetidos nao duplicam dinheiro',async()=>{
     await db.exec("INSERT INTO erp.contas_financeiras(id,tenant_id,nome) VALUES(102,1,'Conta destino ficticia')")
-    const management=integration('@/products/erp/server/erpManagementRepository')
+    const management=integration('@/products/erp/server/core/operationsRepository')
     const transferInput={tenantId:1,actorId:1,resource:'transferencias-financeiras',idempotencyKey:'transferencia-etapa-4',values:{conta_origem_id:101,conta_destino_id:102,data:'2026-02-06',valor:25,descricao:'Teste ficticio'}}
     const transfer=await management.createManagementOperation(transferInput),repeated=await management.createManagementOperation(transferInput)
     assert.equal(transfer.id,repeated.id);assert.equal(Number(await scalar("SELECT count(*) FROM erp.transferencias_financeiras WHERE chave_idempotencia='transferencia-etapa-4'")),1)
@@ -350,7 +350,7 @@ async function main() {
     for(const report of catalog.ERP_RETIRED_REPORTS)await assert.rejects(()=>professional.listProfessionalReport({tenantId:1,report}),e=>e.status===410)
   })
   await test('etapa 5: importação parcial mantém contadores e repetição preserva destinos',async()=>{
-    const imports=integration('@/products/erp/server/erpImportRepository')
+    const imports=integration('@/products/erp/server/core/importRepository')
     const request={tenantId:1,actorId:1,type:'servicos',fileName:'ficticio.csv',rows:[{nome:'Importado ficticio',preco:'12,50'},{nome:'',preco:'3'}]}
     const first=await imports.importErpRows(request)
     assert.equal(first.status,'parcial');assert.equal(Number(first.imported),1);assert.equal(Number(first.errors),1)
@@ -361,7 +361,7 @@ async function main() {
     await assert.rejects(()=>imports.getImportDetails(2,first.id),e=>e.status===404)
   })
   await test('etapa 5: histórico de documentos e anexos validam vínculo e empresa',async()=>{
-    const history=integration('@/products/erp/server/erpHistoryRepository')
+    const history=integration('@/products/erp/server/core/historyRepository')
     for(const [kind,table] of [['vendas','vendas'],['compras','compras'],['contratos','contratos_vendas'],['ordens-servico','ordens_servico'],['contas-receber','contas_receber'],['contas-pagar','contas_pagar']]){
       const row=(await db.query(`SELECT id FROM erp.${table} WHERE tenant_id=1 AND excluido_em IS NULL LIMIT 1`)).rows[0]
       if(row){const result=await history.getDocumentHistory(1,kind,String(row.id));assert(Array.isArray(result.events));assert(Array.isArray(result.files));await assert.rejects(()=>history.getDocumentHistory(2,kind,String(row.id)),e=>e.status===404)}
@@ -394,7 +394,7 @@ async function main() {
     assert.deepEqual(dates,['2026-01-31','2026-02-28','2026-03-31'])
   })
   await test('etapa 5: recebimento externo não liquida e tentativas ficam separadas',async()=>{
-    const history=integration('@/products/erp/server/erpHistoryRepository')
+    const history=integration('@/products/erp/server/core/historyRepository')
     const before=(await finance.getInstallmentComposition(1,'receber',101)).saldo
     await db.exec("INSERT INTO erp.cobrancas(id,tenant_id,conta_receber_parcela_id,tipo,chave_idempotencia,status,valor,data_vencimento) VALUES(901,1,101,'pix','cobranca-ficticia-5','paga',100,'2026-03-01'); INSERT INTO erp.cobrancas_eventos(id,tenant_id,cobranca_id,evento_externo_id,evento) VALUES(901,1,901,'externo-ficticio-5','pagamento_informado'); INSERT INTO erp.execucoes_automacao(tenant_id,tipo,competencia,status,tentativas,chave_idempotencia,iniciado_em,finalizado_em,erro,evento_cobranca_id) VALUES(1,'cobrancas_eventos','2026-09-10','falha',1,'evento-ficticio-5',now(),now(),'Revisão fictícia necessária',901); INSERT INTO erp.cobrancas_notificacoes(tenant_id,cobranca_id,canal,destinatario,status,agendada_em) VALUES(1,901,'email','teste@example.invalid','agendada',now())")
     const detail=await history.getBillingHistory(1,'101')
@@ -434,11 +434,11 @@ async function main() {
   await test('etapa 5: consultas novas executam com o papel restrito da aplicação',async()=>{
     await db.exec("BEGIN; SET LOCAL ROLE erp_runtime; SELECT set_config('app.erp_tenant_id','1',true),set_config('app.erp_user_id','1',true)")
     try{
-      const professional=integration('@/products/erp/server/servicos/ordensServicoRepository'),history=integration('@/products/erp/server/erpHistoryRepository')
+      const professional=integration('@/products/erp/server/servicos/ordensServicoRepository'),history=integration('@/products/erp/server/core/historyRepository')
       await history.getDocumentHistory(1,'contas-receber','101');await history.getBillingHistory(1,'101')
       await professional.getProfessionalOverview(1)
       for(const report of ['dre-caixa','posicao-financeira','vendas-clientes','vendas-vendedores','vendas-produtos','compras-fornecedores','compras-categorias','valor-estoque'])await professional.listProfessionalReport({tenantId:1,report,from:'2026-01-01',to:'2026-12-31'})
-      const management=integration('@/products/erp/server/erpManagementRepository')
+      const management=integration('@/products/erp/server/core/operationsRepository')
       assert(Array.isArray((await management.listManagementOperation(1,'giro-estoque')).records))
       await integration('@/products/erp/server/financeiro/recurrencesRepository').listRecurrenceHistory(1)
     }finally{await db.exec('ROLLBACK')}

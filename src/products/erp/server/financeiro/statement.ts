@@ -2,11 +2,11 @@
 // acumulado linha a linha e os cartões Receitas em aberto, Receitas realizadas, Despesas em aberto, Despesas realizadas
 // e Total do período. Pago e saldo usam a mesma composição das telas de contas (pagamentos, créditos e renegociações).
 import { runQuery } from '@/lib/postgres'
-import { ERP_TODAY_SQL } from '../erpBusinessDate'
+import { ERP_TODAY_SQL } from '../core/businessDate'
 import { financialCompositionSql } from './financialComposition'
 import { takeKpis } from './financeKpis'
-import { listKpiAggregates, listKpiClause } from '../erpListKpis'
-import { dateText } from '../erpRepositoryCore'
+import { listKpiAggregates, listKpiClause } from '../core/listKpis'
+import { dateText } from '../core/repositoryCore'
 
 function sideSql(side: 'receber' | 'pagar') {
   const receiving = side === 'receber'

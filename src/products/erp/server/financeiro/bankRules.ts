@@ -1,8 +1,8 @@
 import { runQuery, runWithErpTransactionClient, withTransaction } from '@/lib/postgres'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
-import { createManualFinancialTitle } from '../erpCrudRepository'
-import { createManagementOperation } from '../erpManagementRepository'
-import { settlePayableInstallment, settleReceivableInstallment } from '../erpRepository'
+import { createManualFinancialTitle } from '../core/crudRepository'
+import { createManagementOperation } from '../core/operationsRepository'
+import { settlePayableInstallment, settleReceivableInstallment } from '../core/repository'
 
 // Fase 2C: regras de lançamento do extrato e conferência de saldo extrato × ERP.
 type Actor = { tenantId: number; actorId: number }

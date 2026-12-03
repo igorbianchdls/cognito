@@ -2,7 +2,7 @@ import { withErpHttp } from '@/products/erp/api/http/handler'
 import { NextResponse } from 'next/server'
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
 import { erpErrorResponse, erpFailure } from '@/products/erp/api/http/responses'
-import { getImportDetails, listImportErrorLines } from '@/products/erp/server/erpImportRepository'
+import { getImportDetails, listImportErrorLines } from '@/products/erp/server/core/importRepository'
  async function handleGET(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
     const access = await resolveErpAccess('erp.cadastros.visualizar')

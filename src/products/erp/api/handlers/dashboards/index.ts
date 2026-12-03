@@ -1,4 +1,4 @@
-import { erpToday } from '@/products/erp/server/erpBusinessDate'
+import { erpToday } from '@/products/erp/server/core/businessDate'
 import { NextResponse } from 'next/server'
 import { withErpHttp } from '../../http/handler'
 import { resolveErpApiSession } from '../../http/access'

@@ -1,5 +1,5 @@
 import { withTransaction } from '@/lib/postgres'
-import { archiveCommercialDraft } from '../erpCrudRepository'
+import { archiveCommercialDraft } from '../core/crudRepository'
 import { ErpDomainError } from '../../shared/erpErrors'
 
 export function deleteCommercialDraft(input: { tenantId: number; actorId: number; type: 'vendas' | 'compras'; id: number; expectedVersion: number; motivo: string }) {

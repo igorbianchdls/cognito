@@ -17,18 +17,18 @@ Caminhos relativos a `src/products/erp/server/`. Legenda e camadas no [README](R
 
 | # | Regra | Onde | Mensagem | Teste |
 |---|---|---|---|---|
-| CR-01 | Título manual precisa de cliente ativo, descrição, valor > 0, competência, emissão e categoria de **receita** ativa e sem subcategorias. | `erpCrudRepository.ts` → `createManualFinancialTitle()`, `validateFinancialReferences()` | "Escolha uma categoria financeira compatível desta empresa (sem subcategorias)." / "Referência financeira não disponível nesta empresa." | 🧪 (lado a pagar) |
-| CR-02 | Parcelas distribuem exatamente o valor total (GE-11), até 48 (GE-12). | `erpCrudRepository.ts` → `validateFinancialReferences()` | "Parcelas devem distribuir o valor total." | 🧪 |
+| CR-01 | Título manual precisa de cliente ativo, descrição, valor > 0, competência, emissão e categoria de **receita** ativa e sem subcategorias. | `core/crudRepository.ts` → `createManualFinancialTitle()`, `validateFinancialReferences()` | "Escolha uma categoria financeira compatível desta empresa (sem subcategorias)." / "Referência financeira não disponível nesta empresa." | 🧪 (lado a pagar) |
+| CR-02 | Parcelas distribuem exatamente o valor total (GE-11), até 48 (GE-12). | `core/crudRepository.ts` → `validateFinancialReferences()` | "Parcelas devem distribuir o valor total." | 🧪 |
 | CR-03 | Títulos de venda, compra e contrato são gerados pelo documento de origem; não se lança título manual duplicando uma venda. | regra de uso (descrições das ferramentas do chat); não há trava no servidor | — | ❌ **sem trava** · **Aviso na prévia do chat (2026-11-26)**: título a receber com mesmo cliente e valor de venda confirmada a até 60 dias (`regras/contas-receber.ts` → `avisoTituloParecidoComVenda()`, `mcpcore/domains/erp/actions/warnings.ts`); não bloqueia. |
 
 ## Editar e excluir título manual
 
 | # | Regra | Onde | Mensagem | Teste |
 |---|---|---|---|---|
-| CR-05 | Só título manual pode ser editado ou excluído por aqui; título de venda/compra/contrato se altera no documento de origem; título de comissão ou reembolso preserva o vínculo. | `erpCrudRepository.ts` → `changeManualFinancialTitle()` | "Altere ou cancele o documento de origem deste título." / "Este título foi gerado por comissão ou reembolso. …" | ❌ |
-| CR-06 | Título com pagamento, crédito ou renegociação não pode ser reescrito nem excluído. | `erpCrudRepository.ts` → `changeManualFinancialTitle()`; banco: `contas_receber → a_proteger_dependencias` | "Título com histórico de pagamento, crédito ou renegociação não pode ser reescrito ou excluído." | 🧪 (lado a pagar) |
-| CR-07 | Título com cobrança emitida ou com rateio só se altera no financeiro do ERP. | `erpCrudRepository.ts` → `changeManualFinancialTitle()` | "Título com histórico de cobrança deve ser alterado ou cancelado no financeiro do ERP." / "Título com rateio exige edição no financeiro do ERP." | ❌ |
-| CR-08 | Na edição, se as parcelas usam contas financeiras diferentes, a conta das novas parcelas precisa ser escolhida. | `erpCrudRepository.ts` → `changeManualFinancialTitle()` | "O título usa contas financeiras diferentes. Escolha explicitamente a conta para as novas parcelas." | ❌ |
+| CR-05 | Só título manual pode ser editado ou excluído por aqui; título de venda/compra/contrato se altera no documento de origem; título de comissão ou reembolso preserva o vínculo. | `core/crudRepository.ts` → `changeManualFinancialTitle()` | "Altere ou cancele o documento de origem deste título." / "Este título foi gerado por comissão ou reembolso. …" | ❌ |
+| CR-06 | Título com pagamento, crédito ou renegociação não pode ser reescrito nem excluído. | `core/crudRepository.ts` → `changeManualFinancialTitle()`; banco: `contas_receber → a_proteger_dependencias` | "Título com histórico de pagamento, crédito ou renegociação não pode ser reescrito ou excluído." | 🧪 (lado a pagar) |
+| CR-07 | Título com cobrança emitida ou com rateio só se altera no financeiro do ERP. | `core/crudRepository.ts` → `changeManualFinancialTitle()` | "Título com histórico de cobrança deve ser alterado ou cancelado no financeiro do ERP." / "Título com rateio exige edição no financeiro do ERP." | ❌ |
+| CR-08 | Na edição, se as parcelas usam contas financeiras diferentes, a conta das novas parcelas precisa ser escolhida. | `core/crudRepository.ts` → `changeManualFinancialTitle()` | "O título usa contas financeiras diferentes. Escolha explicitamente a conta para as novas parcelas." | ❌ |
 
 ## Previsão
 

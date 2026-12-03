@@ -14,7 +14,7 @@ import { loadDashboard, type DashboardAccess } from '../../src/products/erp/serv
 import { resultadosQueries } from '../../src/products/erp/server/relatorios/dashboards/resultadosQueries'
 import { attachDrilldownLinks } from '../../src/products/erp/server/relatorios/dashboards/drilldownLinks'
 import { loadDashboardRecords } from '../../src/products/erp/server/relatorios/dashboards/drilldownQueries'
-import { erpReadService } from '../../src/products/erp/server/erpReadService'
+import { erpReadService } from '../../src/products/erp/server/core/readService'
 import { executeTool, type ExecutionDependencies } from '../../src/products/mcpcore/domains/erp/executeTool'
 import { outputs } from '../../src/products/mcpcore/domains/erp/schemas/outputs'
 import { tools } from '../../src/products/mcpcore/domains/erp/tools/catalog'

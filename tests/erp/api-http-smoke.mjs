@@ -1003,7 +1003,7 @@ try {
   await db.exec(`CREATE SCHEMA IF NOT EXISTS chaves;
     CREATE TABLE IF NOT EXISTS chaves.repeticoes (empresa text NOT NULL, usuario text NOT NULL, chave text NOT NULL, operacao text NOT NULL, impressao text NOT NULL, status int, corpo jsonb, criado_em timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (empresa, usuario, chave));
     CREATE TABLE IF NOT EXISTS chaves.rascunhos (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), empresa text NOT NULL, usuario text NOT NULL, ferramenta text NOT NULL, chave_operacao uuid NOT NULL, dados jsonb NOT NULL, criado_em timestamptz NOT NULL DEFAULT now(), usado_em timestamptz);`)
-  const v1=load('@/products/erp/api/v1/operacoes'),exec=load('@/products/erp/api/v1/executar'),esp=load('@/products/erp/api/v1/especificacao'),sessoes=load('@/products/erp/server/erpSessaoDaPessoa')
+  const v1=load('@/products/erp/api/v1/operacoes'),exec=load('@/products/erp/api/v1/executar'),esp=load('@/products/erp/api/v1/especificacao'),sessoes=load('@/products/erp/server/core/sessaoDaPessoa')
   await db.exec("INSERT INTO shared.usuarios(id,email,full_name,clerk_user_id) VALUES(90,'leitor-v1@example.invalid','Leitor V1','local_leitor_v1'); INSERT INTO shared.usuarios_empresas(empresa_id,usuario_id,role,status,perfil_acesso_id) VALUES(1,90,'viewer','active','api-reader')")
   const dono=await sessoes.sessaoErpDaPessoa('local_owner',{empresaId:1}),leitor=await sessoes.sessaoErpDaPessoa('local_leitor_v1',{empresaId:1})
   const v1call=(op,sessao,{caminho={},query={},corpo,cabecalhos={}}={})=>exec.executarOperacaoErp(op,sessao,{caminho,query:new URLSearchParams(query),corpo,cabecalhos:new Headers(cabecalhos),origem:'http://127.0.0.1'})

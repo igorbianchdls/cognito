@@ -11,7 +11,7 @@ import {proposalSchema,proposalPreview} from '../../src/products/mcpcore/actions
 import {operationSnapshot,executeOperation} from '../../src/products/mcpcore/actions/operations'
 import {ERP_CAPABILITIES} from '../../src/products/erp/shared/professionalContracts'
 import {decideApproval} from '../../src/products/mcpcore/approvals/approvalRepository'
-import type {ErpAccessContext} from '../../src/products/erp/server/erpAccess'
+import type {ErpAccessContext} from '../../src/products/erp/server/core/access'
 import type {PluginPrincipal} from '../../src/products/mcpcore/shared/contracts'
 import type {PluginConfig} from '../../src/products/mcpcore/hosts/chatgpt/config'
 

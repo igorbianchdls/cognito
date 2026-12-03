@@ -139,7 +139,7 @@ const linkedClient={query:async(sql)=>{
  if(sql.startsWith('SELECT'))return {rows:[]}
  mutations.push(sql);return {rows:[]}
 }}
-const crud=load('src/products/erp/server/erpCrudRepository.ts',{'./erpPeriodRepository':{assertErpPeriodOpen:async()=>{}},'../shared/erpErrors':errors,'../shared/erpMoney':{sumMoney:v=>v.reduce((a,b)=>a+b,0)}})
+const crud=load('src/products/erp/server/core/crudRepository.ts',{'./erpPeriodRepository':{assertErpPeriodOpen:async()=>{}},'../shared/erpErrors':errors,'../shared/erpMoney':{sumMoney:v=>v.reduce((a,b)=>a+b,0)}})
 await assert.rejects(crud.changeManualFinancialTitle(linkedClient,2,3,'pagar',55,{motivo:'Test'},true,'api'),e=>e.status===409)
 assert.equal(mutations.length,0);linked=false
 await crud.changeManualFinancialTitle(linkedClient,2,3,'pagar',55,{motivo:'Test'},true,'api')
@@ -149,9 +149,9 @@ result.checks.linkedPayable='generated title protected; ordinary manual title re
 // Export uses every page, including the final partial page, inside a read snapshot.
 const fixtures=Array.from({length:251},(_,i)=>({id:String(i+1),nome:'Client',__total:251}))
 let snapshot=false,pages=0
-const importer=load('src/products/erp/server/erpImportRepository.ts',{
+const importer=load('src/products/erp/server/core/importRepository.ts',{
  'node:crypto':crypto,'@/lib/postgres':{runWithErpReadSnapshot:async fn=>{snapshot=true;try{return await fn()}finally{snapshot=false}}},
- '@/products/erp/server/erpRepository':{listErpEntityRecords:async({page,pageSize})=>{assert(snapshot);pages++;return fixtures.slice((page-1)*pageSize,page*pageSize)}},'../shared/erpErrors':errors
+ '@/products/erp/server/core/repository':{listErpEntityRecords:async({page,pageSize})=>{assert(snapshot);pages++;return fixtures.slice((page-1)*pageSize,page*pageSize)}},'../shared/erpErrors':errors
 })
 const exported=await importer.exportErpRecords(2,'clientes')
 assert.equal(exported.length,251);assert.equal(pages,3);assert.equal(new Set(exported.map(r=>r.id)).size,251);assert(!('__total' in exported[0]))

@@ -16,7 +16,7 @@ Caminhos relativos a `src/products/erp/server/`. Legenda no [README](README.md).
 
 | # | Regra | Onde | Mensagem | Teste |
 |---|---|---|---|---|
-| CB-10 | Origem e destino diferentes, valor > 0, data válida. | `erpManagementRepository.ts` → `createManagementOperation()`; chat: `schemas/actionContracts.ts` | "Origem e destino devem ser diferentes." | ❌ (ferramenta `transferir_entre_contas` publicada, ainda não testada) · **Aviso na prévia do chat (2026-11-26)** quando a conta de origem fica negativa (`regras/contas-bancarias.ts` → `avisoSaldoNegativo()`); não bloqueia. |
+| CB-10 | Origem e destino diferentes, valor > 0, data válida. | `core/operationsRepository.ts` → `createManagementOperation()`; chat: `schemas/actionContracts.ts` | "Origem e destino devem ser diferentes." | ❌ (ferramenta `transferir_entre_contas` publicada, ainda não testada) · **Aviso na prévia do chat (2026-11-26)** quando a conta de origem fica negativa (`regras/contas-bancarias.ts` → `avisoSaldoNegativo()`); não bloqueia. |
 | CB-11 | Mesma identificação não grava duas vezes (GE-31). | `createManagementOperation()` | "Esta identificação já foi usada em outra transferência." | ❌ |
 | CB-12 | Transferência não entra no resultado (DRE nem "resultado pelo caixa"): só muda o dinheiro de lugar. | relatórios: `contabilidade/dreReport.ts`, `dashboards/` | — | ❌ |
 
@@ -37,7 +37,7 @@ Caminhos relativos a `src/products/erp/server/`. Legenda no [README](README.md).
 |---|---|---|---|---|
 | CB-30 | Extrato (OFX ou CSV) é importado por conta; o mesmo arquivo na mesma conta não é importado duas vezes. | `financeiro/bankImportRepository.ts` → `importErpBankStatement()` (hash do arquivo) | — | ❌ |
 | CB-31 | Sugestões de conciliação comparam valor e data entre extrato e pagamentos/transferências da mesma conta. Sugestão não prova nada: precisa de confirmação. | `servicos/ordensServicoRepository.ts` → `suggestBankReconciliations()` | — | ❌ (sem extrato na empresa de teste) |
-| CB-32 | Conciliar: o pagamento e o extrato são da mesma conta; crédito no extrato concilia com recebimento, débito com pagamento; precisa haver saldo conciliável. | `erpManagementRepository.ts` → `createManagementOperation()` (conciliação) | "Pagamento e extrato pertencem a contas diferentes." / "Crédito deve conciliar com recebimento e débito com pagamento." / "Não existe saldo conciliavel entre os movimentos." | ❌ |
+| CB-32 | Conciliar: o pagamento e o extrato são da mesma conta; crédito no extrato concilia com recebimento, débito com pagamento; precisa haver saldo conciliável. | `core/operationsRepository.ts` → `createManagementOperation()` (conciliação) | "Pagamento e extrato pertencem a contas diferentes." / "Crédito deve conciliar com recebimento e débito com pagamento." / "Não existe saldo conciliavel entre os movimentos." | ❌ |
 | CB-33 | Repasse do cartão concilia com crédito no banco, na conta do repasse. | idem | "Repasse do cartão concilia com crédito no banco." / "O repasse é para outra conta." | ❌ |
 | CB-34 | Conciliação não cria baixa: só liga o extrato a um pagamento já registrado. Pode ser desfeita. | idem; `undoBankReconciliation()` | "Conciliação ativa não encontrada." | ❌ |
 | CB-35 | Regras automáticas de lançamento casam por texto da descrição do extrato (mínimo 3 letras). | `financeiro/bankRules.ts` → `saveLaunchRule()`, `applyLaunchRules()` | "Informe ao menos 3 letras do texto que aparece na descrição do extrato." | ❌ |

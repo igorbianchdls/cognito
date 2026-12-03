@@ -6,7 +6,7 @@ import { erpUpdateEnvelopeSchema } from '../../../shared/erpTransport'
 import { NextResponse } from 'next/server'
 
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
-import { getErpPurchaseDetails, updateErpPurchaseDraft } from '@/products/erp/server/erpRepository'
+import { getErpPurchaseDetails, updateErpPurchaseDraft } from '@/products/erp/server/core/repository'
 
  async function handleGET(_request: Request, context: { params: Promise<{ id: string }> }) {
   const tenant = await resolveErpAccess('erp.compras.visualizar')

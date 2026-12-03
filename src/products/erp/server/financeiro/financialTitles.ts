@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { withTransaction, type SQLClient } from '@/lib/postgres'
-import { createManualFinancialTitle, changeManualFinancialTitle, type FinancialSide } from '../erpCrudRepository'
-import { financialTitle } from '../erpReadQueries'
+import { createManualFinancialTitle, changeManualFinancialTitle, type FinancialSide } from '../core/crudRepository'
+import { financialTitle } from '../core/readQueries'
 import { ErpDomainError } from '../../shared/erpErrors'
 
 function canonical(value: unknown): unknown {

@@ -3,7 +3,7 @@ import { ErpDomainError, erpFailure, erpErrorResponse as erpFailureResponse } fr
 import { NextResponse } from 'next/server'
 
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
-import { listErpPayments } from '@/products/erp/server/erpRepository'
+import { listErpPayments } from '@/products/erp/server/core/repository'
 
  async function handleGET(request: Request) {
   const tenant = await resolveErpAccess('erp.financeiro.visualizar')

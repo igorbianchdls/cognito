@@ -1,15 +1,15 @@
-import { listKpiClause, listWithKpisSql } from '../erpListKpis'
+import { listKpiClause, listWithKpisSql } from '../core/listKpis'
 import { createdRangeClause, valueRangeClause } from '../../shared/listRangeFilters'
 import { kpiColumns } from '../financeiro/financeKpis'
 // Part of the ERP repository, split by area from erpRepository.ts. erpRepository.ts re-exports the public names.
 import { validarCancelamentoCompra, validarConfirmacaoCompra, validarContaPagarDaCompra, validarDevolucaoCompra } from '../../regras/compras'
 import { conferirVersao, versaoMudou } from '../../regras/geral'
 import { validarParcelas } from '../../regras/geral'
-import { exigirRegra } from '../erpRegras'
+import { exigirRegra } from '../core/exigirRegra'
 import { validarPrevisao } from '../../regras/contas-receber'
 import { runQuery, runWithErpTransactionClient, withTransaction, type SQLClient } from '@/lib/postgres'
-import { erpToday } from '@/products/erp/server/erpBusinessDate'
-import { nextDocumentNumber } from '@/products/erp/server/erpDocumentNumbers'
+import { erpToday } from '@/products/erp/server/core/businessDate'
+import { nextDocumentNumber } from '@/products/erp/server/core/documentNumbers'
 import { assertErpPeriodOpen } from '@/products/erp/server/contabilidade/periodRepository'
 import {
     receiveStockForPurchase,
@@ -21,7 +21,7 @@ import type { ErpEntityRecord } from '@/products/erp/shared/types'
 import { assertCommercialReplay as assertOperationReplay, commercialRequest } from '../vendas/commercialIdempotency'
 import { financialCompositionSql } from '../financeiro/financialComposition'
 import { FINANCIAL_CATEGORY_LEAF_SQL, paymentMethodId } from '../financeiro/receivablesPayablesRepository'
-import { appendPagination, appendRecordStatusFilter, appendSearch, booleanValue, dateText, jsonObject, money, normalizedIdempotencyKey, numericId, optionalNumericId, optionalText, positiveMoney, text, type ConfirmErpPurchaseResult, type CreateInput, type IdActionInput, type InstallmentRow, type ListInput, type NormalizedInstallment, type PurchaseItemInput, type PurchaseRow, type ReceivableRow } from '../erpRepositoryCore'
+import { appendPagination, appendRecordStatusFilter, appendSearch, booleanValue, dateText, jsonObject, money, normalizedIdempotencyKey, numericId, optionalNumericId, optionalText, positiveMoney, text, type ConfirmErpPurchaseResult, type CreateInput, type IdActionInput, type InstallmentRow, type ListInput, type NormalizedInstallment, type PurchaseItemInput, type PurchaseRow, type ReceivableRow } from '../core/repositoryCore'
 import { requireOperationKey } from '../financeiro/settlementIdentity'
 
 function purchaseType(value: unknown) {

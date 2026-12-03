@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { withTransaction, type SQLClient } from '@/lib/postgres'
 import { runWithErpDatabaseContext } from '@/lib/erpDatabaseContext'
-import type { ErpAccessContext } from '@/products/erp/server/erpAccess'
+import type { ErpAccessContext } from '@/products/erp/server/core/access'
 import { proposalSchema,proposalCapabilities,proposalPreview } from '../schemas/actionContracts'
 import { operationSnapshot } from './operations'
 import { runProposal } from './execution'

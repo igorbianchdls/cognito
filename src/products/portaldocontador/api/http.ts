@@ -3,7 +3,7 @@ import { ZodError } from "zod";
 import { runWithErpDatabaseContext } from "@/lib/erpDatabaseContext";
 import { resolvePortalAccess } from "../server/access";
 import { ErpDomainError } from "@/products/erp/shared/erpErrors";
-import type { ErpAccessContext } from "@/products/erp/server/erpAccess";
+import type { ErpAccessContext } from "@/products/erp/server/core/access";
 import type { PortalCompany } from "../shared/contracts";
 
 export function portalId(value: string) {

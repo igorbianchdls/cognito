@@ -1,4 +1,4 @@
-import { financialRows } from '../../erpReadQueries'
+import { financialRows } from '../../core/readQueries'
 import type { DashboardContent } from '../../../shared/dashboardContracts'
 import {
   accountBalancesSql,

@@ -33,7 +33,7 @@ Caminhos relativos a `src/products/erp/server/`. Legenda no [README](README.md).
 
 | # | Regra | Onde | Mensagem | Teste |
 |---|---|---|---|---|
-| CD-30 | Só se exclui cadastro **sem vínculos nem histórico** (vendas, compras, financeiro, estoque); com vínculos, o caminho é desativar. | `erpCrudRepository.ts` → `archiveRegistration()` | "Cadastro possui vínculos ou histórico. Use desativação no ERP para preservá-los." | ❌ (bloqueado por bug até 2026-11-25) |
+| CD-30 | Só se exclui cadastro **sem vínculos nem histórico** (vendas, compras, financeiro, estoque); com vínculos, o caminho é desativar. | `core/crudRepository.ts` → `archiveRegistration()` | "Cadastro possui vínculos ou histórico. Use desativação no ERP para preservá-los." | ❌ (bloqueado por bug até 2026-11-25) |
 | CD-31 | Para verificar vínculos, quem exclui precisa poder **consultar** vendas, compras, financeiro e estoque. | `archiveRegistration()` | "A exclusão de cadastro exige permissão de consulta nas áreas comerciais, financeira e de estoque para verificar vínculos." | 🧪 |
 | CD-32 | Cadastro com mais de um papel não é excluído: desative o papel. Conta financeira com saldo inicial se desativa, não se exclui. | `archiveRegistration()` | "Cadastro com múltiplos papéis: desative o papel no ERP antes de excluir." / "Conta com saldo inicial deve ser desativada no ERP." | ❌ |
 

@@ -30,7 +30,7 @@ As consultas ERP executaram com contexto de empresa/usuário, papel `erp_runtime
 
 A primeira execução teve 20 verificações aprovadas e uma falha: uma página depois da última retornava `total: 0`, apesar de existirem duas parcelas. O total era obtido exclusivamente das linhas retornadas pela consulta, que ficam vazias nessa situação.
 
-`listErpEntityPage`, em `src/products/erp/server/erpRepository.ts`, agora recupera os metadados pela primeira página com os mesmos filtros quando uma página posterior não tem linhas. Mantém a página solicitada vazia e preserva total e resumo financeiro. Essa situação usa uma consulta adicional, com paginação limitada e o mesmo contexto de acesso.
+`listErpEntityPage`, em `src/products/erp/server/core/repository.ts`, agora recupera os metadados pela primeira página com os mesmos filtros quando uma página posterior não tem linhas. Mantém a página solicitada vazia e preserva total e resumo financeiro. Essa situação usa uma consulta adicional, com paginação limitada e o mesmo contexto de acesso.
 
 Após a correção, as 21 verificações HTTP passaram. A suíte local também passou com 19 grupos, incluindo regressão específica para total, resumo, filtro de status e consulta sem resultados. A correção está no código local; não foi feita publicação do aplicativo neste teste.
 

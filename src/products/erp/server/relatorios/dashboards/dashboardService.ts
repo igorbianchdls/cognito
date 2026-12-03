@@ -12,7 +12,7 @@ import {
   type DashboardResponse,
   type DashboardContent,
 } from '../../../shared/dashboardContracts'
-import type { ErpAccessContext } from '../../erpAccess'
+import type { ErpAccessContext } from '../../core/access'
 import { financeiroQueries } from './financeiroQueries'
 import { vendasQueries } from './vendasQueries'
 import { comprasQueries } from './comprasQueries'

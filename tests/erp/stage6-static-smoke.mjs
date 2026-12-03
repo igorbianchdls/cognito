@@ -56,13 +56,13 @@ check('downloads usam URL curta e resposta sem cache', () => {
 
 check('automação e importação expõem tentativas contadores e resultados', () => {
   const automation = read('src/app/api/erp/automacoes/route.ts')
-  const imports = read('src/products/erp/server/erpImportRepository.ts')
+  const imports = read('src/products/erp/server/core/importRepository.ts')
   for (const value of ['tentativas', 'resultado', 'erro', 'historico_estados']) assert(automation.includes(value), value)
   for (const value of ['total_linhas', 'total_validas', 'total_importadas', 'total_erros']) assert(imports.includes(value), value)
 })
 
 check('recebimento externo permanece separado do processamento', () => {
-  const repository = read('src/products/erp/server/erpHistoryRepository.ts')
+  const repository = read('src/products/erp/server/core/historyRepository.ts')
   assert(repository.includes('recebido_em'))
   assert(repository.includes('processamento'))
   assert(repository.includes('evento_cobranca_id'))

@@ -323,7 +323,7 @@ async function main(){
     const result=await executeTool(salesReader,'buscar_cadastros',{empresa_id:1,tipo:'contas-financeiras'},settings);assert.equal(result.isError,true);
   });
   await check('Pagina financeira vazia preserva total e resumo com os mesmos filtros',async()=>{
-    const {listErpEntityPage}=load('@/products/erp/server/erpRepository');
+    const {listErpEntityPage}=load('@/products/erp/server/core/repository');
     const read=load('@/lib/erpDatabaseContext');
     await read.runWithErpDatabaseContext({tenantId:1,userId:1,readOnly:true},async()=>{
       const input={tenantId:1,entityId:'contas-a-pagar',pageSize:10};

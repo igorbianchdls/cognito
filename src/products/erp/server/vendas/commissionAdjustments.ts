@@ -2,8 +2,8 @@ import type { SQLClient } from '@/lib/postgres'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { financialCompositionSql } from '../financeiro/financialComposition'
 import { assertErpPeriodOpen } from '../contabilidade/periodRepository'
-import { erpToday } from '../erpBusinessDate'
-import { exigirRegra } from '../erpRegras'
+import { erpToday } from '../core/businessDate'
+import { exigirRegra } from '../core/exigirRegra'
 import { validarAjusteComissao, validarProvisaoComissaoAberta } from '../../regras/contas-pagar'
 
 type Query = Pick<SQLClient, 'query'>

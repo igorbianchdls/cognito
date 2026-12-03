@@ -39,7 +39,7 @@ Venda:      rascunho → confirmada → atendida (entregue) → [devolução par
 | VD-16 | O desconto total (itens + venda) sobre o bruto não passa do máximo permitido ao vendedor. | **`regras/vendas.ts` → `validarDescontoVendedor()`**, via `vendas/commercialRules.ts` → `assertDiscountLimit()` | "Desconto de X% acima do máximo permitido para você (Y%)." (`DISCOUNT_LIMIT_EXCEEDED`, 403) | ✅ `regras/vendas.test.ts` |
 | VD-17 | Transportadora precisa estar marcada como transportadora; modalidade de frete dentro da lista. | `vendas/commercialRules.ts` → `saleTransport()` | "Transportadora não encontrada ou não marcada como transportadora." / "Modalidade de frete inválida." | ❌ |
 | VD-18 | Só rascunho é editável; edição com versão antiga é recusada (GE-30). | `vendas/salesRepository.ts` → `updateErpSaleDraft()` | "Somente vendas em rascunho podem ser editadas." | ❌ (editar pelo chat dava erro até 2026-11-25) |
-| VD-19 | Excluir só rascunho sem financeiro, estoque ou nota; o resto exige cancelamento. | `erpCrudRepository.ts` → `archiveCommercialDraft()` | "Somente documentos em rascunho podem ser excluídos. Use cancelamento para documentos confirmados." / "Documento com financeiro exige cancelamento no ERP." | 🧪 |
+| VD-19 | Excluir só rascunho sem financeiro, estoque ou nota; o resto exige cancelamento. | `core/crudRepository.ts` → `archiveCommercialDraft()` | "Somente documentos em rascunho podem ser excluídos. Use cancelamento para documentos confirmados." / "Documento com financeiro exige cancelamento no ERP." | 🧪 |
 
 ## Confirmar
 

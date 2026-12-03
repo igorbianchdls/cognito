@@ -4,11 +4,11 @@ import { sourceLoader } from '../../../tests/erp/accounting-test-runtime.mjs'
 config({ path: '.env.local', quiet: true })
 const load = sourceLoader(), pg = load('@/lib/postgres')
 const context = load('@/lib/erpDatabaseContext')
-const repo = load('@/products/erp/server/erpRepository')
+const repo = load('@/products/erp/server/core/repository')
 const professional = load('@/products/erp/server/servicos/ordensServicoRepository')
 const returns = load('@/products/erp/server/vendas/returnsRepository')
 const finance = load('@/products/erp/server/financeiro/financeRepository')
-const management = load('@/products/erp/server/erpManagementRepository')
+const management = load('@/products/erp/server/core/operationsRepository')
 const stockRepo = load('@/products/erp/server/estoque/stockRepository')
 
 const contracts=load('@/products/erp/server/vendas/salesContracts')
@@ -16,7 +16,7 @@ const commercial=load('@/products/erp/server/vendas/commercialRepository'), budg
 
 import { writeFile } from 'node:fs/promises'
 const actor={tenantId:2,actorId:3}, results=[], findings=[], rollback=new Error('QA_ROLLBACK_ONLY')
-const today=load('@/products/erp/server/erpBusinessDate').erpToday()
+const today=load('@/products/erp/server/core/businessDate').erpToday()
 let lastQuery='',seq=0
 const key=label=>'QA-OTTO-20261014-'+label+'-'+(++seq)
 try {
@@ -56,7 +56,7 @@ await context.runWithErpDatabaseContext({tenantId:2,userId:3,timeZone:'America/S
  const settle=(side,id,values,k=key('SETTLE'))=>(side==='receber'?repo.settleReceivableInstallment:repo.settlePayableInstallment)({...actor,id,idempotencyKey:k,values:{conta_financeira_id:21,metodo_pagamento_id:21,data_pagamento:today,...values}})
  const composition=(side,id)=>finance.getInstallmentComposition(2,side,id)
 
- const crud=load('@/products/erp/server/erpCrudRepository')
+ const crud=load('@/products/erp/server/core/crudRepository')
  const recurrenceIds=[];const originalQuery=client.query.bind(client);client.query=async(sql,args)=>{if(sql.includes('SELECT * FROM erp.recorrencias_financeiras')&&sql.includes('FOR UPDATE SKIP LOCKED'))sql=sql.replace('WHERE empresa_id = $1','WHERE empresa_id = $1 AND id IN ('+(recurrenceIds.length?recurrenceIds.join(','):'0')+')');return originalQuery(sql,args)};
  const recurring=async(extra={})=>{const label=key('QA-OTTO-REC');const record=await repo.createErpEntityRecord({...actor,entityId:'contas-a-pagar',idempotencyKey:key('REC'),values:{fornecedor_id:295,descricao:label,valor_total:100,categoria_id:128,data_competencia:'2026-10-31',data_vencimento:'2026-10-31',repetir:true,recorrencia:{frequencia:'mes',intervalo:1,termino_tipo:'ocorrencias',quantidade_ocorrencias:4,...extra}}});const row=(await client.query('SELECT c.recorrencia_financeira_id AS id FROM erp.contas_pagar c JOIN erp.contas_pagar_parcelas p ON p.empresa_id=c.empresa_id AND p.conta_pagar_id=c.id WHERE p.empresa_id=$1 AND p.id=$2',[2,record.id])).rows[0];recurrenceIds.push(Number(row.id));return Number(row.id)}
  const generated=async(id)=>(await client.query('SELECT data_competencia::text AS date,valor_total FROM erp.contas_pagar WHERE empresa_id=$1 AND recorrencia_financeira_id=$2 ORDER BY data_competencia',[2,id])).rows

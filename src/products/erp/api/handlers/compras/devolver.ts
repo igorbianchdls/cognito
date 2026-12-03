@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { withErpHttp } from '../../http/handler'
 import { resolveErpApiAccess } from '../../http/access'
 import { parseErpBody } from '../../http/responses'
-import { returnErpPurchase } from '../../../server/erpRepository'
+import { returnErpPurchase } from '../../../server/core/repository'
 import { erpIdempotencyKeySchema, erpVersionSchema } from '../../../shared/erpTransport'
 
 /** Corpo aceito (também documenta a API v1). */

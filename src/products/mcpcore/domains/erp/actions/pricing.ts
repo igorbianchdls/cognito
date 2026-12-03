@@ -1,5 +1,5 @@
 import { runQuery } from '@/lib/postgres'
-import { erpToday } from '@/products/erp/server/erpBusinessDate'
+import { erpToday } from '@/products/erp/server/core/businessDate'
 import { resolvePriceTable, tablePrice } from '@/products/erp/server/vendas/commercialRules'
 import { PluginError } from '../../../shared/contracts'
 import type { Proposal } from '../schemas/actionContracts'

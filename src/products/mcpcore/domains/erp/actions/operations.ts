@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto'
 import { runQuery, type SQLClient } from '@/lib/postgres'
 import { updateErpEntityRecord,getErpEntityRecord,confirmErpSale,confirmErpPurchase,cancelErpSale,cancelErpPurchase,returnErpPurchase,
-  settleReceivableInstallment,settlePayableInstallment,reverseErpPayment,updateErpSaleDraft,updateErpPurchaseDraft } from '@/products/erp/server/erpRepository'
+  settleReceivableInstallment,settlePayableInstallment,reverseErpPayment,updateErpSaleDraft,updateErpPurchaseDraft } from '@/products/erp/server/core/repository'
 import { getErpTransactionClient } from '@/lib/postgres'
-import { archiveRegistration,archiveCommercialDraft,changeManualFinancialTitle } from '@/products/erp/server/erpCrudRepository'
+import { archiveRegistration,archiveCommercialDraft,changeManualFinancialTitle } from '@/products/erp/server/core/crudRepository'
 import { attendStockForSale } from '@/products/erp/server/estoque/stockRepository'
 import { receivePurchaseItems } from '@/products/erp/server/servicos/ordensServicoRepository'
 import { convertQuoteToSale,runQuoteAction,runServiceOrderAction,createServiceOrder,lockCommercialConversion } from '@/products/erp/server/servicos/ordensServicoRepository'

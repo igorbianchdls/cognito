@@ -4,11 +4,11 @@ import { sourceLoader } from '../../../tests/erp/accounting-test-runtime.mjs'
 config({ path: '.env.local', quiet: true })
 const load = sourceLoader(), pg = load('@/lib/postgres')
 const context = load('@/lib/erpDatabaseContext')
-const repo = load('@/products/erp/server/erpRepository')
+const repo = load('@/products/erp/server/core/repository')
 const professional = load('@/products/erp/server/servicos/ordensServicoRepository')
 const returns = load('@/products/erp/server/vendas/returnsRepository')
 const finance = load('@/products/erp/server/financeiro/financeRepository')
-const management = load('@/products/erp/server/erpManagementRepository')
+const management = load('@/products/erp/server/core/operationsRepository')
 const stockRepo = load('@/products/erp/server/estoque/stockRepository')
 
 const contracts=load('@/products/erp/server/vendas/salesContracts')
@@ -16,7 +16,7 @@ const commercial=load('@/products/erp/server/vendas/commercialRepository'), budg
 
 import { writeFile } from 'node:fs/promises'
 const actor={tenantId:2,actorId:3}, results=[], findings=[], rollback=new Error('QA_ROLLBACK_ONLY')
-const today=load('@/products/erp/server/erpBusinessDate').erpToday()
+const today=load('@/products/erp/server/core/businessDate').erpToday()
 let lastQuery='',seq=0
 const key=label=>'QA-OTTO-20261014-'+label+'-'+(++seq)
 try {
@@ -56,7 +56,7 @@ await context.runWithErpDatabaseContext({tenantId:2,userId:3,timeZone:'America/S
  const settle=(side,id,values,k=key('SETTLE'))=>(side==='receber'?repo.settleReceivableInstallment:repo.settlePayableInstallment)({...actor,id,idempotencyKey:k,values:{conta_financeira_id:21,metodo_pagamento_id:21,data_pagamento:today,...values}})
  const composition=(side,id)=>finance.getInstallmentComposition(2,side,id)
 
- const bank=load('@/products/erp/server/financeiro/bankImportRepository'),crud=load('@/products/erp/server/erpCrudRepository'),rules=load('@/products/erp/server/financeiro/bankRules')
+ const bank=load('@/products/erp/server/financeiro/bankImportRepository'),crud=load('@/products/erp/server/core/crudRepository'),rules=load('@/products/erp/server/financeiro/bankRules')
  const mapping={separador:';',decimal:',',coluna_data:'data',coluna_descricao:'descricao',coluna_valor:'valor',formato_data:'dd/mm/aaaa'}
  await scenario('Importação sobreposta e reordenada mantém somente movimentos únicos',async()=>{const label=key('QA-OTTO-OVERLAP'),header='data;descricao;valor',a='14/10/2026;'+label+' A;100,00',b='14/10/2026;'+label+' B;-20,50',c='14/10/2026;'+label+' C;30,00';const run=content=>bank.importErpBankStatement({...actor,accountId:21,fileName:label+'.csv',format:'csv',mapping,content});await run([header,a,b].join('\n'));await run([header,c,b].join('\n'));await run([header,b,a,c].join('\n'));const rows=(await client.query('SELECT tipo,valor FROM erp.transacoes_bancarias WHERE empresa_id=$1 AND descricao LIKE $2',[2,label+'%'])).rows;assert.equal(rows.length,3);const net=rows.reduce((s,r)=>s+Number(r.valor)*(r.tipo==='credito'?1:-1),0);assert.equal(net,109.5);return {files:3,uniqueTransactions:3,net:109.5};})
  await scenario('Importação com data impossível não deixa arquivo nem movimentos parciais',async()=>{const label=key('QA-OTTO-INVALID'),content=['data;descricao;valor','14/10/2026;'+label+' válida;10,00','31/02/2026;'+label+' inválida;20,00'].join('\n');await rejectSafely(()=>bank.importErpBankStatement({...actor,accountId:21,fileName:label+'.csv',format:'csv',mapping,content}));assert.equal(Number((await client.query('SELECT count(*) AS n FROM erp.transacoes_bancarias WHERE empresa_id=$1 AND descricao LIKE $2',[2,label+'%'])).rows[0].n),0);return {impossibleDateRejected:true,partialTransactions:0};})

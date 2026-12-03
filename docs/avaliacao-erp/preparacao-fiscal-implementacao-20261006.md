@@ -44,8 +44,8 @@ A emissão permanece desativada. A entrega prepara armazenamento, contratos, per
 | `src/products/erp/shared/fiscalContracts.ts` | Validação de pedidos/retornos e interface do futuro adaptador de emissão, consulta e cancelamento. |
 | `src/products/erp/server/fiscal/fiscalIntegrationRepository.ts` | `recordFiscalAttempt` e `recordFiscalReturn`: persistência autenticada com idempotência/deduplicação. Não enviam pedidos externos. |
 | `src/products/erp/server/fiscal/nfeParser.ts` | Extração do ambiente, dados originais de emitente/destinatário, número dos itens, descontos e tributos do XML. |
-| `src/products/erp/server/erpRepository.ts` | Importação de XML de compra compatível com os novos campos e a proteção do documento. |
-| `src/products/erp/server/erpHistoryRepository.ts` | Associação fiscal ao fluxo existente de arquivos privados. |
+| `src/products/erp/server/core/repository.ts` | Importação de XML de compra compatível com os novos campos e a proteção do documento. |
+| `src/products/erp/server/core/historyRepository.ts` | Associação fiscal ao fluxo existente de arquivos privados. |
 | `src/products/erp/server/servicos/ordensServicoRepository.ts` | Pré-validação de venda com ambiente explícito. |
 | `src/products/erp/api/handlers/vendas/pre-validacao-fiscal.ts` | GET de pré-validação: `?ambiente=homologacao` ou `?ambiente=producao`; produção continua sendo o padrão quando omitido. |
 

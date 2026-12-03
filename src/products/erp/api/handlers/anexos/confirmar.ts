@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { confirmAttachment } from '../../../server/erpAttachments'
+import { confirmAttachment } from '../../../server/core/attachments'
 import { ErpDomainError } from '../../../shared/erpErrors'
 import { resolveErpApiSession } from '../../http/access'
 import { parseErpBody } from '../../http/responses'

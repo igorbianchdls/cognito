@@ -5,8 +5,8 @@ import {connection} from '../../scripts/erp/evolution-db.mjs'
 import {runWithErpDatabaseContext} from '../../src/lib/erpDatabaseContext'
 import {runWithErpTransactionClient,type SQLClient} from '../../src/lib/postgres'
 import {recordFiscalAttempt,recordFiscalReturn} from '../../src/products/erp/server/fiscal/fiscalIntegrationRepository'
-import {importErpPurchaseInvoice} from '../../src/products/erp/server/erpRepository'
-import {getDocumentHistory,getDocumentFile} from '../../src/products/erp/server/erpHistoryRepository'
+import {importErpPurchaseInvoice} from '../../src/products/erp/server/core/repository'
+import {getDocumentHistory,getDocumentFile} from '../../src/products/erp/server/core/historyRepository'
 import {parseNfeXml} from '../../src/products/erp/server/fiscal/nfeParser'
 
 const db=connection()

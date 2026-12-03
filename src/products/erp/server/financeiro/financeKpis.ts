@@ -1,4 +1,4 @@
-import { ERP_TODAY_SQL } from '../erpBusinessDate'
+import { ERP_TODAY_SQL } from '../core/businessDate'
 import { FINANCE_KPIS, financeKpi, type FinanceKpi } from '@/products/erp/shared/financeKpis'
 
 /**

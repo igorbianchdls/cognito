@@ -1,10 +1,10 @@
 import { erpListOrder } from '@/products/erp/shared/readQueries'
-import { getCustomerCreditSummary } from './vendas/commercialRules'
-import { ERP_TODAY_SQL } from '@/products/erp/server/erpBusinessDate'
+import { getCustomerCreditSummary } from '../vendas/commercialRules'
+import { ERP_TODAY_SQL } from '@/products/erp/server/core/businessDate'
 import { runQuery, type SQLClient } from '@/lib/postgres'
-import { financialCompositionSql, getErpEntityRecord } from '@/products/erp/server/erpRepository'
-import { ErpDomainError } from '../shared/erpErrors'
-import type { ErpReadPageQuery as PageQuery } from '../shared/readQueries'
+import { financialCompositionSql, getErpEntityRecord } from '@/products/erp/server/core/repository'
+import { ErpDomainError } from '../../shared/erpErrors'
+import type { ErpReadPageQuery as PageQuery } from '../../shared/readQueries'
 
 // Identificadores SQL vêm exclusivamente destas uniões, nunca de argumentos livres.
 export function financialRows(side: 'pagar'|'receber') {

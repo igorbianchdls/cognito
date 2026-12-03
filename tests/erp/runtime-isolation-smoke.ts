@@ -6,7 +6,7 @@ import { Client } from 'pg'
 
 import { buildPostgresPoolConfig, closePool, runQuery } from '../../src/lib/postgres'
 import { runWithErpDatabaseContext } from '../../src/lib/erpDatabaseContext'
-import { listManagementOperation, searchErpOperationsCatalog } from '../../src/products/erp/server/erpManagementRepository'
+import { listManagementOperation, searchErpOperationsCatalog } from '../../src/products/erp/server/core/operationsRepository'
 import { listStockOperation } from '../../src/products/erp/server/estoque/stockRepository'
 
 config({ path: '.env.local' })

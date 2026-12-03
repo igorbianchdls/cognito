@@ -3,7 +3,7 @@
 import { runQuery } from '@/lib/postgres'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { takeKpis } from '../financeiro/financeKpis'
-import { listKpiClause, listWithKpisSql } from '../erpListKpis'
+import { listKpiClause, listWithKpisSql } from '../core/listKpis'
 
 export async function listCostCenters(tenantId: number, input: { query?: string; status?: string; kpi?: string; page?: number; pageSize?: number }) {
   const params: unknown[] = [tenantId]

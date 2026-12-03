@@ -1,6 +1,6 @@
 // Part of the ERP repository, split by area from erpRepository.ts. erpRepository.ts re-exports the public names.
 import { type SQLClient } from '@/lib/postgres'
-import { deslocarData } from '../regras/recorrencias'
+import { deslocarData } from '../../regras/recorrencias'
 import type { ErpConnectedModuleId } from '@/products/erp/shared/moduleAccess'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { nonNegativeDecimal } from '@/products/erp/shared/erpMoney'

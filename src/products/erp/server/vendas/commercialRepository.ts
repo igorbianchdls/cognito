@@ -1,8 +1,8 @@
 import { runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
-import { erpToday } from '@/products/erp/server/erpBusinessDate'
+import { erpToday } from '@/products/erp/server/core/businessDate'
 import { commissionReleasedSql } from '@/products/erp/server/relatorios/financialReports'
-import { createManualFinancialTitle } from '@/products/erp/server/erpCrudRepository'
+import { createManualFinancialTitle } from '@/products/erp/server/core/crudRepository'
 import { commercialRequest, assertCommercialReplay } from './commercialIdempotency'
 import type { CommissionPaymentValues, CommissionRuleValues, PriceTableValues } from '@/products/erp/shared/commercialPolicyContracts'
 

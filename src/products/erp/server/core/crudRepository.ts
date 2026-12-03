@@ -1,8 +1,8 @@
-import {validarParcelas} from '../regras/geral'
-import {exigirRegra} from './erpRegras'
+import {validarParcelas} from '../../regras/geral'
+import {exigirRegra} from './exigirRegra'
 import type { SQLClient } from '@/lib/postgres'
-import { assertErpPeriodOpen } from './contabilidade/periodRepository'
-import { ErpDomainError } from '../shared/erpErrors'
+import { assertErpPeriodOpen } from '../contabilidade/periodRepository'
+import { ErpDomainError } from '../../shared/erpErrors'
 
 export type FinancialSide='pagar'|'receber'
 export async function classifyExpenseWithClient(client:SQLClient,tenantId:number,actorId:number,id:number,categoryId:number){

@@ -3,7 +3,7 @@ import { erpFailure, erpErrorResponse as erpFailureResponse } from "@/products/e
 import { NextResponse } from 'next/server'
 
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
-import { cancelErpPurchase } from '@/products/erp/server/erpRepository'
+import { cancelErpPurchase } from '@/products/erp/server/core/repository'
 
 type RouteContext = {
   params: Promise<{ id: string }>

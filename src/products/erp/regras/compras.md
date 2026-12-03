@@ -23,7 +23,7 @@ Confirmar gera a conta a pagar; **receber** é que aumenta o estoque. São etapa
 | CP-05 | Fornecedor precisa existir na empresa. | `createPurchaseRecord()` | "Fornecedor não encontrado." | 🧪 |
 | CP-06 | Item sem descrição recebe o nome do cadastro do produto/serviço. | `createPurchaseRecord()` (insert dos itens) | — | 🧪 (até 2026-11-24 gravava "Produto 101") |
 | CP-07 | Só cotação em rascunho é editável; versão antiga é recusada (GE-30). | `compras/purchasesRepository.ts` → `updateErpPurchaseDraft()` | "Somente cotacoes em rascunho podem ser editadas." / "CONFLITO_VERSAO: esta compra foi alterada por outra pessoa." | 🧪 |
-| CP-08 | Excluir só rascunho sem financeiro, estoque ou nota (mesma regra de VD-19). | `erpCrudRepository.ts` → `archiveCommercialDraft()` | "Somente documentos em rascunho podem ser excluídos. …" | 🧪 |
+| CP-08 | Excluir só rascunho sem financeiro, estoque ou nota (mesma regra de VD-19). | `core/crudRepository.ts` → `archiveCommercialDraft()` | "Somente documentos em rascunho podem ser excluídos. …" | 🧪 |
 
 ## Confirmar
 

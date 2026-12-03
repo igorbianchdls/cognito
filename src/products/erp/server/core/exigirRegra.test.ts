@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { ErpDomainError } from '../shared/erpErrors'
-import { ok, recusa } from '../regras/resultado'
-import { exigirRegra } from './erpRegras'
+import { ErpDomainError } from '../../shared/erpErrors'
+import { ok, recusa } from '../../regras/resultado'
+import { exigirRegra } from './exigirRegra'
 
 test('exigirRegra() não faz nada quando a regra aprova', () => {
   assert.doesNotThrow(() => exigirRegra(ok()))
@@ -30,7 +30,7 @@ test('exigirRegra() pede para atualizar a tela no conflito de versão (GE-30)', 
 })
 
 test('mensagemDoBanco(): só mensagens revisadas (terminam em ponto) chegam ao usuário (etapa 10)', async () => {
-  const { mensagemDoBanco, normalizeErpError } = await import('../shared/erpErrors')
+  const { mensagemDoBanco, normalizeErpError } = await import('../../shared/erpErrors')
   assert.equal(mensagemDoBanco('O valor passa do saldo disponível do adiantamento.'), 'O valor passa do saldo disponível do adiantamento.')
   assert.equal(mensagemDoBanco('Empresa diferente da sessão'), null)
   assert.equal(mensagemDoBanco('new row violates check constraint "x".'), null)

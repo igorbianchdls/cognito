@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { addDays, businessDay, DEFAULT_ERP_TIME_ZONE, isValidTimeZone, monthBounds, normalizeTimeZone } from '../../src/products/erp/shared/businessDate'
 import { dashboardToday } from '../../src/products/erp/shared/dashboardContracts'
-import { erpToday } from '../../src/products/erp/server/erpBusinessDate'
+import { erpToday } from '../../src/products/erp/server/core/businessDate'
 import { getErpDatabaseContext, runWithErpDatabaseContext } from '../../src/lib/erpDatabaseContext'
 
 // Data comercial do ERP com relógio fixo; sem banco, rede ou credenciais.

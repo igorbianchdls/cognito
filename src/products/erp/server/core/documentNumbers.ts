@@ -1,5 +1,5 @@
 import type { SQLClient } from '@/lib/postgres'
-import { erpToday } from '@/products/erp/server/erpBusinessDate'
+import { erpToday } from '@/products/erp/server/core/businessDate'
 
 export type ErpDocumentNumberType =
   'venda' | 'orcamento' | 'pedido' | 'compra' | 'ordem_servico' | 'contrato' | 'inventario' | 'transferencia_estoque' | 'devolucao'

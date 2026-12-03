@@ -7,7 +7,7 @@ import {connection} from '../../scripts/erp/evolution-db.mjs'
 config({path:'.env.local',quiet:true});mkdirSync('.cache/accounting',{recursive:true})
 const migrations=['20261012110000_erp_contas_contabeis.sql','20261012111000_erp_classificacao_contabil_demo.sql'].map(file=>({file,sql:readFileSync('supabase/migrations/'+file,'utf8')}))
 const digests=Object.fromEntries(migrations.map(m=>[m.file,createHash('sha256').update(m.sql).digest('hex')]))
-const load=sourceLoader(),pg=load('@/lib/postgres'),context=load('@/lib/erpDatabaseContext'),repo=load('@/products/erp/server/erpRepository'),accounting=load('@/products/erp/server/contabilidade/accountingRepository'),dre=load('@/products/erp/server/contabilidade/dreReport')
+const load=sourceLoader(),pg=load('@/lib/postgres'),context=load('@/lib/erpDatabaseContext'),repo=load('@/products/erp/server/core/repository'),accounting=load('@/products/erp/server/contabilidade/accountingRepository'),dre=load('@/products/erp/server/contabilidade/dreReport')
 const db=connection(),checks=[];let serial=0
 async function denied(fn,code){const point='negative_'+(++serial);await db.query('SAVEPOINT '+point);try{await assert.rejects(fn,e=>!code||e.code===code)}finally{await db.query('ROLLBACK TO '+point);await db.query('RELEASE '+point)}}
 const near=(a,b)=>assert(Math.abs(Number(a)-Number(b))<0.011,`${a} != ${b}`)
@@ -25,7 +25,7 @@ try{
   const a=await dre.dreReport(2,{inicio:'2026-09-01',fim:'2026-09-30',visao:'competencia'}),b=await dre.dreReport(2,{inicio:'2026-09-01',fim:'2026-09-30',visao:'caixa'})
   assert.equal(a.nao_classificado,0);assert.equal(b.nao_classificado,0);assert(a.subtotais.receita_liquida>0);assert(b.subtotais.receita_liquida>0)
   assert(a.fora_dre<0);assert(b.fora_dre<0);baseline={competencia:a.subtotais,caixa:b.subtotais,foraDre:{competencia:a.fora_dre,caixa:b.fora_dre}}
-  const read=load('@/products/erp/server/erpReadService').erpReadService
+  const read=load('@/products/erp/server/core/readService').erpReadService
   const mcp=await read.report(2,'dre','2026-09-01','2026-09-30',{});near(mcp.summary.lucro_liquido,a.subtotais.lucro_liquido)
   const portal=load('@/products/portaldocontador/server/queries');assert(Object.keys(portal).length>0)
   const professional=load('@/products/erp/server/servicos/ordensServicoRepository')

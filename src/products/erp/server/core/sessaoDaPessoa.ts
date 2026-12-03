@@ -5,7 +5,7 @@ import { effectiveCapabilities } from '@/products/auth/server/accessPolicy'
 import type { AuthTenantRole } from '@/products/auth/shared/authContracts'
 import { normalizeTimeZone } from '@/products/erp/shared/businessDate'
 import type { ErpAccessProfile, ErpCapability } from '@/products/erp/shared/professionalContracts'
-import type { ErpAccessContext } from './erpAccess'
+import type { ErpAccessContext } from './access'
 
 type Linha = { usuario_id: string; email: string | null; full_name: string | null; avatar_url: string | null; empresa_id: string; empresa: string; slug: string | null
   clerk_organization_id: string | null; clerk_organization_slug: string | null; clerk_membership_id: string | null; fuso_horario: string | null; role: AuthTenantRole
