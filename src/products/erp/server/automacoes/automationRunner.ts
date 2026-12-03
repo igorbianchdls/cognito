@@ -1,5 +1,5 @@
 import { runQuery, withTransaction, runWithErpTransactionClient } from '@/lib/postgres'
-import { ErpDomainError } from '../shared/erpErrors'
+import { ErpDomainError } from '../../shared/erpErrors'
 
 type Input = { tenantId: number; actorId: number; tipo: string; competencia: string }
 

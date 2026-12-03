@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { runScheduledErpAutomations } from '../../../server/erpAutomationSchedule'
+import { runScheduledErpAutomations } from '../../../server/automacoes/automationSchedule'
 import { withErpHttp } from '../../http/handler'
 import { erpFailure } from '../../http/responses'
 

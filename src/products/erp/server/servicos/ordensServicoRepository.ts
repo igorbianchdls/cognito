@@ -8,7 +8,7 @@ import { exigirRegra } from '../erpRegras';
 import { ERP_TODAY_SQL } from '@/products/erp/server/erpBusinessDate'
 import { erpToday } from '@/products/erp/server/erpBusinessDate'
 import { nextDocumentNumber } from '@/products/erp/server/erpDocumentNumbers'
-import { runRecoverableErpAutomation } from '../erpAutomationRunner'
+import { runRecoverableErpAutomation } from '../automacoes/automationRunner'
 import { isRetiredErpReport } from '@/products/erp/shared/reportCatalog'
 import { agingSql, cashFlowSql, commissionSummarySql, marginSql } from '../relatorios/financialReports'
 import { dreCategoryRecords } from '../contabilidade/dreReport'

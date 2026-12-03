@@ -226,26 +226,26 @@ const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Fortaleza'}).fo
       assert.deepEqual(sales.map(row=>Number(row.total)),[20,20,60,60]);return {cycleTotals:[20,20,60,60]};
     });
     await scenario('Expired automation is reclaimed and completed only once',async()=>{
-      const {runRecoverableErpAutomation}=load('src/products/erp/server/erpAutomationRunner.ts');
+      const {runRecoverableErpAutomation}=load('src/products/erp/server/automacoes/automationRunner.ts');
       await db.query("INSERT INTO erp.execucoes_automacao(empresa_id,tipo,competencia,status,tentativas,chave_idempotencia,iniciado_em,criado_por) VALUES(1,'estoque_minimo',$1,'processando',1,$2,now()-interval '20 minutes',1)",[today,'estoque_minimo:'+today]);
       let calls=0;const input={tenantId:1,actorId:1,tipo:'estoque_minimo',competencia:today};
       const first=await runRecoverableErpAutomation(input,async()=>{calls++;return {total:1}}),again=await runRecoverableErpAutomation(input,async()=>{calls++;return {total:2}});
       assert.equal(first.status,'concluida');assert.equal(again.id,first.id);assert.equal(calls,1);assert.equal(Number((await db.query('SELECT tentativas FROM erp.execucoes_automacao WHERE empresa_id=1 AND id=$1',[first.id])).rows[0].tentativas),2);return {attempts:2,workCalls:1};
     });
     await scenario('Active automation lease does not execute a second worker',async()=>{
-      const {runRecoverableErpAutomation}=load('src/products/erp/server/erpAutomationRunner.ts');
+      const {runRecoverableErpAutomation}=load('src/products/erp/server/automacoes/automationRunner.ts');
       await db.query("INSERT INTO erp.execucoes_automacao(empresa_id,tipo,competencia,status,tentativas,chave_idempotencia,iniciado_em,criado_por) VALUES(1,'estoque_minimo',$1,'processando',1,$2,now(),1)",[today,'estoque_minimo:'+today]);
       const result=await runRecoverableErpAutomation({tenantId:1,actorId:1,tipo:'estoque_minimo',competencia:today},async()=>{throw new Error('Unexpected second worker')});assert.equal(result.status,'processando');return {workCalls:0};
     });
     await scenario('Automation failure rolls back business changes and supports retry',async()=>{
-      const {runRecoverableErpAutomation}=load('src/products/erp/server/erpAutomationRunner.ts');
+      const {runRecoverableErpAutomation}=load('src/products/erp/server/automacoes/automationRunner.ts');
       const input={tenantId:1,actorId:1,tipo:'estoque_minimo',competencia:today};const before=(await db.query('SELECT preco_venda FROM erp.produtos WHERE empresa_id=1 AND id=101')).rows[0].preco_venda;
       await assert.rejects(runRecoverableErpAutomation(input,async()=>{await db.query('UPDATE erp.produtos SET preco_venda=999 WHERE empresa_id=1 AND id=101');throw new Error('Local work failure')}),/Local work failure/);
       assert.equal((await db.query('SELECT preco_venda FROM erp.produtos WHERE empresa_id=1 AND id=101')).rows[0].preco_venda,before);assert.equal((await db.query('SELECT status FROM erp.execucoes_automacao WHERE empresa_id=1')).rows[0].status,'falha');
       const retried=await runRecoverableErpAutomation(input,async()=>({total:1}));assert.equal(retried.status,'concluida');return {businessRolledBack:true,retryCompleted:true};
     });
     await scenario('Partial contract batches remain recoverable under the same daily key',async()=>{
-      const {runRecoverableErpAutomation}=load('src/products/erp/server/erpAutomationRunner.ts');
+      const {runRecoverableErpAutomation}=load('src/products/erp/server/automacoes/automationRunner.ts');
       const input={tenantId:1,actorId:1,tipo:'contratos',competencia:today};
       const partial=await runRecoverableErpAutomation(input,async()=>({total:24,remaining:1,skipped:[]}));assert.equal(partial.status,'falha');
       const complete=await runRecoverableErpAutomation(input,async()=>({total:1,remaining:0,skipped:[]}));assert.equal(complete.status,'concluida');assert.equal(complete.id,partial.id);return {sameExecution:true,recovered:true};

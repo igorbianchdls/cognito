@@ -1,6 +1,6 @@
 import { runQuery } from '@/lib/postgres'
 import { runWithErpDatabaseContext } from '@/lib/erpDatabaseContext'
-import { runErpAutomation } from './servicos/ordensServicoRepository'
+import { runErpAutomation } from '../servicos/ordensServicoRepository'
 import { DEFAULT_ERP_TIME_ZONE, businessDay, normalizeTimeZone } from '@/products/erp/shared/businessDate'
 
 const routineTypes = ['contratos', 'recorrencias_financeiras', 'titulos_vencidos', 'indicadores', 'estoque_minimo'] as const
