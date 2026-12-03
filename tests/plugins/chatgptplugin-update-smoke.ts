@@ -65,7 +65,7 @@ async function backend(){
     if(sql.includes('INSERT INTO plugin.executions')){audits++;return {rows:[]}}
     if(sql.includes('UPDATE erp.produtos SET nome')){productWrites++;product={...product,preco_venda:String(params[4]),permite_estoque_negativo:params[8],estoque_minimo:params[9],ponto_reposicao:params[10],versao:Number(product.versao)+1};return {rows:[structuredClone(product)]}}
     if(sql.includes('FROM erp.produtos'))return {rows:sql.startsWith('SELECT *')?[structuredClone(product)]:[{id:1250,nome:'Produto',sku:'P1',preco:product.preco_venda,controla_estoque:'sim',status:'ativo',versao:product.versao,unidade_medida:'UN',categoria:''}]}
-    if(sql.includes('set_config')||sql.includes('INSERT INTO erp.cadastros_eventos'))return {rows:[]}
+    if(sql.includes('set_config')||sql.includes('INSERT INTO erp.cadastros_eventos')||sql.includes('INSERT INTO erp.unidades_medida'))return {rows:[]}
     throw new Error('Consulta não simulada: '+sql)
   }}
   const proposal=proposalSchema.parse({tipo:'editar_produto',dados:{registro_id:1250,preco:20}}),snapshot=await operationSnapshot(2,proposal,client)
