@@ -3,7 +3,7 @@ import type {
   DashboardFilters,
   DashboardId,
   DashboardRecordsFilters,
-} from '../../shared/dashboardContracts'
+} from '../../../shared/dashboardContracts'
 
 const paths: Record<string, { panel: DashboardId; source: DashboardRecordsFilters['source'] }> = {
   '/erp/vendas/pedidos': { panel: 'vendas', source: 'vendas' },

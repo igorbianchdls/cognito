@@ -2,7 +2,7 @@ import { erpToday } from '@/products/erp/server/erpBusinessDate'
 import { NextResponse } from 'next/server'
 import { withErpHttp } from '../../http/handler'
 import { resolveErpApiSession } from '../../http/access'
-import { loadDashboard } from '../../../server/dashboards/dashboardService'
+import { loadDashboard } from '../../../server/relatorios/dashboards/dashboardService'
 import { DASHBOARD_IDS, type DashboardId } from '../../../shared/dashboardContracts'
 import { ErpDomainError } from '../../../shared/erpErrors'
 async function handleGET(request: Request, context: { params: Promise<{ dashboardId: string }> }) {

@@ -14,7 +14,7 @@ function load(path, dependencies) {
   },loaded,loaded.exports)
   return loaded.exports
 }
-const reports=load('src/products/erp/server/erpFinancialReports.ts',{
+const reports=load('src/products/erp/server/relatorios/financialReports.ts',{
   './erpBusinessDate':{ERP_TODAY_SQL:'CURRENT_DATE'},
   './erpRepository':{financialCompositionSql:()=>{throw new Error('Not part of these fixtures')}}
 })

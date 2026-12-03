@@ -11,7 +11,7 @@ Caminhos relativos a `src/products/erp/server/`. Legenda no [README](README.md).
 | CO-02 | Lançamentos só usam categoria **sem subcategorias ativas** (a "folha"), compatível com o lado (receita para receber, despesa para pagar). | `FINANCIAL_CATEGORY_LEAF_SQL`; `erpCrudRepository.ts` → `validateFinancialReferences()` | "Escolha uma categoria financeira compatível desta empresa (sem subcategorias)." | 🧪 |
 | CO-03 | Cada categoria entra num grupo da DRE (código 1 a 9) ou fica **fora da DRE** (ex.: compra de mercadoria para revenda, que vira custo pelo CMV). O grupo vem da categoria, nunca do lançamento. | `financialCategoryClassification()` | "Grupo da DRE não encontrado." | 🧪 categoria fora da DRE |
 | CO-04 | Código de categoria é único na empresa. | banco: índice único `categorias (empresa_id, codigo)` | erro de duplicidade | ❌ |
-| CO-05 | DRE por competência: receitas e despesas pela data de competência; CMV reconhecido na competência da venda. DRE de caixa: pela data do pagamento. Transferências e adiantamentos ficam fora. | `contabilidade/dreReport.ts`; `erpFinancialReports.ts` | — | 🧪 relatório DRE |
+| CO-05 | DRE por competência: receitas e despesas pela data de competência; CMV reconhecido na competência da venda. DRE de caixa: pela data do pagamento. Transferências e adiantamentos ficam fora. | `contabilidade/dreReport.ts`; `relatorios/financialReports.ts` | — | 🧪 relatório DRE |
 
 ## Plano de contas
 
@@ -34,4 +34,4 @@ Caminhos relativos a `src/products/erp/server/`. Legenda no [README](README.md).
 |---|---|---|---|---|
 | CO-30 | Orçamento anual por categoria e mês; valores positivos (o tipo da categoria define se soma ou subtrai); versão antiga é recusada. | `contabilidade/budget.ts` → `saveBudget()` | "Valores do orçamento são positivos …" / "O orçamento foi alterado por outra pessoa. …" | ❌ |
 | CO-31 | Meta de vendas por vendedor e mês (AAAA-MM), maior que zero. | `contabilidade/budget.ts` → `saveSalesGoal()` | "Informe o mês da meta (AAAA-MM)." / "A meta deve ser maior que zero." | ❌ |
-| CO-32 | "Orçado × realizado" usa o ano do início e acumula até o mês do fim. | `erpFinancialReports.ts` | — | ❌ |
+| CO-32 | "Orçado × realizado" usa o ano do início e acumula até o mês do fim. | `relatorios/financialReports.ts` | — | ❌ |

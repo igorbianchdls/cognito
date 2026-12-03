@@ -1,4 +1,4 @@
-import type { DashboardContent } from '../../shared/dashboardContracts'
+import type { DashboardContent } from '../../../shared/dashboardContracts'
 import {
   emptyContent,
   metric,

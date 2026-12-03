@@ -1,5 +1,5 @@
-import { financialRows } from '../erpReadQueries'
-import type { DashboardContent } from '../../shared/dashboardContracts'
+import { financialRows } from '../../erpReadQueries'
+import type { DashboardContent } from '../../../shared/dashboardContracts'
 import {
   accountBalancesSql,
   cashMovementsSql,

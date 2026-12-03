@@ -1,4 +1,4 @@
-import { chatDashboardSchema, resolveChatDashboardPeriod, type ChatDashboardInput } from '../../shared/chatDashboard'
+import { chatDashboardSchema, resolveChatDashboardPeriod, type ChatDashboardInput } from '../../../shared/chatDashboard'
 import { loadDashboard, type DashboardAccess } from './dashboardService'
 import { loadDashboardRecords } from './drilldownQueries'
 

@@ -1,6 +1,6 @@
-import type { DashboardContent, DashboardId } from '../../shared/dashboardContracts'
+import type { DashboardContent, DashboardId } from '../../../shared/dashboardContracts'
 import { emptyContent, link, rows, type DashboardContext } from './common'
-import { financialRows } from '../erpReadQueries'
+import { financialRows } from '../../erpReadQueries'
 import { financeiroQueries } from './financeiroQueries'
 import { vendasQueries } from './vendasQueries'
 import { comprasQueries } from './comprasQueries'

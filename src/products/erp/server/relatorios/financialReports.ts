@@ -1,5 +1,5 @@
-import { ERP_TODAY_SQL } from './erpBusinessDate'
-import { financialCompositionSql } from './erpRepository'
+import { ERP_TODAY_SQL } from '../erpBusinessDate'
+import { financialCompositionSql } from '../erpRepository'
 
 // Relatórios financeiros recriados como consultas (as views antigas foram removidas em 09/09/2026).
 // Parâmetros comuns: $1 empresa, $2 início, $3 fim. "Hoje" vem do fuso da empresa (app.erp_time_zone).

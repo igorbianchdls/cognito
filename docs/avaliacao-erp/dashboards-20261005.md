@@ -14,7 +14,7 @@ Sete dashboards: Visão geral, Financeiro, Vendas, Compras, Estoque, Resultados 
 
 Nenhuma migration, tabela nova, alteração ou exclusão de dados de negócio foi necessária.
 
-Documentação de fórmulas e arquitetura: `src/products/erp/server/dashboards/README.md`. Interface: `src/products/erp/frontend/modules/dashboards/README.md`.
+Documentação de fórmulas e arquitetura: `src/products/erp/server/relatorios/dashboards/README.md`. Interface: `src/products/erp/frontend/modules/dashboards/README.md`.
 
 ## Evidências
 

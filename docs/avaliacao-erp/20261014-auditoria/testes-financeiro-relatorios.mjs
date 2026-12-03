@@ -56,7 +56,7 @@ await context.runWithErpDatabaseContext({tenantId:2,userId:3,timeZone:'America/S
  const settle=(side,id,values,k=key('SETTLE'))=>(side==='receber'?repo.settleReceivableInstallment:repo.settlePayableInstallment)({...actor,id,idempotencyKey:k,values:{conta_financeira_id:21,metodo_pagamento_id:21,data_pagamento:today,...values}})
  const composition=(side,id)=>finance.getInstallmentComposition(2,side,id)
 
- const reports=load('@/products/erp/server/erpFinancialReports'),cash=load('@/products/erp/server/financeiro/cashReport'),dre=load('@/products/erp/server/contabilidade/dreReport'),common=load('@/products/erp/server/dashboards/common'),bank=load('@/products/erp/server/financeiro/bankImportRepository')
+ const reports=load('@/products/erp/server/relatorios/financialReports'),cash=load('@/products/erp/server/financeiro/cashReport'),dre=load('@/products/erp/server/contabilidade/dreReport'),common=load('@/products/erp/server/relatorios/dashboards/common'),bank=load('@/products/erp/server/financeiro/bankImportRepository')
  const sum=rows=>Math.round(rows.reduce((s,r)=>s+Number(r.valor||0),0)*100)/100
  const flow=async()=>(await client.query(reports.cashFlowSql(),[2,today,today])).rows[0]
  const result=async(type)=>sum((await client.query(type==='caixa'?cash.cashResultSql:reports.accrualResultSql(),[2,today,today])).rows)

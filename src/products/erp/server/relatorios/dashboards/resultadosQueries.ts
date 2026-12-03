@@ -1,5 +1,5 @@
-import { cashAllocationSql } from '../financeiro/cashReport'
-import type { DashboardContent } from '../../shared/dashboardContracts'
+import { cashAllocationSql } from '../../financeiro/cashReport'
+import type { DashboardContent } from '../../../shared/dashboardContracts'
 import {
   emptyContent,
   metric,

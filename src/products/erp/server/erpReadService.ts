@@ -15,7 +15,7 @@ import type { ErpConnectedModuleId } from '@/products/erp/shared/moduleAccess'
 import { financialSummary, installmentDetails, registrationDetails, commercialPage, analysis,financialTitle } from './erpReadQueries'
 
 import type { ErpReadPageQuery as PageQuery } from '../shared/readQueries'
-import { loadChatDashboard } from './dashboards/chatDashboardService'
+import { loadChatDashboard } from './relatorios/dashboards/chatDashboardService'
 const fields: Record<string, string[]> = {
   clientes: ['id','nome','status','tipo'], fornecedores: ['id','nome','status','tipo'],
   vendedores:['id','nome','status','tipo'],categorias:['id','nome','tipo','status'], 'contas-financeiras':['id','nome','tipo','status','padrao'],

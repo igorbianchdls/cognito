@@ -1,6 +1,6 @@
 import { withTransaction } from '@/lib/postgres'
 import { getErpDatabaseContext } from '@/lib/erpDatabaseContext'
-import { ErpDomainError } from '../../shared/erpErrors'
+import { ErpDomainError } from '../../../shared/erpErrors'
 import {
   DASHBOARDS,
   DASHBOARD_IDS,
@@ -11,8 +11,8 @@ import {
   type DashboardId,
   type DashboardResponse,
   type DashboardContent,
-} from '../../shared/dashboardContracts'
-import type { ErpAccessContext } from '../erpAccess'
+} from '../../../shared/dashboardContracts'
+import type { ErpAccessContext } from '../../erpAccess'
 import { financeiroQueries } from './financeiroQueries'
 import { vendasQueries } from './vendasQueries'
 import { comprasQueries } from './comprasQueries'

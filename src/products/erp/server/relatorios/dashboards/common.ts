@@ -1,12 +1,12 @@
 import type { SQLClient } from '@/lib/postgres'
-import type { ErpCapability } from '../../shared/professionalContracts'
+import type { ErpCapability } from '../../../shared/professionalContracts'
 import type {
   DashboardContent,
   DashboardFilters,
   DashboardMetric,
   DashboardPeriod,
   DashboardRow,
-} from '../../shared/dashboardContracts'
+} from '../../../shared/dashboardContracts'
 export type DashboardContext = {
   tenantId: number
   client: Pick<SQLClient, 'query'>

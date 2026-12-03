@@ -1,7 +1,7 @@
 import { erpToday } from '@/products/erp/server/erpBusinessDate'
 import { withTransaction } from '@/lib/postgres'
 import { getErpDatabaseContext } from '@/lib/erpDatabaseContext'
-import { ErpDomainError } from '../../shared/erpErrors'
+import { ErpDomainError } from '../../../shared/erpErrors'
 import {
   DASHBOARDS,
   DASHBOARD_IDS,
@@ -10,11 +10,11 @@ import {
   type DashboardRecord,
   type DashboardRecordsFilters,
   type DashboardRecordsResponse,
-} from '../../shared/dashboardContracts'
+} from '../../../shared/dashboardContracts'
 import type { DashboardAccess } from './dashboardService'
-import type { ErpCapability } from '../../shared/professionalContracts'
-import { financialRows } from '../erpReadQueries'
-import { cashAllocationSql } from '../financeiro/cashReport'
+import type { ErpCapability } from '../../../shared/professionalContracts'
+import { financialRows } from '../../erpReadQueries'
+import { cashAllocationSql } from '../../financeiro/cashReport'
 import { accountBalancesSql, cashMovementsSql } from './common'
 
 const sourceConfig: Record<

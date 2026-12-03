@@ -7,7 +7,7 @@ import {
 } from "../server/queries";
 import { portalCsv, PORTAL_EXPORT_LIMIT } from "../server/csv";
 import { portalQuerySchema, type PortalTable } from "../shared/contracts";
-import { loadDashboard } from "@/products/erp/server/dashboards/dashboardService";
+import { loadDashboard } from "@/products/erp/server/relatorios/dashboards/dashboardService";
 import { dashboardToday } from "@/products/erp/shared/dashboardContracts";
 import { attachmentDownload } from "@/products/erp/server/erpAttachments";
 import { getServiceInvoicePdf } from "@/products/erp/server/fiscal/serviceInvoiceRepository";
