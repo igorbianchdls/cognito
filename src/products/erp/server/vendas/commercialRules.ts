@@ -1,4 +1,4 @@
-import { financialCompositionSql } from '../erpFinancialComposition'
+import { financialCompositionSql } from '../financeiro/financialComposition'
 import { adjustedPrice, type PriceAdjustRule } from '../../shared/priceAdjust'
 import { ERP_TODAY_SQL } from '../erpBusinessDate'
 import { excessoDeCredito, validarClienteLiberado, validarCredito, validarDescontoVendedor, validarPrecoTabela } from '../../regras/vendas'

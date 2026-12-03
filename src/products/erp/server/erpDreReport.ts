@@ -1,7 +1,7 @@
 import { runQuery } from '@/lib/postgres'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { erpDateSchema } from '@/products/erp/shared/erpTransport'
-import { cashAllocationSql } from './erpCashReport'
+import { cashAllocationSql } from './financeiro/cashReport'
 import { accrualAllocationSql, cmvSql } from './erpFinancialReports'
 
 // DRE estruturada (Fase 2A): os 9 grupos fixos da empresa, categorias financeiras dentro deles e subtotais.

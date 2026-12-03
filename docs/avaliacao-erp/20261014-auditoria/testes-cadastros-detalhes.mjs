@@ -3,7 +3,7 @@ import {config} from 'dotenv'
 import {writeFile} from 'node:fs/promises'
 import {sourceLoader} from '../../../tests/erp/accounting-test-runtime.mjs'
 config({path:'.env.local',quiet:true})
-const load=sourceLoader(),pg=load('@/lib/postgres'),ctx=load('@/lib/erpDatabaseContext'),repo=load('@/products/erp/server/erpRepository'),professional=load('@/products/erp/server/servicos/ordensServicoRepository'),stock=load('@/products/erp/server/estoque/stockRepository'),imports=load('@/products/erp/server/erpImportRepository'),routines=load('@/products/erp/server/erpRoutineRepository')
+const load=sourceLoader(),pg=load('@/lib/postgres'),ctx=load('@/lib/erpDatabaseContext'),repo=load('@/products/erp/server/erpRepository'),professional=load('@/products/erp/server/servicos/ordensServicoRepository'),stock=load('@/products/erp/server/estoque/stockRepository'),imports=load('@/products/erp/server/erpImportRepository'),routines=load('@/products/erp/server/financeiro/recurrencesRepository')
 const actor={tenantId:2,actorId:3},tag='QA-OTTO-COM-CAD-'+Date.now(),results=[],rollback=new Error('QA_ROLLBACK');let seq=0,lastQuery=''
 const key=()=>tag+'-'+(++seq)
 try{await ctx.runWithErpDatabaseContext({tenantId:2,userId:3,timeZone:'America/Sao_Paulo',statementTimeoutMs:30000},()=>pg.withTransaction(async client=>{

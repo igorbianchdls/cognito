@@ -1,6 +1,6 @@
 import { adjustSaleCommissions } from './commissionAdjustments'
 import { listKpiAggregates, listKpiClause } from '../erpListKpis'
-import { takeKpis } from '../erpFinanceKpis'
+import { takeKpis } from '../financeiro/financeKpis'
 import { exigirRegra } from '../erpRegras'
 import { validarAbatimentoDevolucao, validarQuantidadeDevolucao } from '../../regras/vendas'
 import { runQuery, withTransaction, type SQLClient } from '@/lib/postgres'

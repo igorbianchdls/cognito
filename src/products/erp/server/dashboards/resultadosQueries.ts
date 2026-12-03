@@ -1,4 +1,4 @@
-import { cashAllocationSql } from '../erpCashReport'
+import { cashAllocationSql } from '../financeiro/cashReport'
 import type { DashboardContent } from '../../shared/dashboardContracts'
 import {
   emptyContent,

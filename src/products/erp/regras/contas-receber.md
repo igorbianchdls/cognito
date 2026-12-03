@@ -10,7 +10,7 @@ Caminhos relativos a `src/products/erp/server/`. Legenda e camadas no [README](R
 
 - **Título** (`conta_id`): o documento — "Venda VEN-2026-0153", "Aluguel de dezembro". Tem 1 a 48 parcelas.
 - **Parcela** (`parcela_id`): cada vencimento. Baixa, saldo e atraso são da parcela.
-- **Saldo da parcela** = valor − dinheiro recebido − créditos aplicados − valor levado para renegociação. Fonte única: `erpFinancialComposition.ts` → `financialCompositionSql()`.
+- **Saldo da parcela** = valor − dinheiro recebido − créditos aplicados − valor levado para renegociação. Fonte única: `financeiro/financialComposition.ts` → `financialCompositionSql()`.
 - **Previsão × efetivo**: previsão é expectativa (não entra no caixa realizado e não aceita baixa); efetivo é confirmado.
 
 ## Lançar título manual
@@ -34,7 +34,7 @@ Caminhos relativos a `src/products/erp/server/`. Legenda e camadas no [README](R
 
 | # | Regra | Onde | Mensagem | Teste |
 |---|---|---|---|---|
-| CR-09 | Previsão não aceita baixa: primeiro efetiva. Efetivar não recebe dinheiro; efetivar algo já efetivo não faz nada. Título efetivado, vindo de venda ou já utilizado não volta a previsão (`regras/contas-receber.ts` → `validarPrevisao()`, `etapa-6.test.ts`; o banco mantém só a trava do título utilizado, BD-31). | **`regras/contas-receber.ts` → `validarBaixa()`** (receber e pagar); `erpFinanceRepository.ts` → `makeReceivableEffective()`; banco: `pagamentos → exigir_efetivo` | "Efetive a previsão antes de registrar a baixa." | ✅ `regras/contas-receber.test.ts` · 🧪 |
+| CR-09 | Previsão não aceita baixa: primeiro efetiva. Efetivar não recebe dinheiro; efetivar algo já efetivo não faz nada. Título efetivado, vindo de venda ou já utilizado não volta a previsão (`regras/contas-receber.ts` → `validarPrevisao()`, `etapa-6.test.ts`; o banco mantém só a trava do título utilizado, BD-31). | **`regras/contas-receber.ts` → `validarBaixa()`** (receber e pagar); `financeiro/financeRepository.ts` → `makeReceivableEffective()`; banco: `pagamentos → exigir_efetivo` | "Efetive a previsão antes de registrar a baixa." | ✅ `regras/contas-receber.test.ts` · 🧪 |
 
 > Diferença encontrada: `makePayableEffective()` grava `efetivado_em`; `makeReceivableEffective()` não. Conferir se é intencional.
 > Corrigido na etapa 2: até então a baixa **a receber** não conferia previsão no servidor (só o trigger do banco); agora as duas usam `validarBaixa()`.
@@ -43,12 +43,12 @@ Caminhos relativos a `src/products/erp/server/`. Legenda e camadas no [README](R
 
 | # | Regra | Onde | Mensagem | Teste |
 |---|---|---|---|---|
-| CR-10 | A baixa é da **parcela**, não do título. | `erpReceivablesPayablesRepository.ts` → `settleReceivableInstallment()` | "Parcela a receber não encontrada." | 🧪 |
+| CR-10 | A baixa é da **parcela**, não do título. | `financeiro/receivablesPayablesRepository.ts` → `settleReceivableInstallment()` | "Parcela a receber não encontrada." | 🧪 |
 | CR-11 | Parcela cancelada ou já paga não aceita baixa. | **`regras/contas-receber.ts` → `validarBaixa()`** | "Parcela cancelada não pode ser baixada." / "Parcela já está paga." | ✅ `regras/contas-receber.test.ts` |
 | CR-12 | Valor da baixa > 0 e no máximo o saldo em aberto da parcela (baixa parcial é permitida), comparado em centavos. | **`regras/contas-receber.ts` → `validarBaixa()`**, chamada por `settleReceivableInstallment()` e `settlePayableInstallment()`; banco: `validar_saldos` | "O valor da baixa deve ser maior que zero." / "O valor (R$ X) passa do saldo em aberto da parcela (R$ Y)." | ✅ `regras/contas-receber.test.ts` · 🧪 R$ 9.999 numa parcela de R$ 698 recusado na prévia |
-| CR-13 | Toda baixa entra numa conta financeira ativa (a informada, a da parcela ou a padrão); sem nenhuma conta cadastrada, não há baixa. | `erpReceivablesPayablesRepository.ts` → `ensureFinancialAccountId()` | "Conta financeira inválida ou inativa." / "Cadastre uma conta financeira antes de registrar a baixa." | 🧪 |
-| CR-14 | Recebimento por cartão na maquininha entra na conta da maquininha; a taxa é calculada pelo ERP e não pode ser informada à mão. | `erpReceivablesPayablesRepository.ts` → `settleReceivableInstallment()` | "Com esta forma de pagamento a taxa do cartão é calculada pelo ERP; não informe a taxa." | ❌ |
-| CR-15 | Desconto e taxa não podem passar do valor recebido. | `erpReceivablesPayablesRepository.ts` → `paymentNetValue()` | "Desconto e taxa não podem superar o valor recebido." | ❌ |
+| CR-13 | Toda baixa entra numa conta financeira ativa (a informada, a da parcela ou a padrão); sem nenhuma conta cadastrada, não há baixa. | `financeiro/receivablesPayablesRepository.ts` → `ensureFinancialAccountId()` | "Conta financeira inválida ou inativa." / "Cadastre uma conta financeira antes de registrar a baixa." | 🧪 |
+| CR-14 | Recebimento por cartão na maquininha entra na conta da maquininha; a taxa é calculada pelo ERP e não pode ser informada à mão. | `financeiro/receivablesPayablesRepository.ts` → `settleReceivableInstallment()` | "Com esta forma de pagamento a taxa do cartão é calculada pelo ERP; não informe a taxa." | ❌ |
+| CR-15 | Desconto e taxa não podem passar do valor recebido. | `financeiro/receivablesPayablesRepository.ts` → `paymentNetValue()` | "Desconto e taxa não podem superar o valor recebido." | ❌ |
 | CR-16 | A mesma identificação de baixa não grava duas vezes (GE-31). | `settleReceivableInstallment()` | "Esta identificação já foi usada em outra baixa." | ❌ |
 | CR-17 | Registrar a baixa não movimenta banco: só registra o que o usuário informa que aconteceu. | descrição das ferramentas | — | — |
 | CR-18 | A data da baixa respeita período fechado (GE-40). | banco: `validar_periodo_comercial_financeiro` | "O período esta fechado …" | ❌ |
@@ -57,7 +57,7 @@ Caminhos relativos a `src/products/erp/server/`. Legenda e camadas no [README](R
 
 | # | Regra | Onde | Mensagem | Teste |
 |---|---|---|---|---|
-| CR-20 | Estorno é do **pagamento** (não da parcela) e exige motivo. Recompõe o saldo da parcela. | `erpReceivablesPayablesRepository.ts` → `reverseErpPayment()` | "Pagamento não encontrado." / "Informe o motivo do estorno." | 🧪 parcela voltou a "aberto" com saldo integral |
+| CR-20 | Estorno é do **pagamento** (não da parcela) e exige motivo. Recompõe o saldo da parcela. | `financeiro/receivablesPayablesRepository.ts` → `reverseErpPayment()` | "Pagamento não encontrado." / "Informe o motivo do estorno." | 🧪 parcela voltou a "aberto" com saldo integral |
 | CR-21 | Um estorno não pode ser estornado; estornar de novo um pagamento já estornado devolve o estorno existente. | idem | "Um estorno não pode ser estornado diretamente." | ❌ |
 | CR-22 | Pagamento conciliado com o extrato segue a regra de conciliação ao ser estornado. | banco: `pagamentos → validar_conciliacao` | — | ❌ |
 
@@ -73,12 +73,12 @@ Caminhos relativos a `src/products/erp/server/`. Legenda e camadas no [README](R
 
 | # | Regra | Onde | Mensagem | Teste |
 |---|---|---|---|---|
-| CR-50 | Renegociação junta parcelas com saldo da **mesma entidade** em novas parcelas; a soma das novas fecha com o acordo (saldo + encargos − desconto). Desconto ou encargo exige categoria de ajuste. | `erpFinanceRepository.ts` → `createRenegotiation()` | "As origens devem ter saldo e pertencer a mesma entidade." / "A composicao das novas parcelas não fecha com o acordo." / "Informe a categoria de ajuste …" | ❌ |
-| CR-51 | Adiantamento de cliente é aplicado em parcelas até o saldo do adiantamento. | `erpFinanceRepository.ts` → `createAdvance()`, `applyAdvance()`; banco: `validar_saldos_evolucao` | "Saldo de adiantamento excedido" | ❌ |
+| CR-50 | Renegociação junta parcelas com saldo da **mesma entidade** em novas parcelas; a soma das novas fecha com o acordo (saldo + encargos − desconto). Desconto ou encargo exige categoria de ajuste. | `financeiro/financeRepository.ts` → `createRenegotiation()` | "As origens devem ter saldo e pertencer a mesma entidade." / "A composicao das novas parcelas não fecha com o acordo." / "Informe a categoria de ajuste …" | ❌ |
+| CR-51 | Adiantamento de cliente é aplicado em parcelas até o saldo do adiantamento. | `financeiro/financeRepository.ts` → `createAdvance()`, `applyAdvance()`; banco: `validar_saldos_evolucao` | "Saldo de adiantamento excedido" | ❌ |
 
 ## Rateio e recorrência
 
 | # | Regra | Onde | Mensagem | Teste |
 |---|---|---|---|---|
-| CR-60 | Rateio por categoria/centro de custo distribui exatamente o valor do título. | `erpFinanceRepository.ts` → `replaceFinancialAllocations()` | "O rateio precisa distribuir integralmente o valor do título." | ❌ |
-| CR-61 | Recebimento recorrente exige cliente válido, valor > 0 e parcelas que somam o valor; as ocorrências seguem o calendário da recorrência. | `erpReceivablesPayablesRepository.ts` → `createRecurringReceivable()`, `processErpFinancialRecurrences()` | "Modelo recorrente exige cliente válido e valor positivo." / "Parcelas devem distribuir integralmente o valor da recorrência." | ❌ |
+| CR-60 | Rateio por categoria/centro de custo distribui exatamente o valor do título. | `financeiro/financeRepository.ts` → `replaceFinancialAllocations()` | "O rateio precisa distribuir integralmente o valor do título." | ❌ |
+| CR-61 | Recebimento recorrente exige cliente válido, valor > 0 e parcelas que somam o valor; as ocorrências seguem o calendário da recorrência. | `financeiro/receivablesPayablesRepository.ts` → `createRecurringReceivable()`, `processErpFinancialRecurrences()` | "Modelo recorrente exige cliente válido e valor positivo." / "Parcelas devem distribuir integralmente o valor da recorrência." | ❌ |

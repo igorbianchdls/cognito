@@ -1,6 +1,6 @@
 import { runQuery } from '@/lib/postgres'
 import type { ErpOperationListInput, ErpOperationPage } from './erpManagementRepository'
-import { takeKpis } from './erpFinanceKpis'
+import { takeKpis } from './financeiro/financeKpis'
 import { listKpiAggregates, listKpiClause } from './erpListKpis'
 import type { ListKpiKind } from '@/products/erp/shared/listKpis'
 

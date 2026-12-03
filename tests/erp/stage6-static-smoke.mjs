@@ -69,7 +69,7 @@ check('recebimento externo permanece separado do processamento', () => {
 })
 
 check('rotinas e recorrências têm controle de edição simultânea', () => {
-  const source = read('src/products/erp/server/erpRoutineRepository.ts')
+  const source = read('src/products/erp/server/financeiro/recurrencesRepository.ts')
   assert(source.includes('FOR UPDATE'))
   assert(source.includes('expectedUpdatedAt'))
   assert(source.includes('atualizado_em'))

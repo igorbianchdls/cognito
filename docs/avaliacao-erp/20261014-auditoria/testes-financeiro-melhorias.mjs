@@ -5,7 +5,7 @@ import { writeFile } from 'node:fs/promises'
 import { sourceLoader } from '../../../tests/erp/accounting-test-runtime.mjs'
 config({ path: '.env.local', quiet: true })
 const load = sourceLoader(), pg = load('@/lib/postgres'), ctx = load('@/lib/erpDatabaseContext')
-const repo = load('@/products/erp/server/erpRepository'), routines = load('@/products/erp/server/erpRoutineRepository')
+const repo = load('@/products/erp/server/erpRepository'), routines = load('@/products/erp/server/financeiro/recurrencesRepository')
 const management = load('@/products/erp/server/erpManagementRepository'), crud = load('@/products/erp/server/erpCrudRepository')
 const actor = { tenantId: 2, actorId: 3 }, tag = 'QA-OTTO-MELHORIAS-'+Date.now(), results = []
 const rollback = new Error('QA_ROLLBACK')

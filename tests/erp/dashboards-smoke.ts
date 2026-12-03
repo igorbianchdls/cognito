@@ -14,7 +14,7 @@ import {
   type DashboardResponse,
 } from '../../src/products/erp/shared/dashboardContracts'
 import { loadDashboardRecords } from '../../src/products/erp/server/dashboards/drilldownQueries'
-import { cashResultSql } from '../../src/products/erp/server/erpCashReport'
+import { cashResultSql } from '../../src/products/erp/server/financeiro/cashReport'
 import { ERP_CAPABILITIES } from '../../src/products/erp/shared/professionalContracts'
 import type { ErpAccessContext } from '../../src/products/erp/server/erpAccess'
 config({ path: '.env.local', quiet: true })

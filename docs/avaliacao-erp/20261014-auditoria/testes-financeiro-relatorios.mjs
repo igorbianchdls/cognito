@@ -7,7 +7,7 @@ const context = load('@/lib/erpDatabaseContext')
 const repo = load('@/products/erp/server/erpRepository')
 const professional = load('@/products/erp/server/servicos/ordensServicoRepository')
 const returns = load('@/products/erp/server/vendas/returnsRepository')
-const finance = load('@/products/erp/server/erpFinanceRepository')
+const finance = load('@/products/erp/server/financeiro/financeRepository')
 const management = load('@/products/erp/server/erpManagementRepository')
 const stockRepo = load('@/products/erp/server/estoque/stockRepository')
 
@@ -56,7 +56,7 @@ await context.runWithErpDatabaseContext({tenantId:2,userId:3,timeZone:'America/S
  const settle=(side,id,values,k=key('SETTLE'))=>(side==='receber'?repo.settleReceivableInstallment:repo.settlePayableInstallment)({...actor,id,idempotencyKey:k,values:{conta_financeira_id:21,metodo_pagamento_id:21,data_pagamento:today,...values}})
  const composition=(side,id)=>finance.getInstallmentComposition(2,side,id)
 
- const reports=load('@/products/erp/server/erpFinancialReports'),cash=load('@/products/erp/server/erpCashReport'),dre=load('@/products/erp/server/erpDreReport'),common=load('@/products/erp/server/dashboards/common'),bank=load('@/products/erp/server/erpBankImportRepository')
+ const reports=load('@/products/erp/server/erpFinancialReports'),cash=load('@/products/erp/server/financeiro/cashReport'),dre=load('@/products/erp/server/erpDreReport'),common=load('@/products/erp/server/dashboards/common'),bank=load('@/products/erp/server/financeiro/bankImportRepository')
  const sum=rows=>Math.round(rows.reduce((s,r)=>s+Number(r.valor||0),0)*100)/100
  const flow=async()=>(await client.query(reports.cashFlowSql(),[2,today,today])).rows[0]
  const result=async(type)=>sum((await client.query(type==='caixa'?cash.cashResultSql:reports.accrualResultSql(),[2,today,today])).rows)

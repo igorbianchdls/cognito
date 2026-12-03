@@ -1,5 +1,5 @@
 import { SALE_KPIS, saleKpi, type SaleKpi } from '@/products/erp/shared/salesKpis'
-import { kpiAggregates, kpiClause, type KpiDefinition } from '../erpFinanceKpis'
+import { kpiAggregates, kpiClause, type KpiDefinition } from '../financeiro/financeKpis'
 
 /**
  * Etapa de uma venda ou orçamento, uma só por documento:

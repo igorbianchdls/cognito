@@ -10,7 +10,7 @@ import { convertQuoteToSale,runQuoteAction,runServiceOrderAction,createServiceOr
 import {serviceOrderCreateSchema} from '@/products/erp/shared/professionalContracts'
 import {archiveCommercialDocument} from '@/products/erp/server/vendas/documentos/commercialDocumentRepository'
 import { createSaleReturn } from '@/products/erp/server/vendas/returnsRepository'
-import { makePayableEffective } from '@/products/erp/server/erpFinanceRepository'
+import { makePayableEffective } from '@/products/erp/server/financeiro/financeRepository'
 import { PluginError } from '../../../shared/contracts'
 import { purchaseValues,type Proposal } from '../schemas/actionContracts'
 import {editServiceInvoice,actOnServiceInvoice} from '@/products/erp/server/fiscal/serviceInvoiceRepository'

@@ -7,7 +7,7 @@ const context = load('@/lib/erpDatabaseContext')
 const repo = load('@/products/erp/server/erpRepository')
 const professional = load('@/products/erp/server/servicos/ordensServicoRepository')
 const returns = load('@/products/erp/server/vendas/returnsRepository')
-const finance = load('@/products/erp/server/erpFinanceRepository')
+const finance = load('@/products/erp/server/financeiro/financeRepository')
 const management = load('@/products/erp/server/erpManagementRepository')
 const stockRepo = load('@/products/erp/server/estoque/stockRepository')
 
@@ -56,7 +56,7 @@ await context.runWithErpDatabaseContext({tenantId:2,userId:3,timeZone:'America/S
  const settle=(side,id,values,k=key('SETTLE'))=>(side==='receber'?repo.settleReceivableInstallment:repo.settlePayableInstallment)({...actor,id,idempotencyKey:k,values:{conta_financeira_id:21,metodo_pagamento_id:21,data_pagamento:today,...values}})
  const composition=(side,id)=>finance.getInstallmentComposition(2,side,id)
 
- const cash=load('@/products/erp/server/erpCashReport'),rules=load('@/products/erp/server/erpBankRules')
+ const cash=load('@/products/erp/server/financeiro/cashReport'),rules=load('@/products/erp/server/financeiro/bankRules')
  const totalAt=async(date)=>Number((await client.query(cash.cashResultSql,[2,date,date])).rows.reduce((s,r)=>s+Number(r.valor),0).toFixed(2))
  for(const side of ['receber','pagar'])await scenario('Estorno em outro mês preserva resultado original — '+side,async()=>{const past='2026-09-30',beforePast=await totalAt(past),beforeToday=await totalAt(today),t=await title(side,100);const pay=await settle(side,t.id,{valor:100,data_pagamento:past});const sign=side==='receber'?1:-1;assert.equal(Number(((await totalAt(past))-beforePast).toFixed(2)),sign*100);await repo.reverseErpPayment({...actor,id:Number(pay.payment.id),reason:'QA-OTTO meses distintos',idempotencyKey:key('REV-DATE')});assert.equal(Number(((await totalAt(past))-beforePast).toFixed(2)),sign*100);assert.equal(Number(((await totalAt(today))-beforeToday).toFixed(2)),-sign*100);assert.equal((await composition(side,t.id)).saldo,100);return {paymentDate:past,reversalDate:today,originalPeriodDelta:sign*100,reversalPeriodDelta:-sign*100,restoredBalance:100};})
  const ruleIds=[],transactionIds=[];const q=client.query.bind(client);client.query=async(sql,args)=>{if(sql.includes('FROM erp.regras_lancamento_bancario WHERE empresa_id = $1 AND ativo'))sql=sql.replace('WHERE empresa_id = $1','WHERE empresa_id = $1 AND id IN ('+(ruleIds.length?ruleIds.join(','):'0')+')');if(sql.includes('FROM erp.transacoes_bancarias t')&&sql.includes('LIMIT 2000'))sql=sql.replace('WHERE t.empresa_id = $1','WHERE t.empresa_id = $1 AND t.id IN ('+(transactionIds.length?transactionIds.join(','):'0')+')');return q(sql,args)}

@@ -1,6 +1,6 @@
 import { listKpiClause, listWithKpisSql } from '../erpListKpis'
 import { createdRangeClause, valueRangeClause } from '../../shared/listRangeFilters'
-import { kpiColumns } from '../erpFinanceKpis'
+import { kpiColumns } from '../financeiro/financeKpis'
 // Part of the ERP repository, split by area from erpRepository.ts. erpRepository.ts re-exports the public names.
 import { validarCancelamentoCompra, validarConfirmacaoCompra, validarContaPagarDaCompra, validarDevolucaoCompra } from '../../regras/compras'
 import { conferirVersao, versaoMudou } from '../../regras/geral'
@@ -19,10 +19,10 @@ import { parseNfeXml } from '@/products/erp/server/fiscal/nfeParser'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import type { ErpEntityRecord } from '@/products/erp/shared/types'
 import { assertCommercialReplay as assertOperationReplay, commercialRequest } from '../vendas/commercialIdempotency'
-import { financialCompositionSql } from '../erpFinancialComposition'
-import { FINANCIAL_CATEGORY_LEAF_SQL, paymentMethodId } from '../erpReceivablesPayablesRepository'
+import { financialCompositionSql } from '../financeiro/financialComposition'
+import { FINANCIAL_CATEGORY_LEAF_SQL, paymentMethodId } from '../financeiro/receivablesPayablesRepository'
 import { appendPagination, appendRecordStatusFilter, appendSearch, booleanValue, dateText, jsonObject, money, normalizedIdempotencyKey, numericId, optionalNumericId, optionalText, positiveMoney, text, type ConfirmErpPurchaseResult, type CreateInput, type IdActionInput, type InstallmentRow, type ListInput, type NormalizedInstallment, type PurchaseItemInput, type PurchaseRow, type ReceivableRow } from '../erpRepositoryCore'
-import { requireOperationKey } from '../erpSettlementIdentity'
+import { requireOperationKey } from '../financeiro/settlementIdentity'
 
 function purchaseType(value: unknown) {
   return text(value).toLowerCase() === 'servico' ? 'servico' : 'produto'

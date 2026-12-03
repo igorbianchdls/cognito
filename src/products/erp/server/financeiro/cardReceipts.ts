@@ -1,6 +1,6 @@
 import { runWithErpTransactionClient, type SQLClient } from '@/lib/postgres'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
-import { createManualFinancialTitle } from './erpCrudRepository'
+import { createManualFinancialTitle } from '../erpCrudRepository'
 
 // Cartão pelo modelo da "conta da maquininha" (Fase 2C, como Omie e Conta Azul):
 // 1. o recebimento no cartão quita o título pelo valor bruto, com entrada na conta da maquininha;

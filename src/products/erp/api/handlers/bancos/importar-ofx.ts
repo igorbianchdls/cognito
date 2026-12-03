@@ -4,8 +4,8 @@ import { bankImportBody } from '../../contracts/bankImport'
 import { NextResponse } from 'next/server'
 
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
-import { importErpBankStatement } from '@/products/erp/server/erpBankImportRepository'
-import { applyLaunchRules } from '@/products/erp/server/erpBankRules'
+import { importErpBankStatement } from '@/products/erp/server/financeiro/bankImportRepository'
+import { applyLaunchRules } from '@/products/erp/server/financeiro/bankRules'
 
  async function handlePOST(request: Request) {
   const tenant = await resolveErpAccess('erp.financeiro.gerenciar')

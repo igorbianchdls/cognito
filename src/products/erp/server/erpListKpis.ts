@@ -1,5 +1,5 @@
 import { ERP_TODAY_SQL } from './erpBusinessDate'
-import { kpiAggregates, kpiClause, type KpiDefinition } from './erpFinanceKpis'
+import { kpiAggregates, kpiClause, type KpiDefinition } from './financeiro/financeKpis'
 import { CONTRACT_ENDING_DAYS, listKpiIds, type ListKpiKind } from '@/products/erp/shared/listKpis'
 
 /*

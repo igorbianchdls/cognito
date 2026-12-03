@@ -1,5 +1,5 @@
 import { serviceOrderKpiAggregates, serviceOrderKpiClause } from '../erpListKpis'
-import { takeKpis } from '../erpFinanceKpis'
+import { takeKpis } from '../financeiro/financeKpis'
 import { validarAcaoOrcamento, validarConversaoOrcamento, situacaoAposAcaoOrcamento } from '../../regras/vendas';
 import { proximaSituacaoOS } from '../../regras/ordens-servico';
 import { validarEntrega } from '../../regras/vendas';
@@ -12,7 +12,7 @@ import { runRecoverableErpAutomation } from '../erpAutomationRunner'
 import { isRetiredErpReport } from '@/products/erp/shared/reportCatalog'
 import { agingSql, cashFlowSql, commissionSummarySql, marginSql } from '../erpFinancialReports'
 import { dreCategoryRecords } from '../erpDreReport'
-import { processPurchaseRecurrences } from '../erpRoutineRepository'
+import { processPurchaseRecurrences } from '../financeiro/recurrencesRepository'
 import { erpDateSchema } from '@/products/erp/shared/erpTransport'
 import { lineTotal, sumMoney } from '@/products/erp/shared/erpMoney'
 import { assertCommercialReplay } from '@/products/erp/shared/commercialContracts'

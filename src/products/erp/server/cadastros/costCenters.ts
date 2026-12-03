@@ -2,7 +2,7 @@
 // A tabela não tem versão nem histórico de cadastros; a edição grava direto (último que salva vale).
 import { runQuery } from '@/lib/postgres'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
-import { takeKpis } from '../erpFinanceKpis'
+import { takeKpis } from '../financeiro/financeKpis'
 import { listKpiClause, listWithKpisSql } from '../erpListKpis'
 
 export async function listCostCenters(tenantId: number, input: { query?: string; status?: string; kpi?: string; page?: number; pageSize?: number }) {

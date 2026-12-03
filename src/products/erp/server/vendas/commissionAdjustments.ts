@@ -1,6 +1,6 @@
 import type { SQLClient } from '@/lib/postgres'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
-import { financialCompositionSql } from '../erpFinancialComposition'
+import { financialCompositionSql } from '../financeiro/financialComposition'
 import { assertErpPeriodOpen } from '../erpPeriodRepository'
 import { erpToday } from '../erpBusinessDate'
 import { exigirRegra } from '../erpRegras'

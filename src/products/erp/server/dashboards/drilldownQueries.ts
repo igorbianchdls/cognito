@@ -14,7 +14,7 @@ import {
 import type { DashboardAccess } from './dashboardService'
 import type { ErpCapability } from '../../shared/professionalContracts'
 import { financialRows } from '../erpReadQueries'
-import { cashAllocationSql } from '../erpCashReport'
+import { cashAllocationSql } from '../financeiro/cashReport'
 import { accountBalancesSql, cashMovementsSql } from './common'
 
 const sourceConfig: Record<

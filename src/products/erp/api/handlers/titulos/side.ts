@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { erpReadService } from '../../../server/erpReadService'
-import { createFinancialTitle } from '../../../server/erpFinancialTitles'
+import { createFinancialTitle } from '../../../server/financeiro/financialTitles'
 import { readErpIdempotencyKey } from '../../../shared/erpTransport'
 import { readFinancialSide, financialTitleBody } from '../../contracts/financialTitles'
 import { resolveErpApiAccess } from '../../http/access'

@@ -1,6 +1,6 @@
 import { SALE_STAGE_SQL, saleKpiAggregates, saleKpiClause } from './saleKpis'
 import { createdRangeClause, valueRangeClause } from '../../shared/listRangeFilters'
-import { kpiColumns } from '../erpFinanceKpis'
+import { kpiColumns } from '../financeiro/financeKpis'
 // Part of the ERP repository, split by area from erpRepository.ts. erpRepository.ts re-exports the public names.
 import { validarCancelamentoVenda, validarConfirmacaoFinanceira, validarConversaoOrcamento, validarOrigemDocumento } from '../../regras/vendas'
 import { conferirVersao, versaoMudou } from '../../regras/geral'
@@ -20,7 +20,7 @@ import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { discountAmount, lineTotal, sumMoney } from '@/products/erp/shared/erpMoney'
 import { quoteIsClosed } from '@/products/erp/shared/quoteLifecycle'
 import type { ErpEntityRecord } from '@/products/erp/shared/types'
-import { FINANCIAL_CATEGORY_LEAF_SQL, paymentMethodId } from '../erpReceivablesPayablesRepository'
+import { FINANCIAL_CATEGORY_LEAF_SQL, paymentMethodId } from '../financeiro/receivablesPayablesRepository'
 import { appendPagination, appendRecordStatusFilter, appendSearch, dateText, jsonObject, money, normalizedIdempotencyKey, numericId, optionalNumericId, optionalText, positiveMoney, stringArray, text, type ConfirmErpSaleResult, type ConfirmSaleInput, type CreateInput, type IdActionInput, type InstallmentRow, type ListInput, type NormalizedInstallment, type ReceivableRow, type SaleRow } from '../erpRepositoryCore'
 
 function validateSaleInstallments(sale: SaleRow, installments: NormalizedInstallment[]) {

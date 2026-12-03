@@ -1,6 +1,6 @@
 // Avisos da prévia: situações permitidas que merecem atenção antes de confirmar (não bloqueiam).
 import { runQuery } from '@/lib/postgres'
-import { accountBalance } from '@/products/erp/server/erpBankRules'
+import { accountBalance } from '@/products/erp/server/financeiro/bankRules'
 import { avisoTituloParecidoComVenda } from '@/products/erp/regras/contas-receber'
 import { avisoSaldoNegativo } from '@/products/erp/regras/contas-bancarias'
 import type { Proposal } from '../schemas/actionContracts'

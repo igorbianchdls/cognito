@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { applyLaunchRules, bankBalanceCheck, deleteLaunchRule, listLaunchRules, saveLaunchRule } from '../../../server/erpBankRules'
+import { applyLaunchRules, bankBalanceCheck, deleteLaunchRule, listLaunchRules, saveLaunchRule } from '../../../server/financeiro/bankRules'
 import { ErpDomainError } from '../../../shared/erpErrors'
 import { resolveErpApiAccess } from '../../http/access'
 import { parseErpBody } from '../../http/responses'

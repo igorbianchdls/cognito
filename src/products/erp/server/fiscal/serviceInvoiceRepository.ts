@@ -1,5 +1,5 @@
 import { listKpiAggregates, listKpiClause } from '../erpListKpis'
-import { takeKpis } from '../erpFinanceKpis'
+import { takeKpis } from '../financeiro/financeKpis'
 import {erpToday} from '../erpBusinessDate'
 import {createHash} from 'node:crypto'
 import {withTransaction,runQuery,runWithErpTransactionClient,type SQLClient} from '@/lib/postgres'

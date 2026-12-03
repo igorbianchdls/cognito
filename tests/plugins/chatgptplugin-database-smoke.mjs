@@ -432,7 +432,7 @@ async function main(){
   });
   await check('Fluxo de caixa, aging e DRE por competencia batem com somas independentes',async()=>{
     const {runWithErpDatabaseContext}=load('@/lib/erpDatabaseContext');
-    const professional=load('@/products/erp/server/servicos/ordensServicoRepository'),finance=load('@/products/erp/server/erpFinanceRepository');
+    const professional=load('@/products/erp/server/servicos/ordensServicoRepository'),finance=load('@/products/erp/server/financeiro/financeRepository');
     const ctx=fn=>runWithErpDatabaseContext({tenantId:1,userId:1,timeZone:'America/Sao_Paulo'},fn),read=fn=>runWithErpDatabaseContext({tenantId:1,userId:1,readOnly:true,timeZone:'America/Sao_Paulo'},fn);
     const cents=value=>Math.round(Number(value)*100),sum=(rows,key)=>rows.reduce((total,row)=>total+cents(row[key]),0);
     const one=async sql=>cents((await db.query(sql)).rows[0].v);
