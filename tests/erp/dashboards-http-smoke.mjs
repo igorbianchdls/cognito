@@ -26,7 +26,7 @@ function load(name, parent = resolve(root, 'entry.ts')) {
     ? resolve(root, 'src', name.slice(2))
     : resolve(dirname(parent), name)
   if (!existsSync(file)) file = ['.ts', '.tsx', '/index.ts'].map((s) => file + s).find(existsSync)
-  if (file?.replaceAll('\\', '/').endsWith('/server/erpAccess.ts'))
+  if (file?.replaceAll('\\', '/').endsWith('/server/core/access.ts'))
     return { resolveErpSession: async () => actors.getStore() || null }
   assert(file && existsSync(file), name)
   if (modules.has(file)) return modules.get(file).exports

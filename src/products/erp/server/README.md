@@ -5,4 +5,4 @@ The frontend uses `frontend/services/erpClient.ts` to access authenticated ERP A
 
 ## Dashboards
 
-As consultas dos sete dashboards ficam em [`dashboards/`](dashboards/README.md), com um arquivo por área. O contrato público fica em `../shared/dashboardContracts.ts`; filtros, fórmulas, permissões e testes são explicados no README desse módulo.
+As consultas dos sete dashboards ficam em [`relatorios/dashboards/`](relatorios/dashboards/README.md), com um arquivo por área. O contrato público fica em `../shared/dashboardContracts.ts`; filtros, fórmulas, permissões e testes são explicados no README desse módulo.

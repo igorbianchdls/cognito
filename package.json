@@ -14,7 +14,7 @@
     "erp:foundation-smoke": "node tests/erp/foundation-smoke.mjs",
     "erp:professional-smoke": "node tests/erp/professional-smoke.mjs",
     "erp:typecheck": "tsc -p tsconfig.erp.json --pretty false",
-    "erp:regras": "tsx --test 'src/products/erp/regras/**/*.test.ts' src/products/erp/server/erpRegras.test.ts",
+    "erp:regras": "tsx --test 'src/products/erp/regras/**/*.test.ts' src/products/erp/server/core/exigirRegra.test.ts",
     "erp:business-date-smoke": "tsx tests/erp/business-date-smoke.ts",
     "erp:person-type-smoke": "tsx tests/erp/person-type-smoke.ts",
     "erp:financial-title-type-smoke": "tsx tests/erp/financial-title-type-smoke.ts",

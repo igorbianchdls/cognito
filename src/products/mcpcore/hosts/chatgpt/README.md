@@ -46,7 +46,7 @@ Ferramentas novas: `listar_ordens_servico`, `obter_ordem_servico`, `criar_ordem_
 
 `criar_venda` / `editar_venda` aceitam validade, entrega, descrição por item, desconto geral (valor ou percentual), frete e até 48 parcelas. Alterar um orçamento enviado/aprovado reinicia sua situação comercial; as decisões anteriores permanecem no histórico. Orçamentos vencidos precisam de validade renovada. Marcar como enviado não envia e-mail.
 
-PDF atual: gerado sob demanda, link protegido de 15 minutos, sem gravar binário no banco. PDF arquivado: revisões imutáveis no bucket privado `erp-comercial`, apenas metadados nas tabelas. Ver [documentação comercial](../erp/server/documents/README.md).
+PDF atual: gerado sob demanda, link protegido de 15 minutos, sem gravar binário no banco. PDF arquivado: revisões imutáveis no bucket privado `erp-comercial`, apenas metadados nas tabelas. Ver [documentação comercial](../../../erp/server/vendas/documentos/README.md).
 
 ## Escrita em duas etapas
 

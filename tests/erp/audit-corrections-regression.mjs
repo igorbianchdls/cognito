@@ -15,8 +15,8 @@ function load(path, dependencies) {
   return loaded.exports
 }
 const reports=load('src/products/erp/server/relatorios/financialReports.ts',{
-  './erpBusinessDate':{ERP_TODAY_SQL:'CURRENT_DATE'},
-  './erpRepository':{financialCompositionSql:()=>{throw new Error('Not part of these fixtures')}}
+  '../core/businessDate':{ERP_TODAY_SQL:'CURRENT_DATE'},
+  '../core/repository':{financialCompositionSql:()=>{throw new Error('Not part of these fixtures')}}
 })
 const db=connection(), result={readOnly:true,fixturesOnly:true,checks:{}}
 async function queryFixture(sql,tables) {
@@ -98,7 +98,7 @@ const replayClient={query:async(sql)=>{
  if(sql.includes('FROM erp.devolucoes d'))return {rows:[{id:'71',venda_id:'1',valor_total:'20',tratamento:'credito'}]}
  writes++;throw new Error('Unexpected replay query '+sql)
 }}
-const deps={'@/lib/postgres':{withTransaction:fn=>fn(replayClient)},'@/products/erp/shared/erpErrors':errors,'./erpCommercialIdempotency':identity}
+const deps={'@/lib/postgres':{withTransaction:fn=>fn(replayClient)},'@/products/erp/shared/erpErrors':errors,'./commercialIdempotency':identity}
 const returns=isolated('src/products/erp/server/vendas/returnsRepository.ts',deps)
 const commercial=isolated('src/products/erp/server/vendas/commercialRepository.ts',deps)
 for(const [operation,run,payload] of [
@@ -139,7 +139,7 @@ const linkedClient={query:async(sql)=>{
  if(sql.startsWith('SELECT'))return {rows:[]}
  mutations.push(sql);return {rows:[]}
 }}
-const crud=load('src/products/erp/server/core/crudRepository.ts',{'./erpPeriodRepository':{assertErpPeriodOpen:async()=>{}},'../shared/erpErrors':errors,'../shared/erpMoney':{sumMoney:v=>v.reduce((a,b)=>a+b,0)}})
+const crud=load('src/products/erp/server/core/crudRepository.ts',{'../contabilidade/periodRepository':{assertErpPeriodOpen:async()=>{}},'../shared/erpErrors':errors,'../shared/erpMoney':{sumMoney:v=>v.reduce((a,b)=>a+b,0)}})
 await assert.rejects(crud.changeManualFinancialTitle(linkedClient,2,3,'pagar',55,{motivo:'Test'},true,'api'),e=>e.status===409)
 assert.equal(mutations.length,0);linked=false
 await crud.changeManualFinancialTitle(linkedClient,2,3,'pagar',55,{motivo:'Test'},true,'api')
