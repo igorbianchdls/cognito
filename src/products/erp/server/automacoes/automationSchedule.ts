@@ -1,6 +1,8 @@
 import { runQuery } from '@/lib/postgres'
 import { runWithErpDatabaseContext } from '@/lib/erpDatabaseContext'
 import { runErpAutomation } from '../servicos/ordensServicoRepository'
+import { listFiscalProviders } from '../fiscal/providers/registry'
+import { consultPendingFiscalNotes } from '../fiscal/nfse/providerReturns'
 import { DEFAULT_ERP_TIME_ZONE, businessDay, normalizeTimeZone } from '@/products/erp/shared/businessDate'
 
 const routineTypes = ['contratos', 'recorrencias_financeiras', 'titulos_vencidos', 'indicadores', 'estoque_minimo'] as const
@@ -29,6 +31,15 @@ async function runTenantAutomations(
         status: 'falha',
         error: error instanceof Error ? error.message.slice(0, 500) : 'Falha desconhecida.',
       })
+    }
+  }
+  // Notas reais paradas em "aguardando retorno": consulta no provedor (rede de segurança do webhook). Sem provedor real, não roda.
+  if (listFiscalProviders().some((provider) => !provider.simulated)) {
+    try {
+      const fiscal = await consultPendingFiscalNotes(tenant.empresa_id, tenant.actor_id)
+      results.push({ tenantId: tenant.empresa_id, routine: 'notas_fiscais_pendentes', status: fiscal.resultados.some((item) => item.status === 'falha_consulta') ? 'falha' : 'concluida' })
+    } catch (error) {
+      results.push({ tenantId: tenant.empresa_id, routine: 'notas_fiscais_pendentes', status: 'falha', error: error instanceof Error ? error.message.slice(0, 500) : 'Falha desconhecida.' })
     }
   }
   return results

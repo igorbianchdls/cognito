@@ -199,7 +199,7 @@ function authorization(row:Row){
 }
 
 // O tomador retém os impostos e paga o líquido: o título da venda é abatido sem entrada de dinheiro.
-async function applyRetention(client:SQLClient,company:number,actor:number,row:Row,retained:number){
+export async function applyRetention(client:SQLClient,company:number,actor:number,row:Row,retained:number,simulated=true){
  const open=await query(client,`SELECT parcelas.id,composicao.saldo,parcelas.conta_financeira_id FROM erp.contas_receber contas
   JOIN erp.contas_receber_parcelas parcelas ON parcelas.empresa_id=contas.empresa_id AND parcelas.conta_receber_id=contas.id AND parcelas.excluido_em IS NULL
   ${financialCompositionSql('receber')}
@@ -214,7 +214,7 @@ async function applyRetention(client:SQLClient,company:number,actor:number,row:R
   const part=Math.min(remaining,Math.round(Number(parcel.saldo)*100))
   await client.query(`INSERT INTO erp.pagamentos(empresa_id,tipo,conta_receber_parcela_id,conta_financeira_id,data_pagamento,valor,desconto,valor_liquido,origem,nota_fiscal_id,observacoes,chave_idempotencia,criado_por,atualizado_por)
    VALUES($1,'receber',$2,$3,$4,$5,$5,0,'retencao',$6,$7,$8,$9,$9)`,[company,parcel.id,parcel.conta_financeira_id||account,date,part/100,row.id,
-   `Retenção de impostos na NFS-e ${row.numero} (simulação)`,`retencao:${row.id}:${parcel.id}`,actor])
+   `Retenção de impostos na NFS-e ${row.numero}${simulated?' (simulação)':''}`,`retencao:${row.id}:${parcel.id}`,actor])
   remaining-=part
  }
 }

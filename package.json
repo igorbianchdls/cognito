@@ -25,6 +25,7 @@
     "erp:fiscal-pdf-storage": "node --import tsx scripts/erp/fiscal-pdf-storage.mjs",
     "erp:fiscal-pdf-storage-smoke": "tsx tests/erp/fiscal-pdf-storage-smoke.ts",
     "erp:fiscal-certificate-smoke": "tsx tests/erp/fiscal-certificate-smoke.ts",
+    "erp:fiscal-providers-smoke": "tsx tests/erp/fiscal-providers-smoke.ts",
     "erp:api-catalog": "node scripts/erp/api-catalog.mjs",
     "erp:api-catalog:write": "node scripts/erp/api-catalog.mjs --write",
     "erp:api-http-smoke": "node tests/erp/api-http-smoke.mjs",

@@ -45,14 +45,17 @@ export type FiscalProviderRequest={
 }
 export type FiscalProviderStatus='aguardando_retorno'|'emitida'|'falha'|'cancelada'|'resultado_desconhecido'
 export type FiscalProviderError={codigo:string;campo:string;mensagem:string}
+/** Dados da nota autorizada, já sem nomes de campo do provedor. */
+export type FiscalAuthorization={numero?:string;chave_acesso?:string;codigo_verificacao?:string}
 export type FiscalProviderResult={
   status:FiscalProviderStatus
   resposta:Record<string,unknown>;http_status?:number
   codigo?:string;mensagem?:string;protocolo?:string;erros?:FiscalProviderError[]
+  autorizacao?:FiscalAuthorization
 }
 export type FiscalWebhookRequest={headers:Headers;body:string}
 /** Normalized notification: what changed on which note, without any provider-specific field names. */
 export type FiscalWebhookEvent={
   ambiente:FiscalEnvironment;referencia_externa:string;evento_externo_id?:string
-  status:FiscalProviderStatus;payload:Record<string,unknown>
+  resultado:FiscalProviderResult;payload:Record<string,unknown>
 }
