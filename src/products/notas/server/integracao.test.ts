@@ -222,11 +222,15 @@ describe('Notas no banco (integração)', { skip: pular ? 'defina NOTAS_TEST_DB_
     await rejeita(m.arquivoPublico(c.token!, 'org_b/../org_a/x.png'), 404)
     await m.alterarCompartilhamento(ana, p.id, { publica: false })
     await rejeita(m.lerPaginaPublica(c.token!), 404)
-    const { base } = await m.criarBase(ana, { modelo: 'tarefas', visao: 'tabela' })
+    const { base, itens: tarefas } = await m.criarBase(ana, { modelo: 'tarefas', visao: 'tabela' })
+    const pessoa = base.esquema.find(x => x.tipo === 'pessoa')
+    assert.ok(pessoa, 'o modelo de tarefas tem uma propriedade de pessoa')
+    await m.alterarItem(ana, tarefas[0].id, { propriedades: { [pessoa.id]: [ana.userId] } })
     const cb = await m.alterarCompartilhamento(ana, base.id, { publica: true })
     const publica = await m.lerPaginaPublica(cb.token!)
     assert.equal(publica.base?.itens.length, 3)
     assert.ok(!publica.base?.esquema.some(x => x.tipo === 'pessoa'), 'pessoas não aparecem')
+    assert.ok(!JSON.stringify(publica).includes(ana.userId), 'nem o id de quem foi marcado nos itens')
   })
 
   test('etapa 4: importar CSV cria a base com os valores conferidos', async () => {

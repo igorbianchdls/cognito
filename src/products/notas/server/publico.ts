@@ -34,7 +34,10 @@ export async function lerPaginaPublica(token: string): Promise<PaginaPublica> {
     FROM notas.paginas WHERE base_id = $1 AND arquivada_em IS NULL AND NOT e_modelo ORDER BY posicao LIMIT 2000`, [id])
   // Pessoas não aparecem no link público.
   const semPessoas = esquema.filter(p => !['pessoa', 'criado_por', 'editado_por'].includes(p.tipo))
-  return { ...pagina, base: { esquema: semPessoas, visao: visoes[0], itens } }
+  // Os valores também: cada item leva só as propriedades que aparecem (sem ids de pessoas nem chaves antigas).
+  const visiveis = new Set(semPessoas.map(p => p.id))
+  const limpos = itens.map(item => ({ ...item, propriedades: Object.fromEntries(Object.entries(item.propriedades ?? {}).filter(([chave]) => visiveis.has(chave))) }))
+  return { ...pagina, base: { esquema: semPessoas, visao: visoes[0], itens: limpos } }
 }
 
 /** Arquivo de uma página pública (imagens do conteúdo e capa): só da mesma empresa da página. */
