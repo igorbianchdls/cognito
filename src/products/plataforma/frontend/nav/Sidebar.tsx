@@ -9,7 +9,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { Building2, ChartLine, ChevronRight, FileText, Inbox, Megaphone, MessagesSquare, PanelLeft, Search, Settings, SquarePen, CircleHelp } from "lucide-react"
+import { Building2, ChartLine, ChevronRight, FileText, Megaphone, MessagesSquare, PanelLeft, Search, Settings, SquarePen, CircleHelp } from "lucide-react"
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -23,8 +23,6 @@ import { createActions, isActive, produtoDaPagina, produtosDaCategoria, sections
 import { useEmpresaAtiva } from "../empresa/useEmpresaAtiva"
 import { useErpAccess } from "@/products/erp/frontend/hooks/useErpAccess"
 import type { ErpCapability } from "@/products/erp/shared/professionalContracts"
-import { useNotifications } from "@/products/marketing/frontend/notifications/store"
-import { useAvisosNotas } from "@/products/notas/frontend/avisos"
 import { useNotasOpcional } from "@/products/notas/frontend/NotasProvider"
 import { ArvoreNotas } from "@/products/notas/frontend/ArvoreNotas"
 import x from "./sidebar.module.css"
@@ -68,7 +66,6 @@ export function AppSidebar({ className, style, ...props }: React.ComponentProps<
   const { toggleSidebar, isMobile, setOpenMobile } = useSidebar()
   const [searchOpen, setSearchOpen] = React.useState(false)
   const [query, setQuery] = React.useState("")
-  const unread = useNotifications().filter((n) => !n.read).length + useAvisosNotas().nao_lidas
 
   // A categoria da empresa decide os produtos (abas); o perfil do ERP esconde o que não permite.
   const { categoria } = useEmpresaAtiva()
@@ -148,11 +145,6 @@ export function AppSidebar({ className, style, ...props }: React.ComponentProps<
               <PanelLeft size={18} strokeWidth={1.8} />
             </button>
             <span className={x.espaco} />
-            <Link href="/marketing/notificacoes" onClick={fecharNoCelular} className={cn(x.icone, pathname.startsWith("/marketing/notificacoes") && x.iconeOn)}
-              title="Caixa de entrada" aria-label={unread ? `Caixa de entrada (${unread} não lidas)` : "Caixa de entrada"}>
-              <Inbox size={18} strokeWidth={1.8} />
-              {unread ? <span className={x.contador}>{unread > 99 ? "99+" : unread}</span> : null}
-            </Link>
             {/* Sem nada para criar (perfil só de consulta), o botão "Novo" não aparece. */}
             {shortcuts.length || (notas && aberta?.id === "notas") ? <DropdownMenu>
               <DropdownMenuTrigger asChild>

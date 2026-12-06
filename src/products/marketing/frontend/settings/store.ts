@@ -4,24 +4,18 @@
 // database (profiles, workspaces, user_settings) and saves every change back.
 import { useSyncExternalStore } from 'react'
 import { remoteMode } from '@/products/marketing/frontend/lib/sync'
-import type { NotificationKind } from '../notifications/data'
 
 export type Theme = 'claro' | 'escuro' | 'sistema'
 export type Settings = {
   profile: { name: string; role: string; color: string }
   workspace: { name: string; timezone: string; language: string }
   appearance: { theme: Theme; compact: boolean }
-  notifications: { kinds: Record<NotificationKind, boolean>; email: boolean; push: boolean; daily: boolean; quietFrom: string; quietTo: string }
 }
 
 export const defaults: Settings = {
   profile: { name: 'Igor', role: 'Fundador', color: '#1c1915' },
   workspace: { name: 'Otto ERP', timezone: 'America/Sao_Paulo', language: 'pt-BR' },
   appearance: { theme: 'claro', compact: false },
-  notifications: {
-    kinds: { publicado: true, erro: true, comentario: true, agendado: true, armazenamento: true, conta: true, plugin: true, arquivos: false, notas: true },
-    email: false, push: true, daily: true, quietFrom: '22:00', quietTo: '07:00',
-  },
 }
 
 const KEY = 'otto-social-settings-v1'
@@ -63,6 +57,6 @@ export function resetSettings() {
 }
 
 /** Sections saved per person in user_settings.data (profile and workspace have their own tables). */
-export const PERSONAL_SECTIONS = ['appearance', 'notifications'] as const
+export const PERSONAL_SECTIONS = ['appearance'] as const
 
 /** Every key the app keeps in this browser, for backup and reset. */

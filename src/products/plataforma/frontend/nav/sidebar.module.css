@@ -23,7 +23,6 @@
 .topo .espaco { flex: 1; }
 .icone { position: relative; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; color: var(--n-muted); }
 .icone:hover, .iconeOn { background: var(--n-hover); color: var(--n-text); }
-.contador { position: absolute; top: 2px; right: 1px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: #eb5757; color: #fff; font-size: 9px; font-weight: 600; line-height: 14px; text-align: center; }
 
 /* ------------------------------------------------------------ busca ("Search or ask") */
 .busca { display: flex; align-items: center; gap: 8px; height: 32px; margin: 0 8px 8px; padding: 0 8px; border-radius: 8px; flex-shrink: 0;

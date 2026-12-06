@@ -6,21 +6,21 @@ export type Categoria = (typeof CATEGORIAS)[number]
 export const isCategoria = (v: unknown): v is Categoria => typeof v === 'string' && (CATEGORIAS as readonly string[]).includes(v)
 
 export const categoriaInfo: Record<Categoria, { nome: string; descricao: string }> = {
-  marketing: { nome: 'Marketing', descricao: 'Editor de vídeo, vídeos com IA, sound effects, analytics e CRM.' },
+  marketing: { nome: 'Marketing', descricao: 'Editor de vídeo, vídeos com IA, automações de marketing, anúncios, analytics e CRM.' },
   gestao: { nome: 'Gestão', descricao: 'Vendas, compras, estoque, financeiro e cadastros.' },
-  atendimento: { nome: 'CRM', descricao: 'Atendimento no WhatsApp, Instagram e Messenger, contatos, negócios, automações e disparos.' },
+  atendimento: { nome: 'CRM', descricao: 'Atendimento no WhatsApp, Instagram e Messenger, contatos, negócios e automações de marketing.' },
   completo: { nome: 'Completo', descricao: 'Tudo do Otto: marketing, gestão e CRM.' },
 }
 
 /** Sections of the menu (their ids in nav/secoes.ts). */
-export type SecaoId = 'inicio' | 'vendas' | 'compras' | 'estoque' | 'financeiro' | 'relatorios' | 'cadastros' | 'ajustes' | 'marketing' | 'notas' | 'analytics' | 'crm'
+export type SecaoId = 'inicio' | 'vendas' | 'compras' | 'estoque' | 'financeiro' | 'relatorios' | 'cadastros' | 'ajustes' | 'marketing' | 'notas' | 'analytics' | 'crm' | 'automacoes' | 'anuncios'
 
 /** The sections each category shows, in the order they appear. */
 export const secoesPorCategoria: Record<Categoria, SecaoId[]> = {
-  marketing: ['marketing', 'notas', 'analytics', 'crm'],
+  marketing: ['marketing', 'automacoes', 'anuncios', 'notas', 'analytics', 'crm'],
   gestao: ['inicio', 'vendas', 'financeiro', 'compras', 'estoque', 'relatorios', 'cadastros', 'ajustes'],
-  atendimento: ['crm'],
-  completo: ['marketing', 'notas', 'analytics', 'inicio', 'vendas', 'financeiro', 'compras', 'estoque', 'relatorios', 'cadastros', 'ajustes', 'crm'],
+  atendimento: ['crm', 'automacoes'],
+  completo: ['marketing', 'automacoes', 'anuncios', 'notas', 'analytics', 'inicio', 'vendas', 'financeiro', 'compras', 'estoque', 'relatorios', 'cadastros', 'ajustes', 'crm'],
 }
 
 /** Where the app opens (the "/" address) for each category. */

@@ -19,12 +19,19 @@ const nextConfig: NextConfig = {
     return [
       // Atendimento, Automação e CRM viraram um produto só, o CRM (novembro de 2026): links antigos continuam funcionando.
       { source: '/inbox', destination: '/crm', permanent: true },
-      ...['automacoes', 'disparos', 'negocios', 'relatorios'].map(p => ({ source: `/inbox/${p}/:path*`, destination: `/crm/${p}/:path*`, permanent: true })),
-      { source: '/inbox/:path*', destination: '/crm/:path*', permanent: true },
-      ...['automacoes', 'disparos', 'negocios', 'segmentos'].flatMap(p => [
-        { source: `/${p}`, destination: `/crm/${p}`, permanent: true },
-        { source: `/${p}/:path*`, destination: `/crm/${p}/:path*`, permanent: true },
+      // Automações, Disparos e Segmentos foram para o Marketing (dezembro de 2026): Jornadas, WhatsApp e Públicos.
+      ...[['automacoes', 'jornadas'], ['disparos', 'whatsapp'], ['segmentos', 'publicos']].flatMap(([de, para]) => [
+        ...['/crm/', '/inbox/', '/'].flatMap(base => [
+          { source: `${base}${de}`, destination: `/marketing/automacoes/${para}`, permanent: true },
+          { source: `${base}${de}/:path*`, destination: `/marketing/automacoes/${para}/:path*`, permanent: true },
+        ]),
       ]),
+      ...['negocios', 'relatorios'].map(p => ({ source: `/inbox/${p}/:path*`, destination: `/crm/${p}/:path*`, permanent: true })),
+      { source: '/inbox/:path*', destination: '/crm/:path*', permanent: true },
+      { source: '/negocios', destination: '/crm/negocios', permanent: true },
+      { source: '/negocios/:path*', destination: '/crm/negocios/:path*', permanent: true },
+      // Notificações saíram do Marketing (dezembro de 2026).
+      { source: '/marketing/notificacoes', destination: '/marketing/editor', permanent: false },
       // Postar e Agendados saíram do Marketing (novembro de 2026).
       { source: '/marketing/postar', destination: '/marketing/editor', permanent: false },
       { source: '/marketing/posts', destination: '/marketing/editor', permanent: false },

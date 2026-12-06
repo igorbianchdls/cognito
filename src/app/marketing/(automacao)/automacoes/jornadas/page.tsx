@@ -1,7 +1,7 @@
 import { AutomationsView } from '@/products/crm/frontend/AutomationsView'
 
-export const metadata = { title: 'Automações · Otto' }
+export const metadata = { title: 'Jornadas · Otto' }
 
-export default function AutomationsPage() {
+export default function JornadasPage() {
   return <AutomationsView />
 }

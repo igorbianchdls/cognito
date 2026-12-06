@@ -1,6 +1,6 @@
 // The sections of the Otto menu and the shortcuts of "Novo". Each ERP item shows only to profiles with its capability.
 import {
-  IconActivity, IconAdjustments, IconArrowBackUp, IconBuildingWarehouse, IconChartPie, IconHome, IconReportAnalytics, IconTags, IconTarget, IconApi, IconAppWindow, IconArchive, IconArrowsExchange, IconArticle, IconBasket, IconBellRinging, IconBolt, IconBook, IconBriefcase, IconBriefcase2, IconBug, IconBuildingSkyscraper, IconBulb, IconCalendar, IconCalendarDollar, IconCashBanknote, IconCategory, IconChartArea, IconChartAreaLine, IconClipboardCheck, IconClipboardList, IconCoin, IconCompass, IconCreditCard, IconDatabase, IconFileAnalytics, IconFileImport, IconFileInvoice, IconFileText, IconFilter, IconFlag, IconFlame, IconHeadphones, IconLayoutDashboard, IconMessageCircle, IconMessageQuestion, IconPlayerPlay, IconReceipt, IconRuler, IconShoppingCart, IconSparkles2, IconSpeakerphone, IconTag, IconTransfer, IconTruck, IconUser, IconUsers, IconUsersGroup, IconVideo, IconWorld,
+  IconActivity, IconAdjustments, IconArrowBackUp, IconBuildingWarehouse, IconChartPie, IconHome, IconReportAnalytics, IconTags, IconTarget, IconApi, IconAppWindow, IconArchive, IconArrowsExchange, IconArticle, IconBasket, IconBrandInstagram, IconBrandWhatsapp, IconForms, IconMail, IconMessage2, IconPhoto, IconBellRinging, IconBolt, IconBook, IconBriefcase, IconBriefcase2, IconBug, IconBuildingSkyscraper, IconBulb, IconCalendar, IconCalendarDollar, IconCashBanknote, IconCategory, IconChartArea, IconChartAreaLine, IconClipboardCheck, IconClipboardList, IconCoin, IconCompass, IconCreditCard, IconDatabase, IconFileAnalytics, IconFileImport, IconFileInvoice, IconFileText, IconFilter, IconFlag, IconFlame, IconHeadphones, IconLayoutDashboard, IconMessageCircle, IconMessageQuestion, IconPlayerPlay, IconReceipt, IconRuler, IconShoppingCart, IconSparkles2, IconSpeakerphone, IconTag, IconTransfer, IconTruck, IconUser, IconUsers, IconUsersGroup, IconVideo, IconWorld,
 } from "@tabler/icons-react"
 
 import type { ErpCapability } from "@/products/erp/shared/professionalContracts"
@@ -35,6 +35,27 @@ export const sections: Section[] = [
       { title: "Editor", url: "/marketing/editor", icon: IconVideo },
       ...(RECURSOS.videos ? [{ title: "Vídeos", url: "/marketing/videos", icon: IconSparkles2 }] : []),
       { title: "Sound effects", url: "/marketing/sound-effects", icon: IconHeadphones },
+    ],
+  },
+  {
+    id: "automacoes", title: "Automações", items: [
+      { title: "Jornadas", url: "/marketing/automacoes/jornadas", icon: IconBolt },
+      { title: "E-mail", url: "/marketing/automacoes/email", icon: IconMail },
+      { title: "SMS", url: "/marketing/automacoes/sms", icon: IconMessage2 },
+      { title: "WhatsApp", url: "/marketing/automacoes/whatsapp", icon: IconBrandWhatsapp },
+      { title: "Instagram", url: "/marketing/automacoes/instagram", icon: IconBrandInstagram },
+      { title: "Públicos", url: "/marketing/automacoes/publicos", icon: IconFilter },
+      { title: "Resultados", url: "/marketing/automacoes/resultados", icon: IconChartArea },
+    ],
+  },
+  {
+    id: "anuncios", title: "Anúncios", items: [
+      { title: "Campanhas", url: "/marketing/anuncios/campanhas", icon: IconSpeakerphone },
+      { title: "Criativos", url: "/marketing/anuncios/criativos", icon: IconPhoto },
+      { title: "Públicos de anúncio", url: "/marketing/anuncios/publicos", icon: IconUsersGroup },
+      { title: "Formulários de lead", url: "/marketing/anuncios/formularios", icon: IconForms },
+      { title: "Resultados", url: "/marketing/anuncios/resultados", icon: IconChartAreaLine },
+      { title: "Regras", url: "/marketing/anuncios/regras", icon: IconAdjustments },
     ],
   },
   {
@@ -182,9 +203,6 @@ export const sections: Section[] = [
       { title: "Empresas", url: "/crm/empresas", icon: IconBuildingSkyscraper },
       { title: "Negócios", url: "/crm/negocios", icon: IconBriefcase },
       { title: "Atividades", url: "/crm/atividades", icon: IconCalendar },
-      { title: "Automações", url: "/crm/automacoes", icon: IconBolt },
-      { title: "Disparos", url: "/crm/disparos", icon: IconSpeakerphone },
-      { title: "Segmentos", url: "/crm/segmentos", icon: IconFilter },
       { title: "Relatórios", url: "/crm/relatorios", icon: IconChartArea },
       { title: "Canais", url: "/crm/canais", icon: IconArrowsExchange },
       { title: "Configurações", url: "/crm/configuracoes", icon: IconAdjustments },
@@ -222,7 +240,7 @@ export type ProdutoId = "erp" | "marketing" | "crm" | "notas" | "analytics"
 export type Produto = { id: ProdutoId; nome: string; inicio: string; secoes: SecaoId[]; caminhos: string[] }
 export const produtos: Produto[] = [
   { id: "erp", nome: "ERP", inicio: "/erp", secoes: ["inicio", "vendas", "financeiro", "compras", "estoque", "relatorios", "cadastros", "ajustes"], caminhos: ["/erp"] },
-  { id: "marketing", nome: "Marketing", inicio: "/marketing/editor", secoes: ["marketing"], caminhos: ["/marketing", "/drive"] },
+  { id: "marketing", nome: "Marketing", inicio: "/marketing/editor", secoes: ["marketing", "automacoes", "anuncios"], caminhos: ["/marketing", "/drive"] },
   { id: "crm", nome: "CRM", inicio: "/crm", secoes: ["crm"], caminhos: ["/crm"] },
   { id: "notas", nome: "Notas", inicio: "/notas", secoes: ["notas"], caminhos: ["/notas", "/artefatos"] },
   { id: "analytics", nome: "Analytics", inicio: "/analytics", secoes: ["analytics"], caminhos: ["/analytics"] },

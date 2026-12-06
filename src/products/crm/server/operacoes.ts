@@ -1151,7 +1151,7 @@ const marketing: OperacaoCrm[] = [
         out.push({ id: s.id, nome: s.name, regras: r.condicoes.map(c => describeCondition(c, { tags })), combina: r.modo === 'qualquer' ? 'qualquer regra' : 'todas as regras',
           contatos: (await segmentContacts(q, x.p.orgId, r, { limit: 0 })).total })
       }
-      return { segmentos: out, link: `${x.origem}/crm/segmentos` }
+      return { segmentos: out, link: `${x.origem}/marketing/automacoes/publicos` }
     }) }),
 
   op({ id: 'segmentos.contatos', grupo: 'Marketing', titulo: 'Contatos do segmento', metodo: 'GET', caminho: '/segmentos/{id}/contatos', escopo: 'leitura',
@@ -1168,7 +1168,7 @@ const marketing: OperacaoCrm[] = [
     executar: x => comoPessoa(x, async q => ({ disparos: (await q<{ id: string; name: string; kind: string; status: string; segment: string | null; scheduled_at: string | null; started_at: string | null; total: number; sent: number; failed: number; skipped: number; error: string | null }>(
       `SELECT b.id, b.name, b.kind, b.status, s.name AS segment, b.scheduled_at, b.started_at, b.total, b.sent, b.failed, b.skipped, b.error FROM crm.broadcasts b LEFT JOIN crm.segments s ON s.id = b.segment_id
        WHERE b.workspace_id = $1 ORDER BY b.created_at DESC LIMIT ${x.e.limite}`, [x.p.orgId])).map(b => semVazios({ id: b.id, nome: b.name, tipo: b.kind === 'email' ? 'e-mail' : 'WhatsApp', situacao: b.status, segmento: b.segment,
-      agendado_para: b.scheduled_at, iniciado_em: b.started_at, no_segmento: b.total, enviados: b.sent, falhas: b.failed, ignorados: b.skipped, erro: b.error })), link: `${x.origem}/crm/disparos` })) }),
+      agendado_para: b.scheduled_at, iniciado_em: b.started_at, no_segmento: b.total, enviados: b.sent, falhas: b.failed, ignorados: b.skipped, erro: b.error })), link: `${x.origem}/marketing/automacoes/whatsapp` })) }),
 
   op({ id: 'automacoes.listar', ferramenta: 'crm_listar_automacoes', grupo: 'Marketing', titulo: 'Automações', metodo: 'GET', caminho: '/automacoes', escopo: 'leitura',
     descricao: 'Automações (fluxos estilo ManyChat): situação, gatilhos e quantas vezes rodaram nos últimos 30 dias.', entrada: () => z.object({}).strict(),

@@ -74,7 +74,7 @@ export function SegmentsView() {
                   <td className="px-4 py-2.5 text-right tabular-nums">{counts[s.id] ?? '…'}</td>
                   <td className="whitespace-nowrap px-4 py-2.5 text-right text-[12.5px]">
                     <Link href={`/crm/contatos?segmento=${s.id}`} className="text-[#555] underline">Ver contatos</Link>
-                    <Link href="/crm/disparos" className="ml-3 text-[#555] underline">Disparar</Link>
+                    <Link href="/marketing/automacoes/whatsapp" className="ml-3 text-[#555] underline">Disparar</Link>
                   </td>
                 </tr>))}</tbody>
             </table>
