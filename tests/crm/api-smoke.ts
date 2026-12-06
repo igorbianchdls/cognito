@@ -44,7 +44,7 @@ async function pure() {
     assert.equal(acharOperacaoCrm('GET', '/nada'), null)
     const ferramentas = OPERACOES_CRM.filter(o => o.ferramenta).map(o => o.ferramenta!)
     assert.equal(new Set(ferramentas).size, ferramentas.length, 'nomes de ferramenta únicos')
-    assert(ferramentas.every(f => /^crm_[a-z_]+$/.test(f) && f.length <= 64))
+    assert(ferramentas.every(f => /^(crm|anuncios)_[a-z_]+$/.test(f) && f.length <= 64))
   })
 }
 

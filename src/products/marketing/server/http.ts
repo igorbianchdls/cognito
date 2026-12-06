@@ -3,6 +3,7 @@
 // com o status e a mensagem deles.
 import { auth } from '@clerk/nextjs/server'
 import { InboxError, type Person } from '@/products/crm/server/db'
+import { MetaAdsError } from './anuncios/meta'
 
 export const json = (status: number, body: unknown) => Response.json(body, { status, headers: { 'cache-control': 'private, no-store' } })
 
@@ -16,6 +17,8 @@ export async function pessoa(): Promise<Person | null> {
   const { userId, orgId } = await auth()
   return userId && orgId ? { userId, orgId } : null
 }
+
+export const appUrl = () => (process.env.NEXT_PUBLIC_APP_URL ?? 'https://cognito-seven.vercel.app').replace(/\/+$/, '')
 
 export async function corpo(request: Request): Promise<Record<string, unknown>> {
   const raw = await request.text()
@@ -31,7 +34,7 @@ export async function rota(escopo: string, fn: (quem: Person) => Promise<unknown
     return json(200, await fn(quem))
   } catch (error) {
     if (error instanceof MarketingError) return json(error.status, { erro: error.message, codigo: error.code })
-    if (error instanceof InboxError) return json(error.status, { erro: error.message, codigo: error.code })
+    if (error instanceof InboxError || error instanceof MetaAdsError) return json(error.status, { erro: error.message, codigo: error.code })
     console.error(JSON.stringify({ scope: 'marketing', route: escopo, message: (error as Error).message }))
     return json(500, { erro: 'Não foi possível concluir. Tente de novo em instantes.' })
   }

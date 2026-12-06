@@ -15,6 +15,7 @@ import { period, report } from './reports'
 import { compileSegment, segmentContacts } from './segments'
 import { criarWebhook, EVENTOS_CRM, testarWebhook } from './webhooksSaida'
 import { OPERACOES_VENDAS } from './operacoesVendas'
+import { OPERACOES_ANUNCIOS } from '@/products/marketing/server/anuncios/operacoes'
 
 export type DepsCrm = { db: Db; send?: typeof fetch; erp?: PonteErp; removeMedia?: RemoveMedia }
 export type EscopoCrm = 'leitura' | 'escrita'
@@ -1336,5 +1337,5 @@ const webhooks: OperacaoCrm[] = [
     executar: async x => { await escrevendo(x, async () => undefined); return testarWebhook(x.d.db.service, x.p.orgId, x.e.id, x.d.send) } }),
 ]
 
-export const OPERACOES_CRM: OperacaoCrm[] = [...atendimento, ...contatos, ...empresas, ...camposOps, ...negocios, ...atividades, ...marketing, ...OPERACOES_VENDAS, ...erp, ...webhooks]
+export const OPERACOES_CRM: OperacaoCrm[] = [...atendimento, ...contatos, ...empresas, ...camposOps, ...negocios, ...atividades, ...marketing, ...OPERACOES_VENDAS, ...erp, ...webhooks, ...OPERACOES_ANUNCIOS]
 export const operacaoCrm = new Map(OPERACOES_CRM.map(o => [o.id, o]))

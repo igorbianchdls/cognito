@@ -9,7 +9,7 @@ nomes="editor_schema social_schema editor_social_roles editor_versoes editor_com
   analytics_postgres analytics_ga analytics_produto analytics_rls_rapido chaves_api erp_api videohosting_schema videohosting_drop
   inbox_schema inbox_reliability inbox_automations inbox_tick_cron inbox_sales inbox_deals inbox_segments inbox_broadcasts inbox_teams
   inbox_ai crm_renomear crm_completo crm_vendas marketing_schema marketing_sem_posts acesso acesso_fim editor_para_marketing
-  marketing_automacoes"
+  marketing_automacoes marketing_anuncios"
 arquivos=()
 for name in $nomes; do
   achados=(supabase/migrations/*_"$name".sql)
