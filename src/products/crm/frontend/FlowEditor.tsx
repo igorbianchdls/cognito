@@ -8,20 +8,29 @@ import {
   Background, Controls, Handle, Position, ReactFlow, ReactFlowProvider, applyNodeChanges, useReactFlow,
   type Connection, type Edge, type EdgeChange, type Node, type NodeChange, type NodeProps,
 } from '@xyflow/react'
-import { NODE_LABEL, TRIGGER_LABEL, outputs, validate, type FlowNode, type Graph, type NodeType, type Rule, type TriggerKind } from '../shared/flows'
+import { MARKETING_TRIGGERS, NODE_LABEL, TRIGGER_LABEL, outputs, validate, type FlowNode, type Graph, type NodeType, type Rule, type TriggerKind } from '../shared/flows'
 import { CHANNEL_LABEL } from '../shared/rules'
 import { deniedMessage, supabase, type Channel, type Tag } from './data'
 
 type FlowRow = { id: string; name: string; status: 'rascunho' | 'ativo' | 'pausado'; draft: Graph; graph: Graph | null; version: number }
 type Trigger = { id: string; kind: TriggerKind; channel_id: string | null; config: Record<string, unknown>; active: boolean }
-type Stats = Record<string, { entrou: number; erro: number; clicou: Record<string, number> }>
-type Ctx = { tags: Tag[]; flows: { id: string; name: string }[]; pipelines: { id: string; name: string; stages: { id: string; name: string }[] }[] }
-type BlockData = { node: FlowNode; isStart: boolean; stats?: Stats[string]; tagName: (id: string) => string }
+type Stats = Record<string, { entrou: number; erro: number; enviou: number; ignorado: number; clicou: Record<string, number> }>
+type Ctx = { tags: Tag[]; flows: { id: string; name: string }[]; pipelines: { id: string; name: string; stages: { id: string; name: string }[] }[]
+  emails: { id: string; name: string; subject: string }[]; waTemplates: { id: string; channel_id: string; name: string; status: string }[]; channels: Channel[]
+  segments: { id: string; name: string }[]; forms: { id: string; name: string }[] }
+type BlockData = { node: FlowNode; isStart: boolean; stats?: Stats[string]; tagName: (id: string) => string; names: (id: string) => string }
 
 const COLOR: Record<NodeType, string> = {
   mensagem: '#2563eb', pergunta: '#7c3aed', condicao: '#d97706', etiqueta: '#db2777', campo: '#0891b2', esperar: '#64748b',
   humano: '#16a34a', webhook: '#475569', ir_para: '#0f766e', ia: '#9333ea', negocio: '#b45309',
+  email: '#0369a1', sms: '#0d9488', whatsapp: '#15803d', ab: '#c2410c', esperar_ate: '#475569',
 }
+/** Blocos de conversa (só no chat) e de marketing (fora da conversa), para o menu "+ Bloco". */
+const GRUPOS: { titulo: string; tipos: NodeType[] }[] = [
+  { titulo: 'Marketing', tipos: ['email', 'sms', 'whatsapp', 'ab', 'esperar', 'esperar_ate'] },
+  { titulo: 'Contato e CRM', tipos: ['condicao', 'etiqueta', 'campo', 'negocio', 'webhook', 'ir_para'] },
+  { titulo: 'Conversa (chat)', tipos: ['mensagem', 'pergunta', 'humano', 'ia'] },
+]
 const newId = () => 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5)
 const input = 'mt-1 w-full rounded-lg border border-[#e2e2e2] px-2.5 py-1.5 text-[13px] text-[#111]'
 
@@ -39,11 +48,21 @@ function defaults(type: NodeType, ctx: Ctx): FlowNode {
     case 'ir_para': return { id, type, fluxo: ctx.flows[0]?.id ?? '' }
     case 'ia': return { id, type }
     case 'negocio': return { id, type, funil: ctx.pipelines[0]?.id ?? '', etapa: ctx.pipelines[0]?.stages[0]?.id ?? '', titulo: 'Negócio de {{nome}}' }
+    case 'email': return { id, type, modelo: ctx.emails[0]?.id ?? '' }
+    case 'sms': return { id, type, texto: '{{primeiro_nome}}, ' }
+    case 'whatsapp': { const canal = ctx.channels.find(c => c.kind === 'whatsapp')?.id ?? ''; return { id, type, canal, modelo: ctx.waTemplates.find(t => t.channel_id === canal && t.status === 'aprovado')?.id ?? '' } }
+    case 'ab': return { id, type, percentual: 50 }
+    case 'esperar_ate': return { id, type, modo: 'hora', hora: '09:00' }
   }
 }
 
-function summary(n: FlowNode, tagName: (id: string) => string) {
+function summary(n: FlowNode, tagName: (id: string) => string, names: (id: string) => string) {
   switch (n.type) {
+    case 'email': return n.modelo ? `E-mail: ${names(n.modelo)}${n.assunto ? ` · "${n.assunto}"` : ''}` : 'Escolha o modelo de e-mail'
+    case 'sms': return n.texto
+    case 'whatsapp': return n.modelo ? `Modelo: ${names(n.modelo)}` : 'Escolha o modelo aprovado'
+    case 'ab': return `Divide os contatos: ${n.percentual}% no caminho A e ${100 - n.percentual}% no B`
+    case 'esperar_ate': return n.modo === 'hora' ? `Próximo ${n.hora}` : n.modo === 'data' ? `Até ${n.data ?? '(data)'} às ${n.hora}` : `${n.dias ? `${Math.abs(n.dias)} dia(s) ${n.dias < 0 ? 'antes de' : 'depois de'}` : 'No dia de'} {{${n.campo ?? 'campo'}}} às ${n.hora}`
     case 'mensagem': case 'pergunta': return n.texto
     case 'condicao': return n.regra.tipo === 'etiqueta' ? `${n.regra.tem ? 'Tem' : 'Não tem'} a etiqueta ${tagName(n.regra.etiqueta)}` : n.regra.tipo === 'campo' ? `Campo ${n.regra.campo} ${n.regra.operador.replace('_', ' ')} ${n.regra.valor ?? ''}` : n.regra.tipo === 'horario' ? (n.regra.dentro ? 'Dentro do horário' : 'Fora do horário') : `Canal ${CHANNEL_LABEL[n.regra.canal]}`
     case 'etiqueta': return `${n.acao === 'colocar' ? 'Colocar' : 'Tirar'} ${tagName(n.etiqueta)}`
@@ -58,7 +77,7 @@ function summary(n: FlowNode, tagName: (id: string) => string) {
 }
 
 const Block = memo(function Block({ data, selected }: NodeProps<Node<BlockData>>) {
-  const { node, isStart, stats, tagName } = data
+  const { node, isStart, stats, tagName, names } = data
   const outs = outputs(node)
   const single = outs.length === 1 && outs[0].handle === 'next'
   return (
@@ -68,12 +87,13 @@ const Block = memo(function Block({ data, selected }: NodeProps<Node<BlockData>>
         {NODE_LABEL[node.type]}{isStart ? <span className="ml-auto rounded bg-white/25 px-1.5 text-[10px]">INÍCIO</span> : null}
         {stats?.entrou ? <span className="ml-auto rounded bg-white/25 px-1.5 text-[10px]" title="Pessoas que passaram (30 dias)">▶ {stats.entrou}</span> : null}
       </div>
-      <p className="line-clamp-3 whitespace-pre-wrap px-3 py-2 text-[12.5px] text-[#333]">{summary(node, tagName)}</p>
+      <p className="line-clamp-3 whitespace-pre-wrap px-3 py-2 text-[12.5px] text-[#333]">{summary(node, tagName, names)}</p>
+      {stats && (stats.enviou || stats.ignorado) ? <p className="px-3 pb-1.5 text-[11px] text-[#666]">{stats.enviou} enviado(s){stats.ignorado ? ` · ${stats.ignorado} fora das regras` : ''}</p> : null}
       {!single ? (
         <div className="border-t border-[#f2f2f4] py-1">
           {outs.map(o => (
             <div key={o.handle} className="relative px-3 py-1 text-right text-[12px] text-[#444]">
-              {o.label}{o.handle.startsWith('b:') && stats?.clicou[o.label ?? ''] ? <span className="ml-1 text-[#8e8e93]">({stats.clicou[o.label ?? '']})</span> : null}
+              {o.label}{(o.handle.startsWith('b:') || o.handle === 'a' || o.handle === 'b') && stats?.clicou[o.label ?? ''] ? <span className="ml-1 text-[#8e8e93]">({stats.clicou[o.label ?? '']})</span> : null}
               <Handle type="source" position={Position.Right} id={o.handle} className="!size-3 !border-2 !border-white !bg-[#111]" />
             </div>
           ))}
@@ -92,7 +112,9 @@ function connect(g: Graph, source: string, handle: string, target: string | null
     if (handle.startsWith('b:') && n.type === 'mensagem') return { ...n, botoes: n.botoes?.map(b => (b.id === handle.slice(2) ? { ...b, next: target } : b)) }
     if (handle === 'sim' && n.type === 'condicao') return { ...n, sim: target }
     if (handle === 'nao' && n.type === 'condicao') return { ...n, nao: target }
-    return 'next' in n || ['mensagem', 'pergunta', 'etiqueta', 'campo', 'esperar', 'webhook', 'ia', 'negocio'].includes(n.type) ? { ...n, next: target } as FlowNode : n
+    if (handle === 'a' && n.type === 'ab') return { ...n, a: target }
+    if (handle === 'b' && n.type === 'ab') return { ...n, b: target }
+    return 'next' in n || ['mensagem', 'pergunta', 'etiqueta', 'campo', 'esperar', 'webhook', 'ia', 'negocio', 'email', 'sms', 'whatsapp', 'esperar_ate'].includes(n.type) ? { ...n, next: target } as FlowNode : n
   }) }
 }
 function removeNode(g: Graph, id: string): Graph {
@@ -112,7 +134,7 @@ function Editor({ flowId }: { flowId: string }) {
   const [flow, setFlow] = useState<FlowRow | null>(null)
   const [graph, setGraph] = useState<Graph | null>(null)
   const [name, setName] = useState('')
-  const [ctx, setCtx] = useState<Ctx>({ tags: [], flows: [], pipelines: [] })
+  const [ctx, setCtx] = useState<Ctx>({ tags: [], flows: [], pipelines: [], emails: [], waTemplates: [], channels: [], segments: [], forms: [] })
   const [channels, setChannels] = useState<Channel[]>([])
   const [stats, setStats] = useState<Stats>({})
   const [selected, setSelected] = useState<string | null>(null)
@@ -132,20 +154,27 @@ function Editor({ flowId }: { flowId: string }) {
       supabase().from('channels').select('id, kind, name, external_id, display, status, last_error, created_at').eq('workspace_id', orgId).order('created_at'),
       supabase().from('flow_events').select('node_id, kind, detail').eq('flow_id', flowId).gte('created_at', since).limit(20000),
       supabase().from('pipelines').select('id, name, pipeline_stages(id, name, position)').eq('workspace_id', orgId).order('position'),
-    ]).then(([f, t, fl, ch, ev, pl]) => {
+      supabase().from('email_templates').select('id, name, subject').eq('workspace_id', orgId).order('name'),
+      supabase().from('wa_templates').select('id, channel_id, name, status').eq('workspace_id', orgId).order('name'),
+      supabase().from('segments').select('id, name').eq('workspace_id', orgId).order('name'),
+      supabase().from('forms').select('id, name').eq('workspace_id', orgId).order('name'),
+    ]).then(([f, t, fl, ch, ev, pl, em, wt, sg, fo]) => {
       if (!live) return
       const row = f.data as FlowRow | null
       if (!row) { setMessage({ text: 'Automação não encontrada.', error: true }); return }
       setFlow(row); setGraph(row.draft); setName(row.name)
-      setCtx({ tags: (t.data ?? []) as Tag[], flows: (fl.data ?? []) as Ctx['flows'],
+      setCtx({ tags: (t.data ?? []) as Tag[], flows: (fl.data ?? []) as Ctx['flows'], emails: (em.data ?? []) as Ctx['emails'], waTemplates: (wt.data ?? []) as Ctx['waTemplates'],
+        channels: (ch.data ?? []) as Channel[], segments: (sg.data ?? []) as Ctx['segments'], forms: (fo.data ?? []) as Ctx['forms'],
         pipelines: ((pl.data ?? []) as { id: string; name: string; pipeline_stages: { id: string; name: string; position: number }[] }[]).map(p => ({ id: p.id, name: p.name, stages: [...p.pipeline_stages].sort((a, b) => a.position - b.position) })) })
       setChannels((ch.data ?? []) as Channel[])
       const s: Stats = {}
       for (const e of (ev.data ?? []) as { node_id: string | null; kind: string; detail: string | null }[]) {
         if (!e.node_id) continue
-        const x = s[e.node_id] ??= { entrou: 0, erro: 0, clicou: {} }
+        const x = s[e.node_id] ??= { entrou: 0, erro: 0, enviou: 0, ignorado: 0, clicou: {} }
         if (e.kind === 'entrou') x.entrou++
-        else if (e.kind === 'erro') x.erro++
+        else if (e.kind === 'erro' || e.kind === 'falhou') x.erro++
+        else if (e.kind === 'enviou') x.enviou++
+        else if (e.kind === 'ignorado') x.ignorado++
         else if (e.kind === 'clicou' && e.detail) x.clicou[e.detail] = (x.clicou[e.detail] ?? 0) + 1
       }
       setStats(s)
@@ -167,6 +196,7 @@ function Editor({ flowId }: { flowId: string }) {
   const change = useCallback((fn: (g: Graph) => Graph) => { dirty.current = true; setGraph(g => (g ? fn(g) : g)) }, [])
 
   const tagName = useCallback((id: string) => ctx.tags.find(t => t.id === id)?.name ?? '(etiqueta)', [ctx.tags])
+  const names = useCallback((id: string) => ctx.emails.find(t => t.id === id)?.name ?? ctx.waTemplates.find(t => t.id === id)?.name ?? '(apagado)', [ctx.emails, ctx.waTemplates])
   // React Flow keeps its own node state (sizes, selection, drag); the graph is rebuilt into it when it changes.
   const [nodes, setNodes] = useState<Node<BlockData>[]>([])
   useEffect(() => {
@@ -174,10 +204,10 @@ function Editor({ flowId }: { flowId: string }) {
       const old = new Map(prev.map(n => [n.id, n]))
       return (graph?.nodes ?? []).map((n, i) => ({
         ...(old.get(n.id) ?? {}), id: n.id, type: 'bloco', position: graph?.positions?.[n.id] ?? old.get(n.id)?.position ?? { x: 60 + (i % 4) * 320, y: 60 + Math.floor(i / 4) * 240 },
-        data: { node: n, isStart: graph?.start === n.id, stats: stats[n.id], tagName },
+        data: { node: n, isStart: graph?.start === n.id, stats: stats[n.id], tagName, names },
       }))
     })
-  }, [graph, stats, tagName])
+  }, [graph, stats, tagName, names])
   const edges = useMemo<Edge[]>(() => (graph?.nodes ?? []).flatMap(n => outputs(n).filter(o => o.target).map(o => ({
     id: `${n.id}|${o.handle}`, source: n.id, sourceHandle: o.handle, target: o.target!, targetHandle: 'in', type: 'smoothstep',
     style: { strokeWidth: 2, stroke: '#b4b4bb' },
@@ -232,10 +262,15 @@ function Editor({ flowId }: { flowId: string }) {
         <span className="text-[12px] text-[#8e8e93]">{saving === 'salvando' ? 'Salvando…' : saving === 'erro' ? 'Não salvo' : 'Rascunho salvo'}</span>
         <details className="relative">
           <summary className="flex h-8 cursor-pointer list-none items-center rounded-lg border border-[#e2e2e2] px-3 text-[13px]">+ Bloco</summary>
-          <div className="absolute right-0 z-20 mt-1 grid w-56 gap-0.5 rounded-xl border border-[#e5e5ea] bg-white p-1 shadow-lg">
-            {(Object.keys(NODE_LABEL) as NodeType[]).map(t => (
-              <button key={t} type="button" onClick={e => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; add(t) }}
-                className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] hover:bg-[#f2f2f4]"><span className="size-2.5 rounded-full" style={{ background: COLOR[t] }} />{NODE_LABEL[t]}</button>
+          <div className="absolute right-0 z-20 mt-1 grid max-h-[70vh] w-60 gap-0.5 overflow-y-auto rounded-xl border border-[#e5e5ea] bg-white p-1 shadow-lg">
+            {GRUPOS.map(g => (
+              <div key={g.titulo}>
+                <p className="px-2 pb-0.5 pt-1.5 text-[11px] font-medium uppercase tracking-wide text-[#8e8e93]">{g.titulo}</p>
+                {g.tipos.map(t => (
+                  <button key={t} type="button" onClick={e => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; add(t) }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] hover:bg-[#f2f2f4]"><span className="size-2.5 rounded-full" style={{ background: COLOR[t] }} />{NODE_LABEL[t]}</button>
+                ))}
+              </div>
             ))}
           </div>
         </details>
@@ -262,7 +297,7 @@ function Editor({ flowId }: { flowId: string }) {
               onChange={n => change(g => ({ ...g, nodes: g.nodes.map(x => (x.id === n.id ? n : x)) }))}
               onStart={() => change(g => ({ ...g, start: node.id }))} onRemove={() => { change(g => removeNode(g, node.id)); setSelected(null) }} />
               : <p className="text-[13px] text-[#8e8e93]">Clique num bloco para editar. Arraste da bolinha preta à direita de um bloco até outro para ligar.</p>) : null}
-            {tab === 'gatilhos' ? <TriggersPanel flowId={flowId} channels={channels} onMessage={setMessage} /> : null}
+            {tab === 'gatilhos' ? <TriggersPanel flowId={flowId} channels={channels} ctx={ctx} onMessage={setMessage} /> : null}
             {tab === 'publicar' ? <Help /> : null}
           </div>
         </aside>
@@ -278,7 +313,9 @@ function Help() {
       <p><b>Textos com dados do contato:</b> use {'{{nome}}'}, {'{{primeiro_nome}}'}, {'{{email}}'}, {'{{telefone}}'} ou qualquer campo, como {'{{tamanho}}'}.</p>
       <p><b>Botões:</b> até 3 viram botões no WhatsApp; de 4 a 10 viram uma lista. No Instagram e Messenger, respostas rápidas.</p>
       <p><b>Janela de 24 h:</b> a automação só envia enquanto a janela da Meta está aberta. Esperas longas podem terminar fora dela.</p>
-      <p><b>Um fluxo por vez:</b> quando outro gatilho inicia uma automação, a anterior daquele contato para.</p>
+      <p><b>Um fluxo por vez:</b> quando um gatilho de conversa inicia uma automação, a anterior daquele contato para. Gatilhos de marketing (público, etiqueta, formulário, data, compra no ERP, contato novo, lead de anúncio, manual) não interrompem nada: só impedem entrar duas vezes na mesma jornada ao mesmo tempo.</p>
+      <p><b>E-mail, SMS e WhatsApp (modelo):</b> só vão para quem tem consentimento no canal, respeitando o limite por pessoa a cada 24 h e o horário permitido (fora dele, a jornada espera). Regras em Automações → E-mail → Configurações.</p>
+      <p><b>Teste A/B:</b> cada contato cai sempre no mesmo lado; os números de cada lado aparecem no bloco.</p>
     </div>
   )
 }
@@ -327,6 +364,35 @@ function NodeForm({ node, ctx, isStart, onChange, onStart, onRemove }: { node: F
             <option value={1}>minutos</option><option value={60}>horas</option><option value={1440}>dias</option></select></label>
         </div>
       ) : null}
+      {node.type === 'email' ? (<>
+        <label className="text-[#555]">Modelo de e-mail<select value={node.modelo} onChange={e => set({ modelo: e.target.value })} className={input}><option value="">Escolha…</option>{ctx.emails.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+        <label className="text-[#555]">Assunto (opcional, troca o do modelo)<input value={node.assunto ?? ''} onChange={e => set({ assunto: e.target.value || undefined })} className={input} placeholder={ctx.emails.find(t => t.id === node.modelo)?.subject ?? ''} /></label>
+        <Link href="/marketing/automacoes/email?aba=modelos" className="text-[12px] text-[#2563eb] underline">Criar ou editar modelos de e-mail</Link>
+      </>) : null}
+      {node.type === 'sms' ? (<>
+        <label className="text-[#555]">Texto do SMS<textarea value={node.texto} maxLength={280} onChange={e => set({ texto: e.target.value })} rows={4} className={input} /></label>
+        <p className="text-[12px] text-[#8e8e93]">{node.texto.length}/280. O fim “Resp. SAIR p/ nao receber.” é colocado sozinho.</p>
+      </>) : null}
+      {node.type === 'whatsapp' ? (<>
+        <label className="text-[#555]">Número<select value={node.canal} onChange={e => set({ canal: e.target.value, modelo: '' })} className={input}><option value="">Escolha…</option>{ctx.channels.filter(c => c.kind === 'whatsapp' || c.kind === 'teste').map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <label className="text-[#555]">Modelo aprovado<select value={node.modelo} onChange={e => set({ modelo: e.target.value })} className={input}><option value="">Escolha…</option>{ctx.waTemplates.filter(t => t.channel_id === node.canal && t.status === 'aprovado').map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+        <p className="text-[12px] text-[#8e8e93]">Fora da janela de 24 h, o WhatsApp só aceita modelos aprovados pela Meta.</p>
+      </>) : null}
+      {node.type === 'ab' ? (<>
+        <label className="text-[#555]">Caminho A recebe (%)<input type="number" min={1} max={99} value={node.percentual} onChange={e => set({ percentual: Math.max(1, Math.min(99, Number(e.target.value) || 50)) })} className={input} /></label>
+        <p className="text-[12px] text-[#8e8e93]">O caminho B recebe {100 - node.percentual}%. Ligue as saídas A e B a blocos diferentes.</p>
+      </>) : null}
+      {node.type === 'esperar_ate' ? (<>
+        <label className="text-[#555]">Esperar até<select value={node.modo} onChange={e => set({ modo: e.target.value })} className={input}>
+          <option value="hora">O próximo horário</option><option value="data">Uma data</option><option value="campo">Uma data do contato (campo)</option></select></label>
+        {node.modo === 'data' ? <label className="text-[#555]">Data<input type="date" value={node.data ?? ''} onChange={e => set({ data: e.target.value })} className={input} /></label> : null}
+        {node.modo === 'campo' ? (<>
+          <label className="text-[#555]">Campo com a data<input value={node.campo ?? ''} onChange={e => set({ campo: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_') })} className={input} placeholder="aniversario" /></label>
+          <label className="text-[#555]">Dias antes (−) ou depois (+)<input type="number" min={-60} max={60} value={node.dias ?? 0} onChange={e => set({ dias: Number(e.target.value) || 0 })} className={input} /></label>
+        </>) : null}
+        <label className="text-[#555]">Hora<input type="time" value={node.hora} onChange={e => set({ hora: e.target.value })} className={input} /></label>
+        <p className="text-[12px] text-[#8e8e93]">No fuso da empresa (Brasília, por padrão). Se a data já passou, segue na hora.</p>
+      </>) : null}
       {node.type === 'webhook' ? <label className="text-[#555]">Link (recebe os dados do contato em JSON)<input value={node.url} onChange={e => set({ url: e.target.value })} className={input} /></label> : null}
       {node.type === 'ir_para' ? <label className="text-[#555]">Automação<select value={node.fluxo} onChange={e => set({ fluxo: e.target.value })} className={input}><option value="">Escolha…</option>{ctx.flows.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label> : null}
       {node.type === 'ia' ? <p className="text-[#555]">A IA conversa com o cliente usando a base de conhecimento (Configurações → IA), respondendo cada nova mensagem. Quando não souber, o cliente pedir uma pessoa ou passar de 15 respostas, ela passa a conversa para a equipe e a automação segue para o próximo bloco (se houver).</p> : null}
@@ -367,12 +433,13 @@ function RuleForm({ rule, tags, onChange }: { rule: Rule; tags: Tag[]; onChange:
   )
 }
 
-function TriggersPanel({ flowId, channels, onMessage }: { flowId: string; channels: Channel[]; onMessage: (m: { text: string; error?: boolean }) => void }) {
+function TriggersPanel({ flowId, channels, ctx, onMessage }: { flowId: string; channels: Channel[]; ctx: Ctx; onMessage: (m: { text: string; error?: boolean }) => void }) {
   const { orgId } = useAuth()
   const [list, setList] = useState<Trigger[]>([])
   const [version, setVersion] = useState(0)
   const [kind, setKind] = useState<TriggerKind>('palavra_chave')
-  const [form, setForm] = useState({ palavras: '', modo: 'contem', codigo: '', post: '', resposta_publica: '', produto: '', canal: '' })
+  const [form, setForm] = useState({ palavras: '', modo: 'contem', codigo: '', post: '', resposta_publica: '', produto: '', canal: '', segmento: '', etiqueta: '', formulario: '', campo: 'aniversario', hora: '09:00', valor_minimo: '', origem: '', incluir_atuais: false })
+  const marketing = (MARKETING_TRIGGERS as readonly string[]).includes(kind)
   useEffect(() => {
     let live = true
     void supabase().from('triggers').select('id, kind, channel_id, config, active').eq('flow_id', flowId).order('created_at').then(r => { if (live) setList((r.data ?? []) as Trigger[]) })
@@ -382,16 +449,29 @@ function TriggersPanel({ flowId, channels, onMessage }: { flowId: string; channe
     const palavras = form.palavras.split(',').map(s => s.trim()).filter(Boolean)
     const config: Record<string, unknown> = kind === 'palavra_chave' ? { palavras, modo: form.modo } : kind === 'link_ref' ? { codigo: form.codigo.trim() }
       : kind === 'comentario' ? { palavras, post: form.post.trim() || undefined, resposta_publica: form.resposta_publica.trim() || undefined }
-        : kind === 'story' ? { palavras } : ['compra', 'reembolso', 'carrinho_abandonado'].includes(kind) ? { produto: form.produto.trim() || undefined } : {}
+        : kind === 'story' ? { palavras } : ['compra', 'reembolso', 'carrinho_abandonado'].includes(kind) ? { produto: form.produto.trim() || undefined }
+          : kind === 'segmento' ? { segmento: form.segmento, incluir_atuais: form.incluir_atuais || undefined } : kind === 'etiqueta' ? { etiqueta: form.etiqueta }
+            : kind === 'formulario' ? { formulario: form.formulario || undefined } : kind === 'data' ? { campo: form.campo.trim(), hora: form.hora }
+              : kind === 'erp_compra' ? { valor_minimo: Number(form.valor_minimo) || undefined } : kind === 'cliente_novo' ? { origem: form.origem.trim() || undefined }
+                : kind === 'lead_anuncio' ? { formulario: form.formulario.trim() || undefined } : {}
+    if (kind === 'segmento' && !form.segmento) return onMessage({ text: 'Escolha o público.', error: true })
+    if (kind === 'etiqueta' && !form.etiqueta) return onMessage({ text: 'Escolha a etiqueta.', error: true })
+    if (kind === 'data' && !/^[a-z][a-z0-9_]{0,39}$/.test(form.campo.trim())) return onMessage({ text: 'Escreva o nome do campo com a data (ex.: aniversario).', error: true })
     if (kind === 'palavra_chave' && !palavras.length) return onMessage({ text: 'Escreva ao menos uma palavra.', error: true })
     if (kind === 'link_ref' && !/^[A-Za-z0-9_-]{3,40}$/.test(form.codigo.trim())) return onMessage({ text: 'Código com 3 a 40 letras, números, - ou _ (ex.: anuncio_verao).', error: true })
-    const { error } = await supabase().from('triggers').insert({ workspace_id: orgId, flow_id: flowId, kind, config, channel_id: form.canal || null })
+    const { error } = await supabase().from('triggers').insert({ workspace_id: orgId, flow_id: flowId, kind, config, channel_id: marketing ? null : form.canal || null })
     onMessage(error ? { text: deniedMessage(error, 'Não foi possível adicionar.'), error: true } : { text: 'Gatilho adicionado. Publique a automação para ele valer.' })
     if (!error) { setForm({ ...form, palavras: '', codigo: '', post: '', resposta_publica: '', produto: '' }); setVersion(v => v + 1) }
   }
   const wa = channels.find(c => c.kind === 'whatsapp' && c.display)
   const describe = (t: Trigger) => {
     const c = t.config, w = Array.isArray(c.palavras) ? (c.palavras as string[]).join(', ') : ''
+    if ((MARKETING_TRIGGERS as readonly string[]).includes(t.kind)) return [
+      typeof c.segmento === 'string' && `público ${ctx.segments.find(s => s.id === c.segmento)?.name ?? '(apagado)'}`, c.incluir_atuais && 'inclui quem já estava',
+      t.kind === 'etiqueta' && typeof c.etiqueta === 'string' && `etiqueta ${ctx.tags.find(x => x.id === c.etiqueta)?.name ?? '(apagada)'}`,
+      t.kind === 'formulario' && (typeof c.formulario === 'string' ? `formulário ${ctx.forms.find(x => x.id === c.formulario)?.name ?? '(apagado)'}` : 'qualquer formulário'),
+      t.kind === 'data' && `campo ${String(c.campo)} às ${String(c.hora ?? '09:00')}`, c.valor_minimo && `a partir de R$ ${String(c.valor_minimo)}`, c.origem && `origem ${String(c.origem)}`,
+      t.kind === 'lead_anuncio' && (c.formulario ? `formulário ${String(c.formulario)}` : 'qualquer formulário de anúncio'), t.kind === 'manual' && 'pelo botão Iniciar na lista de jornadas'].filter(Boolean).join(' · ')
     return [w && `"${w}"`, c.modo === 'igual' && 'mensagem exata', c.codigo && `código ${c.codigo}`, c.post && `post ${c.post}`, c.resposta_publica && 'com resposta pública', c.produto && `produto ${c.produto}`,
       t.channel_id ? channels.find(ch => ch.id === t.channel_id)?.name : 'todos os canais'].filter(Boolean).join(' · ')
   }
@@ -423,7 +503,24 @@ function TriggersPanel({ flowId, channels, onMessage }: { flowId: string; channe
           <label className="text-[#555]">Resposta pública no comentário (opcional)<input value={form.resposta_publica} onChange={e => setForm({ ...form, resposta_publica: e.target.value })} className={input} placeholder="Te mandei no Direct! 📩" /></label>
         </>) : null}
         {['compra', 'reembolso', 'carrinho_abandonado'].includes(kind) ? <label className="text-[#555]">Só para o produto (opcional)<input value={form.produto} onChange={e => setForm({ ...form, produto: e.target.value })} className={input} /></label> : null}
-        {kind !== 'compra' && kind !== 'reembolso' && kind !== 'carrinho_abandonado' ? (
+        {kind === 'segmento' ? (<>
+          <label className="text-[#555]">Público<select value={form.segmento} onChange={e => setForm({ ...form, segmento: e.target.value })} className={input}><option value="">Escolha…</option>{ctx.segments.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+          <label className="flex items-center gap-2 text-[#555]"><input type="checkbox" checked={form.incluir_atuais} onChange={e => setForm({ ...form, incluir_atuais: e.target.checked })} />Incluir quem já está no público hoje</label>
+          <p className="text-[12px] text-[#8e8e93]">Confere a cada poucos minutos quem entrou. Sem a opção acima, só quem entrar daqui em diante.</p>
+        </>) : null}
+        {kind === 'etiqueta' ? <label className="text-[#555]">Etiqueta<select value={form.etiqueta} onChange={e => setForm({ ...form, etiqueta: e.target.value })} className={input}><option value="">Escolha…</option>{ctx.tags.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label> : null}
+        {kind === 'formulario' ? <label className="text-[#555]">Formulário<select value={form.formulario} onChange={e => setForm({ ...form, formulario: e.target.value })} className={input}><option value="">Qualquer formulário</option>{ctx.forms.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label> : null}
+        {kind === 'data' ? (<>
+          <label className="text-[#555]">Campo com a data (dia/mês/ano ou AAAA-MM-DD)<input value={form.campo} onChange={e => setForm({ ...form, campo: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_') })} className={input} /></label>
+          <label className="text-[#555]">Hora<input type="time" value={form.hora} onChange={e => setForm({ ...form, hora: e.target.value })} className={input} /></label>
+          <p className="text-[12px] text-[#8e8e93]">Todo ano, no dia e mês do campo (bom para aniversário). Uma vez por ano por contato.</p>
+        </>) : null}
+        {kind === 'erp_compra' ? <label className="text-[#555]">Valor mínimo da venda (opcional)<input type="number" min={0} value={form.valor_minimo} onChange={e => setForm({ ...form, valor_minimo: e.target.value })} className={input} placeholder="0" /></label> : null}
+        {kind === 'erp_compra' ? <p className="text-[12px] text-[#8e8e93]">Venda confirmada no ERP de um cliente ligado a um contato do CRM.</p> : null}
+        {kind === 'cliente_novo' ? <label className="text-[#555]">Só desta origem (opcional)<input value={form.origem} onChange={e => setForm({ ...form, origem: e.target.value })} className={input} placeholder="site, anúncio, importação…" /></label> : null}
+        {kind === 'lead_anuncio' ? <label className="text-[#555]">Só deste formulário da Meta (id, opcional)<input value={form.formulario} onChange={e => setForm({ ...form, formulario: e.target.value })} className={input} /></label> : null}
+        {kind === 'manual' ? <p className="text-[12px] text-[#8e8e93]">Aparece o botão Iniciar na lista de jornadas: você escolhe o público, vê quantos contatos e confirma.</p> : null}
+        {!marketing && kind !== 'compra' && kind !== 'reembolso' && kind !== 'carrinho_abandonado' ? (
           <label className="text-[#555]">Canal<select value={form.canal} onChange={e => setForm({ ...form, canal: e.target.value })} className={input}><option value="">Todos</option>{channels.map(c => <option key={c.id} value={c.id}>{c.name} ({CHANNEL_LABEL[c.kind]})</option>)}</select></label>
         ) : null}
         {kind === 'comentario' || kind === 'story' ? <p className="text-[12px] text-[#8e8e93]">Precisa do Instagram conectado com as permissões de comentários e mensagens da Meta.</p> : null}

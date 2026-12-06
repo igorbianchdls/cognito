@@ -11,13 +11,16 @@ import { MetaError, listTemplates, sendTemplate, submitTemplate } from './meta'
 import { compileSegment } from './segments'
 import { deliver, loadTarget } from './send'
 import { UUID } from './http'
+import { sendMarketing, setConsent } from './marketingSend'
+import { smsProvider } from './sms'
+import { abSide } from '../shared/flows'
 
 export type BroadcastDeps = { service: Query; send?: typeof fetch; ses?: SesConfig | null; baseUrl?: string }
-type Broadcast = { id: string; workspace_id: string; name: string; kind: 'whatsapp' | 'email'; channel_id: string | null; template_id: string | null; segment_id: string | null
-  rules: unknown; subject: string | null; body: string | null; status: string; scheduled_at: string | null }
-type Template = { id: string; channel_id: string; name: string; language: string; category: string; header: string | null; body: string; footer: string | null
+type Broadcast = { id: string; workspace_id: string; name: string; kind: 'whatsapp' | 'email' | 'sms'; channel_id: string | null; template_id: string | null; segment_id: string | null
+  rules: unknown; subject: string | null; body: string | null; status: string; scheduled_at: string | null; email_template_id?: string | null; subject_b?: string | null }
+export type Template = { id: string; channel_id: string; name: string; language: string; category: string; header: string | null; body: string; footer: string | null
   buttons: string[]; variables: string[]; status: string }
-type ContactRow = { id: string; name: string; phone: string | null; email: string | null; source: string | null; fields: Record<string, unknown> }
+export type ContactRow = { id: string; name: string; phone: string | null; email: string | null; source: string | null; fields: Record<string, unknown> }
 
 export const MAX_RECIPIENTS = 50000
 const BATCH = 40
@@ -47,8 +50,8 @@ export function verifyOptoutToken(token: string | null) {
 export async function optOutByToken(service: Query, token: string | null) {
   const id = verifyOptoutToken(token)
   if (!id) return false
-  await service(`INSERT INTO crm.optouts (workspace_id, contact_id, kind, reason) SELECT workspace_id, id, 'email', 'Link no e-mail' FROM crm.contacts WHERE id = $1
-    ON CONFLICT (contact_id, kind) DO NOTHING`, [id])
+  const [c] = await service<{ workspace_id: string }>('SELECT workspace_id FROM crm.contacts WHERE id = $1', [id])
+  if (c) await setConsent(service, { workspaceId: c.workspace_id, contactId: id, channel: 'email', allow: false, source: 'Link no e-mail' })
   return true
 }
 
@@ -63,12 +66,14 @@ export async function handleOptOutWord(d: { service: Query; send?: typeof fetch 
   const word = norm(c.text)
   let reply: string | null = null
   if (STOP_WORDS.has(word)) {
-    await d.service(`INSERT INTO crm.optouts (workspace_id, contact_id, kind, reason) VALUES ($1, $2, 'whatsapp', 'Respondeu ' || $3) ON CONFLICT (contact_id, kind) DO NOTHING`,
+    const added = await d.service(`INSERT INTO crm.optouts (workspace_id, contact_id, kind, reason) VALUES ($1, $2, 'whatsapp', 'Respondeu ' || $3) ON CONFLICT (contact_id, kind) DO NOTHING RETURNING 1`,
       [c.workspaceId, c.contactId, word.toUpperCase().slice(0, 30)])
+    if (added.length) await d.service(`INSERT INTO crm.consent_events (workspace_id, contact_id, channel, action, source) VALUES ($1, $2, 'whatsapp', 'saiu', $3)`, [c.workspaceId, c.contactId, 'Respondeu ' + word.toUpperCase().slice(0, 30)])
     reply = 'Pronto, você não vai mais receber nossas mensagens em massa. Se mudar de ideia, envie VOLTAR.'
   } else if (word === 'voltar') {
     const removed = await d.service(`DELETE FROM crm.optouts WHERE contact_id = $1 AND kind = 'whatsapp' RETURNING 1`, [c.contactId])
     if (!removed.length) return false
+    await d.service(`INSERT INTO crm.consent_events (workspace_id, contact_id, channel, action, source) VALUES ($1, $2, 'whatsapp', 'voltou', 'Respondeu VOLTAR')`, [c.workspaceId, c.contactId])
     reply = 'Combinado! Você voltou a receber nossas mensagens.'
   }
   if (!reply) return false
@@ -159,20 +164,30 @@ async function checkReady(service: Query, b: Broadcast, ses: SesConfig | null): 
     if (!t || t.channel_id !== b.channel_id) throw new InboxError('INVALID', 'O modelo não é deste número.')
     if (t.status !== 'aprovado') throw new InboxError('INVALID', 'O modelo ainda não foi aprovado pela Meta.')
     if (t.channel_status === 'desconectado') throw new InboxError('INVALID', 'Este número foi desconectado. Conecte de novo em Canais.')
+  } else if (b.kind === 'sms') {
+    if (!b.body?.trim()) throw new InboxError('INVALID', 'Escreva o texto do SMS.')
+    if (!smsProvider()) throw new InboxError('SMS_OFF', 'Aguardando provedor de SMS: o envio ainda não foi ligado.', 409)
   } else {
-    if (!b.subject?.trim() || !b.body?.trim()) throw new InboxError('INVALID', 'Escreva o assunto e o texto do e-mail.')
+    let subject = b.subject?.trim()
+    if (b.email_template_id) {
+      const [t] = await service<{ subject: string }>('SELECT subject FROM crm.email_templates WHERE id = $1 AND workspace_id = $2', [b.email_template_id, b.workspace_id])
+      if (!t) throw new InboxError('INVALID', 'O modelo de e-mail escolhido não existe mais.')
+      subject ||= t.subject.trim()
+    } else if (!b.body?.trim()) throw new InboxError('INVALID', 'Escreva o texto do e-mail ou escolha um modelo.')
+    if (!subject) throw new InboxError('INVALID', 'Escreva o assunto do e-mail.')
     if (!ses) throw new InboxError('EMAIL_OFF', 'O envio de e-mail ainda não foi ligado no servidor (Amazon SES).', 409)
-    const [s] = await service<{ from_email: string | null }>('SELECT from_email FROM crm.email_settings WHERE workspace_id = $1', [b.workspace_id])
-    if (!s?.from_email) throw new InboxError('INVALID', 'Informe o remetente em Disparos → E-mail.')
+    const [s] = await service<{ from_email: string | null; suspended_at: string | null }>('SELECT from_email, suspended_at FROM crm.email_settings WHERE workspace_id = $1', [b.workspace_id])
+    if (!s?.from_email) throw new InboxError('INVALID', 'Informe o remetente em E-mail → Configurações.')
+    if (s.suspended_at) throw new InboxError('EMAIL_SUSPENDED', 'O envio de e-mail está suspenso por devoluções ou reclamações demais. Limpe a lista e fale com o suporte.', 409)
   }
   try { return parseRules(seg.rules) } catch (e) { throw new InboxError('INVALID', 'Regras do segmento: ' + (e as Error).message) }
 }
 
 /** Builds the recipient list from the segment (opted-out and unreachable contacts are kept as "ignorado", with the reason). */
 async function materialize(service: Query, b: Broadcast, rules: SegmentRules) {
-  const params: unknown[] = b.kind === 'email' ? [b.workspace_id, b.id, b.kind] : [b.workspace_id, b.id, b.kind, b.channel_id]
+  const params: unknown[] = b.kind !== 'whatsapp' ? [b.workspace_id, b.id, b.kind] : [b.workspace_id, b.id, b.kind, b.channel_id]
   const where = compileSegment(rules, params)
-  const unreachable = b.kind === 'email' ? 'c.email IS NULL'
+  const unreachable = b.kind === 'email' ? 'c.email IS NULL' : b.kind === 'sms' ? 'c.phone IS NULL'
     : `c.phone IS NULL AND NOT EXISTS (SELECT 1 FROM crm.contact_identities i WHERE i.contact_id = c.id AND i.channel_id = $4::uuid)`
   await service(`INSERT INTO crm.broadcast_recipients (broadcast_id, workspace_id, contact_id, status, error)
     SELECT $2, c.workspace_id, c.id,
@@ -210,15 +225,30 @@ export async function startBroadcast(who: Person, id: string, db: Db, deps: Broa
   if (b.status !== 'rascunho') throw new InboxError('INVALID_STATE', 'Este disparo já foi iniciado.', 409)
   const rules = await checkReady(deps.service, b, deps.ses === undefined ? sesConfig() : deps.ses)
   if (b.scheduled_at && new Date(b.scheduled_at).getTime() > Date.now() + 30000) {
-    const rows = await deps.service(`UPDATE crm.broadcasts SET status = 'agendado', rules = $2 WHERE id = $1 AND status = 'rascunho' RETURNING 1`, [id, rules])
+    const rows = await deps.service(`UPDATE crm.broadcasts SET status = 'agendado', rules = $2, confirmed_by = $3, confirmed_at = now() WHERE id = $1 AND status = 'rascunho' RETURNING 1`, [id, rules, who.userId])
     if (!rows.length) throw new InboxError('INVALID_STATE', 'Este disparo já foi iniciado.', 409)
     return { status: 'agendado' }
   }
-  const claimed = await deps.service(`UPDATE crm.broadcasts SET status = 'enviando' WHERE id = $1 AND status = 'rascunho' RETURNING 1`, [id])
+  const claimed = await deps.service(`UPDATE crm.broadcasts SET status = 'enviando', confirmed_by = $2, confirmed_at = now() WHERE id = $1 AND status = 'rascunho' RETURNING 1`, [id, who.userId])
   if (!claimed.length) throw new InboxError('INVALID_STATE', 'Este disparo já foi iniciado.', 409)
   await materialize(deps.service, b, rules)
   const [row] = await deps.service<{ status: string; total: number; skipped: number }>('SELECT status, total, skipped FROM crm.broadcasts WHERE id = $1', [id])
   return { status: row.status, total: row.total, ignorados: row.skipped }
+}
+
+/** Prévia antes de iniciar (primeira etapa): quantos recebem, quantos ficam de fora e por quê. */
+export async function previewBroadcast(who: Person, id: string, db: Db, deps: BroadcastDeps) {
+  const b = await loadOwn(who, id, db)
+  if (b.status !== 'rascunho') throw new InboxError('INVALID_STATE', 'Este disparo já foi iniciado.', 409)
+  const rules = await checkReady(deps.service, b, deps.ses === undefined ? sesConfig() : deps.ses)
+  const params: unknown[] = [b.workspace_id, b.kind]
+  const where = compileSegment(rules, params)
+  const reach = b.kind === 'email' ? 'c.email IS NOT NULL' : 'c.phone IS NOT NULL'
+  const [r] = await deps.service<{ total: number; saiu: number; sem_contato: number }>(`SELECT count(*)::int AS total,
+      count(*) FILTER (WHERE o.contact_id IS NOT NULL)::int AS saiu, count(*) FILTER (WHERE o.contact_id IS NULL AND NOT (${reach}))::int AS sem_contato
+    FROM crm.contacts c LEFT JOIN crm.optouts o ON o.contact_id = c.id AND o.kind = $2::crm.broadcast_kind WHERE c.workspace_id = $1 AND ${where}`, params)
+  return { previa: true, canal: b.kind, nome: b.name, no_publico: r.total, vao_receber: Math.min(MAX_RECIPIENTS, r.total - r.saiu - r.sem_contato), pediram_para_sair: r.saiu,
+    sem_contato: r.sem_contato, agendado_para: b.scheduled_at, aviso: 'O limite diário por pessoa ainda pode deixar alguns de fora na hora do envio.' }
 }
 
 /** POST /api/crm/disparos/[id]/cancelar: stops what was not sent yet. */
@@ -232,7 +262,8 @@ export async function cancelBroadcast(who: Person, id: string, db: Db, deps: { s
 }
 
 // ---- Sending (tick) ----
-async function sendWhatsApp(d: BroadcastDeps, b: Broadcast, t: Template, c: ContactRow) {
+/** Envia um modelo aprovado do WhatsApp a um contato (disparos e o bloco "Enviar WhatsApp" das jornadas). */
+export async function sendWhatsApp(d: Pick<BroadcastDeps, 'service' | 'send'>, b: Pick<Broadcast, 'workspace_id' | 'channel_id'>, t: Template, c: ContactRow) {
   const [ch] = await d.service<{ kind: string; external_id: string; status: string }>('SELECT kind, external_id, status FROM crm.channels WHERE id = $1', [b.channel_id])
   if (!ch || ch.status === 'desconectado') throw new InboxError('CHANNEL_OFF', 'Número desconectado.')
   let [identity] = await d.service<{ external_id: string }>('SELECT external_id FROM crm.contact_identities WHERE contact_id = $1 AND channel_id = $2 ORDER BY created_at LIMIT 1', [c.id, b.channel_id])
@@ -310,7 +341,19 @@ export async function runBroadcasts(d: BroadcastDeps, opts: { budgetMs?: number;
         if (optedOut.length) { await d.service(`UPDATE crm.broadcast_recipients SET status = 'ignorado', error = 'Pediu para não receber' WHERE broadcast_id = $1 AND contact_id = $2`, [b.id, contact_id]); continue }
         if (b.kind === 'whatsapp' && !template) throw new InboxError('GONE', 'O modelo foi excluído.')
         if (b.kind === 'email' && !from?.from_email) throw new InboxError('GONE', 'Remetente não configurado.')
+        if (b.kind === 'sms' || (b.kind === 'email' && b.email_template_id)) {
+          // Campanhas de e-mail em blocos e SMS: consentimento, limite diário, rastreio e registro pelo envio de marketing.
+          const variant = b.subject_b ? abSide(b.id, contact_id, 50) : null
+          const r = await sendMarketing(d, { workspaceId: b.workspace_id, contactId: contact_id, channel: b.kind, broadcastId: b.id, variant, ignoreHours: true,
+            email: b.kind === 'email' ? { templateId: b.email_template_id ?? null, subject: variant === 'b' ? b.subject_b : b.subject } : undefined, sms: b.kind === 'sms' ? { text: b.body ?? '' } : undefined })
+          const status = r.status === 'enviado' ? 'enviado' : r.status === 'ignorado' ? 'ignorado' : 'falhou'
+          await d.service(`UPDATE crm.broadcast_recipients SET status = $3::crm.recipient_status, sent_at = now(), error = $4, variant = $5 WHERE broadcast_id = $1 AND contact_id = $2`, [b.id, contact_id, status, r.motivo ?? null, variant])
+          if (status === 'enviado') out.enviados++; else if (status === 'falhou') out.falhas++
+          continue
+        }
         const r = b.kind === 'whatsapp' ? await sendWhatsApp(d, b, template!, c) : await sendMail(d, b, c, from!)
+        await d.service(`INSERT INTO crm.marketing_sends (workspace_id, contact_id, channel, broadcast_id, subject, status, external_id, message_id) VALUES ($1, $2, $3, $4, $5, 'enviado', $6, $7)`,
+          [b.workspace_id, contact_id, b.kind, b.id, b.kind === 'email' ? b.subject?.slice(0, 200) ?? null : null, r.externalId, r.messageId])
         await d.service(`UPDATE crm.broadcast_recipients SET status = 'enviado', sent_at = now(), message_id = $3, external_id = $4, error = NULL WHERE broadcast_id = $1 AND contact_id = $2`,
           [b.id, contact_id, r.messageId, r.externalId])
         out.enviados++

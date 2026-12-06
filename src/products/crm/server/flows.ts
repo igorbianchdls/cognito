@@ -1,7 +1,7 @@
 // The automation engine. Inbound messages, comments and (later) purchases start flows through their triggers; a run
 // walks the published graph block by block, sending through the conversation's channel, and stops to wait for an
 // answer (buttons, questions) or for time (the tick wakes it up). Runs with the service connection: no person.
-import { fill, isOpen, type FlowNode, type Graph, type Hours, type Rule, type TriggerKind } from '../shared/flows'
+import { abSide, fill, isOpen, isSendNode, waitUntil, type FlowNode, type Graph, type Hours, type Rule, type TriggerKind } from '../shared/flows'
 import type { ChannelKind } from '../shared/rules'
 import { InboxError, type Query } from './db'
 import { deliver, loadTarget } from './send'
@@ -9,8 +9,10 @@ import { unseal } from './crypto'
 import { replyToComment } from './meta'
 import { dealFromFlow } from './deals'
 import { aiAgentTurn } from './ai'
+import { marketingSettings, sendMarketing } from './marketingSend'
+import type { SesConfig } from './email'
 
-export type EngineDeps = { service: Query; send?: typeof fetch; now?: () => Date }
+export type EngineDeps = { service: Query; send?: typeof fetch; now?: () => Date; ses?: SesConfig | null; baseUrl?: string }
 type Run = { id: string; workspace_id: string; flow_id: string; contact_id: string; conversation_id: string | null; node_id: string | null; status: string; vars: Record<string, unknown>; steps: number }
 type Trigger = { id: string; flow_id: string; kind: TriggerKind; channel_id: string | null; config: Record<string, unknown> }
 
@@ -29,10 +31,14 @@ async function graphOf(d: EngineDeps, flowId: string) {
 }
 
 /** Starts a flow for a contact (stopping any other flow they are in). */
-export async function startFlow(d: EngineDeps, o: { flowId: string; workspaceId: string; contactId: string; conversationId: string | null; vars?: Record<string, unknown> }) {
+export async function startFlow(d: EngineDeps, o: { flowId: string; workspaceId: string; contactId: string; conversationId: string | null; vars?: Record<string, unknown>; exclusive?: boolean }) {
   const graph = await graphOf(d, o.flowId)
   if (!graph?.start) return null
-  await d.service(`UPDATE crm.flow_runs SET status = 'cancelado' WHERE contact_id = $1 AND status IN ${LIVE}`, [o.contactId])
+  // Jornadas de marketing (exclusive: false) não interrompem a conversa do contato; só não repetem a mesma jornada.
+  if (o.exclusive === false) {
+    const [live] = await d.service(`SELECT 1 FROM crm.flow_runs WHERE contact_id = $1 AND flow_id = $2 AND status IN ${LIVE}`, [o.contactId, o.flowId])
+    if (live) return null
+  } else await d.service(`UPDATE crm.flow_runs SET status = 'cancelado' WHERE contact_id = $1 AND status IN ${LIVE}`, [o.contactId])
   const [run] = await d.service<Run>(`INSERT INTO crm.flow_runs (workspace_id, flow_id, contact_id, conversation_id, node_id, vars)
     VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`, [o.workspaceId, o.flowId, o.contactId, o.conversationId, graph.start, o.vars ?? {}])
   await event(d, run, null, 'iniciou')
@@ -161,6 +167,26 @@ async function step(d: EngineDeps, run: Run, n: FlowNode): Promise<string | null
     case 'negocio':
       await dealFromFlow(d.service, run, n)
       return n.next
+    case 'email': case 'sms': case 'whatsapp': {
+      const r = await sendMarketing(d, { workspaceId: run.workspace_id, contactId: run.contact_id, channel: n.type, flowId: run.flow_id, runId: run.id, nodeId: n.id,
+        email: n.type === 'email' ? { templateId: n.modelo, subject: n.assunto } : undefined, sms: n.type === 'sms' ? { text: n.texto } : undefined,
+        whatsapp: n.type === 'whatsapp' ? { channelId: n.canal, templateId: n.modelo } : undefined })
+      // Fora do horário permitido: o bloco espera a janela abrir e tenta de novo.
+      if (r.hold) { await save(d, run, { status: 'aguardando', wake: r.hold }); await event(d, run, n.id, 'aguardou_horario'); return WAIT }
+      await event(d, run, n.id, r.status === 'enviado' ? 'enviou' : r.status, r.motivo)
+      return n.next
+    }
+    case 'ab': {
+      const side = abSide(run.id, n.id, n.percentual)
+      await event(d, run, n.id, 'clicou', side === 'a' ? `A (${n.percentual}%)` : `B (${100 - n.percentual}%)`)
+      return side === 'a' ? n.a : n.b
+    }
+    case 'esperar_ate': {
+      const s = await marketingSettings(d.service, run.workspace_id)
+      const at = waitUntil(n, d.now?.() ?? new Date(), await values(d, run.contact_id), s.timezone)
+      if (!at) return n.next
+      await save(d, run, { status: 'aguardando', wake: at }); return WAIT
+    }
   }
 }
 
@@ -297,8 +323,9 @@ export async function wakeRuns(d: EngineDeps, limit = 100) {
   for (const run of due) {
     const graph = await graphOf(d, run.flow_id)
     const node = graph?.nodes.find(n => n.id === run.node_id)
-    if (!graph || !node || node.type !== 'esperar') { await save(d, run, { status: 'cancelado' }); continue }
-    run.node_id = node.next ?? null
+    if (!graph || !node || !(node.type === 'esperar' || node.type === 'esperar_ate' || isSendNode(node))) { await save(d, run, { status: 'cancelado' }); continue }
+    // Bloco de envio que esperava o horário: roda de novo; esperas seguem para o próximo bloco.
+    if (!isSendNode(node)) run.node_id = node.next ?? null
     await advance(d, run, graph)
   }
   const expired = await d.service(`UPDATE crm.flow_runs SET status = 'expirado' WHERE status = 'esperando_resposta' AND updated_at < now() - interval '3 days' RETURNING id`)

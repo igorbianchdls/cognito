@@ -10,10 +10,12 @@ import { entregarFila } from './webhooksSaida'
 import { pontuarPendentes } from './pontuacao'
 import { rodarRegrasVendas } from './regrasVendas'
 import { enviarLembretes } from './lembretes'
+import { runMarketingTriggers } from './marketingTriggers'
 
 type Part = { name: string; run: () => Promise<unknown> }
 const parts: Part[] = [
   { name: 'automacoes', run: () => wakeRuns({ service: appDb.service }) },
+  { name: 'gatilhos_marketing', run: () => runMarketingTriggers({ service: appDb.service }) },
   { name: 'avisos_meta', run: () => retryPending({ service: appDb.service, storeMedia: mediaStore(appDb.service) }, 20) },
   { name: 'prazos', run: () => slaAlerts(appDb.service) },
   { name: 'avaliacoes', run: () => askRatings({ service: appDb.service }) },

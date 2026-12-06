@@ -15,6 +15,11 @@ const isPublicRoute = createRouteMatcher([
   '/api/crm/webhook/(.*)',
   '/api/crm/vendas/(.*)',
   '/api/crm/sair',
+  // Marketing: rastreio de aberturas e cliques do e-mail (token assinado), avisos do Amazon SES (segredo no endereço) e
+  // avisos da Meta (leads de anúncios; assinatura conferida no handler).
+  '/api/marketing/e/(.*)',
+  '/api/marketing/ses/eventos',
+  '/api/marketing/anuncios/webhook',
   '/api/crm/formulario/(.*)',
   '/f/(.*)',
   '/api/inbox/webhook/(.*)',
@@ -83,7 +88,7 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
   if (request.nextUrl.pathname.startsWith('/api/public/nfse/') || request.nextUrl.pathname.startsWith('/api/public/documentos-comerciais/')) return NextResponse.next()
   // Testes de tela (npm run notas:ui, marketing:editor-ui): só fora de produção e com NOTAS_TESTE_USUARIO definido.
   if (process.env.NODE_ENV !== 'production' && process.env.NOTAS_TESTE_USUARIO
-    && (request.nextUrl.pathname.startsWith('/api/notas/') || request.nextUrl.pathname.startsWith('/api/marketing/editor/') || request.nextUrl.pathname.startsWith('/api/analytics/') || request.nextUrl.pathname.startsWith('/api/crm/v1') || /^\/(notas|artefatos|marketing|drive|analytics|crm)(\/|$)/.test(request.nextUrl.pathname))) return NextResponse.next()
+    && (request.nextUrl.pathname.startsWith('/api/notas/') || request.nextUrl.pathname.startsWith('/api/marketing/') || request.nextUrl.pathname.startsWith('/api/analytics/') || request.nextUrl.pathname.startsWith('/api/crm/v1') || /^\/(notas|artefatos|marketing|drive|analytics|crm)(\/|$)/.test(request.nextUrl.pathname))) return NextResponse.next()
   if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && isPublicRoute(request)) {
     return NextResponse.next()
   }

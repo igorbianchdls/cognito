@@ -2,6 +2,7 @@
 // a origem e as UTMs, coloca a etiqueta, abre o negócio no funil escolhido e inicia uma automação. Sem login: o token
 // identifica o formulário; o campo-isca "site" barra robôs simples.
 import { camposLegiveis, juntarCampos, type DefCampo } from '../shared/campos'
+import { enqueueEvent } from './marketingTriggers'
 import { InboxError, type Query } from './db'
 import { startFlow } from './flows'
 
@@ -76,6 +77,7 @@ export async function receberEnvio(service: Query, token: string, dados: Record<
     const [fl] = await service<{ id: string }>(`SELECT id FROM crm.flows WHERE id = $1 AND status = 'ativo'`, [f.flow_id])
     if (fl) await startFlow({ service, send }, { flowId: fl.id, workspaceId: f.workspace_id, contactId: contato, conversationId: null, vars: { formulario: f.name, ...camposLegiveis([], extras) } }).catch(e => console.error(JSON.stringify({ scope: 'crm', code: 'FORM_FLOW_FAILED', message: (e as Error).message })))
   }
+  await enqueueEvent(service, { workspaceId: f.workspace_id, kind: 'formulario', contactId: contato, data: { form_id: f.id, formulario: f.name, ...utm } })
   await service('UPDATE crm.forms SET submissions = submissions + 1 WHERE id = $1', [f.id])
   return { mensagem: f.success_message ?? 'Recebemos seus dados. Obrigado!', contato_id: contato, negocio_id: negocio }
 }

@@ -11,7 +11,7 @@ import { describeCondition, parseRules, type SegmentRules } from '../shared/segm
 const safeRules = (x: unknown): SegmentRules => { try { return parseRules(x) } catch { return { modo: 'todas', condicoes: [] } } }
 
 /** Contact lists by rules, kept up to date by themselves; used to filter contacts and as the audience of broadcasts. */
-export function SegmentsView() {
+export function SegmentsView({ extra }: { extra?: React.ReactNode } = {}) {
   const { orgId, isLoaded } = useAuth()
   const [segments, setSegments] = useState<Segment[] | null>(null)
   const [counts, setCounts] = useState<Record<string, number | string>>({})
@@ -57,11 +57,12 @@ export function SegmentsView() {
 
   const tagNames = new Map(tags.map(t => [t.id, t.name]))
   const stageNames = new Map(stages.map(s => [s.id, s.label]))
-  if (!segments) return <Page title="Segmentos"><Notice>Carregando…</Notice></Page>
+  if (!segments) return <Page title="Públicos"><Notice>Carregando…</Notice></Page>
   return (
-    <Page title="Segmentos" subtitle="Listas de contatos por regras, que se atualizam sozinhas. Use para filtrar contatos e como público dos disparos."
-      actions={<button type="button" onClick={() => setEditing({ name: '' })} className="h-9 rounded-lg bg-[#111] px-3 text-[13px] font-medium text-white">Novo segmento</button>}>
+    <Page title="Públicos" subtitle="Listas de contatos do CRM por regras, que se atualizam sozinhas. Use como público das campanhas, das jornadas e dos anúncios."
+      actions={<button type="button" onClick={() => setEditing({ name: '' })} className="h-9 rounded-lg bg-[#111] px-3 text-[13px] font-medium text-white">Novo público</button>}>
       {message ? <div role="status" className="mb-4 rounded-xl border border-[#ececec] bg-white px-4 py-3 text-[14px]">{message}</div> : null}
+      {extra ? <div className="mb-4">{extra}</div> : null}
       <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
         <Card className="overflow-x-auto p-0">
           {!segments.length ? <p className="p-6 text-[14px] text-[#777]">Nenhum segmento ainda. Exemplos: “Compraram o curso e não a mentoria”, “Leads do anúncio de Black Friday sem compra”, “Clientes que gastaram mais de R$ 1.000”.</p> : (
@@ -74,7 +75,7 @@ export function SegmentsView() {
                   <td className="px-4 py-2.5 text-right tabular-nums">{counts[s.id] ?? '…'}</td>
                   <td className="whitespace-nowrap px-4 py-2.5 text-right text-[12.5px]">
                     <Link href={`/crm/contatos?segmento=${s.id}`} className="text-[#555] underline">Ver contatos</Link>
-                    <Link href="/marketing/automacoes/whatsapp" className="ml-3 text-[#555] underline">Disparar</Link>
+                    <Link href="/marketing/automacoes/email" className="ml-3 text-[#555] underline">Campanha</Link>
                   </td>
                 </tr>))}</tbody>
             </table>

@@ -9,7 +9,9 @@ import { countSegment } from './SegmentEditor'
 
 type Channel = { id: string; name: string; kind: string; status: string }
 type Template = { id: string; channel_id: string; name: string; language: string; category: string; header: string | null; body: string; footer: string | null; buttons: string[]; variables: string[]; status: string; reason: string | null }
-type Broadcast = { id: string; name: string; kind: 'whatsapp' | 'email'; channel_id: string | null; template_id: string | null; segment_id: string | null; subject: string | null; body: string | null
+type Kind = 'whatsapp' | 'email' | 'sms'
+type EmailTemplate = { id: string; name: string; subject: string }
+type Broadcast = { id: string; name: string; kind: Kind; email_template_id?: string | null; subject_b?: string | null; channel_id: string | null; template_id: string | null; segment_id: string | null; subject: string | null; body: string | null
   status: string; scheduled_at: string | null; started_at: string | null; finished_at: string | null; error: string | null; total: number; sent: number; failed: number; skipped: number; created_at: string }
 type Segment = { id: string; name: string }
 
@@ -29,25 +31,34 @@ async function post(url: string, body?: object) {
   return r.ok ? { ok: true as const, data } : { ok: false as const, erro: String(data.erro ?? 'Não foi possível concluir.') }
 }
 
-/** Mass messages: WhatsApp templates (approved by Meta) and e-mail, to a segment. */
-export function BroadcastsView() {
+const KIND_LABEL: Record<Kind, string> = { whatsapp: 'WhatsApp', email: 'E-mail', sms: 'SMS' }
+const PAGE: Record<Kind, { title: string; subtitle: string; tabs: [string, string][] }> = {
+  whatsapp: { title: 'WhatsApp', subtitle: 'Campanhas para um público com modelos aprovados pela Meta. Quem responde SAIR deixa de receber.', tabs: [['disparos', 'Campanhas'], ['modelos', 'Modelos'], ['resultados', 'Resultados']] },
+  email: { title: 'E-mail', subtitle: 'Campanhas e modelos em blocos com a sua marca. Aberturas, cliques, devoluções e descadastros contados sozinhos.', tabs: [['disparos', 'Campanhas'], ['modelos', 'Modelos'], ['email', 'Configurações'], ['resultados', 'Resultados']] },
+  sms: { title: 'SMS', subtitle: 'Campanhas de SMS para um público. Cada mensagem leva a saída (SAIR).', tabs: [['disparos', 'Campanhas'], ['sms', 'Configurações'], ['resultados', 'Resultados']] },
+}
+
+/** Mensagens em massa para um público, por canal: WhatsApp (modelos aprovados), e-mail (blocos) ou SMS. */
+export function BroadcastsView({ channel = 'whatsapp', templatesSlot, settingsSlot, resultsSlot }: { channel?: Kind; templatesSlot?: React.ReactNode; settingsSlot?: React.ReactNode; resultsSlot?: React.ReactNode }) {
   const params = useSearchParams(), router = useRouter(), pathname = usePathname()
-  const tab = (['modelos', 'email'] as const).find(t => t === params.get('aba')) ?? 'disparos'
-  const tabs = [['disparos', 'Disparos'], ['modelos', 'Modelos do WhatsApp'], ['email', 'E-mail']] as const
+  const cfg = PAGE[channel]
+  const tab = cfg.tabs.map(t => t[0]).find(t => t === params.get('aba')) ?? 'disparos'
+  const tabs = cfg.tabs
   return (
-    <Page title="Disparos" subtitle="Mensagens em massa para um segmento, pelo WhatsApp (modelos aprovados pela Meta) ou por e-mail."
+    <Page title={cfg.title} subtitle={cfg.subtitle}
       actions={<div role="tablist" className="flex rounded-lg bg-[#f2f2f4] p-0.5 text-[13px]">
         {tabs.map(([t, l]) => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => router.replace(t === 'disparos' ? pathname : `${pathname}?aba=${t}`)}
           className={`rounded-md px-3 py-1 ${tab === t ? 'bg-white font-medium shadow-sm' : 'text-[#636366]'}`}>{l}</button>)}
       </div>}>
-      {tab === 'disparos' ? <Broadcasts /> : tab === 'modelos' ? <Templates /> : <EmailSettings />}
+      {tab === 'disparos' ? <Broadcasts channel={channel} /> : tab === 'modelos' ? (channel === 'whatsapp' ? <Templates /> : templatesSlot)
+        : tab === 'resultados' ? resultsSlot : tab === 'email' ? <>{settingsSlot}<EmailSettings /></> : settingsSlot}
     </Page>
   )
 }
 
 function useBasics(version: number) {
   const { orgId } = useAuth()
-  const [data, setData] = useState<{ channels: Channel[]; templates: Template[]; segments: Segment[] } | null>(null)
+  const [data, setData] = useState<{ channels: Channel[]; templates: Template[]; segments: Segment[]; emailTemplates: EmailTemplate[] } | null>(null)
   useEffect(() => {
     if (!orgId) return
     let live = true
@@ -55,13 +66,14 @@ function useBasics(version: number) {
       supabase().from('channels').select('id, name, kind, status').eq('workspace_id', orgId).in('kind', ['whatsapp', 'teste']).order('name'),
       supabase().from('wa_templates').select('id, channel_id, name, language, category, header, body, footer, buttons, variables, status, reason').eq('workspace_id', orgId).order('created_at', { ascending: false }),
       supabase().from('segments').select('id, name').eq('workspace_id', orgId).order('name'),
-    ]).then(([c, t, s]) => { if (live) setData({ channels: (c.data ?? []) as Channel[], templates: (t.data ?? []) as Template[], segments: (s.data ?? []) as Segment[] }) })
+      supabase().from('email_templates').select('id, name, subject').eq('workspace_id', orgId).order('updated_at', { ascending: false }),
+    ]).then(([c, t, s, e]) => { if (live) setData({ channels: (c.data ?? []) as Channel[], templates: (t.data ?? []) as Template[], segments: (s.data ?? []) as Segment[], emailTemplates: (e.data ?? []) as EmailTemplate[] }) })
     return () => { live = false }
   }, [orgId, version])
   return data
 }
 
-function Broadcasts() {
+function Broadcasts({ channel }: { channel: Kind }) {
   const { orgId } = useAuth()
   const [version, setVersion] = useState(0)
   const basics = useBasics(version)
@@ -73,12 +85,12 @@ function Broadcasts() {
   useEffect(() => {
     if (!orgId) return
     let live = true
-    const load = () => void supabase().from('broadcasts').select('*').eq('workspace_id', orgId).order('created_at', { ascending: false }).limit(200)
+    const load = () => void supabase().from('broadcasts').select('*').eq('workspace_id', orgId).eq('kind', channel).order('created_at', { ascending: false }).limit(200)
       .then(r => { if (live) { const list = (r.data ?? []) as Broadcast[]; setRows(list); setOpen(o => (o?.id ? list.find(x => x.id === o.id) ?? o : o)) } })
     load()
     const t = setInterval(load, 5000)
     return () => { live = false; clearInterval(t) }
-  }, [orgId, version])
+  }, [orgId, version, channel])
 
   if (!rows || !basics) return <Notice>Carregando…</Notice>
   return (
@@ -88,14 +100,14 @@ function Broadcasts() {
         <Card className="overflow-x-auto p-0">
           <div className="flex items-center justify-between border-b border-[#ececec] px-4 py-2.5">
             <p className="text-[13px] text-[#777]">{rows.length} disparo(s)</p>
-            <button type="button" onClick={() => setOpen({ kind: 'whatsapp', name: '' })} className="h-8 rounded-lg bg-[#111] px-3 text-[13px] font-medium text-white">Novo disparo</button>
+            <button type="button" onClick={() => setOpen({ kind: channel, name: '' })} className="h-8 rounded-lg bg-[#111] px-3 text-[13px] font-medium text-white">Nova campanha</button>
           </div>
-          {!rows.length ? <p className="p-6 text-[14px] text-[#777]">Nenhum disparo ainda. Crie um segmento em Contatos e um modelo aprovado (WhatsApp) ou configure o remetente (e-mail).</p> : (
+          {!rows.length ? <p className="p-6 text-[14px] text-[#777]">Nenhuma campanha ainda. Crie um público em Automações → Públicos e escolha a mensagem.</p> : (
             <table className="w-full text-left text-[14px]">
               <thead className="border-b border-[#ececec] text-[12px] uppercase tracking-wide text-[#888]"><tr><th className="px-4 py-2 font-medium">Nome</th><th className="px-4 py-2 font-medium">Situação</th><th className="hidden px-4 py-2 font-medium sm:table-cell">Enviados</th><th className="hidden px-4 py-2 font-medium md:table-cell">Quando</th></tr></thead>
               <tbody>{rows.map(b => (
                 <tr key={b.id} onClick={() => setOpen(b)} className={`cursor-pointer border-b border-[#f3f3f3] last:border-0 hover:bg-[#fafafa] ${open?.id === b.id ? 'bg-[#f3f4f6]' : ''}`}>
-                  <td className="px-4 py-2.5 font-medium">{b.name}<span className="ml-2 text-[11px] font-normal text-[#888]">{b.kind === 'email' ? 'E-mail' : 'WhatsApp'}</span></td>
+                  <td className="px-4 py-2.5 font-medium">{b.name}<span className="ml-2 text-[11px] font-normal text-[#888]">{KIND_LABEL[b.kind]}</span></td>
                   <td className="px-4 py-2.5"><Badge s={b.status} /></td>
                   <td className="hidden px-4 py-2.5 text-[#444] sm:table-cell">{b.status === 'rascunho' ? '' : `${b.sent} de ${b.total - b.skipped}`}{b.failed ? <span className="ml-1 text-[#dc2626]">· {b.failed} falha(s)</span> : null}</td>
                   <td className="hidden px-4 py-2.5 text-[#666] md:table-cell">{when(b.started_at ?? b.scheduled_at ?? b.created_at)}</td>
@@ -113,8 +125,8 @@ function Broadcasts() {
 
 function Draft({ b, basics, onMessage, onChanged, onClose }: { b: Partial<Broadcast>; basics: NonNullable<ReturnType<typeof useBasics>>; onMessage: (m: string) => void; onChanged: () => void; onClose: () => void }) {
   const { orgId } = useAuth()
-  const [f, setF] = useState({ name: b.name ?? '', kind: b.kind ?? 'whatsapp', channel_id: b.channel_id ?? basics.channels[0]?.id ?? '', template_id: b.template_id ?? '', segment_id: b.segment_id ?? '',
-    subject: b.subject ?? '', body: b.body ?? '', scheduled_at: b.scheduled_at ? new Date(new Date(b.scheduled_at).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '' })
+  const [f, setF] = useState({ name: b.name ?? '', kind: (b.kind ?? 'whatsapp') as Kind, channel_id: b.channel_id ?? basics.channels[0]?.id ?? '', template_id: b.template_id ?? '', segment_id: b.segment_id ?? '',
+    subject: b.subject ?? '', body: b.body ?? '', email_template_id: b.email_template_id ?? '', subject_b: b.subject_b ?? '', scheduled_at: b.scheduled_at ? new Date(new Date(b.scheduled_at).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '' })
   const [count, setCount] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const approved = basics.templates.filter(t => t.channel_id === f.channel_id && t.status === 'aprovado')
@@ -129,7 +141,8 @@ function Draft({ b, basics, onMessage, onChanged, onClose }: { b: Partial<Broadc
   async function save(): Promise<string | null> {
     if (!f.name.trim()) { onMessage('Dê um nome ao disparo.'); return null }
     const data = { name: f.name.trim(), kind: f.kind, segment_id: f.segment_id || null, channel_id: f.kind === 'whatsapp' ? f.channel_id || null : null, template_id: f.kind === 'whatsapp' ? f.template_id || null : null,
-      subject: f.kind === 'email' ? f.subject || null : null, body: f.kind === 'email' ? f.body || null : null, scheduled_at: f.scheduled_at ? new Date(f.scheduled_at).toISOString() : null }
+      subject: f.kind === 'email' ? f.subject || null : null, body: f.kind !== 'whatsapp' ? f.body || null : null,
+      email_template_id: f.kind === 'email' ? f.email_template_id || null : null, subject_b: f.kind === 'email' ? f.subject_b.trim() || null : null, scheduled_at: f.scheduled_at ? new Date(f.scheduled_at).toISOString() : null }
     const { data: row, error } = b.id ? await supabase().from('broadcasts').update(data).eq('id', b.id).select('id').single()
       : await supabase().from('broadcasts').insert({ ...data, workspace_id: orgId }).select('id').single()
     if (error) { onMessage(deniedMessage(error, 'Não foi possível salvar o disparo.')); return null }
@@ -138,11 +151,16 @@ function Draft({ b, basics, onMessage, onChanged, onClose }: { b: Partial<Broadc
   async function saveOnly() { setBusy(true); const id = await save(); setBusy(false); if (id) { onMessage('Rascunho salvo.'); onChanged() } }
   async function send() {
     const later = f.scheduled_at && new Date(f.scheduled_at).getTime() > Date.now() + 60000
-    if (!window.confirm(later ? `Agendar para ${new Date(f.scheduled_at).toLocaleString('pt-BR')}?` : `Enviar agora para ${count ?? 'os'} contato(s) do segmento? Quem pediu para não receber fica de fora.`)) return
     setBusy(true)
     const id = await save()
     if (!id) return setBusy(false)
-    const r = await post(`/api/crm/disparos/${id}/iniciar`)
+    // Duas etapas: a prévia do servidor (quem recebe e quem fica de fora) e a confirmação explícita.
+    const p = await post(`/api/crm/disparos/${id}/iniciar`)
+    if (!p.ok) { setBusy(false); onMessage(p.erro); onChanged(); return }
+    const v = p.data as { vao_receber: number; pediram_para_sair: number; sem_contato: number }
+    const resumo = `${v.vao_receber} pessoa(s) vão receber.\n${v.pediram_para_sair} pediram para não receber e ${v.sem_contato} não têm ${f.kind === 'email' ? 'e-mail' : 'telefone'} (ficam de fora).`
+    if (!window.confirm(`${resumo}\n\n${later ? `Confirmar o agendamento para ${new Date(f.scheduled_at).toLocaleString('pt-BR')}?` : 'Confirmar o envio agora?'}`)) { setBusy(false); onChanged(); return }
+    const r = await post(`/api/crm/disparos/${id}/iniciar`, { confirmar: true })
     setBusy(false)
     onMessage(r.ok ? (r.data.status === 'agendado' ? 'Disparo agendado.' : 'Disparo iniciado. As mensagens saem aos poucos, alguns minutos para listas grandes.') : r.erro)
     onChanged()
@@ -152,16 +170,12 @@ function Draft({ b, basics, onMessage, onChanged, onClose }: { b: Partial<Broadc
     <Card title={b.id ? 'Rascunho' : 'Novo disparo'} className="h-fit">
       <div className="grid gap-3 text-[13px] text-[#555]">
         <label>Nome<input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} placeholder="Ex.: Black Friday – lista quente" className={input} /></label>
-        <div role="radiogroup" className="flex rounded-lg bg-[#f2f2f4] p-0.5">
-          {(['whatsapp', 'email'] as const).map(k => <button key={k} type="button" role="radio" aria-checked={f.kind === k} onClick={() => setF({ ...f, kind: k })}
-            className={`flex-1 rounded-md py-1 ${f.kind === k ? 'bg-white font-medium text-[#111] shadow-sm' : ''}`}>{k === 'whatsapp' ? 'WhatsApp' : 'E-mail'}</button>)}
-        </div>
-        <label>Para quem (segmento)
+        <label>Para quem (público)
           <select value={f.segment_id} onChange={e => setF({ ...f, segment_id: e.target.value })} className={input}>
             <option value="">Escolha…</option>{basics.segments.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
           {f.segment_id && count != null ? <span className="mt-1 block text-[12px] text-[#777]">{count} contato(s) hoje</span> : null}
-          {!basics.segments.length ? <span className="mt-1 block text-[12px] text-[#777]">Crie um segmento em Contatos → Novo segmento.</span> : null}
+          {!basics.segments.length ? <span className="mt-1 block text-[12px] text-[#777]">Crie um público em Automações → Públicos.</span> : null}
         </label>
         {f.kind === 'whatsapp' ? (<>
           <label>Número
@@ -176,12 +190,23 @@ function Draft({ b, basics, onMessage, onChanged, onClose }: { b: Partial<Broadc
           </label>
           {template ? <div className="whitespace-pre-wrap rounded-lg bg-[#e7f8df] p-3 text-[13px] text-[#111]">{template.header ? <b className="mb-1 block">{template.header}</b> : null}{fillExample(template.body, template.variables)}{template.footer ? <span className="mt-1 block text-[11px] text-[#666]">{template.footer}</span> : null}</div> : null}
           <p className="text-[12px] text-[#888]">Pela regra da Meta, fora da janela de 24 h só modelos aprovados podem ser enviados. Quem responder SAIR deixa de receber.</p>
+        </>) : f.kind === 'sms' ? (<>
+          <label>Texto do SMS
+            <textarea value={f.body} onChange={e => setF({ ...f, body: e.target.value })} rows={4} maxLength={300} placeholder="Oi {{primeiro_nome}}, …" className={`${input} h-auto py-2`} />
+            <span className="mt-1 block text-[12px] text-[#888]">{f.body.length}/300 · a saída “Resp. SAIR p/ nao receber.” entra sozinha no fim.</span>
+          </label>
         </>) : (<>
+          <label>Modelo de e-mail
+            <select value={f.email_template_id} onChange={e => { const t = basics.emailTemplates.find(x => x.id === e.target.value); setF({ ...f, email_template_id: e.target.value, subject: f.subject || t?.subject || '' }) }} className={input}>
+              <option value="">Sem modelo (só texto)</option>{basics.emailTemplates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          </label>
           <label>Assunto<input value={f.subject} onChange={e => setF({ ...f, subject: e.target.value })} placeholder="Ex.: {{primeiro_nome}}, sua vaga está garantida" className={input} /></label>
-          <label>Texto
+          <label>Assunto B (teste A/B, opcional)<input value={f.subject_b} onChange={e => setF({ ...f, subject_b: e.target.value })} placeholder="Metade recebe este assunto" className={input} /></label>
+          {f.email_template_id ? null : <label>Texto
             <textarea value={f.body} onChange={e => setF({ ...f, body: e.target.value })} rows={9} placeholder={'Oi {{primeiro_nome}},\n\n…'} className={`${input} h-auto py-2`} />
             <span className="mt-1 block text-[12px] text-[#888]">Use {'{{primeiro_nome}}'}, {'{{nome}}'}, {'{{email}}'} ou campos do contato. O rodapé com o link de descadastro entra sozinho.</span>
-          </label>
+          </label>}
         </>)}
         <label>Agendar (opcional)<input type="datetime-local" value={f.scheduled_at} onChange={e => setF({ ...f, scheduled_at: e.target.value })} className={input} /></label>
         <div className="flex flex-wrap gap-2">
@@ -208,7 +233,7 @@ function Progress({ b, onMessage, onChanged, onClose }: { b: Broadcast; onMessag
   return (
     <Card title={b.name} className="h-fit">
       <div className="grid gap-3 text-[13px]">
-        <div className="flex items-center gap-2"><Badge s={b.status} /><span className="text-[#777]">{b.kind === 'email' ? 'E-mail' : 'WhatsApp'}</span></div>
+        <div className="flex items-center gap-2"><Badge s={b.status} /><span className="text-[#777]">{KIND_LABEL[b.kind]}</span></div>
         {b.status === 'agendado' ? <p>Sai em {when(b.scheduled_at)}.</p> : null}
         {b.error ? <p className="text-[#dc2626]">{b.error}</p> : null}
         {b.status !== 'agendado' ? (<>
@@ -378,7 +403,7 @@ function EmailSettings() {
         {!optouts.length ? <p className="text-[13px] text-[#777]">Ninguém ainda. No WhatsApp, quem responde SAIR entra aqui; no e-mail, quem clica no link do rodapé.</p> : (
           <ul className="max-h-[420px] overflow-auto text-[13px]">{optouts.map(o => (
             <li key={o.contact_id + o.kind} className="flex items-center gap-2 border-b border-[#f3f3f3] py-1.5">
-              <span className="min-w-0 flex-1"><b>{o.contact?.name ?? 'Contato'}</b> · {o.kind === 'email' ? 'E-mail' : 'WhatsApp'}<span className="block text-[11px] text-[#888]">{o.reason} · {when(o.created_at)}</span></span>
+              <span className="min-w-0 flex-1"><b>{o.contact?.name ?? 'Contato'}</b> · {KIND_LABEL[o.kind as Kind] ?? o.kind}<span className="block text-[11px] text-[#888]">{o.reason} · {when(o.created_at)}</span></span>
               <button type="button" onClick={async () => { if (!window.confirm('Voltar a enviar para este contato? Faça isso só se ele pediu.')) return; const { error } = await supabase().from('optouts').delete().eq('contact_id', o.contact_id).eq('kind', o.kind); setMessage(error ? deniedMessage(error, 'Não foi possível.') : 'Contato voltou a receber.'); setVersion(v => v + 1) }}
                 className="text-[12px] text-[#555] underline">Remover</button>
             </li>))}</ul>
