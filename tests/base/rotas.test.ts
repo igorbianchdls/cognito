@@ -16,6 +16,10 @@ const ABERTAS: Record<string, { confere: string[]; por: string }> = {
   '/api/crm/vendas/x': { confere: ['token'], por: 'webhooks de plataformas de venda: token do link' },
   '/api/crm/formulario/x': { confere: ['token'], por: 'formulário público: token do formulário' },
   '/api/crm/sair': { confere: ['verifyOptoutToken'], por: 'descadastro de e-mail: token assinado' },
+  '/api/marketing/e/a': { confere: ['verifyTrackToken'], por: 'pixel de abertura do e-mail: token assinado do envio' },
+  '/api/marketing/e/c': { confere: ['verifyClick'], por: 'clique no e-mail: token e destino assinados (sem redirecionamento aberto)' },
+  '/api/marketing/ses/eventos': { confere: ['SES_EVENTOS_SEGREDO', 'timingSafeEqual'], por: 'avisos do Amazon SES pelo SNS: segredo no endereço' },
+  '/api/marketing/anuncios/webhook': { confere: ['validSignature', 'INBOX_META_VERIFY_TOKEN'], por: 'leads dos formulários da Meta: assinatura X-Hub-Signature-256' },
   '/api/notas/publico/x': { confere: ['token'], por: 'página publicada: token do link' },
   '/api/notas/publico/x/arquivos/x/y': { confere: ['arquivoPublico(token'], por: 'arquivo de página publicada: token do link' },
   // Internas (relógios e manutenção): o segredo do cron no cabeçalho Authorization.
