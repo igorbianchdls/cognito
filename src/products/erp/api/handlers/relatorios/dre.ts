@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
-import { dreEntries, dreReport } from '../../../server/erpDreReport'
-import { erpToday } from '../../../server/erpBusinessDate'
+import { dreEntries, dreReport } from '../../../server/contabilidade/dreReport'
+import { erpToday } from '../../../server/core/businessDate'
 import { resolveErpApiAccess } from '../../http/access'
 import { withErpHttp } from '../../http/handler'
 

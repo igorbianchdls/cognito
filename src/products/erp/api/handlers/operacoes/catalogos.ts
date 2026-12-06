@@ -3,8 +3,8 @@ import { erpFailure, erpErrorResponse as erpFailureResponse } from "@/products/e
 import { NextResponse } from 'next/server'
 
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
-import { getErpOperationCapability } from '@/products/erp/server/erpOperationAccess'
-import { searchErpOperationsCatalog, type ErpOperationCatalogSource } from '@/products/erp/server/erpManagementRepository'
+import { getErpOperationCapability } from '@/products/erp/shared/operationAccess'
+import { searchErpOperationsCatalog, type ErpOperationCatalogSource } from '@/products/erp/server/core/operationsRepository'
 
  async function handleGET(request: Request) {
   const resource = new URL(request.url).searchParams.get('resource') || ''

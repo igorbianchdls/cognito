@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { runWithErpDatabaseContext } from '@/lib/erpDatabaseContext'
-import { resolveErpSession } from '../../server/erpAccess'
+import { resolveErpSession } from '../../server/core/access'
 import { ErpDomainError } from '../../shared/erpErrors'
 import { validateErpHttpParams, validateErpHttpQuery } from '../contracts/request'
 import { erpHttpContext } from './context'

@@ -5,7 +5,7 @@ import { z } from 'zod'
 
 import { erpErrorResponse, parseErpBody } from '@/products/erp/api/http/responses'
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
-import { setBankTransactionIgnored } from '@/products/erp/server/erpProfessionalRepository'
+import { setBankTransactionIgnored } from '@/products/erp/server/servicos/ordensServicoRepository'
 
 /** Corpo aceito (também documenta a API v1). */
 export const corpoIgnorar = z.object({ ignored: z.boolean().default(true) })

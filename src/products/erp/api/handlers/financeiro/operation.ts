@@ -15,7 +15,7 @@ import {
   replaceFinancialAllocations,
   reverseAdvanceApplication,
   reverseRenegotiation,
-} from '@/products/erp/server/erpFinanceRepository'
+} from '@/products/erp/server/financeiro/financeRepository'
 import { erpCreateEnvelopeSchema, readErpIdempotencyKey } from '@/products/erp/shared/erpTransport'
 
 type Context = { params: Promise<{ operation: string }> }

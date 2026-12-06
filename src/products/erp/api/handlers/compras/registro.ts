@@ -1,12 +1,12 @@
 import { commercialDeleteBody } from '../../contracts/commercialDeletion'
-import { deleteCommercialDraft } from '../../../server/erpCommercialDeletion'
+import { deleteCommercialDraft } from '../../../server/vendas/commercialDeletion'
 import { withErpHttp } from '@/products/erp/api/http/handler'
 import { erpFailure, parseErpBody, erpErrorResponse as erpFailureResponse } from "@/products/erp/api/http/responses"
 import { erpUpdateEnvelopeSchema } from '../../../shared/erpTransport'
 import { NextResponse } from 'next/server'
 
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
-import { getErpPurchaseDetails, updateErpPurchaseDraft } from '@/products/erp/server/erpRepository'
+import { getErpPurchaseDetails, updateErpPurchaseDraft } from '@/products/erp/server/core/repository'
 
  async function handleGET(_request: Request, context: { params: Promise<{ id: string }> }) {
   const tenant = await resolveErpAccess('erp.compras.visualizar')

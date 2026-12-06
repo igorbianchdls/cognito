@@ -3,7 +3,7 @@ import { erpFailure } from "@/products/erp/api/http/responses"
 import { NextResponse } from 'next/server'
 
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
-import { searchErpCatalog } from '@/products/erp/server/erpRepository'
+import { searchErpCatalog } from '@/products/erp/server/core/repository'
 
 const catalogTypes = ['cliente', 'fornecedor', 'produto', 'servico', 'categoria'] as const
 

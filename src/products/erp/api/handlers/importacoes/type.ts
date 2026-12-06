@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { parseErpBody } from '@/products/erp/api/http/responses'
 
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
-import { exportErpRecords, importErpRows, isImportType } from '@/products/erp/server/erpImportRepository'
+import { exportErpRecords, importErpRows, isImportType } from '@/products/erp/server/core/importRepository'
 
 /** Corpo aceito (também documenta a API v1). */
 export const corpoImportar = z.object({fileName:z.string().trim().min(1).max(255).optional(),rows:z.array(z.record(z.string(),z.unknown())).min(1).max(5000)}).strict()

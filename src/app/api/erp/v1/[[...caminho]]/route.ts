@@ -3,8 +3,8 @@
 // GET /api/erp/v1/openapi.json é a especificação.
 import { autenticarChave } from '@/products/analytics/server/chaves'
 import { AnalyticsError } from '@/products/analytics/server/pg'
-import { resolveErpSession } from '@/products/erp/server/erpAccess'
-import { sessaoErpDaPessoa } from '@/products/erp/server/erpSessaoDaPessoa'
+import { resolveErpSession } from '@/products/erp/server/core/access'
+import { sessaoErpDaPessoa } from '@/products/erp/server/core/sessaoDaPessoa'
 import { acharOperacaoErp, BASE_ERP, comandoCliErp, especificacaoErp, VERSAO_ERP } from '@/products/erp/api/v1/especificacao'
 import { erroErp, executarOperacaoErp } from '@/products/erp/api/v1/executar'
 import { OPERACOES_ERP } from '@/products/erp/api/v1/operacoes'

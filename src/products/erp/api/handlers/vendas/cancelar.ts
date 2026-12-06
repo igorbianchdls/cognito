@@ -6,7 +6,7 @@ import { erpFailure, erpErrorResponse as erpFailureResponse } from "@/products/e
 import { NextResponse } from 'next/server'
 
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
-import { cancelErpSale } from '@/products/erp/server/erpRepository'
+import { cancelErpSale } from '@/products/erp/server/core/repository'
 
 /** Corpo aceito (também documenta a API v1). */
 export const corpoCancelar = z.object({values:z.object({expectedVersion:erpVersionSchema,motivo:z.string().max(1000).optional()}).strict()}).strict()

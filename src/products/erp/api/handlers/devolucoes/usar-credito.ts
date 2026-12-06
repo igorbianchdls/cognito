@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 // Server function (not a React hook), aliased so the hooks lint rule does not misread it.
-import { useCustomerCredit as applyCustomerCredit } from '../../../server/erpReturnsRepository'
+import { useCustomerCredit as applyCustomerCredit } from '../../../server/vendas/returnsRepository'
 import { creditUseSchema } from '../../../shared/commercialPolicyContracts'
 import { readErpIdempotencyKey } from '../../../shared/erpTransport'
 import { ErpDomainError } from '../../../shared/erpErrors'

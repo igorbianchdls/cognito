@@ -1,7 +1,7 @@
 import { runQuery,type SQLClient } from '@/lib/postgres'
 import type { Proposal } from '../schemas/actionContracts'
 import { PluginError } from '../../../shared/contracts'
-import { validateFinancialReferences } from '@/products/erp/server/erpCrudRepository'
+import { validateFinancialReferences } from '@/products/erp/server/core/crudRepository'
 
 export async function proposalReferences(tenantId:number,proposal:Proposal,client?:SQLClient) {
   const query=async (sql:string,params:unknown[]) => client ? (await client.query(`${sql} FOR SHARE`,params)).rows as {id:string;nome:string}[] : runQuery<{id:string;nome:string}>(sql,params)

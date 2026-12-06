@@ -34,7 +34,7 @@ A rodada de escrita encontrou a falha de mensagem para estoque insuficiente desc
 
 A consulta de detalhamento de estoque usa `HAVING sum(disponível)`; a subconsulta cria o campo `disponivel`, sem acento. PostgreSQL retorna `column "disponível" does not exist`.
 
-Arquivo: `src/products/erp/server/dashboards/drilldownQueries.ts`, na consulta de `source=estoque&status=reposicao`.
+Arquivo: `src/products/erp/server/relatorios/dashboards/drilldownQueries.ts`, na consulta de `source=estoque&status=reposicao`.
 
 Afeta o detalhamento geral e os dois produtos a repor da base atual. Os indicadores principais e os demais 105 detalhamentos funcionaram. A falha está na consulta da aplicação; não é necessário recriar a tabela do Supabase.
 

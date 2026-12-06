@@ -5,8 +5,8 @@ import { erpCreateEnvelopeSchema, readErpIdempotencyKey } from '@/products/erp/s
 
 import { erpErrorResponse, parseErpBody } from '@/products/erp/api/http/responses'
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
-import { createErpEntityRecord, listErpEntityPage } from '@/products/erp/server/erpRepository'
-import { getErpModuleCapability, isErpConnectedModuleId } from '@/products/erp/server/erpModuleRegistry'
+import { createErpEntityRecord, listErpEntityPage } from '@/products/erp/server/core/repository'
+import { getErpModuleCapability, isErpConnectedModuleId } from '@/products/erp/shared/moduleAccess'
 
 type RouteContext = {
   params: Promise<{ entityId: string }>

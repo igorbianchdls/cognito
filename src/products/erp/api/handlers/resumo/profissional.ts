@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server'
 
 import { erpErrorResponse } from '@/products/erp/api/http/responses'
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
-import { getProfessionalOverview } from '@/products/erp/server/erpProfessionalRepository'
+import { getProfessionalOverview } from '@/products/erp/server/servicos/ordensServicoRepository'
 
  async function handleGET() {
   const tenant = await resolveErpAccess('erp.relatorios.visualizar')

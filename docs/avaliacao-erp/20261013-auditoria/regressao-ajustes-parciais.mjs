@@ -4,8 +4,8 @@ import { sourceLoader } from '../../../tests/erp/accounting-test-runtime.mjs'
 config({ path: '.env.local', quiet: true })
 const load = sourceLoader(), pg = load('@/lib/postgres')
 const context = load('@/lib/erpDatabaseContext')
-const repo = load('@/products/erp/server/erpRepository')
-const professional = load('@/products/erp/server/erpProfessionalRepository')
+const repo = load('@/products/erp/server/core/repository')
+const professional = load('@/products/erp/server/servicos/ordensServicoRepository')
 let lastQuery = ''
 const results = [], rollback = new Error('QA_ROLLBACK_ONLY')
 try {

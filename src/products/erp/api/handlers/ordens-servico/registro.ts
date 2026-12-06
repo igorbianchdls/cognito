@@ -3,13 +3,13 @@ import { z } from 'zod'
 import { parseErpBody } from '@/products/erp/api/http/responses'
 import { serviceOrderCreateSchema } from '@/products/erp/shared/professionalContracts'
 import { erpVersionSchema } from '@/products/erp/shared/erpTransport'
-import { createServiceOrder } from '@/products/erp/server/erpProfessionalRepository'
+import { createServiceOrder } from '@/products/erp/server/servicos/ordensServicoRepository'
 import { erpFailure } from "@/products/erp/api/http/responses"
 import { NextResponse } from 'next/server'
 
 import { erpErrorResponse } from '@/products/erp/api/http/responses'
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
-import { getServiceOrder } from '@/products/erp/server/erpProfessionalRepository'
+import { getServiceOrder } from '@/products/erp/server/servicos/ordensServicoRepository'
 
 /** Corpo aceito (também documenta a API v1). */
 export const corpoAlterar = z.object({expectedVersion:erpVersionSchema,values:serviceOrderCreateSchema}).strict()

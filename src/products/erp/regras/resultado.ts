@@ -1,7 +1,7 @@
 // Formato comum das regras de negócio do ERP: toda regra responde "pode" (ok) ou "não pode" (recusa),
 // com o código da regra do catálogo (VD-22, CR-12...) e a mensagem para o usuário.
 // Regras são funções puras: recebem dados e devolvem Resultado, sem banco e sem lançar erro.
-// Quem chama decide o que fazer com a recusa: o servidor lança o erro (server/erpRegras.ts → exigirRegra),
+// Quem chama decide o que fazer com a recusa: o servidor lança o erro (server/core/exigirRegra.ts),
 // a tela mostra a mensagem, o chat repassa.
 
 /** Código de regra do catálogo: prefixo da área e número (GE-01, VD-22, CPG-03). */

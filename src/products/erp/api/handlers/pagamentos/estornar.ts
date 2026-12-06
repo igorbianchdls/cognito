@@ -5,7 +5,7 @@ import { erpFailure, parseErpBody, erpErrorResponse as erpFailureResponse } from
 import { NextResponse } from 'next/server'
 
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
-import { reverseErpPayment } from '@/products/erp/server/erpRepository'
+import { reverseErpPayment } from '@/products/erp/server/core/repository'
 
 type RouteContext = {
   params: Promise<{ id: string }>

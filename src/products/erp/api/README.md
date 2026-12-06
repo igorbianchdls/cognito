@@ -21,7 +21,7 @@ Plugin MCP → aplicação do plugin → erp/server + erp/shared → mesmo banco
 | `server` | Regras, consultas, transações, auditoria, integridade e banco. |
 | `shared` | Contratos e tipos reutilizáveis pelo SaaS, API e plugin. |
 
-As consultas antes localizadas em `chatgptplugin/application/cardQueries.ts` e `erpQueries.ts` agora estão em `server/erpReadQueries.ts` e `erpReadService.ts`. Os arquivos do plugin reexportam esses serviços para compatibilidade. O MCP chama esses serviços diretamente: não precisa fazer uma chamada HTTP para o próprio SaaS. As escritas pelo plugin continuam sujeitas à sua revisão/aprovação.
+As consultas antes localizadas em `chatgptplugin/application/cardQueries.ts` e `erpQueries.ts` agora estão em `server/core/readQueries.ts` e `core/readService.ts`. Os arquivos do plugin reexportam esses serviços para compatibilidade. O MCP chama esses serviços diretamente: não precisa fazer uma chamada HTTP para o próprio SaaS. As escritas pelo plugin continuam sujeitas à sua revisão/aprovação.
 
 `server/erpApi.ts` é um adaptador de compatibilidade para consumidores antigos. Novos handlers importam `api/http/responses`; serviços importam erros de `shared/erpErrors`.
 
@@ -51,7 +51,7 @@ Use um ambiente local/de testes com sessão autenticada. A API executa operaçõ
 - PATCH individual: `{ "values": { ... }, "expectedVersion": 1 }`.
 - DELETE individual: `{ "expectedVersion": 2 }`. **Desativa** o cadastro e preserva o histórico. Não é exclusão física.
 
-Outros módulos usam `[entityId]` para consultas e algumas criações. Não suponha que todos aceitam edição e exclusão por essa rota; consulte o registro de módulos em `server/erpModuleRegistry.ts`.
+Outros módulos usam `[entityId]` para consultas e algumas criações. Não suponha que todos aceitam edição e exclusão por essa rota; consulte o registro de módulos em `shared/moduleAccess.ts`.
 
 ### Contas a pagar e a receber
 
@@ -221,6 +221,7 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/notas-compra` | GET, POST | session | 1 MiB | `erp.compras.gerenciar`, `erp.compras.visualizar` |
 | `/api/erp/notas-servico/[id]/[operation]` | GET, POST | session | 0.0625 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/notas-servico/[id]` | GET, PATCH | session | 0.0625 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
+| `/api/erp/notas-servico/configuracao/certificado` | GET, PUT | session | 1 MiB | `erp.configuracoes.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/notas-servico/configuracao` | GET, PUT | session | 1 MiB | `erp.configuracoes.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/notas-servico` | GET, POST | session | 0.0625 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/operacoes/[resource]` | GET, POST | session | 1 MiB | `erp.estoque.ajustar` |

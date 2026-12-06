@@ -11,7 +11,7 @@ import {
   getSalesContract,
   reviseSalesContract,
   changeSalesContractState,
-} from "@/products/erp/server/erpSalesContracts";
+} from "@/products/erp/server/vendas/salesContracts";
 import {
   erpDateSchema,
   erpMoneySchema,

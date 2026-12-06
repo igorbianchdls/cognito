@@ -4,19 +4,19 @@ import { sourceLoader } from '../../../tests/erp/accounting-test-runtime.mjs'
 config({ path: '.env.local', quiet: true })
 const load = sourceLoader(), pg = load('@/lib/postgres')
 const context = load('@/lib/erpDatabaseContext')
-const repo = load('@/products/erp/server/erpRepository')
-const professional = load('@/products/erp/server/erpProfessionalRepository')
-const returns = load('@/products/erp/server/erpReturnsRepository')
-const finance = load('@/products/erp/server/erpFinanceRepository')
-const management = load('@/products/erp/server/erpManagementRepository')
-const stockRepo = load('@/products/erp/server/erpStockRepository')
+const repo = load('@/products/erp/server/core/repository')
+const professional = load('@/products/erp/server/servicos/ordensServicoRepository')
+const returns = load('@/products/erp/server/vendas/returnsRepository')
+const finance = load('@/products/erp/server/financeiro/financeRepository')
+const management = load('@/products/erp/server/core/operationsRepository')
+const stockRepo = load('@/products/erp/server/estoque/stockRepository')
 
-const contracts=load('@/products/erp/server/erpSalesContracts')
-const commercial=load('@/products/erp/server/erpCommercialRepository'), budget=load('@/products/erp/server/erpBudget')
+const contracts=load('@/products/erp/server/vendas/salesContracts')
+const commercial=load('@/products/erp/server/vendas/commercialRepository'), budget=load('@/products/erp/server/contabilidade/budget')
 
 import { writeFile } from 'node:fs/promises'
 const actor={tenantId:2,actorId:3}, results=[], findings=[], rollback=new Error('QA_ROLLBACK_ONLY')
-const today=load('@/products/erp/server/erpBusinessDate').erpToday()
+const today=load('@/products/erp/server/core/businessDate').erpToday()
 let lastQuery='',seq=0,contractFilter=61
 const key=label=>'QA-OTTO-20261014-'+label+'-'+(++seq)
 try {

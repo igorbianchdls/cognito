@@ -5,7 +5,7 @@ import {resolveErpApiAccess} from '../../http/access'
 import {parseErpBody,erpFailure} from '../../http/responses'
 import {serviceInvoiceCreateSchema} from '../../../shared/serviceInvoiceContracts'
 import {erpDateSchema} from '../../../shared/erpTransport'
-import {createServiceInvoice,listServiceInvoices} from '../../../server/fiscal/serviceInvoiceRepository'
+import {createServiceInvoice,listServiceInvoices} from '../../../server/fiscal/nfse/serviceInvoiceRepository'
 
 const access=async(manage=false)=>resolveErpApiAccess(manage?'erp.vendas.gerenciar':'erp.vendas.visualizar')
 export const GET=withErpHttp(async(request:Request)=>{

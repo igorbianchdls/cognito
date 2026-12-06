@@ -184,9 +184,9 @@ As regras comuns devem permanecer nas instruções gerais e nos campos do schema
 - `src/products/mcpcore/actions/pricing.ts`, `operations.ts` e `references.ts`: preços, limites e execução.
 - `src/products/mcpcore/actions/draftRepository.ts` e `approvals/approvalRepository.ts`: prévias, idempotência e conflitos.
 - `src/products/mcpcore/application/preferences.ts` e `executeTool.ts`: preferências, seleção de empresa, permissões e erros.
-- `src/products/erp/server/erpReadService.ts` e `erpReadQueries.ts`: campos realmente devolvidos e critérios das consultas.
-- `src/products/erp/server/erpRepository.ts`, `erpProfessionalRepository.ts` e `erpStockRepository.ts`: confirmação, conversão e movimentação.
+- `src/products/erp/server/core/readService.ts` e `erpReadQueries.ts`: campos realmente devolvidos e critérios das consultas.
+- `src/products/erp/server/core/repository.ts`, `erpProfessionalRepository.ts` e `erpStockRepository.ts`: confirmação, conversão e movimentação.
 - `src/products/erp/shared/financialTitleContracts.ts`, `serviceInvoiceContracts.ts` e `quoteLifecycle.ts`: estados e unidades.
-- `src/products/erp/server/fiscal/serviceInvoiceRepository.ts`, `serviceInvoiceSimulator.ts` e `nfseDps.ts`: simulação, documentos e efeitos financeiros.
+- `src/products/erp/server/fiscal/nfse/serviceInvoiceRepository.ts`, `serviceInvoiceSimulator.ts` e `nfseDps.ts`: simulação, documentos e efeitos financeiros.
 
 Esta é uma revisão de contexto/documentação. Não substitui uma nova rodada de testes funcionais nem confirma implantação das descrições em produção.

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { ATTACHMENT_DOCUMENTS, listAttachments, prepareAttachmentUpload } from '../../../server/erpAttachments'
+import { ATTACHMENT_DOCUMENTS, listAttachments, prepareAttachmentUpload } from '../../../server/core/attachments'
 import { ErpDomainError } from '../../../shared/erpErrors'
 import type { ErpCapability } from '../../../shared/professionalContracts'
 import { resolveErpApiAccess } from '../../http/access'

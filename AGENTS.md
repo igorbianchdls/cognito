@@ -7,3 +7,9 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Organização do código
+
+- Cada produto fica em `src/products/<produto>/`, com `frontend/`, `server/`, `shared/` e, quando existe, `api/`.
+- No ERP, `server/` é organizado por domínio (`cadastros/`, `vendas/`, `financeiro/`, `fiscal/`, `core/`…). Antes de criar um arquivo, veja o mapa em `src/products/erp/server/README.md`.
+- Arquivos novos não usam o prefixo `erp` no nome e não há `index.ts` só de reexportação.

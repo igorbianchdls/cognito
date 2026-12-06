@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import { chromium } from 'playwright-core'
 import { renderPanelHtml } from '../../src/products/mcpcore/hosts/chatgpt/panel'
 import { approvalRequest } from '../../src/products/mcpcore/hosts/chatgpt/approvals/http'
-import type { ErpAccessContext } from '../../src/products/erp/server/erpAccess'
+import type { ErpAccessContext } from '../../src/products/erp/server/core/access'
 
 async function main() {
   const resource='https://erp.example.invalid/api/mcp',id='d0000000-0000-4000-8000-000000000001'

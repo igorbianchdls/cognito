@@ -1,7 +1,7 @@
 import {runWithErpDatabaseContext} from '@/lib/erpDatabaseContext'
 import {withErpHttp} from '../../http/handler'
-import {verifyCommercialLink} from '../../../server/documents/commercialDocumentLinks'
-import {commercialDocumentPdf} from '../../../server/documents/commercialDocumentRepository'
+import {verifyCommercialLink} from '../../../server/vendas/documentos/commercialDocumentLinks'
+import {commercialDocumentPdf} from '../../../server/vendas/documentos/commercialDocumentRepository'
 import {commercialPdfHeaders} from './pdf'
 export const GET=withErpHttp(async(_request:Request,context:{params:Promise<{token:string}>})=>{
  const link=verifyCommercialLink((await context.params).token);

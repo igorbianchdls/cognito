@@ -223,7 +223,7 @@ Arquivos classificados: **571**. Produto Integrações versionado: **253**.
 | `src/products/auth/server/authTenantResolver.ts` | ADAPTAR | 2 | Preservar identidade e acesso; retirar provisionamento e destinos antigos. |
 | `src/products/auth/server/clerkTenantBootstrap.ts` | ADAPTAR | 2 | Linhas 9, 431. Preservar identidade e acesso; retirar provisionamento e destinos antigos. |
 | `src/products/erp/frontend/pages/ErpPage.tsx` | PRESERVAR | 2–5 | Núcleo mantido. Dependência indireta deve ser resolvida na camada compartilhada. |
-| `src/products/erp/server/erpAccess.ts` | PRESERVAR | 2–5 | Núcleo mantido. Dependência indireta deve ser resolvida na camada compartilhada. |
+| `src/products/erp/server/core/access.ts` | PRESERVAR | 2–5 | Núcleo mantido. Dependência indireta deve ser resolvida na camada compartilhada. |
 | `src/products/integracoes/cli/shared/args.mjs` | APAGAR | 4 | Produto e infraestrutura exclusivos; desacoplar consumidores antes. |
 | `src/products/integracoes/cli/shared/env.mjs` | APAGAR | 4 | Produto e infraestrutura exclusivos; desacoplar consumidores antes. |
 | `src/products/integracoes/cli/shared/output.mjs` | APAGAR | 4 | Produto e infraestrutura exclusivos; desacoplar consumidores antes. |

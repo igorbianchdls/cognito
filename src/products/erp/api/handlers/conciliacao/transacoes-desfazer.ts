@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server'
 
 import { erpErrorResponse } from '@/products/erp/api/http/responses'
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
-import { undoBankReconciliation } from '@/products/erp/server/erpProfessionalRepository'
+import { undoBankReconciliation } from '@/products/erp/server/servicos/ordensServicoRepository'
 
  async function handlePOST(_request: Request, context: { params: Promise<{ id: string }> }) {
   const tenant = await resolveErpAccess('erp.financeiro.gerenciar')

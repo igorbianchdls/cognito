@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { withErpHttp } from '../../http/handler'
 import { resolveErpApiSession } from '../../http/access'
-import { loadDashboardRecords } from '../../../server/dashboards/drilldownQueries'
+import { loadDashboardRecords } from '../../../server/relatorios/dashboards/drilldownQueries'
 import {
   DASHBOARD_IDS,
   dashboardRecordsSchema,

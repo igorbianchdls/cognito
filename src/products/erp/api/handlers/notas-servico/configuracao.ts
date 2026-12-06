@@ -2,7 +2,7 @@ import {NextResponse} from 'next/server'
 import {withErpHttp} from '../../http/handler'
 import {resolveErpApiAccess} from '../../http/access'
 import {parseErpBody} from '../../http/responses'
-import {fiscalSettingsSchema,getFiscalSettings,saveFiscalSettings} from '../../../server/fiscal/fiscalSettings'
+import {fiscalSettingsSchema,getFiscalSettings,saveFiscalSettings} from '../../../server/fiscal/settings'
 
 // Dados fiscais da empresa usados como prestador no DPS da NFS-e.
 export const GET=withErpHttp(async()=>{

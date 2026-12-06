@@ -4,7 +4,7 @@ const vm = require('node:vm')
 const { mkdirSync, writeFileSync } = require('node:fs')
 
 async function main() {
-  const bundle = await build({ entryPoints: ['src/products/erp/server/erpStorage.ts'], bundle: true, platform: 'node', format: 'cjs', write: false })
+  const bundle = await build({ entryPoints: ['src/products/erp/server/core/storage.ts'], bundle: true, platform: 'node', format: 'cjs', write: false })
   const loaded = { exports: {} }
   const environment = {}
   vm.runInNewContext(bundle.outputFiles[0].text, { module: loaded, exports: loaded.exports, URL, AbortSignal, Buffer, fetch, process: { env: environment } })

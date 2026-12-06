@@ -2,7 +2,7 @@
 
 ## Funcionamento
 
-API, site e MCP utilizam o mesmo serviço em `src/products/erp/server/fiscal/serviceInvoiceRepository.ts`. A nota é exclusivamente NFS-e de saída demonstrativa: provedor `simulador_local`, ambiente `homologacao`, modo gerado pelo banco `simulacao`, número `DEMO-*` e aviso **SIMULAÇÃO - SEM VALIDADE FISCAL**. Nenhuma prefeitura ou API fiscal é acessada. Não há geração de contas, pagamentos ou movimentações de estoque.
+API, site e MCP utilizam o mesmo serviço em `src/products/erp/server/fiscal/nfse/serviceInvoiceRepository.ts`. A nota é exclusivamente NFS-e de saída demonstrativa: provedor `simulador_local`, ambiente `homologacao`, modo gerado pelo banco `simulacao`, número `DEMO-*` e aviso **SIMULAÇÃO - SEM VALIDADE FISCAL**. Nenhuma prefeitura ou API fiscal é acessada. Não há geração de contas, pagamentos ou movimentações de estoque.
 
 Pode ser avulsa ou vinculada a uma venda da mesma empresa e cliente. Os serviços precisam estar ativos; uma venda vinculada deve conter os serviços e suas quantidades. Os cálculos monetários compartilham o módulo de valores do ERP. ISS e retenção são informados para demonstração; não constituem motor tributário real.
 

@@ -5,7 +5,7 @@ import dotenv from 'dotenv'
 import {connection,project} from './evolution-db.mjs'
 import {runWithErpDatabaseContext,getErpDatabaseContext} from '../../src/lib/erpDatabaseContext'
 import {runWithErpTransactionClient,type SQLClient} from '../../src/lib/postgres'
-import {generateServiceInvoicePdf} from '../../src/products/erp/server/fiscal/serviceInvoiceRepository'
+import {generateServiceInvoicePdf} from '../../src/products/erp/server/fiscal/nfse/serviceInvoiceRepository'
 
 const version='20261006020000',name='service_invoice_simulation',cache='.cache/service-invoice/'
 const json=(path:string)=>JSON.parse(readFileSync(path,'utf8'))

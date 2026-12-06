@@ -40,16 +40,15 @@ const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Fortaleza'}).fo
       const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020 } }).outputText;
       vm.runInThisContext('(function(require,module,exports){' + code + '\n})', { filename:file })(name => {
         if (name === '@/lib/postgres') return pg;
-        if (name === '@/products/erp/server/erpApi') return load('src/products/erp/shared/erpErrors.ts');
         if (name === '@/products/erp/shared/erpErrors') return load('src/products/erp/shared/erpErrors.ts');
-        if (name === '@/products/erp/server/erpPeriodRepository') return load('src/products/erp/server/erpPeriodRepository.ts');
+        if (name === '@/products/erp/server/contabilidade/periodRepository') return load('src/products/erp/server/contabilidade/periodRepository.ts');
         if (name.startsWith('@/')) return load('src/' + name.slice(2) + '.ts');
         if (name.startsWith('.')) return load(path.resolve(path.dirname(file), name + '.ts'));
         return require(name);
       }, record, record.exports);
       return record.exports;
     }
-    const stock = load('src/products/erp/server/erpStockRepository.ts');
+    const stock = load('src/products/erp/server/estoque/stockRepository.ts');
     await db.exec(`
       INSERT INTO shared.empresas(id,name,slug) VALUES(1,'Local audit','local-audit');
       INSERT INTO shared.usuarios(id,email,full_name) VALUES(1,'owner@example.invalid','Owner'),(2,'adjuster@example.invalid','Adjuster');
@@ -183,7 +182,7 @@ const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Fortaleza'}).fo
       await assert.rejects(stock.readStockCountSnapshot(1,101,[101,999]),e=>e.code==='VALIDATION_ERROR');return {products:2,missingProductRejected:true};
     });
     await scenario('Closed stock period rejects new movement',async()=>{
-      const period=load('src/products/erp/server/erpPeriodRepository.ts');const closed=await period.closeErpPeriod({tenantId:1,actorId:1,modulo:'estoque',periodo_inicio:today,periodo_fim:today,motivo:'Local regression'});
+      const period=load('src/products/erp/server/contabilidade/periodRepository.ts');const closed=await period.closeErpPeriod({tenantId:1,actorId:1,modulo:'estoque',periodo_inicio:today,periodo_fim:today,motivo:'Local regression'});
       await assert.rejects(stock.applyStockMovement(client,{tenantId:1,actorId:1,produtoId:101,localEstoqueId:101,quantidade:1,custoUnitario:20,tipo:'entrada',origemTipo:'manual',chaveIdempotencia:'closed-output'}),e=>e.code==='PERIOD_CLOSED');
       await period.reopenErpPeriod({tenantId:1,actorId:1,id:Number(closed.id)});return {closedAndReopened:true};
     });
@@ -191,7 +190,7 @@ const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Fortaleza'}).fo
       await db.exec('SAVEPOINT changed_link');await assert.rejects(db.query('UPDATE erp.saldos_estoque SET produto_id=102 WHERE empresa_id=1 AND produto_id=101'),e=>e.code==='23514');await db.exec('ROLLBACK TO SAVEPOINT changed_link');return {rejected:true};
     });
     await scenario('Contract backlog is generated once and resumes after pause',async()=>{
-      const contracts=load('src/products/erp/server/erpSalesContracts.ts');
+      const contracts=load('src/products/erp/server/vendas/salesContracts.ts');
       const created=await contracts.createSalesContract(client,{tenantId:1,actorId:1,idempotencyKey:'contract-backlog',values:{cliente_id:101,descricao:'Local recurring service',data_inicio:'2026-01-31',periodicidade:'mensal',dia_vencimento:15,produto_id:101,quantidade:1,valor_unitario:20}});
       const first=await contracts.generateContractSales({tenantId:1,actorId:1,until:'2026-05-31'});assert.equal(first.total,5);assert.equal(first.skipped.length,0);assert.equal(first.remaining,0);
       const repeated=await contracts.generateContractSales({tenantId:1,actorId:1,until:'2026-05-31'});assert.equal(repeated.total,0);
@@ -200,7 +199,7 @@ const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Fortaleza'}).fo
       return {backlogCycles:5,repeated:0,resumedCycles:1};
     });
     await scenario('Contract cycle limit resumes without duplicate generations',async()=>{
-      const contracts=load('src/products/erp/server/erpSalesContracts.ts');
+      const contracts=load('src/products/erp/server/vendas/salesContracts.ts');
       await contracts.createSalesContract(client,{tenantId:1,actorId:1,idempotencyKey:'contract-cycle-limit',values:{cliente_id:101,descricao:'Long overdue contract',data_inicio:'2024-01-31',periodicidade:'mensal',dia_vencimento:15,produto_id:101,quantidade:1,valor_unitario:20}});
       const first=await contracts.generateContractSales({tenantId:1,actorId:1,until:'2026-12-31'});assert.equal(first.total,24);assert.equal(first.remaining,1);
       const second=await contracts.generateContractSales({tenantId:1,actorId:1,until:'2026-12-31'});assert.equal(second.total,12);assert.equal(second.remaining,0);
@@ -208,7 +207,7 @@ const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Fortaleza'}).fo
       return {firstBatch:24,secondBatch:12,repeated:0};
     });
     await scenario('Contract global batch limit leaves a resumable backlog',async()=>{
-      const contracts=load('src/products/erp/server/erpSalesContracts.ts');
+      const contracts=load('src/products/erp/server/vendas/salesContracts.ts');
       for(let index=0;index<9;index++)await contracts.createSalesContract(client,{tenantId:1,actorId:1,idempotencyKey:'contract-global-limit-'+index,values:{cliente_id:101,descricao:'Batch contract '+index,data_inicio:'2024-01-31',periodicidade:'mensal',dia_vencimento:15,produto_id:101,quantidade:1,valor_unitario:20}});
       const batches=[];for(let index=0;index<3;index++){const batch=await contracts.generateContractSales({tenantId:1,actorId:1,until:'2026-12-31'});assert.equal(batch.skipped.length,0);assert(batch.total<=200);batches.push(batch.total);if(index===0)assert.equal(batch.total,200);if(index===2)assert.equal(batch.remaining,0)}
       assert.equal(batches.reduce((sum,value)=>sum+value,0),324);
@@ -216,7 +215,7 @@ const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Fortaleza'}).fo
       return {batches,uniqueCycles:324};
     });
     await scenario('Contract revision preserves prior cycles and uses new conditions afterwards',async()=>{
-      const contracts=load('src/products/erp/server/erpSalesContracts.ts');
+      const contracts=load('src/products/erp/server/vendas/salesContracts.ts');
       const created=await contracts.createSalesContract(client,{tenantId:1,actorId:1,idempotencyKey:'contract-revision',values:{cliente_id:101,descricao:'Revised contract',data_inicio:'2026-01-31',periodicidade:'mensal',dia_vencimento:15,produto_id:101,quantidade:1,valor_unitario:20}});
       assert.equal((await contracts.generateContractSales({tenantId:1,actorId:1,until:'2026-02-28'})).total,2);
       const header=(await db.query('SELECT versao FROM erp.contratos_vendas WHERE empresa_id=1 AND id=$1',[created.id])).rows[0];
@@ -227,26 +226,26 @@ const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Fortaleza'}).fo
       assert.deepEqual(sales.map(row=>Number(row.total)),[20,20,60,60]);return {cycleTotals:[20,20,60,60]};
     });
     await scenario('Expired automation is reclaimed and completed only once',async()=>{
-      const {runRecoverableErpAutomation}=load('src/products/erp/server/erpAutomationRunner.ts');
+      const {runRecoverableErpAutomation}=load('src/products/erp/server/automacoes/automationRunner.ts');
       await db.query("INSERT INTO erp.execucoes_automacao(empresa_id,tipo,competencia,status,tentativas,chave_idempotencia,iniciado_em,criado_por) VALUES(1,'estoque_minimo',$1,'processando',1,$2,now()-interval '20 minutes',1)",[today,'estoque_minimo:'+today]);
       let calls=0;const input={tenantId:1,actorId:1,tipo:'estoque_minimo',competencia:today};
       const first=await runRecoverableErpAutomation(input,async()=>{calls++;return {total:1}}),again=await runRecoverableErpAutomation(input,async()=>{calls++;return {total:2}});
       assert.equal(first.status,'concluida');assert.equal(again.id,first.id);assert.equal(calls,1);assert.equal(Number((await db.query('SELECT tentativas FROM erp.execucoes_automacao WHERE empresa_id=1 AND id=$1',[first.id])).rows[0].tentativas),2);return {attempts:2,workCalls:1};
     });
     await scenario('Active automation lease does not execute a second worker',async()=>{
-      const {runRecoverableErpAutomation}=load('src/products/erp/server/erpAutomationRunner.ts');
+      const {runRecoverableErpAutomation}=load('src/products/erp/server/automacoes/automationRunner.ts');
       await db.query("INSERT INTO erp.execucoes_automacao(empresa_id,tipo,competencia,status,tentativas,chave_idempotencia,iniciado_em,criado_por) VALUES(1,'estoque_minimo',$1,'processando',1,$2,now(),1)",[today,'estoque_minimo:'+today]);
       const result=await runRecoverableErpAutomation({tenantId:1,actorId:1,tipo:'estoque_minimo',competencia:today},async()=>{throw new Error('Unexpected second worker')});assert.equal(result.status,'processando');return {workCalls:0};
     });
     await scenario('Automation failure rolls back business changes and supports retry',async()=>{
-      const {runRecoverableErpAutomation}=load('src/products/erp/server/erpAutomationRunner.ts');
+      const {runRecoverableErpAutomation}=load('src/products/erp/server/automacoes/automationRunner.ts');
       const input={tenantId:1,actorId:1,tipo:'estoque_minimo',competencia:today};const before=(await db.query('SELECT preco_venda FROM erp.produtos WHERE empresa_id=1 AND id=101')).rows[0].preco_venda;
       await assert.rejects(runRecoverableErpAutomation(input,async()=>{await db.query('UPDATE erp.produtos SET preco_venda=999 WHERE empresa_id=1 AND id=101');throw new Error('Local work failure')}),/Local work failure/);
       assert.equal((await db.query('SELECT preco_venda FROM erp.produtos WHERE empresa_id=1 AND id=101')).rows[0].preco_venda,before);assert.equal((await db.query('SELECT status FROM erp.execucoes_automacao WHERE empresa_id=1')).rows[0].status,'falha');
       const retried=await runRecoverableErpAutomation(input,async()=>({total:1}));assert.equal(retried.status,'concluida');return {businessRolledBack:true,retryCompleted:true};
     });
     await scenario('Partial contract batches remain recoverable under the same daily key',async()=>{
-      const {runRecoverableErpAutomation}=load('src/products/erp/server/erpAutomationRunner.ts');
+      const {runRecoverableErpAutomation}=load('src/products/erp/server/automacoes/automationRunner.ts');
       const input={tenantId:1,actorId:1,tipo:'contratos',competencia:today};
       const partial=await runRecoverableErpAutomation(input,async()=>({total:24,remaining:1,skipped:[]}));assert.equal(partial.status,'falha');
       const complete=await runRecoverableErpAutomation(input,async()=>({total:1,remaining:0,skipped:[]}));assert.equal(complete.status,'concluida');assert.equal(complete.id,partial.id);return {sameExecution:true,recovered:true};

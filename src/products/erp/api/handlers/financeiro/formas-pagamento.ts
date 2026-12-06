@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { listPaymentMethods, savePaymentMethod } from '../../../server/erpPaymentMethods'
+import { listPaymentMethods, savePaymentMethod } from '../../../server/cadastros/paymentMethods'
 import { resolveErpApiAccess } from '../../http/access'
 import { parseErpBody } from '../../http/responses'
 import { withErpHttp } from '../../http/handler'

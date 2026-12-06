@@ -4,7 +4,7 @@ import {sourceLoader} from './accounting-test-runtime.mjs'
 import {config} from 'dotenv'
 import {connection} from '../../scripts/erp/evolution-db.mjs'
 config({path:'.env.local',quiet:true});mkdirSync('.cache/accounting',{recursive:true})
-const load=sourceLoader(),pg=load('@/lib/postgres'),ctx=load('@/lib/erpDatabaseContext'),dre=load('@/products/erp/server/erpDreReport'),db=connection(),checks=[]
+const load=sourceLoader(),pg=load('@/lib/postgres'),ctx=load('@/lib/erpDatabaseContext'),dre=load('@/products/erp/server/contabilidade/dreReport'),db=connection(),checks=[]
 const from='2026-10-01',to='2026-10-14',day=v=>v instanceof Date?v.toISOString().slice(0,10):String(v).slice(0,10),within=v=>v&&day(v)>=from&&day(v)<=to
 const round=v=>Math.sign(v)*Math.round((Math.abs(v)+1e-9)*100)/100,near=(a,b)=>assert(Math.abs(a-b)<0.021,`${a} != ${b}`)
 try{
@@ -43,7 +43,7 @@ try{
    const q=load('@/products/portaldocontador/shared/contracts').portalQuerySchema.parse({from,to,report,pageSize:100})
    const result=await portal.portalReports(session,q),last=result.records.find(r=>String(r.linha).includes('Lucro líquido'));near(Number(last.valor),round(expected))
    const tool=load('@/products/mcpcore/tools/catalog').tools.find(t=>t.name==='consultar_relatorio'),input=tool.schema.parse({empresa_id:2,tipo:report,inicio:from,fim:to,por_pagina:50})
-   const resultTool=await tool.execute(load('@/products/erp/server/erpReadService').erpReadService,2,input)
+   const resultTool=await tool.execute(load('@/products/erp/server/core/readService').erpReadService,2,input)
    near(resultTool.records.reduce((s,r)=>s+Number(r.valor),0),round(expected))
   }
   checks.push('Actual Portal report functions and consultar_relatorio tool implementations match both independent totals')

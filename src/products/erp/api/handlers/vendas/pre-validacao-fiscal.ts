@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server'
 
 import { erpErrorResponse } from '@/products/erp/api/http/responses'
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
-import { preflightSaleFiscal } from '@/products/erp/server/erpProfessionalRepository'
+import { preflightSaleFiscal } from '@/products/erp/server/servicos/ordensServicoRepository'
 import { fiscalEnvironmentSchema } from '@/products/erp/shared/fiscalContracts'
 
  async function handleGET(_request: Request, context: { params: Promise<{ id: string }> }) {

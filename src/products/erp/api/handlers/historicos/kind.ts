@@ -2,12 +2,12 @@ import { withErpHttp } from '@/products/erp/api/http/handler'
 import { NextResponse } from 'next/server'
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
 import { erpErrorResponse, erpFailure } from '@/products/erp/api/http/responses'
-import { signErpDocumentFile } from '@/products/erp/server/erpStorage'
+import { signErpDocumentFile } from '@/products/erp/server/core/storage'
 import {
   getDocumentFile,
   getDocumentHistory,
   getBillingHistory,
-} from '@/products/erp/server/erpHistoryRepository'
+} from '@/products/erp/server/core/historyRepository'
  async function handleGET(
   request: Request,
   context: { params: Promise<{ kind: string; id: string }> },

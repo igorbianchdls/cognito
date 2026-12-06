@@ -4,8 +4,8 @@ import { NextResponse } from 'next/server'
 
 import { erpErrorResponse } from '@/products/erp/api/http/responses'
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
-import { getErpEntitySummary } from '@/products/erp/server/erpRepository'
-import { getErpModuleCapability, isErpConnectedModuleId } from '@/products/erp/server/erpModuleRegistry'
+import { getErpEntitySummary } from '@/products/erp/server/core/repository'
+import { getErpModuleCapability, isErpConnectedModuleId } from '@/products/erp/shared/moduleAccess'
 
  async function handleGET(_request: Request, context: { params: Promise<{ entityId: string }> }) {
   const { entityId } = await context.params

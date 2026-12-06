@@ -3,8 +3,8 @@ import {createHash} from 'node:crypto'
 import {readFileSync,writeFileSync,mkdirSync,existsSync,renameSync} from 'node:fs'
 import dotenv from 'dotenv'
 import {connection,project} from './evolution-db.mjs'
-import {fiscalStorageConfiguration,fiscalPdfPath,uploadFiscalPdf,readFiscalPdf,FISCAL_PDF_BUCKET,FISCAL_PDF_MAX_BYTES} from '../../src/products/erp/server/fiscal/fiscalPdfStorage.ts'
-import {createServiceInvoiceLinkToken,SERVICE_INVOICE_PUBLIC_PATH,SERVICE_INVOICE_LINK_TTL_SECONDS} from '../../src/products/erp/server/fiscal/serviceInvoiceLinks.ts'
+import {fiscalStorageConfiguration,fiscalPdfPath,uploadFiscalPdf,readFiscalPdf,FISCAL_PDF_BUCKET,FISCAL_PDF_MAX_BYTES} from '../../src/products/erp/server/fiscal/pdf/fiscalPdfStorage.ts'
+import {createServiceInvoiceLinkToken,SERVICE_INVOICE_PUBLIC_PATH,SERVICE_INVOICE_LINK_TTL_SECONDS} from '../../src/products/erp/server/fiscal/nfse/serviceInvoiceLinks.ts'
 
 dotenv.config({path:'.env.local',quiet:true})
 const mode=process.argv[2],folder='.cache/fiscal-pdf-storage',db=connection()

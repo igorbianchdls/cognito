@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { commissionReport } from '../../../server/erpCommercialRepository'
+import { commissionReport } from '../../../server/vendas/commercialRepository'
 import { commissionReportSchema } from '../../../shared/commercialPolicyContracts'
 import { ErpDomainError } from '../../../shared/erpErrors'
 import { resolveErpApiAccess } from '../../http/access'

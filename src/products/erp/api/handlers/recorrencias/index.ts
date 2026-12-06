@@ -6,7 +6,7 @@ import {
   listRecurrenceHistory,
   listFinancialRecurrences,
   changeFinancialRecurrence,
-} from '@/products/erp/server/erpRoutineRepository'
+} from '@/products/erp/server/financeiro/recurrencesRepository'
 import { z } from 'zod'
 /** Corpo aceito (também documenta a API v1). */
 export const corpoAlterar = z

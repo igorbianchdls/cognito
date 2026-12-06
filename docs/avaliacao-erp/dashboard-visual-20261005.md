@@ -52,7 +52,7 @@ A sessão Clerk, navegação/imagem Next e o rodapé de usuário são substituí
 - `src/products/erp/frontend/modules/dashboards/visao-geral/OverviewDashboardView.tsx`: organização da Visão geral e tabelas compactas.
 - `src/products/erp/frontend/modules/dashboards/components/DashboardPage.tsx`: cabeçalho, filtros, navegação e carregamento.
 - `src/products/erp/frontend/modules/dashboards/components/DashboardViews.tsx`: cards, gráficos e formatação compartilhados.
-- `src/products/erp/server/dashboards/visaoGeralQueries.ts`: composição autorizada, resultado, clientes e vencimentos.
-- `src/products/erp/server/dashboards/drilldownLinks.ts`: links das parcelas e indicadores.
+- `src/products/erp/server/relatorios/dashboards/visaoGeralQueries.ts`: composição autorizada, resultado, clientes e vencimentos.
+- `src/products/erp/server/relatorios/dashboards/drilldownLinks.ts`: links das parcelas e indicadores.
 
 Implementação no workspace e validação local concluídas. Publicação em produção não integra esta execução; este relatório não confirma alteração do site publicado.

@@ -53,7 +53,7 @@ O schema `erp` contém 68 tabelas, 6 views, 254 índices, 334 FKs e 229 CHECKs. 
 
 ### P1 — Corrigir a geração de contratos antes de atender mensalidades
 
-Evidência: `src/products/erp/server/erpManagementRepository.ts`, linhas 332–400.
+Evidência: `src/products/erp/server/core/operationsRepository.ts`, linhas 332–400.
 
 1. A conversão `String(contract.proxima_geracao_em).slice(0, 10)` não trata o objeto Date retornado pelo driver PostgreSQL instalado. A consulta somente leitura `SELECT DATE '2026-01-31'` retornou Date; essa conversão produziu `Sat Jan 31`, e não `2026-01-31`.
 2. A função real `nextContractDate`, extraída do código e executada localmente, retornou `2026-03-03` ao avançar mensalmente de `2026-01-31`; de `2026-01-30`, retornou `2026-03-02`. É necessário definir uma regra de fim de mês e preservar a data de referência contratual.

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { payCommissions } from '../../../server/erpCommercialRepository'
+import { payCommissions } from '../../../server/vendas/commercialRepository'
 import { commissionPaymentSchema } from '../../../shared/commercialPolicyContracts'
 import { readErpIdempotencyKey } from '../../../shared/erpTransport'
 import { resolveErpApiAccess } from '../../http/access'

@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { valoresDaUrl } from '@/lib/api/esquemas'
 import { doServidor } from '@/products/analytics/server/pg'
-import type { ErpAccessContext } from '../../server/erpAccess'
+import type { ErpAccessContext } from '../../server/core/access'
 import { sessaoExterna } from '../http/sessaoExterna'
 import type { OperacaoErp } from './operacoes'
 

@@ -3,7 +3,7 @@ import {withErpHttp} from '../../http/handler'
 import {resolveErpApiAccess} from '../../http/access'
 import {parseErpBody,erpFailure} from '../../http/responses'
 import {serviceInvoiceEditSchema} from '../../../shared/serviceInvoiceContracts'
-import {editServiceInvoice,getServiceInvoice} from '../../../server/fiscal/serviceInvoiceRepository'
+import {editServiceInvoice,getServiceInvoice} from '../../../server/fiscal/nfse/serviceInvoiceRepository'
 
 type RouteContext={params:Promise<{id:string;operation?:string}>}
 const access=async(manage=false)=>resolveErpApiAccess(manage?'erp.vendas.gerenciar':'erp.vendas.visualizar')

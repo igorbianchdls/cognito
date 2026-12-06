@@ -6,7 +6,7 @@ import { erpFailure, erpErrorResponse as erpFailureResponse } from "@/products/e
 import { NextResponse } from 'next/server'
 
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
-import { confirmErpSale } from '@/products/erp/server/erpRepository'
+import { confirmErpSale } from '@/products/erp/server/core/repository'
 
 /** Corpo aceito (também documenta a API v1). */
 export const corpoConfirmar = z.object({values:z.object({expectedVersion:erpVersionSchema,motivo:z.string().max(1000).optional(),liberarCreditoMotivo:z.string().trim().min(3).max(500).optional()}).strict()}).strict()

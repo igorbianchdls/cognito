@@ -2,7 +2,7 @@ import {config} from 'dotenv'
 import {randomUUID} from 'node:crypto'
 import {runWithErpDatabaseContext} from '../../src/lib/erpDatabaseContext'
 import {runWithErpTransactionClient,withTransaction,runQuery,closePool} from '../../src/lib/postgres'
-import {createServiceInvoice,getServiceInvoice,actOnServiceInvoice} from '../../src/products/erp/server/fiscal/serviceInvoiceRepository'
+import {createServiceInvoice,getServiceInvoice,actOnServiceInvoice} from '../../src/products/erp/server/fiscal/nfse/serviceInvoiceRepository'
 config({path:'.env.local',quiet:true})
 async function main(){try{await runWithErpDatabaseContext({tenantId:2,userId:3,statementTimeoutMs:30000},async()=>{
  const customer=(await runQuery('SELECT id FROM erp.entidades WHERE empresa_id=$1 AND eh_cliente AND ativo AND excluido_em IS NULL ORDER BY id LIMIT 1',[2]))[0]

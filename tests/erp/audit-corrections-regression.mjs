@@ -14,9 +14,9 @@ function load(path, dependencies) {
   },loaded,loaded.exports)
   return loaded.exports
 }
-const reports=load('src/products/erp/server/erpFinancialReports.ts',{
-  './erpBusinessDate':{ERP_TODAY_SQL:'CURRENT_DATE'},
-  './erpRepository':{financialCompositionSql:()=>{throw new Error('Not part of these fixtures')}}
+const reports=load('src/products/erp/server/relatorios/financialReports.ts',{
+  '../core/businessDate':{ERP_TODAY_SQL:'CURRENT_DATE'},
+  '../core/repository':{financialCompositionSql:()=>{throw new Error('Not part of these fixtures')}}
 })
 const db=connection(), result={readOnly:true,fixturesOnly:true,checks:{}}
 async function queryFixture(sql,tables) {
@@ -76,7 +76,7 @@ try {
 
 import crypto from 'node:crypto'
 const errors = load('src/products/erp/shared/erpErrors.ts', {})
-const identity = load('src/products/erp/server/erpCommercialIdempotency.ts', {'node:crypto':crypto,'../shared/erpErrors':errors})
+const identity = load('src/products/erp/server/vendas/commercialIdempotency.ts', {'node:crypto':crypto,'../shared/erpErrors':errors})
 const noWrite = {query:async sql=>{assert.match(sql,/^SELECT pg_advisory_xact_lock/);return {rows:[]}}}
 const firstHash=await identity.commercialRequest(noWrite,2,'devolucao','key',{saleId:1,values:{a:1,b:2}})
 assert.equal(firstHash,await identity.commercialRequest(noWrite,2,'devolucao','key',{values:{b:2,a:1},saleId:1}))
@@ -98,9 +98,9 @@ const replayClient={query:async(sql)=>{
  if(sql.includes('FROM erp.devolucoes d'))return {rows:[{id:'71',venda_id:'1',valor_total:'20',tratamento:'credito'}]}
  writes++;throw new Error('Unexpected replay query '+sql)
 }}
-const deps={'@/lib/postgres':{withTransaction:fn=>fn(replayClient)},'@/products/erp/shared/erpErrors':errors,'./erpCommercialIdempotency':identity}
-const returns=isolated('src/products/erp/server/erpReturnsRepository.ts',deps)
-const commercial=isolated('src/products/erp/server/erpCommercialRepository.ts',deps)
+const deps={'@/lib/postgres':{withTransaction:fn=>fn(replayClient)},'@/products/erp/shared/erpErrors':errors,'./commercialIdempotency':identity}
+const returns=isolated('src/products/erp/server/vendas/returnsRepository.ts',deps)
+const commercial=isolated('src/products/erp/server/vendas/commercialRepository.ts',deps)
 for(const [operation,run,payload] of [
  ['devolucao',v=>returns.createSaleReturn({tenantId:2,actorId:3,saleId:1,idempotencyKey:'key',values:v}),v=>({saleId:1,values:v})],
  ['credito_devolucao',v=>returns.useCustomerCredit({tenantId:2,actorId:3,returnId:71,idempotencyKey:'key',values:v}),v=>({returnId:71,values:v})],
@@ -139,7 +139,7 @@ const linkedClient={query:async(sql)=>{
  if(sql.startsWith('SELECT'))return {rows:[]}
  mutations.push(sql);return {rows:[]}
 }}
-const crud=load('src/products/erp/server/erpCrudRepository.ts',{'./erpPeriodRepository':{assertErpPeriodOpen:async()=>{}},'../shared/erpErrors':errors,'../shared/erpMoney':{sumMoney:v=>v.reduce((a,b)=>a+b,0)}})
+const crud=load('src/products/erp/server/core/crudRepository.ts',{'../contabilidade/periodRepository':{assertErpPeriodOpen:async()=>{}},'../shared/erpErrors':errors,'../shared/erpMoney':{sumMoney:v=>v.reduce((a,b)=>a+b,0)}})
 await assert.rejects(crud.changeManualFinancialTitle(linkedClient,2,3,'pagar',55,{motivo:'Test'},true,'api'),e=>e.status===409)
 assert.equal(mutations.length,0);linked=false
 await crud.changeManualFinancialTitle(linkedClient,2,3,'pagar',55,{motivo:'Test'},true,'api')
@@ -149,9 +149,9 @@ result.checks.linkedPayable='generated title protected; ordinary manual title re
 // Export uses every page, including the final partial page, inside a read snapshot.
 const fixtures=Array.from({length:251},(_,i)=>({id:String(i+1),nome:'Client',__total:251}))
 let snapshot=false,pages=0
-const importer=load('src/products/erp/server/erpImportRepository.ts',{
+const importer=load('src/products/erp/server/core/importRepository.ts',{
  'node:crypto':crypto,'@/lib/postgres':{runWithErpReadSnapshot:async fn=>{snapshot=true;try{return await fn()}finally{snapshot=false}}},
- '@/products/erp/server/erpRepository':{listErpEntityRecords:async({page,pageSize})=>{assert(snapshot);pages++;return fixtures.slice((page-1)*pageSize,page*pageSize)}},'../shared/erpErrors':errors
+ '@/products/erp/server/core/repository':{listErpEntityRecords:async({page,pageSize})=>{assert(snapshot);pages++;return fixtures.slice((page-1)*pageSize,page*pageSize)}},'../shared/erpErrors':errors
 })
 const exported=await importer.exportErpRecords(2,'clientes')
 assert.equal(exported.length,251);assert.equal(pages,3);assert.equal(new Set(exported.map(r=>r.id)).size,251);assert(!('__total' in exported[0]))

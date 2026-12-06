@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server'
 
 import { erpErrorResponse, parseErpBody } from '@/products/erp/api/http/responses'
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
-import { runQuoteAction } from '@/products/erp/server/erpProfessionalRepository'
+import { runQuoteAction } from '@/products/erp/server/servicos/ordensServicoRepository'
 import { quoteActionSchema } from '@/products/erp/shared/professionalContracts'
 
  async function handlePOST(request: Request, context: { params: Promise<{ id: string }> }) {

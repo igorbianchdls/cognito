@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 
 import { assertErpTenantScopedQuery } from '../../src/lib/postgres'
 import { runWithErpDatabaseContext } from '../../src/lib/erpDatabaseContext'
-import { getErpModuleCapability } from '../../src/products/erp/server/erpModuleRegistry'
-import { getErpOperationCapability } from '../../src/products/erp/server/erpOperationAccess'
+import { getErpModuleCapability } from '../../src/products/erp/shared/moduleAccess'
+import { getErpOperationCapability } from '../../src/products/erp/shared/operationAccess'
 
 assert.equal(getErpModuleCapability('clientes', 'read'), 'erp.cadastros.visualizar')
 assert.equal(getErpModuleCapability('pedidos', 'manage'), 'erp.vendas.gerenciar')

@@ -5,9 +5,9 @@ import { erpFailure, erpErrorResponse as erpFailureResponse } from "@/products/e
 import { NextResponse } from 'next/server'
 
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
-import { ERP_STOCK_RESOURCES, getErpOperationCapability } from '@/products/erp/server/erpOperationAccess'
-import { createManagementOperation, listManagementOperation } from '@/products/erp/server/erpManagementRepository'
-import { createStockOperation, listStockOperation } from '@/products/erp/server/erpStockRepository'
+import { ERP_STOCK_RESOURCES, getErpOperationCapability } from '@/products/erp/shared/operationAccess'
+import { createManagementOperation, listManagementOperation } from '@/products/erp/server/core/operationsRepository'
+import { createStockOperation, listStockOperation } from '@/products/erp/server/estoque/stockRepository'
 
 function csvCell(value: unknown) {
   const text = String(value ?? '')

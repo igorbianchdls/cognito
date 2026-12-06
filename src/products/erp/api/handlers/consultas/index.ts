@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { lookupCep, lookupCnpj } from '../../../server/erpPublicLookups'
+import { lookupCep, lookupCnpj } from '../../../server/core/publicLookups'
 import { resolveErpApiAccess } from '../../http/access'
 import { withErpHttp } from '../../http/handler'
 import { ErpDomainError } from '../../../shared/erpErrors'

@@ -25,20 +25,37 @@ export type FiscalModel=z.infer<typeof fiscalModelSchema>
 export type FiscalReturn=z.infer<typeof fiscalReturnSchema>
 export type FiscalAttempt=z.input<typeof fiscalAttemptSchema>
 
-/** The future adapter normalizes its own payloads. Accepted requests are not authorized notes. */
+/** Each provider normalizes its own payloads inside its adapter (server/fiscal/providers). Nothing provider-specific
+ * leaves the adapter. Accepted requests are not authorized notes. */
 export interface FiscalProviderAdapter {
   readonly id:string
   readonly models:readonly FiscalModel[]
+  /** True for providers that never transmit to a tax authority (no fiscal validity). */
+  readonly simulated:boolean
   emit(request:FiscalProviderRequest):Promise<FiscalProviderResult>
   consult(request:Omit<FiscalProviderRequest,'payload'>):Promise<FiscalProviderResult>
   cancel(request:FiscalProviderRequest):Promise<FiscalProviderResult>
+  /** Authenticates a provider notification. Returns null when the signature or format is not trusted. */
+  verifyWebhook?(request:FiscalWebhookRequest):Promise<FiscalWebhookEvent|null>
 }
 export type FiscalProviderRequest={
   ambiente:FiscalEnvironment;referencia_externa:string;payload:Record<string,unknown>
   // Resolve this reference on the server; never store the resolved credential in requests/audit.
   token_secret_ref:string
 }
+export type FiscalProviderStatus='aguardando_retorno'|'emitida'|'falha'|'cancelada'|'resultado_desconhecido'
+export type FiscalProviderError={codigo:string;campo:string;mensagem:string}
+/** Dados da nota autorizada, já sem nomes de campo do provedor. */
+export type FiscalAuthorization={numero?:string;chave_acesso?:string;codigo_verificacao?:string}
 export type FiscalProviderResult={
-  status:'aguardando_retorno'|'emitida'|'falha'|'cancelada'|'resultado_desconhecido'
+  status:FiscalProviderStatus
   resposta:Record<string,unknown>;http_status?:number
+  codigo?:string;mensagem?:string;protocolo?:string;erros?:FiscalProviderError[]
+  autorizacao?:FiscalAuthorization
+}
+export type FiscalWebhookRequest={headers:Headers;body:string}
+/** Normalized notification: what changed on which note, without any provider-specific field names. */
+export type FiscalWebhookEvent={
+  ambiente:FiscalEnvironment;referencia_externa:string;evento_externo_id?:string
+  resultado:FiscalProviderResult;payload:Record<string,unknown>
 }

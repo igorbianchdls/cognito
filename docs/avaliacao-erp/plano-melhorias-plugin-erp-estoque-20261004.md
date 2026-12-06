@@ -55,7 +55,7 @@ Os diagnósticos usaram SQL e repositórios reais, catálogo local com as migra�
 | Kits aceitam ciclo | Kit A contém B e kit B contém A foram cadastrados. | A composição precisa de uma regra consistente com a expansão das reservas. |
 | Repetição de movimento ignora mudança no conteúdo | Mesma chave com quantidades 1 e 7 devolveu o primeiro movimento. | A resposta não informa que a segunda solicitação tem conteúdo diferente. |
 
-Evidências centrais: `src/products/erp/server/erpStockRepository.ts`, `src/products/erp/server/erpOperationAccess.ts` e políticas do catálogo atual.
+Evidências centrais: `src/products/erp/server/estoque/stockRepository.ts`, `src/products/erp/server/erpOperationAccess.ts` e políticas do catálogo atual.
 
 ### Outros pontos a tratar
 

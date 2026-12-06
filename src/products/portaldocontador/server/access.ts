@@ -2,7 +2,7 @@ import { ensureClerkTenantBootstrap } from "@/products/auth/server/clerkTenantBo
 import { effectiveCapabilities } from "@/products/auth/server/accessPolicy";
 import { runQuery } from "@/lib/postgres";
 import { ErpDomainError } from "@/products/erp/shared/erpErrors";
-import type { ErpAccessContext } from "@/products/erp/server/erpAccess";
+import type { ErpAccessContext } from "@/products/erp/server/core/access";
 import type {
   ErpAccessProfile,
   ErpCapability,

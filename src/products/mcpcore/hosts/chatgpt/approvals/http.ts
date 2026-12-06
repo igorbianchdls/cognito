@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { resolveErpSession } from '@/products/erp/server/erpAccess'
+import { resolveErpSession } from '@/products/erp/server/core/access'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { getPluginConfig } from '../config'
 import { PluginError } from '@/products/mcpcore/shared/contracts'

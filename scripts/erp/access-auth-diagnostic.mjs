@@ -40,7 +40,7 @@ try {
     finally { await db.query('ROLLBACK') }
   }
   stage = 'clerk_profile_and_bootstrap'
-  const session = await load('@/products/erp/server/erpAccess').resolveErpSession()
+  const session = await load('@/products/erp/server/core/access').resolveErpSession()
   assert(session, 'Owner session was not resolved')
   assert.equal(session.tenantId, 2)
   assert.equal(session.sharedUserId, 3)

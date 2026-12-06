@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { attachmentDownload, removeAttachment } from '../../../server/erpAttachments'
+import { attachmentDownload, removeAttachment } from '../../../server/core/attachments'
 import { ErpDomainError } from '../../../shared/erpErrors'
 import { resolveErpApiSession } from '../../http/access'
 import { withErpHttp } from '../../http/handler'

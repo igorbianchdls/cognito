@@ -5,7 +5,7 @@ import {config} from 'dotenv'
 import {connection,project} from './evolution-db.mjs'
 import {getErpDatabaseContext,runWithErpDatabaseContext} from '../../src/lib/erpDatabaseContext'
 import {runWithErpTransactionClient,closePool,type SQLClient} from '../../src/lib/postgres'
-import {generateServiceInvoicePdf} from '../../src/products/erp/server/fiscal/serviceInvoiceRepository'
+import {generateServiceInvoicePdf} from '../../src/products/erp/server/fiscal/nfse/serviceInvoiceRepository'
 
 config({path:'.env.local',quiet:true})
 assert(process.argv.includes('--apply')&&process.argv.includes('--project='+project),'Informe --apply --project='+project)

@@ -4,19 +4,19 @@ import { sourceLoader } from '../../../tests/erp/accounting-test-runtime.mjs'
 config({ path: '.env.local', quiet: true })
 const load = sourceLoader(), pg = load('@/lib/postgres')
 const context = load('@/lib/erpDatabaseContext')
-const repo = load('@/products/erp/server/erpRepository')
-const professional = load('@/products/erp/server/erpProfessionalRepository')
-const returns = load('@/products/erp/server/erpReturnsRepository')
-const finance = load('@/products/erp/server/erpFinanceRepository')
-const management = load('@/products/erp/server/erpManagementRepository')
-const stockRepo = load('@/products/erp/server/erpStockRepository')
+const repo = load('@/products/erp/server/core/repository')
+const professional = load('@/products/erp/server/servicos/ordensServicoRepository')
+const returns = load('@/products/erp/server/vendas/returnsRepository')
+const finance = load('@/products/erp/server/financeiro/financeRepository')
+const management = load('@/products/erp/server/core/operationsRepository')
+const stockRepo = load('@/products/erp/server/estoque/stockRepository')
 
-const contracts=load('@/products/erp/server/erpSalesContracts')
-const commercial=load('@/products/erp/server/erpCommercialRepository'), budget=load('@/products/erp/server/erpBudget')
+const contracts=load('@/products/erp/server/vendas/salesContracts')
+const commercial=load('@/products/erp/server/vendas/commercialRepository'), budget=load('@/products/erp/server/contabilidade/budget')
 
 import { writeFile } from 'node:fs/promises'
 const actor={tenantId:2,actorId:3}, results=[], findings=[], rollback=new Error('QA_ROLLBACK_ONLY')
-const today=load('@/products/erp/server/erpBusinessDate').erpToday()
+const today=load('@/products/erp/server/core/businessDate').erpToday()
 let lastQuery='',seq=0
 const key=label=>'QA-OTTO-20261014-'+label+'-'+(++seq)
 try {
@@ -48,7 +48,7 @@ await context.runWithErpDatabaseContext({tenantId:2,userId:3,timeZone:'America/S
  const commissions=async(seller)=>commercial.commissionReport(2,{inicio:today,fim:today,vendedor_id:seller})
  const cashReceipt=async(saleId,value)=>{const ar=await rowsAR(saleId);return repo.settleReceivableInstallment({...actor,id:Number(ar[0].id),idempotencyKey:key('PAY'),values:{valor:value,conta_financeira_id:21,metodo_pagamento_id:21,data_pagamento:today}})}
 
- const periods=load('@/products/erp/server/erpPeriodRepository')
+ const periods=load('@/products/erp/server/contabilidade/periodRepository')
  const title=async(side,value=1000,entity)=>{
   if(side==='receber'){const s=await makeSale([{tipo:'servico',item_id:65,quantidade:1,valor_unitario:value}],entity?{cliente_id:entity}:{});return {id:Number((await rowsAR(s.saleId))[0].id),saleId:s.saleId,entity:entity||294}}
   const t=await repo.createErpEntityRecord({...actor,entityId:'contas-a-pagar',idempotencyKey:key('AP'),values:{fornecedor_id:entity||295,descricao:key('QA-OTTO-FIN'),valor_total:value,categoria_id:128,data_competencia:today,data_vencimento:today,conta_financeira_id:21,metodo_pagamento_id:21}});return {id:Number(t.id),entity:entity||295}

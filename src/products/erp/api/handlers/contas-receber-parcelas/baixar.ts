@@ -1,7 +1,7 @@
 import { withErpHttp } from '@/products/erp/api/http/handler'
 import { NextResponse } from 'next/server'
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
-import { settleReceivableInstallment } from '@/products/erp/server/erpRepository'
+import { settleReceivableInstallment } from '@/products/erp/server/core/repository'
 import { ErpDomainError, erpErrorResponse, parseErpBody } from '@/products/erp/api/http/responses'
 import { erpCreateEnvelopeSchema, readErpIdempotencyKey } from '@/products/erp/shared/erpTransport'
 type RouteContext = { params: Promise<{ id: string }> }

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { listSaleReturns } from '../../../server/erpReturnsRepository'
+import { listSaleReturns } from '../../../server/vendas/returnsRepository'
 import { resolveErpApiAccess } from '../../http/access'
 import { withErpHttp } from '../../http/handler'
 

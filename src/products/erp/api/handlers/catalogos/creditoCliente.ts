@@ -2,7 +2,7 @@ import { withErpHttp } from '@/products/erp/api/http/handler'
 import { erpFailure } from '@/products/erp/api/http/responses'
 import { NextResponse } from 'next/server'
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
-import { getCustomerCreditSummary } from '@/products/erp/server/erpCommercialRules'
+import { getCustomerCreditSummary } from '@/products/erp/server/vendas/commercialRules'
 
 // Resumo de crédito do cliente (em aberto, vencido, limite, disponível) para quem vê o cadastro: o vendedor confere
 // antes de vender, sem acesso aos títulos do financeiro.

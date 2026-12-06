@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { listCommissionRules, saveCommissionRule } from '../../../server/erpCommercialRepository'
+import { listCommissionRules, saveCommissionRule } from '../../../server/vendas/commercialRepository'
 import { commissionRuleSchema } from '../../../shared/commercialPolicyContracts'
 import { resolveErpApiAccess } from '../../http/access'
 import { parseErpBody } from '../../http/responses'

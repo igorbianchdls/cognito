@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { readFinancialTitleWithVersion, changeFinancialTitle } from '../../../server/erpFinancialTitles'
+import { readFinancialTitleWithVersion, changeFinancialTitle } from '../../../server/financeiro/financialTitles'
 import { readFinancialSide, financialTitleBody, financialTitleDeleteBody, readTitlePrecondition } from '../../contracts/financialTitles'
 import { resolveErpApiAccess } from '../../http/access'
 import { parseErpBody } from '../../http/responses'

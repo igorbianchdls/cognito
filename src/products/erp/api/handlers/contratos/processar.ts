@@ -4,7 +4,7 @@ import { erpFailure, parseErpBody, erpErrorResponse as erpFailureResponse } from
 import { NextResponse } from 'next/server'
 
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
-import { processDueSalesContracts } from '@/products/erp/server/erpManagementRepository'
+import { processDueSalesContracts } from '@/products/erp/server/core/operationsRepository'
 
  async function handlePOST(request: Request) {
   const tenant = await resolveErpAccess('erp.vendas.gerenciar')

@@ -4,7 +4,7 @@ import { config } from 'dotenv'
 import { connection } from '../../scripts/erp/evolution-db.mjs'
 import { closePool } from '../../src/lib/postgres'
 import { runWithErpDatabaseContext } from '../../src/lib/erpDatabaseContext'
-import { loadDashboard } from '../../src/products/erp/server/dashboards/dashboardService'
+import { loadDashboard } from '../../src/products/erp/server/relatorios/dashboards/dashboardService'
 import {
   DASHBOARD_IDS,
   dashboardFilterSchema,
@@ -13,10 +13,10 @@ import {
   type DashboardId,
   type DashboardResponse,
 } from '../../src/products/erp/shared/dashboardContracts'
-import { loadDashboardRecords } from '../../src/products/erp/server/dashboards/drilldownQueries'
-import { cashResultSql } from '../../src/products/erp/server/erpCashReport'
+import { loadDashboardRecords } from '../../src/products/erp/server/relatorios/dashboards/drilldownQueries'
+import { cashResultSql } from '../../src/products/erp/server/financeiro/cashReport'
 import { ERP_CAPABILITIES } from '../../src/products/erp/shared/professionalContracts'
-import type { ErpAccessContext } from '../../src/products/erp/server/erpAccess'
+import type { ErpAccessContext } from '../../src/products/erp/server/core/access'
 config({ path: '.env.local', quiet: true })
 const db = connection(),
   report = {

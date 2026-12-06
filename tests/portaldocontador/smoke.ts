@@ -19,8 +19,8 @@ import {
   portalQuerySchema,
   PORTAL_READ_CAPABILITIES,
 } from "../../src/products/portaldocontador/shared/contracts";
-import { erpReadService } from "../../src/products/erp/server/erpReadService";
-import type { ErpAccessContext } from "../../src/products/erp/server/erpAccess";
+import { erpReadService } from "../../src/products/erp/server/core/readService";
+import type { ErpAccessContext } from "../../src/products/erp/server/core/access";
 Object.assign(process.env, dotenv.parse(readFileSync(".env.local")));
 const checks: string[] = [];
 const session: ErpAccessContext = {
