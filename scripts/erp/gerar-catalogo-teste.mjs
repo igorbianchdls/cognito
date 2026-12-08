@@ -22,6 +22,11 @@ const consultas = {
   views: `SELECT * FROM pg_views WHERE schemaname IN ('erp','shared') ORDER BY schemaname,viewname`,
   functions: `SELECT n.nspname AS schema,p.proname AS name,p.prosecdef,p.proconfig,pg_get_functiondef(p.oid) AS definition FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('erp','shared') AND p.prokind='f' ORDER BY 1,2`,
   grants: `SELECT table_schema,table_name,grantee,privilege_type FROM information_schema.role_table_grants WHERE table_schema IN ('erp','shared') AND grantee IN ('anon','authenticated','erp_runtime','PUBLIC') ORDER BY 1,2,3,4`,
+  // Permissões só em algumas colunas (ex.: UPDATE(status,...)): as que a tabela inteira não já concede.
+  columnGrants: `SELECT c.table_schema,c.table_name,c.column_name,c.grantee,c.privilege_type FROM information_schema.column_privileges c
+    WHERE c.table_schema IN ('erp','shared') AND c.grantee IN ('anon','authenticated','erp_runtime','PUBLIC')
+    AND NOT EXISTS (SELECT 1 FROM information_schema.role_table_grants t WHERE t.table_schema=c.table_schema AND t.table_name=c.table_name AND t.grantee=c.grantee AND t.privilege_type=c.privilege_type)
+    ORDER BY 1,2,4,5,3`,
   // Configuração de referência (não são dados de empresas): os perfis de acesso padrão e suas capacidades.
   perfis: `SELECT id, nome FROM shared.perfis_acesso WHERE id IN ('administrador','financeiro','vendas','compras','estoque','consulta','contador') ORDER BY id`,
   permissoes: `SELECT perfil_acesso_id, capability FROM shared.permissoes_perfil WHERE perfil_acesso_id IN ('administrador','financeiro','vendas','compras','estoque','consulta','contador') ORDER BY 1, 2`,

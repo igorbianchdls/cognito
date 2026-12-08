@@ -17,15 +17,17 @@ export function FiscalProviderSection({enabled,onChanged}:{enabled:boolean;onCha
  const [data,setData]=useState<Provider|null>(null),[unavailable,setUnavailable]=useState(false)
  const [provedor,setProvedor]=useState('simulador_local'),[ambiente,setAmbiente]=useState<'homologacao'|'producao'>('homologacao')
  const [chave,setChave]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('')
- const load=useCallback(async()=>{
-  try{const result=await parseErpResponse<Provider>(await fetch(URL_PROVEDOR,{cache:'no-store'}));setData(result);setProvedor(result.provedor);setAmbiente(result.ambiente);setUnavailable(false)}
+ // keepChoice: depois de salvar a chave, a escolha de provedor/ambiente que a pessoa está fazendo continua na tela.
+ const load=useCallback(async(keepChoice=false)=>{
+  try{const result=await parseErpResponse<Provider>(await fetch(URL_PROVEDOR,{cache:'no-store'}));setData(result)
+   if(!keepChoice){setProvedor(result.provedor);setAmbiente(result.ambiente)};setUnavailable(false)}
   catch{setUnavailable(true)}
  },[])
  useEffect(()=>{if(enabled)void load()},[enabled,load])
  const credential=data?.credenciais[provedor]
  async function saveKey(){
   if(!chave.trim())return;setBusy(true);setError('');setMessage('')
-  try{const result=await send<{final:string}>('POST',{provedor,chave:chave.trim()});setChave('');setMessage(`Chave salva (final ${result.final}) e aviso de retorno cadastrado no provedor.`);await load()}
+  try{const result=await send<{final:string}>('POST',{provedor,chave:chave.trim()});setChave('');setMessage(`Chave salva (final ${result.final}) e aviso de retorno cadastrado no provedor. Agora clique em “Usar este provedor”.`);await load(true)}
   catch(e){setError(e instanceof Error?e.message:'Não foi possível salvar a chave.')}finally{setBusy(false)}
  }
  async function apply(){
@@ -48,9 +50,9 @@ export function FiscalProviderSection({enabled,onChanged}:{enabled:boolean;onCha
      :`Agora: ${data.provedores.find(p=>p.id===data.provedor)?.nome??data.provedor} em ${data.ambiente==='producao'?'produção (notas com validade fiscal)':'homologação (teste, sem validade fiscal)'}.`}
    </p>
    <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">
-    <Label>Provedor<select value={provedor} onChange={e=>setProvedor(e.target.value)} className="h-9 rounded-md border px-2 text-sm">
+    <Label className="grid">Provedor<select value={provedor} onChange={e=>setProvedor(e.target.value)} className="mt-1 block h-9 w-full rounded-md border bg-white px-2 text-sm">
      {data.provedores.map(p=><option key={p.id} value={p.id}>{p.nome}</option>)}</select></Label>
-    {provedor!=='simulador_local'?<Label>Ambiente<select value={ambiente} onChange={e=>setAmbiente(e.target.value as 'homologacao'|'producao')} className="h-9 rounded-md border px-2 text-sm">
+    {provedor!=='simulador_local'?<Label className="grid">Ambiente<select value={ambiente} onChange={e=>setAmbiente(e.target.value as 'homologacao'|'producao')} className="mt-1 block h-9 w-full rounded-md border bg-white px-2 text-sm">
      <option value="homologacao">Homologação (teste)</option><option value="producao">Produção (validade fiscal)</option></select></Label>:null}
    </fieldset>
    {provedor!=='simulador_local'?<div className="grid gap-2 rounded-lg bg-gray-50 p-3 text-sm">

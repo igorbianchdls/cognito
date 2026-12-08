@@ -84,6 +84,7 @@ async function restoreCatalog(catalog = baseCatalog) {
   }
   for (const table of catalog.rls.filter(x => x.relkind==='r'&&x.relrowsecurity)) await db.exec(`ALTER TABLE ${qualified(table.schema,table.relname)} ENABLE ROW LEVEL SECURITY`);
   for (const g of catalog.grants) await db.exec(`GRANT ${g.privilege_type} ON ${qualified(g.table_schema,g.table_name)} TO ${g.grantee==='PUBLIC'?'PUBLIC':ident(g.grantee)}`);
+  for (const g of catalog.columnGrants ?? []) await db.exec(`GRANT ${g.privilege_type}(${ident(g.column_name)}) ON ${qualified(g.table_schema,g.table_name)} TO ${g.grantee==='PUBLIC'?'PUBLIC':ident(g.grantee)}`);
   for (const r of catalog.perfis ?? []) await db.query('INSERT INTO shared.perfis_acesso (id, nome) VALUES ($1, $2) ON CONFLICT DO NOTHING', [r.id, r.nome]);
   for (const r of catalog.permissoes ?? []) await db.query('INSERT INTO shared.permissoes_perfil (perfil_acesso_id, capability) VALUES ($1, $2) ON CONFLICT DO NOTHING', [r.perfil_acesso_id, r.capability]);
   await db.exec('GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA erp TO erp_runtime,authenticated; GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA shared TO erp_runtime,authenticated;');

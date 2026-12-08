@@ -88,8 +88,6 @@ async function main(){
  // O catálogo já traz a migração depois que ela chega à produção; antes disso, ela é aplicada aqui por cima.
  const migration=readFileSync('supabase/migrations/20261208100000_erp_fiscal_provedores.sql','utf8')
  if(!(await one(`SELECT to_regclass('erp.credenciais_fiscais') AS t`)).t)await db.exec(migration)
- // O catálogo guarda só permissões por tabela; as por coluna vêm da própria migração.
- else for(const grant of migration.match(/^GRANT UPDATE\([^;]+;/gm)??[])await db.exec(grant)
  await db.exec(`BEGIN;
   INSERT INTO shared.empresas(id,name,slug) VALUES(1,'Empresa fictícia','fiscal-a'),(2,'Outra empresa','fiscal-b');
   INSERT INTO shared.usuarios(id,email,full_name,clerk_user_id) VALUES(1,'dono@example.invalid','Dono','local_dono'),(2,'vendas@example.invalid','Vendas','local_vendas');

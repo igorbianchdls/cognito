@@ -1,5 +1,5 @@
 {
- "date": "2026-12-08T14:18:23.069Z",
+ "date": "2026-12-08T14:28:36.805Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -53394,6 +53394,92 @@
   {
    "table_schema": "erp",
    "table_name": "vw_posicao_estoque",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  }
+ ],
+ "columnGrants": [
+  {
+   "table_schema": "erp",
+   "table_name": "certificados_fiscais",
+   "column_name": "ativo",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "certificados_fiscais",
+   "column_name": "atualizado_em",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "certificados_fiscais",
+   "column_name": "atualizado_por",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "certificados_fiscais",
+   "column_name": "substituido_em",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "column_name": "ativo",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "column_name": "atualizado_em",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "column_name": "atualizado_por",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "column_name": "substituido_em",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "column_name": "ultimo_teste",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "column_name": "validada_em",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "column_name": "webhook_id",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "column_name": "webhook_segredo_cifrado",
    "grantee": "erp_runtime",
    "privilege_type": "UPDATE"
   }

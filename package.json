@@ -28,6 +28,7 @@
     "erp:fiscal-providers-smoke": "tsx tests/erp/fiscal-providers-smoke.ts",
     "erp:fiscal-notaas-smoke": "tsx tests/erp/fiscal-notaas-smoke.ts",
     "erp:fiscal-notaas-fluxo": "node tests/erp/fiscal-notaas-fluxo.mjs",
+    "erp:fiscal-notaas-tela": "node tests/erp/fiscal-notaas-tela.mjs",
     "erp:api-catalog": "node scripts/erp/api-catalog.mjs",
     "erp:api-catalog:write": "node scripts/erp/api-catalog.mjs --write",
     "erp:api-http-smoke": "node tests/erp/api-http-smoke.mjs",
