@@ -1,5 +1,5 @@
 {
- "date": "2026-12-01T19:36:16.415Z",
+ "date": "2026-12-08T13:53:52.823Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -1398,6 +1398,286 @@
    "column_default": "'{}'::jsonb",
    "numeric_precision": null,
    "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "certificados_fiscais",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "certificados_fiscais",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "certificados_fiscais",
+   "column_name": "configuracao_fiscal_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "certificados_fiscais",
+   "column_name": "cnpj",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "certificados_fiscais",
+   "column_name": "titular",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "certificados_fiscais",
+   "column_name": "emissor",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "certificados_fiscais",
+   "column_name": "numero_serie",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "certificados_fiscais",
+   "column_name": "impressao_digital",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "certificados_fiscais",
+   "column_name": "valido_de",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "certificados_fiscais",
+   "column_name": "valido_ate",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "certificados_fiscais",
+   "column_name": "caminho",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "certificados_fiscais",
+   "column_name": "tamanho_bytes",
+   "data_type": "integer",
+   "udt_name": "int4",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 32,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "certificados_fiscais",
+   "column_name": "hash_sha256",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "certificados_fiscais",
+   "column_name": "senha_cifrada",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "certificados_fiscais",
+   "column_name": "ativo",
+   "data_type": "boolean",
+   "udt_name": "bool",
+   "is_nullable": "NO",
+   "column_default": "true",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "certificados_fiscais",
+   "column_name": "substituido_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "certificados_fiscais",
+   "column_name": "criado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "certificados_fiscais",
+   "column_name": "criado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "certificados_fiscais",
+   "column_name": "atualizado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "certificados_fiscais",
+   "column_name": "atualizado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
    "is_identity": "NO",
    "is_generated": "NEVER",
    "generation_expression": null
@@ -28548,6 +28828,142 @@
   },
   {
    "schema": "erp",
+   "table_name": "certificados_fiscais",
+   "name": "certificados_fiscais_atualizado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (atualizado_por) REFERENCES shared.usuarios(id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "certificados_fiscais",
+   "name": "certificados_fiscais_caminho_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((caminho ~ '^[0-9]+/certificados/[0-9a-f]{64}\\.pfx\\.enc$'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "certificados_fiscais",
+   "name": "certificados_fiscais_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((valido_ate > valido_de))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "certificados_fiscais",
+   "name": "certificados_fiscais_check1",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((ativo OR (substituido_em IS NOT NULL)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "certificados_fiscais",
+   "name": "certificados_fiscais_cnpj_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((cnpj ~ '^[0-9]{14}$'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "certificados_fiscais",
+   "name": "certificados_fiscais_criado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (criado_por) REFERENCES shared.usuarios(id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "certificados_fiscais",
+   "name": "certificados_fiscais_emissor_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((emissor IS NULL) OR (length(emissor) <= 300)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "certificados_fiscais",
+   "name": "certificados_fiscais_empresa_id_configuracao_fiscal_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, configuracao_fiscal_id) REFERENCES erp.configuracoes_fiscais(empresa_id, id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "certificados_fiscais",
+   "name": "certificados_fiscais_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "certificados_fiscais",
+   "name": "certificados_fiscais_empresa_id_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "certificados_fiscais",
+   "name": "certificados_fiscais_hash_sha256_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((hash_sha256 ~ '^[0-9a-f]{64}$'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "certificados_fiscais",
+   "name": "certificados_fiscais_impressao_digital_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((impressao_digital ~ '^[0-9a-f]{64}$'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "certificados_fiscais",
+   "name": "certificados_fiscais_numero_serie_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((length(numero_serie) >= 1) AND (length(numero_serie) <= 100)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "certificados_fiscais",
+   "name": "certificados_fiscais_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "certificados_fiscais",
+   "name": "certificados_fiscais_senha_cifrada_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((senha_cifrada ~ '^v[0-9]+:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+$'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "certificados_fiscais",
+   "name": "certificados_fiscais_tamanho_bytes_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((tamanho_bytes >= 100) AND (tamanho_bytes <= 65536)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "certificados_fiscais",
+   "name": "certificados_fiscais_titular_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((length(titular) >= 1) AND (length(titular) <= 300)))"
+  },
+  {
+   "schema": "erp",
    "table_name": "cobrancas",
    "name": "cobrancas_atualizado_por_fkey",
    "type": "f",
@@ -38675,6 +39091,34 @@
   },
   {
    "schemaname": "erp",
+   "tablename": "certificados_fiscais",
+   "indexname": "certificados_fiscais_ativo_idx",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX certificados_fiscais_ativo_idx ON erp.certificados_fiscais USING btree (empresa_id, configuracao_fiscal_id) WHERE ativo"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "certificados_fiscais",
+   "indexname": "certificados_fiscais_empresa_id_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX certificados_fiscais_empresa_id_id_key ON erp.certificados_fiscais USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "certificados_fiscais",
+   "indexname": "certificados_fiscais_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX certificados_fiscais_pkey ON erp.certificados_fiscais USING btree (id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "certificados_fiscais",
+   "indexname": "certificados_fiscais_vencimento_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX certificados_fiscais_vencimento_idx ON erp.certificados_fiscais USING btree (valido_ate) WHERE ativo"
+  },
+  {
+   "schemaname": "erp",
    "tablename": "cobrancas",
    "indexname": "cobrancas_chave_idempotencia_unica_idx",
    "tablespace": null,
@@ -40643,6 +41087,13 @@
   {
    "schemaname": "erp",
    "tablename": "notas_fiscais",
+   "indexname": "notas_fiscais_dps_unico_idx",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX notas_fiscais_dps_unico_idx ON erp.notas_fiscais USING btree (empresa_id, serie_dps, numero_dps) WHERE ((tipo = 'nfse'::text) AND (direcao = 'saida'::text) AND (numero_dps ~ '^[0-9]+$'::text))"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "notas_fiscais",
    "indexname": "notas_fiscais_entidade_idx",
    "tablespace": null,
    "indexdef": "CREATE INDEX notas_fiscais_entidade_idx ON erp.notas_fiscais USING btree (empresa_id, entidade_id, criado_em DESC) WHERE (excluido_em IS NULL)"
@@ -42366,6 +42817,36 @@
    "cmd": "UPDATE",
    "qual": "\nCASE\n    WHEN (empresa_id = shared.erp_empresa_contexto()) THEN ( SELECT shared.has_erp_capability(shared.erp_empresa_contexto(), 'erp.cadastros.gerenciar'::text) AS has_erp_capability)\n    ELSE shared.has_erp_capability(empresa_id, 'erp.cadastros.gerenciar'::text)\nEND",
    "with_check": "\nCASE\n    WHEN (empresa_id = shared.erp_empresa_contexto()) THEN ( SELECT shared.has_erp_capability(shared.erp_empresa_contexto(), 'erp.cadastros.gerenciar'::text) AS has_erp_capability)\n    ELSE shared.has_erp_capability(empresa_id, 'erp.cadastros.gerenciar'::text)\nEND"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "certificados_fiscais",
+   "policyname": "inserir_certificado_fiscal",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "INSERT",
+   "qual": null,
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.configuracoes.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "certificados_fiscais",
+   "policyname": "ler_certificado_fiscal",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "SELECT",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.vendas.visualizar'::text)",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "certificados_fiscais",
+   "policyname": "substituir_certificado_fiscal",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "UPDATE",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.configuracoes.gerenciar'::text)",
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.configuracoes.gerenciar'::text)"
   },
   {
    "schemaname": "erp",
@@ -46010,6 +46491,14 @@
   {
    "schema": "erp",
    "relname": "centros_custo",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "certificados_fiscais",
    "relrowsecurity": true,
    "relforcerowsecurity": false,
    "relkind": "r",
@@ -50121,6 +50610,18 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "certificados_fiscais",
+   "grantee": "erp_runtime",
+   "privilege_type": "INSERT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "certificados_fiscais",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
    "table_name": "cobrancas",
    "grantee": "erp_runtime",
    "privilege_type": "DELETE"
@@ -53152,6 +53653,15 @@
   },
   {
    "version": "20261202110000"
+  },
+  {
+   "version": "20261203120000"
+  },
+  {
+   "version": "20261206100000"
+  },
+  {
+   "version": "20261206120000"
   }
  ]
 }

@@ -2,6 +2,8 @@ import {z} from 'zod'
 import {runQuery,withTransaction} from '@/lib/postgres'
 import {ErpDomainError} from '../../shared/erpErrors'
 import {validCnpj} from './nfse/dps'
+import {credentialStatus,PROVEDORES_REAIS} from './credenciais'
+import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
 
 // Dados fiscais da empresa (prestador do DPS). Na simulação só o ambiente de homologação é usado.
 type Row=Record<string,unknown>
@@ -51,5 +53,43 @@ export async function saveFiscalSettings(company:number,actor:number,input:unkno
    if((error as {code?:string}).code==='23505')throw new ErpDomainError('CONFLICT','Já existe uma configuração fiscal com esse CNPJ.',409)
    throw error
   }
+ })
+}
+
+// Provedor de emissão da empresa: simulador (sem validade fiscal) ou um provedor real (ex.: Notaas), em homologação ou
+// produção. Notas já criadas ficam no provedor em que nasceram; só as novas usam a troca.
+export const fiscalProviderSchema=z.object({
+ provedor:z.enum(['simulador_local',...PROVEDORES_REAIS]),
+ ambiente:z.enum(['homologacao','producao']).default('homologacao'),
+ confirmar_producao:z.boolean().optional(),
+}).strict()
+
+export async function getFiscalProviderSettings(company:number){
+ const [config]=await runQuery<Row>(`SELECT id,provedor,ambiente FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1`,[company])
+ const credenciais=config?Object.fromEntries(await Promise.all(PROVEDORES_REAIS.map(async provedor=>[provedor,await credentialStatus(company,config.id,provedor)]))):{}
+ return {configurado:Boolean(config),provedor:config?.provedor??'simulador_local',ambiente:config?.ambiente??'homologacao',
+  provedores:[{id:'simulador_local',nome:'Simulador (sem validade fiscal)'},{id:'notaas',nome:'Notaas'}],credenciais}
+}
+
+export async function setFiscalProvider(company:number,actor:number,input:unknown){
+ const ctx=getErpDatabaseContext()
+ if(!ctx||ctx.readOnly||ctx.tenantId!==company||ctx.userId!==actor)throw new ErpDomainError('FORBIDDEN','Contexto fiscal autenticado inválido.',403)
+ const data=fiscalProviderSchema.parse(input)
+ if(data.provedor==='simulador_local'&&data.ambiente!=='homologacao')throw new ErpDomainError('VALIDATION_ERROR','O simulador só funciona em homologação.',422)
+ if(data.ambiente==='producao'&&data.confirmar_producao!==true)throw new ErpDomainError('CONFIRMATION_REQUIRED','Emitir em produção gera notas com validade fiscal. Confirme para continuar.',409)
+ return withTransaction(async client=>{
+  const config=(await client.query(SELECT+' FOR UPDATE',[company])).rows[0] as Row|undefined
+  if(!config)throw new ErpDomainError('VALIDATION_ERROR','Cadastre os dados fiscais da empresa antes de escolher o provedor.',422)
+  if(data.provedor!=='simulador_local'){
+   const [credential]=(await client.query(`SELECT 1 FROM erp.credenciais_fiscais WHERE empresa_id=$1 AND configuracao_fiscal_id=$2 AND provedor=$3 AND ativo`,[company,config.id,data.provedor])).rows
+   if(!credential)throw new ErpDomainError('VALIDATION_ERROR','Cadastre a chave do provedor antes de ligá-lo.',422)
+  }
+  try{
+   await client.query(`UPDATE erp.configuracoes_fiscais SET provedor=$3,ambiente=$4,atualizado_por=$5 WHERE empresa_id=$1 AND id=$2`,[company,config.id,data.provedor,data.ambiente,actor])
+  }catch(error){
+   if((error as {code?:string}).code==='23505')throw new ErpDomainError('CONFLICT','Já existe uma configuração fiscal com esse CNPJ, ambiente e provedor.',409)
+   throw error
+  }
+  return {provedor:data.provedor,ambiente:data.ambiente}
  })
 }

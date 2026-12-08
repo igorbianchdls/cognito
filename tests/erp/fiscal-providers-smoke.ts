@@ -8,7 +8,7 @@ const request=(payload:Record<string,unknown>={})=>({ambiente:'homologacao' as c
 const dps={infDPS:{nDPS:7,serie:'1'}}
 
 async function main(){
- assert.deepEqual(listFiscalProviders(),[{id:'simulador_local',models:['nfse_nacional','nfse_municipal'],simulated:true}])
+ assert.deepEqual(listFiscalProviders(),[{id:'simulador_local',models:['nfse_nacional','nfse_municipal'],simulated:true},{id:'notaas',models:['nfse_nacional','nfse_municipal'],simulated:false}])
  assert.equal(findFiscalProvider('nao_existe'),null)
  assert.throws(()=>getFiscalProvider('nao_existe'),(error:unknown)=>error instanceof ErpDomainError&&error.code==='PROVIDER_UNAVAILABLE')
 

@@ -37,11 +37,27 @@ export interface FiscalProviderAdapter {
   cancel(request:FiscalProviderRequest):Promise<FiscalProviderResult>
   /** Authenticates a provider notification. Returns null when the signature or format is not trusted. */
   verifyWebhook?(request:FiscalWebhookRequest):Promise<FiscalWebhookEvent|null>
+  /** True when the provider numbers the DPS/RPS itself (the ERP stores the number it returns). */
+  readonly numbersDocuments?:boolean
+  /** Downloads the official XML or PDF of an authorized (or cancelled) note. */
+  download?(request:Omit<FiscalProviderRequest,'payload'>,tipo:'xml'|'pdf'):Promise<FiscalProviderFile>
+  /** Validates the note at the provider without issuing it (no certificate needed, no credits used). */
+  validate?(request:FiscalProviderRequest):Promise<FiscalValidation>
+  /** Registers (or updates) the notification endpoint for the company's account at the provider. */
+  configureWebhook?(input:{credencial:string;url:string;segredo:string;id_existente?:string|null}):Promise<{id:string}>
 }
 export type FiscalProviderRequest={
   ambiente:FiscalEnvironment;referencia_externa:string;payload:Record<string,unknown>
   // Resolve this reference on the server; never store the resolved credential in requests/audit.
   token_secret_ref:string
+  /** Credencial já resolvida no servidor (chave da empresa no provedor). Nunca vai para tentativas, retornos ou logs. */
+  credencial?:string
+  /** Id do documento no provedor, quando o provedor tem o próprio (emissão assíncrona). */
+  documento_provedor?:string
+  /** Chave de idempotência do envio: o mesmo pedido repetido não gera outra nota. */
+  chave_idempotencia?:string
+  /** Só valida no provedor, sem emitir nem consumir crédito. */
+  somente_validar?:boolean
 }
 export type FiscalProviderStatus='aguardando_retorno'|'emitida'|'falha'|'cancelada'|'resultado_desconhecido'
 export type FiscalProviderError={codigo:string;campo:string;mensagem:string}
@@ -52,10 +68,26 @@ export type FiscalProviderResult={
   resposta:Record<string,unknown>;http_status?:number
   codigo?:string;mensagem?:string;protocolo?:string;erros?:FiscalProviderError[]
   autorizacao?:FiscalAuthorization
+  /** Id do documento no provedor (devolvido na emissão assíncrona). */
+  documento_provedor?:string
+  /** Links dos arquivos oficiais no provedor, quando prontos. */
+  documentos?:{xml_url?:string|null;pdf_url?:string|null}
 }
-export type FiscalWebhookRequest={headers:Headers;body:string}
-/** Normalized notification: what changed on which note, without any provider-specific field names. */
+/** Resultado da validação no provedor, sem emitir. */
+export type FiscalValidation={
+  valida:boolean;pronta_para_emitir:boolean;certificado_configurado:boolean|null
+  ambiente?:FiscalEnvironment;municipio?:{codigo:string;nome:string}|null;sistema?:string|null
+  iss_estimado?:number|null;avisos:string[];erros:FiscalProviderError[]
+  codigo?:string;mensagem?:string
+}
+/** Arquivo oficial baixado do provedor (XML ou PDF da nota autorizada). */
+export type FiscalProviderFile={bytes:Buffer;content_type:string}
+export type FiscalWebhookRequest={headers:Headers;body:string;
+  /** Segredo do aviso cadastrado para a empresa (resolvido no servidor). */
+  segredo?:string}
+/** Normalized notification: what changed on which note, without any provider-specific field names. When the provider
+ * only knows its own id, referencia_externa is empty and documento_provedor identifies the note. */
 export type FiscalWebhookEvent={
-  ambiente:FiscalEnvironment;referencia_externa:string;evento_externo_id?:string
+  ambiente:FiscalEnvironment;referencia_externa:string;evento_externo_id?:string;documento_provedor?:string
   resultado:FiscalProviderResult;payload:Record<string,unknown>
 }

@@ -222,6 +222,7 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/notas-servico/[id]/[operation]` | GET, POST | session | 0.0625 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/notas-servico/[id]` | GET, PATCH | session | 0.0625 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/notas-servico/configuracao/certificado` | GET, PUT | session | 1 MiB | `erp.configuracoes.gerenciar`, `erp.vendas.visualizar` |
+| `/api/erp/notas-servico/configuracao/provedor` | GET, PUT, POST | session | 1 MiB | `erp.configuracoes.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/notas-servico/configuracao` | GET, PUT | session | 1 MiB | `erp.configuracoes.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/notas-servico` | GET, POST | session | 0.0625 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/operacoes/[resource]` | GET, POST | session | 1 MiB | `erp.estoque.ajustar` |

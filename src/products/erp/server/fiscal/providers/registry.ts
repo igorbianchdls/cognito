@@ -1,10 +1,11 @@
 import {ErpDomainError} from '../../../shared/erpErrors'
 import type {FiscalProviderAdapter} from '../../../shared/fiscalContracts'
 import {simuladorLocalProvider} from './simuladorLocal'
+import {notaasProvider} from './notaas'
 
 // Provedores de emissão disponíveis, pelo valor da coluna `provedor` (configuração fiscal e nota).
 // Para integrar um provedor real, crie o adapter nesta pasta e registre aqui; o resto do ERP não muda.
-const providers:ReadonlyMap<string,FiscalProviderAdapter>=new Map([simuladorLocalProvider].map(provider=>[provider.id,provider]))
+const providers:ReadonlyMap<string,FiscalProviderAdapter>=new Map([simuladorLocalProvider,notaasProvider].map(provider=>[provider.id,provider]))
 
 export function getFiscalProvider(id:string):FiscalProviderAdapter{
  const provider=providers.get(id)

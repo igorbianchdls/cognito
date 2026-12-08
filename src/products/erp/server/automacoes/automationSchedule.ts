@@ -91,3 +91,34 @@ export async function listAutomationExecutions(tenantId:number,page=1) {
   const atrasadas = routineTypes.filter(tipo => { const last = lastRun.get(tipo); return !last || new Date(last).getTime() < limit })
   return { records:records.slice(0,30),hasMore:records.length>30,saude:{ atrasadas, ultimaExecucao:Object.fromEntries(routineTypes.map(tipo => [tipo, lastRun.get(tipo) ?? null])) } }
 }
+
+/** A cada minuto (relógio do servidor): só as empresas com nota real aguardando o provedor ou com cancelamento pedido.
+ * Quem lista essas empresas é o relógio, pela conexão de serviço (consulta sem empresa fixa); aqui cada empresa roda
+ * no próprio contexto. Sem provedor real registrado ou sem nota pendente, não faz nada. */
+export const PENDING_FISCAL_COMPANIES_SQL = `SELECT DISTINCT empresa_id FROM erp.notas_fiscais WHERE tipo='nfse' AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL
+  AND (status='aguardando_retorno' OR (status='emitida' AND resposta_provedor->'cancelamento'->>'pendente'='true'))
+  AND atualizado_em < now() - interval '10 minutes' LIMIT 50`
+export async function runPendingFiscalNotes(companies: number[]) {
+  if (!companies.length || !listFiscalProviders().some((provider) => !provider.simulated)) return { empresas: 0, consultadas: 0 }
+  const tenants = await runQuery<{ empresa_id: number; actor_id: number; fuso_horario: string | null }>(
+    `SELECT DISTINCT ON (memberships.empresa_id) memberships.empresa_id, memberships.usuario_id AS actor_id,
+       to_jsonb(tenants)->>'fuso_horario' AS fuso_horario
+     FROM shared.usuarios_empresas memberships
+     JOIN shared.empresas tenants ON tenants.id=memberships.empresa_id AND tenants.status='active'
+     JOIN shared.usuarios users ON users.id=memberships.usuario_id AND users.clerk_user_id IS NOT NULL
+     WHERE memberships.status = 'active' AND memberships.role IN ('owner', 'admin') AND memberships.empresa_id = ANY($1::bigint[])
+     ORDER BY memberships.empresa_id, CASE memberships.role WHEN 'owner' THEN 0 ELSE 1 END, memberships.usuario_id`,
+    [companies],
+  )
+  let consultadas = 0
+  for (const tenant of tenants) {
+    try {
+      const out = await runWithErpDatabaseContext({ tenantId: Number(tenant.empresa_id), userId: Number(tenant.actor_id), timeZone: normalizeTimeZone(tenant.fuso_horario) },
+        () => consultPendingFiscalNotes(Number(tenant.empresa_id), Number(tenant.actor_id)))
+      consultadas += out.consultadas
+    } catch (error) {
+      console.error(JSON.stringify({ scope: 'erp.fiscal.pendentes', empresa: tenant.empresa_id, error: error instanceof Error ? error.message.slice(0, 300) : 'erro' }))
+    }
+  }
+  return { empresas: tenants.length, consultadas }
+}

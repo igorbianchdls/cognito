@@ -18,6 +18,12 @@ const parts: Part[] = [
   { name: 'gatilhos_marketing', run: () => runMarketingTriggers({ service: appDb.service }) },
   // Anúncios: números da Meta (de hora em hora), regras automáticas, públicos e API de Conversões.
   { name: 'anuncios', run: async () => (await import('@/products/marketing/server/anuncios/otimizacao')).tickAnuncios(appDb.service) },
+  // Notas fiscais reais paradas no provedor (rede de segurança do aviso; consulta só as paradas há mais de 10 minutos).
+  { name: 'notas_fiscais', run: async () => {
+    const erp = await import('@/products/erp/server/automacoes/automationSchedule')
+    const rows = await appDb.service<{ empresa_id: string }>(erp.PENDING_FISCAL_COMPANIES_SQL).catch(() => [])
+    return erp.runPendingFiscalNotes(rows.map(row => Number(row.empresa_id)))
+  } },
   { name: 'avisos_meta', run: () => retryPending({ service: appDb.service, storeMedia: mediaStore(appDb.service) }, 20) },
   { name: 'prazos', run: () => slaAlerts(appDb.service) },
   { name: 'avaliacoes', run: () => askRatings({ service: appDb.service }) },
