@@ -230,7 +230,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
     }
   }, [config.resource, deferredQuery, page, moreFilters, kpi, kpiKind, hasPeriod, period])
 
-  useEffect(() => { void load(); return()=>{++loadRevision.current} }, [load, refreshRevision])
+  useEffect(() => { void load(); const revision = loadRevision; return()=>{++revision.current} }, [load, refreshRevision])
 
 
   // ?novo=1 (vindo do formulário de venda ao escolher "Venda recorrente") abre o novo contrato.
@@ -343,7 +343,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
     ] : []),
     ...(config.processAction && canCreate ? [{ label: config.processAction.label, icon: <Play className="size-4" />, onClick: () => void process(), disabled: saving }] : []),
     ...(config.moduleId === 'conciliacao-bancaria' ? [{ label: 'Importar OFX', icon: <Upload className="size-4" />, onClick: () => { setError(''); setOfxOpen(true) } }] : []),
-    { label: 'Exportar', icon: <Download className="size-4" />, onClick: () => { window.location.assign(exportUrl) } },
+    { label: 'Exportar', icon: <Download className="size-4" />, onClick: () => { const link = document.createElement('a'); link.href = exportUrl; link.download = ''; link.click() } },
     ...(isSalesWorkspace ? [{ label: 'Imprimir', onClick: () => window.print() }] : []),
   ]
   const workspaceFilters: ErpMoreFilter[] = config.resource === 'contratos' ? [

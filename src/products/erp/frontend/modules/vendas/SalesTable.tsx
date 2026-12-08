@@ -1,6 +1,7 @@
 "use client";
 
 import { FileCheck2, Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -24,6 +25,7 @@ export function SalesTable({ records, loading, showSaleColumns, canManage, page,
   runQuoteAction: (record: SaleRecord, action: "enviar" | "aprovar" | "recusar" | "cancelar" | "converter") => Promise<void>;
   runAction: (record: SaleRecord, action: "confirmar" | "cancelar") => Promise<void>;
 }) {
+  const router = useRouter();
   const columns = showSaleColumns ? 10 : 8;
   const allSelected = records.length > 0 && records.every(record => selectedIds.has(record.id));
   return (
@@ -78,7 +80,7 @@ export function SalesTable({ records, loading, showSaleColumns, canManage, page,
                     canManage && !isQuote && draft && { label: 'Confirmar venda', onClick: () => void runAction(record, 'confirmar') },
                     canManage && !isQuote && record.status === 'confirmada' && ['pendente', 'parcial'].includes(record.atendimento_status) && { label: 'Registrar atendimento', onClick: () => void openFulfill(record) },
                     !isQuote && { label: 'Pré-validação fiscal', onClick: () => void openFiscalPreflight(record) },
-                    canManage && !isQuote && !["rascunho", "cancelada", "cancelado"].includes(record.status) && { label: 'Registrar devolução', onClick: () => { window.location.assign(`/erp/vendas/devolucoes?venda=${record.id}`) } },
+                    canManage && !isQuote && !["rascunho", "cancelada", "cancelado"].includes(record.status) && { label: 'Registrar devolução', onClick: () => router.push(`/erp/vendas/devolucoes?venda=${record.id}`) },
                     canManage && !isQuote && record.status !== 'cancelada' && { label: 'Cancelar venda', destructive: true, onClick: () => void runAction(record, 'cancelar') },
                   ]} />
                 </TableCell>

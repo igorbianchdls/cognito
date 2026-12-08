@@ -8,13 +8,8 @@ catch { ({ PGlite } = await import('../../.next/cache/retirement-pg/node_modules
 const db = new PGlite();
 const root = new URL('../../', import.meta.url);
 const baseCatalog = JSON.parse(readFileSync(new URL('tests/base/erp-catalogo.json', root), 'utf8'));
-const sql1 = readFileSync(new URL('scripts/erp/sql/01-integridade-historicos.sql', root), 'utf8');
-const sql2 = readFileSync(new URL('scripts/erp/sql/02-periodos-fechados.sql', root), 'utf8');
 const ident = value => '"' + value.replaceAll('"', '""') + '"';
 const qualified = (schema, name) => ident(schema) + '.' + ident(name);
-const value = async sql => (await db.query(sql)).rows[0];
-const checks = [];
-async function check(name, test) { await test(); checks.push(name); }
 async function isolated(sql, expectedCode, { role, tenant = 1, user = 1 } = {}) {
   await db.exec('BEGIN');
   try {

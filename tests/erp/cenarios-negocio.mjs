@@ -122,7 +122,6 @@ export async function cenariosNegocio({ check, call, db, assert }) {
   const fluxoInicial = await fluxoAgosto()
   const saldo = conta => saldoConta(conta, '2026-08-31')
   const venda = async (chave, values) => Number(ok(await post('/api/erp/vendas', { values: { cliente_id: 2201, data_venda: '2026-08-05', categoria_id: cat.receita, conta_financeira_id: 2201, local_estoque_id: 2201, ...values } }, chave), 201).record.id)
-  const parcelaReceber = async vendaId => (await parcelasReceber(vendaId))
   const baixarReceber = (parcela, chave, values) => post(`/api/erp/contas-receber-parcelas/${parcela}/baixar`, { values: { conta_financeira_id: 2201, ...values } }, chave)
   const titulo = async (lado, chave, values) => ok(await post(`/api/erp/titulos/${lado}`, { values: { [lado === 'pagar' ? 'fornecedor_id' : 'cliente_id']: lado === 'pagar' ? 2202 : 2201,
     data_competencia: '2026-08-10', data_emissao: '2026-08-10', conta_financeira_id: 2201, categoria_id: lado === 'pagar' ? cat.adm : cat.receita, ...values } }, chave), 201)

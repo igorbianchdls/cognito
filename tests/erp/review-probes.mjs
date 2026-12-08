@@ -3,8 +3,8 @@ import {readFileSync,writeFileSync} from 'node:fs';
 const checks=[];
 const evolutionFiles=['03-cadastros-documentos-contratos.sql','04-adiantamentos-renegociacoes.sql'];
 const evolutionSql=evolutionFiles.map(f=>readFileSync('scripts/erp/sql/'+f,'utf8'));
-const scalar=async sql=>Object.values((await db.query(sql)).rows[0])[0];
-async function test(name,sql,code,verify){
+const _scalar=async sql=>Object.values((await db.query(sql)).rows[0])[0];
+async function _test(name,sql,code,verify){
  await db.exec('BEGIN');
  try{
   if(code) await assert.rejects(async()=>{await db.exec(sql);await db.exec('SET CONSTRAINTS ALL IMMEDIATE');},e=>{assert.equal(e.code,code,e.message);return true;});

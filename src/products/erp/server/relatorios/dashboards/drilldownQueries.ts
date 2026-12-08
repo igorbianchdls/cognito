@@ -135,7 +135,7 @@ function definition(input: DashboardRecordsFilters): Definition {
     }
   if (source === 'pagar' || source === 'receber')
     return {
-      sql: `SELECT r.id::text id,r.descricao label,concat_ws(' · ',r.${source === 'pagar' ? 'fornecedor' : 'cliente'},'Parcela '||r.parcela,r.numero_documento) detail,r.vencimento date,CASE WHEN r.vencimento<$4::date THEN 'vencido' ELSE r.status END status,r.saldo value,t.${source === 'pagar' ? 'fornecedor_id' : 'cliente_id'},t.categoria_id,r.conta_id FROM (${financialRows(source)}) r JOIN erp.contas_${source} t ON t.empresa_id=$1 AND t.id=r.conta_id WHERE r.saldo>0 AND r.status NOT IN ('cancelado','renegociado','pago') ${source === 'pagar' ? "AND ($5::boolean OR t.tipo_lancamento='efetivo')" + (input.status === 'previsao' ? " AND t.tipo_lancamento='previsao'" : '') : ''}`,
+      sql: `SELECT r.id::text id,r.descricao label,concat_ws(' · ',r.${source === 'pagar' ? 'fornecedor' : 'cliente'},'Parcela '||r.parcela,r.numero_documento) detail,r.vencimento date,CASE WHEN r.vencimento<$4::date THEN 'vencido' ELSE r.status END status,r.saldo value,t.${source === 'pagar' ? 'fornecedor_id' : 'cliente_id'},t.categoria_id,r.conta_id FROM (${financialRows(source,'todas')}) r JOIN erp.contas_${source} t ON t.empresa_id=$1 AND t.id=r.conta_id WHERE r.saldo>0 AND r.status NOT IN ('cancelado','renegociado','pago') ${source === 'pagar' ? "AND ($5::boolean OR t.tipo_lancamento='efetivo')" + (input.status === 'previsao' ? " AND t.tipo_lancamento='previsao'" : '') : ''}`,
       dimensions:
         source === 'pagar'
           ? { fornecedor: 'fornecedor_id', categoria: 'categoria_id' }

@@ -68,7 +68,7 @@ export function DreReportPage() {
     } catch (loadError) { if (!controller.signal.aborted && current === revision.current) setError(loadError instanceof Error ? loadError.message : 'Não foi possível carregar a DRE.') }
     finally { if (!controller.signal.aborted && current === revision.current) setLoading(false) }
   }, [period.from, period.to, view])
-  useEffect(() => { void load(); return () => { request.current?.abort(); ++revision.current } }, [load])
+  useEffect(() => { void load(); const pending = request, counter = revision; return () => { pending.current?.abort(); ++counter.current } }, [load])
 
   const groups = useMemo(() => new Map((data?.grupos || []).map(group => [group.codigo, group])), [data])
   const months = monthly && data && data.meses.length > 1 ? data.meses.slice(-12) : []

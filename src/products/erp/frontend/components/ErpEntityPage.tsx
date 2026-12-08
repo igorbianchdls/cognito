@@ -78,7 +78,8 @@ export function ErpEntityPage({ config }: { config: ErpEntityConfig }) {
 
   useEffect(() => {
     void loadRecords()
-    return () => { ++loadRevision.current }
+    const revision = loadRevision
+    return () => { ++revision.current }
   }, [loadRecords])
 
   useEffect(() => {

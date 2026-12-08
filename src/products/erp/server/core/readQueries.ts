@@ -3,11 +3,13 @@ import { getCustomerCreditSummary } from '../vendas/commercialRules'
 import { ERP_TODAY_SQL } from '@/products/erp/server/core/businessDate'
 import { runQuery, type SQLClient } from '@/lib/postgres'
 import { financialCompositionSql, getErpEntityRecord } from '@/products/erp/server/core/repository'
+import { financialCompositionBulkSql } from '@/products/erp/server/financeiro/financialComposition'
 import { ErpDomainError } from '../../shared/erpErrors'
 import type { ErpReadPageQuery as PageQuery } from '../../shared/readQueries'
 
 // Identificadores SQL vêm exclusivamente destas uniões, nunca de argumentos livres.
-export function financialRows(side: 'pagar'|'receber') {
+// 'todas': leitura de todas as parcelas da empresa (totais, painéis); 'poucas': uma ou algumas parcelas.
+export function financialRows(side: 'pagar'|'receber', leitura: 'todas'|'poucas' = 'poucas') {
   const party = side === 'pagar' ? 'fornecedor' : 'cliente'
   return `SELECT parcelas.id, contas.id AS conta_id, contas.descricao, contas.numero_documento,
     entidades.nome AS ${party}, parcelas.numero_parcela AS parcela, parcelas.data_vencimento AS vencimento,
@@ -20,7 +22,7 @@ export function financialRows(side: 'pagar'|'receber') {
     FROM erp.contas_${side} contas JOIN erp.contas_${side}_parcelas parcelas
       ON parcelas.empresa_id=contas.empresa_id AND parcelas.conta_${side}_id=contas.id AND parcelas.excluido_em IS NULL
     JOIN erp.entidades entidades ON entidades.empresa_id=contas.empresa_id AND entidades.id=contas.${party}_id
-    ${financialCompositionSql(side)} WHERE contas.empresa_id=$1 AND contas.excluido_em IS NULL`
+    ${leitura==='todas'?financialCompositionBulkSql(side):financialCompositionSql(side)} WHERE contas.empresa_id=$1 AND contas.excluido_em IS NULL`
 }
 function filtered(params:unknown[], input:PageQuery, dateColumn:string) {
   let sql=' WHERE true'
@@ -35,7 +37,7 @@ function filtered(params:unknown[], input:PageQuery, dateColumn:string) {
 }
 export async function financialSummary(tenantId:number, side:'pagar'|'receber', input:PageQuery) {
   const params:unknown[]=[tenantId], where=filtered(params,input,'vencimento')
-  const [row]=await runQuery(`WITH rows AS (${financialRows(side)}), filtered AS (SELECT * FROM rows ${where})
+  const [row]=await runQuery(`WITH rows AS (${financialRows(side,'todas')}), filtered AS (SELECT * FROM rows ${where})
     SELECT ${ERP_TODAY_SQL}::text AS referencia, count(*)::int AS quantidade,
       COALESCE(sum(saldo) FILTER (WHERE status NOT IN ('cancelado','renegociado','pago')),0) AS em_aberto,
       COALESCE(sum(saldo) FILTER (WHERE status='vencido'),0) AS vencidas,
@@ -109,7 +111,7 @@ export async function commercialPage(tenantId:number,type:'vendas'|'compras',inp
 export async function analysis(tenantId:number,type:'vendas'|'compras'|'pagar'|'receber',from:string,to:string) {
   const financial=type==='pagar'||type==='receber',date=financial?'vencimento':'data',amount=financial?'saldo':'total'
   // The period goes inside the materialized rows: balances are computed only for installments due in it.
-  const rows=financial?`${financialRows(type)} AND parcelas.data_vencimento BETWEEN $2::date AND $3::date`:commercialRows(type)
+  const rows=financial?`${financialRows(type,'todas')} AND parcelas.data_vencimento BETWEEN $2::date AND $3::date`:commercialRows(type)
   const valid=financial?"status NOT IN ('cancelado','renegociado','pago')":type==='vendas'?"status IN ('confirmada','faturada') AND tipo_documento='venda'":"status IN ('confirmada','parcialmente_recebida','recebida') AND tipo_movimento='compra'"
   const params=[tenantId,from,to]
   // Financial balance expressions are evaluated once, and both totals and months

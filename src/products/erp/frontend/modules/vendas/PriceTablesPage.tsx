@@ -52,7 +52,7 @@ export function PriceTablesPage() {
     catch (loadError) { if (sequence === request.current) setError(errorMessage(loadError, 'Não foi possível carregar as tabelas de preço.')) }
     finally { if (sequence === request.current) setLoading(false) }
   }, [page, query])
-  useEffect(() => { void load(); return () => { request.current++ } }, [load])
+  useEffect(() => { void load(); const counter = request; return () => { counter.current++ } }, [load])
 
   async function open(record: PriceTable) {
     setError(null)

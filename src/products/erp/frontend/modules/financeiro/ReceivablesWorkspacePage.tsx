@@ -18,7 +18,6 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ErpColumnSelector, useErpTableColumns } from '@/products/erp/frontend/components/ErpTableColumns'
 import { ErpRecordIdentity } from '@/products/erp/frontend/components/ErpRecordIdentity'
@@ -84,7 +83,6 @@ export function ReceivablesWorkspacePage() {
   const [account, setAccount] = useState('')
   const [period, setPeriod] = useState(() => erpClientMonthStart())
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
-  const [periodSummary, setPeriodSummary] = useState({ overdue: 0, dueToday: 0, upcoming: 0, paid: 0, total: 0 })
   const [kpi, setKpi] = useState<FinanceKpi>('todos')
   const [kpis, setKpis] = useState<FinanceKpiValues | null>(null)
   const [loading, setLoading] = useState(true)
@@ -124,9 +122,8 @@ export function ReceivablesWorkspacePage() {
         fetch(`/api/erp/contas-a-receber${params.size ? `?${params}` : ''}`, { cache: 'no-store' }),
         fetch('/api/erp/vendas/catalogos', { cache: 'no-store' }),
       ])
-      const recordsPage = await parseResponse<{ records: Receivable[]; total: number; summary?: typeof periodSummary; kpis?: FinanceKpiValues }>(recordsResponse)
+      const recordsPage = await parseResponse<{ records: Receivable[]; total: number; kpis?: FinanceKpiValues }>(recordsResponse)
       setRecords(recordsPage.records); setTotalRecords(recordsPage.total)
-      setPeriodSummary(recordsPage.summary ?? { overdue: 0, dueToday: 0, upcoming: 0, paid: 0, total: 0 })
       setKpis(recordsPage.kpis ?? null)
       setCatalogs(await parseResponse<Catalogs>(catalogsResponse))
     } catch (loadError) { setError(loadError instanceof Error ? loadError.message : 'Não foi possível carregar contas a receber.') }

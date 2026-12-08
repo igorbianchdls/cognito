@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS local test harness. */
 // Local diagnostic only: fictitious data, no environment credentials or remote connection.
 const fs = require('node:fs');
 const path = require('node:path');

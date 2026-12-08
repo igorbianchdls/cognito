@@ -54,7 +54,7 @@ export function SaleReturnsPage() {
     catch (loadError) { if (sequence === request.current) setError(errorMessage(loadError, 'Não foi possível carregar as devoluções.')) }
     finally { if (sequence === request.current) setLoading(false) }
   }, [kpi, onlyCredit, page, query])
-  useEffect(() => { void load(); return () => { request.current++ } }, [load])
+  useEffect(() => { void load(); const counter = request; return () => { counter.current++ } }, [load])
   // Atalho a partir da venda: /erp/vendas/devolucoes?venda=<id> abre o registro já com a venda.
   useEffect(() => { const sale = new URLSearchParams(window.location.search).get('venda'); if (sale) setCreating({ saleId: sale }) }, [])
 

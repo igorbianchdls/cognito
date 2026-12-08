@@ -120,7 +120,6 @@ try {
   assert(company, 'Usuário sem empresa ativa')
   const E = company.id
   const chatgpt = { integration: 'chatgpt', toolTimeoutMs: 30000, resource: 'https://erp.example.invalid/api/mcp', metadataUrl: 'https://erp.example.invalid/.well-known/oauth-protected-resource/api/mcp' }
-  const claude = { ...chatgpt, integration: 'claude', resource: 'https://erp.example.invalid/api/claude/mcp', metadataUrl: 'https://erp.example.invalid/.well-known/oauth-protected-resource/api/claude/mcp' }
 
   async function tool(name, input, settings = chatgpt) {
     const result = await executeTool(principal, name, input, settings)
@@ -143,7 +142,6 @@ try {
     return Number(saved.registro_id)
   }
   const today = (await db.query("SELECT to_char((now() AT TIME ZONE 'America/Sao_Paulo')::date, 'YYYY-MM-DD') AS d")).rows[0].d
-  const month = today.slice(0, 7), plus = days => new Date(Date.parse(today + 'T12:00:00Z') + days * 864e5).toISOString().slice(0, 10)
 
   assert.equal(E,2)
   const tag='QA-OTTO MCP FINAL '+randomUUID().slice(0,8)

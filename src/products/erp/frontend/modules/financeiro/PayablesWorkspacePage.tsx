@@ -17,7 +17,6 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ErpColumnSelector, useErpTableColumns } from '@/products/erp/frontend/components/ErpTableColumns'
 import { ErpRecordIdentity } from '@/products/erp/frontend/components/ErpRecordIdentity'
@@ -87,7 +86,6 @@ export function PayablesWorkspacePage({ purchaseOnly = false }: { purchaseOnly?:
   const [account, setAccount] = useState('')
   const [period, setPeriod] = useState(() => erpClientMonthStart())
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
-  const [periodSummary, setPeriodSummary] = useState({ overdue: 0, dueToday: 0, upcoming: 0, paid: 0, total: 0 })
   const [kpi, setKpi] = useState<FinanceKpi>('todos')
   const [kpis, setKpis] = useState<FinanceKpiValues | null>(null)
   const [loading, setLoading] = useState(true)
@@ -134,9 +132,8 @@ export function PayablesWorkspacePage({ purchaseOnly = false }: { purchaseOnly?:
         fetch(`/api/erp/contas-a-pagar${params.toString() ? `?${params}` : ''}`, { cache: 'no-store' }),
         fetch('/api/erp/compras/catalogos', { cache: 'no-store' }),
       ])
-      const payablesPage = await parseResponse<{ records: Payable[]; total: number; summary?: typeof periodSummary; kpis?: FinanceKpiValues }>(payablesResponse)
+      const payablesPage = await parseResponse<{ records: Payable[]; total: number; kpis?: FinanceKpiValues }>(payablesResponse)
       setRecords(payablesPage.records); setTotalRecords(payablesPage.total)
-      setPeriodSummary(payablesPage.summary ?? { overdue: 0, dueToday: 0, upcoming: 0, paid: 0, total: 0 })
       setKpis(payablesPage.kpis ?? null)
       setCatalogs(await parseResponse<Catalogs>(catalogsResponse))
     } catch (loadError) {

@@ -17,11 +17,14 @@ export async function financeiroQueries(ctx: DashboardContext): Promise<Dashboar
     ctx,
     `WITH limites AS (SELECT $4::date anterior_inicio,$5::date anterior_fim),cash AS MATERIALIZED (${cashMovementsSql}),accounts AS MATERIALIZED (${accountBalancesSql}),
     parcelas AS MATERIALIZED (
-      SELECT r.*,'receber' tipo,'efetivo' tipo_lancamento FROM (${financialRows('receber')}) r
-      UNION ALL SELECT r.*,'pagar',t.tipo_lancamento FROM (${financialRows('pagar')}) r JOIN erp.contas_pagar t ON t.empresa_id=$1 AND t.id=r.conta_id),
+      SELECT r.*,'receber' tipo,'efetivo' tipo_lancamento FROM (${financialRows('receber','todas')}) r
+      UNION ALL SELECT r.*,'pagar',t.tipo_lancamento FROM (${financialRows('pagar','todas')}) r JOIN erp.contas_pagar t ON t.empresa_id=$1 AND t.id=r.conta_id),
     abertas AS MATERIALIZED (SELECT * FROM parcelas WHERE saldo>0 AND status NOT IN ('cancelado','renegociado','pago') AND ($7::boolean OR tipo_lancamento='efetivo')),
-    diario AS (SELECT d::date dia,coalesce((SELECT sum(CASE WHEN tipo='receber' THEN saldo ELSE -saldo END) FROM abertas a WHERE a.vencimento=d::date),0)
-      +coalesce((SELECT sum(valor) FROM cash WHERE data=d::date AND data>$6::date),0) valor FROM generate_series($6::date,$6::date+30,interval '1 day') d),
+    -- Somas por dia calculadas uma vez (e não uma varredura por dia da projeção).
+    abertas_dia AS (SELECT vencimento dia,sum(CASE WHEN tipo='receber' THEN saldo ELSE -saldo END) valor FROM abertas WHERE vencimento BETWEEN $6::date AND $6::date+30 GROUP BY vencimento),
+    caixa_dia AS (SELECT data dia,sum(valor) valor FROM cash WHERE data>$6::date AND data<=$6::date+30 GROUP BY data),
+    diario AS (SELECT d::date dia,coalesce(a.valor,0)+coalesce(c.valor,0) valor FROM generate_series($6::date,$6::date+30,interval '1 day') d
+      LEFT JOIN abertas_dia a ON a.dia=d::date LEFT JOIN caixa_dia c ON c.dia=d::date),
     projecao AS (SELECT dia::text label,(SELECT coalesce(sum(saldo),0) FROM accounts)+sum(valor) OVER(ORDER BY dia) saldo FROM diario)
     SELECT (SELECT coalesce(sum(saldo),0) FROM accounts) saldo,
       (SELECT coalesce(sum(saldo),0) FROM abertas WHERE tipo='receber' AND vencimento BETWEEN $2::date AND $3::date) receber,

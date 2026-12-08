@@ -77,8 +77,8 @@ async function main(){try{
   }
   const archived=await createServiceInvoice(2,3,input,randomUUID()),archiveId=Number(archived.record.id),archive={acao:'excluir' as const,chave_operacao:randomUUID(),versao:1,motivo:'Rascunho de teste'}
   await actOnServiceInvoice(2,3,archiveId,archive);assert.equal((await actOnServiceInvoice(2,3,archiveId,archive)).reused,true);await reject('Archived invoice absent in normal reads',()=>getServiceInvoice(2,archiveId));checks.push('Draft soft deletion idempotent')
-  const owner:PluginPrincipal={userId:3,clerkUserId:sharedUser.clerk_user_id,clientId:'simulation_test',scopes:['erp:read','erp:write'],companies:[{id:2,name:'Empresa de teste',profile:'administrador',capabilities:[...ERP_CAPABILITIES]}]}
-  const config:PluginConfig={integration:'chatgpt',resource:'https://cognito-seven.vercel.app/api/mcp',metadataUrl:'https://cognito-seven.vercel.app/.well-known/oauth-protected-resource/api/mcp',issuer:'https://fixture.clerk.accounts.dev',scope:'erp:read',clientIds:['simulation_test'],origins:[],toolTimeoutMs:15000,requestsPerMinute:60}
+  const _owner:PluginPrincipal={userId:3,clerkUserId:sharedUser.clerk_user_id,clientId:'simulation_test',scopes:['erp:read','erp:write'],companies:[{id:2,name:'Empresa de teste',profile:'administrador',capabilities:[...ERP_CAPABILITIES]}]}
+  const _config:PluginConfig={integration:'chatgpt',resource:'https://cognito-seven.vercel.app/api/mcp',metadataUrl:'https://cognito-seven.vercel.app/.well-known/oauth-protected-resource/api/mcp',issuer:'https://fixture.clerk.accounts.dev',scope:'erp:read',clientIds:['simulation_test'],origins:[],toolTimeoutMs:15000,requestsPerMinute:60}
   // The production transaction guard rejects inheriting a write transaction as read-only.
   // Keep transport's read-only assertion, then use this rollback fixture's existing transaction.
   // As tools de NFS-e saíram do chat até a fase fiscal; a aprovação das propostas continua coberta abaixo.

@@ -112,6 +112,9 @@ try {
   if(serveUi) await db.exec(`UPDATE shared.usuarios_empresas SET perfil_acesso_id='administrador' WHERE empresa_id=1 AND usuario_id=1;
     INSERT INTO shared.usuarios(id,email,full_name,clerk_user_id) VALUES(4,'consulta@example.invalid','Consulta','local_consulta'),(5,'vendas@example.invalid','Vendas','local_vendas'),(6,'estoque@example.invalid','Estoque','local_estoque'),(7,'financeiro@example.invalid','Financeiro','local_financeiro'),(8,'compras@example.invalid','Compras','local_compras'),(9,'contador@example.invalid','Contador','local_contador');
     INSERT INTO shared.usuarios_empresas(empresa_id,usuario_id,role,status,perfil_acesso_id) VALUES(1,4,'member','active','consulta'),(1,5,'member','active','vendas'),(1,6,'member','active','estoque'),(1,7,'member','active','financeiro'),(1,8,'member','active','compras'),(1,9,'member','active','contador');`)
+  // --volume N: empresa A com volume sintético (tests/erp/volume-seed.mjs), para medir as telas (tests/erp/volume-telas.mjs).
+  const volumeArg=process.argv.indexOf('--volume')
+  if(serveUi&&volumeArg>0){const {seedVolume}=await import('./volume-seed.mjs');originalInfo(JSON.stringify({volume:await seedVolume(db,Number(process.argv[volumeArg+1])||20000)}))}
   server=createServer(async(req,res)=>{
     try {
       if(serveUi&&!req.url.startsWith('/api/')){
@@ -995,6 +998,16 @@ try {
   await formularios({check,call,db,assert})
   await contadoresMenu({check,call,db,assert})
   await cenariosNegocio({check,call,db,assert})
+  await check('Saldos das parcelas: a soma de todas de uma vez (painéis e totais) bate com a conta parcela a parcela, com pagamentos, estornos, créditos e renegociações',async()=>{
+    const {financialRows}=load('@/products/erp/server/core/readQueries')
+    let parcelas=0
+    for(const side of ['receber','pagar'])for(const empresa of [1,2]){
+      const linhas=async modo=>(await db.query(`SELECT id,valor,valor_pago,credito,renegociado,saldo,status FROM (${financialRows(side,modo)}) r ORDER BY id`,[empresa])).rows
+      const [uma,todas]=[await linhas('poucas'),await linhas('todas')]
+      assert.deepEqual(todas,uma,`Composição diferente em ${side} da empresa ${empresa}`);parcelas+=uma.length
+    }
+    assert(parcelas>50);return {parcelas}
+  })
   await check('Logs contain correlation and status without submitted data',async()=>{
     assert(logs.some(line=>line.includes('"scope":"erp-api"')&&line.includes('"status":201')))
     assert(!logs.join('\n').includes('crud@example.invalid'));assert(!logs.join('\n').includes('Observação inicial'));assert(!logs.join('\n').includes('local-test-secret'))
