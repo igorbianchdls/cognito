@@ -1,5 +1,5 @@
 {
- "date": "2026-12-08T13:53:52.823Z",
+ "date": "2026-12-08T14:18:23.069Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -10672,6 +10672,230 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "column_name": "configuracao_fiscal_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "column_name": "provedor",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "column_name": "chave_cifrada",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "column_name": "chave_final",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "column_name": "webhook_id",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "column_name": "webhook_segredo_cifrado",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "column_name": "validada_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "column_name": "ultimo_teste",
+   "data_type": "jsonb",
+   "udt_name": "jsonb",
+   "is_nullable": "NO",
+   "column_default": "'{}'::jsonb",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "column_name": "ativo",
+   "data_type": "boolean",
+   "udt_name": "bool",
+   "is_nullable": "NO",
+   "column_default": "true",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "column_name": "substituido_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "column_name": "criado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "column_name": "criado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "column_name": "atualizado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "column_name": "atualizado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
    "table_name": "devolucoes",
    "column_name": "id",
    "data_type": "bigint",
@@ -16936,6 +17160,20 @@
    "udt_name": "text",
    "is_nullable": "NO",
    "column_default": "'sucesso'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_fiscais",
+   "column_name": "provedor_documento_id",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
    "numeric_precision": null,
    "numeric_scale": null,
    "is_identity": "NO",
@@ -32388,6 +32626,110 @@
   },
   {
    "schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "name": "credenciais_fiscais_atualizado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (atualizado_por) REFERENCES shared.usuarios(id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "name": "credenciais_fiscais_chave_cifrada_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((chave_cifrada ~ '^v[0-9]+:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+$'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "name": "credenciais_fiscais_chave_final_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((chave_final ~ '^[A-Za-z0-9_-]{4}$'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "name": "credenciais_fiscais_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((ativo OR (substituido_em IS NOT NULL)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "name": "credenciais_fiscais_criado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (criado_por) REFERENCES shared.usuarios(id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "name": "credenciais_fiscais_empresa_id_configuracao_fiscal_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, configuracao_fiscal_id) REFERENCES erp.configuracoes_fiscais(empresa_id, id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "name": "credenciais_fiscais_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "name": "credenciais_fiscais_empresa_id_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "name": "credenciais_fiscais_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "name": "credenciais_fiscais_provedor_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((provedor ~ '^[a-z][a-z0-9_]{1,63}$'::text) AND (provedor <> 'simulador_local'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "name": "credenciais_fiscais_ultimo_teste_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((jsonb_typeof(ultimo_teste) = 'object'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "name": "credenciais_fiscais_webhook_id_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((webhook_id IS NULL) OR ((length(webhook_id) >= 1) AND (length(webhook_id) <= 200))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "name": "credenciais_fiscais_webhook_segredo_cifrado_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((webhook_segredo_cifrado IS NULL) OR (webhook_segredo_cifrado ~ '^v[0-9]+:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+$'::text)))"
+  },
+  {
+   "schema": "erp",
    "table_name": "devolucoes",
    "name": "devolucoes_atualizado_por_fkey",
    "type": "f",
@@ -34537,6 +34879,14 @@
    "type": "p",
    "validated": true,
    "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_fiscais",
+   "name": "notas_fiscais_provedor_documento_id_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((provedor_documento_id IS NULL) OR ((length(provedor_documento_id) >= 1) AND (length(provedor_documento_id) <= 200))))"
   },
   {
    "schema": "erp",
@@ -40379,6 +40729,27 @@
   },
   {
    "schemaname": "erp",
+   "tablename": "credenciais_fiscais",
+   "indexname": "credenciais_fiscais_ativa_idx",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX credenciais_fiscais_ativa_idx ON erp.credenciais_fiscais USING btree (empresa_id, configuracao_fiscal_id, provedor) WHERE ativo"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "credenciais_fiscais",
+   "indexname": "credenciais_fiscais_empresa_id_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX credenciais_fiscais_empresa_id_id_key ON erp.credenciais_fiscais USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "credenciais_fiscais",
+   "indexname": "credenciais_fiscais_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX credenciais_fiscais_pkey ON erp.credenciais_fiscais USING btree (id)"
+  },
+  {
+   "schemaname": "erp",
    "tablename": "devolucoes",
    "indexname": "devolucoes_cliente_idx",
    "tablespace": null,
@@ -41111,6 +41482,13 @@
    "indexname": "notas_fiscais_pkey",
    "tablespace": null,
    "indexdef": "CREATE UNIQUE INDEX notas_fiscais_pkey ON erp.notas_fiscais USING btree (id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "notas_fiscais",
+   "indexname": "notas_fiscais_provedor_documento_idx",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX notas_fiscais_provedor_documento_idx ON erp.notas_fiscais USING btree (empresa_id, provedor, provedor_documento_id) WHERE (provedor_documento_id IS NOT NULL)"
   },
   {
    "schemaname": "erp",
@@ -44150,6 +44528,36 @@
   },
   {
    "schemaname": "erp",
+   "tablename": "credenciais_fiscais",
+   "policyname": "atualizar_credencial_fiscal",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "UPDATE",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.configuracoes.gerenciar'::text)",
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.configuracoes.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "credenciais_fiscais",
+   "policyname": "inserir_credencial_fiscal",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "INSERT",
+   "qual": null,
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.configuracoes.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "credenciais_fiscais",
+   "policyname": "ler_credencial_fiscal",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "SELECT",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.vendas.visualizar'::text)",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
    "tablename": "devolucoes",
    "policyname": "devolucoes_delete_policy",
    "permissive": "PERMISSIVE",
@@ -46779,6 +47187,14 @@
   {
    "schema": "erp",
    "relname": "conversoes_unidades_produto",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "credenciais_fiscais",
    "relrowsecurity": true,
    "relforcerowsecurity": false,
    "relkind": "r",
@@ -49837,6 +50253,15 @@
   },
   {
    "schema": "erp",
+   "name": "registrar_documento_oficial",
+   "prosecdef": true,
+   "proconfig": [
+    "search_path=pg_catalog"
+   ],
+   "definition": "CREATE OR REPLACE FUNCTION erp.registrar_documento_oficial(p_empresa bigint, p_nota bigint, p_finalidade text, p_caminho text, p_nome text, p_mime text, p_tamanho bigint, p_hash text)\n RETURNS bigint\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE n erp.notas_fiscais; a erp.arquivos; actor bigint; extensao text;\nBEGIN\n  actor:=shared.current_user_id();\n  IF p_empresa IS DISTINCT FROM shared.erp_empresa_contexto() OR actor IS NULL THEN\n    RAISE EXCEPTION 'Contexto fiscal inválido' USING ERRCODE='42501'; END IF;\n  SELECT * INTO n FROM erp.notas_fiscais WHERE empresa_id=p_empresa AND id=p_nota AND excluido_em IS NULL;\n  IF n.id IS NULL OR n.tipo<>'nfse' OR n.direcao<>'saida' OR n.modo_operacao<>'real' OR n.status NOT IN ('emitida','cancelada')\n    OR NOT shared.has_erp_capability(p_empresa,'erp.vendas.gerenciar') THEN\n    RAISE EXCEPTION 'Sem permissão para registrar este documento fiscal.' USING ERRCODE='42501'; END IF;\n  extensao:=CASE p_mime WHEN 'application/pdf' THEN 'pdf' WHEN 'application/xml' THEN 'xml' END;\n  IF extensao IS NULL OR p_finalidade NOT IN ('xml_autorizado','documento_auxiliar','xml_evento')\n    OR (p_finalidade='documento_auxiliar')<>(extensao='pdf') OR p_tamanho NOT BETWEEN 1 AND 10485760 OR p_hash !~ '^[0-9a-f]{64}$'\n    OR p_caminho IS DISTINCT FROM p_empresa||'/notas/'||p_nota||'/oficial/'||p_finalidade||'-'||p_hash||'.'||extensao\n    OR p_nome !~ '^[A-Za-z0-9._-]{1,120}$' THEN\n    RAISE EXCEPTION 'Referência do documento fiscal inválida' USING ERRCODE='22023'; END IF;\n  INSERT INTO erp.arquivos(empresa_id,bucket,caminho,nome,mime_type,tamanho_bytes,hash_sha256,criado_por,atualizado_por,metadata)\n    VALUES(p_empresa,'erp-fiscal',p_caminho,p_nome,p_mime,p_tamanho,p_hash,actor,actor,jsonb_build_object('documento','nota_fiscal','nota_fiscal_id',p_nota,'origem','provedor','provedor',n.provedor))\n    ON CONFLICT(bucket,caminho) WHERE bucket='erp-fiscal' DO NOTHING;\n  SELECT * INTO a FROM erp.arquivos WHERE bucket='erp-fiscal' AND caminho=p_caminho;\n  IF a.empresa_id<>p_empresa OR a.hash_sha256<>p_hash OR a.tamanho_bytes<>p_tamanho OR a.excluido_em IS NOT NULL THEN\n    RAISE EXCEPTION 'Arquivo fiscal já registrado com outros metadados' USING ERRCODE='23514'; END IF;\n  INSERT INTO erp.notas_fiscais_arquivos(empresa_id,nota_fiscal_id,arquivo_id,finalidade,descricao,criado_por)\n    VALUES(p_empresa,p_nota,a.id,p_finalidade,CASE p_finalidade WHEN 'xml_autorizado' THEN 'XML oficial da NFS-e (provedor)'\n      WHEN 'documento_auxiliar' THEN 'PDF oficial da NFS-e (provedor)' ELSE 'XML do cancelamento (provedor)' END,actor)\n    ON CONFLICT(empresa_id,nota_fiscal_id,arquivo_id) DO NOTHING;\n  RETURN a.id;\nEND $function$\n"
+  },
+  {
+   "schema": "erp",
    "name": "registrar_evolucao_documento",
    "prosecdef": true,
    "proconfig": [
@@ -50139,7 +50564,7 @@
    "proconfig": [
     "search_path=pg_catalog"
    ],
-   "definition": "CREATE OR REPLACE FUNCTION erp.validar_integridade_nota_fiscal()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE documento record; config record;\nBEGIN\n  IF TG_OP='UPDATE' AND OLD.provedor='simulador_local' AND NEW.provedor IS DISTINCT FROM OLD.provedor THEN\n    RAISE EXCEPTION 'Uma nota simulada não pode ser convertida em nota real.' USING ERRCODE='23514';\n  END IF;\n  IF TG_OP='DELETE' THEN\n    IF OLD.conteudo_bloqueado_em IS NOT NULL THEN RAISE EXCEPTION 'Documento fiscal autorizado não pode ser excluído.' USING ERRCODE='23514'; END IF;\n    RETURN OLD;\n  END IF;\n  IF TG_OP='UPDATE' AND OLD.conteudo_bloqueado_em IS NOT NULL THEN\n    IF (to_jsonb(NEW)-ARRAY['modo_operacao','status','atualizado_em','atualizado_por','cancelada_em','erro_codigo','erro_mensagem','codigo_status_sefaz','motivo_status_sefaz','resposta_provedor','xml_url','pdf_url','danfe_url','versao'])\n      IS DISTINCT FROM (to_jsonb(OLD)-ARRAY['modo_operacao','status','atualizado_em','atualizado_por','cancelada_em','erro_codigo','erro_mensagem','codigo_status_sefaz','motivo_status_sefaz','resposta_provedor','xml_url','pdf_url','danfe_url','versao']) THEN\n      RAISE EXCEPTION 'Nota fiscal autorizada não pode ser alterada.' USING ERRCODE='23514';\n    END IF;\n    IF NEW.status NOT IN ('emitida','cancelada','corrigida','denegada') OR\n      (OLD.status IN ('cancelada','denegada') AND NEW.status<>OLD.status) THEN\n      RAISE EXCEPTION 'Nota fiscal finalizada não pode mudar de situação.' USING ERRCODE='23514';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF TG_OP='INSERT' THEN NEW.conteudo_bloqueado_em:=NULL; END IF;\n  IF NEW.venda_id IS NOT NULL THEN\n    SELECT cliente_id INTO documento FROM erp.vendas WHERE empresa_id=NEW.empresa_id AND id=NEW.venda_id;\n    IF documento.cliente_id IS DISTINCT FROM NEW.entidade_id THEN RAISE EXCEPTION 'Destinatário diferente do cliente da venda.' USING ERRCODE='23514'; END IF;\n  END IF;\n  IF NEW.compra_id IS NOT NULL THEN\n    SELECT fornecedor_id INTO documento FROM erp.compras WHERE empresa_id=NEW.empresa_id AND id=NEW.compra_id;\n    IF documento.fornecedor_id IS DISTINCT FROM NEW.entidade_id THEN RAISE EXCEPTION 'O emitente da nota precisa ser o fornecedor da compra.' USING ERRCODE='23514'; END IF;\n  END IF;\n  IF NEW.provedor IS DISTINCT FROM 'simulador_local' AND NEW.direcao='saida' AND NEW.status IN ('pronta_envio','aguardando_retorno','emitida','corrigida','denegada') THEN\n    SELECT * INTO config FROM erp.configuracoes_fiscais WHERE empresa_id=NEW.empresa_id AND id=NEW.configuracao_fiscal_id;\n    IF NOT FOUND OR NEW.provedor IS DISTINCT FROM config.provedor OR NEW.ambiente IS DISTINCT FROM config.ambiente\n      OR NEW.modelo_emissao IS NULL OR NEW.emitente_snapshot='{}'::jsonb OR NEW.destinatario_snapshot='{}'::jsonb THEN\n      RAISE EXCEPTION 'A nota não está pronta para emissão: confira a configuração fiscal.' USING ERRCODE='23514';\n    END IF;\n    IF NEW.status='pronta_envio' AND (NOT config.ativo OR config.excluido_em IS NOT NULL) THEN\n      RAISE EXCEPTION 'Configuração fiscal inativa.' USING ERRCODE='23514';\n    END IF;\n    IF NEW.modelo_emissao='nfse_nacional' AND (NEW.data_competencia IS NULL OR NEW.numero_dps IS NULL OR NEW.serie_dps IS NULL\n      OR NEW.codigo_municipio_emissao IS NULL OR NEW.codigo_municipio_prestacao IS NULL) THEN\n      RAISE EXCEPTION 'Identificação da DPS nacional incompleta.' USING ERRCODE='23514';\n    END IF;\n  END IF;\n  RETURN NEW;\nEND $function$\n"
+   "definition": "CREATE OR REPLACE FUNCTION erp.validar_integridade_nota_fiscal()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE documento record; config record;\nBEGIN\n  IF TG_OP='UPDATE' AND OLD.provedor='simulador_local' AND NEW.provedor IS DISTINCT FROM OLD.provedor THEN\n    RAISE EXCEPTION 'Uma nota simulada não pode ser convertida em nota real.' USING ERRCODE='23514';\n  END IF;\n  IF TG_OP='DELETE' THEN\n    IF OLD.conteudo_bloqueado_em IS NOT NULL THEN RAISE EXCEPTION 'Documento fiscal autorizado não pode ser excluído.' USING ERRCODE='23514'; END IF;\n    RETURN OLD;\n  END IF;\n  IF TG_OP='UPDATE' AND OLD.conteudo_bloqueado_em IS NOT NULL THEN\n    IF (to_jsonb(NEW)-ARRAY['modo_operacao','status','atualizado_em','atualizado_por','cancelada_em','erro_codigo','erro_mensagem','codigo_status_sefaz','motivo_status_sefaz','resposta_provedor','xml_url','pdf_url','danfe_url','versao'])\n      IS DISTINCT FROM (to_jsonb(OLD)-ARRAY['modo_operacao','status','atualizado_em','atualizado_por','cancelada_em','erro_codigo','erro_mensagem','codigo_status_sefaz','motivo_status_sefaz','resposta_provedor','xml_url','pdf_url','danfe_url','versao']) THEN\n      RAISE EXCEPTION 'Nota fiscal autorizada não pode ser alterada.' USING ERRCODE='23514';\n    END IF;\n    IF NEW.status NOT IN ('emitida','cancelada','corrigida','denegada') OR\n      (OLD.status IN ('cancelada','denegada') AND NEW.status<>OLD.status) THEN\n      RAISE EXCEPTION 'Nota fiscal finalizada não pode mudar de situação.' USING ERRCODE='23514';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF TG_OP='INSERT' THEN NEW.conteudo_bloqueado_em:=NULL; END IF;\n  -- O id da nota no provedor, uma vez gravado, não muda (é por ele que o aviso do provedor acha a nota). A exceção é\n  -- a nota recusada: corrigida e reenviada, ela ganha um id novo no provedor.\n  IF TG_OP='UPDATE' AND OLD.provedor_documento_id IS NOT NULL AND NEW.provedor_documento_id IS DISTINCT FROM OLD.provedor_documento_id AND OLD.status<>'falha' THEN\n    RAISE EXCEPTION 'O id da nota no provedor não pode ser trocado.' USING ERRCODE='23514';\n  END IF;\n  IF NEW.venda_id IS NOT NULL THEN\n    SELECT cliente_id INTO documento FROM erp.vendas WHERE empresa_id=NEW.empresa_id AND id=NEW.venda_id;\n    IF documento.cliente_id IS DISTINCT FROM NEW.entidade_id THEN RAISE EXCEPTION 'Destinatário diferente do cliente da venda.' USING ERRCODE='23514'; END IF;\n  END IF;\n  IF NEW.compra_id IS NOT NULL THEN\n    SELECT fornecedor_id INTO documento FROM erp.compras WHERE empresa_id=NEW.empresa_id AND id=NEW.compra_id;\n    IF documento.fornecedor_id IS DISTINCT FROM NEW.entidade_id THEN RAISE EXCEPTION 'O emitente da nota precisa ser o fornecedor da compra.' USING ERRCODE='23514'; END IF;\n  END IF;\n  IF NEW.provedor IS DISTINCT FROM 'simulador_local' AND NEW.direcao='saida' AND NEW.status IN ('pronta_envio','aguardando_retorno','emitida','corrigida','denegada') THEN\n    SELECT * INTO config FROM erp.configuracoes_fiscais WHERE empresa_id=NEW.empresa_id AND id=NEW.configuracao_fiscal_id;\n    IF NOT FOUND OR NEW.provedor IS DISTINCT FROM config.provedor OR NEW.ambiente IS DISTINCT FROM config.ambiente\n      OR NEW.modelo_emissao IS NULL OR NEW.emitente_snapshot='{}'::jsonb OR NEW.destinatario_snapshot='{}'::jsonb THEN\n      RAISE EXCEPTION 'A nota não está pronta para emissão: confira a configuração fiscal.' USING ERRCODE='23514';\n    END IF;\n    IF NEW.status='pronta_envio' AND (NOT config.ativo OR config.excluido_em IS NOT NULL) THEN\n      RAISE EXCEPTION 'Configuração fiscal inativa.' USING ERRCODE='23514';\n    END IF;\n    IF NEW.modelo_emissao='nfse_nacional' AND COALESCE(NEW.integracao_snapshot->>'numeracao','erp')<>'provedor'\n      AND (NEW.data_competencia IS NULL OR NEW.numero_dps IS NULL OR NEW.serie_dps IS NULL\n      OR NEW.codigo_municipio_emissao IS NULL OR NEW.codigo_municipio_prestacao IS NULL) THEN\n      RAISE EXCEPTION 'Identificação da DPS nacional incompleta.' USING ERRCODE='23514';\n    END IF;\n    -- Nota real autorizada por provedor assíncrono: precisa do id do provedor (é por ele que o retorno chega).\n    IF NEW.status IN ('aguardando_retorno','emitida') AND COALESCE(NEW.integracao_snapshot->>'numeracao','erp')='provedor' AND NEW.provedor_documento_id IS NULL\n      AND COALESCE(NEW.integracao_snapshot->>'envio_incerto','false')<>'true' THEN\n      RAISE EXCEPTION 'Nota enviada ao provedor sem o id do provedor.' USING ERRCODE='23514';\n    END IF;\n  END IF;\n  RETURN NEW;\nEND $function$\n"
   },
   {
    "schema": "erp",
@@ -51411,6 +51836,18 @@
    "table_name": "conversoes_unidades_produto",
    "grantee": "erp_runtime",
    "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "grantee": "erp_runtime",
+   "privilege_type": "INSERT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "credenciais_fiscais",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
   },
   {
    "table_schema": "erp",
@@ -53662,6 +54099,9 @@
   },
   {
    "version": "20261206120000"
+  },
+  {
+   "version": "20261208100000"
   }
  ]
 }

@@ -85,7 +85,11 @@ const one=async(sql,params=[])=>(await db.query(sql,params)).rows[0]
 async function main(){
  await restoreCatalog()
  await db.exec("CREATE SCHEMA IF NOT EXISTS storage;CREATE TABLE IF NOT EXISTS storage.buckets(id text PRIMARY KEY,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);CREATE TABLE IF NOT EXISTS storage.objects(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),bucket_id text,name text,owner uuid,metadata jsonb);ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY")
- await db.exec(readFileSync('supabase/migrations/20261208100000_erp_fiscal_provedores.sql','utf8'))
+ // O catálogo já traz a migração depois que ela chega à produção; antes disso, ela é aplicada aqui por cima.
+ const migration=readFileSync('supabase/migrations/20261208100000_erp_fiscal_provedores.sql','utf8')
+ if(!(await one(`SELECT to_regclass('erp.credenciais_fiscais') AS t`)).t)await db.exec(migration)
+ // O catálogo guarda só permissões por tabela; as por coluna vêm da própria migração.
+ else for(const grant of migration.match(/^GRANT UPDATE\([^;]+;/gm)??[])await db.exec(grant)
  await db.exec(`BEGIN;
   INSERT INTO shared.empresas(id,name,slug) VALUES(1,'Empresa fictícia','fiscal-a'),(2,'Outra empresa','fiscal-b');
   INSERT INTO shared.usuarios(id,email,full_name,clerk_user_id) VALUES(1,'dono@example.invalid','Dono','local_dono'),(2,'vendas@example.invalid','Vendas','local_vendas');
