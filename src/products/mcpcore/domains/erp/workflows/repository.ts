@@ -57,6 +57,9 @@ export async function captureWorkflowItem(client: Pick<SQLClient, 'query'>, comp
     const group = category.dre_grupo_id ? (await rows('SELECT id,nome FROM erp.dre_grupos WHERE empresa_id=$1 AND id=$2' + share, [company, category.dre_grupo_id]))[0] : null
     return { snapshot: { title, category, parts, payments, group }, preview: { registro_id: Number(title.id), nome: String(title.descricao), data: dateText(title.data_competencia), valor: Number(title.valor_total), categoria_id: Number(category.id), categoria: String(category.nome), categoria_anterior_id: title.categoria_id, grupo_dre: category.fora_dre ? 'Fora da DRE' : group?.nome || 'Não classificado na DRE' } }
   }
+  // O lote pelo conector é só para notas simuladas: numa empresa que emite notas reais, nada sai em lote pela IA.
+  const [provider] = await rows("SELECT provedor FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1", [company])
+  if (provider?.provedor && provider.provedor !== 'simulador_local') return unavailable('Esta empresa emite notas reais. O lote pelo conector é só para simulação: emita uma a uma com emitir_nota_servico (com prévia e confirmação) ou pelas telas do ERP.')
   const sale = (await rows('SELECT * FROM erp.vendas WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL' + update, [company, input.venda_id]))[0]
   if (!sale || sale.tipo_documento !== 'venda' || !['confirmada', 'faturada'].includes(String(sale.status))) return unavailable('Selecione uma venda confirmada ou faturada.')
   const notes = await rows("SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND venda_id=$2 AND tipo='nfse' AND direcao='saida' AND excluido_em IS NULL ORDER BY id" + update, [company, sale.id])
@@ -93,6 +96,9 @@ export async function applyWorkflowItem(client: SQLClient, company: number, acto
     await classifyExpenseWithClient(client, company, actor, Number(input.registro_id), Number(input.categoria_id))
     return { status: 'saved', result: { registro_id: String(input.registro_id), categoria: captured.preview.categoria, grupo_dre: captured.preview.grupo_dre } }
   }
+  // Trava também na execução: se a empresa passou a emitir notas reais depois da prévia, o lote não emite.
+  const [current] = (await client.query("SELECT provedor FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1", [company])).rows as Fields[]
+  if (current?.provedor && current.provedor !== 'simulador_local') return { status: 'failed', result: {}, message: 'Esta empresa passou a emitir notas reais; o lote pelo conector é só para simulação.' }
   const note = captured.preview.registro_id ? { id: String(captured.preview.registro_id), versao: Number((captured.snapshot as { notes: Fields[] }).notes[0].versao) } : (await createServiceInvoice(company, actor, captured.generatedInput!, key + ':criar')).record
   const result = await actOnServiceInvoice(company, actor, Number(note.id), { chave_operacao: key + ':emitir', versao: Number(note.versao), acao: 'emitir', cenario: 'sucesso' })
   const record = result.record, state = record.status === 'emitida' ? 'saved' : record.status === 'falha' ? 'failed' : 'awaiting'

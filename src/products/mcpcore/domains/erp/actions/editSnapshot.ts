@@ -39,7 +39,7 @@ export async function editSnapshot(input:{tenantId:number;kind:string;table:stri
   if(full)warnings.push('O ERP revalida e recalcula o documento completo. Itens ou parcelas podem ser reorganizados; confira também os valores e a condição de pagamento.')
   if(kind==='editar_orcamento')warnings.push('A edição reabre o orçamento em andamento e remove a aprovação e o envio anteriores. Será necessário revisar o fluxo de aprovação.')
   if(kind==='editar_ordem_servico')warnings.push('O ERP também revalida a situação da ordem e seus documentos vinculados.')
-  if(kind==='editar_nota_servico')warnings.push('Somente o rascunho de NFS-e simulada será atualizado. Nada será enviado à prefeitura.')
+  if(kind==='editar_nota_servico')warnings.push('Somente o rascunho de NFS-e será atualizado. Nada será enviado à prefeitura.')
   const effects:Row=kind==='editar_orcamento'?{situacao:'em_andamento'}:kind==='editar_ordem_servico'?{status:'rascunho'}:table==='contas_pagar'||table==='contas_receber'?{status:'aberto'}:{}
   if(['vendas','compras','ordens_servico','notas_fiscais'].includes(table)&&(row.total!==undefined&&row.total!==null||row.valor_total!==undefined&&row.valor_total!==null))fields.total=row.total??row.valor_total
   for(const key of Object.keys(effects))if(Object.hasOwn(row,key))fields[key]=row[key]

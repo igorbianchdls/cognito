@@ -55,7 +55,7 @@ function renderDeletionReview(target,data){const spec=deletionSpec(data),view=de
     if(deletionDirty(data))card.append(element('p','Atualize a prévia para revisar o motivo antes de excluir.','creation-label'))
   }
   const warning=element('div',undefined,'deletion-warning'),warningText=element('div');warning.append(deletionIcon('warning'));warningText.append(element('strong','Confira antes de excluir.'),element('p','O registro deixará de aparecer nas consultas. O histórico da operação será preservado.'));warning.append(warningText);card.append(warning);
-  if(spec.simulation)card.append(notice('Somente o rascunho da NFS-e simulada será excluído. Nenhuma nota será cancelada na prefeitura.','info'));
+  if(spec.simulation)card.append(notice('Somente o rascunho da NFS-e será excluído. Nada foi enviado à prefeitura e nenhuma nota será cancelada.','info'));
   if(creationExpired(data)||view.issue==='refresh')card.append(notice('A prévia expirou ou o registro mudou. Atualize e confira os dados novamente.','warning'));
   else if(view.issue==='blocked')card.append(notice('O ERP não permitiu a exclusão. Confira o motivo informado e as permissões antes de atualizar a prévia.','warning'));
   else if(view.issue==='uncertain')card.append(notice('O resultado da exclusão ainda não foi confirmado. Verifique a execução antes de tentar novamente.','warning'));

@@ -25,7 +25,8 @@ const noteDone={nota_servico:'Rascunho de NFS-e criado.',editar_nota_servico:'Ra
 // Resultado de NFS-e: confirma o que aconteceu e busca a nota atualizada (número, situação e PDF).
 function contextNotice(target){if(state.contextWarning)target.append(element('p','O '+(HOST==='claude'?'Claude':'ChatGPT')+' pode não ter sido avisado desta confirmação; mencione-a na conversa se for continuar.','notice slim'))}
 function renderNoteResult(target,data){const proposal=data.proposta||{},tipo=proposal.tipo,saved=data.status==='saved',id=tipo==='nota_servico'?Number(data.registro_id):Number((proposal.dados||{}).registro_id||data.registro_id);
-  hero(target,{eyebrow:operationLabels[tipo]||'Nota de serviço',title:saved?noteDone[tipo]:'Situação: '+(states[data.status]||data.status)});contextNotice(target);
+  const real=(data.fiscal||{}).modo==='real',done=real&&tipo==='simular_nota_servico'?'Nota enviada à prefeitura.':real&&tipo==='cancelar_nota_servico'?'Pedido de cancelamento enviado à prefeitura.':noteDone[tipo];
+  hero(target,{eyebrow:operationLabels[tipo]||'Nota de serviço',title:saved?done:'Situação: '+(states[data.status]||data.status)});contextNotice(target);
   if(!saved||!id||tipo==='excluir_nota_servico')return;
   const slot=element('div');slot.append(skeleton());target.append(slot);
   callTool('obter_nota_servico',withCompany({nota_id:id})).then(content=>{const r=(content.data||{}).record||{};if(!slot.isConnected)return;slot.replaceChildren();

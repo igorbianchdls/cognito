@@ -19,7 +19,7 @@ export const proposalSchema = z.discriminatedUnion('tipo', [
   z.object({tipo:z.literal('simular_nota_servico'),dados:z.object({registro_id:z.number().int().positive(),cenario:simulationScenarioSchema.default('sucesso')}).strict()}).strict(),
   z.object({tipo:z.literal('consultar_resultado_nota_servico'),dados:z.object({registro_id:z.number().int().positive()}).strict()}).strict(),
   // Cancelamento no leiaute nacional: código do motivo (1 erro na emissão, 2 serviço não prestado, 9 outros) e justificativa de 15+ caracteres.
-  z.object({tipo:z.literal('cancelar_nota_servico'),dados:z.object({registro_id:z.number().int().positive(),codigo_motivo:cancellationReasonSchema.default('9'),motivo:z.string().trim().min(15).max(1000)}).strict()}).strict(),
+  z.object({tipo:z.literal('cancelar_nota_servico'),dados:z.object({registro_id:z.number().int().positive(),codigo_motivo:cancellationReasonSchema.default('9'),motivo:z.string().trim().min(15).max(255)}).strict()}).strict(),
   z.object({tipo:z.literal('excluir_nota_servico'),dados:z.object({registro_id:z.number().int().positive(),motivo:z.string().trim().min(3).max(1000)}).strict()}).strict(),
   ...expandedSchemas,
   // Cliente com documento e endereço principal (comercial e cobrança), suficientes para venda e nota.

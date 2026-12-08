@@ -30,7 +30,8 @@ const tables = {receber_compra:'compras',suspender_contrato:'contratos_vendas',r
   pagar_parcela:'contas_pagar_parcelas',estornar_pagamento:'pagamentos'} as const
 export type OperationSnapshot = {hash:string;registro_id:number;nome:string;status:string|null;valor:string|null;
   parcelas:{numero:unknown;vencimento:unknown;valor:unknown}[];conta_financeira:{id:string;nome:string}|null;campos?:Record<string,unknown>;
-  resumo_exclusao?:{data:string|null;data_label:string;participante:{tipo:string;id:string;nome:string|null}|null};edicao?:EditSnapshot}
+  resumo_exclusao?:{data:string|null;data_label:string;participante:{tipo:string;id:string;nome:string|null}|null};edicao?:EditSnapshot;
+  fiscal?:{modo:'real'|'simulacao';provedor:string;ambiente:'homologacao'|'producao'}}
 // The hash must not depend on key order: the preview builds some values in one order (pricing.ts puts
 // the preserved fields first) and the confirmation re-reads them through zod, which uses the schema's order.
 function canonicalJson(value:unknown):string{
@@ -61,7 +62,7 @@ export async function operationSnapshot(tenantId:number,proposal:Proposal,client
     related.push(contact||null);Object.assign(row,{email:contact?.email??null,telefone:contact?.telefone??null})
   }
   if(table==='notas_fiscais'){
-    if(row.modo_operacao!=='simulacao'||row.tipo!=='nfse'||row.direcao!=='saida')throw new PluginError('INVALID_REFERENCE','Escolha uma nota de serviço simulada desta empresa.')
+    if(row.tipo!=='nfse'||row.direcao!=='saida')throw new PluginError('INVALID_REFERENCE','Escolha uma nota de serviço desta empresa.')
     related.push(await query('SELECT * FROM erp.notas_fiscais_itens WHERE empresa_id=$1 AND nota_fiscal_id=$2 AND excluido_em IS NULL ORDER BY id',[tenantId,proposal.dados.registro_id]))
     related.push(await query('SELECT * FROM erp.notas_fiscais_totais WHERE empresa_id=$1 AND nota_fiscal_id=$2',[tenantId,proposal.dados.registro_id]))
   }
@@ -119,6 +120,9 @@ export async function operationSnapshot(tenantId:number,proposal:Proposal,client
   return {hash,registro_id:Number(proposal.dados.registro_id),nome:String(row.nome||row.numero||row.descricao||`Registro ${row.id}`),parcelas,conta_financeira:contaFinanceira,campos,
     ...(resumoExclusao?{resumo_exclusao:resumoExclusao}:{}),
     ...(edicao?{edicao}:{}),
+    // Nota real (provedor da configuração fiscal) ou simulada: a prévia mostra qual, com o ambiente.
+    ...(table==='notas_fiscais'?{fiscal:{modo:row.provedor&&row.provedor!=='simulador_local'?'real' as const:'simulacao' as const,provedor:String(row.provedor||'simulador_local'),
+      ambiente:row.ambiente==='producao'?'producao' as const:'homologacao' as const}}:{}),
     status:row.status ? String(row.status):resumoExclusao&&typeof row.ativo==='boolean'?(row.ativo?'ativo':'inativo'):null,valor:row.total!==undefined?String(row.total):row.valor_total!==undefined?String(row.valor_total):row.valor!==undefined?String(row.valor):row.preco_venda!==undefined?String(row.preco_venda):resumoExclusao&&row.saldo_inicial!==undefined?String(row.saldo_inicial):null}
 }
 type Contact={id?:string;nome:string;cargo?:string;email?:string;telefone?:string;whatsapp?:boolean;finalidades:string[];principais:string[]}

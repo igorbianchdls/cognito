@@ -18,7 +18,7 @@ const businessRecord=z.object({
   tipo_lancamento:info('previsao é expectativa; efetivo é lançamento confirmado.'),
   origem:info('Origem manual/venda/compra/recorrência; identifica quando edição/exclusão manual não é permitida.'),
   fiscal_status:info('Situação fiscal da venda, separada da confirmação e do atendimento de estoque.'),
-  codigo_tributacao_nacional:info('Código fiscal do serviço, 6 dígitos; emissão simulada exige o mesmo código nos itens. Não é codigo do cadastro.'),
+  codigo_tributacao_nacional:info('Código fiscal do serviço, 6 dígitos; emissão exige o mesmo código nos itens. Não é codigo do cadastro.'),
   codigo_servico_municipal:info('Código municipal do serviço já cadastrado.'),codigo_nbs:info('Código NBS já cadastrado.'),
   dre_grupo_codigo:info('Código de classificação DRE (1 a 9), distinto de dre_grupo_id; null indica ausência de grupo.'),
   dre_grupo_id:info('ID do grupo DRE ou marcador legado fora/nao_classificado; não enviar como dre_grupo_codigo.'),

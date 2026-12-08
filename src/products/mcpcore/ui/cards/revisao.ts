@@ -63,10 +63,11 @@ function renderNoteReview(target,data){const proposal=data.proposta||{},dados=pr
     if(compact&&items.length>3)target.append(element('p',(items.length-3)+' itens na prévia completa.','muted'));
     if(dados.observacoes&&!compact)target.append(section('Observações',element('p',dados.observacoes)));
     return reviewActions(target,data,{items,partial:compact&&items.length>3,compact})}
-  if(tipo==='simular_nota_servico')target.append(section('O que acontece',element('p','O simulador valida os dados como o provedor real e, se aprovar, gera número, chave de acesso e código de verificação de homologação. Nada é enviado à prefeitura.'),
+  const real=(data.fiscal||{}).modo==='real';
+  if(tipo==='simular_nota_servico')target.append(real?section('O que acontece',element('p','A Notaas já conferiu estes dados, sem emitir. Ao confirmar, a nota é enviada à prefeitura; o número e o PDF oficial chegam quando ela autorizar.')):section('O que acontece',element('p','O simulador valida os dados como o provedor real e, se aprovar, gera número, chave de acesso e código de verificação de homologação. Nada é enviado à prefeitura.'),
     kv([['cenario',scenarios[dados.cenario||'sucesso']||dados.cenario,{label:'Cenário',raw:true}]])));
-  if(tipo==='consultar_resultado_nota_servico')target.append(section('O que acontece',element('p','Consulta no simulador o resultado da emissão que ficou aguardando retorno.')));
-  if(tipo==='cancelar_nota_servico'){target.append(notice('A nota será cancelada na simulação e deixa de produzir efeitos. O PDF original continua guardado.','danger'));
+  if(tipo==='consultar_resultado_nota_servico')target.append(section('O que acontece',element('p',real?'Pergunta à Notaas a situação da nota (ou do cancelamento) na prefeitura.':'Consulta no simulador o resultado da emissão que ficou aguardando retorno.')));
+  if(tipo==='cancelar_nota_servico'){target.append(notice(real?'O pedido de cancelamento vai à prefeitura. Pode demorar ou ser recusado; a nota segue emitida até a confirmação. O PDF original continua guardado.':'A nota será cancelada na simulação e deixa de produzir efeitos. O PDF original continua guardado.','danger'));
     target.append(section('Cancelamento',kv([['codigo_motivo',cancelReasons[dados.codigo_motivo]||dados.codigo_motivo,{label:'Motivo',raw:true}],['motivo',dados.motivo,{label:'Justificativa',raw:true,wide:true}]])))}
   if(tipo==='excluir_nota_servico'){target.append(notice('O rascunho sai das consultas. O histórico é preservado.','danger'));target.append(section('Exclusão',kv([['motivo',dados.motivo,{label:'Justificativa',raw:true,wide:true}]])))}
   reviewActions(target,data,{items:[],partial:false,compact})}

@@ -4,6 +4,7 @@ import {erpToday} from '../../core/businessDate'
 import {createHash} from 'node:crypto'
 import {withTransaction,runQuery,runWithErpTransactionClient,type SQLClient} from '@/lib/postgres'
 import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
+import {isDryRun} from '@/lib/dryRun'
 import {ErpDomainError} from '../../../shared/erpErrors'
 import {canonicalRequest} from '../../../shared/commercialContracts'
 import {serviceInvoiceInputSchema,serviceInvoiceTotals,invoiceKeySchema,serviceInvoiceActionSchema,SIMULATION_NOTICE,
@@ -381,6 +382,13 @@ async function realAction(client:SQLClient,company:number,actor:number,row:Row,d
   const payload={dps:prepared.dps,tomador:{cidade:customer.cidade??null,uf:customer.uf??null}}
   // Mesma nota com os mesmos dados → mesma chave: repetir o envio nunca gera outra nota no provedor.
   const chave=`${row.referencia_externa}:${fingerprint(payload).slice(0,24)}`
+  // Ensaio (prévia do conector): nada vai à prefeitura. Só a validação do provedor, que não emite; recusa vira erro da prévia.
+  if(isDryRun()){
+   if(!provider.validate)return row
+   const validation=await provider.validate(request(row,payload,{credencial:credential.chave}))
+   if(!validation.valida&&validation.erros.length)throw new ErpDomainError('PROVIDER_REJECTED',`O provedor recusaria esta nota: ${validation.erros.map(e=>e.mensagem).join(' ')}`,422,{campos:validation.erros.map(e=>({campo:e.campo||'nota',mensagem:e.mensagem}))})
+   return row
+  }
   const result=await provider.emit(request(row,payload,{credencial:credential.chave,chave_idempotencia:chave}))
   const incerto=result.status==='resultado_desconhecido'&&!result.documento_provedor
   const status=result.status==='falha'?'falha':'aguardando_retorno'
@@ -400,6 +408,7 @@ async function realAction(client:SQLClient,company:number,actor:number,row:Row,d
  if(data.acao==='consultar'){
   const pendingCancel=before==='emitida'&&cancelamentoOf(row)?.pendente===true
   if(before!=='aguardando_retorno'&&!pendingCancel)throw new ErpDomainError('INVALID_STATE','A nota não está aguardando resultado do provedor.',409)
+  if(isDryRun())return row
   return (await refreshInTransaction(client,company,actor,row,credential.chave)).row
  }
  // cancelar
@@ -407,6 +416,9 @@ async function realAction(client:SQLClient,company:number,actor:number,row:Row,d
  if(cancelamentoOf(row)?.pendente===true)throw new ErpDomainError('INVALID_STATE','O cancelamento desta nota já está em andamento na prefeitura.',409)
  if(!data.codigo_motivo)throw new ErpDomainError('VALIDATION_ERROR','Informe o código do motivo do cancelamento (1 erro na emissão, 2 serviço não prestado, 9 outros).',422,{campos:[{campo:'cMotivo',mensagem:'Obrigatório.'}]})
  if(!data.motivo||data.motivo.length<15)throw new ErpDomainError('VALIDATION_ERROR','A justificativa do cancelamento precisa ter ao menos 15 caracteres.',422,{campos:[{campo:'xMotivo',mensagem:'Mínimo de 15 caracteres.'}]})
+ if(data.motivo.length>255)throw new ErpDomainError('VALIDATION_ERROR','A justificativa do cancelamento pode ter no máximo 255 caracteres.',422,{campos:[{campo:'xMotivo',mensagem:'Máximo de 255 caracteres.'}]})
+ // Ensaio (prévia do conector): o pedido de cancelamento nunca sai daqui.
+ if(isDryRun())return row
  const result=await provider.cancel(request(row,{codigo_motivo:data.codigo_motivo,motivo:data.motivo},{credencial:credential.chave}))
  if(result.status==='falha')throw new ErpDomainError('PROVIDER_REJECTED',result.mensagem??'O provedor recusou o cancelamento.',422,{campos:result.erros??[]})
  if(result.status==='cancelada')return (await applyProviderResult(client,company,actor,row,result,{motivo:data.motivo})).row

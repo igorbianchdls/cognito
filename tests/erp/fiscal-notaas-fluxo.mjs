@@ -19,6 +19,7 @@ process.env.ERP_FISCAL_SUPABASE_URL='https://abcdefghijklmnopqrst.supabase.co';p
 process.env.ERP_FISCAL_CERT_KEY=randomBytes(32).toString('base64')
 process.env.NOTAAS_API_URL='https://notaas.test/api/v1'
 process.env.ERP_FISCAL_WEBHOOK_BASE_URL='https://app.test'
+process.env.CLERK_SECRET_KEY='sk_test_local_only' // assina os links temporários de PDF/XML do conector
 
 // ---------------- Notaas e armazenamento falsos
 const stored=new Map(),notaas={invoices:new Map(),endpoints:new Map(),calls:[],nextEmit:null,nextCancel:null}
@@ -64,6 +65,8 @@ const reject=(id)=>{const inv=notaas.invoices.get(id);inv.status='error';inv.vie
 class LocalPool{constructor(config){assert.equal(new URL(config.connectionString).hostname,'127.0.0.1')}
  async connect(){const previous=tail;let unlock,released=false;tail=new Promise(r=>{unlock=r});await previous
   return {async query(sql,params){return db.query(sql,params)},release(){if(!released){released=true;unlock()}}}}
+ // Pool do conector (auditoria e rascunhos): consulta direta, fora da fila das transações do ERP.
+ async query(sql,params){return db.query(sql,params)}
  async end(){await tail}}
 function load(name,parent=resolve(root,'entry.ts')){
  if(name==='pg')return {Pool:LocalPool}
@@ -243,6 +246,64 @@ async function main(){
   const list=await as(()=>repo.listServiceInvoices(1,{}));assert.equal(list.modo_operacao,'real');assert.equal(list.aviso,null)
  })
 
+ // ---------------- conector (Claude/ChatGPT): as mesmas ferramentas de NFS-e com nota real
+ await db.exec(`CREATE SCHEMA IF NOT EXISTS plugin;
+  CREATE TABLE IF NOT EXISTS plugin.drafts(id uuid PRIMARY KEY,empresa_id bigint NOT NULL,user_id bigint NOT NULL,oauth_client_id text NOT NULL,operation_key uuid NOT NULL,proposal jsonb NOT NULL,
+   status text NOT NULL DEFAULT 'pending',record_id text,created_at timestamptz NOT NULL DEFAULT now(),expires_at timestamptz NOT NULL DEFAULT now()+interval '24 hours',decided_at timestamptz,
+   target_snapshot jsonb,integration text NOT NULL DEFAULT 'chatgpt',domain text NOT NULL DEFAULT 'erp',operation_type text,result jsonb,UNIQUE(integration,domain,empresa_id,user_id,oauth_client_id,operation_key));
+  CREATE TABLE IF NOT EXISTS plugin.executions(id uuid PRIMARY KEY,user_id bigint,empresa_id bigint,oauth_client_id text NOT NULL,tool_name text NOT NULL,status text NOT NULL,error_code text,duration_ms integer,
+   started_at timestamptz NOT NULL DEFAULT now(),finished_at timestamptz,integration text NOT NULL DEFAULT 'chatgpt');
+  CREATE TABLE IF NOT EXISTS plugin.erp_workflows(id uuid PRIMARY KEY,empresa_id bigint NOT NULL,user_id bigint NOT NULL,oauth_client_id text NOT NULL,integration text NOT NULL,operation_key uuid NOT NULL,kind text NOT NULL,
+   input_hash text NOT NULL,items jsonb NOT NULL,status text NOT NULL DEFAULT 'pending',created_at timestamptz NOT NULL DEFAULT now(),expires_at timestamptz NOT NULL DEFAULT now()+interval '30 minutes',approved_at timestamptz,
+   UNIQUE(integration,empresa_id,user_id,oauth_client_id,operation_key));`)
+ const {executeTool}=load('@/products/mcpcore/domains/erp/executeTool')
+ const {ERP_CAPABILITIES}=load('@/products/erp/shared/professionalContracts')
+ const principal={userId:1,clerkUserId:'local_dono',clientId:'teste',scopes:['erp:read','erp:write'],companies:[{id:1,name:'Empresa fictícia',profile:'administrador',capabilities:[...ERP_CAPABILITIES],timeZone:'America/Recife'}]}
+ const pluginConfig={integration:'claude',resource:'https://erp.example.invalid/api/claude/mcp',metadataUrl:'https://erp.example.invalid/.well-known/oauth-protected-resource/api/claude/mcp',issuer:'https://x.clerk.accounts.dev',scope:'erp:read',clientIds:['teste'],origins:[],toolTimeoutMs:30000,requestsPerMinute:600}
+ const tool=async(name,args)=>{const origErr=console.error;const logs=[];console.error=(...a)=>logs.push(a.map(x=>x?.stack||String(x)).join(' '));const r=await executeTool(principal,name,{empresa_id:1,...args},pluginConfig);const body=JSON.parse(r.content[0].text);console.error=origErr;if(r.isError){if(process.env.DEBUG_CONECTOR)origErr(logs.join('\n'));throw Object.assign(new Error(name+': '+body.code+' '+body.message),{body})}return body.data}
+ const previa=(name,dados)=>tool(name,{chave_operacao:crypto.randomUUID(),dados})
+ const confirma=(name,p)=>tool(name,p.confirmar.argumentos)
+ const servico={cliente_id:101,data_competencia:today,codigo_municipio_prestacao:'2607901',aliquota_iss:5,iss_retido:false,itens:[{item_id:301,descricao:'Consultoria pelo conector',quantidade:1,valor_unitario:1000}]}
+ let viaConector
+ await check('conector: criar_nota_servico numa empresa da Notaas faz rascunho de nota real, com o aviso e o ambiente na prévia',async()=>{
+  const p=await previa('criar_nota_servico',servico)
+  assert.equal(p.proposta.modo_operacao,'real');assert.deepEqual(p.fiscal,{modo:'real',provedor:'notaas',ambiente:'homologacao'})
+  assert.match(p.avisos[0],/NOTA REAL: .*Notaas, ambiente de homologação/)
+  const done=await confirma('criar_nota_servico',p);assert.equal(done.status,'saved')
+  viaConector=await tool('obter_nota_servico',{nota_id:Number(done.registro_id)})
+  assert.deepEqual([viaConector.record.modo_operacao,viaConector.record.status,viaConector.record.pdf_url],['real','rascunho',null])
+ })
+ await check('conector: prévia de emitir nota real não envia nada à prefeitura (só valida na Notaas); a confirmação envia uma vez',async()=>{
+  const id=Number(viaConector.record.id),emitidas=notaas.invoices.size,validacoes=notaas.calls.filter(c=>c.path.includes('dryRun=true')).length
+  const p=await previa('emitir_nota_servico',{registro_id:id})
+  assert.equal(notaas.invoices.size,emitidas,'a prévia não emite');assert.equal(notaas.calls.filter(c=>c.path.includes('dryRun=true')).length,validacoes+1,'a prévia valida na Notaas')
+  assert.equal((await one('SELECT status FROM erp.notas_fiscais WHERE id=$1',[id])).status,'rascunho','e não muda a nota')
+  assert.match(p.avisos.join(' '),/ao confirmar, a nota é enviada à prefeitura/)
+  const done=await confirma('emitir_nota_servico',p);assert.equal(done.status,'saved')
+  assert.equal(notaas.invoices.size,emitidas+1,'a confirmação envia uma nota')
+  const n=await tool('obter_nota_servico',{nota_id:id});assert.equal(n.record.status,'aguardando_retorno')
+  const doc=(await one('SELECT provedor_documento_id FROM erp.notas_fiscais WHERE id=$1',[id])).provedor_documento_id
+  issue(doc,1300)
+  const c=await previa('consultar_nota_servico',{registro_id:id});await confirma('consultar_nota_servico',c)
+  const final=await tool('obter_nota_servico',{nota_id:id});assert.deepEqual([final.record.status,final.record.numero],['emitida','1300'])
+  assert.match(String(final.record.pdf_url),/\/api\/public\/nfse\//,'PDF oficial por link temporário')
+ })
+ await check('conector: prévia de cancelar nota real não pede nada à prefeitura; justificativa até 255; a confirmação pede o cancelamento',async()=>{
+  const id=Number(viaConector.record.id),pedidos=notaas.calls.filter(c=>c.path.endsWith('/cancelar')).length
+  await assert.rejects(previa('cancelar_nota_servico',{registro_id:id,codigo_motivo:'1',motivo:'x'.repeat(256)}),/INVALID_INPUT/)
+  const p=await previa('cancelar_nota_servico',{registro_id:id,codigo_motivo:'1',motivo:'Valor do serviço lançado errado'})
+  assert.equal(notaas.calls.filter(c=>c.path.endsWith('/cancelar')).length,pedidos,'a prévia não cancela');assert.match(p.avisos.join(' '),/pedido de cancelamento vai à prefeitura/)
+  await confirma('cancelar_nota_servico',p);assert.equal(notaas.calls.filter(c=>c.path.endsWith('/cancelar')).length,pedidos+1)
+  const n=await tool('obter_nota_servico',{nota_id:id});assert.deepEqual([n.record.status,n.record.cancelamento_pendente],['emitida',true])
+ })
+ await check('conector: lista mostra notas reais; lote de notas é recusado numa empresa que emite notas reais',async()=>{
+  const list=await tool('listar_notas_servico',{});assert(list.records.some(r=>r.modo_operacao==='real'))
+  await db.exec(`INSERT INTO erp.vendas(id,empresa_id,cliente_id,numero,tipo_documento,status,data_venda,subtotal,total,atendimento_status) VALUES(9001,1,101,'V9001','venda','confirmada','${today}',1000,1000,'nao_aplicavel');
+   INSERT INTO erp.vendas_itens(empresa_id,venda_id,servico_id,descricao,quantidade,valor_unitario,total) VALUES(1,9001,301,'Consultoria',1,1000,1000)`).catch(()=>undefined)
+  const emitidas=notaas.invoices.size
+  const lote=await tool('emitir_notas_lote',{chave_operacao:crypto.randomUUID(),dados:{venda_ids:[9001]}}).catch(e=>e.body)
+  assert.match(JSON.stringify(lote),/emite notas reais/);assert.equal(notaas.invoices.size,emitidas,'nada emitido em lote')
+ })
  console.log(JSON.stringify({status:'passed',checks:checks.length,database:'PGlite + catálogo da produção + migração nova',rede:'nenhuma (Notaas e armazenamento falsos)'}))
 }
 main().catch(error=>{console.error(error);process.exit(1)})

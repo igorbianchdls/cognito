@@ -55,10 +55,10 @@ const specs: Spec[] = [
   {name:'excluir_titulo',title:'Excluir conta a pagar ou receber',destructive:true,types:{pagar:'excluir_conta_pagar',receber:'excluir_conta_receber'}},
   {name:'registrar_baixa',title:'Registrar pagamento ou recebimento',destructive:false,types:{pagar:'pagar_parcela',receber:'receber_parcela'}},
   {name:'estornar_pagamento',title:'Estornar pagamento',destructive:true,kind:'estornar_pagamento'},
-  // NFS-e simulada (sem validade fiscal): rascunho → emitir → (consultar) → cancelar; rascunho pode ser editado ou excluído.
+  // NFS-e (real pelo provedor fiscal ou simulada): rascunho → emitir → (consultar) → cancelar; rascunho pode ser editado ou excluído.
   {name:'criar_nota_servico',title:'Criar nota de serviço',destructive:false,kind:'nota_servico'},
   {name:'editar_nota_servico',title:'Editar nota de serviço',destructive:false,kind:'editar_nota_servico'},
-  {name:'emitir_nota_servico',title:'Emitir nota de serviço (simulação)',destructive:false,kind:'simular_nota_servico'},
+  {name:'emitir_nota_servico',title:'Emitir nota de serviço',destructive:false,kind:'simular_nota_servico'},
   {name:'consultar_nota_servico',title:'Consultar retorno da nota de serviço',destructive:false,kind:'consultar_resultado_nota_servico'},
   {name:'cancelar_nota_servico',title:'Cancelar nota de serviço',destructive:true,kind:'cancelar_nota_servico'},
   {name:'excluir_nota_servico',title:'Excluir nota de serviço',destructive:true,kind:'excluir_nota_servico'},
