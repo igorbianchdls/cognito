@@ -12,4 +12,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - Cada produto fica em `src/products/<produto>/`, com `frontend/`, `server/`, `shared/` e, quando existe, `api/`.
 - No ERP, `server/` é organizado por domínio (`cadastros/`, `vendas/`, `financeiro/`, `fiscal/`, `core/`…). Antes de criar um arquivo, veja o mapa em `src/products/erp/server/README.md`.
+- No CRM, `server/` também é organizado por domínio (`core/`, `atendimento/`, `contatos/`, `vendas/`, `integracoes/`, `relatorios/`, `api/`); mapa em `src/products/crm/server/README.md`. Jornadas, disparos, e-mail e SMS são do produto Automações (`src/products/automacoes`), não do CRM nem do Marketing.
 - Arquivos novos não usam o prefixo `erp` no nome e não há `index.ts` só de reexportação.
