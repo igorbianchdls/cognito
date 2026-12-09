@@ -69,17 +69,48 @@ async function contactFor(service: Query, channel: Channel, m: { contactId: stri
   const phone = channel.kind === 'whatsapp' && /^[0-9]{8,15}$/.test(m.contactId) ? '+' + m.contactId : null
   const byPhone = phone ? await service<{ id: string }>('SELECT id FROM crm.contacts WHERE workspace_id = $1 AND phone = ANY($2) ORDER BY created_at LIMIT 1', [channel.workspace_id, phoneVariants(phone)]) : []
   let contactId = byPhone[0]?.id
+  let createdHere = false
   if (!contactId) {
     const name = (m.contactName || (m.username ? '@' + m.username : null) || phone || 'Sem nome').slice(0, 120)
     const [created] = await service<{ id: string }>('INSERT INTO crm.contacts (workspace_id, name, phone) VALUES ($1, $2, $3) RETURNING id', [channel.workspace_id, name, phone])
     contactId = created.id
+    createdHere = true
   }
   const inserted = await service<{ contact_id: string }>(`INSERT INTO crm.contact_identities (workspace_id, contact_id, channel_id, external_id, username) VALUES ($1, $2, $3, $4, $5)
     ON CONFLICT (channel_id, external_id) DO NOTHING RETURNING contact_id`, [channel.workspace_id, contactId, channel.id, m.contactId, m.username ?? null])
   if (inserted[0]) return contactId!
-  // Another delivery created it at the same time: use that one.
+  // Another delivery created it at the same time: use that one (and drop the contact this one had just created).
+  if (createdHere) await service('DELETE FROM crm.contacts WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM crm.contact_identities WHERE contact_id = $1)', [contactId])
   const [winner] = await service<{ contact_id: string }>('SELECT contact_id FROM crm.contact_identities WHERE channel_id = $1 AND external_id = $2', [channel.id, m.contactId])
   return winner.contact_id
+}
+
+/**
+ * The conversation of this contact on this channel, created if needed. A new one starts with the message's time and
+ * preview (the "conversa.criada" webhook shows them); the unread counter only moves in `countMessage`.
+ */
+async function conversationFor(service: Query, channel: Channel, contactId: string, m: { at: Date; preview: string; opensWindow: boolean }) {
+  const [created] = await service<{ id: string }>(`INSERT INTO crm.conversations (workspace_id, channel_id, contact_id, last_message_at, last_inbound_at, last_preview, unread)
+    VALUES ($1, $2, $3, $4, CASE WHEN $5::boolean THEN $4::timestamptz END, $6, 0) ON CONFLICT (channel_id, contact_id) DO NOTHING RETURNING id`,
+  [channel.workspace_id, channel.id, contactId, m.at, m.opensWindow, m.preview])
+  if (created) return { id: created.id, created: true }
+  const [existing] = await service<{ id: string }>('SELECT id FROM crm.conversations WHERE channel_id = $1 AND contact_id = $2', [channel.id, contactId])
+  return { id: existing.id, created: false }
+}
+
+/**
+ * A message was really stored (not a repeated delivery): the conversation's counters follow. The preview only changes
+ * for a message at least as recent as the last one (Meta can deliver out of order). A customer message counts as
+ * unread and reopens a closed conversation; `opensWindow` (the 24-hour window) is false for comments.
+ */
+async function countMessage(service: Query, conversationId: string, m: { at: Date; preview: string; inbound: boolean; opensWindow: boolean; reopens: boolean }) {
+  await service(`UPDATE crm.conversations SET
+      last_message_at = greatest(last_message_at, $2::timestamptz),
+      last_inbound_at = CASE WHEN $4::boolean THEN greatest(last_inbound_at, $2::timestamptz) ELSE last_inbound_at END,
+      last_preview = CASE WHEN $2::timestamptz >= last_message_at THEN $5 ELSE last_preview END,
+      unread = CASE WHEN $3::boolean THEN unread + 1 ELSE unread END,
+      status = CASE WHEN $6::boolean AND status = 'fechada' THEN 'aberta' ELSE status END
+    WHERE id = $1`, [conversationId, m.at, m.inbound, m.inbound && m.opensWindow, m.preview, m.inbound && m.reopens])
 }
 
 async function addMessage(deps: IngestDeps, channel: Channel & { external_id: string }, m: InboundMessage) {
@@ -88,42 +119,32 @@ async function addMessage(deps: IngestDeps, channel: Channel & { external_id: st
   const [seen] = await service(`SELECT 1 FROM crm.messages x JOIN crm.conversations c ON c.id = x.conversation_id WHERE c.channel_id = $1 AND x.external_id = $2`, [channel.id, m.messageId])
   if (seen) return false
   const contactId = await contactFor(service, channel, m)
-  const preview = previewOf(m.kind, m.text)
-  const inbound = m.direction === 'entrada'
-  const [conversation] = await service<{ id: string; created: boolean }>(`INSERT INTO crm.conversations (workspace_id, channel_id, contact_id, last_message_at, last_inbound_at, last_preview, unread)
-    VALUES ($1, $2, $3, $4, CASE WHEN $5 THEN $4::timestamptz END, $6, CASE WHEN $5 THEN 1 ELSE 0 END)
-    ON CONFLICT (channel_id, contact_id) DO UPDATE SET
-      last_message_at = greatest(crm.conversations.last_message_at, excluded.last_message_at),
-      last_inbound_at = CASE WHEN $5 THEN greatest(crm.conversations.last_inbound_at, excluded.last_inbound_at) ELSE crm.conversations.last_inbound_at END,
-      last_preview = excluded.last_preview,
-      unread = CASE WHEN $5 THEN crm.conversations.unread + 1 ELSE crm.conversations.unread END,
-      status = CASE WHEN $5 AND crm.conversations.status = 'fechada' THEN 'aberta' ELSE crm.conversations.status END
-    RETURNING id, (xmax = 0) AS created`, [channel.workspace_id, channel.id, contactId, m.at, inbound, preview])
-  let stored: StoredMedia | null = null
+  const inbound = m.direction === 'entrada', preview = previewOf(m.kind, m.text)
+  const conversation = await conversationFor(service, channel, contactId, { at: m.at, preview, opensWindow: inbound })
+  // The message goes in first: if another delivery of it got here at the same time, only one of them goes on.
+  const [stored] = await service<{ id: string }>(`INSERT INTO crm.messages (workspace_id, conversation_id, direction, kind, body, media_mime, media_name, external_id, status, created_at)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT DO NOTHING RETURNING id`,
+  [channel.workspace_id, conversation.id, m.direction, m.kind, m.text, m.media?.mime ?? null, m.media?.name ?? null, m.messageId, inbound ? 'recebida' : 'enviada', m.at])
+  if (!stored) return false
+  await countMessage(service, conversation.id, { at: m.at, preview, inbound, opensWindow: true, reopens: true })
   if (m.media && deps.storeMedia) {
-    stored = await deps.storeMedia(channel, m, name => `${channel.workspace_id}/crm/${randomUUID()}/${safeName(name)}`).catch(error => {
+    const media = await deps.storeMedia(channel, m, name => `${channel.workspace_id}/crm/${randomUUID()}/${safeName(name)}`).catch(error => {
       console.error(JSON.stringify({ scope: 'crm', code: 'MEDIA_FAILED', channel: channel.id, message: (error as Error).message }))
       return null
     })
+    if (media) await service('UPDATE crm.messages SET media_path = $2, media_mime = $3, media_name = $4 WHERE id = $1', [stored.id, media.path, media.mime, media.name ?? m.media.name ?? null])
   }
-  const rows = await service(`INSERT INTO crm.messages (workspace_id, conversation_id, direction, kind, body, media_path, media_mime, media_name, external_id, status, created_at)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT DO NOTHING RETURNING id`,
-  [channel.workspace_id, conversation.id, m.direction, m.kind, m.text, stored?.path ?? null, stored?.mime ?? m.media?.mime ?? null, stored?.name ?? m.media?.name ?? null,
-    m.messageId, inbound ? 'recebida' : 'enviada', m.at])
-  if (rows.length && inbound && deps.automations !== false) {
-    // A 1-5 answer to the rating question closes the matter here; otherwise the conversation goes to its team.
-    if (m.text && await handleRating({ service, send: deps.automations?.send }, { conversationId: conversation.id, contactId, text: m.text }).catch(() => false)) return true
-    await routeConversation(service, conversation.id).catch(error => console.error(JSON.stringify({ scope: 'crm', code: 'ROUTING_FAILED', message: (error as Error).message })))
-  }
-  // SAIR / VOLTAR: broadcast opt-out, answered here and kept away from the automations.
-  if (rows.length && inbound && m.text && deps.automations !== false && await handleOptOutWord({ service, send: deps.automations?.send },
-    { workspaceId: channel.workspace_id, contactId, conversationId: conversation.id, channelKind: channel.kind, text: m.text }).catch(() => false)) return true
-  if (rows.length && inbound && deps.automations !== false) {
-    await onInbound({ service, send: deps.automations?.send }, { workspaceId: channel.workspace_id, channelId: channel.id, contactId, conversationId: conversation.id,
-      text: m.text ?? '', isNew: conversation.created, ref: m.ref, story: m.story }).catch(error =>
-      console.error(JSON.stringify({ scope: 'crm', code: 'AUTOMATION_FAILED', message: (error as Error).message })))
-  }
-  return rows.length > 0
+  if (!inbound || deps.automations === false) return true
+  const automation = { service, send: deps.automations?.send }
+  // SAIR / VOLTAR first: answered here, and the conversation neither goes to a person nor to the automations.
+  if (m.text && await handleOptOutWord(automation, { workspaceId: channel.workspace_id, contactId, conversationId: conversation.id, channelKind: channel.kind, text: m.text }).catch(() => false)) return true
+  // A 1-5 answer to the rating question closes the matter here; otherwise the conversation goes to its team.
+  if (m.text && await handleRating(automation, { conversationId: conversation.id, contactId, text: m.text }).catch(() => false)) return true
+  await routeConversation(service, conversation.id).catch(error => console.error(JSON.stringify({ scope: 'crm', code: 'ROUTING_FAILED', message: (error as Error).message })))
+  await onInbound(automation, { workspaceId: channel.workspace_id, channelId: channel.id, contactId, conversationId: conversation.id,
+    text: m.text ?? '', isNew: conversation.created, ref: m.ref, story: m.story }).catch(error =>
+    console.error(JSON.stringify({ scope: 'crm', code: 'AUTOMATION_FAILED', message: (error as Error).message })))
+  return true
 }
 
 /**
@@ -136,12 +157,11 @@ async function addComment(deps: IngestDeps, channel: Channel & { external_id: st
   if (seen) return false
   const contactId = await contactFor(service, channel, { contactId: c.contactId, username: c.username })
   const preview = previewOf('outro', `Comentou: ${c.text}`)
-  const [conversation] = await service<{ id: string }>(`INSERT INTO crm.conversations (workspace_id, channel_id, contact_id, last_message_at, last_preview, unread)
-    VALUES ($1, $2, $3, $4, $5, 1)
-    ON CONFLICT (channel_id, contact_id) DO UPDATE SET last_message_at = greatest(crm.conversations.last_message_at, excluded.last_message_at), last_preview = excluded.last_preview,
-      unread = crm.conversations.unread + 1 RETURNING id`, [channel.workspace_id, channel.id, contactId, c.at, preview])
-  await service(`INSERT INTO crm.messages (workspace_id, conversation_id, direction, kind, body, external_id, status, created_at)
-    VALUES ($1, $2, 'entrada', 'outro', $3, $4, 'recebida', $5) ON CONFLICT DO NOTHING`, [channel.workspace_id, conversation.id, `Comentou no post: "${c.text.slice(0, 1000)}"`, 'comment.' + c.commentId, c.at])
+  const conversation = await conversationFor(service, channel, contactId, { at: c.at, preview, opensWindow: false })
+  const [stored] = await service<{ id: string }>(`INSERT INTO crm.messages (workspace_id, conversation_id, direction, kind, body, external_id, status, created_at)
+    VALUES ($1, $2, 'entrada', 'outro', $3, $4, 'recebida', $5) ON CONFLICT DO NOTHING RETURNING id`, [channel.workspace_id, conversation.id, `Comentou no post: "${c.text.slice(0, 1000)}"`, 'comment.' + c.commentId, c.at])
+  if (!stored) return false
+  await countMessage(service, conversation.id, { at: c.at, preview, inbound: true, opensWindow: false, reopens: false })
   if (deps.automations !== false) {
     await onComment({ service, send: deps.automations?.send }, { workspaceId: channel.workspace_id, channelId: channel.id, channelKind: channel.kind, contactId,
       conversationId: conversation.id, commentId: c.commentId, postId: c.postId, text: c.text }).catch(error =>

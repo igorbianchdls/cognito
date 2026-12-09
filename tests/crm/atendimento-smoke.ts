@@ -185,6 +185,45 @@ async function database(url: string) {
     assert.equal((await reply(owner, tconv[1].id, 'Chega amanhã!', { db })).status, 'entregue')
     console.log('PASS canal de teste: conversa de exemplo, cliente simulado e resposta sem a Meta')
 
+    // The same message delivered several times at once, Meta out of order, and SAIR while teams hand out conversations.
+    const [{ external_id: testExternal }] = await sql('SELECT external_id FROM crm.channels WHERE id = $1', [test.id])
+    const fromCustomer = (id: string, text: string, at: Date, who: string): InboundMessage => ({ type: 'message', channelKind: 'teste', channelId: testExternal, contactId: `${who}-${tag}`,
+      contactName: who, messageId: `${id}-${tag}`, at, direction: 'entrada', kind: 'texto', text })
+    const conversationOf = async (who: string) => (await sql(`SELECT c.* FROM crm.conversations c JOIN crm.contact_identities i ON i.contact_id = c.contact_id AND i.channel_id = c.channel_id
+      WHERE c.channel_id = $1 AND i.external_id = $2`, [test.id, `${who}-${tag}`]))[0]
+    const t0 = Date.now()
+    let downloads = 0
+    const storeOnce = async (_c: unknown, _m: unknown, path: (n: string) => string) => { downloads++; return { path: path('f.jpg'), mime: 'image/jpeg', name: null } }
+    const photoTwice = { ...fromCustomer('P1', 'foto', new Date(t0 - 120000), 'paralelo'), kind: 'imagem' as const, media: { id: 'M9' } }
+    const results = await Promise.all([1, 2, 3, 4].map(() => ingest([photoTwice], { service: db.service, storeMedia: storeOnce, automations: false })))
+    assert.equal(results.reduce((t, r) => t + r.messages, 0), 1, 'quatro entregas ao mesmo tempo gravam uma mensagem')
+    const parallel = await conversationOf('paralelo')
+    assert.deepEqual([parallel.unread, downloads], [1, 1], 'não lidas conta uma vez e o anexo é baixado uma vez')
+    assert.equal((await sql(`SELECT count(*)::int AS n FROM crm.contacts WHERE workspace_id = $1 AND name = 'paralelo'`, [orgA]))[0].n, 1, 'sem contato duplicado')
+    const [{ media_path: photoPath }] = await sql('SELECT media_path FROM crm.messages WHERE conversation_id = $1', [parallel.id])
+    assert(photoPath?.endsWith('/f.jpg'), 'o anexo entra na mensagem gravada')
+    await sql('UPDATE crm.messages SET media_path = NULL WHERE conversation_id = $1', [parallel.id]) // o teste de exclusão do canal conta os arquivos dele
+    await ingest([fromCustomer('P3', 'a mais nova', new Date(t0), 'paralelo')], { service: db.service, automations: false })
+    await ingest([fromCustomer('P2', 'chegou atrasada', new Date(t0 - 60000), 'paralelo')], { service: db.service, automations: false })
+    const late = await conversationOf('paralelo')
+    assert.deepEqual([late.last_preview, late.unread, new Date(late.last_message_at).getTime()], ['a mais nova', 3, t0], 'mensagem atrasada não troca a prévia')
+
+    const [team] = await sql(`INSERT INTO crm.teams (workspace_id, name, auto_assign) VALUES ($1, 'Vendas', true) RETURNING id`, [orgA])
+    await sql('INSERT INTO crm.team_members (team_id, workspace_id, user_id) VALUES ($1, $2, $3)', [team.id, orgA, owner.userId])
+    await sql('UPDATE crm.channels SET team_id = $2 WHERE id = $1', [test.id, team.id])
+    try {
+      await ingest([fromCustomer('S1', 'SAIR', new Date(), 'sair')], { service: db.service })
+      const optedOut = await conversationOf('sair')
+      assert.deepEqual([optedOut.assignee, optedOut.team_id], [null, null], 'SAIR não vai para a fila da equipe')
+      assert.equal((await sql(`SELECT count(*)::int AS n FROM crm.optouts WHERE contact_id = $1`, [optedOut.contact_id]))[0].n, 1)
+      assert.match((await sql(`SELECT body FROM crm.messages WHERE conversation_id = $1 AND direction = 'saida'`, [optedOut.id]))[0].body, /não vai mais receber/)
+      await ingest([fromCustomer('S2', 'Oi, quero comprar', new Date(), 'normal')], { service: db.service })
+      assert.equal((await conversationOf('normal')).assignee, owner.userId, 'mensagem comum continua indo para a equipe')
+    } finally {
+      await sql('UPDATE crm.channels SET team_id = NULL WHERE id = $1', [test.id])
+    }
+    console.log('PASS entregas em paralelo contam uma vez; mensagem atrasada não troca a prévia; SAIR não vai para a fila da equipe')
+
     // What the browser may do directly (row level security + column grants).
     const asBrowser = <T>(who: typeof owner, fn: (q: (s: string, p?: unknown[]) => Promise<Record<string, unknown>[]>) => Promise<T>) => db.asPerson(who, fn as never) as Promise<T>
     assert.equal((await asBrowser(stranger, q => q('SELECT id FROM crm.conversations WHERE workspace_id = $1', [orgA]))).length, 0, 'outra empresa não vê nada')
