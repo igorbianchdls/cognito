@@ -526,7 +526,7 @@ export const OPERACOES_PONTUACAO: OperacaoCrm[] = [
 ]
 
 export const OPERACOES_SEGMENTOS: OperacaoCrm[] = [
-  op({ id: 'segmentos.listar', ferramenta: 'crm_listar_segmentos', grupo: 'Marketing', titulo: 'Segmentos', metodo: 'GET', caminho: '/segmentos', escopo: 'leitura',
+  op({ id: 'segmentos.listar', ferramenta: 'crm_listar_segmentos', grupo: 'Segmentos', titulo: 'Segmentos', metodo: 'GET', caminho: '/segmentos', escopo: 'leitura',
     descricao: 'Segmentos de contatos (listas por regras: etiqueta, compra, origem, negócio…) com as regras em texto e quantos contatos cada um tem hoje.', entrada: () => z.object({}).strict(),
     executar: x => comoPessoa(x, async q => {
       const segs = await q<{ id: string; name: string; rules: unknown }>('SELECT id, name, rules FROM crm.segments WHERE workspace_id = $1 ORDER BY name', [x.p.orgId])
@@ -540,7 +540,7 @@ export const OPERACOES_SEGMENTOS: OperacaoCrm[] = [
       return { segmentos: out, link: `${x.origem}/automacoes/publicos` }
     }) }),
 
-  op({ id: 'segmentos.contatos', grupo: 'Marketing', titulo: 'Contatos do segmento', metodo: 'GET', caminho: '/segmentos/{id}/contatos', escopo: 'leitura',
+  op({ id: 'segmentos.contatos', grupo: 'Segmentos', titulo: 'Contatos do segmento', metodo: 'GET', caminho: '/segmentos/{id}/contatos', escopo: 'leitura',
     descricao: 'Quem está no segmento agora.', entrada: () => z.object({ id: uuid('Segmento.'), limite: limite(1000, 100), pagina: pagina() }).strict(),
     executar: x => comoPessoa(x, async q => {
       const [s] = await q<{ rules: unknown }>('SELECT rules FROM crm.segments WHERE id = $1 AND workspace_id = $2', [x.e.id, x.p.orgId])
