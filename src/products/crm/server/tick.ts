@@ -11,6 +11,7 @@ import { pontuarPendentes } from './pontuacao'
 import { rodarRegrasVendas } from './regrasVendas'
 import { enviarLembretes } from './lembretes'
 import { runMarketingTriggers } from './marketingTriggers'
+import { avisarProblemas } from './saude'
 
 type Part = { name: string; run: () => Promise<unknown> }
 const parts: Part[] = [
@@ -32,6 +33,8 @@ const parts: Part[] = [
   { name: 'pontuacao', run: () => pontuarPendentes(appDb.service) },
   { name: 'regras_vendas', run: () => rodarRegrasVendas(appDb.service) },
   { name: 'lembretes', run: () => enviarLembretes({ service: appDb.service, baseUrl: process.env.NEXT_PUBLIC_APP_URL }) },
+  // Uma vez por hora: o que parou de funcionar vira aviso no sino de donos e administradores.
+  { name: 'saude', run: () => (new Date().getUTCMinutes() === 7 ? avisarProblemas(appDb.service) : Promise.resolve(null)) },
 ]
 /** Later stages add their own minute work here (broadcasts, response times…). */
 export function addTickPart(part: Part) { if (!parts.some(p => p.name === part.name)) parts.push(part) }

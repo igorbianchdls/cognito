@@ -5,6 +5,7 @@ import { useAuth } from '@clerk/nextjs'
 import { Card, Notice, Page } from '@/products/analytics/frontend/ui'
 import { CHANNEL_LABEL } from '../shared/rules'
 import { deniedMessage, post, supabase, type Channel } from './data'
+import { ConfiguracaoCard } from './ConfiguracaoCard'
 import { IntegrationsCard } from './IntegrationsCard'
 
 const STATUS: Record<Channel['status'], { label: string; cls: string }> = {
@@ -44,6 +45,7 @@ export function ChannelsView() {
   if (!channels) return <Page title="Canais"><Notice>Carregando…</Notice></Page>
   return (
     <Page title="Canais" subtitle="Os números e contas que a equipe atende pelo Inbox.">
+      <ConfiguracaoCard />
       {message ? <div role={message.error ? 'alert' : 'status'} className={`mb-4 rounded-xl border px-4 py-3 text-[14px] ${message.error ? 'border-[#f3d2d2] bg-[#fdf6f6] text-[#8a2b2b]' : 'border-[#ececec] bg-white'}`}>{message.text}</div> : null}
 
       <div className="grid gap-3">

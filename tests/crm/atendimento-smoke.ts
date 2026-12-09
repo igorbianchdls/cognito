@@ -172,7 +172,16 @@ async function database(url: string) {
     assert.deepEqual([failed.status, failed.erro], ['falhou', 'Session expired'])
     const [ch] = await sql('SELECT status FROM crm.channels WHERE id = $1', [wa.id])
     assert.equal(ch.status, 'erro')
-    console.log('PASS resposta pela Meta com o papel certo; status só avança; janela de 24 h e token vencido avisados')
+    const { problemas, configuracao } = await import('../../src/products/crm/server/saude')
+    const achados = (await problemas(db.service)).filter(p => p.ws === orgA)
+    assert(achados.some(p => p.link === '/crm/canais' && p.texto.includes('parou de enviar')), 'canal com erro vira aviso')
+    assert(achados.some(p => p.texto.includes('não foi enviada')), 'mensagem que falhou vira aviso')
+    assert.equal(new Set(achados.map(p => p.chave)).size, achados.length, 'cada aviso tem a sua chave')
+    const cfg = configuracao('https://exemplo.test')
+    assert.equal(cfg.meta.webhook, 'https://exemplo.test/api/crm/webhook/meta')
+    assert.equal(cfg.meta.itens.find(i => i.variavel === 'INBOX_CREDENTIAL_KEY')?.ok, true)
+    assert(!JSON.stringify(cfg).includes(process.env.INBOX_CREDENTIAL_KEY!), 'valores nunca saem do servidor')
+    console.log('PASS resposta pela Meta com o papel certo; status só avança; janela de 24 h e token vencido avisados (e viram aviso no sino)')
 
     // Test channel: creates a sample conversation; simulated customers; replies are "delivered" without Meta.
     await assert.rejects(createTestChannel(viewer, 'x', { db }), /só pode visualizar/)

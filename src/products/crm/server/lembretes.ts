@@ -3,19 +3,12 @@
 // atrasado. Parte do relógio de um minuto; cada aviso sai uma vez.
 import { emailHtml, emailText, sendEmail, sesConfig, type SesConfig } from './email'
 import type { Query } from './db'
+import { avisarNoSino as avisar } from './sino'
 
 export type DepsLembretes = { service: Query; send?: typeof fetch; ses?: SesConfig | null; baseUrl?: string; agora?: Date }
 const TIPO: Record<string, string> = { tarefa: 'Tarefa', ligacao: 'Ligação', reuniao: 'Reunião', email: 'E-mail', visita: 'Visita', mensagem: 'Mensagem' }
 const hora = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' })
 
-let temSino: boolean | null = null
-async function avisar(service: Query, a: { ws: string; user: string; texto: string; link: string; chave: string }) {
-  temSino ??= !!(await service<{ ok: boolean }>(`SELECT to_regclass('notas.notificacoes') IS NOT NULL AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'notas' AND table_name = 'notificacoes' AND column_name = 'link') AS ok`))[0]?.ok
-  if (!temSino) return false
-  await service(`INSERT INTO notas.notificacoes (workspace_id, user_id, tipo, texto, link, chave) VALUES ($1, $2, 'lembrete', $3, $4, $5) ON CONFLICT (chave) DO NOTHING`,
-    [a.ws, a.user, a.texto.slice(0, 500), a.link, a.chave])
-  return true
-}
 async function porEmail(d: DepsLembretes, ws: string, user: string, assunto: string, texto: string) {
   const ses = d.ses === undefined ? sesConfig() : d.ses
   if (!ses) return false
