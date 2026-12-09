@@ -15,7 +15,6 @@ import { period, report } from './reports'
 import { compileSegment, segmentContacts } from './segments'
 import { criarWebhook, EVENTOS_CRM, testarWebhook } from './webhooksSaida'
 import { OPERACOES_VENDAS } from './operacoesVendas'
-import { OPERACOES_ANUNCIOS } from '@/products/marketing/server/anuncios/operacoes'
 
 export type DepsCrm = { db: Db; send?: typeof fetch; erp?: PonteErp; removeMedia?: RemoveMedia }
 export type EscopoCrm = 'leitura' | 'escrita'
@@ -1152,7 +1151,7 @@ const marketing: OperacaoCrm[] = [
         out.push({ id: s.id, nome: s.name, regras: r.condicoes.map(c => describeCondition(c, { tags })), combina: r.modo === 'qualquer' ? 'qualquer regra' : 'todas as regras',
           contatos: (await segmentContacts(q, x.p.orgId, r, { limit: 0 })).total })
       }
-      return { segmentos: out, link: `${x.origem}/marketing/automacoes/publicos` }
+      return { segmentos: out, link: `${x.origem}/automacoes/publicos` }
     }) }),
 
   op({ id: 'segmentos.contatos', grupo: 'Marketing', titulo: 'Contatos do segmento', metodo: 'GET', caminho: '/segmentos/{id}/contatos', escopo: 'leitura',
@@ -1163,22 +1162,6 @@ const marketing: OperacaoCrm[] = [
       const r = await segmentContacts(q, x.p.orgId, parseRules(s.rules), { limit: x.e.limite, offset: (x.e.pagina - 1) * x.e.limite })
       return { total: r.total, contatos: r.contatos.map(c => semVazios({ id: c.id, nome: c.name, telefone: c.phone, email: c.email, origem: c.source, link: linkContato(x.origem, c.id) })) }
     }) }),
-
-  op({ id: 'disparos.listar', ferramenta: 'crm_listar_disparos', grupo: 'Marketing', titulo: 'Disparos', metodo: 'GET', caminho: '/disparos', escopo: 'leitura',
-    descricao: 'Disparos em massa (WhatsApp com modelo aprovado ou e-mail): situação, segmento, enviados, falhas e ignorados.', entrada: () => z.object({ limite: limite(100, 20) }).strict(),
-    executar: x => comoPessoa(x, async q => ({ disparos: (await q<{ id: string; name: string; kind: string; status: string; segment: string | null; scheduled_at: string | null; started_at: string | null; total: number; sent: number; failed: number; skipped: number; error: string | null }>(
-      `SELECT b.id, b.name, b.kind, b.status, s.name AS segment, b.scheduled_at, b.started_at, b.total, b.sent, b.failed, b.skipped, b.error FROM crm.broadcasts b LEFT JOIN crm.segments s ON s.id = b.segment_id
-       WHERE b.workspace_id = $1 ORDER BY b.created_at DESC LIMIT ${x.e.limite}`, [x.p.orgId])).map(b => semVazios({ id: b.id, nome: b.name, tipo: b.kind === 'email' ? 'e-mail' : 'WhatsApp', situacao: b.status, segmento: b.segment,
-      agendado_para: b.scheduled_at, iniciado_em: b.started_at, no_segmento: b.total, enviados: b.sent, falhas: b.failed, ignorados: b.skipped, erro: b.error })), link: `${x.origem}/marketing/automacoes/whatsapp` })) }),
-
-  op({ id: 'automacoes.listar', ferramenta: 'crm_listar_automacoes', grupo: 'Marketing', titulo: 'Automações', metodo: 'GET', caminho: '/automacoes', escopo: 'leitura',
-    descricao: 'Automações (fluxos estilo ManyChat): situação, gatilhos e quantas vezes rodaram nos últimos 30 dias.', entrada: () => z.object({}).strict(),
-    executar: x => comoPessoa(x, async q => ({ automacoes: (await q<{ id: string; name: string; status: string; published_at: string | null; triggers: string[] | null; runs: number; done: number }>(
-      `SELECT f.id, f.name, f.status, f.published_at, (SELECT array_agg(t.kind::text ORDER BY t.kind) FROM crm.triggers t WHERE t.flow_id = f.id AND t.active) AS triggers,
-         (SELECT count(*) FROM crm.flow_events e WHERE e.flow_id = f.id AND e.kind = 'iniciou' AND e.created_at > now() - interval '30 days')::int AS runs,
-         (SELECT count(*) FROM crm.flow_events e WHERE e.flow_id = f.id AND e.kind = 'concluiu' AND e.created_at > now() - interval '30 days')::int AS done
-       FROM crm.flows f WHERE f.workspace_id = $1 ORDER BY f.updated_at DESC`, [x.p.orgId])).map(f => semVazios({ id: f.id, nome: f.name, situacao: f.status, publicada_em: f.published_at, gatilhos: f.triggers ?? [],
-      execucoes_30d: f.runs, concluidas_30d: f.done, link: `${x.origem}/crm/automacoes/${f.id}` })) })) }),
 
   op({ id: 'conhecimento.buscar', ferramenta: 'crm_buscar_conhecimento', grupo: 'IA', titulo: 'Base de conhecimento', metodo: 'GET', caminho: '/conhecimento', escopo: 'leitura',
     descricao: 'Procura artigos da base de conhecimento que a IA usa para responder (preços, prazos, políticas…). Sem busca, lista os títulos.',
@@ -1337,5 +1320,5 @@ const webhooks: OperacaoCrm[] = [
     executar: async x => { await escrevendo(x, async () => undefined); return testarWebhook(x.d.db.service, x.p.orgId, x.e.id, x.d.send) } }),
 ]
 
-export const OPERACOES_CRM: OperacaoCrm[] = [...atendimento, ...contatos, ...empresas, ...camposOps, ...negocios, ...atividades, ...marketing, ...OPERACOES_VENDAS, ...erp, ...webhooks, ...OPERACOES_ANUNCIOS]
+export const OPERACOES_CRM: OperacaoCrm[] = [...atendimento, ...contatos, ...empresas, ...camposOps, ...negocios, ...atividades, ...marketing, ...OPERACOES_VENDAS, ...erp, ...webhooks]
 export const operacaoCrm = new Map(OPERACOES_CRM.map(o => [o.id, o]))

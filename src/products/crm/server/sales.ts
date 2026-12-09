@@ -4,7 +4,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { InboxError, requireWriter, type Db, type Person, type Query } from './db'
 import { seal, unseal } from './crypto'
-import { onEvent } from './flows'
+import { onEvent } from '@/products/automacoes/server/motor'
 import { wonFromPurchase } from './deals'
 
 export type Provider = 'hotmart' | 'kiwify' | 'eduzz' | 'stripe'

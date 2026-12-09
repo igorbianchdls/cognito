@@ -1,7 +1,7 @@
 // Lembretes das atividades do CRM: aviso no sino do Otto (e por e-mail, quando a empresa tem o e-mail configurado) alguns
 // minutos antes de cada atividade, e um resumo diário (a partir das 8 h de Brasília) com o que vence hoje e o que está
 // atrasado. Parte do relógio de um minuto; cada aviso sai uma vez.
-import { emailHtml, emailText, sendEmail, sesConfig, type SesConfig } from './email'
+import { emailHtml, emailText, sendEmail, sesConfig, type SesConfig } from '@/products/automacoes/server/email'
 import type { Query } from './db'
 import { avisarNoSino as avisar } from './sino'
 

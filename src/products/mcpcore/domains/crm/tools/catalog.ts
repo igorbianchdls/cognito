@@ -5,7 +5,8 @@ import { z } from 'zod'
 import { PluginError } from '../../../shared/contracts'
 import { documentarTudo } from '@/lib/api/documentar'
 import { appDb, InboxError, type Db, type Query } from '@/products/crm/server/db'
-import { OPERACOES_CRM, type OperacaoCrm } from '@/products/crm/server/operacoes'
+import type { OperacaoCrm } from '@/products/crm/server/operacoes'
+import { OPERACOES } from '@/products/plataforma/server/apiV1'
 import { removeObjects } from '../../workspace/server/media'
 import { company, tool, type ToolContext, type WorkspaceTool } from '../../workspace/context'
 
@@ -46,4 +47,4 @@ function ferramenta(op: OperacaoCrm): WorkspaceTool {
   })
 }
 
-export const crmTools: WorkspaceTool[] = OPERACOES_CRM.filter(o => o.ferramenta).map(ferramenta)
+export const crmTools: WorkspaceTool[] = OPERACOES.filter(o => o.ferramenta).map(ferramenta)

@@ -3,7 +3,7 @@
 // máximo → confirmação. A campanha nasce pausada; ativar é um passo à parte, também com confirmação.
 import { useEffect, useState } from 'react'
 import { Card, Notice, campoCls, primario, secundario } from '@/products/analytics/frontend/ui'
-import { chamar, useApi } from '../automacoes/api'
+import { chamar, useApi } from '@/products/automacoes/frontend/api'
 import { Confirmar, OBJETIVOS, brl, type Estado } from './comum'
 import { CriativoForm, useCriativos } from './Criativos'
 

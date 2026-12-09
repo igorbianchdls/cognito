@@ -2,8 +2,8 @@
 // cria uma atividade, troca o responsável, etiqueta o contato ou inicia uma automação (que pode mandar mensagem).
 // Roda no relógio de um minuto, pelo servidor; cada regra roda uma vez por evento (crm.rule_runs) e só para eventos
 // depois que ela foi criada (uma regra nova não dispara para o passado).
-import { fill } from '../shared/flows'
-import { startFlow } from './flows'
+import { fill } from '@/products/automacoes/shared/fluxos'
+import { startFlow } from '@/products/automacoes/server/motor'
 import type { Query } from './db'
 
 export const GATILHOS = ['criado', 'entrou_etapa', 'ganho', 'perdido', 'parado'] as const

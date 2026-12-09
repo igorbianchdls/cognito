@@ -11,7 +11,7 @@ process.env.SUPABASE_DB_URL = url
 
 describe('API v1 das Notas', { skip: !url }, () => {
   let rota: typeof import('../../../app/api/notas/v1/[[...caminho]]/route')
-  let chaves: typeof import('../../analytics/server/chaves'), paginas: typeof import('./paginas'), db: typeof import('./db'), apiV1: typeof import('./apiV1')
+  let chaves: typeof import('@/products/analytics/server/chaves'), paginas: typeof import('./paginas'), db: typeof import('./db'), apiV1: typeof import('./apiV1')
   const ana = { userId: 'ana', orgId: 'org_a' }, bia = { userId: 'bia', orgId: 'org_a' }, edu = { userId: 'edu', orgId: 'org_b' }
   let escrita = '', leitura = '', daBia = '', doEdu = ''
 
@@ -27,7 +27,7 @@ describe('API v1 das Notas', { skip: !url }, () => {
 
   before(async () => {
     rota = await import('../../../app/api/notas/v1/[[...caminho]]/route')
-    chaves = await import('../../analytics/server/chaves'); paginas = await import('./paginas'); db = await import('./db'); apiV1 = await import('./apiV1')
+    chaves = await import('@/products/analytics/server/chaves'); paginas = await import('./paginas'); db = await import('./db'); apiV1 = await import('./apiV1')
     escrita = (await chaves.criarChave(ana, 'Notas escrita', ['notas:leitura', 'notas:escrita'])).segredo
     leitura = (await chaves.criarChave(ana, 'Notas leitura', ['notas:leitura'])).segredo
     daBia = (await chaves.criarChave(bia, 'Notas Bia', ['notas:leitura', 'notas:escrita'])).segredo

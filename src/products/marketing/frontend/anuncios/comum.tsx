@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useState, type ReactNode } from 'react'
 import { Notice, primario, secundario } from '@/products/analytics/frontend/ui'
-import { useApi } from '../automacoes/api'
+import { useApi } from '@/products/automacoes/frontend/api'
 
 export type Estado = {
   modo: 'simulado' | 'real'; modo_servidor: 'simulado' | 'real'; aguardando_meta: boolean; papel: { papel: string | null; editar: boolean; gerente: boolean }

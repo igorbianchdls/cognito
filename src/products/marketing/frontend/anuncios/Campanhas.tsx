@@ -3,7 +3,7 @@
 import { useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import { Card, Notice, Page, campoCls, primario, secundario } from '@/products/analytics/frontend/ui'
-import { chamar, useApi } from '../automacoes/api'
+import { chamar, useApi } from '@/products/automacoes/frontend/api'
 import { Assistente } from './Assistente'
 import { AvisoSimulado, Confirmar, OBJETIVOS, STATUS, brl, n0, pc, useEstado, type Estado } from './comum'
 

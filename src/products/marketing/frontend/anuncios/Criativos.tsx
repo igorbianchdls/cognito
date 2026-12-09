@@ -4,7 +4,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { Card, Notice, Page, campoCls, perigo, primario, secundario } from '@/products/analytics/frontend/ui'
-import { chamar, useApi } from '../automacoes/api'
+import { chamar, useApi } from '@/products/automacoes/frontend/api'
 import { ComConexao, brl, n0, pc } from './comum'
 
 export type Criativo = { id: string; nome: string; tipo: 'imagem' | 'video'; origem: string; ref: string | null; previa: string | null; texto: string; titulo: string; link: string | null; cta: string

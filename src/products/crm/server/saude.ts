@@ -67,7 +67,7 @@ export async function problemas(service: Query, agora = new Date()): Promise<Pro
   }
   for (const r of await service<{ workspace_id: string; n: number; flow: string }>(`SELECT r.workspace_id, count(*)::int AS n, min(f.name) AS flow FROM crm.flow_runs r
     JOIN crm.flows f ON f.id = r.flow_id WHERE r.status = 'erro' AND r.updated_at > $1::timestamptz - interval '1 day' GROUP BY r.workspace_id`, [agora])) {
-    out.push({ ws: r.workspace_id, chave: `crm-saude:automacao:${r.workspace_id}:${hoje}`, link: '/marketing/automacoes/jornadas',
+    out.push({ ws: r.workspace_id, chave: `crm-saude:automacao:${r.workspace_id}:${hoje}`, link: '/automacoes/jornadas',
       texto: `${r.n === 1 ? '1 automação parou' : `${r.n} automações pararam`} com erro nas últimas 24 h (ex.: "${r.flow}").` })
   }
   // Avisos da Meta que desistimos de processar: a empresa sai do número/conta que está no próprio aviso.

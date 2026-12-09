@@ -1,0 +1,57 @@
+// What the Inbox does every minute (called by the database through pg_cron, and once a day by Vercel as a fallback).
+// Each part is independent: one failing does not stop the others.
+import { appDb } from '@/products/crm/server/db'
+import { mediaStore } from '@/products/crm/server/media'
+import { retryPending } from '@/products/crm/server/webhooks'
+import { wakeRuns } from '@/products/automacoes/server/motor'
+import { runBroadcasts } from '@/products/automacoes/server/disparos'
+import { askRatings, slaAlerts } from '@/products/crm/server/teams'
+import { entregarFila } from '@/products/crm/server/webhooksSaida'
+import { pontuarPendentes } from '@/products/crm/server/pontuacao'
+import { rodarRegrasVendas } from '@/products/crm/server/regrasVendas'
+import { enviarLembretes } from '@/products/crm/server/lembretes'
+import { runMarketingTriggers } from '@/products/automacoes/server/gatilhos'
+import { avisarProblemas } from '@/products/crm/server/saude'
+
+type Part = { name: string; run: () => Promise<unknown> }
+const parts: Part[] = [
+  { name: 'automacoes', run: () => wakeRuns({ service: appDb.service }) },
+  { name: 'gatilhos_marketing', run: () => runMarketingTriggers({ service: appDb.service }) },
+  // Anúncios: números da Meta (de hora em hora), regras automáticas, públicos e API de Conversões.
+  { name: 'anuncios', run: async () => (await import('@/products/marketing/server/anuncios/otimizacao')).tickAnuncios(appDb.service) },
+  // Notas fiscais reais paradas no provedor (rede de segurança do aviso; consulta só as paradas há mais de 10 minutos).
+  { name: 'notas_fiscais', run: async () => {
+    const erp = await import('@/products/erp/server/automacoes/automationSchedule')
+    const rows = await appDb.service<{ empresa_id: string }>(erp.PENDING_FISCAL_COMPANIES_SQL).catch(() => [])
+    return erp.runPendingFiscalNotes(rows.map(row => Number(row.empresa_id)))
+  } },
+  { name: 'avisos_meta', run: () => retryPending({ service: appDb.service, storeMedia: mediaStore(appDb.service) }, 20) },
+  { name: 'prazos', run: () => slaAlerts(appDb.service) },
+  { name: 'avaliacoes', run: () => askRatings({ service: appDb.service }) },
+  { name: 'disparos', run: () => runBroadcasts({ service: appDb.service }, { budgetMs: 30000 }) },
+  { name: 'webhooks_saida', run: () => entregarFila(appDb.service) },
+  { name: 'pontuacao', run: () => pontuarPendentes(appDb.service) },
+  { name: 'regras_vendas', run: () => rodarRegrasVendas(appDb.service) },
+  { name: 'lembretes', run: () => enviarLembretes({ service: appDb.service, baseUrl: process.env.NEXT_PUBLIC_APP_URL }) },
+  // Uma vez por hora: o que parou de funcionar vira aviso no sino de donos e administradores.
+  { name: 'saude', run: () => (new Date().getUTCMinutes() === 7 ? avisarProblemas(appDb.service) : Promise.resolve(null)) },
+]
+/** Later stages add their own minute work here (broadcasts, response times…). */
+export function addTickPart(part: Part) { if (!parts.some(p => p.name === part.name)) parts.push(part) }
+
+export async function runTick() {
+  const out: Record<string, unknown> = {}
+  for (const p of parts) {
+    try { out[p.name] = await p.run() } catch (error) {
+      out[p.name] = { erro: true }
+      console.error(JSON.stringify({ scope: 'crm', code: 'TICK_PART_FAILED', part: p.name, message: (error as Error).message }))
+    }
+  }
+  return out
+}
+
+/** The tick secret (pg_cron) or Vercel's cron secret. */
+export function tickAllowed(header: string | null) {
+  const secrets = [process.env.INBOX_TICK_SECRET, process.env.CRON_SECRET].filter((s): s is string => !!s && s.length >= 16)
+  return !!header && secrets.some(s => header === `Bearer ${s}`)
+}

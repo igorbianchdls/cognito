@@ -39,13 +39,13 @@ export const sections: Section[] = [
   },
   {
     id: "automacoes", title: "Automações", items: [
-      { title: "Jornadas", url: "/marketing/automacoes/jornadas", icon: IconBolt },
-      { title: "E-mail", url: "/marketing/automacoes/email", icon: IconMail },
-      { title: "SMS", url: "/marketing/automacoes/sms", icon: IconMessage2 },
-      { title: "WhatsApp", url: "/marketing/automacoes/whatsapp", icon: IconBrandWhatsapp },
-      { title: "Instagram", url: "/marketing/automacoes/instagram", icon: IconBrandInstagram },
-      { title: "Públicos", url: "/marketing/automacoes/publicos", icon: IconFilter },
-      { title: "Resultados", url: "/marketing/automacoes/resultados", icon: IconChartArea },
+      { title: "Jornadas", url: "/automacoes/jornadas", icon: IconBolt },
+      { title: "E-mail", url: "/automacoes/email", icon: IconMail },
+      { title: "SMS", url: "/automacoes/sms", icon: IconMessage2 },
+      { title: "WhatsApp", url: "/automacoes/whatsapp", icon: IconBrandWhatsapp },
+      { title: "Instagram", url: "/automacoes/instagram", icon: IconBrandInstagram },
+      { title: "Públicos", url: "/automacoes/publicos", icon: IconFilter },
+      { title: "Resultados", url: "/automacoes/resultados", icon: IconChartArea },
     ],
   },
   {
@@ -236,11 +236,12 @@ export function isActive(item: NavigationItem, pathname: string): boolean {
  * Os produtos do Otto: as abas de ícones no alto do menu (como Home/Chat/Calendário no Notion). Cada um mostra as
  * suas seções; a aba aberta é a do produto da página atual. Produto sem seção na categoria da empresa não aparece.
  */
-export type ProdutoId = "erp" | "marketing" | "crm" | "notas" | "analytics"
+export type ProdutoId = "erp" | "marketing" | "automacoes" | "crm" | "notas" | "analytics"
 export type Produto = { id: ProdutoId; nome: string; inicio: string; secoes: SecaoId[]; caminhos: string[] }
 export const produtos: Produto[] = [
   { id: "erp", nome: "ERP", inicio: "/erp", secoes: ["inicio", "vendas", "financeiro", "compras", "estoque", "relatorios", "cadastros", "ajustes"], caminhos: ["/erp"] },
-  { id: "marketing", nome: "Marketing", inicio: "/marketing/editor", secoes: ["marketing", "automacoes", "anuncios"], caminhos: ["/marketing", "/drive"] },
+  { id: "marketing", nome: "Marketing", inicio: "/marketing/editor", secoes: ["marketing", "anuncios"], caminhos: ["/marketing", "/drive"] },
+  { id: "automacoes", nome: "Automações", inicio: "/automacoes/jornadas", secoes: ["automacoes"], caminhos: ["/automacoes"] },
   { id: "crm", nome: "CRM", inicio: "/crm", secoes: ["crm"], caminhos: ["/crm"] },
   { id: "notas", nome: "Notas", inicio: "/notas", secoes: ["notas"], caminhos: ["/notas", "/artefatos"] },
   { id: "analytics", nome: "Analytics", inicio: "/analytics", secoes: ["analytics"], caminhos: ["/analytics"] },

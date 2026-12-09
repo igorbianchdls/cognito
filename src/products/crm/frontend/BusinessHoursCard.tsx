@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '@clerk/nextjs'
 import { Card } from '@/products/analytics/frontend/ui'
-import type { Hours } from '../shared/flows'
+import type { Hours } from '@/products/automacoes/shared/fluxos'
 import { deniedMessage, supabase } from './data'
 
 const DAYS = [['seg', 'Segunda'], ['ter', 'Terça'], ['qua', 'Quarta'], ['qui', 'Quinta'], ['sex', 'Sexta'], ['sab', 'Sábado'], ['dom', 'Domingo']] as const

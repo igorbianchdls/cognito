@@ -13,17 +13,27 @@ const nextConfig: NextConfig = {
   },
   // Endereços antigos da API do Inbox (webhooks da Meta e das plataformas de venda, links de descadastro já enviados).
   async rewrites() {
-    return { beforeFiles: [{ source: '/api/inbox/:path*', destination: '/api/crm/:path*' }], afterFiles: [], fallback: [] }
+    return { beforeFiles: [
+      { source: '/api/inbox/:path*', destination: '/api/crm/:path*' },
+      // Automações viraram produto próprio (dezembro de 2026): a API antiga continua respondendo.
+      { source: '/api/marketing/automacoes/:path*', destination: '/api/automacoes/:path*' },
+      { source: '/api/crm/disparos/:path*', destination: '/api/automacoes/disparos/:path*' },
+      { source: '/api/crm/modelos/:path*', destination: '/api/automacoes/modelos/:path*' },
+    ], afterFiles: [], fallback: [] }
   },
   async redirects() {
     return [
       // Atendimento, Automação e CRM viraram um produto só, o CRM (novembro de 2026): links antigos continuam funcionando.
       { source: '/inbox', destination: '/crm', permanent: true },
-      // Automações, Disparos e Segmentos foram para o Marketing (dezembro de 2026): Jornadas, WhatsApp e Públicos.
+      // Automações viraram produto próprio (dezembro de 2026), em /automacoes; antes ficavam em /marketing/automacoes.
+      { source: '/marketing/automacoes', destination: '/automacoes', permanent: true },
+      { source: '/marketing/automacoes/:path*', destination: '/automacoes/:path*', permanent: true },
+      // Automações, Disparos e Segmentos saíram do CRM (dezembro de 2026): Jornadas, WhatsApp e Públicos.
       ...[['automacoes', 'jornadas'], ['disparos', 'whatsapp'], ['segmentos', 'publicos']].flatMap(([de, para]) => [
-        ...['/crm/', '/inbox/', '/'].flatMap(base => [
-          { source: `${base}${de}`, destination: `/marketing/automacoes/${para}`, permanent: true },
-          { source: `${base}${de}/:path*`, destination: `/marketing/automacoes/${para}/:path*`, permanent: true },
+        // /automacoes é o produto novo: só /disparos e /segmentos na raiz são endereços antigos.
+        ...['/crm/', '/inbox/', ...(de === 'automacoes' ? [] : ['/'])].flatMap(base => [
+          { source: `${base}${de}`, destination: `/automacoes/${para}`, permanent: true },
+          { source: `${base}${de}/:path*`, destination: `/automacoes/${para}/:path*`, permanent: true },
         ]),
       ]),
       ...['negocios', 'relatorios'].map(p => ({ source: `/inbox/${p}/:path*`, destination: `/crm/${p}/:path*`, permanent: true })),

@@ -5,8 +5,7 @@ import assert from 'node:assert/strict'
 import { createHmac, randomBytes } from 'node:crypto'
 import pg from 'pg'
 import { juntarCampos, valorDoCampo, chaveDe, type DefCampo } from '../../src/products/crm/shared/campos'
-import { OPERACOES_CRM } from '../../src/products/crm/server/operacoes'
-import { acharOperacaoCrm, especificacaoCrm } from '../../src/products/crm/server/apiV1'
+import { acharOperacaoCrm, especificacaoCrm, OPERACOES as OPERACOES_CRM } from '../../src/products/plataforma/server/apiV1'
 import { assinar } from '../../src/products/crm/server/webhooksSaida'
 
 process.env.INBOX_CREDENTIAL_KEY = randomBytes(32).toString('base64')

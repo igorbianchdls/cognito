@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import pg from 'pg'
 import { createHmac } from 'node:crypto'
-import { isOpen, validate, fill, type Graph } from '../../src/products/crm/shared/flows'
+import { isOpen, validate, fill, type Graph } from '../../src/products/automacoes/shared/fluxos'
 import { parseSale, SignatureError } from '../../src/products/crm/server/sales'
 
 process.env.INBOX_CREDENTIAL_KEY = randomBytes(32).toString('base64')
@@ -53,7 +53,7 @@ async function database(url: string) {
   const { makeDb } = await import('../../src/products/crm/server/db')
   const { createTestChannel, simulateCustomer } = await import('../../src/products/crm/server/actions')
   const { ingest } = await import('../../src/products/crm/server/ingest')
-  const { wakeRuns } = await import('../../src/products/crm/server/flows')
+  const { wakeRuns } = await import('../../src/products/automacoes/server/motor')
   const pool = new pg.Pool({ connectionString: url, max: 4 })
   const db = makeDb(() => pool)
   const sql = async (q: string, p: unknown[] = []): Promise<any[]> => (await pool.query(q, p)).rows // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -285,7 +285,7 @@ async function database(url: string) {
     })
 
     await check('disparos: modelo aprovado, SAIR/VOLTAR, segmento enviado aos poucos sem quem saiu; e-mail assinado com descadastro; agendar e cancelar', async () => {
-      const B = await import('../../src/products/crm/server/broadcasts')
+      const B = await import('../../src/products/automacoes/server/disparos')
       const deps = { service: db.service }
       assert.deepEqual(B.templateProblems({ body: '{{1}} oi', variables: ['nome'], buttons: [], header: null, footer: null }).length, 1, 'variável no começo')
       assert.match(B.templateProblems({ body: 'Oi {{2}} tudo', variables: ['nome'], buttons: [], header: null, footer: null }).join(' '), /Falta a variável \{\{1\}\}/)
@@ -422,7 +422,7 @@ async function database(url: string) {
 
     await check('IA: base de conhecimento por empresa, sugestão e resumo com a conversa como texto, recusa, e bloco IA que responde e passa para a equipe', async () => {
       const AI = await import('../../src/products/crm/server/ai')
-      const { registerAiStep } = await import('../../src/products/crm/server/flows')
+      const { registerAiStep } = await import('../../src/products/automacoes/server/motor')
       registerAiStep(undefined)
       await assert.rejects(asBrowser(viewer, q => q(`INSERT INTO crm.kb_articles (workspace_id, title, body) VALUES ($1, 'x', 'y')`, [org])), /row-level security/)
       await asBrowser(owner, q => q(`INSERT INTO crm.kb_articles (workspace_id, title, body) VALUES ($1, 'Prazo de entrega', 'Entregamos em até 5 dias úteis para todo o Brasil.'), ($1, 'Formas de pagamento', 'Pix, boleto e cartão em até 12x.')`, [org]))

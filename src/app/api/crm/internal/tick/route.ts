@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { runTick, tickAllowed } from '@/products/crm/server/tick'
+import { runTick, tickAllowed } from '@/products/plataforma/server/relogio'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

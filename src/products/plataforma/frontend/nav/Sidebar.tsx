@@ -9,7 +9,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { Building2, ChartLine, ChevronRight, FileText, Megaphone, MessagesSquare, PanelLeft, Search, Settings, SquarePen, CircleHelp } from "lucide-react"
+import { Building2, ChartLine, ChevronRight, FileText, Megaphone, MessagesSquare, PanelLeft, Search, Settings, SquarePen, CircleHelp, Workflow } from "lucide-react"
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -37,7 +37,7 @@ function lerFechados(): Record<string, boolean> {
 }
 
 const ICONES: Record<ProdutoId, React.ComponentType<{ size?: number; strokeWidth?: number }>> = {
-  erp: Building2, marketing: Megaphone, crm: MessagesSquare, notas: FileText, analytics: ChartLine,
+  erp: Building2, marketing: Megaphone, automacoes: Workflow, crm: MessagesSquare, notas: FileText, analytics: ChartLine,
 }
 
 function Item({ item, pathname, onNavigate, count }: { item: NavigationItem; pathname: string; onNavigate: (url: string) => void; count?: number }) {

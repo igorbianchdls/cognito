@@ -3,7 +3,7 @@
 // "Lead de anúncio". O lead também vai para a API de Conversões (evento Lead), uma vez.
 import type { Person, Query } from '@/products/crm/server/db'
 import { UUID } from '@/products/crm/server/http'
-import { enqueueEvent } from '@/products/crm/server/marketingTriggers'
+import { enqueueEvent } from '@/products/automacoes/server/gatilhos'
 import { MarketingError } from '../http'
 import { clienteDaEmpresa, exigeEditor, papel, registrar, type AdsDeps } from './core'
 import type { Lead } from './meta'

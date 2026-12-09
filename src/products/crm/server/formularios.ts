@@ -2,9 +2,9 @@
 // a origem e as UTMs, coloca a etiqueta, abre o negócio no funil escolhido e inicia uma automação. Sem login: o token
 // identifica o formulário; o campo-isca "site" barra robôs simples.
 import { camposLegiveis, juntarCampos, type DefCampo } from '../shared/campos'
-import { enqueueEvent } from './marketingTriggers'
+import { enqueueEvent } from '@/products/automacoes/server/gatilhos'
 import { InboxError, type Query } from './db'
-import { startFlow } from './flows'
+import { startFlow } from '@/products/automacoes/server/motor'
 
 export type CampoForm = { chave: string; rotulo: string; tipo: 'texto' | 'email' | 'telefone' | 'texto_longo'; obrigatorio?: boolean }
 export type Formulario = { id: string; workspace_id: string; name: string; title: string | null; fields: CampoForm[]; pipeline_id: string | null; stage_id: string | null

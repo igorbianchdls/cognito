@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto'
 import { appDb } from '@/products/crm/server/db'
-import { eventoSes } from '@/products/marketing/server/automacoes'
+import { eventoSes } from '@/products/automacoes/server/automacoes'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

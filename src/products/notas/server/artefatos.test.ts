@@ -83,7 +83,7 @@ describe('Artefatos no banco (integração)', { skip: url ? false : 'defina NOTA
   })
 
   test('ferramentas MCP: criar, ler em partes, trocar trecho, conflito de versão e listar', async () => {
-    const { notasTools } = await import('../../mcpcore/domains/notas/tools/catalog')
+    const { notasTools } = await import('@/products/mcpcore/domains/notas/tools/catalog')
     const ferramenta = (nome: string) => notasTools.find(t => t.name === nome)!
     const como = (userId: string) => ({ as: <T>(fn: (m: never) => Promise<T>) => fn({ db: null, ws: 'org_a', role: 'owner', userId } as never), origin: 'https://otto.test', assistant: 'Claude' })
     const rodar = async (nome: string, entrada: object, userId = 'ana') => {

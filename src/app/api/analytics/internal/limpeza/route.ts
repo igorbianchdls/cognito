@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { verificarAlertas } from '@/products/analytics/server/alertas'
 import { limpar } from '@/products/analytics/server/gravacoes'
-import { tickAllowed } from '@/products/crm/server/tick'
+import { tickAllowed } from '@/products/plataforma/server/relogio'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

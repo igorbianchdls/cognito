@@ -1,6 +1,6 @@
 // Documentação pública da API do CRM, gerada da especificação (a mesma fonte da API, do CLI e do conector).
-import { BASE_CRM, comandoCliCrm, especificacaoCrm, VERSAO_CRM } from '@/products/crm/server/apiV1'
-import { OPERACOES_CRM } from '@/products/crm/server/operacoes'
+import { BASE_CRM, comandoCliCrm, VERSAO_CRM } from '@/products/crm/server/apiV1'
+import { especificacaoCrm, OPERACOES } from '@/products/plataforma/server/apiV1'
 import { EVENTOS_CRM } from '@/products/crm/server/webhooksSaida'
 
 export const metadata = { title: 'API do CRM · Otto', description: 'Referência da API v1 do CRM do Otto: atendimento, contatos, empresas, negócios, atividades, campos personalizados, ERP e webhooks.' }
@@ -26,7 +26,7 @@ function Campos({ props, req, nivel = 0 }: { props: Record<string, Prop>; req: s
 export default function Page() {
   const spec = especificacaoCrm() as unknown as { paths: Record<string, Record<string, { parameters: { name: string; in: string; required: boolean; schema: Prop; description?: string }[]
     requestBody?: { content: { 'application/json': { schema: Prop } } } }>> }
-  const grupos = [...new Set(OPERACOES_CRM.map(o => o.grupo))]
+  const grupos = [...new Set(OPERACOES.map(o => o.grupo))]
   return <main className="min-h-screen bg-white text-[#111]">
     <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 md:grid-cols-[220px_1fr] md:px-8">
       <nav aria-label="Seções" className="md:sticky md:top-6 md:h-[calc(100vh-3rem)] md:overflow-y-auto">
@@ -38,7 +38,7 @@ export default function Page() {
       <article className="grid min-w-0 gap-10">
         <section id="comecando" className="grid gap-3">
           <h1 className="text-[30px] font-semibold tracking-[-0.02em]">API do CRM <span className="text-[15px] font-normal text-[#888]">v{VERSAO_CRM}</span></h1>
-          <p className="text-[15px] text-[#444]">Atendimento de WhatsApp, Instagram e Messenger, contatos, empresas, negócios, atividades, campos personalizados, pontuação, segmentos, ligação com o ERP e webhooks, por HTTP e JSON: {OPERACOES_CRM.length} operações,
+          <p className="text-[15px] text-[#444]">Atendimento de WhatsApp, Instagram e Messenger, contatos, empresas, negócios, atividades, campos personalizados, pontuação, segmentos, ligação com o ERP e webhooks, por HTTP e JSON: {OPERACOES.length} operações,
             as mesmas do conector do Claude e do ChatGPT, do CLI e das telas do CRM. Endereço base: <code className="rounded bg-[#f4f4f4] px-1.5 py-0.5 text-[13px]">https://ottogestao.com.br{BASE_CRM}</code>.</p>
           <p className="text-[14px] text-[#444]">Especificação OpenAPI 3.1: <a className="text-[#1d5fa8] underline" href={`${BASE_CRM}/openapi.json`}>{BASE_CRM}/openapi.json</a>.</p>
           <pre className="overflow-x-auto rounded-xl bg-[#111] p-4 text-[12.5px] leading-relaxed text-[#eee]">{`# buscar contatos
@@ -85,7 +85,7 @@ node otto.mjs crm previsao-vendas --meses 3`}</pre>
         </section>
         {grupos.map(g => <section key={g} id={ancora(g)} className="grid gap-4">
           <h2 className="text-[20px] font-semibold">{g}</h2>
-          {OPERACOES_CRM.filter(o => o.grupo === g).map(o => {
+          {OPERACOES.filter(o => o.grupo === g).map(o => {
             const d = spec.paths[o.caminho][o.metodo.toLowerCase()]
             const corpo = d.requestBody?.content['application/json'].schema
             return <div key={o.id} id={o.id} className="grid gap-2 rounded-xl border border-[#ececec] p-4">

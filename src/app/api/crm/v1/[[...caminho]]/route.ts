@@ -7,10 +7,10 @@ import { comRepeticao } from '@/lib/api/repeticao'
 import { autenticarChave } from '@/products/analytics/server/chaves'
 import { AnalyticsError } from '@/products/analytics/server/pg'
 import { removeObjects } from '@/products/mcpcore/domains/workspace/server/media'
-import { acharOperacaoCrm, BASE_CRM, comandoCliCrm, especificacaoCrm, executarOperacaoCrm, VERSAO_CRM } from '@/products/crm/server/apiV1'
+import { BASE_CRM, comandoCliCrm, executarOperacaoCrm, VERSAO_CRM } from '@/products/crm/server/apiV1'
+import { acharOperacaoCrm, especificacaoCrm, OPERACOES } from '@/products/plataforma/server/apiV1'
 import { appDb, InboxError, type Person } from '@/products/crm/server/db'
 import { json } from '@/products/crm/server/http'
-import { OPERACOES_CRM } from '@/products/crm/server/operacoes'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -46,7 +46,7 @@ async function tratar(request: Request, { params }: P) {
     return Response.json(especificacaoCrm(url.origin), { headers: { 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*' } })
   if (request.method === 'GET' && rota === '/')
     return json(200, { versao: VERSAO_CRM, especificacao: `${url.origin}${BASE_CRM}/openapi.json`, documentacao: `${url.origin}/desenvolvedores/crm`,
-      operacoes: OPERACOES_CRM.map(o => ({ id: o.id, metodo: o.metodo, caminho: o.caminho, escopo: `crm:${o.escopo}`, titulo: o.titulo, cli: comandoCliCrm(o) })) })
+      operacoes: OPERACOES.map(o => ({ id: o.id, metodo: o.metodo, caminho: o.caminho, escopo: `crm:${o.escopo}`, titulo: o.titulo, cli: comandoCliCrm(o) })) })
   const achada = acharOperacaoCrm(request.method, rota)
   if (!achada) return json(404, { erro: `Rota não encontrada: ${request.method} ${BASE_CRM}${rota}. Veja ${BASE_CRM}/openapi.json.` })
   if (achada === 'metodo') return json(405, { erro: `Método ${request.method} não aceito em ${BASE_CRM}${rota}.` })

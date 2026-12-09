@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { Card, Notice, Page, campoCls, perigo, primario, secundario } from '@/products/analytics/frontend/ui'
-import { chamar, useApi } from '../automacoes/api'
+import { chamar, useApi } from '@/products/automacoes/frontend/api'
 import { ComConexao, brl, n0, pc, type Estado } from './comum'
 
 const quando = (s: string | null) => (s ? new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—')
@@ -56,7 +56,7 @@ function PublicosLista({ estado }: { estado: Estado }) {
             <label>Nome<input value={f.nome} maxLength={120} onChange={e => setF({ ...f, nome: e.target.value })} className={`${campoCls} mt-1 w-full`} placeholder={novo === 'personalizado' ? 'Ex.: Clientes que compraram' : 'Ex.: Parecidos com clientes 1%'} /></label>
             {novo === 'personalizado' ? <>
               <label>Público do CRM<select value={f.segmento_id} onChange={e => setF({ ...f, segmento_id: e.target.value })} className={`${campoCls} mt-1 w-full`}><option value="">Escolha…</option>{dados.segmentos.map(s => <option key={s.id} value={s.id}>{s.nome}</option>)}</select>
-                {!dados.segmentos.length ? <span className="mt-1 block text-[12px]">Crie públicos em <Link href="/marketing/automacoes/publicos" className="underline">Automações → Públicos</Link>.</span> : null}</label>
+                {!dados.segmentos.length ? <span className="mt-1 block text-[12px]">Crie públicos em <Link href="/automacoes/publicos" className="underline">Automações → Públicos</Link>.</span> : null}</label>
               <label className="flex items-center gap-2"><input type="checkbox" checked={f.auto_sync} onChange={e => setF({ ...f, auto_sync: e.target.checked })} />Atualizar todo dia com os contatos novos do público</label>
               <p className="text-[12px] text-[#888]">Vão só e-mail e telefone, em SHA-256 (a Meta não vê os dados em claro). Quem pediu para sair de algum canal fica de fora.</p>
             </> : <>
@@ -128,7 +128,7 @@ function FormulariosLista({ estado }: { estado: Estado }) {
               {editar ? <button type="button" onClick={() => void enviar('/api/marketing/anuncios/formularios', { id: f.id, ativo: !f.ativo }, f.ativo ? 'Formulário desligado: leads novos não entram no CRM.' : 'Formulário ligado.')} className={secundario}>{f.ativo ? 'Desligar' : 'Ligar'}</button> : null}
               {editar && estado.modo === 'simulado' && f.ativo ? <button type="button" onClick={() => void enviar('/api/marketing/anuncios/formularios/teste', { id: f.id }, 'Lead de teste criado: veja o contato no CRM e a jornada, se houver.')} className={secundario}>Gerar lead de teste</button> : null}
             </div>))}</div>)}
-        <p className="mt-3 text-[12px] text-[#888]">Para levar o lead a uma jornada, crie uma jornada com o gatilho “Lead de anúncio” em <Link href="/marketing/automacoes/jornadas" className="underline">Automações → Jornadas</Link>.</p>
+        <p className="mt-3 text-[12px] text-[#888]">Para levar o lead a uma jornada, crie uma jornada com o gatilho “Lead de anúncio” em <Link href="/automacoes/jornadas" className="underline">Automações → Jornadas</Link>.</p>
       </Card>
       {dados.disponiveis.length ? (
         <Card title="Na página da Meta">
