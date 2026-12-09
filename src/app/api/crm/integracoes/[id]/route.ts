@@ -1,6 +1,6 @@
-import { appDb, InboxError } from '@/products/crm/server/db'
-import { updateSecret } from '@/products/crm/server/sales'
-import { body, handle, json, UUID } from '@/products/crm/server/http'
+import { appDb, InboxError } from '@/products/crm/server/core/db'
+import { updateSecret } from '@/products/crm/server/integracoes/sales'
+import { body, handle, json, UUID } from '@/products/crm/server/core/http'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

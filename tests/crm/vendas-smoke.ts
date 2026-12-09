@@ -4,8 +4,8 @@
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import pg from 'pg'
-import { phoneVariants } from '../../src/products/crm/server/ingest'
-import { valoresDaVenda } from '../../src/products/crm/server/erp'
+import { phoneVariants } from '../../src/products/crm/server/atendimento/ingest'
+import { valoresDaVenda } from '../../src/products/crm/server/integracoes/erp'
 
 process.env.INBOX_CREDENTIAL_KEY = randomBytes(32).toString('base64')
 const checks: string[] = []
@@ -24,13 +24,13 @@ async function pure() {
 }
 
 async function database(url: string) {
-  const { makeDb } = await import('../../src/products/crm/server/db')
-  const { OPERACOES_CRM } = await import('../../src/products/crm/server/operacoes')
-  const { executarOperacaoCrm } = await import('../../src/products/crm/server/apiV1')
-  const { rodarRegrasVendas } = await import('../../src/products/crm/server/regrasVendas')
-  const { enviarLembretes } = await import('../../src/products/crm/server/lembretes')
-  const { receberEnvio, lerFormulario } = await import('../../src/products/crm/server/formularios')
-  const { ingest } = await import('../../src/products/crm/server/ingest')
+  const { makeDb } = await import('../../src/products/crm/server/core/db')
+  const { OPERACOES_CRM } = await import('../../src/products/crm/server/api/operacoes')
+  const { executarOperacaoCrm } = await import('../../src/products/crm/server/api/apiV1')
+  const { rodarRegrasVendas } = await import('../../src/products/crm/server/vendas/regrasVendas')
+  const { enviarLembretes } = await import('../../src/products/crm/server/vendas/lembretes')
+  const { receberEnvio, lerFormulario } = await import('../../src/products/crm/server/vendas/formularios')
+  const { ingest } = await import('../../src/products/crm/server/atendimento/ingest')
   const pool = new pg.Pool({ connectionString: url, max: 4 })
   const db = makeDb(() => pool)
   const sql = async (q: string, p: unknown[] = []): Promise<any[]> => (await pool.query(q, p)).rows // eslint-disable-line @typescript-eslint/no-explicit-any

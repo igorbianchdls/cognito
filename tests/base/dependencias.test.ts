@@ -33,6 +33,14 @@ test('o CRM chama as Automações só pelos pontos de entrada', () => {
   assert.deepEqual(errados, [], 'o CRM importa uma parte interna das Automações: exponha pelo motor, pelos disparos ou pelos gatilhos')
 })
 
+test('no CRM, o atendimento não depende de vendas e o core não depende de ninguém', () => {
+  const crm = importsDe('crm')
+  const doAtendimento = crm.filter(i => i.arquivo.startsWith('src/products/crm/server/atendimento/') && i.alvo.startsWith('products/crm/server/vendas/'))
+  assert.deepEqual(doAtendimento, [], 'o atendimento importa vendas: quem só usa o atendimento não deve carregar o pacote de vendas')
+  const doCore = crm.filter(i => i.arquivo.startsWith('src/products/crm/server/core/') && i.alvo.startsWith('products/crm/server/') && !i.alvo.startsWith('products/crm/server/core/'))
+  assert.deepEqual(doCore, [], 'o core importa um domínio')
+})
+
 test('o Marketing não usa telas do CRM', () => {
   const errados = importsDe('marketing').filter(i => i.alvo.startsWith('products/crm/frontend/'))
   assert.deepEqual(errados, [])

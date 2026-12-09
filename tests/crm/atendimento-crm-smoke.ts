@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto'
 import pg from 'pg'
 import { createHmac } from 'node:crypto'
 import { isOpen, validate, fill, type Graph } from '../../src/products/automacoes/shared/fluxos'
-import { parseSale, SignatureError } from '../../src/products/crm/server/sales'
+import { parseSale, SignatureError } from '../../src/products/crm/server/integracoes/sales'
 
 process.env.INBOX_CREDENTIAL_KEY = randomBytes(32).toString('base64')
 const checks: string[] = []
@@ -50,9 +50,9 @@ async function pure() {
 }
 
 async function database(url: string) {
-  const { makeDb } = await import('../../src/products/crm/server/db')
-  const { createTestChannel, simulateCustomer } = await import('../../src/products/crm/server/actions')
-  const { ingest } = await import('../../src/products/crm/server/ingest')
+  const { makeDb } = await import('../../src/products/crm/server/core/db')
+  const { createTestChannel, simulateCustomer } = await import('../../src/products/crm/server/atendimento/actions')
+  const { ingest } = await import('../../src/products/crm/server/atendimento/ingest')
   const { wakeRuns } = await import('../../src/products/automacoes/server/motor')
   const pool = new pg.Pool({ connectionString: url, max: 4 })
   const db = makeDb(() => pool)
@@ -177,7 +177,7 @@ async function database(url: string) {
     })
 
     await check('vendas: integração com segredo cifrado; compra liga ao contato pelo e-mail e inicia automação; repetida não duplica', async () => {
-      const { createIntegration, receiveSale } = await import('../../src/products/crm/server/sales')
+      const { createIntegration, receiveSale } = await import('../../src/products/crm/server/integracoes/sales')
       await assert.rejects(createIntegration(viewer, { provider: 'hotmart', segredo: 'hottok-123456' }, db), /só pode visualizar/)
       await assert.rejects(createIntegration(owner, { provider: 'stripe', segredo: 'sk_live_123456' }, db), /whsec_/)
       const integ = await createIntegration(owner, { provider: 'hotmart', nome: 'Hotmart curso', segredo: 'hottok-123456' }, db)
@@ -214,7 +214,7 @@ async function database(url: string) {
     })
 
     await check('negócios: funil e etapas pelo navegador; mover grava histórico e data de fechamento; automação cria negócio; compra marca ganho', async () => {
-      const { wonFromPurchase } = await import('../../src/products/crm/server/deals')
+      const { wonFromPurchase } = await import('../../src/products/crm/server/vendas/deals')
       const { pipe, stages } = await asBrowser(owner, async q => {
         const [p] = await q(`INSERT INTO crm.pipelines (workspace_id, name) VALUES ($1, 'Vendas') RETURNING id`, [org])
         const st: Record<string, string> = {}
@@ -256,7 +256,7 @@ async function database(url: string) {
     })
 
     await check('segmentos: etiqueta, compra, reembolso, total gasto, negócio, origem e campo; "qualquer"; salvo; acesso por empresa', async () => {
-      const { previewSegment, listSources } = await import('../../src/products/crm/server/segments')
+      const { previewSegment, listSources } = await import('../../src/products/crm/server/contatos/segments')
       const names = async (regras: unknown, who = owner) => (await previewSegment(who, { regras, limite: 100 }, db)).contatos.map(c => c.name).sort()
       const C = (campo: string, op: string, valor?: unknown, chave?: string) => ({ campo, op, valor, chave })
       await asBrowser(owner, q => q(`UPDATE crm.contacts SET source = 'anuncio-bf' WHERE workspace_id = $1 AND name = 'Ana Souza'`, [org]))
@@ -357,8 +357,8 @@ async function database(url: string) {
     })
 
     await check('times: rodízio entre disponíveis, prazo de resposta com nota, avaliação 1-5 ao encerrar e envio de arquivo', async () => {
-      const T = await import('../../src/products/crm/server/teams')
-      const { reply, replyWithFile } = await import('../../src/products/crm/server/actions')
+      const T = await import('../../src/products/crm/server/atendimento/teams')
+      const { reply, replyWithFile } = await import('../../src/products/crm/server/atendimento/actions')
       await assert.rejects(asBrowser(viewer, q => q(`INSERT INTO crm.teams (workspace_id, name) VALUES ($1, 'x')`, [org])), /row-level security/)
       const [team] = await asBrowser(owner, q => q(`INSERT INTO crm.teams (workspace_id, name) VALUES ($1, 'Vendas') RETURNING id`, [org]))
       for (const u of [owner.userId, viewer.userId]) await asBrowser(owner, q => q(`INSERT INTO crm.team_members (workspace_id, team_id, user_id) VALUES ($1, $2, $3)`, [org, team.id, u]))
@@ -421,7 +421,7 @@ async function database(url: string) {
     })
 
     await check('IA: base de conhecimento por empresa, sugestão e resumo com a conversa como texto, recusa, e bloco IA que responde e passa para a equipe', async () => {
-      const AI = await import('../../src/products/crm/server/ai')
+      const AI = await import('../../src/products/crm/server/atendimento/ai')
       const { registerAiStep } = await import('../../src/products/automacoes/server/motor')
       registerAiStep(undefined)
       await assert.rejects(asBrowser(viewer, q => q(`INSERT INTO crm.kb_articles (workspace_id, title, body) VALUES ($1, 'x', 'y')`, [org])), /row-level security/)
@@ -480,7 +480,7 @@ async function database(url: string) {
     })
 
     await check('relatório: atendimento, avaliações, vendas por origem, funil, automações/IA e disparos do período; outra empresa vê só os seus', async () => {
-      const { reportFor, period } = await import('../../src/products/crm/server/reports')
+      const { reportFor, period } = await import('../../src/products/crm/server/relatorios/reports')
       const r = await reportFor(owner, {}, db)
       assert(r.atendimento.conversas_novas! >= 8 && r.atendimento.em_andamento! >= 8, "Ivo reabriu ao escrever depois da avaliação")
       assert.deepEqual([r.avaliacoes.total, r.avaliacoes.media], [1, 5])

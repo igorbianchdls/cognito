@@ -1,4 +1,4 @@
-import { appDb } from '@/products/crm/server/db'
+import { appDb } from '@/products/crm/server/core/db'
 import { retornoLogin } from '@/products/marketing/server/anuncios/core'
 import { appUrl } from '@/products/marketing/server/http'
 

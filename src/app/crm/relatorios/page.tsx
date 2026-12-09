@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
 import { Page } from '@/products/analytics/frontend/ui'
-import { RelatorioVendas } from '@/products/crm/frontend/RelatorioVendas'
-import { ReportsView } from '@/products/crm/frontend/ReportsView'
+import { RelatorioVendas } from '@/products/crm/frontend/vendas/RelatorioVendas'
+import { ReportsView } from '@/products/crm/frontend/relatorios/ReportsView'
 
 export const metadata = { title: 'Relatórios · CRM · Otto' }
 

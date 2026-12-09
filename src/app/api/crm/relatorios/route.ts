@@ -1,6 +1,6 @@
-import { appDb } from '@/products/crm/server/db'
-import { reportFor } from '@/products/crm/server/reports'
-import { handle, json } from '@/products/crm/server/http'
+import { appDb } from '@/products/crm/server/core/db'
+import { reportFor } from '@/products/crm/server/relatorios/reports'
+import { handle, json } from '@/products/crm/server/core/http'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

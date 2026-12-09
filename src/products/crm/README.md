@@ -1,6 +1,6 @@
 # CRM
 
-Um produto só com o atendimento (WhatsApp, Instagram e Messenger, com a equipe), contatos, negócios e tarefas, automações (estilo ManyChat), disparos (WhatsApp com modelos aprovados e e-mail pelo Amazon SES), segmentos, vendas das plataformas (Hotmart, Kiwify, Eduzz, Stripe), IA no atendimento e relatórios. Até novembro de 2026 eram três seções (Atendimento, Automação e CRM) sobre o schema `inbox`; agora é a seção CRM, em `/crm/…`, sobre o schema `crm` (migração `20261130090000_crm_renomear.sql`). Endereços antigos (`/inbox/…`, `/negocios`, `/automacoes`, `/disparos`, `/segmentos`) redirecionam, e `/api/inbox/…` continua respondendo (webhooks já cadastrados na Meta e nas plataformas, links de descadastro já enviados). As ferramentas do conector se chamam `crm_…` e saem de `server/operacoes.ts`, a mesma lista da API v1 (`/api/crm/v1`, documentação em `/desenvolvedores/crm`) e do CLI.
+Um produto só com o atendimento (WhatsApp, Instagram e Messenger, com a equipe), contatos, negócios e tarefas, segmentos, vendas das plataformas (Hotmart, Kiwify, Eduzz, Stripe), IA no atendimento e relatórios. Até novembro de 2026 eram três seções (Atendimento, Automação e CRM) sobre o schema `inbox`; agora é a seção CRM, em `/crm/…`, sobre o schema `crm` (migração `20261130090000_crm_renomear.sql`). Endereços antigos (`/inbox/…`, `/negocios`, `/automacoes`, `/disparos`, `/segmentos`) redirecionam, e `/api/inbox/…` continua respondendo (webhooks já cadastrados na Meta e nas plataformas, links de descadastro já enviados). As ferramentas do conector se chamam `crm_…` e saem de `server/api/operacoes.ts` (cada operação na pasta do seu domínio), a mesma lista da API v1 (`/api/crm/v1`, documentação em `/desenvolvedores/crm`) e do CLI.
 
 ## Onde fica
 
@@ -14,12 +14,12 @@ Um produto só com o atendimento (WhatsApp, Instagram e Messenger, com a equipe)
   - schema `crm_private`: tokens dos canais, cifrados. Não é exposto na API.
   - Canais, identidades e mensagens só o servidor grava; o navegador lê e muda só responsável, situação, nome do canal, contatos, etiquetas, notas e respostas.
   - Conversas e mensagens entram no Supabase Realtime: a caixa de entrada busca de novo só a conversa que mudou, e o chat aberto recebe as mensagens e os status direto. Se a conexão cai, tudo é buscado a cada 15 s até ela voltar.
-  - A lista carrega 50 conversas por vez (filtros, busca e ordem feitos no banco) e o chat as 50 mensagens mais recentes, com "Carregar mensagens anteriores" ao rolar para cima. As regras ficam em `frontend/caixaDeEntrada.ts` (teste: `pnpm crm:caixa-de-entrada`).
-- **Servidor** (`server/`):
-  - `meta.ts`: lê os webhooks da Meta (WhatsApp Cloud API, Instagram, Messenger), confere a assinatura, envia texto e baixa anexos pela Graph API.
-  - `ingest.ts`: transforma o webhook em contato, conversa e mensagem (sem duplicar entregas repetidas); status só avança.
-  - `actions.ts`: responder (com a janela de 24 h da Meta), conectar WhatsApp, canal de teste.
-  - `crypto.ts`: AES-256-GCM para os tokens.
+  - A lista carrega 50 conversas por vez (filtros, busca e ordem feitos no banco) e o chat as 50 mensagens mais recentes, com "Carregar mensagens anteriores" ao rolar para cima. As regras ficam em `frontend/atendimento/caixaDeEntrada.ts` (teste: `pnpm crm:caixa-de-entrada`).
+- **Servidor** (`server/`, organizado por domínio; mapa em `server/README.md`):
+  - `atendimento/meta.ts`: lê os webhooks da Meta (WhatsApp Cloud API, Instagram, Messenger), confere a assinatura, envia texto e baixa anexos pela Graph API.
+  - `atendimento/ingest.ts`: transforma o webhook em contato, conversa e mensagem (sem duplicar entregas repetidas); status só avança.
+  - `atendimento/actions.ts`: responder (com a janela de 24 h da Meta), conectar WhatsApp, canal de teste.
+  - `core/crypto.ts`: AES-256-GCM para os tokens.
 - **Rotas:** `GET/POST /api/crm/webhook/meta` (pública, assinada pela Meta), `POST /api/crm/canais`, `POST /api/crm/canais/[id]/simular`, `POST /api/crm/conversas/[id]/mensagens`, `GET /api/crm/midia/[id]`.
 - **Anexos recebidos:** copiados para o bucket `drive`, em `<empresa>/crm/…` (os links da Meta expiram). Ao excluir um contato ou canal, os arquivos dele são apagados junto (LGPD).
 - **Avisos da Meta não se perdem:** cada webhook é guardado em `crm_private.webhook_events` antes de responder "recebido" (se não der para guardar, a Meta recebe erro e manda de novo). Falhas ficam pendentes e são reprocessadas no próximo aviso e pela tarefa diária `/api/crm/internal/webhooks` (vercel.json, com `CRON_SECRET`); depois de 8 tentativas aparece `WEBHOOK_GAVE_UP` nos logs. Processados somem após 7 dias.
@@ -39,6 +39,12 @@ Um produto só com o atendimento (WhatsApp, Instagram e Messenger, com a equipe)
 
 Enquanto não houver app da Meta, o **canal de teste** permite usar tudo: cria uma conversa de exemplo e simula mensagens de clientes.
 
+## O que saiu do CRM (dezembro de 2026)
+
+- Jornadas (estilo ManyChat), disparos de WhatsApp com modelos aprovados, e-mail pelo Amazon SES e SMS viraram o produto Automações (`src/products/automacoes`, telas em `/automacoes`). As tabelas continuam no schema `crm`. Os endereços antigos redirecionam e as rotas antigas continuam respondendo.
+- O relógio de minuto (`/api/crm/internal/tick`) roda `src/products/plataforma/server/relogio.ts`.
+- Telas em `frontend/` por domínio: `atendimento/` (caixa de entrada dividida em `InboxView`, `Chat`, `PainelContato` e `pecas`; canais, equipes, IA, horário), `contatos/`, `vendas/`, `integracoes/`, `relatorios/`, `configuracoes/`.
+
 ## Testes
 
 `pnpm crm:atendimento-smoke` (no CI): webhooks do WhatsApp, Instagram e Messenger, assinatura, tokens cifrados, janela de 24 h e chamadas à Graph API. Com `INBOX_TEST_DB_URL`, testa também o caminho inteiro no banco e as regras de acesso. O CI monta esse banco do zero com `tests/base/test-db.sh` (stubs do Supabase em `supabase/tests/stubs.sql` + migrações).
@@ -46,6 +52,6 @@ Enquanto não houver app da Meta, o **canal de teste** permite usar tudo: cria u
 ## Vendas (dezembro de 2026)
 
 - Lista de contatos e funil pela API v1 (filtros no servidor, ações em massa, visões salvas, negócios parados e próxima atividade no cartão).
-- Regras automáticas de vendas (`server/regrasVendas.ts`), lembretes no sino e por e-mail com resumo diário (`server/lembretes.ts`) e formulários de captura (`server/formularios.ts`, página pública `/f/<token>`, envio em `/api/crm/formulario/<token>`), todos no relógio de um minuto.
-- Visibilidade "proprios" (cada vendedor vê os seus negócios e atividades; donos e administradores veem tudo), metas e relatório de vendas (`server/operacoesVendas.ts`).
+- Regras automáticas de vendas (`server/vendas/regrasVendas.ts`), lembretes no sino e por e-mail com resumo diário (`server/vendas/lembretes.ts`) e formulários de captura (`server/vendas/formularios.ts`, página pública `/f/<token>`, envio em `/api/crm/formulario/<token>`), todos no relógio de um minuto.
+- Visibilidade "proprios" (cada vendedor vê os seus negócios e atividades; donos e administradores veem tudo), metas e relatório de vendas (`server/vendas/operacoesPacote.ts`).
 - Testes: `crm:api-smoke`, `crm:vendas-smoke`, `crm:volume` (50 mil contatos) e `crm:ui` (Playwright).

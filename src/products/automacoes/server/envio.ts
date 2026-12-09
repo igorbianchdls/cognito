@@ -5,11 +5,11 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import { nextSendWindow } from '../shared/fluxos'
 import { renderEmailHtml, renderEmailText, type EmailBlock } from '@/products/automacoes/shared/email'
-import { InboxError, type Query } from '@/products/crm/server/db'
+import { InboxError, type Query } from '@/products/crm/server/core/db'
 import { EmailError, sendEmail, sesConfig, type SesConfig } from './email'
 import { contactVars, optoutToken, sendWhatsApp, type ContactRow, type Template } from './disparos'
 import { SmsError, smsProvider, smsText } from './sms'
-import { MetaError } from '@/products/crm/server/meta'
+import { MetaError } from '@/products/crm/server/atendimento/meta'
 
 export type MarketingChannel = 'email' | 'sms' | 'whatsapp'
 export type MkDeps = { service: Query; send?: typeof fetch; now?: () => Date; ses?: SesConfig | null; baseUrl?: string }

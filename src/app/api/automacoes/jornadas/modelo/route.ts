@@ -1,4 +1,4 @@
-import { appDb } from '@/products/crm/server/db'
+import { appDb } from '@/products/crm/server/core/db'
 import { criarJornada, listaModelosJornada } from '@/products/automacoes/server/jornadas'
 import { corpo, rota } from '@/products/automacoes/server/http'
 

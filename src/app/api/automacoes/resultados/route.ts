@@ -1,4 +1,4 @@
-import { appDb } from '@/products/crm/server/db'
+import { appDb } from '@/products/crm/server/core/db'
 import { resultados } from '@/products/automacoes/server/automacoes'
 import { rota } from '@/products/automacoes/server/http'
 

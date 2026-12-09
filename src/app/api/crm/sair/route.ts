@@ -1,4 +1,4 @@
-import { appDb } from '@/products/crm/server/db'
+import { appDb } from '@/products/crm/server/core/db'
 import { optOutByToken, verifyOptoutToken } from '@/products/automacoes/server/disparos'
 
 export const runtime = 'nodejs'

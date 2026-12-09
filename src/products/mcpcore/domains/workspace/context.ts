@@ -4,7 +4,7 @@ import type { Member } from './server/database'
 import type { StoreDeps } from './server/media'
 import type { download } from './server/media'
 import type { Fetch } from '@/products/analytics/server/bigquery'
-import type { Db as InboxDb } from '@/products/crm/server/db'
+import type { Db as InboxDb } from '@/products/crm/server/core/db'
 import { EMPRESA_ID_DESCRICAO } from '@/products/mcpcore/shared/textos'
 
 export type ToolContext = {

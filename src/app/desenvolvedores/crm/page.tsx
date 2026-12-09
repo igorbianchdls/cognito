@@ -1,7 +1,7 @@
 // Documentação pública da API do CRM, gerada da especificação (a mesma fonte da API, do CLI e do conector).
-import { BASE_CRM, comandoCliCrm, VERSAO_CRM } from '@/products/crm/server/apiV1'
+import { BASE_CRM, comandoCliCrm, VERSAO_CRM } from '@/products/crm/server/api/apiV1'
 import { especificacaoCrm, OPERACOES } from '@/products/plataforma/server/apiV1'
-import { EVENTOS_CRM } from '@/products/crm/server/webhooksSaida'
+import { EVENTOS_CRM } from '@/products/crm/server/integracoes/webhooksSaida'
 
 export const metadata = { title: 'API do CRM · Otto', description: 'Referência da API v1 do CRM do Otto: atendimento, contatos, empresas, negócios, atividades, campos personalizados, ERP e webhooks.' }
 export const dynamic = 'force-static'

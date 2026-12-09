@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto'
-import { appDb } from '@/products/crm/server/db'
+import { appDb } from '@/products/crm/server/core/db'
 import { eventoSes } from '@/products/automacoes/server/automacoes'
 
 export const runtime = 'nodejs'

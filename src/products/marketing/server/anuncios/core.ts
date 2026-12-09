@@ -2,8 +2,8 @@
 // ativar, orçamento) e criação em duas etapas. Quem gasta dinheiro (criar, ativar, aumentar orçamento, limite) é só
 // dono ou administrador; custos também só eles veem. Pausar pode quem edita (pausar nunca gasta).
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
-import type { Db, Person, Query } from '@/products/crm/server/db'
-import { seal, unseal } from '@/products/crm/server/crypto'
+import type { Db, Person, Query } from '@/products/crm/server/core/db'
+import { seal, unseal } from '@/products/crm/server/core/crypto'
 import { MarketingError } from '../http'
 import { metaReal, metaSimulado, modoAtual, trocarCodigo, urlLogin, type MetaAds, type Modo, type NovaCampanha, type Objetivo, type Opcoes, type Posicionamentos, type Publico } from './meta'
 

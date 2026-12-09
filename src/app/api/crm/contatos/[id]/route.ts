@@ -1,7 +1,7 @@
 import { removeObjects } from '@/products/mcpcore/domains/workspace/server/media'
-import { appDb, InboxError } from '@/products/crm/server/db'
-import { deleteContact } from '@/products/crm/server/actions'
-import { handle, json, UUID } from '@/products/crm/server/http'
+import { appDb, InboxError } from '@/products/crm/server/core/db'
+import { deleteContact } from '@/products/crm/server/atendimento/actions'
+import { handle, json, UUID } from '@/products/crm/server/core/http'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

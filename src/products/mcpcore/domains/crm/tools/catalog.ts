@@ -1,11 +1,11 @@
-// Ferramentas crm_ do conector do Claude/ChatGPT: uma para cada operação de src/products/crm/server/operacoes.ts com
+// Ferramentas crm_ do conector do Claude/ChatGPT: uma para cada operação de src/products/crm/server/api/operacoes.ts com
 // ferramenta (a mesma lista da API v1 e do CLI). Aqui só a ponte: a pessoa da conexão, a confirmação antes de mandar
 // mensagem ao cliente e de gravações difíceis de desfazer, e os erros no formato do conector. Rodam como a pessoa.
 import { z } from 'zod'
 import { PluginError } from '../../../shared/contracts'
 import { documentarTudo } from '@/lib/api/documentar'
-import { appDb, InboxError, type Db, type Query } from '@/products/crm/server/db'
-import type { OperacaoCrm } from '@/products/crm/server/operacoes'
+import { appDb, InboxError, type Db, type Query } from '@/products/crm/server/core/db'
+import type { OperacaoCrm } from '@/products/crm/server/api/operacoes'
 import { OPERACOES } from '@/products/plataforma/server/apiV1'
 import { removeObjects } from '../../workspace/server/media'
 import { company, tool, type ToolContext, type WorkspaceTool } from '../../workspace/context'

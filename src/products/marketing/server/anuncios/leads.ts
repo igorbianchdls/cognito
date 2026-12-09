@@ -1,8 +1,8 @@
 // Formulários de lead: a empresa liga um formulário da página dela; cada lead que chega pelo webhook da Meta (ou pelo
 // botão "Gerar lead de teste" no modo simulado) vira contato no CRM, com etiqueta, e dispara as jornadas com o gatilho
 // "Lead de anúncio". O lead também vai para a API de Conversões (evento Lead), uma vez.
-import type { Person, Query } from '@/products/crm/server/db'
-import { UUID } from '@/products/crm/server/http'
+import type { Person, Query } from '@/products/crm/server/core/db'
+import { UUID } from '@/products/crm/server/core/http'
 import { enqueueEvent } from '@/products/automacoes/server/gatilhos'
 import { MarketingError } from '../http'
 import { clienteDaEmpresa, exigeEditor, papel, registrar, type AdsDeps } from './core'

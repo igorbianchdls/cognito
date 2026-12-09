@@ -1,5 +1,5 @@
 import { sesConfig } from '@/products/automacoes/server/email'
-import { handle, json } from '@/products/crm/server/http'
+import { handle, json } from '@/products/crm/server/core/http'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

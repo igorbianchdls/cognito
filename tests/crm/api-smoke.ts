@@ -6,7 +6,7 @@ import { createHmac, randomBytes } from 'node:crypto'
 import pg from 'pg'
 import { juntarCampos, valorDoCampo, chaveDe, type DefCampo } from '../../src/products/crm/shared/campos'
 import { acharOperacaoCrm, especificacaoCrm, OPERACOES as OPERACOES_CRM } from '../../src/products/plataforma/server/apiV1'
-import { assinar } from '../../src/products/crm/server/webhooksSaida'
+import { assinar } from '../../src/products/crm/server/integracoes/webhooksSaida'
 
 process.env.INBOX_CREDENTIAL_KEY = randomBytes(32).toString('base64')
 const checks: string[] = []
@@ -48,11 +48,11 @@ async function pure() {
 }
 
 async function database(url: string) {
-  const { makeDb } = await import('../../src/products/crm/server/db')
-  const { createTestChannel, simulateCustomer } = await import('../../src/products/crm/server/actions')
-  const { executarOperacaoCrm } = await import('../../src/products/crm/server/apiV1')
-  const { entregarFila } = await import('../../src/products/crm/server/webhooksSaida')
-  const { pontuarPendentes } = await import('../../src/products/crm/server/pontuacao')
+  const { makeDb } = await import('../../src/products/crm/server/core/db')
+  const { createTestChannel, simulateCustomer } = await import('../../src/products/crm/server/atendimento/actions')
+  const { executarOperacaoCrm } = await import('../../src/products/crm/server/api/apiV1')
+  const { entregarFila } = await import('../../src/products/crm/server/integracoes/webhooksSaida')
+  const { pontuarPendentes } = await import('../../src/products/crm/server/contatos/pontuacao')
   const pool = new pg.Pool({ connectionString: url, max: 4 })
   const db = makeDb(() => pool)
   const sql = async (q: string, p: unknown[] = []): Promise<any[]> => (await pool.query(q, p)).rows // eslint-disable-line @typescript-eslint/no-explicit-any

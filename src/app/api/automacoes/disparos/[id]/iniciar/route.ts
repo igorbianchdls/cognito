@@ -1,5 +1,5 @@
-import { appDb } from '@/products/crm/server/db'
-import { body, handle, json } from '@/products/crm/server/http'
+import { appDb } from '@/products/crm/server/core/db'
+import { body, handle, json } from '@/products/crm/server/core/http'
 import { previewBroadcast, startBroadcast } from '@/products/automacoes/server/disparos'
 
 export const runtime = 'nodejs'

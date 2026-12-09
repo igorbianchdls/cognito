@@ -3,9 +3,9 @@
 // esquemas que validam os pedidos).
 import { documentarTudo } from '@/lib/api/documentar'
 import { paraJsonSchema, type Json } from '@/lib/api/esquemas'
-import { BASE_CRM, comandoCliCrm, VERSAO_CRM } from '@/products/crm/server/apiV1'
-import { OPERACOES_CRM, type OperacaoCrm } from '@/products/crm/server/operacoes'
-import { EVENTOS_CRM } from '@/products/crm/server/webhooksSaida'
+import { BASE_CRM, comandoCliCrm, VERSAO_CRM } from '@/products/crm/server/api/apiV1'
+import { OPERACOES_CRM, type OperacaoCrm } from '@/products/crm/server/api/operacoes'
+import { EVENTOS_CRM } from '@/products/crm/server/integracoes/webhooksSaida'
 import { OPERACOES_AUTOMACOES } from '@/products/automacoes/server/operacoes'
 import { OPERACOES_ANUNCIOS } from '@/products/marketing/server/anuncios/operacoes'
 

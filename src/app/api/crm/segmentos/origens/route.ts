@@ -1,6 +1,6 @@
-import { appDb } from '@/products/crm/server/db'
-import { listSources } from '@/products/crm/server/segments'
-import { handle, json } from '@/products/crm/server/http'
+import { appDb } from '@/products/crm/server/core/db'
+import { listSources } from '@/products/crm/server/contatos/segments'
+import { handle, json } from '@/products/crm/server/core/http'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

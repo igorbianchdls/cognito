@@ -1,6 +1,6 @@
 // Jornadas prontas: cada modelo cria a jornada em rascunho (com os blocos, as posições e o gatilho) e os modelos de e-mail
 // que ela usa. Nada roda antes de a pessoa revisar e publicar.
-import { requireWriter, type Db, type Person, type Query } from '@/products/crm/server/db'
+import { requireWriter, type Db, type Person, type Query } from '@/products/crm/server/core/db'
 import type { FlowNode, Graph } from '@/products/automacoes/shared/fluxos'
 import { STARTER_TEMPLATES, type EmailBlock } from '../shared/email'
 import { AutomacaoError } from './http'

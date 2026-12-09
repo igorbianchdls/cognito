@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import {
   colocarConversa, colocarMensagem, comparar, confere, juntarAnteriores, juntarPaginas, limparBusca, linhaDoTempo, trocarRecentes,
   type Filtros, type Item, type Linha,
-} from '../../src/products/crm/frontend/caixaDeEntrada'
+} from '../../src/products/crm/frontend/atendimento/caixaDeEntrada'
 import type { Message, Note } from '../../src/products/crm/frontend/data'
 
 const f = (x: Partial<Filtros> = {}): Filtros => ({ situacao: 'abertas', deQuem: 'todas', ordem: 'recentes', canal: null, etiqueta: null, busca: '', ...x })

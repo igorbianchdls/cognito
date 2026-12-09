@@ -1,4 +1,4 @@
-// API v1 do CRM: uma rota para todas as operações (src/products/crm/server/operacoes.ts). Entra com chave de API
+// API v1 do CRM: uma rota para todas as operações (src/products/crm/server/api/operacoes.ts). Entra com chave de API
 // (Authorization: Bearer otto_sk_…, escopos crm:leitura/crm:escrita) ou com o login do navegador (as telas do CRM).
 // GET /api/crm/v1/openapi.json é a especificação.
 import { z } from 'zod'
@@ -7,10 +7,10 @@ import { comRepeticao } from '@/lib/api/repeticao'
 import { autenticarChave } from '@/products/analytics/server/chaves'
 import { AnalyticsError } from '@/products/analytics/server/pg'
 import { removeObjects } from '@/products/mcpcore/domains/workspace/server/media'
-import { BASE_CRM, comandoCliCrm, executarOperacaoCrm, VERSAO_CRM } from '@/products/crm/server/apiV1'
+import { BASE_CRM, comandoCliCrm, executarOperacaoCrm, VERSAO_CRM } from '@/products/crm/server/api/apiV1'
 import { acharOperacaoCrm, especificacaoCrm, OPERACOES } from '@/products/plataforma/server/apiV1'
-import { appDb, InboxError, type Person } from '@/products/crm/server/db'
-import { json } from '@/products/crm/server/http'
+import { appDb, InboxError, type Person } from '@/products/crm/server/core/db'
+import { json } from '@/products/crm/server/core/http'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

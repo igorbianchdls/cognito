@@ -2,8 +2,8 @@
 // pausar ou mudar orçamento. Tudo que gasta tem duas etapas no próprio servidor: sem "confirmar" volta a prévia (com o
 // gasto máximo) e uma chave; só com confirmar: true e a mesma chave executa. Toda campanha nasce pausada.
 import { z } from 'zod'
-import { InboxError } from '@/products/crm/server/db'
-import type { OperacaoCrm } from '@/products/crm/server/operacoes'
+import { InboxError } from '@/products/crm/server/core/db'
+import type { OperacaoCrm } from '@/products/crm/server/api/operacoes'
 import { MarketingError } from '../http'
 import { alterarCampanha, criarCampanha, estado, listarCampanhas } from './core'
 import { MetaAdsError } from './meta'

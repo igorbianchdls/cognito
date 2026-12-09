@@ -1,4 +1,4 @@
-import { ChannelsView } from '@/products/crm/frontend/ChannelsView'
+import { ChannelsView } from '@/products/crm/frontend/atendimento/ChannelsView'
 
 export const metadata = { title: 'Canais · CRM · Otto' }
 

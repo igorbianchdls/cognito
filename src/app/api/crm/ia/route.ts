@@ -1,5 +1,5 @@
-import { aiConfigured } from '@/products/crm/server/ai'
-import { handle, json } from '@/products/crm/server/http'
+import { aiConfigured } from '@/products/crm/server/atendimento/ai'
+import { handle, json } from '@/products/crm/server/core/http'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

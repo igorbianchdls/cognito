@@ -1,6 +1,6 @@
 // Envio público de um formulário de captura do CRM (a página /f/<token> ou o site da empresa). Aceita JSON ou formulário.
-import { appDb, InboxError } from '@/products/crm/server/db'
-import { receberEnvio } from '@/products/crm/server/formularios'
+import { appDb, InboxError } from '@/products/crm/server/core/db'
+import { receberEnvio } from '@/products/crm/server/vendas/formularios'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

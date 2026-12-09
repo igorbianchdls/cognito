@@ -2,8 +2,8 @@
 // como a pessoa; as regras de acesso do banco decidem o que ela vê). Os nomes das ferramentas continuam crm_… para não
 // quebrar quem já usa o conector.
 import { z } from 'zod'
-import type { Query } from '@/products/crm/server/db'
-import type { OperacaoCrm } from '@/products/crm/server/operacoes'
+import type { Query } from '@/products/crm/server/core/db'
+import type { OperacaoCrm } from '@/products/crm/server/api/operacoes'
 
 type Exec<E> = Omit<Parameters<OperacaoCrm['executar']>[0], 'e'> & { e: E }
 function op<S extends z.AnyZodObject>(o: Omit<OperacaoCrm, 'entrada' | 'executar'> & { entrada: () => S; executar: (x: Exec<z.infer<S>>) => Promise<unknown> }): OperacaoCrm {

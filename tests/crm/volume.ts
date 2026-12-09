@@ -10,9 +10,9 @@ if (!url) { console.log(JSON.stringify({ status: 'skipped (INBOX_TEST_DB_URL)' }
 const LIMITE = Number(process.env.CRM_VOLUME_LIMITE_MS ?? 2000)
 
 async function main() {
-  const { makeDb } = await import('../../src/products/crm/server/db')
-  const { OPERACOES_CRM } = await import('../../src/products/crm/server/operacoes')
-  const { executarOperacaoCrm } = await import('../../src/products/crm/server/apiV1')
+  const { makeDb } = await import('../../src/products/crm/server/core/db')
+  const { OPERACOES_CRM } = await import('../../src/products/crm/server/api/operacoes')
+  const { executarOperacaoCrm } = await import('../../src/products/crm/server/api/apiV1')
   const pool = new pg.Pool({ connectionString: url, max: 4 })
   const db = makeDb(() => pool)
   const sql = async (q: string, p: unknown[] = []) => (await pool.query(q, p)).rows

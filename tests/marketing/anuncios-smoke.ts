@@ -59,7 +59,7 @@ async function pure() {
 }
 
 async function database(url: string) {
-  const { makeDb } = await import('../../src/products/crm/server/db')
+  const { makeDb } = await import('../../src/products/crm/server/core/db')
   const core = await import('../../src/products/marketing/server/anuncios/core')
   const midia = await import('../../src/products/marketing/server/anuncios/midia')
   const { metaSimulado } = await import('../../src/products/marketing/server/anuncios/meta')

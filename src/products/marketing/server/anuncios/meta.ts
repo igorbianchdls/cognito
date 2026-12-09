@@ -4,7 +4,7 @@
 //   * real: META_ADS_MODO=real, com INBOX_META_APP_ID e INBOX_META_APP_SECRET. Cada chamada leva appsecret_proof.
 // Tudo que cria algo na Meta cria PAUSADO; quem ativa é sempre uma pessoa, com confirmação.
 import { createHash, createHmac } from 'node:crypto'
-import { graphBase } from '@/products/crm/server/meta'
+import { graphBase } from '@/products/crm/server/atendimento/meta'
 
 export type Modo = 'simulado' | 'real'
 export type Objetivo = 'leads' | 'trafego' | 'vendas' | 'reconhecimento' | 'engajamento' | 'mensagens'

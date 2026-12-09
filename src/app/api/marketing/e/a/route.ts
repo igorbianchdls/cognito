@@ -1,4 +1,4 @@
-import { appDb } from '@/products/crm/server/db'
+import { appDb } from '@/products/crm/server/core/db'
 import { verifyTrackToken } from '@/products/automacoes/server/envio'
 import { registrarAbertura } from '@/products/automacoes/server/automacoes'
 

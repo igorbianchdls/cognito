@@ -1,6 +1,6 @@
 import { after } from 'next/server'
-import { appDb } from '@/products/crm/server/db'
-import { validSignature } from '@/products/crm/server/meta'
+import { appDb } from '@/products/crm/server/core/db'
+import { validSignature } from '@/products/crm/server/atendimento/meta'
 import { receberWebhook } from '@/products/marketing/server/anuncios/leads'
 
 export const runtime = 'nodejs'

@@ -1,7 +1,7 @@
 // Criativos dos anúncios: imagens e vídeos vindos do Drive (inclui o que sai do Editor), de Vídeos (IA) ou de um link.
 // Os arquivos do Drive e de Vídeos ficam em buckets privados: na tela saem por URL assinada de 1 hora; para a Meta, por
 // URL assinada de 7 dias (a Meta baixa na hora de criar o anúncio). No modo simulado nada é assinado nem enviado.
-import type { Person } from '@/products/crm/server/db'
+import type { Person } from '@/products/crm/server/core/db'
 import { MarketingError } from '../http'
 import { papel, CTA_ROTULO, type AdsDeps } from './core'
 import type { Modo } from './meta'

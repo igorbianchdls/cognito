@@ -1,10 +1,10 @@
 // Públicos de anúncio: um público do CRM vira público personalizado na Meta (e-mail e telefone em SHA-256, nunca em
 // claro), e dele sai um público semelhante. Os personalizados com sincronização automática recebem os contatos novos
 // do público do CRM a cada volta do relógio. Quem pediu para sair de qualquer canal fica de fora.
-import type { Person, Query } from '@/products/crm/server/db'
-import { compileSegment } from '@/products/crm/server/segments'
+import type { Person, Query } from '@/products/crm/server/core/db'
+import { compileSegment } from '@/products/crm/server/contatos/segments'
 import { parseRules } from '@/products/crm/shared/segments'
-import { UUID } from '@/products/crm/server/http'
+import { UUID } from '@/products/crm/server/core/http'
 import { MarketingError } from '../http'
 import { hashEmail, hashTelefone } from './meta'
 import { clienteDaEmpresa, exigeEditor, exigeGerente, papel, registrar, type AdsDeps } from './core'

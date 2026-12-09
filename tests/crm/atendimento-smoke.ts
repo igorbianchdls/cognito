@@ -6,8 +6,8 @@ import assert from 'node:assert/strict'
 import { createHmac, randomBytes } from 'node:crypto'
 import pg from 'pg'
 import { windowLeft, windowOpen, previewOf } from '../../src/products/crm/shared/rules'
-import { parseWebhook, sendText, validSignature, downloadMedia, type InboundMessage } from '../../src/products/crm/server/meta'
-import type { IngestDeps } from '../../src/products/crm/server/ingest'
+import { parseWebhook, sendText, validSignature, downloadMedia, type InboundMessage } from '../../src/products/crm/server/atendimento/meta'
+import type { IngestDeps } from '../../src/products/crm/server/atendimento/ingest'
 
 process.env.INBOX_CREDENTIAL_KEY = randomBytes(32).toString('base64')
 process.env.INBOX_META_GRAPH_URL = 'https://graph.test/v23.0'
@@ -62,7 +62,7 @@ async function pure() {
   console.log('PASS webhooks do WhatsApp, Instagram e Messenger viram mensagens e status; assinatura da Meta conferida')
 
   // ---------- tokens, window, preview ----------
-  const { seal, unseal } = await import('../../src/products/crm/server/crypto')
+  const { seal, unseal } = await import('../../src/products/crm/server/core/crypto')
   const sealed = seal('EAAG-token-secreto')
   assert(!sealed.includes('EAAG') && unseal(sealed) === 'EAAG-token-secreto')
   assert.notEqual(seal('x'), seal('x'), 'cada selo é diferente')
@@ -95,10 +95,10 @@ async function pure() {
 
 // ---------- database ----------
 async function database(url: string) {
-  const { makeDb } = await import('../../src/products/crm/server/db')
-  const { ingest } = await import('../../src/products/crm/server/ingest')
-  const { reply, createTestChannel, simulateCustomer, connectWhatsApp, mediaPath, setChannelState, deleteChannel, deleteContact } = await import('../../src/products/crm/server/actions')
-  const { storeWebhook, processWebhook, retryPending } = await import('../../src/products/crm/server/webhooks')
+  const { makeDb } = await import('../../src/products/crm/server/core/db')
+  const { ingest } = await import('../../src/products/crm/server/atendimento/ingest')
+  const { reply, createTestChannel, simulateCustomer, connectWhatsApp, mediaPath, setChannelState, deleteChannel, deleteContact } = await import('../../src/products/crm/server/atendimento/actions')
+  const { storeWebhook, processWebhook, retryPending } = await import('../../src/products/crm/server/atendimento/webhooks')
   const pool = new pg.Pool({ connectionString: url, max: 4 })
   const db = makeDb(() => pool)
   const sql = async (q: string, p: unknown[] = []) => (await pool.query(q, p)).rows
@@ -172,7 +172,7 @@ async function database(url: string) {
     assert.deepEqual([failed.status, failed.erro], ['falhou', 'Session expired'])
     const [ch] = await sql('SELECT status FROM crm.channels WHERE id = $1', [wa.id])
     assert.equal(ch.status, 'erro')
-    const { problemas, configuracao } = await import('../../src/products/crm/server/saude')
+    const { problemas, configuracao } = await import('../../src/products/crm/server/atendimento/saude')
     const achados = (await problemas(db.service)).filter(p => p.ws === orgA)
     assert(achados.some(p => p.link === '/crm/canais' && p.texto.includes('parou de enviar')), 'canal com erro vira aviso')
     assert(achados.some(p => p.texto.includes('não foi enviada')), 'mensagem que falhou vira aviso')

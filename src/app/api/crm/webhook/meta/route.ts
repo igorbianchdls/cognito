@@ -1,8 +1,8 @@
 import { after } from 'next/server'
-import { appDb } from '@/products/crm/server/db'
-import { mediaStore } from '@/products/crm/server/media'
-import { validSignature } from '@/products/crm/server/meta'
-import { processWebhook, retryPending, storeWebhook } from '@/products/crm/server/webhooks'
+import { appDb } from '@/products/crm/server/core/db'
+import { mediaStore } from '@/products/crm/server/atendimento/media'
+import { validSignature } from '@/products/crm/server/atendimento/meta'
+import { processWebhook, retryPending, storeWebhook } from '@/products/crm/server/atendimento/webhooks'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

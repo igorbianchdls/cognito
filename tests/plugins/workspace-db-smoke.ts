@@ -234,8 +234,8 @@ async function main() {
   })
 
   // ---------- CRM ----------
-  const { makeDb } = await import('../../src/products/crm/server/db')
-  const { createTestChannel } = await import('../../src/products/crm/server/actions')
+  const { makeDb } = await import('../../src/products/crm/server/core/db')
+  const { createTestChannel } = await import('../../src/products/crm/server/atendimento/actions')
   const inboxPool = new pg.Pool({ connectionString: url, max: 3 })
   const metaCalls: string[] = []
   const inbox = { db: makeDb(() => inboxPool), send: (async (u: string) => { metaCalls.push(String(u)); return new Response('{}') }) as unknown as typeof fetch }

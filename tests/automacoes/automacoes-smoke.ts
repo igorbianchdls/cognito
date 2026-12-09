@@ -52,7 +52,7 @@ async function pure() {
 }
 
 async function database(url: string) {
-  const { makeDb } = await import('../../src/products/crm/server/db')
+  const { makeDb } = await import('../../src/products/crm/server/core/db')
   const { startFlow, wakeRuns } = await import('../../src/products/automacoes/server/motor')
   const { sendMarketing, setConsent } = await import('../../src/products/automacoes/server/envio')
   const { enqueueEvent, processEvents, processSegmentTriggers, processDateTriggers, manualStart } = await import('../../src/products/automacoes/server/gatilhos')

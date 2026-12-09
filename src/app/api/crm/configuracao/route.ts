@@ -1,5 +1,5 @@
-import { handle, json } from '@/products/crm/server/http'
-import { configuracao } from '@/products/crm/server/saude'
+import { handle, json } from '@/products/crm/server/core/http'
+import { configuracao } from '@/products/crm/server/atendimento/saude'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

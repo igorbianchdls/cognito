@@ -1,4 +1,4 @@
-import { ContatoView } from '@/products/crm/frontend/ContatoView'
+import { ContatoView } from '@/products/crm/frontend/contatos/ContatoView'
 
 export const metadata = { title: 'Contato · CRM · Otto' }
 

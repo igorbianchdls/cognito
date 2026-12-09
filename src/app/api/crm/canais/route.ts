@@ -1,6 +1,6 @@
-import { appDb, InboxError } from '@/products/crm/server/db'
-import { connectWhatsApp, createTestChannel } from '@/products/crm/server/actions'
-import { body, handle, json } from '@/products/crm/server/http'
+import { appDb, InboxError } from '@/products/crm/server/core/db'
+import { connectWhatsApp, createTestChannel } from '@/products/crm/server/atendimento/actions'
+import { body, handle, json } from '@/products/crm/server/core/http'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

@@ -1,5 +1,5 @@
-import { appDb } from '@/products/crm/server/db'
-import { receiveSale } from '@/products/crm/server/sales'
+import { appDb } from '@/products/crm/server/core/db'
+import { receiveSale } from '@/products/crm/server/integracoes/sales'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

@@ -1,7 +1,7 @@
 import { signObject } from '@/products/mcpcore/domains/workspace/server/media'
-import { appDb, InboxError } from '@/products/crm/server/db'
-import { mediaPath } from '@/products/crm/server/actions'
-import { handle, UUID } from '@/products/crm/server/http'
+import { appDb, InboxError } from '@/products/crm/server/core/db'
+import { mediaPath } from '@/products/crm/server/atendimento/actions'
+import { handle, UUID } from '@/products/crm/server/core/http'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

@@ -3,14 +3,14 @@
 // do ERP atribuídas) e rastreio de aberturas, cliques, devoluções e reclamações. Leitura como a pessoa (as regras de
 // acesso decidem); escrita só para quem pode alterar (acesso.can_write), conferido antes.
 import { resolveCname, resolveTxt } from 'node:dns/promises'
-import { InboxError, requireWriter, type Db, type Person, type Query } from '@/products/crm/server/db'
+import { InboxError, requireWriter, type Db, type Person, type Query } from '@/products/crm/server/core/db'
 import { sesConfig, signAws, sendEmail, type SesConfig } from '@/products/automacoes/server/email'
 import { checkEmailHealth, setConsent } from '@/products/automacoes/server/envio'
 import { smsProvider } from '@/products/automacoes/server/sms'
 import { optoutToken } from '@/products/automacoes/server/disparos'
-import { executarOperacaoCrm } from '@/products/crm/server/apiV1'
-import { operacaoCrm } from '@/products/crm/server/operacoes'
-import { UUID } from '@/products/crm/server/http'
+import { executarOperacaoCrm } from '@/products/crm/server/api/apiV1'
+import { operacaoCrm } from '@/products/crm/server/api/operacoes'
+import { UUID } from '@/products/crm/server/core/http'
 import { emailProblems, renderEmailHtml, renderEmailText, type EmailBlock } from '../shared/email'
 import { AutomacaoError } from './http'
 
@@ -166,7 +166,7 @@ export async function enviarTeste(quem: Person, id: string, e: Record<string, un
 /** Quantos do público dá para alcançar em cada canal (com contato e sem ter pedido para sair). */
 export async function alcance(quem: Person, segmentoId: string, db: Db) {
   if (!UUID.test(segmentoId)) throw new AutomacaoError('Público inválido.')
-  const { compileSegment } = await import('@/products/crm/server/segments')
+  const { compileSegment } = await import('@/products/crm/server/contatos/segments')
   const { parseRules } = await import('@/products/crm/shared/segments')
   return db.asPerson(quem, async q => {
     const [s] = await q<{ rules: unknown }>('SELECT rules FROM crm.segments WHERE id = $1 AND workspace_id = $2', [segmentoId, quem.orgId])

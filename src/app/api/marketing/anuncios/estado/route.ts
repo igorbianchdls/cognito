@@ -1,4 +1,4 @@
-import { appDb } from '@/products/crm/server/db'
+import { appDb } from '@/products/crm/server/core/db'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 const d = { db: appDb }

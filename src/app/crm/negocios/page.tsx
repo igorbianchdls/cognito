@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { NegociosView } from '@/products/crm/frontend/NegociosView'
+import { NegociosView } from '@/products/crm/frontend/vendas/NegociosView'
 
 export const metadata = { title: 'Negócios · CRM · Otto' }
 

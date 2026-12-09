@@ -1,4 +1,4 @@
-import { AtividadesView } from '@/products/crm/frontend/AtividadesView'
+import { AtividadesView } from '@/products/crm/frontend/vendas/AtividadesView'
 
 export const metadata = { title: 'Atividades · CRM · Otto' }
 

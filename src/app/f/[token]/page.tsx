@@ -1,8 +1,8 @@
 // Página pública de um formulário de captura do CRM: os campos escolhidos, envio sem JavaScript (o servidor responde
 // com esta mesma página e a mensagem de sucesso) e as UTMs do link repassadas no envio.
 import { notFound } from 'next/navigation'
-import { appDb } from '@/products/crm/server/db'
-import { lerFormulario } from '@/products/crm/server/formularios'
+import { appDb } from '@/products/crm/server/core/db'
+import { lerFormulario } from '@/products/crm/server/vendas/formularios'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { robots: { index: false } }

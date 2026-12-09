@@ -6,11 +6,11 @@
 // Jornadas de marketing não interrompem a conversa em andamento do contato (startFlow com exclusive: false).
 import { localParts, type TriggerKind } from '../shared/fluxos'
 import { parseRules } from '@/products/crm/shared/segments'
-import { InboxError, requireWriter, type Db, type Person, type Query } from '@/products/crm/server/db'
+import { InboxError, requireWriter, type Db, type Person, type Query } from '@/products/crm/server/core/db'
 import { startFlow, type EngineDeps } from './motor'
-import { compileSegment } from '@/products/crm/server/segments'
+import { compileSegment } from '@/products/crm/server/contatos/segments'
 import { marketingSettings } from './envio'
-import { UUID } from '@/products/crm/server/http'
+import { UUID } from '@/products/crm/server/core/http'
 
 type Trigger = { id: string; flow_id: string; workspace_id: string; kind: TriggerKind; config: Record<string, unknown> }
 type QueuedEvent = { id: string; workspace_id: string; kind: string; contact_id: string; data: Record<string, unknown> }

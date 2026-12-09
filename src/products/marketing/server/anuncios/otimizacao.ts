@@ -4,8 +4,8 @@
 // * Regras: "se o custo por lead dos últimos 3 dias passar de R$ 20, pausar" — avaliadas a cada hora; pausar nunca gasta.
 // * Resultados: gasto, alcance, cliques, leads, CPL, vendas e ROAS por dia e por campanha, e o caminho até a venda
 //   no ERP (leads que viraram clientes). Custos só para dono e administrador.
-import type { Person, Query } from '@/products/crm/server/db'
-import { UUID } from '@/products/crm/server/http'
+import type { Person, Query } from '@/products/crm/server/core/db'
+import { UUID } from '@/products/crm/server/core/http'
 import { MarketingError } from '../http'
 import { clienteDaEmpresa, exigeEditor, exigeGerente, num, papel, registrar, type AdsDeps } from './core'
 import type { Conversao } from './meta'

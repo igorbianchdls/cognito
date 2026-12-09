@@ -1,17 +1,17 @@
 // What the Inbox does every minute (called by the database through pg_cron, and once a day by Vercel as a fallback).
 // Each part is independent: one failing does not stop the others.
-import { appDb } from '@/products/crm/server/db'
-import { mediaStore } from '@/products/crm/server/media'
-import { retryPending } from '@/products/crm/server/webhooks'
+import { appDb } from '@/products/crm/server/core/db'
+import { mediaStore } from '@/products/crm/server/atendimento/media'
+import { retryPending } from '@/products/crm/server/atendimento/webhooks'
 import { wakeRuns } from '@/products/automacoes/server/motor'
 import { runBroadcasts } from '@/products/automacoes/server/disparos'
-import { askRatings, slaAlerts } from '@/products/crm/server/teams'
-import { entregarFila } from '@/products/crm/server/webhooksSaida'
-import { pontuarPendentes } from '@/products/crm/server/pontuacao'
-import { rodarRegrasVendas } from '@/products/crm/server/regrasVendas'
-import { enviarLembretes } from '@/products/crm/server/lembretes'
+import { askRatings, slaAlerts } from '@/products/crm/server/atendimento/teams'
+import { entregarFila } from '@/products/crm/server/integracoes/webhooksSaida'
+import { pontuarPendentes } from '@/products/crm/server/contatos/pontuacao'
+import { rodarRegrasVendas } from '@/products/crm/server/vendas/regrasVendas'
+import { enviarLembretes } from '@/products/crm/server/vendas/lembretes'
 import { runMarketingTriggers } from '@/products/automacoes/server/gatilhos'
-import { avisarProblemas } from '@/products/crm/server/saude'
+import { avisarProblemas } from '@/products/crm/server/atendimento/saude'
 
 type Part = { name: string; run: () => Promise<unknown> }
 const parts: Part[] = [

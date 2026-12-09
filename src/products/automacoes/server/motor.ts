@@ -3,12 +3,12 @@
 // answer (buttons, questions) or for time (the tick wakes it up). Runs with the service connection: no person.
 import { abSide, fill, isOpen, isSendNode, waitUntil, type FlowNode, type Graph, type Hours, type Rule, type TriggerKind } from '../shared/fluxos'
 import type { ChannelKind } from '@/products/crm/shared/rules'
-import { InboxError, type Query } from '@/products/crm/server/db'
-import { deliver, loadTarget } from '@/products/crm/server/send'
-import { unseal } from '@/products/crm/server/crypto'
-import { replyToComment } from '@/products/crm/server/meta'
-import { dealFromFlow } from '@/products/crm/server/deals'
-import { aiAgentTurn } from '@/products/crm/server/ai'
+import { InboxError, type Query } from '@/products/crm/server/core/db'
+import { deliver, loadTarget } from '@/products/crm/server/atendimento/send'
+import { unseal } from '@/products/crm/server/core/crypto'
+import { replyToComment } from '@/products/crm/server/atendimento/meta'
+import { dealFromFlow } from '@/products/crm/server/vendas/deals'
+import { aiAgentTurn } from '@/products/crm/server/atendimento/ai'
 import { marketingSettings, sendMarketing } from './envio'
 import type { SesConfig } from './email'
 

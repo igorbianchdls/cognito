@@ -1,7 +1,7 @@
 // Ponte HTTP das rotas de Automações: a pessoa e a empresa ativa do Clerk (ou a pessoa fixa dos testes de tela, nunca em
 // produção), corpo JSON limitado e erros em português. Os erros do CRM (InboxError) passam com o status e a mensagem deles.
 import { auth } from '@clerk/nextjs/server'
-import { InboxError, type Person } from '@/products/crm/server/db'
+import { InboxError, type Person } from '@/products/crm/server/core/db'
 
 export const json = (status: number, body: unknown) => Response.json(body, { status, headers: { 'cache-control': 'private, no-store' } })
 
