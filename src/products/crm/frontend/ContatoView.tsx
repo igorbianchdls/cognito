@@ -56,6 +56,8 @@ export function ContatoView({ id }: { id: string }) {
       <Link href="/crm/contatos" className="text-[12.5px] text-[#636366] hover:underline">← Contatos</Link>
       <div className="mt-1 flex flex-wrap items-center gap-3">
         <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-[#e9e7f5] text-[15px] font-semibold text-[#4b3f8f]">
+          {/* Foto de outro domínio (perfil do canal), pequena: sem otimização do next/image. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           {k.foto ? <img src={k.foto} alt="" className="size-full object-cover" /> : k.nome.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase()}</span>
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-[20px] font-semibold">{k.nome}</h1>
