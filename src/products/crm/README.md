@@ -13,7 +13,8 @@ Um produto só com o atendimento (WhatsApp, Instagram e Messenger, com a equipe)
   - schema `crm` (criado como `inbox` em `supabase/migrations/20261123120000_inbox_schema.sql` e renomeado): canais, contatos e identidades por canal, etiquetas, conversas, mensagens, notas e respostas rápidas. Acesso pelos papéis do ERP, como os outros products.
   - schema `crm_private`: tokens dos canais, cifrados. Não é exposto na API.
   - Canais, identidades e mensagens só o servidor grava; o navegador lê e muda só responsável, situação, nome do canal, contatos, etiquetas, notas e respostas.
-  - Conversas e mensagens entram no Supabase Realtime (a caixa de entrada atualiza sozinha; a cada 15 s ela confere de novo).
+  - Conversas e mensagens entram no Supabase Realtime: a caixa de entrada busca de novo só a conversa que mudou, e o chat aberto recebe as mensagens e os status direto. Se a conexão cai, tudo é buscado a cada 15 s até ela voltar.
+  - A lista carrega 50 conversas por vez (filtros, busca e ordem feitos no banco) e o chat as 50 mensagens mais recentes, com "Carregar mensagens anteriores" ao rolar para cima. As regras ficam em `frontend/caixaDeEntrada.ts` (teste: `pnpm crm:caixa-de-entrada`).
 - **Servidor** (`server/`):
   - `meta.ts`: lê os webhooks da Meta (WhatsApp Cloud API, Instagram, Messenger), confere a assinatura, envia texto e baixa anexos pela Graph API.
   - `ingest.ts`: transforma o webhook em contato, conversa e mensagem (sem duplicar entregas repetidas); status só avança.
