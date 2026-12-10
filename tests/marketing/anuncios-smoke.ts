@@ -241,7 +241,7 @@ async function database(url: string) {
       const op = (n: string) => OPERACOES_ANUNCIOS.find(o => o.ferramenta === n)!
       const x = (p: typeof dono, e: Record<string, unknown>) => ({ p, e: op('anuncios_criar_campanha').entrada().parse(e), origem: 'https://app', d: { db } })
       const antes = (await sql('SELECT count(*)::int n FROM marketing.ads_campanhas WHERE workspace_id = $1', [org]))[0].n
-      const e = { nome: 'Pelo Claude', objetivo: 'trafego', orcamento_diario: 10, inicio: '2026-12-09', criativo_id: criativo }
+      const e = { nome: 'Pelo Claude', objetivo: 'trafego', orcamento_diario: 10, inicio: new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }), criativo_id: criativo }
       const r = await op('anuncios_criar_campanha').executar(x(dono, e)) as { previa: { nasce: string }; chave: string }
       assert.equal(r.previa.nasce, 'pausada'); assert.ok(r.chave)
       assert.equal((await sql('SELECT count(*)::int n FROM marketing.ads_campanhas WHERE workspace_id = $1', [org]))[0].n, antes)

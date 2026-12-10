@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useAuth } from '@clerk/nextjs'
 import {
-  IconPaperclip, IconSparkles, IconCheck, IconChevronDown, IconCopy, IconHash, IconLayoutSidebarRight, IconNotes, IconUserCircle,
+  IconArrowLeft, IconCheck, IconChevronDown, IconChevronUp, IconLayoutSidebarRight, IconLayoutSidebarRightFilled, IconLink, IconNotes, IconPaperclip, IconRotate, IconSparkles,
 } from '@tabler/icons-react'
-import { windowLeft, windowOpen } from '../../shared/rules'
-import { deniedMessage, post, supabase, time, type Conversation, type Message, type Note, type QuickReply, type Tag } from '../data'
+import { CHANNEL_LABEL, windowLeft, windowOpen, type ChannelKind } from '../../shared/rules'
+import { deniedMessage, post, supabase, type Conversation, type Folder, type Message, type Note, type QuickReply, type Tag } from '../data'
 import {
   chaveDoItem, colocarMensagem, juntarAnteriores, linhaDoTempo, PAGINA_MENSAGENS, trocarRecentes, type Item, type Linha,
 } from './caixaDeEntrada'
-import { type Member, STATUS_ICON, ChannelIcon, Avatar, Menu } from './pecas'
+import { type Member, STATUS_ICON, Avatar, AvatarCanal, Popover } from './pecas'
 import { ContactPanel } from './PainelContato'
 
 // O chat da conversa aberta: mensagens com paginação para trás, tempo real, notas internas, respostas rápidas e envio.
@@ -43,9 +43,20 @@ async function buscarAnteriores(conversa: string, ate: string) {
   return { itens: linhaDoTempo(mensagens, notas as Note[]), desde }
 }
 
-export function Chat({ conversation: c, versao, onChange, onBack, members, memberOf, showContact, onToggleContact, tags }: {
+/** Data longa para o cabeçalho de cada mensagem ("28 jul, 09:21"). */
+const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace('.', '')
+/** Tecla digitada fora de um campo de texto (para os atalhos R e N). */
+const foraDeCampo = (e: KeyboardEvent) => {
+  const t = e.target as HTMLElement | null
+  return !(t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)))
+}
+
+export type MudancaConversa = Partial<Pick<Conversation, 'status' | 'assignee' | 'priority'>>
+
+export function Chat({ conversation: c, versao, onChange, onBack, members, memberOf, showContact, onToggleContact, tags, anterior, proxima, pastas, onMarcarPasta, onCriarPasta }: {
   conversation: Linha; versao: number; onChange: () => void; onBack: () => void; members: Member[]; memberOf: (id: string | null) => Member | null
-  showContact: boolean; onToggleContact: () => void; tags: Tag[]
+  showContact: boolean; onToggleContact: () => void; tags: Tag[]; anterior: (() => void) | null; proxima: (() => void) | null
+  pastas: Folder[]; onMarcarPasta: (pasta: string, dentro: boolean) => void; onCriarPasta: (nome: string) => Promise<Folder | null>
 }) {
   const { orgId, userId } = useAuth()
   const [items, setItems] = useState<Item[] | null>(null)
@@ -55,11 +66,14 @@ export function Chat({ conversation: c, versao, onChange, onBack, members, membe
   const [quick, setQuick] = useState<QuickReply[]>([])
   const [text, setText] = useState('')
   const [noteMode, setNoteMode] = useState(false)
+  /** A caixa de resposta começa fechada (uma pílula no rodapé) e abre ao clicar ou com R (responder) e N (nota). */
+  const [escrevendo, setEscrevendo] = useState(false)
   const [sending, setSending] = useState(false)
   const [aiBusy, setAiBusy] = useState<'sugerir' | 'resumir' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const rolagem = useRef<HTMLDivElement>(null)
+  const campo = useRef<HTMLTextAreaElement>(null)
   /** Distância até o fim antes de entrar uma página antiga (para a tela não pular). */
   const manter = useRef<number | null>(null)
   const pertoDoFim = useRef(true)
@@ -125,7 +139,22 @@ export function Chat({ conversation: c, versao, onChange, onBack, members, membe
   const open = windowOpen(kind, c.last_inbound_at)
   const left = windowLeft(kind, c.last_inbound_at)
   const suggestions = !noteMode && text.startsWith('/') ? quick.filter(q => q.shortcut.startsWith(text.slice(1).toLowerCase())).slice(0, 6) : []
-  const assignee = memberOf(c.assignee)
+
+  /** Abre a caixa de resposta (ou de nota) e põe o cursor nela. */
+  const abrir = useCallback((nota: boolean) => {
+    setNoteMode(nota); setEscrevendo(true)
+    requestAnimationFrame(() => campo.current?.focus())
+  }, [])
+  // Atalhos: R responde, N escreve nota interna (fora de um campo de texto).
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || !foraDeCampo(e)) return
+      if (e.key === 'r' || e.key === 'R') { e.preventDefault(); abrir(!open) }
+      if (e.key === 'n' || e.key === 'N') { e.preventDefault(); abrir(true) }
+    }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [abrir, open])
 
   async function submit() {
     const body = text.trim()
@@ -169,42 +198,38 @@ export function Chat({ conversation: c, versao, onChange, onBack, members, membe
     else setText('')
     setSending(false); pertoDoFim.current = true; void recarregar(); onChange()
   }
-  async function update(fields: Partial<Pick<Conversation, 'status' | 'assignee'>>) {
+  async function update(fields: MudancaConversa) {
     const { error: e } = await supabase().from('conversations').update(fields).eq('id', c.id)
     if (e) setError(deniedMessage(e, 'Não foi possível atualizar a conversa.')); else onChange()
   }
 
+  const botaoTopo = 'grid size-7 place-items-center rounded-lg text-[#636366] hover:bg-[#f2f2f4] disabled:opacity-30 disabled:hover:bg-transparent'
   return (
     <>
-      <section aria-label="Conversa" className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-12 items-center gap-2 border-b border-[#ececef] px-3">
-          <button type="button" onClick={onBack} className="rounded-md px-1.5 py-1 text-[14px] text-[#555] hover:bg-[#f2f2f4] md:hidden" aria-label="Voltar">←</button>
-          <ChannelIcon kind={kind} />
-          <span className="min-w-0 truncate text-[13.5px] font-semibold text-[#1c1c1e]" title={c.channel?.name}>{contactName}</span>
+      <section aria-label="Conversa" className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-[#ececef] bg-white">
+        <header className="flex h-12 shrink-0 items-center gap-1 border-b border-[#f0f0f2] px-2">
+          <button type="button" onClick={onBack} className={`${botaoTopo} md:hidden`} aria-label="Voltar"><IconArrowLeft className="size-4" /></button>
+          <span className="hidden items-center rounded-lg border border-[#ececef] md:flex">
+            <button type="button" onClick={anterior ?? undefined} disabled={!anterior} className={botaoTopo} title="Conversa anterior" aria-label="Conversa anterior"><IconChevronUp className="size-4" /></button>
+            <button type="button" onClick={proxima ?? undefined} disabled={!proxima} className={botaoTopo} title="Próxima conversa" aria-label="Próxima conversa"><IconChevronDown className="size-4" /></button>
+          </span>
+          <p className="ml-1.5 flex min-w-0 items-center gap-1.5 text-[13.5px]">
+            <span className="truncate font-semibold text-[#1c1c1e]">{contactName}</span>
+            <span className="text-[#c7c7cc]">›</span>
+            <span className="truncate text-[#636366]">{CHANNEL_LABEL[kind]} · {c.channel?.name}</span>
+          </p>
           <span className="flex-1" />
-          <Menu label="Situação" value={c.status} options={[{ id: 'aberta', label: 'Aberta' }, { id: 'pendente', label: 'Aguardando cliente' }, { id: 'fechada', label: 'Encerrada' }]}
-            onChange={v => update({ status: v as Conversation['status'] })} />
-          <label className="relative hidden h-7 items-center gap-1.5 rounded-md bg-[#f2f2f4] pl-1 pr-6 text-[12px] font-medium hover:bg-[#e9e9ec] sm:inline-flex">
-            {assignee ? <Avatar name={assignee.name} image={assignee.image} size="size-5" /> : <IconUserCircle className="size-5 text-[#8e8e93]" stroke={1.5} />}
-            <span className="max-w-[110px] truncate">{assignee?.name ?? 'Sem responsável'}</span>
-            <IconChevronDown className="pointer-events-none absolute right-1.5 size-3.5" />
-            <select value={c.assignee ?? ''} onChange={e => update({ assignee: e.target.value || null })} aria-label="Responsável" className="absolute inset-0 cursor-pointer opacity-0">
-              <option value="">Ninguém</option>
-              {members.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
-            </select>
-          </label>
-          {c.status === 'fechada'
-            ? <button type="button" onClick={() => update({ status: 'aberta' })} className="h-7 rounded-md border border-[#f5d46b] bg-[#fff8db] px-2.5 text-[12px] font-medium text-[#7a5b00]">Reabrir</button>
-            : <button type="button" onClick={() => update({ status: 'fechada' })} className="inline-flex h-7 items-center gap-1 rounded-md bg-[#111] px-2.5 text-[12px] font-medium text-white"><IconCheck className="size-3.5" />Encerrar</button>}
-          <button type="button" title="Copiar link da conversa" aria-label="Copiar link da conversa" onClick={() => { void navigator.clipboard?.writeText(window.location.href); setCopied(true); setTimeout(() => setCopied(false), 1500) }}
-            className="hidden h-7 items-center gap-1 rounded-md px-1.5 text-[12px] text-[#636366] hover:bg-[#f2f2f4] sm:inline-flex">
-            {copied ? <IconCheck className="size-4" /> : <IconCopy className="size-4" />}<IconHash className="size-3" />{c.id.slice(0, 4)}
+          <button type="button" title="Copiar link da conversa" aria-label="Copiar link da conversa"
+            onClick={() => { void navigator.clipboard?.writeText(window.location.href); setCopied(true); setTimeout(() => setCopied(false), 1500) }}
+            className="hidden h-7 items-center gap-1 rounded-lg border border-[#ececef] px-2 text-[12.5px] tabular-nums text-[#3a3a3c] hover:bg-[#f7f7f8] sm:inline-flex">
+            {copied ? <IconCheck className="size-3.5" /> : <IconLink className="size-3.5 text-[#8e8e93]" />}#{c.number}
           </button>
+          <SituacaoBotao status={c.status} onMudar={status => void update({ status })} />
           <button type="button" onClick={onToggleContact} aria-pressed={showContact} aria-label="Mostrar ou ocultar o contato" title="Contato"
-            className="hidden size-7 place-items-center rounded-md text-[#636366] hover:bg-[#f2f2f4] xl:grid"><IconLayoutSidebarRight className="size-4" /></button>
+            className={`${botaoTopo} hidden xl:grid`}>{showContact ? <IconLayoutSidebarRightFilled className="size-4" /> : <IconLayoutSidebarRight className="size-4" />}</button>
         </header>
 
-        <div ref={rolagem} className="min-h-0 flex-1 overflow-y-auto bg-[#fafafb] px-3 py-5 md:px-6"
+        <div ref={rolagem} className="min-h-0 flex-1 overflow-y-auto px-3 pb-28 pt-5 md:px-8"
           onScroll={e => { const el = e.currentTarget; pertoDoFim.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120; if (el.scrollTop < 80) void carregarAnteriores() }}>
           {items === null ? <p className="text-center text-[13px] text-[#8e8e93]">Carregando…</p> : null}
           {items && inicio ? (
@@ -215,78 +240,125 @@ export function Chat({ conversation: c, versao, onChange, onBack, members, membe
           ) : null}
           <ol className="mx-auto flex max-w-[720px] flex-col gap-3">
             {(items ?? []).map(item => item.note ? (
-              <li key={'n' + item.note.id} className="flex justify-center">
-                <div className="max-w-[85%] rounded-xl border border-[#f1e3a6] bg-[#fff8db] px-3 py-2 text-[13px] text-[#5c4a00]">
-                  <span className="mb-0.5 flex items-center gap-1 text-[11px] font-semibold"><IconNotes className="size-3.5" />Nota interna · {memberOf(item.note.author)?.name ?? 'Equipe'} · {time(item.note.created_at)}</span>
-                  <span className="whitespace-pre-wrap">{item.note.body}</span>
-                </div>
+              <li key={'n' + item.note.id} className="ml-10 rounded-xl border border-[#f1e3a6] bg-[#fffbea] px-4 py-3">
+                <p className="mb-1.5 flex items-center gap-1.5 text-[12px] text-[#7a6400]"><IconNotes className="size-3.5" /><b className="font-semibold">Nota interna</b> · {memberOf(item.note.author)?.name ?? 'Equipe'}<span className="ml-auto">{quando(item.note.created_at)}</span></p>
+                <p className="whitespace-pre-wrap text-[14px] leading-relaxed text-[#4a3d00]">{item.note.body}</p>
               </li>
-            ) : <Bubble key={item.message!.id} m={item.message!} contact={contactName} agent={memberOf(item.message!.sent_by)} />)}
+            ) : <Cartao key={item.message!.id} m={item.message!} contato={contactName} canal={CHANNEL_LABEL[kind]} kind={kind} agente={memberOf(item.message!.sent_by)} />)}
           </ol>
         </div>
 
-        <footer className="border-t border-[#ececef] bg-white p-3">
-          {error ? <p role="alert" className="mb-2 rounded-lg bg-[#fdf2f2] px-3 py-2 text-[13px] text-[#8a2b2b]">{error}</p> : null}
-          {!open && !noteMode ? (
-            <p className="mb-2 rounded-lg bg-[#fff7e6] px-3 py-2 text-[13px] text-[#8a5a00]">
-              A janela de 24 horas fechou: pela regra da Meta, só dá para responder com um modelo aprovado (em Disparos). Você ainda pode deixar notas internas.
-            </p>
-          ) : null}
-          {suggestions.length ? (
-            <ul className="mb-2 overflow-hidden rounded-lg border border-[#e5e5ea]">
-              {suggestions.map(q => (
-                <li key={q.id}><button type="button" onClick={() => setText(q.body)} className="block w-full px-3 py-2 text-left text-[13px] hover:bg-[#f2f2f4]">
-                  <b>/{q.shortcut}</b> <span className="text-[#636366]">{q.body.slice(0, 90)}</span>
-                </button></li>
-              ))}
-            </ul>
-          ) : null}
-          <div className={`rounded-xl border ${noteMode ? 'border-[#f1e3a6] bg-[#fffbea]' : 'border-[#e5e5ea] focus-within:border-[#c7c7cc]'}`}>
-            <div className="flex items-center gap-1 px-2 pt-1.5">
-              <div role="group" aria-label="Tipo" className="flex text-[12px]">
-                <button type="button" aria-pressed={!noteMode} onClick={() => setNoteMode(false)} className={`rounded-md px-2 py-1 ${!noteMode ? 'bg-[#f2f2f4] font-medium' : 'text-[#8e8e93]'}`}>Responder</button>
-                <button type="button" aria-pressed={noteMode} onClick={() => setNoteMode(true)} className={`rounded-md px-2 py-1 ${noteMode ? 'bg-[#fff1b8] font-medium text-[#5c4a00]' : 'text-[#8e8e93]'}`}>Nota interna</button>
+        {/* ---------- resposta: uma pílula que abre ---------- */}
+        <footer className="pointer-events-none relative -mt-24 px-3 pb-3 md:px-8">
+          <div className="pointer-events-auto mx-auto max-w-[720px]">
+            {error ? <p role="alert" className="mb-2 rounded-lg bg-[#fdf2f2] px-3 py-2 text-[13px] text-[#8a2b2b] shadow-sm">{error}</p> : null}
+            {!escrevendo ? (
+              <div className="flex justify-center">
+                <button type="button" onClick={() => abrir(!open)}
+                  className="flex h-11 w-full max-w-[380px] items-center gap-2 rounded-full border border-[#e5e5ea] bg-white pl-5 pr-2 text-[14px] text-[#8e8e93] shadow-[0_6px_20px_rgba(0,0,0,0.08)] hover:border-[#d1d1d6]">
+                  <span className="flex-1 truncate text-left">{open ? `Responder ${contactName.split(' ')[0]}` : 'Janela fechada · escrever nota'}</span>
+                  {open ? <kbd title="Responder" className="grid size-6 place-items-center rounded-md border border-[#e5e5ea] text-[11px] font-medium text-[#636366]">R</kbd> : null}
+                  <kbd title="Nota interna" className="grid size-6 place-items-center rounded-md border border-[#e5e5ea] text-[11px] font-medium text-[#636366]">N</kbd>
+                </button>
               </div>
-              <span className="ml-auto flex items-center gap-1">
-                {!noteMode && left ? <span className="mr-1 text-[11.5px] text-[#8e8e93]">Janela da Meta fecha em {left}</span> : null}
-                <button type="button" disabled={!!aiBusy || (!open && !noteMode)} onClick={() => void askAi('sugerir')} title="A IA escreve uma resposta para você revisar"
-                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[12px] text-[#6d28d9] hover:bg-[#f3efff] disabled:opacity-40"><IconSparkles className="size-3.5" />{aiBusy === 'sugerir' ? 'Pensando…' : 'Sugerir'}</button>
-                <button type="button" disabled={!!aiBusy} onClick={() => void askAi('resumir')} title="Resumo da conversa como nota interna"
-                  className="rounded-md px-1.5 py-1 text-[12px] text-[#6d28d9] hover:bg-[#f3efff] disabled:opacity-40">{aiBusy === 'resumir' ? 'Resumindo…' : 'Resumir'}</button>
-              </span>
-            </div>
-            <textarea value={text} onChange={e => setText(e.target.value)} rows={2} disabled={!open && !noteMode}
-              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void submit() } }}
-              placeholder={noteMode ? 'Nota só para a equipe…' : open ? `Responder ${contactName.split(' ')[0]}… ("/" abre as respostas rápidas)` : 'Janela fechada'}
-              aria-label={noteMode ? 'Nota interna' : 'Resposta'} className="block w-full resize-none bg-transparent px-3 py-1.5 text-[14px] outline-none disabled:cursor-not-allowed" />
-            <div className="flex items-center justify-end gap-2 px-2 pb-2">
-              {!noteMode ? <label title="Enviar arquivo (até 4 MB); o texto vai como legenda" className={`mr-auto inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg px-2 text-[12.5px] text-[#636366] hover:bg-[#f2f2f4] ${!open || sending ? 'pointer-events-none opacity-40' : ''}`}>
-                <IconPaperclip className="size-4" />Arquivo
-                <input type="file" className="sr-only" disabled={!open || sending} accept="image/jpeg,image/png,video/mp4,audio/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip"
-                  onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void sendFile(f) }} />
-              </label> : null}
-              <button type="button" onClick={() => void submit()} disabled={sending || !text.trim() || (!open && !noteMode)}
-                className="h-8 rounded-lg bg-[#111] px-4 text-[13px] font-medium text-white disabled:opacity-35">{sending ? 'Enviando…' : noteMode ? 'Salvar nota' : 'Enviar'}</button>
-            </div>
+            ) : (
+              <>
+                {!open && !noteMode ? (
+                  <p className="mb-2 rounded-lg bg-[#fff7e6] px-3 py-2 text-[13px] text-[#8a5a00] shadow-sm">
+                    A janela de 24 horas fechou: pela regra da Meta, só dá para responder com um modelo aprovado (em Automações › WhatsApp). Você ainda pode deixar notas internas.
+                  </p>
+                ) : null}
+                {suggestions.length ? (
+                  <ul className="mb-2 overflow-hidden rounded-xl border border-[#e5e5ea] bg-white shadow-sm">
+                    {suggestions.map(q => (
+                      <li key={q.id}><button type="button" onClick={() => setText(q.body)} className="block w-full px-3 py-2 text-left text-[13px] hover:bg-[#f2f2f4]">
+                        <b>/{q.shortcut}</b> <span className="text-[#636366]">{q.body.slice(0, 90)}</span>
+                      </button></li>
+                    ))}
+                  </ul>
+                ) : null}
+                <div className={`rounded-2xl border shadow-[0_8px_28px_rgba(0,0,0,0.10)] ${noteMode ? 'border-[#f1e3a6] bg-[#fffbea]' : 'border-[#e5e5ea] bg-white focus-within:border-[#c7c7cc]'}`}>
+                  <div className="flex items-center gap-1 px-2 pt-1.5">
+                    <div role="group" aria-label="Tipo" className="flex text-[12px]">
+                      <button type="button" aria-pressed={!noteMode} onClick={() => abrir(false)} className={`rounded-md px-2 py-1 ${!noteMode ? 'bg-[#f2f2f4] font-medium' : 'text-[#8e8e93]'}`}>Responder</button>
+                      <button type="button" aria-pressed={noteMode} onClick={() => abrir(true)} className={`rounded-md px-2 py-1 ${noteMode ? 'bg-[#fff1b8] font-medium text-[#5c4a00]' : 'text-[#8e8e93]'}`}>Nota interna</button>
+                    </div>
+                    <span className="ml-auto flex items-center gap-1">
+                      {!noteMode && left ? <span className="mr-1 hidden text-[11.5px] text-[#8e8e93] sm:inline">Janela da Meta fecha em {left}</span> : null}
+                      <button type="button" disabled={!!aiBusy || (!open && !noteMode)} onClick={() => void askAi('sugerir')} title="A IA escreve uma resposta para você revisar"
+                        className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[12px] text-[#6d28d9] hover:bg-[#f3efff] disabled:opacity-40"><IconSparkles className="size-3.5" />{aiBusy === 'sugerir' ? 'Pensando…' : 'Sugerir'}</button>
+                      <button type="button" disabled={!!aiBusy} onClick={() => void askAi('resumir')} title="Resumo da conversa como nota interna"
+                        className="rounded-md px-1.5 py-1 text-[12px] text-[#6d28d9] hover:bg-[#f3efff] disabled:opacity-40">{aiBusy === 'resumir' ? 'Resumindo…' : 'Resumir'}</button>
+                    </span>
+                  </div>
+                  <textarea ref={campo} value={text} onChange={e => setText(e.target.value)} rows={3} disabled={!open && !noteMode}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void submit() }
+                      if (e.key === 'Escape' && !text.trim()) { e.preventDefault(); setEscrevendo(false) }
+                    }}
+                    placeholder={noteMode ? 'Nota só para a equipe…' : open ? `Responder ${contactName.split(' ')[0]}… ("/" abre as respostas rápidas)` : 'Janela fechada'}
+                    aria-label={noteMode ? 'Nota interna' : 'Resposta'} className="block w-full resize-none bg-transparent px-3 py-1.5 text-[14px] outline-none disabled:cursor-not-allowed" />
+                  <div className="flex items-center justify-end gap-2 px-2 pb-2">
+                    {!noteMode ? <label title="Enviar arquivo (até 4 MB); o texto vai como legenda" className={`inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg px-2 text-[12.5px] text-[#636366] hover:bg-[#f2f2f4] ${!open || sending ? 'pointer-events-none opacity-40' : ''}`}>
+                      <IconPaperclip className="size-4" />Arquivo
+                      <input type="file" className="sr-only" disabled={!open || sending} accept="image/jpeg,image/png,video/mp4,audio/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip"
+                        onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void sendFile(f) }} />
+                    </label> : null}
+                    <button type="button" onClick={() => setEscrevendo(false)} className="mr-auto h-8 rounded-lg px-2 text-[12.5px] text-[#8e8e93] hover:bg-[#f2f2f4]">Fechar</button>
+                    <button type="button" onClick={() => void submit()} disabled={sending || !text.trim() || (!open && !noteMode)}
+                      className="h-8 rounded-lg bg-[#111] px-4 text-[13px] font-medium text-white disabled:opacity-35">{sending ? 'Enviando…' : noteMode ? 'Salvar nota' : 'Enviar'}</button>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </footer>
       </section>
-      {showContact ? <ContactPanel conversation={c} tags={tags} onChanged={onChange} /> : null}
+      {showContact ? <ContactPanel conversation={c} tags={tags} members={members} memberOf={memberOf} onUpdate={update} onChanged={onChange}
+        pastas={pastas} onMarcarPasta={onMarcarPasta} onCriarPasta={onCriarPasta} /> : null}
     </>
   )
 }
 
-function Bubble({ m, contact, agent }: { m: Message; contact: string; agent: Member | null }) {
+/** Encerrar (ou Reabrir) com um menu ao lado para "Aguardando cliente". */
+function SituacaoBotao({ status, onMudar }: { status: Conversation['status']; onMudar: (s: Conversation['status']) => void }) {
+  const fechada = status === 'fechada'
+  return (
+    <span className="flex h-7 items-stretch overflow-hidden rounded-lg border border-[#e5e5ea] text-[12.5px] font-medium text-[#1c1c1e]">
+      <button type="button" onClick={() => onMudar(fechada ? 'aberta' : 'fechada')} className="inline-flex items-center gap-1 px-2.5 hover:bg-[#f7f7f8]">
+        {fechada ? <><IconRotate className="size-3.5" />Reabrir</> : <><IconCheck className="size-3.5" />Encerrar</>}
+      </button>
+      <Popover label="Situação da conversa" align="right" trigger={abrir => (
+        <button type="button" onClick={abrir} aria-label="Mais situações" className="grid w-7 place-items-center border-l border-[#e5e5ea] hover:bg-[#f7f7f8]"><IconChevronDown className="size-3.5 text-[#8e8e93]" /></button>
+      )}>
+        {fechar => ([['aberta', 'Aberta'], ['pendente', 'Aguardando cliente'], ['fechada', 'Encerrada']] as const).map(([id, label]) => (
+          <button key={id} type="button" onClick={() => { onMudar(id); fechar() }} className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-left font-normal hover:bg-[#f2f2f4]">
+            {label}{status === id ? <IconCheck className="size-4" /> : null}
+          </button>
+        ))}
+      </Popover>
+    </span>
+  )
+}
+
+/** Uma mensagem como cartão: a do cliente em branco, a da equipe em cinza e recuada. */
+function Cartao({ m, contato, canal, kind, agente }: { m: Message; contato: string; canal: string; kind: ChannelKind; agente: Member | null }) {
   const out = m.direction === 'saida'
   const media = m.media_path ? `/api/crm/midia/${m.id}` : null
-  const who = out ? agent?.name ?? 'Equipe' : contact
+  const quem = out ? agente?.name ?? (m.sent_by ? 'Equipe' : 'Automação') : contato
   return (
-    <li className={`flex items-end gap-2 ${out ? 'flex-row-reverse' : ''}`}>
-      <Avatar name={who} image={out ? agent?.image : undefined} size="size-7" />
-      <div className={`max-w-[78%] rounded-2xl border px-3.5 py-2.5 text-[14px] leading-relaxed ${out ? 'rounded-br-md border-[#e7e7ec] bg-[#f2f2f5]' : 'rounded-bl-md border-[#ececef] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]'}`}>
-        <span className="mb-1 flex items-center gap-1.5 text-[11.5px] text-[#8e8e93]"><b className="font-medium text-[#3a3a3c]">{who}</b>{time(m.created_at)}
-          {out ? <span className={m.status === 'lida' ? 'text-[#2563eb]' : m.status === 'falhou' ? 'font-bold text-[#c0392b]' : ''} title={m.error ?? m.status}>{STATUS_ICON[m.status]}</span> : null}
-        </span>
+    <li className={`rounded-xl border px-4 py-3 ${out ? 'ml-10 border-[#ececef] bg-[#f7f7f8]' : 'mr-10 border-[#ececef] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]'}`}>
+      <div className="mb-1.5 flex items-start gap-2.5">
+        {out ? <Avatar name={quem} image={agente?.image} size="size-8" /> : <AvatarCanal name={quem} kind={kind} size="size-8" />}
+        <div className="min-w-0 flex-1 leading-tight">
+          <p className="flex items-center gap-1.5 text-[13.5px]"><b className="truncate font-semibold text-[#1c1c1e]">{quem}</b>
+            <span className="ml-auto shrink-0 text-[12px] text-[#8e8e93]">{quando(m.created_at)}</span>
+            {out ? <span className={`shrink-0 text-[12px] ${m.status === 'lida' ? 'text-[#2563eb]' : m.status === 'falhou' ? 'font-bold text-[#c0392b]' : 'text-[#8e8e93]'}`} title={m.error ?? m.status}>{STATUS_ICON[m.status]}</span> : null}
+          </p>
+          <p className="mt-0.5 text-[12px] text-[#8e8e93]">{out ? `Para ${contato}` : `Pelo ${canal}`}</p>
+        </div>
+      </div>
+      <div className="pl-[42px] text-[14px] leading-relaxed text-[#1c1c1e]">
         {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed link behind a redirect */}
         {media && m.kind === 'imagem' ? <a href={media} target="_blank" rel="noreferrer"><img src={media} alt={m.body ?? 'Imagem'} className="mb-1 max-h-72 rounded-lg" /></a> : null}
         {media && m.kind === 'audio' ? <audio src={media} controls className="mb-1 max-w-full" /> : null}

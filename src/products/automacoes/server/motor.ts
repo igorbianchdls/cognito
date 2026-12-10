@@ -133,6 +133,10 @@ async function step(d: EngineDeps, run: Run, n: FlowNode): Promise<string | null
     case 'campo':
       await d.service(`UPDATE crm.contacts SET fields = fields || jsonb_build_object($2::text, $3::text) WHERE id = $1`, [run.contact_id, n.campo, fill(n.valor, await values(d, run.contact_id))])
       return n.next
+    case 'prioridade':
+      // Só tem efeito dentro de uma conversa (jornadas de marketing podem rodar sem conversa).
+      if (run.conversation_id) await d.service('UPDATE crm.conversations SET priority = $2::crm.conversation_priority WHERE id = $1', [run.conversation_id, n.prioridade])
+      return n.next
     case 'esperar': {
       const now = d.now?.() ?? new Date()
       await save(d, run, { status: 'aguardando', wake: new Date(now.getTime() + n.minutos * 60000) }); return WAIT

@@ -1,6 +1,6 @@
 // Regras da caixa de entrada que não dependem da tela nem do banco: os filtros da lista de conversas (os mesmos que vão
 // para a consulta, conferidos aqui quando uma conversa muda em tempo real), a ordem e a junção de páginas de mensagens.
-import type { Conversation, Message, Note } from '../data'
+import type { Conversation, Message, Note, Prioridade } from '../data'
 
 /** Conversas por página da lista e mensagens por página do chat. */
 export const PAGINA_CONVERSAS = 50
@@ -8,9 +8,13 @@ export const PAGINA_MENSAGENS = 50
 
 export type Situacao = 'abertas' | 'aguardando' | 'encerradas' | 'todas'
 export type DeQuem = 'minhas' | 'sem' | 'todas'
-export type Ordem = 'recentes' | 'antigas' | 'nao_lidas'
-export type Filtros = { situacao: Situacao; deQuem: DeQuem; ordem: Ordem; canal: string | null; etiqueta: string | null; busca: string }
-export type Linha = Conversation & { tags: string[] }
+export type Ordem = 'recentes' | 'antigas' | 'nao_lidas' | 'prioridade'
+export type Filtros = { situacao: Situacao; deQuem: DeQuem; ordem: Ordem; canal: string | null; etiqueta: string | null; pasta: string | null; busca: string }
+/** Conversa da lista, com as etiquetas do contato e as pastas (de quem está olhando) em que ela está. */
+export type Linha = Conversation & { tags: string[]; folders: string[] }
+
+/** Peso de cada prioridade, para ordenar (urgente primeiro). */
+export const PESO_PRIORIDADE: Record<Prioridade, number> = { nenhuma: 0, baixa: 1, media: 2, alta: 3, urgente: 4 }
 
 export const STATUS_DA_SITUACAO: Record<Exclude<Situacao, 'todas'>, Conversation['status']> = { abertas: 'aberta', aguardando: 'pendente', encerradas: 'fechada' }
 
@@ -23,6 +27,7 @@ export function confere(c: Linha, f: Filtros, eu: string | null | undefined) {
   if (f.situacao !== 'todas' && c.status !== STATUS_DA_SITUACAO[f.situacao]) return false
   if (f.canal && c.channel_id !== f.canal) return false
   if (f.etiqueta && !c.tags.includes(f.etiqueta)) return false
+  if (f.pasta && !c.folders.includes(f.pasta)) return false
   if (f.deQuem === 'minhas' && (!eu || c.assignee !== eu)) return false
   if (f.deQuem === 'sem' && c.assignee) return false
   const q = limparBusca(f.busca).toLowerCase()
@@ -35,10 +40,14 @@ export function confere(c: Linha, f: Filtros, eu: string | null | undefined) {
   return true
 }
 
-/** Ordem da lista (a mesma do banco): data da última mensagem; em "não lidas", as com mais não lidas primeiro. Empate: id. */
+/**
+ * Ordem da lista (a mesma do banco): data da última mensagem; em "não lidas", as com mais não lidas primeiro; em
+ * "prioridade", as urgentes primeiro. Empate: id.
+ */
 export function comparar(ordem: Ordem) {
   return (a: Conversation, b: Conversation) => {
     if (ordem === 'nao_lidas' && a.unread !== b.unread) return b.unread - a.unread
+    if (ordem === 'prioridade' && a.priority !== b.priority) return PESO_PRIORIDADE[b.priority] - PESO_PRIORIDADE[a.priority]
     const porData = ordem === 'antigas' ? a.last_message_at.localeCompare(b.last_message_at) : b.last_message_at.localeCompare(a.last_message_at)
     return porData || (ordem === 'antigas' ? a.id.localeCompare(b.id) : b.id.localeCompare(a.id))
   }

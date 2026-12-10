@@ -4,7 +4,7 @@ import { CHANNEL_LABEL, type ChannelKind } from '../../shared/rules'
 import { reply, simulateCustomer } from './actions'
 import { searchKb, suggestReply } from './ai'
 import { InboxError } from '../core/db'
-import { type OperacaoCrm, op, uuid, limite, pessoa, SITUACAO_CONVERSA, situacaoDe, comoPessoa, escrevendo, naoAchou, invalido, semVazios, quem, montarUpdate, ConvRow, CONV_SQL, conversa, precisaConversa } from '../api/operacao'
+import { type OperacaoCrm, op, uuid, limite, pessoa, SITUACAO_CONVERSA, PRIORIDADES, situacaoDe, comoPessoa, escrevendo, naoAchou, invalido, semVazios, quem, montarUpdate, ConvRow, CONV_SQL, conversa, precisaConversa } from '../api/operacao'
 
 // ---------------------------------------------------------------- atendimento (conversas)
 
@@ -43,7 +43,11 @@ export const OPERACOES_ATENDIMENTO: OperacaoCrm[] = [
       situacao: z.enum(['em_andamento', 'aberta', 'aguardando_cliente', 'encerrada', 'todas']).default('em_andamento').describe('em_andamento = abertas e aguardando cliente.'),
       responsavel: z.enum(['todos', 'eu', 'ninguem']).default('todos').describe('As suas, as sem responsável ou todas.'),
       nao_lidas: z.boolean().optional().describe('Só as com mensagens não lidas.'), etiqueta: z.string().max(40).optional().describe('Só contatos com esta etiqueta (nome).'),
-      contato_id: uuid('Só deste contato.').optional(), busca: z.string().max(80).optional().describe('Parte do nome, telefone ou da última mensagem.'), limite: limite(100, 30) }).strict(),
+      contato_id: uuid('Só deste contato.').optional(), busca: z.string().max(80).optional().describe('Parte do nome, telefone ou da última mensagem.'),
+      numero: z.number().int().min(1).optional().describe('A conversa com este número (o #123 da tela).'),
+      prioridade_minima: z.enum(['baixa', 'media', 'alta', 'urgente']).optional().describe('Só desta prioridade para cima (ex.: alta = alta e urgente).'),
+      ordem: z.enum(['recentes', 'prioridade']).default('recentes').describe('recentes = última mensagem primeiro; prioridade = urgentes primeiro, depois as mais recentes.'),
+      limite: limite(100, 30) }).strict(),
     executar: x => comoPessoa(x, async q => {
       const e = x.e, where = ['c.workspace_id = $1'], params: unknown[] = [x.p.orgId]
       const add = (sql: string, v: unknown) => { params.push(v); where.push(sql.replace('?', '$' + params.length)) }
@@ -53,13 +57,15 @@ export const OPERACOES_ATENDIMENTO: OperacaoCrm[] = [
       if (e.responsavel === 'ninguem') where.push('c.assignee IS NULL')
       if (e.nao_lidas) where.push('c.unread > 0')
       if (e.contato_id) add('c.contact_id = ?', e.contato_id)
+      if (e.numero) add('c.number = ?', e.numero)
+      if (e.prioridade_minima) add('c.priority >= ?::crm.conversation_priority', e.prioridade_minima)
       if (e.etiqueta) add('EXISTS (SELECT 1 FROM crm.contact_tags x JOIN crm.tags t ON t.id = x.tag_id WHERE x.contact_id = c.contact_id AND lower(t.name) = lower(?))', e.etiqueta)
       if (e.busca) {
         params.push(`%${e.busca}%`, e.busca.replace(/\D/g, ''))
         where.push(`(k.name ILIKE $${params.length - 1} OR c.last_preview ILIKE $${params.length - 1} OR ($${params.length} <> '' AND k.phone LIKE '%' || $${params.length} || '%'))`)
       }
       params.push(e.limite)
-      const rows = await q<ConvRow>(`${CONV_SQL} WHERE ${where.join(' AND ')} ORDER BY c.last_message_at DESC LIMIT $${params.length}`, params)
+      const rows = await q<ConvRow>(`${CONV_SQL} WHERE ${where.join(' AND ')} ORDER BY ${e.ordem === 'prioridade' ? 'c.priority DESC, ' : ''}c.last_message_at DESC LIMIT $${params.length}`, params)
       return { conversas: rows.map(c => conversa(c, x.p, x.origem)), mostrando: rows.length }
     }) }),
 
@@ -97,17 +103,17 @@ export const OPERACOES_ATENDIMENTO: OperacaoCrm[] = [
       return { nota_id: n.id }
     }) }),
 
-  op({ id: 'conversas.atualizar', ferramenta: 'crm_atualizar_conversa', grupo: 'Atendimento', titulo: 'Responsável e situação da conversa', metodo: 'PATCH', caminho: '/conversas/{id}', escopo: 'escrita',
-    descricao: 'Define quem cuida da conversa e/ou a situação (aberta, aguardando cliente, encerrada); pode marcar como lida. Conversa encerrada reabre sozinha quando o cliente escreve.',
+  op({ id: 'conversas.atualizar', ferramenta: 'crm_atualizar_conversa', grupo: 'Atendimento', titulo: 'Responsável, situação e prioridade da conversa', metodo: 'PATCH', caminho: '/conversas/{id}', escopo: 'escrita',
+    descricao: 'Define quem cuida da conversa, a situação (aberta, aguardando cliente, encerrada) e/ou a prioridade; pode marcar como lida. Conversa encerrada reabre sozinha quando o cliente escreve.',
     entrada: () => z.object({ id: uuid('Conversa.'), responsavel: pessoa().optional(), situacao: z.enum(['aberta', 'aguardando_cliente', 'encerrada']).optional().describe('Nova situação.'),
-      marcar_lida: z.boolean().optional().describe('Zerar as não lidas.') }).strict(),
+      prioridade: z.enum(PRIORIDADES).optional().describe('nenhuma, baixa, media, alta ou urgente.'), marcar_lida: z.boolean().optional().describe('Zerar as não lidas.') }).strict(),
     executar: x => escrevendo(x, async q => {
       await precisaConversa(q, x.p.orgId, x.e.id)
-      const { sets, vals } = montarUpdate([['assignee', quem(x.p, x.e.responsavel)], ['status', x.e.situacao ? SITUACAO_CONVERSA[x.e.situacao] : undefined], ['unread', x.e.marcar_lida ? 0 : undefined]])
+      const { sets, vals } = montarUpdate([['assignee', quem(x.p, x.e.responsavel)], ['status', x.e.situacao ? SITUACAO_CONVERSA[x.e.situacao] : undefined], ['priority', x.e.prioridade], ['unread', x.e.marcar_lida ? 0 : undefined]])
       if (!sets.length) throw invalido('Nada para alterar.')
-      await q(`UPDATE crm.conversations SET ${sets.map(c => c.startsWith('status = ') ? c + '::crm.conversation_status' : c).join(', ')} WHERE id = $1`, [x.e.id, ...vals])
-      const [c] = await q<{ assignee: string | null; status: string }>('SELECT assignee, status FROM crm.conversations WHERE id = $1', [x.e.id])
-      return semVazios({ conversa_id: x.e.id, responsavel_id: c.assignee, e_voce: c.assignee === x.p.userId, situacao: situacaoDe(c.status) })
+      await q(`UPDATE crm.conversations SET ${sets.map(c => c.startsWith('status = ') ? c + '::crm.conversation_status' : c.startsWith('priority = ') ? c + '::crm.conversation_priority' : c).join(', ')} WHERE id = $1`, [x.e.id, ...vals])
+      const [c] = await q<{ assignee: string | null; status: string; priority: string }>('SELECT assignee, status, priority::text FROM crm.conversations WHERE id = $1', [x.e.id])
+      return semVazios({ conversa_id: x.e.id, responsavel_id: c.assignee, e_voce: c.assignee === x.p.userId, situacao: situacaoDe(c.status), prioridade: c.priority })
     }) }),
 
   op({ id: 'conversas.sugerir', ferramenta: 'crm_sugerir_resposta', grupo: 'Atendimento', titulo: 'Sugerir resposta com IA', metodo: 'POST', caminho: '/conversas/{id}/sugestao', escopo: 'leitura', externo: true,

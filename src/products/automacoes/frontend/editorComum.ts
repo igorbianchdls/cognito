@@ -11,14 +11,14 @@ export type Ctx = { tags: Tag[]; flows: { id: string; name: string }[]; pipeline
 export type BlockData = { node: FlowNode; isStart: boolean; stats?: Stats[string]; tagName: (id: string) => string; names: (id: string) => string }
 
 export const COLOR: Record<NodeType, string> = {
-  mensagem: '#2563eb', pergunta: '#7c3aed', condicao: '#d97706', etiqueta: '#db2777', campo: '#0891b2', esperar: '#64748b',
+  mensagem: '#2563eb', pergunta: '#7c3aed', condicao: '#d97706', etiqueta: '#db2777', campo: '#0891b2', prioridade: '#dc2626', esperar: '#64748b',
   humano: '#16a34a', webhook: '#475569', ir_para: '#0f766e', ia: '#9333ea', negocio: '#b45309',
   email: '#0369a1', sms: '#0d9488', whatsapp: '#15803d', ab: '#c2410c', esperar_ate: '#475569',
 }
 /** Blocos de conversa (só no chat) e de marketing (fora da conversa), para o menu "+ Bloco". */
 export const GRUPOS: { titulo: string; tipos: NodeType[] }[] = [
   { titulo: 'Marketing', tipos: ['email', 'sms', 'whatsapp', 'ab', 'esperar', 'esperar_ate'] },
-  { titulo: 'Contato e CRM', tipos: ['condicao', 'etiqueta', 'campo', 'negocio', 'webhook', 'ir_para'] },
+  { titulo: 'Contato e CRM', tipos: ['condicao', 'etiqueta', 'campo', 'prioridade', 'negocio', 'webhook', 'ir_para'] },
   { titulo: 'Conversa (chat)', tipos: ['mensagem', 'pergunta', 'humano', 'ia'] },
 ]
 export const newId = () => 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5)

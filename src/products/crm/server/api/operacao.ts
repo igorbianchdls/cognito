@@ -38,6 +38,7 @@ export const pessoa = (d = 'Responsável: "eu", "ninguem" ou o id da pessoa (res
 export const campos = (d = 'Campos personalizados, pela chave ou pelo nome: {"cidade": "Campinas", "Data de aniversário": "1990-05-02"}; null apaga.') =>
   z.record(z.union([z.string().max(2000), z.number(), z.boolean(), z.array(z.string().max(200)).max(50), z.null()])).describe(d)
 export const telefone = () => z.string().max(30).describe('Telefone com DDD (ex.: 11 98888-7777 ou +351 912 345 678).')
+export const PRIORIDADES = ['nenhuma', 'baixa', 'media', 'alta', 'urgente'] as const
 export const SITUACAO_CONVERSA = { aberta: 'aberta', aguardando_cliente: 'pendente', encerrada: 'fechada' } as const
 export const situacaoDe = (s: string) => (Object.entries(SITUACAO_CONVERSA).find(([, v]) => v === s)?.[0] ?? s)
 export const TIPOS_ATIVIDADE = ['tarefa', 'ligacao', 'reuniao', 'email', 'visita', 'mensagem'] as const
@@ -91,12 +92,12 @@ export const linkNegocio = (o: string, id: string) => `${o}/crm/negocios?negocio
 // ---------------------------------------------------------------- conversas e contatos (usados em mais de um domínio)
 
 export type ConvRow = { id: string; status: string; assignee: string | null; last_message_at: string; last_inbound_at: string | null; last_preview: string | null; unread: number
-  contact_id: string; name: string; phone: string | null; kind: ChannelKind; channel_name: string; tags: string[] | null }
-export const CONV_SQL = `SELECT c.id, c.status, c.assignee, c.last_message_at, c.last_inbound_at, c.last_preview, c.unread, c.contact_id, k.name, k.phone, ch.kind, ch.name AS channel_name,
+  number: string | number; priority: string; contact_id: string; name: string; phone: string | null; kind: ChannelKind; channel_name: string; tags: string[] | null }
+export const CONV_SQL = `SELECT c.id, c.number, c.priority::text, c.status, c.assignee, c.last_message_at, c.last_inbound_at, c.last_preview, c.unread, c.contact_id, k.name, k.phone, ch.kind, ch.name AS channel_name,
     (SELECT array_agg(t.name ORDER BY t.name) FROM crm.contact_tags x JOIN crm.tags t ON t.id = x.tag_id WHERE x.contact_id = c.contact_id) AS tags
   FROM crm.conversations c JOIN crm.contacts k ON k.id = c.contact_id JOIN crm.channels ch ON ch.id = c.channel_id`
 export const conversa = (c: ConvRow, p: Person, o: string) => semVazios({
-  id: c.id, contato: c.name, contato_id: c.contact_id, telefone: c.phone, canal: `${CHANNEL_LABEL[c.kind]} · ${c.channel_name}`,
+  id: c.id, numero: Number(c.number), prioridade: c.priority === 'nenhuma' ? undefined : c.priority, contato: c.name, contato_id: c.contact_id, telefone: c.phone, canal: `${CHANNEL_LABEL[c.kind]} · ${c.channel_name}`,
   situacao: situacaoDe(c.status), responsavel_id: c.assignee, responsavel_e_voce: c.assignee ? c.assignee === p.userId : undefined,
   nao_lidas: c.unread || undefined, ultima_mensagem: c.last_preview, ultima_em: c.last_message_at,
   pode_responder: windowOpen(c.kind, c.last_inbound_at), janela_fecha_em: windowLeft(c.kind, c.last_inbound_at), etiquetas: c.tags, link: `${o}/crm?c=${c.id}`,

@@ -5,7 +5,7 @@ Um produto só com o atendimento (WhatsApp, Instagram e Messenger, com a equipe)
 ## Onde fica
 
 - **Telas** (`src/app/crm`, seção CRM do menu):
-  - Caixa de entrada (`/crm`): lista com filtros (abertas, minhas, sem responsável, fechadas), chat ao vivo, notas internas, respostas rápidas com "/", responsável, situação e etiquetas.
+  - Caixa de entrada (`/crm`): menu próprio com Visões (pastas pessoais de conversas: cada atendente cria as suas, uma conversa pode estar em várias e continua na pasta depois de encerrada), Caixas (uma por canal conectado) e Etiquetas; lista em cartões com número da conversa (`#123`, também na busca), prioridade (nenhuma, baixa, média, alta, urgente; ordem "Prioridade"), etiquetas e pastas; chat ao vivo com atalhos R (responder) e N (nota), ↑/↓ entre conversas, notas internas, respostas rápidas com "/"; painel do contato com situação, prioridade, responsável, equipe, pastas, etiquetas, compras e negócios.
   - Contatos (`/crm/contatos`): ficha, etiquetas, importação e exportação em CSV.
   - Canais (`/crm/canais`): conectar WhatsApp, canal de teste, endereço do webhook.
   - Configurações (`/crm/configuracoes`): etiquetas e respostas rápidas.
@@ -43,7 +43,7 @@ Enquanto não houver app da Meta, o **canal de teste** permite usar tudo: cria u
 
 - Jornadas (estilo ManyChat), disparos de WhatsApp com modelos aprovados, e-mail pelo Amazon SES e SMS viraram o produto Automações (`src/products/automacoes`, telas em `/automacoes`). As tabelas continuam no schema `crm`. Os endereços antigos redirecionam e as rotas antigas continuam respondendo.
 - O relógio de minuto (`/api/crm/internal/tick`) roda `src/products/plataforma/server/relogio.ts`.
-- Telas em `frontend/` por domínio: `atendimento/` (caixa de entrada dividida em `InboxView`, `Chat`, `PainelContato` e `pecas`; canais, equipes, IA, horário), `contatos/`, `vendas/`, `integracoes/`, `relatorios/`, `configuracoes/`.
+- Telas em `frontend/` por domínio: `atendimento/` (caixa de entrada dividida em `InboxView`, `MenuLateral`, `CartaoConversa`, `Chat`, `PainelContato`, `pecas` e `pastas.ts`; canais, equipes, IA, horário), `contatos/`, `vendas/`, `integracoes/`, `relatorios/`, `configuracoes/`.
 
 ## Testes
 

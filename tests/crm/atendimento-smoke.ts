@@ -258,6 +258,35 @@ async function database(url: string) {
     assert.equal((await sql('SELECT status FROM crm.conversations WHERE id = $1', [conv.id]))[0].status, 'aberta')
     console.log('PASS navegador: outra empresa não vê, visualizador não altera, mensagens e tokens só pelo servidor; conversa fechada reabre')
 
+    // Pastas pessoais, número da conversa e prioridade.
+    const [pasta] = await asBrowser(owner, q => q(`INSERT INTO crm.folders (workspace_id, name, color) VALUES ($1, 'VIP', '#7c3aed') RETURNING id`, [orgA]))
+    await asBrowser(owner, q => q('INSERT INTO crm.folder_conversations (folder_id, conversation_id, workspace_id) VALUES ($1, $2, $3)', [pasta.id, conv.id, orgA]))
+    const [outra] = await asBrowser(owner, q => q(`INSERT INTO crm.folders (workspace_id, name) VALUES ($1, 'Black Friday') RETURNING id`, [orgA]))
+    await asBrowser(owner, q => q('INSERT INTO crm.folder_conversations (folder_id, conversation_id, workspace_id) VALUES ($1, $2, $3)', [outra.id, conv.id, orgA]))
+    assert.equal((await asBrowser(owner, q => q('SELECT folder_id FROM crm.folder_conversations WHERE conversation_id = $1', [conv.id]))).length, 2, 'a conversa fica em duas pastas')
+    assert.equal((await asBrowser(viewer, q => q('SELECT id FROM crm.folders WHERE workspace_id = $1', [orgA]))).length, 0, 'pasta de outra pessoa não aparece')
+    assert.equal((await asBrowser(viewer, q => q('SELECT folder_id FROM crm.folder_conversations WHERE workspace_id = $1', [orgA]))).length, 0)
+    assert.equal((await asBrowser(viewer, q => q(`UPDATE crm.folders SET name = 'x' WHERE id = $1 RETURNING id`, [pasta.id]))).length, 0, 'nem muda a pasta dos outros')
+    await assert.rejects(asBrowser(viewer, q => q('INSERT INTO crm.folder_conversations (folder_id, conversation_id, workspace_id) VALUES ($1, $2, $3)', [pasta.id, conv.id, orgA])), /row-level security/, 'nem põe conversa na pasta dos outros')
+    const [daVisualizadora] = await asBrowser(viewer, q => q(`INSERT INTO crm.folders (workspace_id, name) VALUES ($1, 'Minhas') RETURNING id`, [orgA]))
+    await asBrowser(viewer, q => q('INSERT INTO crm.folder_conversations (folder_id, conversation_id, workspace_id) VALUES ($1, $2, $3)', [daVisualizadora.id, conv.id, orgA]))
+    await assert.rejects(asBrowser(stranger, q => q('INSERT INTO crm.folder_conversations (folder_id, conversation_id, workspace_id) VALUES ($1, $2, $3)', [pasta.id, conv.id, orgB])), /row-level security/, 'outra empresa não liga nada')
+    await assert.rejects(asBrowser(owner, q => q(`INSERT INTO crm.folders (workspace_id, user_id, name) VALUES ($1, $2, 'Alheia')`, [orgA, viewer.userId])), /row-level security/, 'pasta sempre em nome de quem cria')
+    await asBrowser(owner, q => q('DELETE FROM crm.folders WHERE id = $1', [outra.id]))
+    assert.equal((await sql('SELECT count(*)::int AS n FROM crm.folder_conversations WHERE folder_id = $1', [outra.id]))[0].n, 0, 'excluir a pasta tira as ligações')
+    assert.equal((await sql('SELECT count(*)::int AS n FROM crm.conversations WHERE id = $1', [conv.id]))[0].n, 1, 'e não mexe na conversa')
+
+    await Promise.all(['n1', 'n2', 'n3', 'n4', 'n5'].map((who, i) => ingest([fromCustomer('N' + i, 'oi', new Date(), who)], { service: db.service, automations: false })))
+    const numeros = (await sql('SELECT number FROM crm.conversations WHERE workspace_id = $1 ORDER BY number', [orgA])).map((r: { number: string }) => Number(r.number))
+    assert.equal(new Set(numeros).size, numeros.length, 'número não repete com conversas nascendo ao mesmo tempo')
+    assert(numeros.every((n: number) => n >= 1), 'toda conversa tem número')
+    await assert.rejects(asBrowser(owner, q => q('UPDATE crm.conversations SET number = 1 WHERE id = $1', [conv.id])), /permission denied/, 'o número não muda pelo navegador')
+    assert.equal((await sql('SELECT priority FROM crm.conversations WHERE id = $1', [conv.id]))[0].priority, 'nenhuma')
+    assert.equal((await asBrowser(owner, q => q(`UPDATE crm.conversations SET priority = 'urgente' WHERE id = $1 RETURNING id`, [conv.id]))).length, 1)
+    assert.equal((await asBrowser(viewer, q => q(`UPDATE crm.conversations SET priority = 'baixa' WHERE id = $1 RETURNING id`, [conv.id]))).length, 0, 'quem só visualiza não muda a prioridade')
+    assert.equal((await sql('SELECT priority FROM crm.conversations WHERE id = $1', [conv.id]))[0].priority, 'urgente')
+    console.log('PASS pastas pessoais (várias por conversa, só do dono); número sem repetir em paralelo; prioridade só por quem altera')
+
     // Webhooks are stored first; a failure stays pending and is processed again later, once.
     const wh = (id: string) => waBody([{ from: '5511977776666', id, timestamp: String(Math.floor(Date.now() / 1000)), type: 'text', text: { body: 'Oi de novo' } }])
     const asPhone = (b: ReturnType<typeof waBody>) => JSON.parse(JSON.stringify(b).replaceAll('"PN1"', JSON.stringify(phoneId)))
@@ -319,6 +348,6 @@ async function main() {
   await pure()
   const url = process.env.INBOX_TEST_DB_URL
   if (url) await database(url)
-  console.log(JSON.stringify({ status: 'passed', checks: url ? 10 : 4, database: url ? 'tested' : 'skipped (INBOX_TEST_DB_URL)' }))
+  console.log(JSON.stringify({ status: 'passed', checks: url ? 11 : 4, database: url ? 'tested' : 'skipped (INBOX_TEST_DB_URL)' }))
 }
 main().catch(error => { console.error(error); process.exit(1) })

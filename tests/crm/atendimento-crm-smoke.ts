@@ -86,7 +86,8 @@ async function database(url: string) {
       { id: 'n1', type: 'mensagem', texto: 'Oi {{primeiro_nome}}! Escolha:', botoes: [{ id: 'a', label: 'Produtos', next: 'n2' }, { id: 'b', label: 'Atendente', next: 'n5' }] },
       { id: 'n2', type: 'pergunta', texto: 'Qual seu e-mail?', campo: 'email', validar: 'email', next: 'n3' },
       { id: 'n3', type: 'condicao', regra: { tipo: 'campo', campo: 'email', operador: 'existe' }, sim: 'n4', nao: null },
-      { id: 'n4', type: 'etiqueta', acao: 'colocar', etiqueta: vip.id, next: 'n6' },
+      { id: 'n4', type: 'etiqueta', acao: 'colocar', etiqueta: vip.id, next: 'n8' },
+      { id: 'n8', type: 'prioridade', prioridade: 'alta', next: 'n6' },
       { id: 'n6', type: 'esperar', minutos: 60, next: 'n7' },
       { id: 'n7', type: 'mensagem', texto: 'Oi de novo, {{primeiro_nome}}! Ficou alguma dúvida?' },
       { id: 'n5', type: 'humano', texto: 'Vou chamar alguém!' },
@@ -95,7 +96,7 @@ async function database(url: string) {
     const [flow] = await sql(`INSERT INTO crm.flows (workspace_id, name, draft, graph, status, version) VALUES ($1, 'Menu', $2, $2, 'ativo', 1) RETURNING id`, [org, graph])
     await sql(`INSERT INTO crm.triggers (workspace_id, flow_id, kind, config) VALUES ($1, $2, 'palavra_chave', '{"palavras": ["menu"]}')`, [org, flow.id])
 
-    await check('automação: palavra-chave abre o menu com botões; clique, pergunta validada, condição e etiqueta', async () => {
+    await check('automação: palavra-chave abre o menu com botões; clique, pergunta validada, condição, etiqueta e prioridade', async () => {
       await say('Ana Souza', 'Quero ver o MENU por favor')
       let r = await run('Ana Souza')
       assert.deepEqual([r.status, r.node_id], ['esperando_resposta', 'n1'])
@@ -112,6 +113,8 @@ async function database(url: string) {
       assert.deepEqual([k.email, k.fields.email], ['ana@exemplo.com', 'Ana@Exemplo.com'])
       const [t] = await sql(`SELECT 1 FROM crm.contact_tags x JOIN crm.contacts k ON k.id = x.contact_id WHERE k.name = 'Ana Souza' AND x.tag_id = $1`, [vip.id])
       assert(t, 'etiqueta colocada')
+      const [conv] = await sql(`SELECT c.priority FROM crm.conversations c JOIN crm.contacts k ON k.id = c.contact_id WHERE k.name = 'Ana Souza' AND k.workspace_id = $1`, [org])
+      assert.equal(conv.priority, 'alta', 'o bloco muda a prioridade da conversa')
     })
 
     await check('automação: o relógio acorda a espera e a automação termina; eventos por bloco para o relatório', async () => {

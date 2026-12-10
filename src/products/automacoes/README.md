@@ -7,7 +7,7 @@ Produto próprio desde dezembro de 2026. Antes ficava metade no CRM (motor, disp
 - **Telas:** `src/app/automacoes` (seção Automações do menu do Otto): `/automacoes/jornadas` (e `/jornadas/[id]`, o editor), `/whatsapp`, `/email`, `/sms`, `/instagram`, `/publicos`, `/resultados`. `/automacoes` leva a Jornadas. Os endereços antigos redirecionam (`next.config.ts`): `/marketing/automacoes/...`, `/crm/automacoes`, `/crm/disparos`, `/crm/segmentos`.
 - **Componentes:** `frontend/` (editor de jornada `FlowEditor.tsx`, listas, públicos com `SegmentEditor.tsx`, modelos de e-mail, resultados). `frontend/api.ts` chama as rotas.
 - **Servidor** (`server/`):
-  - `motor.ts`: o motor. Gatilhos (mensagem recebida, comentário, compra, formulário) começam uma execução, que anda pelo grafo publicado bloco a bloco e para esperando resposta ou tempo (o relógio acorda). Roda com a conexão de serviço.
+  - `motor.ts`: o motor. Gatilhos (mensagem recebida, comentário, compra, formulário) começam uma execução, que anda pelo grafo publicado bloco a bloco e para esperando resposta ou tempo (o relógio acorda). Roda com a conexão de serviço. O bloco "Prioridade da conversa" muda a prioridade da conversa que começou a jornada (por exemplo, "urgente" quando a mensagem fala em reembolso), e a caixa de entrada pode ordenar por ela.
   - `gatilhos.ts`: fila de eventos que podem começar jornadas.
   - `disparos.ts`: disparos para um público, palavra de saída (SAIR).
   - `envio.ts`, `email.ts`, `sms.ts`: envio por canal, rastreio de abertura e clique.

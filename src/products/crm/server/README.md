@@ -16,6 +16,19 @@ Organizado por domínio desde dezembro de 2026. Antes de criar um arquivo, veja 
 
 Cada pasta tem o seu `operacoes.ts` com as operações do domínio: `atendimento/` (conversas, base de conhecimento), `contatos/` (contatos, empresas, campos, pontuação, segmentos), `vendas/` (funis, negócios, atividades; e `operacoesPacote.ts` com regras, formulários, preferências, metas e o relatório de vendas), `relatorios/`, `integracoes/` (ERP e webhooks de saída). Operação nova entra na pasta do domínio e na lista de `api/operacoes.ts`.
 
+## Tabelas (schema `crm`) por domínio
+
+Tudo fica no schema `crm` (o atendimento não tem schema próprio: conversa, contato e negócio se cruzam o tempo todo). Segredos e contadores ficam em `crm_private`, fora da API do navegador.
+
+| Domínio | Tabelas |
+| --- | --- |
+| Atendimento | `channels`, `conversations` (com `number` por empresa e `priority`), `messages`, `notes`, `quick_replies`, `folders` e `folder_conversations` (pastas pessoais), `teams`, `team_members`, `ratings`, `kb_articles`, `wa_templates`, `views`, `settings` |
+| Contatos | `contacts`, `contact_identities`, `contact_tags`, `tags`, `contact_merges`, `companies`, `field_defs`, `segments`, `score_rules`, `consent_events`, `optouts` |
+| Vendas | `pipelines`, `pipeline_stages`, `deals`, `deal_items`, `deal_events`, `deal_rules`, `rule_runs`, `lost_reasons`, `goals`, `tasks`, `forms` |
+| Integrações | `integrations`, `purchases`, `abandoned_carts`, `webhooks`, `erp_cursor` |
+| Automações (produto próprio, mesmas tabelas) | `flows`, `flow_runs`, `flow_events`, `triggers`, `trigger_entries`, `automation_events`, `broadcasts`, `broadcast_recipients`, `email_settings`, `email_templates`, `marketing_sends`, `marketing_settings` |
+| `crm_private` | `channel_credentials`, `integration_secrets`, `webhook_secrets`, `webhook_events`, `outbox`, `digests`, `conversation_numbers` |
+
 ## O que ficou de fora
 
 - Jornadas, disparos, envio de e-mail e SMS são do produto Automações (`src/products/automacoes`). O CRM chama só o motor, os disparos, os gatilhos, o e-mail e `shared/fluxos`.

@@ -283,7 +283,7 @@ async function database(url: string) {
       await falha(estranha, 'webhooks.entregas', { id: w.id }, /não encontrado/)
     })
 
-    await check('conversas pelas operações: listar, ler, responder no canal de teste, nota, responsável e situação', async () => {
+    await check('conversas pelas operações: listar, ler, responder no canal de teste, nota, responsável, situação, número e prioridade', async () => {
       const lista = await rodar(dona, 'conversas.listar', { busca: 'bia' })
       const c = lista.conversas[0]
       assert.equal(c.pode_responder, true)
@@ -295,6 +295,13 @@ async function database(url: string) {
       const lido = await rodar(dona, 'conversas.ler', { id: c.id })
       assert.equal(lido.mensagens.at(-1).texto, 'Claro, já te mando!'); assert.equal(lido.notas_internas[0].texto, 'Cliente antiga')
       await falha(leitora, 'conversas.responder', { id: c.id, texto: 'x' }, /visualizar/)
+      assert(Number.isInteger(c.numero) && c.numero >= 1, 'a conversa tem número')
+      assert.equal((await rodar(dona, 'conversas.listar', { situacao: 'todas', numero: c.numero })).conversas[0].id, c.id, 'acha pelo número')
+      assert.equal(c.prioridade, undefined, 'prioridade "nenhuma" não aparece')
+      assert.equal((await rodar(dona, 'conversas.atualizar', { id: c.id, prioridade: 'alta' })).prioridade, 'alta')
+      const altas = await rodar(dona, 'conversas.listar', { situacao: 'todas', prioridade_minima: 'alta', ordem: 'prioridade' })
+      assert.deepEqual(altas.conversas.map((x: { id: string; prioridade: string }) => [x.id, x.prioridade]), [[c.id, 'alta']])
+      await falha(leitora, 'conversas.atualizar', { id: c.id, prioridade: 'baixa' }, /visualizar/)
     })
   } finally {
     for (const o of [org, other]) {

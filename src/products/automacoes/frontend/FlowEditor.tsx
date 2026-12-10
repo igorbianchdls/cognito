@@ -7,7 +7,7 @@ import { useAuth } from '@clerk/nextjs'
 import {
   Background, Controls, Handle, Position, ReactFlow, ReactFlowProvider, applyNodeChanges, useReactFlow, type Connection, type Edge, type EdgeChange, type Node, type NodeChange, type NodeProps,
 } from '@xyflow/react'
-import { NODE_LABEL, outputs, validate, type FlowNode, type Graph, type NodeType } from '../shared/fluxos'
+import { NODE_LABEL, PRIORIDADE_LABEL, outputs, validate, type FlowNode, type Graph, type NodeType } from '../shared/fluxos'
 import { CHANNEL_LABEL } from '@/products/crm/shared/rules'
 import { deniedMessage, supabase, type Channel, type Tag } from '@/products/crm/frontend/data'
 import { type FlowRow, type Stats, type Ctx, type BlockData, COLOR, GRUPOS, newId } from './editorComum'
@@ -22,6 +22,7 @@ function defaults(type: NodeType, ctx: Ctx): FlowNode {
     case 'condicao': return { id, type, regra: { tipo: 'etiqueta', etiqueta: ctx.tags[0]?.id ?? '', tem: true } }
     case 'etiqueta': return { id, type, acao: 'colocar', etiqueta: ctx.tags[0]?.id ?? '' }
     case 'campo': return { id, type, campo: 'origem', valor: '' }
+    case 'prioridade': return { id, type, prioridade: 'alta' }
     case 'esperar': return { id, type, minutos: 60 }
     case 'humano': return { id, type, texto: 'Já vou chamar alguém da equipe!' }
     case 'webhook': return { id, type, url: 'https://' }
@@ -46,6 +47,7 @@ function summary(n: FlowNode, tagName: (id: string) => string, names: (id: strin
     case 'mensagem': case 'pergunta': return n.texto
     case 'condicao': return n.regra.tipo === 'etiqueta' ? `${n.regra.tem ? 'Tem' : 'Não tem'} a etiqueta ${tagName(n.regra.etiqueta)}` : n.regra.tipo === 'campo' ? `Campo ${n.regra.campo} ${n.regra.operador.replace('_', ' ')} ${n.regra.valor ?? ''}` : n.regra.tipo === 'horario' ? (n.regra.dentro ? 'Dentro do horário' : 'Fora do horário') : `Canal ${CHANNEL_LABEL[n.regra.canal]}`
     case 'etiqueta': return `${n.acao === 'colocar' ? 'Colocar' : 'Tirar'} ${tagName(n.etiqueta)}`
+    case 'prioridade': return `Prioridade ${PRIORIDADE_LABEL[n.prioridade].toLowerCase()}`
     case 'campo': return `${n.campo} = ${n.valor || '(vazio)'}`
     case 'esperar': return n.minutos >= 1440 && n.minutos % 1440 === 0 ? `${n.minutos / 1440} dia(s)` : n.minutos >= 60 && n.minutos % 60 === 0 ? `${n.minutos / 60} hora(s)` : `${n.minutos} min`
     case 'humano': return n.texto || 'Abre a conversa para a equipe'
@@ -94,7 +96,7 @@ function connect(g: Graph, source: string, handle: string, target: string | null
     if (handle === 'nao' && n.type === 'condicao') return { ...n, nao: target }
     if (handle === 'a' && n.type === 'ab') return { ...n, a: target }
     if (handle === 'b' && n.type === 'ab') return { ...n, b: target }
-    return 'next' in n || ['mensagem', 'pergunta', 'etiqueta', 'campo', 'esperar', 'webhook', 'ia', 'negocio', 'email', 'sms', 'whatsapp', 'esperar_ate'].includes(n.type) ? { ...n, next: target } as FlowNode : n
+    return 'next' in n || ['mensagem', 'pergunta', 'etiqueta', 'campo', 'prioridade', 'esperar', 'webhook', 'ia', 'negocio', 'email', 'sms', 'whatsapp', 'esperar_ate'].includes(n.type) ? { ...n, next: target } as FlowNode : n
   }) }
 }
 function removeNode(g: Graph, id: string): Graph {

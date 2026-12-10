@@ -30,8 +30,10 @@ export async function post<T = Record<string, unknown>>(path: string, body: obje
 export type Channel = { id: string; kind: ChannelKind; name: string; external_id: string; display: string | null; status: 'conectado' | 'erro' | 'desconectado'; last_error: string | null; created_at: string }
 export type Contact = { id: string; name: string; phone: string | null; email: string | null; created_at: string; source?: string | null }
 export type Tag = { id: string; name: string; color: string }
+/** Prioridade da conversa (crm.conversation_priority), da menor para a maior. */
+export type Prioridade = 'nenhuma' | 'baixa' | 'media' | 'alta' | 'urgente'
 export type Conversation = {
-  id: string; status: 'aberta' | 'pendente' | 'fechada'; assignee: string | null; last_message_at: string; last_inbound_at: string | null
+  id: string; number: number; priority: Prioridade; status: 'aberta' | 'pendente' | 'fechada'; assignee: string | null; last_message_at: string; last_inbound_at: string | null
   last_preview: string | null; unread: number; contact_id: string; channel_id: string; sla_alerted_at?: string | null; team_id?: string | null
   contact: Pick<Contact, 'id' | 'name' | 'phone' | 'email'> | null; channel: Pick<Channel, 'id' | 'kind' | 'name' | 'status'> | null
 }
@@ -40,6 +42,8 @@ export type Message = {
   status: 'recebida' | 'enviando' | 'enviada' | 'entregue' | 'lida' | 'falhou'; error: string | null; sent_by: string | null; created_at: string
 }
 export type Note = { id: string; body: string; author: string | null; created_at: string }
+/** Pasta pessoal de conversas (só de quem criou). */
+export type Folder = { id: string; name: string; color: string; position: number }
 export type QuickReply = { id: string; shortcut: string; body: string }
 
 /** "+55 11 98888-7777" for Brazilian numbers, the number as stored otherwise. */

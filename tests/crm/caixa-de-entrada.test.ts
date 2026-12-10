@@ -8,11 +8,11 @@ import {
 } from '../../src/products/crm/frontend/atendimento/caixaDeEntrada'
 import type { Message, Note } from '../../src/products/crm/frontend/data'
 
-const f = (x: Partial<Filtros> = {}): Filtros => ({ situacao: 'abertas', deQuem: 'todas', ordem: 'recentes', canal: null, etiqueta: null, busca: '', ...x })
+const f = (x: Partial<Filtros> = {}): Filtros => ({ situacao: 'abertas', deQuem: 'todas', ordem: 'recentes', canal: null, etiqueta: null, pasta: null, busca: '', ...x })
 let n = 0
 const conversa = (x: Partial<Linha> = {}): Linha => ({
-  id: `c${String(++n).padStart(3, '0')}`, status: 'aberta', assignee: null, last_message_at: '2026-12-09T10:00:00Z', last_inbound_at: null, last_preview: 'Oi',
-  unread: 0, contact_id: 'k1', channel_id: 'ch1', contact: { id: 'k1', name: 'Maria Silva', phone: '+5511988887777', email: null }, channel: null, tags: [], ...x,
+  id: `c${String(++n).padStart(3, '0')}`, number: n, priority: 'nenhuma', status: 'aberta', assignee: null, last_message_at: '2026-12-09T10:00:00Z', last_inbound_at: null, last_preview: 'Oi',
+  unread: 0, contact_id: 'k1', channel_id: 'ch1', contact: { id: 'k1', name: 'Maria Silva', phone: '+5511988887777', email: null }, channel: null, tags: [], folders: [], ...x,
 })
 const msg = (id: string, at: string, x: Partial<Message> = {}): Message => ({
   id, direction: 'entrada', kind: 'texto', body: id, media_path: null, media_mime: null, media_name: null, status: 'recebida', error: null, sent_by: null, created_at: at, ...x,
@@ -36,6 +36,18 @@ test('filtros: situação, canal, etiqueta, de quem e busca por nome, telefone o
   assert.equal(confere(c, f({ busca: 'BOLETO' }), 'ana'), true)
   assert.equal(confere(c, f({ busca: '98888' }), 'ana'), true)
   assert.equal(confere(c, f({ busca: 'pix' }), 'ana'), false)
+})
+
+test('pastas e prioridade: a pasta filtra só as conversas dela; "prioridade" põe as urgentes primeiro', () => {
+  const vip = conversa({ folders: ['p1', 'p2'] })
+  assert.equal(confere(vip, f({ pasta: 'p2' }), null), true)
+  assert.equal(confere(vip, f({ pasta: 'p3' }), null), false)
+  assert.equal(confere(conversa(), f({ pasta: 'p1' }), null), false)
+  const urgente = conversa({ priority: 'urgente', last_message_at: hora(8) }), baixa = conversa({ priority: 'baixa', last_message_at: hora(11) })
+  const nova = conversa({ last_message_at: hora(12) }), alta = conversa({ priority: 'alta', last_message_at: hora(9) })
+  assert.deepEqual([nova, baixa, alta, urgente].sort(comparar('prioridade')).map(c => c.id), [urgente.id, alta.id, baixa.id, nova.id])
+  const lista = colocarConversa([alta, baixa], urgente.id, urgente, f({ ordem: 'prioridade' }), null, true)
+  assert.equal(lista[0].id, urgente.id, 'conversa que vira urgente sobe para o topo')
 })
 
 test('a busca não quebra o filtro do banco: tira vírgula, parênteses, aspas e curingas', () => {

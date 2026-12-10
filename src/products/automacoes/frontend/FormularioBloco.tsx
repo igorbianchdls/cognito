@@ -1,7 +1,7 @@
 'use client'
 // Formulário do bloco selecionado no editor de jornadas, com as regras de condição.
 import Link from 'next/link'
-import { NODE_LABEL, type FlowNode, type Rule } from '../shared/fluxos'
+import { NODE_LABEL, PRIORIDADE_LABEL, type FlowNode, type Rule } from '../shared/fluxos'
 import { CHANNEL_LABEL } from '@/products/crm/shared/rules'
 import { type Tag } from '@/products/crm/frontend/data'
 import { type Ctx, COLOR, newId, input } from './editorComum'
@@ -36,6 +36,11 @@ export function NodeForm({ node, ctx, isStart, onChange, onStart, onRemove }: { 
         <label className="text-[#555]">Ação<select value={node.acao} onChange={e => set({ acao: e.target.value })} className={input}><option value="colocar">Colocar etiqueta</option><option value="tirar">Tirar etiqueta</option></select></label>
         <label className="text-[#555]">Etiqueta<select value={node.etiqueta} onChange={e => set({ etiqueta: e.target.value })} className={input}><option value="">Escolha…</option>{ctx.tags.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
         {!ctx.tags.length ? <p className="text-[12px] text-[#8e8e93]">Crie etiquetas em <Link href="/crm/configuracoes" className="underline">Configurações</Link>.</p> : null}
+      </>) : null}
+      {node.type === 'prioridade' ? (<>
+        <label className="text-[#555]">Prioridade da conversa<select value={node.prioridade} onChange={e => set({ prioridade: e.target.value })} className={input}>
+          {Object.entries(PRIORIDADE_LABEL).map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}</select></label>
+        <p className="text-[12px] text-[#8e8e93]">Muda a prioridade da conversa em que a jornada está. Sem conversa (jornada de e-mail ou SMS), o bloco só passa adiante.</p>
       </>) : null}
       {node.type === 'campo' ? (<>
         <label className="text-[#555]">Campo<input value={node.campo} onChange={e => set({ campo: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_') })} className={input} /></label>

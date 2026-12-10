@@ -6,6 +6,10 @@ export type Rule =
   | { tipo: 'horario'; dentro: boolean }
   | { tipo: 'canal'; canal: 'whatsapp' | 'instagram' | 'messenger' | 'teste' }
 
+/** Prioridade da conversa (a mesma lista do banco, crm.conversation_priority). */
+export type Prioridade = 'nenhuma' | 'baixa' | 'media' | 'alta' | 'urgente'
+export const PRIORIDADE_LABEL: Record<Prioridade, string> = { nenhuma: 'Nenhuma', baixa: 'Baixa', media: 'Média', alta: 'Alta', urgente: 'Urgente' }
+
 export type Button = { id: string; label: string; next?: string | null }
 export type FlowNode =
   | { id: string; type: 'mensagem'; texto: string; botoes?: Button[]; next?: string | null }
@@ -13,6 +17,7 @@ export type FlowNode =
   | { id: string; type: 'condicao'; regra: Rule; sim?: string | null; nao?: string | null }
   | { id: string; type: 'etiqueta'; acao: 'colocar' | 'tirar'; etiqueta: string; next?: string | null }
   | { id: string; type: 'campo'; campo: string; valor: string; next?: string | null }
+  | { id: string; type: 'prioridade'; prioridade: Prioridade; next?: string | null }
   | { id: string; type: 'esperar'; minutos: number; next?: string | null }
   | { id: string; type: 'humano'; texto?: string }
   | { id: string; type: 'webhook'; url: string; next?: string | null }
@@ -30,7 +35,7 @@ export type NodeType = FlowNode['type']
 export type Graph = { start: string | null; nodes: FlowNode[]; positions?: Record<string, { x: number; y: number }> }
 
 export const NODE_LABEL: Record<NodeType, string> = {
-  mensagem: 'Enviar mensagem', pergunta: 'Fazer pergunta', condicao: 'Condição', etiqueta: 'Etiqueta', campo: 'Preencher campo',
+  mensagem: 'Enviar mensagem', pergunta: 'Fazer pergunta', condicao: 'Condição', etiqueta: 'Etiqueta', campo: 'Preencher campo', prioridade: 'Prioridade da conversa',
   esperar: 'Esperar', humano: 'Passar para humano', webhook: 'Chamar link externo', ir_para: 'Ir para outra automação', ia: 'IA responde', negocio: 'Criar negócio',
   email: 'Enviar e-mail', sms: 'Enviar SMS', whatsapp: 'Enviar WhatsApp (modelo)', ab: 'Teste A/B', esperar_ate: 'Esperar até',
 }
@@ -79,6 +84,7 @@ export function validate(g: Graph): string[] {
     if (n.type === 'mensagem' && n.botoes?.some(b => !b.label.trim() || b.label.length > 20)) problems.push('Botões precisam de texto com até 20 caracteres (limite do WhatsApp).')
     if ((n.type === 'pergunta' || n.type === 'campo') && !FIELD.test(n.campo ?? '')) problems.push(`"${name}": nome de campo com letras minúsculas, números e _ (ex.: tamanho).`)
     if (n.type === 'etiqueta' && !n.etiqueta) problems.push('Escolha a etiqueta.')
+    if (n.type === 'prioridade' && !(n.prioridade in PRIORIDADE_LABEL)) problems.push('Escolha a prioridade.')
     if (n.type === 'esperar' && !(n.minutos >= 1 && n.minutos <= 60 * 24 * 30)) problems.push('Espera entre 1 minuto e 30 dias.')
     if (n.type === 'webhook' && !/^https:\/\//.test(n.url ?? '')) problems.push('O link externo precisa começar com https://.')
     if (n.type === 'ir_para' && !n.fluxo) problems.push('Escolha a automação de destino.')
