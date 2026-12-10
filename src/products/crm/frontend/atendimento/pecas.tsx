@@ -167,3 +167,14 @@ export function EscolherPastas({ pastas, marcadas, onMarcar, onCriar }: {
     </div>
   )
 }
+
+/** Tecla digitada fora de um campo de texto (para os atalhos da caixa de entrada). */
+export const foraDeCampo = (e: KeyboardEvent) => {
+  const t = e.target as HTMLElement | null
+  return !(t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)))
+}
+
+/** Tecla desenhada, para as dicas de atalho. */
+export function Tecla({ children }: { children: ReactNode }) {
+  return <kbd className="inline-grid h-5 min-w-5 place-items-center rounded-[5px] border border-[#e5e5ea] bg-white px-1 font-sans text-[11px] text-[#636366] shadow-[0_1px_0_#e5e5ea]">{children}</kbd>
+}

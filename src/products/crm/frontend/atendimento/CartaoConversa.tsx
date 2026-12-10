@@ -16,7 +16,7 @@ export function CartaoConversa({ c, aberta, responsavel, etiquetas, pastas, onAb
   const minhas = pastas.filter(p => c.folders.includes(p.id))
   const atrasada = !!c.sla_alerted_at && c.status !== 'fechada'
   return (
-    <li className="group/cartao relative">
+    <li data-conversa={c.id} className="group/cartao relative">
       <button type="button" onClick={onAbrir} aria-current={aberta}
         className={`block w-full rounded-xl border px-3 py-2.5 text-left transition-shadow ${aberta ? 'border-[#d4d4d8] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.08)]' : 'border-[#ececef] bg-white hover:shadow-[0_1px_3px_rgba(0,0,0,0.06)]'}`}>
         <span className="flex items-start gap-2.5">

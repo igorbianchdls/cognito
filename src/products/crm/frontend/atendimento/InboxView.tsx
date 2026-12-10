@@ -4,12 +4,12 @@ import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useAuth, useOrganization } from '@clerk/nextjs'
-import { IconArrowsSort, IconMessageCircle, IconSearch, IconX } from '@tabler/icons-react'
+import { IconArrowDown, IconArrowLeft, IconArrowRight, IconArrowUp, IconArrowsSort, IconCornerDownLeft, IconSearch, IconX } from '@tabler/icons-react'
 import { deniedMessage, supabase, type Channel, type Conversation, type Folder, type Tag } from '../data'
 import {
   colocarConversa, digitosDaBusca, juntarPaginas, limparBusca, PAGINA_CONVERSAS, STATUS_DA_SITUACAO, type Filtros, type Linha, type Ordem, type Situacao,
 } from './caixaDeEntrada'
-import { type Member, STATUS, SORT, Menu, CORES_PASTA } from './pecas'
+import { type Member, STATUS, SORT, Menu, CORES_PASTA, Tecla, foraDeCampo } from './pecas'
 import { MenuLateral, type Contagens } from './MenuLateral'
 import { CartaoConversa } from './CartaoConversa'
 import { alterarPasta, carregarPastas, criarPasta, excluirPasta, marcarPasta, pastasDasConversas } from './pastas'
@@ -258,6 +258,30 @@ export function InboxView() {
   const anterior = posicao > 0 ? visible[posicao - 1].id : null
   const proxima = posicao >= 0 && posicao < visible.length - 1 ? visible[posicao + 1].id : null
 
+  // Atalhos fora de um campo: ↑/↓ andam pela lista (sem conversa aberta, abrem a primeira ou a última), ←/→ trocam a aba.
+  // Enter responde (fica no Chat).
+  const teclas = useRef({ visible, anterior, proxima, aberta: !!current, deQuem: f.deQuem })
+  useEffect(() => { teclas.current = { visible, anterior, proxima, aberta: !!current, deQuem: f.deQuem } })
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || !foraDeCampo(e) || document.querySelector('[role="dialog"], [role="menu"]')) return
+      const t = teclas.current
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const alvo = t.aberta ? (e.key === 'ArrowDown' ? t.proxima : t.anterior) : (e.key === 'ArrowDown' ? t.visible[0] : t.visible[t.visible.length - 1])?.id
+        if (!alvo) return
+        e.preventDefault(); select(alvo)
+        requestAnimationFrame(() => document.querySelector(`[data-conversa="${alvo}"]`)?.scrollIntoView({ block: 'nearest' }))
+      }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        const i = ABAS.findIndex(([id]) => id === t.deQuem)
+        const nova = ABAS[(i + (e.key === 'ArrowRight' ? 1 : ABAS.length - 1)) % ABAS.length][0]
+        e.preventDefault(); setF(atual => ({ ...atual, deQuem: nova }))
+      }
+    }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [select])
+
   if (rows === null || channels === null) return <div className="p-8 text-[14px] text-[#666]">Carregando…</div>
   if (!channels.length) {
     return (
@@ -292,7 +316,7 @@ export function InboxView() {
               className="h-8 w-full rounded-lg border border-[#e5e5ea] bg-white pl-8 pr-2 text-[13px] outline-none focus:border-[#c7c7cc]" />
           </div>
           <div role="tablist" aria-label="De quem" className="mt-2 flex gap-1">
-            {([['minhas', 'Minhas'], ['sem', 'Sem responsável'], ['todas', 'Todas']] as const).map(([id, text]) => (
+            {ABAS.map(([id, text]) => (
               <button key={id} type="button" role="tab" aria-selected={f.deQuem === id} onClick={() => mudar({ deQuem: id })}
                 className={`h-7 whitespace-nowrap rounded-full px-2.5 text-[12.5px] ${f.deQuem === id ? 'bg-[#e4e4e7] font-medium text-[#111]' : 'text-[#636366] hover:bg-black/[0.04]'}`}>
                 {text} <span className="text-[#8e8e93]">{counts[id] ?? ''}</span>
@@ -320,9 +344,33 @@ export function InboxView() {
         showContact={showContact} onToggleContact={() => setShowContact(v => !v)} tags={tags}
         anterior={anterior ? () => select(anterior) : null} proxima={proxima ? () => select(proxima) : null}
         pastas={pastas} onMarcarPasta={(p, dentro) => marcar(current.id, p, dentro)} onCriarPasta={novaPasta} />
-        : <div className="hidden flex-1 place-items-center rounded-xl border border-[#ececef] bg-white text-[14px] text-[#8e8e93] md:grid">
-          <span className="flex flex-col items-center gap-2"><IconMessageCircle className="size-8 text-[#c7c7cc]" stroke={1.5} />Escolha uma conversa.</span>
-        </div>}
+        : <SemConversa />}
+    </div>
+  )
+}
+
+const ABAS = [['minhas', 'Minhas'], ['sem', 'Sem responsável'], ['todas', 'Todas']] as const
+
+/** O lado direito quando nenhuma conversa está aberta: um convite e os atalhos. */
+function SemConversa() {
+  return (
+    <div className="hidden flex-1 place-items-center rounded-xl border border-[#ececef] bg-white md:grid">
+      <div className="flex flex-col items-center text-center">
+        <svg viewBox="0 0 160 110" className="h-[92px] w-[134px]" aria-hidden fill="none" strokeLinejoin="round">
+          <path d="M80 18 146 52 80 86 14 52Z" fill="#fafafa" stroke="#e5e5ea" />
+          <path d="M14 52v6l66 34 66-34v-6L80 86Z" fill="#f2f2f4" stroke="#e5e5ea" />
+          <path d="M58 36c0-5 4-9 9-9h26c5 0 9 4 9 9v12c0 5-4 9-9 9H76l-9 8v-8c-5 0-9-4-9-9Z" fill="#fff" stroke="#c7c7cc" strokeWidth="1.5" />
+          <circle cx="70" cy="42" r="2.2" fill="#aeaeb2" /><circle cx="80" cy="42" r="2.2" fill="#aeaeb2" /><circle cx="90" cy="42" r="2.2" fill="#aeaeb2" />
+          <path d="M50 66c8 4 20 6 30 6" stroke="#e5e5ea" strokeDasharray="2 3" />
+        </svg>
+        <p className="mt-4 text-[15px] font-semibold text-[#1c1c1e]">Escolha uma conversa</p>
+        <p className="mt-1 text-[13.5px] text-[#8e8e93]">Abra uma da lista para ler e responder.</p>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[12.5px] text-[#636366]">
+          <span className="flex items-center gap-1.5"><Tecla><IconArrowUp className="size-3" /></Tecla><Tecla><IconArrowDown className="size-3" /></Tecla>Navegar</span>
+          <span className="flex items-center gap-1.5"><Tecla><IconArrowLeft className="size-3" /></Tecla><Tecla><IconArrowRight className="size-3" /></Tecla>Trocar aba</span>
+          <span className="flex items-center gap-1.5"><Tecla><IconCornerDownLeft className="size-3" /></Tecla>Responder</span>
+        </div>
+      </div>
     </div>
   )
 }

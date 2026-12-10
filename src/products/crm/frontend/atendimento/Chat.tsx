@@ -10,7 +10,7 @@ import { deniedMessage, post, supabase, type Conversation, type Folder, type Mes
 import {
   chaveDoItem, colocarMensagem, juntarAnteriores, linhaDoTempo, PAGINA_MENSAGENS, trocarRecentes, type Item, type Linha,
 } from './caixaDeEntrada'
-import { type Member, STATUS_ICON, Avatar, AvatarCanal, Popover } from './pecas'
+import { type Member, STATUS_ICON, Avatar, AvatarCanal, Popover, foraDeCampo } from './pecas'
 import { ContactPanel } from './PainelContato'
 
 // O chat da conversa aberta: mensagens com paginação para trás, tempo real, notas internas, respostas rápidas e envio.
@@ -45,11 +45,6 @@ async function buscarAnteriores(conversa: string, ate: string) {
 
 /** Data longa para o cabeçalho de cada mensagem ("28 jul, 09:21"). */
 const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace('.', '')
-/** Tecla digitada fora de um campo de texto (para os atalhos R e N). */
-const foraDeCampo = (e: KeyboardEvent) => {
-  const t = e.target as HTMLElement | null
-  return !(t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)))
-}
 
 export type MudancaConversa = Partial<Pick<Conversation, 'status' | 'assignee' | 'priority'>>
 
@@ -145,12 +140,14 @@ export function Chat({ conversation: c, versao, onChange, onBack, members, membe
     setNoteMode(nota); setEscrevendo(true)
     requestAnimationFrame(() => campo.current?.focus())
   }, [])
-  // Atalhos: R responde, N escreve nota interna (fora de um campo de texto).
+  // Atalhos: R ou Enter responde, N escreve nota interna (fora de um campo de texto).
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || !foraDeCampo(e)) return
       if (e.key === 'r' || e.key === 'R') { e.preventDefault(); abrir(!open) }
       if (e.key === 'n' || e.key === 'N') { e.preventDefault(); abrir(true) }
+      // Enter responde, como R, a não ser sobre um botão ou link (aí o Enter é deles).
+      if (e.key === 'Enter' && !(e.target as HTMLElement | null)?.closest('button, a')) { e.preventDefault(); abrir(false) }
     }
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
