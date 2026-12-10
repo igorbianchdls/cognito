@@ -91,7 +91,7 @@ export const OPERACOES_ATENDIMENTO: OperacaoCrm[] = [
     executar: async x => {
       const r = await reply(x.p, x.e.id, x.e.texto, { db: x.d.db, send: x.d.send })
       if (r.status === 'falhou') throw new InboxError('SEND_FAILED', `A mensagem não foi enviada: ${r.erro ?? 'a Meta recusou'}. Ela aparece como falha na conversa.`, 502)
-      return { mensagem_id: r.id, situacao: r.status, link: `${x.origem}/crm?c=${x.e.id}` }
+      return { mensagem_id: r.id, situacao: r.status, link: `${x.origem}/atendimento?c=${x.e.id}` }
     } }),
 
   op({ id: 'conversas.nota', ferramenta: 'crm_nota_interna', grupo: 'Atendimento', titulo: 'Nota interna', metodo: 'POST', caminho: '/conversas/{id}/notas', escopo: 'escrita',
@@ -127,14 +127,14 @@ export const OPERACOES_ATENDIMENTO: OperacaoCrm[] = [
     executar: x => comoPessoa(x, async q => {
       const rows = await q<{ id: string; kind: ChannelKind; name: string; display: string | null; status: string; last_error: string | null }>(
         'SELECT id, kind, name, display, status, last_error FROM crm.channels WHERE workspace_id = $1 ORDER BY created_at', [x.p.orgId])
-      return { canais: rows.map(c => semVazios({ id: c.id, tipo: CHANNEL_LABEL[c.kind], nome: c.name, numero_ou_conta: c.display, situacao: c.status, erro: c.status !== 'conectado' ? c.last_error : undefined })), link: `${x.origem}/crm/canais` }
+      return { canais: rows.map(c => semVazios({ id: c.id, tipo: CHANNEL_LABEL[c.kind], nome: c.name, numero_ou_conta: c.display, situacao: c.status, erro: c.status !== 'conectado' ? c.last_error : undefined })), link: `${x.origem}/atendimento/canais` }
     }) }),
 
   op({ id: 'canais.simular', ferramenta: 'crm_simular_mensagem', grupo: 'Atendimento', titulo: 'Simular mensagem de cliente', metodo: 'POST', caminho: '/canais/{id}/simular', escopo: 'escrita',
     descricao: 'Só no canal de teste: faz chegar uma mensagem como se um cliente tivesse escrito, para testar o atendimento e as automações sem a Meta.',
     entrada: () => z.object({ id: uuid('Canal de teste, de crm_listar_canais.'), nome_cliente: z.string().max(80).default('Cliente de exemplo').describe('Nome do cliente simulado.'),
       texto: z.string().trim().min(1).max(4096).describe('Mensagem do cliente.') }).strict(),
-    executar: async x => { await simulateCustomer(x.p, x.e.id, { nome: x.e.nome_cliente, texto: x.e.texto }, { db: x.d.db, send: x.d.send }); return { ok: true, link: `${x.origem}/crm` } } }),
+    executar: async x => { await simulateCustomer(x.p, x.e.id, { nome: x.e.nome_cliente, texto: x.e.texto }, { db: x.d.db, send: x.d.send }); return { ok: true, link: `${x.origem}/atendimento` } } }),
 
   op({ id: 'respostas.listar', ferramenta: 'crm_listar_respostas_rapidas', grupo: 'Atendimento', titulo: 'Respostas rápidas', metodo: 'GET', caminho: '/respostas-rapidas', escopo: 'leitura',
     descricao: 'As respostas salvas da equipe (atalho e texto), para usar ao responder.', entrada: () => z.object({}).strict(),

@@ -100,7 +100,7 @@ export const conversa = (c: ConvRow, p: Person, o: string) => semVazios({
   id: c.id, numero: Number(c.number), prioridade: c.priority === 'nenhuma' ? undefined : c.priority, contato: c.name, contato_id: c.contact_id, telefone: c.phone, canal: `${CHANNEL_LABEL[c.kind]} · ${c.channel_name}`,
   situacao: situacaoDe(c.status), responsavel_id: c.assignee, responsavel_e_voce: c.assignee ? c.assignee === p.userId : undefined,
   nao_lidas: c.unread || undefined, ultima_mensagem: c.last_preview, ultima_em: c.last_message_at,
-  pode_responder: windowOpen(c.kind, c.last_inbound_at), janela_fecha_em: windowLeft(c.kind, c.last_inbound_at), etiquetas: c.tags, link: `${o}/crm?c=${c.id}`,
+  pode_responder: windowOpen(c.kind, c.last_inbound_at), janela_fecha_em: windowLeft(c.kind, c.last_inbound_at), etiquetas: c.tags, link: `${o}/atendimento?c=${c.id}`,
 })
 export async function precisaConversa(q: Query, ws: string, id: string) {
   const [c] = await q<{ id: string }>('SELECT id FROM crm.conversations WHERE id = $1 AND workspace_id = $2', [id, ws])

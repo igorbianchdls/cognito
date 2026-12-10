@@ -197,14 +197,21 @@ export const sections: Section[] = [
     ],
   }] : []),
   {
+    // O menu do Atendimento mostra as pastas, caixas e etiquetas da caixa de entrada (MenuAtendimento); estes itens servem
+    // para a busca do menu e para a aba aparecer.
+    id: "atendimento", title: "Atendimento", items: [
+      { title: "Caixa de entrada", url: "/atendimento", icon: IconMessageCircle, exactActive: true },
+      { title: "Canais", url: "/atendimento/canais", icon: IconArrowsExchange },
+      { title: "Configurações", url: "/atendimento/configuracoes", icon: IconAdjustments },
+    ],
+  },
+  {
     id: "crm", title: "CRM", items: [
-      { title: "Caixa de entrada", url: "/crm", icon: IconMessageCircle, exactActive: true },
       { title: "Contatos", url: "/crm/contatos", icon: IconUser },
       { title: "Empresas", url: "/crm/empresas", icon: IconBuildingSkyscraper },
       { title: "Negócios", url: "/crm/negocios", icon: IconBriefcase },
       { title: "Atividades", url: "/crm/atividades", icon: IconCalendar },
       { title: "Relatórios", url: "/crm/relatorios", icon: IconChartArea },
-      { title: "Canais", url: "/crm/canais", icon: IconArrowsExchange },
       { title: "Configurações", url: "/crm/configuracoes", icon: IconAdjustments },
     ],
   },
@@ -236,13 +243,14 @@ export function isActive(item: NavigationItem, pathname: string): boolean {
  * Os produtos do Otto: as abas de ícones no alto do menu (como Home/Chat/Calendário no Notion). Cada um mostra as
  * suas seções; a aba aberta é a do produto da página atual. Produto sem seção na categoria da empresa não aparece.
  */
-export type ProdutoId = "erp" | "marketing" | "automacoes" | "crm" | "notas" | "analytics"
+export type ProdutoId = "erp" | "marketing" | "automacoes" | "atendimento" | "crm" | "notas" | "analytics"
 export type Produto = { id: ProdutoId; nome: string; inicio: string; secoes: SecaoId[]; caminhos: string[] }
 export const produtos: Produto[] = [
   { id: "erp", nome: "ERP", inicio: "/erp", secoes: ["inicio", "vendas", "financeiro", "compras", "estoque", "relatorios", "cadastros", "ajustes"], caminhos: ["/erp"] },
   { id: "marketing", nome: "Marketing", inicio: "/marketing/editor", secoes: ["marketing", "anuncios"], caminhos: ["/marketing", "/drive"] },
   { id: "automacoes", nome: "Automações", inicio: "/automacoes/jornadas", secoes: ["automacoes"], caminhos: ["/automacoes"] },
-  { id: "crm", nome: "CRM", inicio: "/crm", secoes: ["crm"], caminhos: ["/crm"] },
+  { id: "atendimento", nome: "Atendimento", inicio: "/atendimento", secoes: ["atendimento"], caminhos: ["/atendimento"] },
+  { id: "crm", nome: "CRM", inicio: "/crm/contatos", secoes: ["crm"], caminhos: ["/crm"] },
   { id: "notas", nome: "Notas", inicio: "/notas", secoes: ["notas"], caminhos: ["/notas", "/artefatos"] },
   { id: "analytics", nome: "Analytics", inicio: "/analytics", secoes: ["analytics"], caminhos: ["/analytics"] },
 ]

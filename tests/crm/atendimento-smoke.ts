@@ -174,7 +174,7 @@ async function database(url: string) {
     assert.equal(ch.status, 'erro')
     const { problemas, configuracao } = await import('../../src/products/crm/server/atendimento/saude')
     const achados = (await problemas(db.service)).filter(p => p.ws === orgA)
-    assert(achados.some(p => p.link === '/crm/canais' && p.texto.includes('parou de enviar')), 'canal com erro vira aviso')
+    assert(achados.some(p => p.link === '/atendimento/canais' && p.texto.includes('parou de enviar')), 'canal com erro vira aviso')
     assert(achados.some(p => p.texto.includes('não foi enviada')), 'mensagem que falhou vira aviso')
     assert.equal(new Set(achados.map(p => p.chave)).size, achados.length, 'cada aviso tem a sua chave')
     const cfg = configuracao('https://exemplo.test')

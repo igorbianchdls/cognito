@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { IconBrandInstagram, IconBrandMessenger, IconBrandWhatsapp, IconCheck, IconChevronDown, IconFlask, IconPlus } from '@tabler/icons-react'
 import { type ChannelKind } from '../../shared/rules'
@@ -83,33 +82,6 @@ export function Menu({ label, value, options, onChange, icon }: { label: string;
     </label>
   )
 }
-export function NavItem({ active, onClick, href, icon, label, count, extra }: { active?: boolean; onClick?: () => void; href?: string; icon: ReactNode; label: string; count?: number; extra?: ReactNode }) {
-  const cls = `group/item relative flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13.5px] ${active ? 'bg-white font-medium text-[#111] shadow-[0_1px_2px_rgba(0,0,0,0.06)]' : 'text-[#3a3a3c] hover:bg-black/[0.04]'}`
-  const body = <>{icon}<span className="min-w-0 flex-1 truncate">{label}</span>{count ? <span className={`text-[12px] text-[#8e8e93] ${extra ? 'group-hover/item:invisible' : ''}`}>{count}</span> : null}</>
-  if (href) return <Link href={href} className={cls}>{body}</Link>
-  return (
-    <div className={cls}>
-      <button type="button" onClick={onClick} aria-pressed={active} className="absolute inset-0 rounded-lg" aria-label={label} />
-      <span className="pointer-events-none contents">{body}</span>
-      {extra ? <span className="absolute right-1 top-1/2 hidden -translate-y-1/2 group-hover/item:block group-focus-within/item:block">{extra}</span> : null}
-    </div>
-  )
-}
-export function Group({ title, children, open: initial = true, action }: { title: string; children: ReactNode; open?: boolean; action?: ReactNode }) {
-  const [open, setOpen] = useState(initial)
-  return (
-    <div className="mt-4">
-      <div className="flex items-center">
-        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex h-7 flex-1 items-center gap-1 px-2.5 text-[12.5px] font-medium text-[#8e8e93] hover:text-[#3a3a3c]">
-          {title}<IconChevronDown className={`size-3.5 transition-transform ${open ? '' : '-rotate-90'}`} />
-        </button>
-        {action}
-      </div>
-      {open ? <div className="grid gap-0.5">{children}</div> : null}
-    </div>
-  )
-}
-
 /** Caixinha que abre por cima (menus pequenos); fecha ao clicar fora ou com Esc. */
 export function Popover({ trigger, children, align = 'left', label }: { trigger: (abrir: () => void, aberto: boolean) => ReactNode; children: (fechar: () => void) => ReactNode; align?: 'left' | 'right'; label: string }) {
   const [aberto, setAberto] = useState(false)

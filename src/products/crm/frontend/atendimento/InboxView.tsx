@@ -10,7 +10,7 @@ import {
   colocarConversa, digitosDaBusca, juntarPaginas, limparBusca, PAGINA_CONVERSAS, STATUS_DA_SITUACAO, type Filtros, type Linha, type Ordem, type Situacao,
 } from './caixaDeEntrada'
 import { type Member, STATUS, SORT, Menu, CORES_PASTA, Tecla, foraDeCampo } from './pecas'
-import { MenuLateral, type Contagens } from './MenuLateral'
+import { menuAtual, publicarMenu, type Contagens } from './menuAtendimento'
 import { CartaoConversa } from './CartaoConversa'
 import { alterarPasta, carregarPastas, criarPasta, excluirPasta, marcarPasta, pastasDasConversas } from './pastas'
 import { Chat } from './Chat'
@@ -97,7 +97,7 @@ async function contar(orgId: string, f: Filtros, eu: string | null | undefined, 
 /** Caixa de entrada ao vivo: menu (pastas, caixas e etiquetas), a lista de conversas, o chat e o contato. */
 export function InboxView() {
   const { orgId, userId, isLoaded } = useAuth()
-  const { memberships, organization } = useOrganization({ memberships: { pageSize: 100 } })
+  const { memberships } = useOrganization({ memberships: { pageSize: 100 } })
   const members = useMemo<Member[]>(() => (memberships?.data ?? []).map(m => ({
     id: m.publicUserData?.userId ?? '', image: m.publicUserData?.imageUrl,
     name: [m.publicUserData?.firstName, m.publicUserData?.lastName].filter(Boolean).join(' ') || m.publicUserData?.identifier || 'Pessoa',
@@ -108,7 +108,8 @@ export function InboxView() {
   const selected = params.get('c')
   const select = useCallback((id: string | null) => router.replace(id ? `${pathname}?c=${id}` : pathname, { scroll: false }), [router, pathname])
 
-  const [f, setF] = useState<Filtros>({ situacao: 'abertas', deQuem: 'todas', ordem: 'recentes', canal: null, etiqueta: null, pasta: null, busca: '' })
+  // O filtro pode vir no endereço (?pasta=…), quando o menu do Otto traz de volta para a caixa de entrada.
+  const [f, setF] = useState<Filtros>(() => ({ situacao: 'abertas', deQuem: 'todas', ordem: 'recentes', canal: params.get('canal'), etiqueta: params.get('etiqueta'), pasta: params.get('pasta'), busca: '' }))
   const mudar = (mudanca: Partial<Filtros>) => setF(atual => ({ ...atual, ...mudanca }))
   const [textoBusca, setTextoBusca] = useState('')
   /** Sobe quando a conexão em tempo real volta (ou a cada 15 s enquanto ela está fora): tudo é buscado de novo. */
@@ -258,6 +259,14 @@ export function InboxView() {
   const anterior = posicao > 0 ? visible[posicao - 1].id : null
   const proxima = posicao >= 0 && posicao < visible.length - 1 ? visible[posicao + 1].id : null
 
+  // O menu do Otto (aba Atendimento) mostra as pastas, caixas e etiquetas daqui. Ao sair, fica o último estado, sem as ações.
+  useEffect(() => {
+    if (!channels) return
+    publicarMenu({ ativo: true, canais: channels, etiquetas: tags, pastas, contagens, selecao: { canal: f.canal, etiqueta: f.etiqueta, pasta: f.pasta },
+      selecionar: s => setF(atual => ({ ...atual, ...s })), criarPasta: novaPasta, alterarPasta: mudarPasta, excluirPasta: apagarPasta })
+  })
+  useEffect(() => () => { const m = menuAtual(); if (m) publicarMenu({ ...m, ativo: false }) }, [])
+
   // Atalhos fora de um campo: ↑/↓ andam pela lista (sem conversa aberta, abrem a primeira ou a última), ←/→ trocam a aba.
   // Enter responde (fica no Chat).
   const teclas = useRef({ visible, anterior, proxima, aberta: !!current, deQuem: f.deQuem })
@@ -288,7 +297,7 @@ export function InboxView() {
       <div className="mx-auto max-w-xl px-6 py-16 text-center">
         <h1 className="text-[24px] font-semibold text-[#111]">Atendimento em um lugar só</h1>
         <p className="mt-2 text-[15px] text-[#555]">Conecte o WhatsApp, o Instagram ou o Messenger da empresa e responda todos os clientes daqui, com a equipe.</p>
-        <Link href="/crm/canais" className="mt-6 inline-flex h-10 items-center rounded-lg bg-[#111] px-5 text-[14px] font-medium text-white">Conectar um canal</Link>
+        <Link href="/atendimento/canais" className="mt-6 inline-flex h-10 items-center rounded-lg bg-[#111] px-5 text-[14px] font-medium text-white">Conectar um canal</Link>
         <p className="mt-3 text-[13px] text-[#777]">Sem o app da Meta ainda? Crie um canal de teste para conhecer.</p>
       </div>
     )
@@ -296,10 +305,6 @@ export function InboxView() {
   const filtro = f.canal ? channels.find(c => c.id === f.canal)?.name : f.etiqueta ? tagById.get(f.etiqueta)?.name : f.pasta ? pastas.find(p => p.id === f.pasta)?.name : null
   return (
     <div className="flex h-[calc(100dvh-var(--app-header-h))] min-h-0 gap-1.5 bg-[#f4f4f5] p-1.5 text-[#1c1c1e]">
-      <MenuLateral empresa={organization?.name ?? 'Atendimento'} canais={channels} etiquetas={tags} pastas={pastas} contagens={contagens}
-        selecao={{ canal: f.canal, etiqueta: f.etiqueta, pasta: f.pasta }} onSelecionar={s => mudar(s)}
-        onCriarPasta={novaPasta} onAlterarPasta={mudarPasta} onExcluirPasta={apagarPasta} />
-
       {/* ---------- lista ---------- */}
       <section aria-label="Conversas" className={`${current ? 'hidden md:flex' : 'flex'} w-full min-w-0 flex-col md:w-[340px] md:shrink-0`}>
         <header className="px-1.5 pb-2 pt-1.5">

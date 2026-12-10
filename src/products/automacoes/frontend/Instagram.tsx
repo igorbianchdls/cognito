@@ -24,7 +24,7 @@ export function Instagram() {
       {erro ? <Notice tone="error">{erro}</Notice> : !dados ? <Notice>Carregando…</Notice> : (
         <div className="grid gap-4">
           {msg ? <p role="alert" className="rounded-xl border border-[#ececec] bg-white px-4 py-3 text-[14px]">{msg}</p> : null}
-          {!dados.contas.length ? <Notice>Nenhuma conta do Instagram conectada. Conecte em <Link href="/crm/canais" className="underline">CRM → Canais</Link> (o mesmo app da Meta usado no atendimento).</Notice> : null}
+          {!dados.contas.length ? <Notice>Nenhuma conta do Instagram conectada. Conecte em <Link href="/atendimento/canais" className="underline">Atendimento → Canais</Link> (o mesmo app da Meta usado no atendimento).</Notice> : null}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             {[['Mensagens enviadas', dados.ultimos_30_dias.enviadas], ['Mensagens recebidas', dados.ultimos_30_dias.recebidas], ['Comentários que viraram conversa', dados.ultimos_30_dias.comentarios]].map(([l, v]) => (
               <div key={String(l)} className="rounded-xl border border-[#ececef] bg-white p-3"><p className="text-[12px] text-[#777]">{l} (30 dias)</p><p className="mt-0.5 text-[22px] font-semibold tabular-nums">{num(Number(v))}</p></div>))}

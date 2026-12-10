@@ -1,13 +1,13 @@
 # CRM
 
-Um produto só com o atendimento (WhatsApp, Instagram e Messenger, com a equipe), contatos, negócios e tarefas, segmentos, vendas das plataformas (Hotmart, Kiwify, Eduzz, Stripe), IA no atendimento e relatórios. Até novembro de 2026 eram três seções (Atendimento, Automação e CRM) sobre o schema `inbox`; agora é a seção CRM, em `/crm/…`, sobre o schema `crm` (migração `20261130090000_crm_renomear.sql`). Endereços antigos (`/inbox/…`, `/negocios`, `/automacoes`, `/disparos`, `/segmentos`) redirecionam, e `/api/inbox/…` continua respondendo (webhooks já cadastrados na Meta e nas plataformas, links de descadastro já enviados). As ferramentas do conector se chamam `crm_…` e saem de `server/api/operacoes.ts` (cada operação na pasta do seu domínio), a mesma lista da API v1 (`/api/crm/v1`, documentação em `/desenvolvedores/crm`) e do CLI.
+Um produto só com o atendimento (WhatsApp, Instagram e Messenger, com a equipe), contatos, negócios e tarefas, segmentos, vendas das plataformas (Hotmart, Kiwify, Eduzz, Stripe), IA no atendimento e relatórios. Até novembro de 2026 eram três seções (Atendimento, Automação e CRM) sobre o schema `inbox`; agora são duas abas no menu do Otto sobre o mesmo código e o schema `crm`: Atendimento (`/atendimento`, a caixa de entrada, desde dezembro de 2026; `/crm?c=…` redireciona) e CRM (`/crm/…`) (migração `20261130090000_crm_renomear.sql`). Endereços antigos (`/inbox/…`, `/negocios`, `/automacoes`, `/disparos`, `/segmentos`) redirecionam, e `/api/inbox/…` continua respondendo (webhooks já cadastrados na Meta e nas plataformas, links de descadastro já enviados). As ferramentas do conector se chamam `crm_…` e saem de `server/api/operacoes.ts` (cada operação na pasta do seu domínio), a mesma lista da API v1 (`/api/crm/v1`, documentação em `/desenvolvedores/crm`) e do CLI.
 
 ## Onde fica
 
-- **Telas** (`src/app/crm`, seção CRM do menu):
-  - Caixa de entrada (`/crm`): menu próprio com Visões (pastas pessoais de conversas: cada atendente cria as suas, uma conversa pode estar em várias e continua na pasta depois de encerrada), Caixas (uma por canal conectado) e Etiquetas; lista em cartões com número da conversa (`#123`, também na busca), prioridade (nenhuma, baixa, média, alta, urgente; ordem "Prioridade"), etiquetas e pastas; chat ao vivo com atalhos R (responder) e N (nota), ↑/↓ entre conversas, notas internas, respostas rápidas com "/"; painel do contato com situação, prioridade, responsável, equipe, pastas, etiquetas, compras e negócios.
+- **Telas** (`src/app/atendimento` e `src/app/crm`, abas Atendimento e CRM do menu):
+  - Caixa de entrada (`/atendimento`): a aba Atendimento do menu do Otto (`frontend/atendimento/MenuAtendimento.tsx`, com o estado publicado pela caixa de entrada em `menuAtendimento.ts`) mostra Visões (pastas pessoais de conversas: cada atendente cria as suas, uma conversa pode estar em várias e continua na pasta depois de encerrada), Caixas (uma por canal conectado) e Etiquetas; lista em cartões com número da conversa (`#123`, também na busca), prioridade (nenhuma, baixa, média, alta, urgente; ordem "Prioridade"), etiquetas e pastas; chat ao vivo com atalhos R (responder) e N (nota), ↑/↓ entre conversas, notas internas, respostas rápidas com "/"; painel do contato com situação, prioridade, responsável, equipe, pastas, etiquetas, compras e negócios.
   - Contatos (`/crm/contatos`): ficha, etiquetas, importação e exportação em CSV.
-  - Canais (`/crm/canais`): conectar WhatsApp, canal de teste, endereço do webhook.
+  - Canais (`/atendimento/canais`): conectar WhatsApp, canal de teste, endereço do webhook.
   - Configurações (`/crm/configuracoes`): etiquetas e respostas rápidas.
 - **Supabase:**
   - schema `crm` (criado como `inbox` em `supabase/migrations/20261123120000_inbox_schema.sql` e renomeado): canais, contatos e identidades por canal, etiquetas, conversas, mensagens, notas e respostas rápidas. Acesso pelos papéis do ERP, como os outros products.
@@ -43,7 +43,7 @@ Enquanto não houver app da Meta, o **canal de teste** permite usar tudo: cria u
 
 - Jornadas (estilo ManyChat), disparos de WhatsApp com modelos aprovados, e-mail pelo Amazon SES e SMS viraram o produto Automações (`src/products/automacoes`, telas em `/automacoes`). As tabelas continuam no schema `crm`. Os endereços antigos redirecionam e as rotas antigas continuam respondendo.
 - O relógio de minuto (`/api/crm/internal/tick`) roda `src/products/plataforma/server/relogio.ts`.
-- Telas em `frontend/` por domínio: `atendimento/` (caixa de entrada dividida em `InboxView`, `MenuLateral`, `CartaoConversa`, `Chat`, `PainelContato`, `pecas` e `pastas.ts`; canais, equipes, IA, horário), `contatos/`, `vendas/`, `integracoes/`, `relatorios/`, `configuracoes/`.
+- Telas em `frontend/` por domínio: `atendimento/` (caixa de entrada dividida em `InboxView`, `MenuAtendimento`, `CartaoConversa`, `Chat`, `PainelContato`, `pecas` e `pastas.ts`; canais, equipes, IA, horário), `contatos/`, `vendas/`, `integracoes/`, `relatorios/`, `configuracoes/`.
 
 ## Testes
 

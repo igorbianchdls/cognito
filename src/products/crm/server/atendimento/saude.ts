@@ -50,19 +50,19 @@ export async function problemas(service: Query, agora = new Date()): Promise<Pro
   const hoje = dia(agora), out: Problema[] = []
   for (const c of await service<{ id: string; workspace_id: string; name: string; last_error: string | null }>(
     `SELECT id, workspace_id, name, last_error FROM crm.channels WHERE status = 'erro'`)) {
-    out.push({ ws: c.workspace_id, chave: `crm-saude:canal:${c.id}:${hoje}`, link: '/crm/canais',
+    out.push({ ws: c.workspace_id, chave: `crm-saude:canal:${c.id}:${hoje}`, link: '/atendimento/canais',
       texto: `O canal "${c.name}" parou de enviar e receber${c.last_error ? ` (${c.last_error.slice(0, 160)})` : ''}. Conecte de novo em Canais.` })
   }
   for (const r of await service<{ workspace_id: string; n: number }>(`SELECT workspace_id, count(*)::int AS n FROM crm.messages
     WHERE direction = 'saida' AND status = 'falhou' AND created_at > $1::timestamptz - interval '1 day' GROUP BY workspace_id`, [agora])) {
-    out.push({ ws: r.workspace_id, chave: `crm-saude:envio:${r.workspace_id}:${hoje}`, link: '/crm',
+    out.push({ ws: r.workspace_id, chave: `crm-saude:envio:${r.workspace_id}:${hoje}`, link: '/atendimento',
       texto: `${r.n === 1 ? '1 mensagem não foi enviada' : `${r.n} mensagens não foram enviadas`} nas últimas 24 h. Veja na caixa de entrada o motivo em cada uma.` })
   }
   // Anexo recebido que não chegou ao Drive em 10 minutos (o link da Meta expira).
   for (const r of await service<{ workspace_id: string; n: number }>(`SELECT workspace_id, count(*)::int AS n FROM crm.messages
     WHERE direction = 'entrada' AND media_path IS NULL AND kind IN ('imagem', 'video', 'audio', 'documento', 'figurinha')
       AND created_at BETWEEN $1::timestamptz - interval '1 day' AND $1::timestamptz - interval '10 minutes' GROUP BY workspace_id`, [agora])) {
-    out.push({ ws: r.workspace_id, chave: `crm-saude:anexo:${r.workspace_id}:${hoje}`, link: '/crm',
+    out.push({ ws: r.workspace_id, chave: `crm-saude:anexo:${r.workspace_id}:${hoje}`, link: '/atendimento',
       texto: `${r.n === 1 ? '1 arquivo recebido não pôde ser guardado' : `${r.n} arquivos recebidos não puderam ser guardados`} nas últimas 24 h (aparecem como "Arquivo indisponível").` })
   }
   for (const r of await service<{ workspace_id: string; n: number; flow: string }>(`SELECT r.workspace_id, count(*)::int AS n, min(f.name) AS flow FROM crm.flow_runs r
@@ -80,7 +80,7 @@ export async function problemas(service: Query, agora = new Date()): Promise<Pro
     for (const k of canais) {
       const [kind, externo] = [k.slice(0, k.indexOf(':')), k.slice(k.indexOf(':') + 1)]
       const [c] = await service<{ workspace_id: string; name: string }>('SELECT workspace_id, name FROM crm.channels WHERE kind::text = $1 AND external_id = $2', [kind, externo])
-      if (c) out.push({ ws: c.workspace_id, chave: `crm-saude:aviso:${e.id}:${c.workspace_id}`, link: '/crm/canais',
+      if (c) out.push({ ws: c.workspace_id, chave: `crm-saude:aviso:${e.id}:${c.workspace_id}`, link: '/atendimento/canais',
         texto: `Um aviso da Meta do canal "${c.name}" não pôde ser processado depois de ${MAX_ATTEMPTS} tentativas: alguma mensagem pode não ter entrado.` })
     }
   }

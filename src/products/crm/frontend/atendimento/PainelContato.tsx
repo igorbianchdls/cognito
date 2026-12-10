@@ -138,7 +138,7 @@ export function ContactPanel({ conversation: c, tags, members, memberOf, onUpdat
               )}>
                 {() => (
                   <div>
-                    {!tags.length ? <p className="px-2 py-1 text-[12.5px] text-[#8e8e93]">Crie etiquetas em <Link href="/crm/configuracoes" className="underline">Configurações</Link>.</p> : null}
+                    {!tags.length ? <p className="px-2 py-1 text-[12.5px] text-[#8e8e93]">Crie etiquetas em <Link href="/atendimento/configuracoes" className="underline">Configurações</Link>.</p> : null}
                     {tags.map(t => (
                       <button key={t.id} type="button" role="menuitemcheckbox" aria-checked={mine.includes(t.id)} onClick={() => void toggle(t)} className="flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left hover:bg-[#f2f2f4]">
                         <span className="size-2 rounded-full" style={{ background: t.color }} /><span className="flex-1 truncate">{t.name}</span>{mine.includes(t.id) ? <IconCheck className="size-4" /> : null}

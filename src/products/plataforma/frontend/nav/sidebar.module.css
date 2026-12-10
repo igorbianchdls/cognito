@@ -37,6 +37,8 @@
 .aba:hover { background: var(--n-hover); color: var(--n-text); }
 .abaOn { background: var(--n-active); color: var(--n-text); font-weight: 500; padding: 0 10px 0 8px; }
 .aba svg { flex-shrink: 0; }
+.abasCompactas { justify-content: space-between; gap: 0; }
+.produto { padding: 4px 8px 8px; font-size: 13px; font-weight: 600; color: var(--n-text); }
 
 /* ------------------------------------------------------------ lista do produto */
 .lista { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 2px 8px 10px; scrollbar-width: thin; }

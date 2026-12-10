@@ -67,7 +67,7 @@ export function ContatoView({ id }: { id: string }) {
         <span className="rounded-full bg-[#f2f2f4] px-2.5 py-1 text-[12px]">{CICLO_ROTULO[k.ciclo]}</span>
         <span title="Pontuação" className="rounded-full bg-[#fff4e0] px-2.5 py-1 text-[12px] text-[#8a5a00]">★ {k.pontuacao}</span>
         <div className="flex flex-wrap gap-2">
-          {conversa ? <Link href={`/crm?c=${conversa.id}`} className="inline-flex h-9 items-center rounded-lg bg-[#111] px-3 text-[13px] font-medium text-white">Conversar</Link> : null}
+          {conversa ? <Link href={`/atendimento?c=${conversa.id}`} className="inline-flex h-9 items-center rounded-lg bg-[#111] px-3 text-[13px] font-medium text-white">Conversar</Link> : null}
           <button type="button" onClick={() => setMesclar(true)} className="h-9 rounded-lg border border-[#e2e2e2] bg-white px-3 text-[13px]">Mesclar</button>
           <button type="button" onClick={async () => {
             if (!window.confirm(`Excluir ${k.nome}? Conversas, mensagens, negócios, atividades e arquivos vão junto, sem volta.`)) return
@@ -156,7 +156,7 @@ function LinhaDoTempo({ id, membros }: { id: string; membros: { id: string; name
         <span aria-hidden className="absolute -left-[21px] top-3 size-2.5 rounded-full ring-2 ring-[#fafafa]" style={{ background: COR_EVENTO[e.tipo] ?? '#999' }} />
         <p className="flex flex-wrap items-baseline gap-x-2"><b className="font-medium">{e.titulo}</b><span className="text-[12px] text-[#8e8e93]">{dataHora(e.em)}{e.por_id ? ` · ${membros.find(m => m.id === e.por_id)?.name ?? 'equipe'}` : ''}</span></p>
         {e.detalhe ? <p className="mt-0.5 whitespace-pre-wrap break-words text-[#444]">{e.detalhe}</p> : null}
-        {e.tipo === 'mensagem' && e.referencia_id ? <Link href={`/crm?c=${e.referencia_id}`} className="text-[12px] text-[#2563eb] underline">abrir conversa</Link> : null}
+        {e.tipo === 'mensagem' && e.referencia_id ? <Link href={`/atendimento?c=${e.referencia_id}`} className="text-[12px] text-[#2563eb] underline">abrir conversa</Link> : null}
       </li>)}</ol>}
     {mais ? <button type="button" onClick={() => void carregarMais()} className="mt-3 h-8 rounded-lg border border-[#e2e2e2] bg-white px-3 text-[13px]">Mais antigos</button> : null}
   </div>

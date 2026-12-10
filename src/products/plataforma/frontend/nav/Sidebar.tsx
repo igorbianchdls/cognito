@@ -4,12 +4,12 @@
 //   topo: recolher o menu | caixa de entrada e "Novo"
 //   "Buscar" com Ctrl+K
 //   abas dos produtos em ícones (ERP, Marketing, CRM, Notas, Analytics); a aberta mostra o nome, como "Home" no Notion
-//   a lista do produto aberto (na aba Notas, a árvore de páginas)
+//   a lista do produto aberto (na aba Notas, a árvore de páginas; no Atendimento, pastas, caixas e etiquetas)
 //   rodapé: empresa | conta da pessoa, ajuda e configurações (as telas não têm barra no topo)
 import * as React from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { Building2, ChartLine, ChevronRight, FileText, Megaphone, MessagesSquare, PanelLeft, Search, Settings, SquarePen, CircleHelp, Workflow } from "lucide-react"
+import { Building2, ChartLine, ChevronRight, FileText, Megaphone, MessagesSquare, PanelLeft, Search, Settings, SquarePen, CircleHelp, Users, Workflow } from "lucide-react"
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -25,6 +25,7 @@ import { useErpAccess } from "@/products/erp/frontend/hooks/useErpAccess"
 import type { ErpCapability } from "@/products/erp/shared/professionalContracts"
 import { useNotasOpcional } from "@/products/notas/frontend/NotasProvider"
 import { ArvoreNotas } from "@/products/notas/frontend/ArvoreNotas"
+import { MenuAtendimento } from "@/products/crm/frontend/atendimento/MenuAtendimento"
 import x from "./sidebar.module.css"
 
 const BADGE_TEXT: Record<string, (n: number) => string> = {
@@ -37,7 +38,7 @@ function lerFechados(): Record<string, boolean> {
 }
 
 const ICONES: Record<ProdutoId, React.ComponentType<{ size?: number; strokeWidth?: number }>> = {
-  erp: Building2, marketing: Megaphone, automacoes: Workflow, crm: MessagesSquare, notas: FileText, analytics: ChartLine,
+  erp: Building2, marketing: Megaphone, automacoes: Workflow, atendimento: MessagesSquare, crm: Users, notas: FileText, analytics: ChartLine,
 }
 
 function Item({ item, pathname, onNavigate, count }: { item: NavigationItem; pathname: string; onNavigate: (url: string) => void; count?: number }) {
@@ -78,6 +79,7 @@ export function AppSidebar({ className, style, ...props }: React.ComponentProps<
   const [aba, setAba] = React.useState<ProdutoId | undefined>(daPagina)
   React.useEffect(() => { if (daPagina) setAba(daPagina) }, [daPagina])
   const aberta = abas.find((p) => p.id === aba) ?? abas.find((p) => p.id === daPagina) ?? abas[0]
+  const compacto = abas.length > 6
 
   // Grupos que abrem e fecham; a escolha fica guardada neste navegador. Um grupo com a página atual sempre aparece aberto.
   const [fechados, setFechados] = React.useState<Record<string, boolean>>({})
@@ -161,20 +163,23 @@ export function AppSidebar({ className, style, ...props }: React.ComponentProps<
             <Search size={16} strokeWidth={1.8} /><span>Buscar</span><kbd>Ctrl+K</kbd>
           </button>
 
-          {abas.length > 1 ? <div className={x.abas} role="tablist" aria-label="Produtos">
+          {/* Com mais de 6 produtos o nome não cabe ao lado do ícone: as abas ficam só com ícones e o nome vai para o alto da lista. */}
+          {abas.length > 1 ? <div className={cn(x.abas, compacto && x.abasCompactas)} role="tablist" aria-label="Produtos">
             {abas.map((p) => {
               const Icone = ICONES[p.id], on = p.id === aberta?.id
               return <button key={p.id} type="button" role="tab" aria-selected={on} title={p.nome} aria-label={p.nome}
                 className={cn(x.aba, on && x.abaOn)} onClick={() => { setAba(p.id); if (p.id !== daPagina) navigate(p.inicio) }}>
-                <Icone size={18} strokeWidth={on ? 2 : 1.8} />{on ? <span>{p.nome}</span> : null}
+                <Icone size={18} strokeWidth={on ? 2 : 1.8} />{on && !compacto ? <span>{p.nome}</span> : null}
               </button>
             })}
           </div> : null}
 
           <div className={x.lista} role="tabpanel" aria-label={aberta?.nome}>
+            {compacto && aberta ? <div className={x.produto}>{aberta.nome}</div> : null}
             {access.error ? <p className={x.aviso} role="alert">Não foi possível carregar o menu. <button type="button" onClick={access.refresh}>Tentar de novo</button></p> : null}
             {aberta?.id === "notas" && notas ? <ArvoreNotas aoAbrir={fecharNoCelular} /> : null}
-            {aberta && !(aberta.id === "notas" && notas) ? (access.loading && aberta.id === "erp"
+            {aberta?.id === "atendimento" ? <MenuAtendimento aoNavegar={fecharNoCelular} /> : null}
+            {aberta && !(aberta.id === "notas" && notas) && aberta.id !== "atendimento" ? (access.loading && aberta.id === "erp"
               ? <p className={x.aviso} role="status">Carregando menu…</p>
               : grupos(aberta.secoes).map(({ section, items }, _i, todos) => {
                 const temAtual = items.some((item) => isActive(item, pathname))

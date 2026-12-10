@@ -24,7 +24,11 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       // Atendimento, Automação e CRM viraram um produto só, o CRM (novembro de 2026): links antigos continuam funcionando.
-      { source: '/inbox', destination: '/crm', permanent: true },
+      { source: '/inbox', destination: '/atendimento', permanent: true },
+      // A caixa de entrada virou o produto Atendimento (dezembro de 2026), em /atendimento; /crm?c=… continua abrindo a conversa.
+      { source: '/crm', destination: '/atendimento', permanent: false },
+      { source: '/crm/canais', destination: '/atendimento/canais', permanent: true },
+      { source: '/inbox/canais', destination: '/atendimento/canais', permanent: true },
       // Automações viraram produto próprio (dezembro de 2026), em /automacoes; antes ficavam em /marketing/automacoes.
       { source: '/marketing/automacoes', destination: '/automacoes', permanent: true },
       { source: '/marketing/automacoes/:path*', destination: '/automacoes/:path*', permanent: true },
