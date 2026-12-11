@@ -5,7 +5,7 @@ import { useState, type ReactNode } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { IconAdjustments, IconArrowsExchange, IconChevronDown, IconDots, IconFolder, IconInbox, IconPlus, IconTrash } from '@tabler/icons-react'
 import { CORES_PASTA, ChannelIcon, Popover } from './pecas'
-import { enderecoDoFiltro, useMenuAtendimento, type Selecao } from './menuAtendimento'
+import { enderecoDoFiltro, useMenuAtendimento, type Selecao } from './estadoMenuAtendimento'
 
 // A aba Atendimento do menu do Otto: todas as conversas, as pastas da pessoa (Visões), uma caixa por canal conectado,
 // as etiquetas e, no fim, canais e configurações. Usa o visual do menu (variáveis --n-* de sidebar.module.css).

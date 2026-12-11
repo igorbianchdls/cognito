@@ -10,7 +10,7 @@ import {
   colocarConversa, digitosDaBusca, juntarPaginas, limparBusca, PAGINA_CONVERSAS, STATUS_DA_SITUACAO, type Filtros, type Linha, type Ordem, type Situacao,
 } from './caixaDeEntrada'
 import { type Member, STATUS, SORT, Menu, CORES_PASTA, Tecla, foraDeCampo } from './pecas'
-import { menuAtual, publicarMenu, type Contagens } from './menuAtendimento'
+import { menuAtual, publicarMenu, type Contagens } from './estadoMenuAtendimento'
 import { CartaoConversa } from './CartaoConversa'
 import { alterarPasta, carregarPastas, criarPasta, excluirPasta, marcarPasta, pastasDasConversas } from './pastas'
 import { Chat } from './Chat'
