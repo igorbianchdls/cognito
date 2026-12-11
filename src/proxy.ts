@@ -76,9 +76,9 @@ const handleClerkMiddleware = clerkMiddleware(async (auth, request) => {
 })
 
 export default async function proxy(request: NextRequest, event: NextFetchEvent) {
-  // MCP verifies OAuth; internal jobs verify CRON_SECRET in their own handlers.
+  // MCP verifies OAuth (or the API key, in /api/agentes/mcp); internal jobs verify CRON_SECRET in their own handlers.
   if (['/api/mcp', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/api/mcp',
-    '/api/claude/mcp', '/.well-known/oauth-protected-resource/api/claude/mcp',
+    '/api/claude/mcp', '/.well-known/oauth-protected-resource/api/claude/mcp', '/api/agentes/mcp',
     '/api/clerk/reconcile', '/api/chatgptplugin/internal/maintenance', '/api/erp/internal/automacoes', '/api/crm/internal/tick', '/api/inbox/internal/tick', '/api/notas/internal/tarefas', '/api/analytics/internal/limpeza']
     .includes(request.nextUrl.pathname)) return NextResponse.next()
   // API v1 do Analytics com chave de API (Bearer otto_sk_…) ou a especificação: o handler confere a chave.

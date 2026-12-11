@@ -17,6 +17,8 @@ export type PluginPrincipal = {
   // Exibidos no perfil da conexão (openai/profile); ausentes em principais de teste.
   name?: string | null
   email?: string | null
+  /** Presente quando a conexão usa uma chave de API em vez de OAuth: os escopos filtram as ferramentas (auth/escoposChave.ts). */
+  chave?: { id: string; escopos: string[] }
 }
 export class PluginError extends Error {
   // reason vai somente para os logs do servidor; a resposta pública usa code e message.

@@ -17,6 +17,6 @@ hosts/
 ```
 
 - **Tool ou regra nova:** em `../domains`, `../tools` ou `shared/`. Vale nos dois hosts de uma vez.
-- **Endpoints e variáveis não mudam:** `/api/mcp` (ChatGPT, `CHATGPTPLUGIN_*`) e `/api/claude/mcp` (Claude, `CLAUDEPLUGIN_*`).
+- **Endpoints e variáveis não mudam:** `/api/mcp` (ChatGPT, `CHATGPTPLUGIN_*`) e `/api/claude/mcp` (Claude, `CLAUDEPLUGIN_*`). `/api/agentes/mcp` é o host do Claude só com chave de API (agentes sem OAuth; ver `../README.md`).
 - **Pacotes:** `npm run chatgptplugin:package` e `npm run claudeplugin:package` geram as skills de cada host a partir de `shared/skills` (renderização em `scripts/plugin-skills.mjs`).
 - **Novo host:** uma pasta com `server.ts` (registra recursos próprios e chama `registerCommonTools`), `handleRequest.ts` e `config.ts` (com `hostConfig`).

@@ -6,6 +6,8 @@ import { effectiveCapabilities } from '@/products/auth/server/accessPolicy'
 import { normalizeTimeZone } from '@/products/erp/shared/businessDate'
 import { PluginError, type PluginPrincipal, type PluginCompany } from '../shared/contracts'
 import type { PluginConfig } from '../shared/config'
+import { autenticarChave, pareceChave } from '@/products/analytics/server/chaves'
+import { AnalyticsError } from '@/products/analytics/server/pg'
 
 export type VerifiedOAuthToken = {
   subject: string; clientId: string; scopes: string[]; revoked: boolean; expired: boolean; expiration: number | null
@@ -125,6 +127,7 @@ export async function loadPluginPrincipal(clerkUserId: string, clientId: string,
 export async function resolvePluginPrincipal(request: Request, config: PluginConfig): Promise<PluginPrincipal> {
   const match = /^Bearer ([^\s]+)$/i.exec(request.headers.get('authorization') || '')
   if (!match || match[1].length > 8192) throw new PluginError('UNAUTHENTICATED', 'Conecte sua conta do ERP.', 401)
+  if (pareceChave(match[1])) return loadKeyPrincipal(match[1])
   if (!process.env.CLERK_SECRET_KEY || !process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
     throw new PluginError('CONFIGURATION_REQUIRED', 'Configure as credenciais do Clerk.', 503)
   }
@@ -155,4 +158,25 @@ export async function cachedVerification(accessToken: string, config: PluginConf
   if (verifiedTokens.size >= 1000) verifiedTokens.delete(verifiedTokens.keys().next().value!)
   verifiedTokens.set(key, { token, until: Math.min(now + VERIFICATION_TTL_MS, expirationMs) })
   return token
+}
+
+/** Chave de API do Otto: age como quem a criou, só na empresa em que foi criada, com o perfil dessa pessoa. */
+export async function loadKeyPrincipal(chave: string, load: typeof loadPluginPrincipal = loadPluginPrincipal): Promise<PluginPrincipal> {
+  let k: Awaited<ReturnType<typeof autenticarChave>>
+  try { k = await autenticarChave(chave) }
+  catch (error) {
+    if (error instanceof AnalyticsError) {
+      if (error.status === 429) throw new PluginError('RATE_LIMITED', error.message, 429)
+      throw new PluginError(error.status === 403 ? 'ACCESS_DENIED' : 'UNAUTHENTICATED', error.message, error.status === 403 ? 403 : 401, 'api-key')
+    }
+    throw error
+  }
+  // erp:read abre o catálogo; erp:write deixa passar as escritas, que os escopos da chave limitam a cada ferramenta.
+  const scopes = ['erp:read', ...(k.escopos.some(e => e.endsWith(':escrita')) ? ['erp:write'] : [])]
+  const principal = await load(k.userId, `chave:${k.prefixo}`, scopes)
+  const empresas = await pluginQuery<{ id: string }>('SELECT id::text AS id FROM shared.empresas WHERE clerk_organization_id = $1', [k.orgId])
+  const permitidas = new Set(empresas.map(e => Number(e.id)))
+  const companies = principal.companies.filter(c => permitidas.has(c.id))
+  if (!companies.length) throw new PluginError('ACCESS_DENIED', 'Quem criou esta chave não tem mais acesso à empresa. Crie uma nova chave.', 403)
+  return { ...principal, companies, chave: { id: k.chaveId, escopos: k.escopos } }
 }

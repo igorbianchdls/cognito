@@ -32,6 +32,7 @@ const ABERTAS: Record<string, { confere: string[]; por: string }> = {
   // MCP: o handler confere o token OAuth.
   '/api/mcp': { confere: ['handlePluginRequest'], por: 'conector do ChatGPT: OAuth' },
   '/api/claude/mcp': { confere: ['handleClaudeRequest'], por: 'conector do Claude: OAuth' },
+  '/api/agentes/mcp': { confere: ['pareceChave', 'handleClaudeRequest'], por: 'conector para agentes: chave de API (Bearer otto_sk_…), conferida no banco' },
 }
 
 const proxy = readFileSync('src/proxy.ts', 'utf8')

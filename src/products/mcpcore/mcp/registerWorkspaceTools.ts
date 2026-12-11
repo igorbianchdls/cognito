@@ -5,6 +5,7 @@ import type { PluginConfig } from '../shared/config'
 import { executeTool, type ExecutionDependencies } from '../application/executeTool'
 import { workspaceTools } from '../domains/workspace/executeTool'
 import type { ToolStyle } from '../hosts/shared/registerTools'
+import { ferramentaPermitida } from '../auth/escoposChave'
 
 export const WORKSPACE_INSTRUCTIONS = ' Ferramentas drive_ cuidam dos arquivos do Drive da empresa, analytics_ das visitas e eventos dos sites medidos pelo Otto '
   + 'e crm_ do CRM (atendimento de WhatsApp, Instagram e Messenger, contatos, empresas, negócios, atividades); notas_ cria e atualiza artefatos (páginas em HTML interativo, sem acesso à rede) nas Notas; video_ lê e edita projetos do Editor de vídeo seguindo os comentários de revisão (cada um preso a um segundo do vídeo). '
@@ -21,6 +22,7 @@ export const workspaceEnvelope = z.object({
 /** Drive, Analytics and Inbox tools, the same in every host. Claude marks every write as destructive (it asks first). */
 export function registerWorkspaceTools(server: McpServer, principal: PluginPrincipal, config: PluginConfig, dependencies: ExecutionDependencies, host: 'chatgpt' | 'claude', style: ToolStyle) {
   for (const tool of workspaceTools) {
+    if (!ferramentaPermitida(principal, tool.name, Boolean(tool.write))) continue
     server.registerTool(tool.name, {
       title: tool.title, description: tool.description, inputSchema: tool.schema.shape, outputSchema: workspaceEnvelope.shape,
       annotations: { readOnlyHint: !tool.write, destructiveHint: tool.write && (host === 'claude' || Boolean(tool.destructive)), idempotentHint: !tool.write, openWorldHint: Boolean(tool.openWorld) },

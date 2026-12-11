@@ -16,7 +16,7 @@ import { videoTools } from '../video/tools/catalog'
 import type { ToolContext, WorkspaceTool } from './context'
 
 export const workspaceTools: WorkspaceTool[] = [...driveTools, ...analyticsTools, ...crmTools, ...notasTools, ...videoTools]
-export const WORKSPACE_PREFIXES = ['drive_', 'analytics_', 'crm_', 'notas_', 'video_']
+export const WORKSPACE_PREFIXES = ['drive_', 'analytics_', 'crm_', 'anuncios_', 'notas_', 'video_']
 export const isWorkspaceTool = (name: string) => WORKSPACE_PREFIXES.some(p => name.startsWith(p))
 export const workspaceWrites = (name: unknown) => workspaceTools.some(t => t.write && t.name === name)
 

@@ -20,14 +20,15 @@ export function novaChave() {
   return { chave, prefixo: chave.slice(0, 12), hash: hashDaChave(chave) }
 }
 
-type Linha = { id: string; workspace_id: string; criado_por: string; escopos: string[]; revogada_em: string | null }
+type Linha = { id: string; workspace_id: string; criado_por: string; escopos: string[]; revogada_em: string | null; prefixo: string }
 
-/** Confere a chave do cabeçalho Authorization e devolve como quem ela age. Erros com status para a resposta. */
-export async function autenticarChave(chave: string, precisa: EscopoChave): Promise<Contexto & { chaveId: string }> {
+/** Confere a chave do cabeçalho Authorization e devolve como quem ela age. Erros com status para a resposta. Sem `precisa`
+ * (o conector MCP), aceita qualquer escopo e devolve os escopos para filtrar as ferramentas. */
+export async function autenticarChave(chave: string, precisa?: EscopoChave): Promise<Contexto & { chaveId: string; prefixo: string; escopos: EscopoChave[] }> {
   if (!pareceChave(chave)) throw new AnalyticsError('Chave de API inválida.', 401)
-  const [k] = await doServidor(db => db.query<Linha>('SELECT id, workspace_id, criado_por, escopos, revogada_em FROM chaves.chaves_api WHERE hash = $1', [hashDaChave(chave)]))
+  const [k] = await doServidor(db => db.query<Linha>('SELECT id, workspace_id, criado_por, escopos, revogada_em, prefixo FROM chaves.chaves_api WHERE hash = $1', [hashDaChave(chave)]))
   if (!k || k.revogada_em) throw new AnalyticsError(k ? 'Esta chave foi revogada.' : 'Chave de API inválida.', 401)
-  if (!k.escopos.includes(precisa)) throw new AnalyticsError(`Esta chave não tem o escopo ${precisa}.`, 403)
+  if (precisa && !k.escopos.includes(precisa)) throw new AnalyticsError(`Esta chave não tem o escopo ${precisa}.`, 403)
   const [uso] = await doServidor(async db => {
     if (Math.random() < 0.02) await db.query("DELETE FROM chaves.chaves_api_uso WHERE minuto < now() - interval '1 hour'")
     await db.query("UPDATE chaves.chaves_api SET ultimo_uso = now() WHERE id = $1 AND (ultimo_uso IS NULL OR ultimo_uso < now() - interval '1 minute')", [k.id])
@@ -39,7 +40,7 @@ export async function autenticarChave(chave: string, precisa: EscopoChave): Prom
   // A pessoa que criou continua na empresa? (as regras de acesso decidiriam de qualquer forma; aqui a mensagem fica clara)
   const ok = await comoPessoa(ctx, db => db.query<{ ok: boolean }>('SELECT acesso.can_read(acesso.org()) AS ok'))
   if (!ok[0]?.ok) throw new AnalyticsError('Quem criou esta chave não tem mais acesso à empresa. Crie uma nova chave.', 401)
-  return { ...ctx, chaveId: k.id }
+  return { ...ctx, chaveId: k.id, prefixo: k.prefixo, escopos: k.escopos as EscopoChave[] }
 }
 
 // ---------------------------------------------------------------- gestão (na tela, com o login): as regras do banco valem

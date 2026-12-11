@@ -27,7 +27,7 @@ Código comum aos produtos de chat do Cognito ERP (`chatgptplugin` e, a seguir, 
 | Pasta | Responsabilidade |
 | --- | --- |
 | `shared` | `PluginConfig` / `PluginIntegration`, contratos (`PluginPrincipal`, `PluginError`), pool do schema `plugin` |
-| `auth` | Verificação do token OAuth do Clerk e carga do usuário e empresas (`resolvePrincipal`) |
+| `auth` | Verificação do token OAuth do Clerk ou da chave de API do Otto e carga do usuário e empresas (`resolvePrincipal`); filtro das ferramentas pelos escopos da chave (`escoposChave.ts`) |
 | `tools` | Consultas (`catalog.ts`), contratos de saída (`outputs.ts`), descrições centralizadas (`descriptions.ts`) e contexto dos parâmetros (`inputDocumentation.ts`) |
 | `actions` | 34 tools de escrita em duas etapas, contratos das propostas, rascunhos, referências, operações e rótulos |
 | `approvals` | `decideDraft`: confirmação transacional (usada pelo chat e pela página de revisão do ERP) |
@@ -38,6 +38,15 @@ Código comum aos produtos de chat do Cognito ERP (`chatgptplugin` e, a seguir, 
 ## Integração
 
 `PluginConfig.integration` (`'chatgpt' | 'claude'`) separa no schema `plugin` os rascunhos, execuções, limites e preferências de cada chat. Um rascunho preparado em um chat não é encontrado nem executado pelo outro, e a chave de idempotência no ERP usa o prefixo do chat (`chatgptplugin:<rascunho>`, `claudeplugin:<rascunho>`).
+
+## Chave de API (agentes sem OAuth)
+
+Além do OAuth, o conector aceita `Authorization: Bearer otto_sk_…` (as chaves de Configurações › API e chaves). O endereço próprio é `/api/agentes/mcp`, que só aceita chave; `/api/claude/mcp` e `/api/mcp` também a reconhecem. A chave age como quem a criou, só na empresa em que foi criada, com o perfil dessa pessoa no ERP (`loadKeyPrincipal`). O principal ganha `chave: { id, escopos }` e `clientId = chave:<prefixo>` (auditoria).
+
+- **Ferramentas:** as mesmas do Claude e do ChatGPT, filtradas no registro e de novo na execução (`auth/escoposChave.ts`): `crm_` e `anuncios_` pedem `crm:*`, `notas_` pede `notas:*`, `analytics_` pede `analytics:*`, o resto do ERP pede `erp:*`; leitura pede `:leitura`, escrita `:escrita`. `meu_acesso` sempre aparece. Drive e Editor de vídeo não têm escopo de chave e ficam só no OAuth.
+- **Escritas:** continuam em duas etapas (prévia e confirmação) e seguem o perfil de quem criou a chave. Sem escopo, a recusa vem na ferramenta, sem desafio OAuth.
+- **Limite:** o da chave (`OTTO_API_LIMITE_MINUTO`, contado por pedido HTTP) e o do conector.
+- Teste: `npm run plugins:mcp-chave-smoke` (com `INBOX_TEST_DB_URL`, também confere a chave no banco).
 
 ## Descrições para agentes
 

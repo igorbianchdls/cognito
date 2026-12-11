@@ -42,7 +42,8 @@ export function ChavesView() {
       <Card title="Chave ou conector?">
         <div className="grid gap-2 text-[13px] text-[#333]">
           <p><b>Claude ou ChatGPT:</b> não precisa de chave. Adicione o conector do Otto, entre com a sua conta e escolha a empresa; o agente usa as ferramentas do Otto com as suas permissões, e o que altera dados pede a sua confirmação.</p>
-          <p><b>Outros agentes e sistemas</b> (n8n, Make, Zapier, agentes próprios, scripts, planilhas): crie uma chave abaixo. Eles chamam a API do Otto com ela; a especificação OpenAPI de cada produto descreve as operações, e muitas ferramentas de agente a importam como ferramentas.</p>
+          <p><b>Outros agentes de IA</b> (Cursor, Claude Code, n8n, agentes próprios): crie uma chave abaixo e use o servidor MCP do Otto com ela, sem login. O agente recebe as mesmas ferramentas do Claude e do ChatGPT, só as dos escopos da chave, e o que altera dados continua em duas etapas (prévia e confirmação).</p>
+          <p><b>Sistemas e scripts</b> (Make, Zapier, planilhas, terminal): chamam a API do Otto com a chave; a especificação OpenAPI de cada produto descreve as operações.</p>
         </div>
       </Card>
       <Card title="Nova chave">
@@ -76,6 +77,16 @@ export function ChavesView() {
 
 curl -H "Authorization: Bearer otto_sk_…" \\
   "${origem}/api/analytics/v1/sites/SITE_ID/relatorios/totais"`}</pre>
+          <p>Num agente de IA, como servidor MCP (HTTP). Ele vê só as ferramentas dos escopos da chave; Drive e Editor de vídeo ficam no conector com login.</p>
+          <pre className="overflow-x-auto rounded-lg bg-[#111] p-3 text-[12px] leading-relaxed text-[#eee]" data-mcp>{`{
+  "mcpServers": {
+    "otto": {
+      "type": "http",
+      "url": "${origem}/api/agentes/mcp",
+      "headers": { "Authorization": "Bearer otto_sk_…" }
+    }
+  }
+}`}</pre>
           <p>No terminal, com o CLI (Node 18 ou mais novo):</p>
           <pre className="overflow-x-auto rounded-lg bg-[#111] p-3 text-[12px] leading-relaxed text-[#eee]">{`curl -o otto.mjs ${origem}/sdk/otto-cli.mjs
 export OTTO_API_KEY=otto_sk_…
@@ -89,7 +100,7 @@ node otto.mjs relatorio --site SITE_ID --nome canais --de 2026-11-01`}</pre>
             <a className={secundario} href="/api/analytics/v1/openapi.json" target="_blank" rel="noreferrer">Especificação OpenAPI</a>
             <a className={secundario} href="/sdk/otto-cli.mjs" download>Baixar o CLI</a>
           </div>
-          <Notice>As mesmas operações estão no conector do Claude e do ChatGPT, que entra com a sua conta (sem chave).</Notice>
+          <Notice>No Claude e no ChatGPT, prefira o conector que entra com a sua conta (sem chave): o MCP com chave é para agentes que não fazem login.</Notice>
         </div>
       </Card>
     </div>
