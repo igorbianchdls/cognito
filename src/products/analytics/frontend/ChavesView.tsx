@@ -1,8 +1,10 @@
 'use client'
 
-// API e chaves: criar e revogar as chaves de API da empresa (a chave aparece uma vez), com o exemplo de uso e os links
-// para a documentação, a especificação OpenAPI e o CLI.
+// API e chaves (Configurações → API e chaves): criar e revogar as chaves de API da empresa (a chave aparece uma vez),
+// com o exemplo de uso e os links para a documentação, a especificação OpenAPI e o CLI. Vale para todos os produtos;
+// ?produto=erp (o atalho do ERP) já deixa marcado o acesso de leitura daquele produto.
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { api } from './api'
 import { Card, campoCls, Notice, Page, perigo, primario, quando, secundario, Vazio } from './ui'
 
@@ -16,7 +18,9 @@ export function ChavesView() {
   const [erro, setErro] = useState<string | null>(null)
   const [nome, setNome] = useState('')
   type Acesso = 'nenhum' | 'leitura' | 'escrita'
-  const [acesso, setAcesso] = useState<{ analytics: Acesso; erp: Acesso; notas: Acesso; crm: Acesso }>({ analytics: 'leitura', erp: 'nenhum', notas: 'nenhum', crm: 'nenhum' })
+  const produto = useSearchParams().get('produto')
+  const inicial = { analytics: 'nenhum', erp: 'nenhum', notas: 'nenhum', crm: 'nenhum', ...(produto && produto in NOME ? { [produto]: 'leitura' } : {}) } as { analytics: Acesso; erp: Acesso; notas: Acesso; crm: Acesso }
+  const [acesso, setAcesso] = useState(inicial)
   const [nova, setNova] = useState<string | null>(null)
   const [copiado, setCopiado] = useState(false)
   const recarregar = useCallback(async () => {
@@ -27,14 +31,20 @@ export function ChavesView() {
     if (!nome.trim()) { setErro('Dê um nome à chave (ex.: Planilha do financeiro).'); return }
     try {
       const escopos = (['analytics', 'erp', 'notas', 'crm'] as const).flatMap(p => acesso[p] === 'nenhum' ? [] : acesso[p] === 'escrita' ? [`${p}:leitura`, `${p}:escrita`] : [`${p}:leitura`])
-      if (!escopos.length) { setErro('Escolha o acesso a pelo menos um produto (Analytics, ERP ou Notas).'); return }
+      if (!escopos.length) { setErro('Escolha o acesso a pelo menos um produto (ERP, CRM, Notas ou Analytics).'); return }
       const r = await api<{ segredo: string }>('chaves', { json: { nome, escopos } })
-      setNova(r.segredo); setCopiado(false); setNome(''); setAcesso({ analytics: 'leitura', erp: 'nenhum', notas: 'nenhum', crm: 'nenhum' }); await recarregar()
+      setNova(r.segredo); setCopiado(false); setNome(''); setAcesso(inicial); await recarregar()
     } catch (e) { setErro((e as Error).message) }
   }
   const origem = useSyncExternalStore(semAssinatura, () => window.location.origin, () => 'https://ottogestao.com.br')
-  return <Page title="API e chaves" subtitle="Use o Analytics, o ERP e as Notas de outros sistemas, planilhas, scripts e do terminal. A chave age como você, só nesta empresa.">
+  return <Page title="API e chaves" subtitle="Use o ERP, o CRM, as Notas e o Analytics de outros sistemas, agentes de IA, planilhas, scripts e do terminal. A chave age como você, só nesta empresa.">
     <div className="grid gap-4">
+      <Card title="Chave ou conector?">
+        <div className="grid gap-2 text-[13px] text-[#333]">
+          <p><b>Claude ou ChatGPT:</b> não precisa de chave. Adicione o conector do Otto, entre com a sua conta e escolha a empresa; o agente usa as ferramentas do Otto com as suas permissões, e o que altera dados pede a sua confirmação.</p>
+          <p><b>Outros agentes e sistemas</b> (n8n, Make, Zapier, agentes próprios, scripts, planilhas): crie uma chave abaixo. Eles chamam a API do Otto com ela; a especificação OpenAPI de cada produto descreve as operações, e muitas ferramentas de agente a importam como ferramentas.</p>
+        </div>
+      </Card>
       <Card title="Nova chave">
         <div className="flex flex-wrap items-center gap-2">
           <input aria-label="Nome da chave" placeholder="Ex.: Planilha do financeiro" value={nome} maxLength={80} onChange={e => setNome(e.target.value)} className={`${campoCls} min-w-[240px] flex-1`} />
@@ -79,7 +89,7 @@ node otto.mjs relatorio --site SITE_ID --nome canais --de 2026-11-01`}</pre>
             <a className={secundario} href="/api/analytics/v1/openapi.json" target="_blank" rel="noreferrer">Especificação OpenAPI</a>
             <a className={secundario} href="/sdk/otto-cli.mjs" download>Baixar o CLI</a>
           </div>
-          <Notice>As mesmas operações estão no conector do Claude e do ChatGPT (ferramentas analytics_…).</Notice>
+          <Notice>As mesmas operações estão no conector do Claude e do ChatGPT, que entra com a sua conta (sem chave).</Notice>
         </div>
       </Card>
     </div>

@@ -78,7 +78,7 @@ export const sections: Section[] = [
       { title: "Relatório da semana", url: "/analytics/relatorio", icon: IconFileAnalytics },
       { title: "Eventos", url: "/analytics/eventos", icon: IconBolt },
       { title: "Sites e apps", url: "/analytics/sites", icon: IconWorld },
-      { title: "API e chaves", url: "/analytics/api", icon: IconApi },
+      { title: "API e chaves", url: "/configuracoes/api?produto=analytics", icon: IconApi },
     ],
   },
   {
@@ -178,6 +178,8 @@ export const sections: Section[] = [
         tabs: [{ title: "Marcas", url: "/erp/cadastros/marcas" }, { title: "Conversões de unidade", url: "/erp/estoque/conversoes-unidades" }],
       },
       { title: "Locais de estoque", url: "/erp/estoque/locais-estoque", icon: IconBuildingWarehouse, capability: "erp.estoque.visualizar" },
+      // As chaves valem para todos os produtos e ficam em Configurações; aqui é o atalho com o ERP já marcado.
+      { title: "API e chaves", url: "/configuracoes/api?produto=erp", icon: IconApi },
       {
         title: "Contabilidade", url: "/erp/cadastros/contas-contabeis", icon: IconBook, capability: "erp.financeiro.visualizar",
         activePaths: ["/erp/cadastros/contas-contabeis", "/erp/financeiro/fechamentos"],

@@ -1,3 +1,4 @@
-import { ChavesView } from '@/products/analytics/frontend/ChavesView'
+import { redirect } from 'next/navigation'
 
-export default function Page() { return <ChavesView /> }
+/** A tela de chaves foi para Configurações → API e chaves (vale para todos os produtos). */
+export default function Page() { redirect('/configuracoes/api?produto=analytics') }

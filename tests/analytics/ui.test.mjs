@@ -340,7 +340,7 @@ describe('Analytics na tela', () => {
   })
 
   test('API e chaves: criar a chave, usar na API e no CLI, revogar; documentação pública', async () => {
-    const { p, ctx, erros, foto } = await tela('/analytics/api')
+    const { p, ctx, erros, foto } = await tela('/configuracoes/api?produto=analytics')
     await p.getByLabel('Nome da chave').fill('Teste de tela')
     await p.getByRole('button', { name: 'Criar chave' }).click()
     const segredo = (await p.locator('[data-segredo]').textContent()).trim()
