@@ -133,6 +133,14 @@ export async function saveProductProfile(client: Query, tenantId: number, id: nu
     if (has(values, key)) sets.push([key, numberOrNull(values[key], label)])
   if (has(values, 'centro_custo_id')) sets.push(['centro_custo_id', await costCenter(client, tenantId, values.centro_custo_id)])
   if (has(values, 'observacoes')) sets.push(['descricao', textOrNull(values.observacoes, 2000)])
+  // Rastreabilidade: lote/validade (saída pelo vencimento mais próximo) e número de série por unidade.
+  if (has(values, 'controla_lote')) sets.push(['controla_lote', values.controla_lote === 'sim' || values.controla_lote === true])
+  if (has(values, 'controla_serie')) sets.push(['controla_serie', values.controla_serie === 'sim' || values.controla_serie === true])
+  if (has(values, 'dias_alerta_validade')) {
+    const days = numberOrNull(values.dias_alerta_validade, 'Aviso de validade')
+    if (days != null && (!Number.isInteger(days) || days < 0 || days > 3650)) fail('Aviso de validade deve ser um número de dias entre 0 e 3650.')
+    sets.push(['dias_alerta_validade', days])
+  }
   // NF-e: CFOP de venda no estado, ICMS (CST no regime normal, CSOSN no Simples), PIS/COFINS e IBS/CBS.
   fixedDigits(values, sets, 'cfop', 4, 'CFOP de venda (5xxx, 6xxx ou 7xxx)', /^[5-7]/)
   fixedDigits(values, sets, 'cst_icms', 2, 'CST do ICMS')

@@ -505,6 +505,9 @@ export async function receivePurchaseItems(
         quantidade: number;
         custoUnitario: number;
         compraItemId: number;
+        lote?: string | null;
+        validade?: string | null;
+        series?: string[] | null;
       }>
     >();
     for (const requested of input.values.items) {
@@ -550,6 +553,7 @@ export async function receivePurchaseItems(
               + Number(purchase.outras_despesas || 0) + Number(purchase.impostos_adicionais || 0)) / Number(purchase.subtotal)
             : 1),
         compraItemId: Number(item.id),
+        lote: requested.lote || null, validade: requested.validade || null, series: requested.series?.length ? requested.series : null,
       });
       groups.set(locationId, group);
       await client.query(
@@ -681,6 +685,8 @@ export async function attendSaleItems(
         quantidade: number;
         custoUnitario: number;
         vendaItemId: number;
+        lote?: string | null;
+        series?: string[] | null;
       }>
     >();
     for (const requested of input.values.items) {
@@ -728,6 +734,8 @@ export async function attendSaleItems(
           quantidade: movementQuantity,
           custoUnitario: Number(item.custo_unitario || 0),
           vendaItemId: Number(item.id),
+          // Lote preferido e números de série valem para o próprio produto (não para os componentes de kit).
+          ...(Number(reservation.produto_id) === Number(item.produto_id) ? { lote: requested.lote || null, series: requested.series?.length ? requested.series : null } : {}),
         });
         groups.set(locationId, group);
         await client.query(

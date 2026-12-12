@@ -6,18 +6,20 @@ import { useEffect, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 
 import { ErpAsyncCatalogSelect } from '@/products/erp/frontend/components/ErpAsyncCatalogSelect'
+import { ErpChoice } from '@/products/erp/frontend/components/ErpChoice'
+import { ErpDateField } from '@/products/erp/frontend/components/ErpDateField'
 import { ErpFormField, ErpFormGrid, ErpFormSection, ErpFormSegmented, ErpFullForm } from '@/products/erp/frontend/components/ErpFullForm'
 import { ErpMutation } from '@/products/erp/frontend/services/erpMutation'
 import { parseErpResponse } from '@/products/erp/frontend/services/erpProfessionalClient'
 
 type Kind = 'entrada' | 'saida' | 'ajuste_entrada' | 'ajuste_saida' | 'ajuste_custo'
-type Line = { key: string; produto_id: string; nome: string; quantidade: string; custo: string }
+type Line = { key: string; produto_id: string; nome: string; quantidade: string; custo: string; lote: string; validade: string; series: string }
 const KINDS: Array<{ value: Kind; label: string; adjust: boolean }> = [
   { value: 'entrada', label: 'Entrada', adjust: false }, { value: 'saida', label: 'Saída', adjust: false },
   { value: 'ajuste_entrada', label: 'Ajuste de entrada', adjust: true }, { value: 'ajuste_saida', label: 'Ajuste de saída', adjust: true },
   { value: 'ajuste_custo', label: 'Ajuste de custo médio', adjust: true },
 ]
-const newLine = (): Line => ({ key: crypto.randomUUID(), produto_id: '', nome: '', quantidade: '', custo: '' })
+const newLine = (): Line => ({ key: crypto.randomUUID(), produto_id: '', nome: '', quantidade: '', custo: '', lote: '', validade: '', series: '' })
 const number = (value: string) => Number(value.replace(/\./g, '').replace(',', '.'))
 
 export function StockMovementForm({ open, onOpenChange, canMove, canAdjust, onSaved }: {
@@ -72,7 +74,8 @@ export function StockMovementForm({ open, onOpenChange, canMove, canAdjust, onSa
         tipo: kind, local_estoque_id: local, motivo: reason.trim() || undefined,
         itens: filled.map(line => ({
           produto_id: line.produto_id,
-          ...(costOnly ? { custo_unitario: number(line.custo) } : { quantidade: number(line.quantidade), ...(asksCost && line.custo.trim() ? { custo_unitario: number(line.custo) } : {}) }),
+          ...(costOnly ? { custo_unitario: number(line.custo) } : { quantidade: number(line.quantidade), ...(asksCost && line.custo.trim() ? { custo_unitario: number(line.custo) } : {}),
+            ...(line.lote.trim() ? { lote: line.lote.trim() } : {}), ...(line.validade ? { validade: line.validade } : {}), ...(line.series.trim() ? { series: line.series } : {}) }),
         })),
       } })
       onSaved()
@@ -92,10 +95,7 @@ export function StockMovementForm({ open, onOpenChange, canMove, canAdjust, onSa
           <ErpFormSegmented ariaLabel="Tipo de movimentação" value={kind} onChange={setKind} options={kinds.map(item => [item.value, item.label] as [Kind, string])} />
         </ErpFormField>
         <ErpFormField label="Local de estoque" required htmlFor="mov-local" span={2}>
-          <select id="mov-local" className="erp-field" value={local} onChange={event => setLocal(event.target.value)}>
-            <option value="">Selecione</option>
-            {locations.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-          </select>
+          <ErpChoice label="Local de estoque" value={local} onChange={setLocal} options={locations.map(option => [option.value, option.label] as [string, string])} />
         </ErpFormField>
         <ErpFormField label="Data" help="Movimentos de estoque ficam sempre na data de hoje. A data de uma compra ou venda antiga continua no próprio documento.">
           <div className="flex h-10 items-center text-[14px] text-[#1f2328]">Hoje, {today}</div>
@@ -106,18 +106,24 @@ export function StockMovementForm({ open, onOpenChange, canMove, canAdjust, onSa
       </ErpFormGrid>
     </ErpFormSection> : <ErpFormSection title="Produtos" description={`${KINDS.find(item => item.value === kind)?.label} em ${locations.find(option => option.value === local)?.label ?? 'local selecionado'}, hoje.`}>
       <div className="overflow-x-auto">
-        <table className="erp-items-table w-full min-w-[640px]">
-          <thead><tr><th>Produto *</th>{costOnly ? null : <th className="w-40">Quantidade *</th>}{asksCost ? <th className="w-48">{costOnly ? 'Novo custo médio (R$) *' : 'Custo unitário (R$)'}</th> : null}<th className="w-12" /></tr></thead>
+        <table className="erp-items-table w-full min-w-[1080px]">
+          <thead><tr><th>Produto *</th>{costOnly ? null : <th className="w-40">Quantidade *</th>}{asksCost ? <th className="w-48">{costOnly ? 'Novo custo médio (R$) *' : 'Custo unitário (R$)'}</th> : null}{costOnly ? null : <><th className="w-32">Lote</th><th className="w-40">Validade</th><th className="w-44">Nº de série</th></>}<th className="w-12" /></tr></thead>
           <tbody>{lines.map((line, index) => <tr key={line.key}>
             <td><ErpAsyncCatalogSelect label={`Produto ${index + 1}`} type="produto" value={line.produto_id} selectedLabel={line.nome} onChange={(value, record) => update(line.key, { produto_id: value, nome: String(record?.nome ?? '') })} /></td>
             {costOnly ? null : <td><input aria-label={`Quantidade ${index + 1}`} className="erp-field erp-field-money" inputMode="decimal" value={line.quantidade} onChange={event => update(line.key, { quantidade: event.target.value })} /></td>}
             {asksCost ? <td><input aria-label={`Custo ${index + 1}`} className="erp-field erp-field-money" inputMode="decimal" value={line.custo} placeholder={costOnly ? '' : 'Custo médio atual'} onChange={event => update(line.key, { custo: event.target.value })} /></td> : null}
+            {costOnly ? null : <>
+              <td><input aria-label={`Lote ${index + 1}`} className="erp-field" maxLength={60} placeholder="Se tiver" value={line.lote} onChange={event => update(line.key, { lote: event.target.value })} /></td>
+              <td><ErpDateField label={`Validade ${index + 1}`} placeholder="Se tiver" clearable value={line.validade} onChange={value => update(line.key, { validade: value })} /></td>
+              <td><input aria-label={`Números de série ${index + 1}`} className="erp-field" placeholder="Separe por vírgula" value={line.series} onChange={event => update(line.key, { series: event.target.value })} /></td>
+            </>}
             <td><button type="button" aria-label={`Remover produto ${index + 1}`} disabled={lines.length === 1} className="p-2 text-[#5b6470] disabled:opacity-40" onClick={() => setLines(current => current.filter(item => item.key !== line.key))}><Trash2 className="size-4" /></button></td>
           </tr>)}</tbody>
         </table>
       </div>
       <button type="button" className="mt-3 inline-flex items-center gap-1.5 text-[14px] font-medium text-[#245ea6] disabled:opacity-40" disabled={lines.length >= 100} onClick={() => setLines(current => [...current, newLine()])}><Plus className="size-4" />Adicionar produto</button>
       {kind === 'entrada' || kind === 'ajuste_entrada' ? <p className="mt-2 text-[13px] text-[#5b6470]">Sem custo informado, a entrada usa o custo médio atual do produto.</p> : null}
+      {costOnly ? null : <p className="mt-1 text-[13px] text-[#5b6470]">Lote, validade e número de série valem para produtos com esse controle no cadastro. Na saída, sem lote informado, sai o de vencimento mais próximo.</p>}
     </ErpFormSection>}
   </ErpFullForm>
 }

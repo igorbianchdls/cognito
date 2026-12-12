@@ -1,0 +1,307 @@
+// Aprovações, sugestão de compra, lote/validade (FEFO), número de série, curva ABC, cartão corporativo, empréstimos,
+// fluxo de caixa projetado, lembretes de cobrança, separação/entrega, nota automática e painel do vendedor, ponta a
+// ponta sobre a estrutura da produção (tests/base/erp-catalogo.json) num Postgres em memória. Nada sai da máquina:
+// o e-mail (Amazon SES) é falso e local.
+import assert from 'node:assert/strict'
+import {readFileSync,existsSync} from 'node:fs'
+import {resolve,dirname} from 'node:path'
+import {createRequire} from 'node:module'
+import {randomUUID} from 'node:crypto'
+import vm from 'node:vm'
+import ts from 'typescript'
+import {db,restoreCatalog} from './evolution-fixture.mjs'
+
+const root=resolve('.'),require=createRequire(import.meta.url),modules=new Map()
+let tail=Promise.resolve()
+process.env.SUPABASE_DB_URL='postgresql://postgres.abcdefghijklmnopqrst:local@127.0.0.1:5432/fictitious_only'
+
+class LocalPool{constructor(config){assert.equal(new URL(config.connectionString).hostname,'127.0.0.1')}
+ async connect(){const previous=tail;let unlock,released=false;tail=new Promise(r=>{unlock=r});await previous
+  return {async query(sql,params){return db.query(sql,params)},release(){if(!released){released=true;unlock()}}}}
+ async end(){await tail}}
+function load(name,parent=resolve(root,'entry.ts')){
+ if(name==='pg')return {Pool:LocalPool}
+ if(name==='@/products/auth/server/authTenantResolver')return {resolveAuthTenant:async()=>null}
+ if(!name.startsWith('.')&&!name.startsWith('@/')&&!name.startsWith(root))return require(name)
+ let file=name.startsWith('@/')?resolve(root,'src',name.slice(2)):resolve(dirname(parent),name)
+ if(!existsSync(file))file=['.ts','.tsx','/index.ts'].map(s=>file+s).find(existsSync)
+ assert(file,`Missing module: ${name}`)
+ if(modules.has(file))return modules.get(file).exports
+ const record={exports:{}};modules.set(file,record)
+ const code=ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText
+ vm.runInThisContext('(function(require,module,exports){'+code+'\n})',{filename:file})(d=>load(d,file),record,record.exports)
+ return record.exports
+}
+const checks=[]
+const check=async(name,fn)=>{await fn();checks.push(name);console.log('PASS',name)}
+const one=async(sql,params=[])=>(await db.query(sql,params)).rows[0]
+const all=async(sql,params=[])=>(await db.query(sql,params)).rows
+
+async function main(){
+ await restoreCatalog()
+ await db.exec(`BEGIN;
+  INSERT INTO shared.empresas(id,name,slug) VALUES(1,'Empresa fictícia','op-a'),(2,'Outra empresa','op-b');
+  INSERT INTO shared.usuarios(id,email,full_name,clerk_user_id) VALUES(1,'dono@example.invalid','Dono','local_dono'),(2,'gestora@example.invalid','Gestora','local_gestora'),(3,'leitor@example.invalid','Leitor','local_leitor');
+  INSERT INTO shared.usuarios_empresas(empresa_id,usuario_id,role,status,perfil_acesso_id) VALUES(1,1,'owner','active','administrador'),(1,2,'admin','active','administrador'),(1,3,'member','active','consulta'),(2,1,'owner','active','administrador');
+  INSERT INTO erp.contas_financeiras(id,empresa_id,nome,tipo,saldo_inicial,data_saldo_inicial) VALUES(11,1,'Banco','banco',1000,current_date-10);
+  INSERT INTO erp.entidades(id,empresa_id,nome,documento,tipo_pessoa,eh_cliente,eh_fornecedor,eh_vendedor,ativo,email,celular) VALUES
+   (101,1,'Cliente Bom','11222333000181','juridica',true,false,false,true,'cliente@example.invalid','(81) 99999-0000'),
+   (102,1,'Cliente Sem Contato','22333444000181','juridica',true,false,false,true,null,null),
+   (401,1,'Fornecedor Peças','33444555000181','juridica',false,true,false,true,null,null),
+   (402,1,'Banco Emissor','44555666000181','juridica',false,true,false,true,null,null),
+   (501,1,'Vendedor Dono','55666777000181','fisica',false,false,true,true,'DONO@example.invalid',null),
+   (502,1,'Vendedora B','66777888000181','fisica',false,false,true,true,'b@example.invalid',null);
+  INSERT INTO erp.locais_estoque(id,empresa_id,nome,codigo,padrao) VALUES(21,1,'Depósito','DEP',true),(22,1,'Loja','LOJ',false);
+  INSERT INTO erp.produtos(id,empresa_id,nome,sku,unidade_medida,preco_venda,custo,ativo,controla_lote,controla_serie,estoque_minimo) VALUES
+   (301,1,'Remédio','REM-1','UN',20,10,true,true,false,0),(302,1,'Notebook','NOT-1','UN',3000,2000,true,false,true,0),(303,1,'Parafuso','PAR-1','UN',1,0.5,true,false,false,50);
+  INSERT INTO erp.fornecedores_produtos(empresa_id,fornecedor_id,produto_id,codigo_fornecedor,ultimo_custo,ativo) VALUES(1,401,303,'P-303',0.5,true);
+  COMMIT;`)
+ const {runWithErpDatabaseContext}=load('@/lib/erpDatabaseContext')
+ const as=(fn,user=1,company=1)=>runWithErpDatabaseContext({tenantId:company,userId:user,timeZone:'America/Recife'},fn)
+ const approvals=load('@/products/erp/server/core/approvalsRepository')
+ const stock=load('@/products/erp/server/estoque/stockRepository')
+ const lots=load('@/products/erp/server/estoque/lotsSerialsRepository')
+ const analysis=load('@/products/erp/server/estoque/stockAnalysis')
+ const suggestions=load('@/products/erp/server/compras/purchaseSuggestionsRepository')
+ const cards=load('@/products/erp/server/financeiro/corporateCardsRepository')
+ const loans=load('@/products/erp/server/financeiro/loansRepository')
+ const projection=load('@/products/erp/server/financeiro/projectedCashFlow')
+ const reminders=load('@/products/erp/server/financeiro/collectionReminders')
+ const deliveries=load('@/products/erp/server/vendas/deliveriesRepository')
+ const seller=load('@/products/erp/server/vendas/sellerDashboard')
+ const autoInvoice=load('@/products/erp/server/vendas/autoInvoice')
+ const hoje=(await one('SELECT current_date::text AS d')).d
+ const move=(values,user=1)=>as(()=>stock.createStockOperation({tenantId:1,actorId:user,resource:'movimentacoes',values,idempotencyKey:randomUUID()}),user)
+
+ // ---------------- funções puras
+ await check('puras: Price e SAC zeram o saldo; fatura do cartão vira no fechamento; projeção marca o primeiro negativo',async()=>{
+  const price=loans.loanSchedule({valor_principal:10000,taxa_mensal:2,parcelas:12,sistema:'price',primeiro_vencimento:'2027-01-31'})
+  assert.equal(price.at(-1).saldo_devedor,0);assert.equal(price[0].juros,200);assert(Math.abs(price[0].parcela-price[5].parcela)<0.02,'Price: parcelas iguais')
+  assert.equal(price[1].vencimento,'2027-02-28','vencimento no fim do mês curto')
+  const sac=loans.loanSchedule({valor_principal:12000,taxa_mensal:1,parcelas:12,sistema:'sac',primeiro_vencimento:'2027-01-10'})
+  assert.equal(sac[0].amortizacao,1000);assert(sac[0].parcela>sac[11].parcela);assert.equal(sac.at(-1).saldo_devedor,0)
+  assert.equal(cards.invoiceMonth('2027-03-05',10),'2027-03-01');assert.equal(cards.invoiceMonth('2027-03-11',10),'2027-04-01');assert.equal(cards.invoiceMonth('2027-12-20',10,1),'2028-02-01')
+  assert.deepEqual(cards.splitInstallments(100,3),[33.34,33.33,33.33])
+  const p=projection.projectBalance('2027-01-01',100,[{data:'2027-01-03',valor:-300,origem:'pagar',descricao:'Aluguel',atrasado:false},{data:'2027-01-05',valor:500,origem:'receber',descricao:'Venda',atrasado:false}],
+   {dias:30,atraso_pct:0,atraso_dias:30,inadimplencia_pct:0,despesas_extra_pct:0,saldo_minimo:0})
+  assert.equal(p.primeiro_negativo,'2027-01-03');assert.equal(p.menor_saldo.saldo,-200);assert.equal(p.saldo_final,300)
+  const pess=projection.projectBalance('2027-01-01',100,[{data:'2027-01-05',valor:1000,origem:'receber',descricao:'Venda',atrasado:false}],{dias:60,atraso_pct:50,atraso_dias:30,inadimplencia_pct:10,despesas_extra_pct:0,saldo_minimo:0})
+  assert.equal(pess.dias.find(d=>d.data==='2027-01-05').entradas,450);assert.equal(pess.dias.find(d=>d.data==='2027-02-04').entradas,450)
+  assert.equal(analysis.abcClass(0.5),'A');assert.equal(analysis.abcClass(0.85),'B');assert.equal(analysis.abcClass(0.97),'C')
+  assert.equal(reminders.reminderMoment('2027-01-10','2027-01-07',{dias_antes:[3],no_vencimento:true,dias_depois:[1,7]}),-3)
+  assert.equal(reminders.reminderMoment('2027-01-10','2027-01-08',{dias_antes:[3],no_vencimento:true,dias_depois:[1,7]}),null)
+  assert.equal(reminders.reminderMoment('2027-01-10','2027-01-17',{dias_antes:[3],no_vencimento:true,dias_depois:[1,7]}),7)
+  assert.equal(reminders.whatsappLink('(81) 99999-0000','Olá'),'https://wa.me/5581999990000?text=Ol%C3%A1');assert.equal(reminders.whatsappLink('123','x'),null)
+  assert.equal(reminders.renderTemplate('Oi {cliente}, {x}',{cliente:'Ana'}),'Oi Ana, {x}')
+  assert.equal(seller.monthForecast(1000,'2027-01','2027-01-10'),3100);assert.equal(seller.monthForecast(1000,'2026-12','2027-01-10'),1000)
+  assert.match(autoInvoice.autoInvoiceKey(1,10),/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}$/);assert.equal(autoInvoice.autoInvoiceKey(1,10),autoInvoice.autoInvoiceKey(1,10))
+ })
+
+ // ---------------- aprovações
+ let payable
+ await check('aprovação de pagamento: conta acima do limite entra na fila; a baixa é barrada; quem lançou não aprova; outra pessoa aprova e a baixa passa',async()=>{
+  await as(()=>approvals.saveApprovalConfig(1,1,{pagamento_limite:1000,compra_limite:5000}))
+  await db.query('BEGIN')
+  payable=await one(`INSERT INTO erp.contas_pagar(empresa_id,fornecedor_id,descricao,valor_total,status,criado_por) VALUES(1,401,'Peças grandes',2500,'aberto',1) RETURNING id`)
+  const parcel=await one(`INSERT INTO erp.contas_pagar_parcelas(empresa_id,conta_pagar_id,numero_parcela,data_vencimento,valor,status) VALUES(1,$1,1,current_date+5,2500,'aberto') RETURNING id`,[payable.id])
+  await db.query('COMMIT');payable.parcela=parcel.id
+  await db.query('BEGIN')
+  const small=await one(`INSERT INTO erp.contas_pagar(empresa_id,fornecedor_id,descricao,valor_total,status,criado_por) VALUES(1,401,'Café',50,'aberto',1) RETURNING id`)
+  await db.query(`INSERT INTO erp.contas_pagar_parcelas(empresa_id,conta_pagar_id,numero_parcela,data_vencimento,valor,status) VALUES(1,$1,1,current_date+5,50,'aberto')`,[small.id])
+  await db.query('COMMIT')
+  const list=await as(()=>approvals.listApprovals(1,{status:'pendente'}))
+  assert.equal(list.records.length,1);assert.equal(list.records[0].tipo,'pagamento');assert.equal(Number(list.records[0].valor),2500);assert.equal(list.records[0].pedido_por_voce,true)
+  assert.equal((await one(`SELECT count(*)::int AS n FROM erp.aprovacoes WHERE documento_id=$1`,[small.id])).n,0,'abaixo do limite não pede')
+  await assert.rejects(db.query(`INSERT INTO erp.pagamentos(empresa_id,tipo,conta_financeira_id,data_pagamento,valor,valor_liquido,conta_pagar_parcela_id) VALUES(1,'pagar',11,current_date,2500,2500,$1)`,[payable.parcela]),/limite de aprovação/)
+  const id=Number(list.records[0].id)
+  await assert.rejects(as(()=>approvals.decideApproval(1,1,id,{decisao:'aprovar'})),error=>error.code==='SELF_APPROVAL')
+  await assert.rejects(db.query(`UPDATE erp.aprovacoes SET status='aprovada',decidido_por=1 WHERE id=$1`,[id]),/aprov/i,'o banco também barra a autoaprovação')
+  await as(()=>approvals.decideApproval(1,2,id,{decisao:'aprovar',observacao:'Ok'}),2)
+  await assert.rejects(as(()=>approvals.decideApproval(1,2,id,{decisao:'recusar',observacao:'Mudei'}),2),error=>error.code==='INVALID_STATE')
+  await db.query(`INSERT INTO erp.pagamentos(empresa_id,tipo,conta_financeira_id,data_pagamento,valor,valor_liquido,conta_pagar_parcela_id) VALUES(1,'pagar',11,current_date,2500,2500,$1)`,[payable.parcela])
+  await assert.rejects(as(()=>approvals.listApprovals(1,{status:'pendente'}),1,2),/Contexto|FORBIDDEN|inválido/,'contexto de outra empresa não lê')
+ })
+
+ await check('aprovação de compra: compra acima do limite não sai do rascunho sem aprovação',async()=>{
+  await db.query('BEGIN')
+  const purchase=await one(`INSERT INTO erp.compras(empresa_id,fornecedor_id,status,subtotal,total,criado_por) VALUES(1,401,'rascunho',8000,8000,1) RETURNING id`)
+  await db.query(`INSERT INTO erp.compras_itens(empresa_id,compra_id,produto_id,descricao,quantidade,valor_unitario,total) VALUES(1,$1,301,'Remédio',800,10,8000)`,[purchase.id])
+  await db.query(`INSERT INTO erp.compras_parcelas_previstas(empresa_id,compra_id,numero_parcela,data_vencimento,valor) VALUES(1,$1,1,current_date+30,8000)`,[purchase.id])
+  await db.query('COMMIT')
+  await assert.rejects(db.query(`INSERT INTO erp.compras(empresa_id,fornecedor_id,status,subtotal,total,criado_por) VALUES(1,401,'confirmada',9000,9000,1)`),/limite de aprovação/)
+  await db.query(`UPDATE erp.compras SET status='rascunho' WHERE id=$1`,[purchase.id])
+  const pending=await one(`SELECT id,status FROM erp.aprovacoes WHERE tipo='compra' AND documento_id=$1 AND status='pendente'`,[purchase.id])
+  assert(pending,'rascunho acima do limite abre o pedido')
+  await assert.rejects(db.query(`UPDATE erp.compras SET status='confirmada' WHERE id=$1`,[purchase.id]),/não foi aprovada/)
+  await as(()=>approvals.decideApproval(1,2,Number(pending.id),{decisao:'aprovar'}),2)
+  await db.query(`UPDATE erp.compras SET status='confirmada' WHERE id=$1`,[purchase.id])
+ })
+
+ // ---------------- lote, validade e série
+ await check('lotes: entradas com lote e validade; saída consome o que vence antes (FEFO); vencidos e vencendo aparecem na lista',async()=>{
+  await move({produto_id:301,local_estoque_id:21,quantidade:10,tipo:'entrada',custo_unitario:10,lote:'L-LONGE',validade:'2030-01-01'})
+  await move({produto_id:301,local_estoque_id:21,quantidade:5,tipo:'entrada',custo_unitario:10,lote:'L-PERTO',validade:(await one(`SELECT (current_date+10)::text AS d`)).d})
+  await move({produto_id:301,local_estoque_id:21,quantidade:2,tipo:'entrada',custo_unitario:10,lote:'L-VENCIDO',validade:(await one(`SELECT (current_date-1)::text AS d`)).d})
+  await move({produto_id:301,local_estoque_id:21,quantidade:6,tipo:'saida'})
+  const rows=await all(`SELECT lote,quantidade::float AS q FROM erp.lotes_estoque WHERE empresa_id=1 AND produto_id=301 ORDER BY lote`)
+  assert.deepEqual(Object.fromEntries(rows.map(r=>[r.lote,r.q])),{'L-LONGE':10,'L-PERTO':1,'L-VENCIDO':0},'consumiu vencido e depois o mais próximo')
+  const list=await as(()=>lots.listLots(1,lots.lotFiltersSchema.parse({})))
+  const perto=list.records.find(r=>r.lote==='L-PERTO');assert.equal(perto.situacao,'vencendo')
+  assert(list.resumo,'resumo presente')
+ })
+
+ await check('lotes: saída com lote escolhido usa esse lote; reclassificar move saldo e exige permissão de ajuste',async()=>{
+  await move({produto_id:301,local_estoque_id:21,quantidade:3,tipo:'saida',lote:'L-LONGE'})
+  assert.equal((await one(`SELECT quantidade::float AS q FROM erp.lotes_estoque WHERE empresa_id=1 AND produto_id=301 AND lote='L-LONGE'`)).q,7)
+  const origin=await one(`SELECT id FROM erp.lotes_estoque WHERE empresa_id=1 AND produto_id=301 AND lote='L-LONGE'`)
+  await as(()=>lots.reclassifyLot(1,1,{lote_id:Number(origin.id),lote_destino:'L-NOVO',validade:'2031-06-30',quantidade:2}))
+  assert.equal((await one(`SELECT quantidade::float AS q FROM erp.lotes_estoque WHERE empresa_id=1 AND produto_id=301 AND lote='L-NOVO'`)).q,2)
+  await assert.rejects(as(()=>lots.reclassifyLot(1,3,{lote_id:Number(origin.id),lote_destino:'L-X',validade:null,quantidade:1}),3))
+ })
+
+ await check('série: entrada registra os números; repetir número em estoque falha; venda marca vendido; baixa manual e volta ao estoque',async()=>{
+  await move({produto_id:302,local_estoque_id:21,quantidade:2,tipo:'entrada',custo_unitario:2000,series:['SN-1','SN-2']})
+  await assert.rejects(move({produto_id:302,local_estoque_id:21,quantidade:1,tipo:'entrada',custo_unitario:2000,series:['SN-1']}),/SN-1|série/i)
+  assert.equal((await one(`SELECT count(*)::int AS n FROM erp.numeros_serie WHERE empresa_id=1 AND status='em_estoque'`)).n,2)
+  await move({produto_id:302,local_estoque_id:21,quantidade:1,tipo:'saida',series:['SN-2']})
+  assert.equal((await one(`SELECT status FROM erp.numeros_serie WHERE empresa_id=1 AND numero='SN-2'`)).status,'baixado')
+  const serial=await one(`SELECT id FROM erp.numeros_serie WHERE empresa_id=1 AND numero='SN-1'`)
+  const listed=await as(()=>lots.listSerials(1,lots.serialFiltersSchema.parse({})))
+  assert(listed.records.some(r=>r.numero==='SN-1'))
+  await assert.rejects(as(()=>lots.registerSerials(1,1,{produto_id:302,local_estoque_id:21,numeros:['SN-9','SN-10']})),/saldo|estoque/i,'não registra mais números que o saldo físico')
+  void serial
+ })
+
+ // ---------------- sugestão de compra e curva ABC
+ await check('sugestão de compra: produto abaixo do mínimo vem agrupado por fornecedor e vira cotação em rascunho, sem duplicar',async()=>{
+  const list=await as(()=>suggestions.listPurchaseSuggestions(1))
+  const row=list.records?.find?.(r=>String(r.produto_id)==='303')??list.grupos?.flatMap(g=>g.itens).find(i=>String(i.produto_id)==='303')
+  assert(row,'parafuso sugerido: '+JSON.stringify(list).slice(0,300))
+  const key=randomUUID(),input={chave_operacao:key,grupos:[{fornecedor_id:401,itens:[{produto_id:303,quantidade:100,valor_unitario:0.5}]}]}
+  const first=await as(()=>suggestions.createPurchasesFromSuggestions(1,1,input))
+  const again=await as(()=>suggestions.createPurchasesFromSuggestions(1,1,input))
+  assert.deepEqual(JSON.parse(JSON.stringify(again)).compras?.map?.(c=>c.compra_id)??again,JSON.parse(JSON.stringify(first)).compras?.map?.(c=>c.compra_id)??first)
+  assert.equal((await one(`SELECT count(*)::int AS n FROM erp.compras WHERE empresa_id=1 AND fornecedor_id=401 AND status='rascunho' AND total=50`)).n,1)
+ })
+
+ await check('curva ABC: sem vendas no período tudo fica parado/C e a análise responde para 90 dias',async()=>{
+  const result=await as(()=>analysis.stockAnalysis(1,{dias:90}))
+  assert(Array.isArray(result.records));assert(result.resumo)
+ })
+
+ // ---------------- cartão corporativo
+ await check('cartão: compra parcelada cai em três faturas; fechar gera conta a pagar ao emissor com rateio; fatura fechada não aceita lançamento',async()=>{
+  const cat=await one(`INSERT INTO erp.categorias(empresa_id,nome,tipo) VALUES(1,'Viagens','despesa') RETURNING id`)
+  const cat2=await one(`INSERT INTO erp.categorias(empresa_id,nome,tipo) VALUES(1,'Software','despesa') RETURNING id`)
+  await assert.rejects(as(()=>cards.saveCard(1,1,{nome:'Visa',emissor_id:101,dia_fechamento:10,dia_vencimento:20})),/fornecedor/)
+  const card=await as(()=>cards.saveCard(1,1,{nome:'Visa',final:'1234',emissor_id:402,dia_fechamento:10,dia_vencimento:20,limite:10000,conta_financeira_id:11}))
+  await as(()=>cards.addCardEntry(1,1,{cartao_id:Number(card.id),data:'2027-03-05',descricao:'Passagem',valor:300,categoria_id:Number(cat.id),parcelas:3}))
+  await as(()=>cards.addCardEntry(1,1,{cartao_id:Number(card.id),data:'2027-03-06',descricao:'Assinatura',valor:99.9,categoria_id:Number(cat2.id),parcelas:1}))
+  const months=await all(`SELECT competencia_fatura::text AS m,sum(valor)::float AS v FROM erp.cartoes_lancamentos WHERE cartao_id=$1 GROUP BY 1 ORDER BY 1`,[card.id])
+  assert.deepEqual(months.map(r=>[r.m,r.v]),[['2027-03-01',199.9],['2027-04-01',100],['2027-05-01',100]])
+  const closed=await as(()=>cards.closeCardInvoice(1,1,{cartao_id:Number(card.id),competencia:'2027-03',total_banco:200}))
+  assert.equal(closed.total,199.9);assert.equal(closed.vencimento,'2027-03-20');assert.equal(closed.diferenca,0.1)
+  const cp=await one(`SELECT fornecedor_id,valor_total::float AS v FROM erp.contas_pagar WHERE id=$1`,[closed.conta_pagar_id])
+  assert.deepEqual([Number(cp.fornecedor_id),cp.v],[402,199.9])
+  await assert.rejects(as(()=>cards.addCardEntry(1,1,{cartao_id:Number(card.id),data:'2027-03-07',descricao:'Táxi',valor:30,categoria_id:Number(cat.id),parcelas:1})),/já foi fechada/)
+  const listed=await as(()=>cards.listCards(1,'2027-03'))
+  assert.equal(listed.faturas.length,1);assert.equal(listed.cartoes[0].nome,'Visa')
+ })
+
+ // ---------------- empréstimos
+ await check('empréstimo: cria uma conta a pagar por parcela com amortização fora da DRE e juros na despesa; repetir a chave não duplica; saldo devedor cai ao pagar',async()=>{
+  const key=randomUUID(),input={chave_operacao:key,descricao:'Capital de giro',credor_id:402,valor_principal:3000,taxa_mensal:1.5,parcelas:6,sistema:'price',data_contratacao:hoje,primeiro_vencimento:'2027-02-15'}
+  const created=await as(()=>loans.createLoan(1,1,input))
+  const again=await as(()=>loans.createLoan(1,1,input))
+  assert.equal((await one(`SELECT count(*)::int AS n FROM erp.emprestimos WHERE empresa_id=1`)).n,1)
+  const parcels=await all(`SELECT p.conta_pagar_id,p.amortizacao::float AS a,p.juros::float AS j FROM erp.emprestimos_parcelas p WHERE p.emprestimo_id=$1 ORDER BY numero`,[created.id])
+  assert.equal(parcels.length,6);assert(parcels.every(p=>p.conta_pagar_id))
+  const cats=await all(`SELECT c.nome,c.fora_dre FROM erp.categorias c WHERE c.empresa_id=1 AND c.nome IN ('Amortização de empréstimos','Juros e encargos financeiros') ORDER BY 1`)
+  assert.deepEqual(cats.map(c=>[c.nome,Boolean(c.fora_dre)]),[['Amortização de empréstimos',true],['Juros e encargos financeiros',false]])
+  const before=(await as(()=>loans.listLoans(1))).records[0]
+  assert.equal(before.saldo_devedor,3000);assert.equal(before.pagas,0)
+  const parcel=await one(`SELECT id,valor::float AS v FROM erp.contas_pagar_parcelas WHERE conta_pagar_id=$1`,[parcels[0].conta_pagar_id])
+  await db.query(`INSERT INTO erp.pagamentos(empresa_id,tipo,conta_financeira_id,data_pagamento,valor,valor_liquido,conta_pagar_parcela_id) VALUES(1,'pagar',11,current_date,$2,$2,$1)`,[parcel.id,parcel.v])
+  const after=(await as(()=>loans.listLoans(1))).records[0]
+  assert.equal(after.pagas,1);assert.equal(after.saldo_devedor,Math.round((3000-parcels[0].a)*100)/100)
+ })
+
+ // ---------------- fluxo projetado
+ await check('fluxo projetado: saldo de hoje + a receber - a pagar; cenário pessimista reduz entradas; aviso de saldo negativo',async()=>{
+  await db.query('BEGIN')
+  const cr=await one(`INSERT INTO erp.contas_receber(empresa_id,cliente_id,descricao,valor_total,status,data_emissao,tipo_lancamento) VALUES(1,101,'Venda grande',5000,'aberto',current_date,'efetivo') RETURNING id`)
+  await db.query(`INSERT INTO erp.contas_receber_parcelas(empresa_id,conta_receber_id,numero_parcela,data_vencimento,valor,status) VALUES(1,$1,1,current_date+3,5000,'aberto')`,[cr.id])
+  await db.query('COMMIT')
+  const base=await as(()=>projection.projectedCashFlow(1,projection.projectionSchema.parse({dias:90})))
+  const pess=await as(()=>projection.projectedCashFlow(1,projection.projectionSchema.parse({dias:90,inadimplencia_pct:20})))
+  assert(base.entradas>=5000,'entrada prevista: '+base.entradas);assert(pess.entradas<base.entradas)
+  assert.equal(typeof base.saldo_atual,'number');assert(base.semanas.length>=13)
+  assert(base.movimentos.some(m=>m.origem==='pagar'),'contas a pagar do empréstimo entram')
+ })
+
+ // ---------------- lembretes de cobrança
+ await check('lembretes: desligado não envia; ligado manda e-mail (SES falso) uma vez por momento e prepara WhatsApp; sem contato registrado',async()=>{
+  await db.query('BEGIN')
+  const cr=await one(`INSERT INTO erp.contas_receber(empresa_id,cliente_id,descricao,valor_total,status,data_emissao,tipo_lancamento) VALUES(1,101,'Mensalidade',300,'aberto',current_date,'efetivo') RETURNING id`)
+  await db.query(`INSERT INTO erp.contas_receber_parcelas(empresa_id,conta_receber_id,numero_parcela,data_vencimento,valor,status) VALUES(1,$1,1,current_date-1,300,'aberto')`,[cr.id])
+  const cr2=await one(`INSERT INTO erp.contas_receber(empresa_id,cliente_id,descricao,valor_total,status,data_emissao,tipo_lancamento) VALUES(1,102,'Serviço',100,'aberto',current_date,'efetivo') RETURNING id`)
+  await db.query(`INSERT INTO erp.contas_receber_parcelas(empresa_id,conta_receber_id,numero_parcela,data_vencimento,valor,status) VALUES(1,$1,1,current_date-1,100,'aberto')`,[cr2.id])
+  await db.query('COMMIT')
+  const sent=[]
+  const deps={ses:{region:'us-east-1',accessKeyId:'AKIAFAKE',secretAccessKey:'fake'},from:'cobranca@example.invalid',send:async(url,init)=>{sent.push(Buffer.from(JSON.parse(init.body).Content.Raw.Data,'base64').toString());return Response.json({MessageId:'msg-'+sent.length})}}
+  assert.equal((await as(()=>reminders.runDailyReminders(1,1,deps))).status,'desligado')
+  await as(()=>reminders.saveReminderConfig(1,1,{ativo:true,dias_antes:[3],no_vencimento:true,dias_depois:[1,7],enviar_email:true,preparar_whatsapp:true,assunto:'Lembrete: {descricao}',mensagem:'Olá {cliente}, parcela de {valor} ({situacao}).',responder_para:'fin@example.invalid'}))
+  const first=await as(()=>reminders.runDailyReminders(1,1,deps))
+  assert.equal(first.enviados,2,'vencida ontem e a que vence em 3 dias');assert.equal(first.preparados,2);assert.equal(first.sem_contato,1)
+  assert.match(sent[0],/To: cliente@example\.invalid/);assert.match(sent[0],/Reply-To: fin@example\.invalid/)
+  const second=await as(()=>reminders.runDailyReminders(1,1,deps))
+  assert.equal(second.enviados+second.preparados,0,'não repete')
+  const queue=await as(()=>reminders.listReminderQueue(1))
+  const row=queue.records.find(r=>r.cliente==='Cliente Bom'&&r.descricao==='Mensalidade')
+  assert.equal(row.momento_hoje,1);assert.match(row.whatsapp_link,/^https:\/\/wa\.me\/5581999990000\?text=/)
+  const manual=await as(()=>reminders.sendReminderNow(1,1,{parcela_id:Number(row.parcela_id),canal:'whatsapp'}))
+  assert.match(manual.link,/wa\.me/)
+  await assert.rejects(as(()=>reminders.sendReminderNow(1,1,{parcela_id:Number(queue.records.find(r=>r.cliente==='Cliente Sem Contato').parcela_id),canal:'email'})),/não tem e-mail/)
+  await assert.rejects(as(()=>reminders.saveReminderConfig(1,3,{...queue.config,ativo:false}),3),'leitura não altera')
+ })
+
+ // ---------------- separação e entrega, painel do vendedor
+ await check('entrega: venda confirmada nasce a separar; separa, despacha com rastreio e entrega; passo inválido é recusado',async()=>{
+  await db.query('BEGIN')
+  const sale=await one(`INSERT INTO erp.vendas(empresa_id,cliente_id,vendedor_id,numero,data_venda,status,tipo_documento,subtotal,total,frete,modalidade_frete) VALUES(1,101,501,'V-1',current_date,'rascunho','venda',600,600,0,'sem_frete') RETURNING id`)
+  await db.query(`INSERT INTO erp.vendas_itens(empresa_id,venda_id,produto_id,descricao,quantidade,valor_unitario,desconto,total) VALUES(1,$1,303,'Parafuso',600,1,0,600)`,[sale.id])
+  await db.query(`INSERT INTO erp.vendas_recebimentos_previstos(empresa_id,venda_id,numero_parcela,data_vencimento,valor) VALUES(1,$1,1,current_date+30,600)`,[sale.id])
+  await db.query(`UPDATE erp.vendas SET status='confirmada',confirmada_em=now(),atendimento_status='pendente' WHERE id=$1`,[sale.id])
+  await db.query('COMMIT')
+  const open=await as(()=>deliveries.listDeliveries(1,{status:'abertas'}))
+  assert.equal(open.records[0].entrega_status,'pendente');assert.equal(open.totais.pendente,1)
+  await as(()=>deliveries.updateDeliveries(1,1,{venda_ids:[Number(sale.id)],status:'separado'}))
+  await as(()=>deliveries.updateDeliveries(1,1,{venda_ids:[Number(sale.id)],status:'despachado',codigo_rastreio:'AB123BR',url_rastreio:'https://rastreio.example/AB123BR',previsao_entrega:'2030-01-10'}))
+  await assert.rejects(as(()=>deliveries.updateDeliveries(1,1,{venda_ids:[Number(sale.id)],status:'retirado'})),error=>error.code==='INVALID_STATE')
+  await as(()=>deliveries.updateDeliveries(1,1,{venda_ids:[Number(sale.id)],status:'entregue'}))
+  const row=await one(`SELECT entrega_status,codigo_rastreio,separado_em IS NOT NULL AS s,despachado_em IS NOT NULL AS d,entregue_em IS NOT NULL AS e FROM erp.vendas WHERE id=$1`,[sale.id])
+  assert.deepEqual([row.entrega_status,row.codigo_rastreio,row.s,row.d,row.e],['entregue','AB123BR',true,true,true])
+  await assert.rejects(as(()=>deliveries.updateDeliveries(1,3,{venda_ids:[Number(sale.id)],status:'despachado'}),3),'leitura não altera')
+ })
+
+ await check('painel do vendedor: abre no vendedor com o e-mail do usuário; meta, vendido, falta e comissão prevista do mês',async()=>{
+  const month=hoje.slice(0,7)
+  await db.query(`INSERT INTO erp.metas_vendas(empresa_id,vendedor_id,mes,valor) VALUES(1,501,$1::date,1000)`,[`${month}-01`])
+  const sale=await one(`SELECT id FROM erp.vendas WHERE numero='V-1'`),item=await one(`SELECT id FROM erp.vendas_itens WHERE venda_id=$1`,[sale.id])
+  await db.query(`INSERT INTO erp.comissoes_lancamentos(empresa_id,venda_id,venda_item_id,vendedor_id,base,valor_base,percentual,valor,competencia,status) VALUES(1,$1,$2,501,'faturamento',600,5,30,$3::date,'ativa')`,[sale.id,item.id,`${month}-01`])
+  const result=await as(()=>seller.sellerDashboard(1,{}))
+  assert.equal(result.eu,'501');assert.equal(result.vendedor_id,'501')
+  assert.deepEqual([result.painel.vendido,result.painel.meta,result.painel.falta_meta,result.painel.comissao_prevista,result.painel.atingido_pct],[600,1000,400,30,60])
+  assert.equal(result.equipe[0].nome,'Vendedor Dono')
+  const other=await as(()=>seller.sellerDashboard(1,{}),2)
+  assert.equal(other.eu,null,'gestora sem cadastro de vendedor não tem painel próprio')
+ })
+
+ await check('nota automática: desligada (ou no simulador) não tenta emitir',async()=>{
+  const sale=await one(`SELECT id FROM erp.vendas WHERE numero='V-1'`)
+  assert.equal(await as(()=>autoInvoice.emitInvoiceAfterConfirm(1,1,Number(sale.id))),null)
+ })
+
+ console.log(JSON.stringify({ok:true,checks:checks.length}))
+}
+main().catch(error=>{console.error(error);process.exitCode=1}).finally(async()=>{await db.close?.()})

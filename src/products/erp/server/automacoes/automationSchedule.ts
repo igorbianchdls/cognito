@@ -3,6 +3,9 @@ import { runWithErpDatabaseContext } from '@/lib/erpDatabaseContext'
 import { runErpAutomation } from '../servicos/ordensServicoRepository'
 import { listFiscalProviders } from '../fiscal/providers/registry'
 import { consultPendingFiscalNotes } from '../fiscal/nfse/providerReturns'
+import { runDailyReminders } from '../financeiro/collectionReminders'
+import { syncReceivedInvoices } from '../fiscal/nfe/receivedInvoicesRepository'
+import { ErpDomainError } from '../../shared/erpErrors'
 import { DEFAULT_ERP_TIME_ZONE, businessDay, normalizeTimeZone } from '@/products/erp/shared/businessDate'
 
 const routineTypes = ['contratos', 'recorrencias_financeiras', 'titulos_vencidos', 'indicadores', 'estoque_minimo'] as const
@@ -41,6 +44,21 @@ async function runTenantAutomations(
     } catch (error) {
       results.push({ tenantId: tenant.empresa_id, routine: 'notas_fiscais_pendentes', status: 'falha', error: error instanceof Error ? error.message.slice(0, 500) : 'Falha desconhecida.' })
     }
+  }
+  // Lembretes de cobrança do dia (só quando a empresa ligou).
+  try {
+    const reminders = await runDailyReminders(tenant.empresa_id, tenant.actor_id)
+    if (reminders.status !== 'desligado') results.push({ tenantId: tenant.empresa_id, routine: 'lembretes_cobranca', status: reminders.falhas ? 'falha' : 'concluida', ...(reminders.falhas ? { error: `${reminders.falhas} e-mail(s) não saíram.` } : {}) })
+  } catch (error) {
+    results.push({ tenantId: tenant.empresa_id, routine: 'lembretes_cobranca', status: 'falha', error: error instanceof Error ? error.message.slice(0, 500) : 'Falha desconhecida.' })
+  }
+  // Notas emitidas contra a empresa: busca as novas no provedor real. Sem provedor ou sem chave, não é falha.
+  try {
+    await syncReceivedInvoices(tenant.empresa_id, tenant.actor_id)
+    results.push({ tenantId: tenant.empresa_id, routine: 'notas_recebidas', status: 'concluida' })
+  } catch (error) {
+    const notConfigured = error instanceof ErpDomainError && ['INVALID_STATE', 'VALIDATION_ERROR'].includes(error.code)
+    if (!notConfigured) results.push({ tenantId: tenant.empresa_id, routine: 'notas_recebidas', status: 'falha', error: error instanceof Error ? error.message.slice(0, 500) : 'Falha desconhecida.' })
   }
   return results
 }

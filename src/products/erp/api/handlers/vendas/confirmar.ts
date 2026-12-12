@@ -7,6 +7,7 @@ import { NextResponse } from 'next/server'
 
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
 import { confirmErpSale } from '@/products/erp/server/core/repository'
+import { emitInvoiceAfterConfirm } from '@/products/erp/server/vendas/autoInvoice'
 
 /** Corpo aceito (também documenta a API v1). */
 export const corpoConfirmar = z.object({values:z.object({expectedVersion:erpVersionSchema,motivo:z.string().max(1000).optional(),liberarCreditoMotivo:z.string().trim().min(3).max(500).optional()}).strict()}).strict()
@@ -37,7 +38,9 @@ type RouteContext = {
       creditOverrideReason: action.values.liberarCreditoMotivo,
     })
 
-    return NextResponse.json(result)
+    // Opção da empresa: emite a NF-e logo depois de confirmar; o resultado vai junto, sem desfazer a venda.
+    const notaAutomatica = await emitInvoiceAfterConfirm(tenant.tenantId, tenant.sharedUserId, saleId).catch(() => null)
+    return NextResponse.json(notaAutomatica ? { ...result, nota_automatica: notaAutomatica } : result)
   } catch (error) {
     return erpFailureResponse(error)
   }

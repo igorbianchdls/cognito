@@ -1,5 +1,5 @@
 {
- "date": "2026-12-12T18:35:51.230Z",
+ "date": "2026-12-12T23:24:08.690Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -452,6 +452,272 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "aprovacoes",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "aprovacoes",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "aprovacoes",
+   "column_name": "tipo",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "aprovacoes",
+   "column_name": "documento_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "aprovacoes",
+   "column_name": "valor",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 14,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "aprovacoes",
+   "column_name": "descricao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "aprovacoes",
+   "column_name": "motivo",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "aprovacoes",
+   "column_name": "status",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'pendente'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "aprovacoes",
+   "column_name": "detalhes",
+   "data_type": "jsonb",
+   "udt_name": "jsonb",
+   "is_nullable": "NO",
+   "column_default": "'{}'::jsonb",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "aprovacoes",
+   "column_name": "solicitado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "aprovacoes",
+   "column_name": "solicitado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "aprovacoes",
+   "column_name": "decidido_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "aprovacoes",
+   "column_name": "decidido_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "aprovacoes",
+   "column_name": "observacao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "aprovacoes_config",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "aprovacoes_config",
+   "column_name": "pagamento_limite",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 14,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "aprovacoes_config",
+   "column_name": "compra_limite",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 14,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "aprovacoes_config",
+   "column_name": "atualizado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "aprovacoes_config",
+   "column_name": "atualizado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
    "table_name": "arquivos",
    "column_name": "id",
    "data_type": "bigint",
@@ -761,6 +1027,580 @@
   {
    "table_schema": "erp",
    "table_name": "cadastros_eventos",
+   "column_name": "criado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_corporativos",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_corporativos",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_corporativos",
+   "column_name": "nome",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_corporativos",
+   "column_name": "final",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_corporativos",
+   "column_name": "emissor_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_corporativos",
+   "column_name": "dia_fechamento",
+   "data_type": "integer",
+   "udt_name": "int4",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 32,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_corporativos",
+   "column_name": "dia_vencimento",
+   "data_type": "integer",
+   "udt_name": "int4",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 32,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_corporativos",
+   "column_name": "limite",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 14,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_corporativos",
+   "column_name": "conta_financeira_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_corporativos",
+   "column_name": "categoria_padrao_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_corporativos",
+   "column_name": "ativo",
+   "data_type": "boolean",
+   "udt_name": "bool",
+   "is_nullable": "NO",
+   "column_default": "true",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_corporativos",
+   "column_name": "criado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_corporativos",
+   "column_name": "criado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_faturas",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_faturas",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_faturas",
+   "column_name": "cartao_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_faturas",
+   "column_name": "competencia",
+   "data_type": "date",
+   "udt_name": "date",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_faturas",
+   "column_name": "fechamento_em",
+   "data_type": "date",
+   "udt_name": "date",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_faturas",
+   "column_name": "vencimento_em",
+   "data_type": "date",
+   "udt_name": "date",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_faturas",
+   "column_name": "total",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "NO",
+   "column_default": "0",
+   "numeric_precision": 14,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_faturas",
+   "column_name": "total_banco",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 14,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_faturas",
+   "column_name": "status",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'fechada'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_faturas",
+   "column_name": "conta_pagar_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_faturas",
+   "column_name": "fechada_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_faturas",
+   "column_name": "fechada_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "column_name": "cartao_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "column_name": "data",
+   "data_type": "date",
+   "udt_name": "date",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "column_name": "descricao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "column_name": "valor",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 14,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "column_name": "categoria_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "column_name": "centro_custo_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "column_name": "competencia_fatura",
+   "data_type": "date",
+   "udt_name": "date",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "column_name": "parcela",
+   "data_type": "integer",
+   "udt_name": "int4",
+   "is_nullable": "NO",
+   "column_default": "1",
+   "numeric_precision": 32,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "column_name": "parcelas",
+   "data_type": "integer",
+   "udt_name": "int4",
+   "is_nullable": "NO",
+   "column_default": "1",
+   "numeric_precision": 32,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "column_name": "grupo",
+   "data_type": "uuid",
+   "udt_name": "uuid",
+   "is_nullable": "NO",
+   "column_default": "gen_random_uuid()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "column_name": "fatura_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "column_name": "excluido_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "column_name": "criado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_lancamentos",
    "column_name": "criado_por",
    "data_type": "bigint",
    "udt_name": "int8",
@@ -6354,6 +7194,20 @@
    "column_default": null,
    "numeric_precision": 7,
    "numeric_scale": 4,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "column_name": "emitir_nota_ao_confirmar",
+   "data_type": "boolean",
+   "udt_name": "bool",
+   "is_nullable": "NO",
+   "column_default": "false",
+   "numeric_precision": null,
+   "numeric_scale": null,
    "is_identity": "NO",
    "is_generated": "NEVER",
    "generation_expression": null
@@ -12170,6 +13024,384 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "emprestimos",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos",
+   "column_name": "descricao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos",
+   "column_name": "tipo",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'emprestimo'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos",
+   "column_name": "credor_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos",
+   "column_name": "valor_principal",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 14,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos",
+   "column_name": "taxa_mensal",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 9,
+   "numeric_scale": 6,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos",
+   "column_name": "parcelas",
+   "data_type": "integer",
+   "udt_name": "int4",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 32,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos",
+   "column_name": "sistema",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'price'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos",
+   "column_name": "data_contratacao",
+   "data_type": "date",
+   "udt_name": "date",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos",
+   "column_name": "primeiro_vencimento",
+   "data_type": "date",
+   "udt_name": "date",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos",
+   "column_name": "conta_financeira_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos",
+   "column_name": "categoria_amortizacao_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos",
+   "column_name": "categoria_juros_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos",
+   "column_name": "status",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'ativo'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos",
+   "column_name": "observacoes",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos",
+   "column_name": "criado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos",
+   "column_name": "criado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos_parcelas",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos_parcelas",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos_parcelas",
+   "column_name": "emprestimo_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos_parcelas",
+   "column_name": "numero",
+   "data_type": "integer",
+   "udt_name": "int4",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 32,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos_parcelas",
+   "column_name": "vencimento",
+   "data_type": "date",
+   "udt_name": "date",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos_parcelas",
+   "column_name": "amortizacao",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 14,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos_parcelas",
+   "column_name": "juros",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 14,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos_parcelas",
+   "column_name": "saldo_devedor",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 14,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos_parcelas",
+   "column_name": "conta_pagar_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
    "table_name": "entidades",
    "column_name": "id",
    "data_type": "bigint",
@@ -15614,6 +16846,342 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "lembretes_cobranca_config",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_config",
+   "column_name": "ativo",
+   "data_type": "boolean",
+   "udt_name": "bool",
+   "is_nullable": "NO",
+   "column_default": "false",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_config",
+   "column_name": "dias_antes",
+   "data_type": "ARRAY",
+   "udt_name": "_int4",
+   "is_nullable": "NO",
+   "column_default": "ARRAY[3]",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_config",
+   "column_name": "no_vencimento",
+   "data_type": "boolean",
+   "udt_name": "bool",
+   "is_nullable": "NO",
+   "column_default": "true",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_config",
+   "column_name": "dias_depois",
+   "data_type": "ARRAY",
+   "udt_name": "_int4",
+   "is_nullable": "NO",
+   "column_default": "ARRAY[1, 7]",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_config",
+   "column_name": "enviar_email",
+   "data_type": "boolean",
+   "udt_name": "bool",
+   "is_nullable": "NO",
+   "column_default": "true",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_config",
+   "column_name": "preparar_whatsapp",
+   "data_type": "boolean",
+   "udt_name": "bool",
+   "is_nullable": "NO",
+   "column_default": "true",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_config",
+   "column_name": "assunto",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'Lembrete de pagamento: {descricao}'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_config",
+   "column_name": "mensagem",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'Olá, {cliente}.\n\nEste é um lembrete da parcela de {valor} com vencimento em {vencimento} ({situacao}).\n\nReferência: {descricao}.\n\nSe já pagou, por favor desconsidere esta mensagem.\n\n{empresa}'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_config",
+   "column_name": "responder_para",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_config",
+   "column_name": "atualizado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_config",
+   "column_name": "atualizado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_envios",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_envios",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_envios",
+   "column_name": "parcela_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_envios",
+   "column_name": "momento",
+   "data_type": "integer",
+   "udt_name": "int4",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 32,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_envios",
+   "column_name": "canal",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_envios",
+   "column_name": "destinatario",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_envios",
+   "column_name": "status",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_envios",
+   "column_name": "erro",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_envios",
+   "column_name": "manual",
+   "data_type": "boolean",
+   "udt_name": "bool",
+   "is_nullable": "NO",
+   "column_default": "false",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_envios",
+   "column_name": "referencia_externa",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_envios",
+   "column_name": "enviado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_envios",
+   "column_name": "enviado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
    "table_name": "locais_estoque",
    "column_name": "id",
    "data_type": "bigint",
@@ -15845,6 +17413,258 @@
    "is_nullable": "NO",
    "column_default": "1",
    "numeric_precision": 32,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lotes_estoque",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lotes_estoque",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lotes_estoque",
+   "column_name": "produto_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lotes_estoque",
+   "column_name": "local_estoque_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lotes_estoque",
+   "column_name": "lote",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lotes_estoque",
+   "column_name": "validade",
+   "data_type": "date",
+   "udt_name": "date",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lotes_estoque",
+   "column_name": "fabricacao",
+   "data_type": "date",
+   "udt_name": "date",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lotes_estoque",
+   "column_name": "quantidade",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "NO",
+   "column_default": "0",
+   "numeric_precision": 18,
+   "numeric_scale": 4,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lotes_estoque",
+   "column_name": "criado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lotes_estoque",
+   "column_name": "atualizado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lotes_movimentos",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lotes_movimentos",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lotes_movimentos",
+   "column_name": "lote_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lotes_movimentos",
+   "column_name": "movimentacao_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lotes_movimentos",
+   "column_name": "quantidade",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 18,
+   "numeric_scale": 4,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lotes_movimentos",
+   "column_name": "motivo",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lotes_movimentos",
+   "column_name": "criado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lotes_movimentos",
+   "column_name": "criado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
    "numeric_scale": 0,
    "is_identity": "NO",
    "is_generated": "NEVER",
@@ -20346,6 +22166,216 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "numeros_serie",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "numeros_serie",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "numeros_serie",
+   "column_name": "produto_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "numeros_serie",
+   "column_name": "numero",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "numeros_serie",
+   "column_name": "status",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'em_estoque'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "numeros_serie",
+   "column_name": "local_estoque_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "numeros_serie",
+   "column_name": "entrada_movimentacao_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "numeros_serie",
+   "column_name": "saida_movimentacao_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "numeros_serie",
+   "column_name": "compra_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "numeros_serie",
+   "column_name": "venda_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "numeros_serie",
+   "column_name": "entrada_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "numeros_serie",
+   "column_name": "saida_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "numeros_serie",
+   "column_name": "observacao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "numeros_serie",
+   "column_name": "criado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "numeros_serie",
+   "column_name": "atualizado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
    "table_name": "operacoes_estoque",
    "column_name": "id",
    "data_type": "bigint",
@@ -22860,6 +24890,48 @@
    "column_default": null,
    "numeric_precision": null,
    "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "produtos",
+   "column_name": "controla_lote",
+   "data_type": "boolean",
+   "udt_name": "bool",
+   "is_nullable": "NO",
+   "column_default": "false",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "produtos",
+   "column_name": "controla_serie",
+   "data_type": "boolean",
+   "udt_name": "bool",
+   "is_nullable": "NO",
+   "column_default": "false",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "produtos",
+   "column_name": "dias_alerta_validade",
+   "data_type": "integer",
+   "udt_name": "int4",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 32,
+   "numeric_scale": 0,
    "is_identity": "NO",
    "is_generated": "NEVER",
    "generation_expression": null
@@ -27850,6 +29922,104 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "vendas",
+   "column_name": "entrega_status",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'pendente'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "vendas",
+   "column_name": "codigo_rastreio",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "vendas",
+   "column_name": "url_rastreio",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "vendas",
+   "column_name": "separado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "vendas",
+   "column_name": "despachado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "vendas",
+   "column_name": "entregue_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "vendas",
+   "column_name": "entrega_observacao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
    "table_name": "vendas_arquivos",
    "column_name": "id",
    "data_type": "bigint",
@@ -30380,6 +32550,158 @@
   },
   {
    "schema": "erp",
+   "table_name": "aprovacoes",
+   "name": "aprovacoes_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((status <> ALL (ARRAY['aprovada'::text, 'recusada'::text])) OR ((decidido_por IS NOT NULL) AND (decidido_em IS NOT NULL))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "aprovacoes",
+   "name": "aprovacoes_check1",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((status <> 'aprovada'::text) OR (solicitado_por IS NULL) OR (decidido_por <> solicitado_por)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "aprovacoes",
+   "name": "aprovacoes_decidido_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (decidido_por) REFERENCES shared.usuarios(id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "aprovacoes",
+   "name": "aprovacoes_descricao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((length(btrim(descricao)) >= 1) AND (length(btrim(descricao)) <= 300)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "aprovacoes",
+   "name": "aprovacoes_detalhes_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((jsonb_typeof(detalhes) = 'object'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "aprovacoes",
+   "name": "aprovacoes_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "aprovacoes",
+   "name": "aprovacoes_empresa_id_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "aprovacoes",
+   "name": "aprovacoes_motivo_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((motivo IS NULL) OR (length(motivo) <= 500)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "aprovacoes",
+   "name": "aprovacoes_observacao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((observacao IS NULL) OR (length(observacao) <= 500)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "aprovacoes",
+   "name": "aprovacoes_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "aprovacoes",
+   "name": "aprovacoes_solicitado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (solicitado_por) REFERENCES shared.usuarios(id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "aprovacoes",
+   "name": "aprovacoes_status_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((status = ANY (ARRAY['pendente'::text, 'aprovada'::text, 'recusada'::text, 'cancelada'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "aprovacoes",
+   "name": "aprovacoes_tipo_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((tipo = ANY (ARRAY['pagamento'::text, 'compra'::text, 'desconto'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "aprovacoes",
+   "name": "aprovacoes_valor_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((valor >= (0)::numeric))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "aprovacoes_config",
+   "name": "aprovacoes_config_atualizado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (atualizado_por) REFERENCES shared.usuarios(id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "aprovacoes_config",
+   "name": "aprovacoes_config_compra_limite_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((compra_limite IS NULL) OR (compra_limite > (0)::numeric)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "aprovacoes_config",
+   "name": "aprovacoes_config_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "aprovacoes_config",
+   "name": "aprovacoes_config_pagamento_limite_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((pagamento_limite IS NULL) OR (pagamento_limite > (0)::numeric)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "aprovacoes_config",
+   "name": "aprovacoes_config_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (empresa_id)"
+  },
+  {
+   "schema": "erp",
    "table_name": "arquivos",
    "name": "arquivos_atualizado_por_fkey",
    "type": "f",
@@ -30497,6 +32819,230 @@
    "type": "c",
    "validated": true,
    "definition": "CHECK ((versao > 0))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_corporativos",
+   "name": "cartoes_corporativos_criado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (criado_por) REFERENCES shared.usuarios(id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_corporativos",
+   "name": "cartoes_corporativos_dia_fechamento_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((dia_fechamento >= 1) AND (dia_fechamento <= 28)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_corporativos",
+   "name": "cartoes_corporativos_dia_vencimento_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((dia_vencimento >= 1) AND (dia_vencimento <= 28)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_corporativos",
+   "name": "cartoes_corporativos_empresa_id_emissor_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, emissor_id) REFERENCES erp.entidades(empresa_id, id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_corporativos",
+   "name": "cartoes_corporativos_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_corporativos",
+   "name": "cartoes_corporativos_empresa_id_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_corporativos",
+   "name": "cartoes_corporativos_final_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((final IS NULL) OR (final ~ '^[0-9]{4}$'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_corporativos",
+   "name": "cartoes_corporativos_limite_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((limite IS NULL) OR (limite > (0)::numeric)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_corporativos",
+   "name": "cartoes_corporativos_nome_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((length(btrim(nome)) >= 2) AND (length(btrim(nome)) <= 80)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_corporativos",
+   "name": "cartoes_corporativos_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_faturas",
+   "name": "cartoes_faturas_competencia_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((EXTRACT(day FROM competencia) = (1)::numeric))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_faturas",
+   "name": "cartoes_faturas_empresa_id_cartao_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, cartao_id) REFERENCES erp.cartoes_corporativos(empresa_id, id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_faturas",
+   "name": "cartoes_faturas_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_faturas",
+   "name": "cartoes_faturas_empresa_id_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_faturas",
+   "name": "cartoes_faturas_fechada_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (fechada_por) REFERENCES shared.usuarios(id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_faturas",
+   "name": "cartoes_faturas_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_faturas",
+   "name": "cartoes_faturas_status_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((status = ANY (ARRAY['fechada'::text, 'cancelada'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "name": "cartoes_lancamentos_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((((parcelas >= 1) AND (parcelas <= 48)) AND (parcela <= parcelas)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "name": "cartoes_lancamentos_competencia_fatura_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((EXTRACT(day FROM competencia_fatura) = (1)::numeric))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "name": "cartoes_lancamentos_criado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (criado_por) REFERENCES shared.usuarios(id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "name": "cartoes_lancamentos_descricao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((length(btrim(descricao)) >= 1) AND (length(btrim(descricao)) <= 200)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "name": "cartoes_lancamentos_empresa_id_cartao_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, cartao_id) REFERENCES erp.cartoes_corporativos(empresa_id, id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "name": "cartoes_lancamentos_empresa_id_fatura_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, fatura_id) REFERENCES erp.cartoes_faturas(empresa_id, id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "name": "cartoes_lancamentos_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "name": "cartoes_lancamentos_empresa_id_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "name": "cartoes_lancamentos_parcela_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((parcela >= 1))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "name": "cartoes_lancamentos_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "name": "cartoes_lancamentos_valor_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((valor <> (0)::numeric))"
   },
   {
    "schema": "erp",
@@ -35068,6 +37614,190 @@
   },
   {
    "schema": "erp",
+   "table_name": "emprestimos",
+   "name": "emprestimos_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((primeiro_vencimento >= data_contratacao))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "emprestimos",
+   "name": "emprestimos_criado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (criado_por) REFERENCES shared.usuarios(id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "emprestimos",
+   "name": "emprestimos_descricao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((length(btrim(descricao)) >= 2) AND (length(btrim(descricao)) <= 120)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "emprestimos",
+   "name": "emprestimos_empresa_id_credor_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, credor_id) REFERENCES erp.entidades(empresa_id, id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "emprestimos",
+   "name": "emprestimos_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "emprestimos",
+   "name": "emprestimos_empresa_id_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "emprestimos",
+   "name": "emprestimos_observacoes_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((observacoes IS NULL) OR (length(observacoes) <= 1000)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "emprestimos",
+   "name": "emprestimos_parcelas_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((parcelas >= 1) AND (parcelas <= 480)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "emprestimos",
+   "name": "emprestimos_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "emprestimos",
+   "name": "emprestimos_sistema_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((sistema = ANY (ARRAY['price'::text, 'sac'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "emprestimos",
+   "name": "emprestimos_status_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((status = ANY (ARRAY['ativo'::text, 'quitado'::text, 'cancelado'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "emprestimos",
+   "name": "emprestimos_taxa_mensal_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((taxa_mensal >= (0)::numeric) AND (taxa_mensal <= (30)::numeric)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "emprestimos",
+   "name": "emprestimos_tipo_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((tipo = ANY (ARRAY['emprestimo'::text, 'financiamento'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "emprestimos",
+   "name": "emprestimos_valor_principal_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((valor_principal > (0)::numeric))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "emprestimos_parcelas",
+   "name": "emprestimos_parcelas_amortizacao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((amortizacao >= (0)::numeric))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "emprestimos_parcelas",
+   "name": "emprestimos_parcelas_empresa_id_emprestimo_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, emprestimo_id) REFERENCES erp.emprestimos(empresa_id, id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "emprestimos_parcelas",
+   "name": "emprestimos_parcelas_empresa_id_emprestimo_id_numero_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, emprestimo_id, numero)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "emprestimos_parcelas",
+   "name": "emprestimos_parcelas_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "emprestimos_parcelas",
+   "name": "emprestimos_parcelas_empresa_id_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "emprestimos_parcelas",
+   "name": "emprestimos_parcelas_juros_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((juros >= (0)::numeric))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "emprestimos_parcelas",
+   "name": "emprestimos_parcelas_numero_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((numero >= 1))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "emprestimos_parcelas",
+   "name": "emprestimos_parcelas_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "emprestimos_parcelas",
+   "name": "emprestimos_parcelas_saldo_devedor_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((saldo_devedor >= (0)::numeric))"
+  },
+  {
+   "schema": "erp",
    "table_name": "entidades",
    "name": "entidades_atualizado_por_fkey",
    "type": "f",
@@ -36236,6 +38966,94 @@
   },
   {
    "schema": "erp",
+   "table_name": "lembretes_cobranca_config",
+   "name": "lembretes_assunto_tamanho",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((length(assunto) >= 3) AND (length(assunto) <= 200)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "lembretes_cobranca_config",
+   "name": "lembretes_cobranca_config_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE CASCADE"
+  },
+  {
+   "schema": "erp",
+   "table_name": "lembretes_cobranca_config",
+   "name": "lembretes_cobranca_config_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (empresa_id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "lembretes_cobranca_config",
+   "name": "lembretes_dias_antes_validos",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((dias_antes <@ ARRAY[1, 2, 3, 4, 5, 6, 7, 10, 15, 30]))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "lembretes_cobranca_config",
+   "name": "lembretes_dias_depois_validos",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((dias_depois <@ ARRAY[1, 2, 3, 5, 7, 10, 15, 20, 30, 45, 60, 90]))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "lembretes_cobranca_config",
+   "name": "lembretes_mensagem_tamanho",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((length(mensagem) >= 10) AND (length(mensagem) <= 4000)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "lembretes_cobranca_envios",
+   "name": "lembretes_cobranca_envios_canal_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((canal = ANY (ARRAY['email'::text, 'whatsapp'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "lembretes_cobranca_envios",
+   "name": "lembretes_cobranca_envios_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE CASCADE"
+  },
+  {
+   "schema": "erp",
+   "table_name": "lembretes_cobranca_envios",
+   "name": "lembretes_cobranca_envios_empresa_id_parcela_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, parcela_id) REFERENCES erp.contas_receber_parcelas(empresa_id, id) ON DELETE CASCADE"
+  },
+  {
+   "schema": "erp",
+   "table_name": "lembretes_cobranca_envios",
+   "name": "lembretes_cobranca_envios_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "lembretes_cobranca_envios",
+   "name": "lembretes_cobranca_envios_status_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((status = ANY (ARRAY['enviado'::text, 'falha'::text, 'preparado'::text, 'sem_contato'::text, 'aberto_whatsapp'::text])))"
+  },
+  {
+   "schema": "erp",
    "table_name": "locais_estoque",
    "name": "locais_estoque_atualizado_por_fkey",
    "type": "f",
@@ -36313,6 +39131,110 @@
    "type": "c",
    "validated": true,
    "definition": "CHECK ((versao > 0))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "lotes_estoque",
+   "name": "lotes_estoque_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((quantidade >= (0)::numeric) OR (lote = 'SEM LOTE'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "lotes_estoque",
+   "name": "lotes_estoque_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "lotes_estoque",
+   "name": "lotes_estoque_empresa_id_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "lotes_estoque",
+   "name": "lotes_estoque_empresa_id_local_estoque_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, local_estoque_id) REFERENCES erp.locais_estoque(empresa_id, id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "lotes_estoque",
+   "name": "lotes_estoque_empresa_id_produto_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, produto_id) REFERENCES erp.produtos(empresa_id, id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "lotes_estoque",
+   "name": "lotes_estoque_empresa_id_produto_id_local_estoque_id_lote_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, produto_id, local_estoque_id, lote)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "lotes_estoque",
+   "name": "lotes_estoque_lote_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((length(btrim(lote)) >= 1) AND (length(btrim(lote)) <= 60)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "lotes_estoque",
+   "name": "lotes_estoque_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "lotes_movimentos",
+   "name": "lotes_movimentos_criado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (criado_por) REFERENCES shared.usuarios(id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "lotes_movimentos",
+   "name": "lotes_movimentos_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "lotes_movimentos",
+   "name": "lotes_movimentos_empresa_id_lote_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, lote_id) REFERENCES erp.lotes_estoque(empresa_id, id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "lotes_movimentos",
+   "name": "lotes_movimentos_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "lotes_movimentos",
+   "name": "lotes_movimentos_quantidade_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((quantidade <> (0)::numeric))"
   },
   {
    "schema": "erp",
@@ -37884,6 +40806,94 @@
   },
   {
    "schema": "erp",
+   "table_name": "numeros_serie",
+   "name": "numeros_serie_atualizado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (atualizado_por) REFERENCES shared.usuarios(id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "numeros_serie",
+   "name": "numeros_serie_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((status = 'em_estoque'::text) = (saida_em IS NULL)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "numeros_serie",
+   "name": "numeros_serie_criado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (criado_por) REFERENCES shared.usuarios(id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "numeros_serie",
+   "name": "numeros_serie_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "numeros_serie",
+   "name": "numeros_serie_empresa_id_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "numeros_serie",
+   "name": "numeros_serie_empresa_id_produto_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, produto_id) REFERENCES erp.produtos(empresa_id, id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "numeros_serie",
+   "name": "numeros_serie_empresa_id_produto_id_numero_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, produto_id, numero)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "numeros_serie",
+   "name": "numeros_serie_numero_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((length(btrim(numero)) >= 1) AND (length(btrim(numero)) <= 80)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "numeros_serie",
+   "name": "numeros_serie_observacao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((observacao IS NULL) OR (length(observacao) <= 300)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "numeros_serie",
+   "name": "numeros_serie_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "numeros_serie",
+   "name": "numeros_serie_status_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((status = ANY (ARRAY['em_estoque'::text, 'vendido'::text, 'baixado'::text])))"
+  },
+  {
+   "schema": "erp",
    "table_name": "operacoes_estoque",
    "name": "operacoes_estoque_chave_idempotencia_check",
    "type": "c",
@@ -38721,6 +41731,14 @@
    "type": "c",
    "validated": true,
    "definition": "CHECK (((cst_pis_cofins IS NULL) OR (cst_pis_cofins ~ '^[0-9]{2}$'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos",
+   "name": "produtos_dias_alerta_validade_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((dias_alerta_validade IS NULL) OR ((dias_alerta_validade >= 0) AND (dias_alerta_validade <= 3650))))"
   },
   {
    "schema": "erp",
@@ -40741,6 +43759,14 @@
   {
    "schema": "erp",
    "table_name": "vendas",
+   "name": "vendas_codigo_rastreio_tamanho",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((codigo_rastreio IS NULL) OR (length(codigo_rastreio) <= 80)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "vendas",
    "name": "vendas_condicao_pagamento_object_chk",
    "type": "c",
    "validated": true,
@@ -40785,6 +43811,14 @@
    "type": "f",
    "validated": true,
    "definition": "FOREIGN KEY (criado_por) REFERENCES shared.usuarios(id) ON DELETE SET NULL"
+  },
+  {
+   "schema": "erp",
+   "table_name": "vendas",
+   "name": "vendas_entrega_status_valido",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((entrega_status = ANY (ARRAY['pendente'::text, 'separado'::text, 'despachado'::text, 'entregue'::text, 'retirado'::text, 'nao_aplicavel'::text])))"
   },
   {
    "schema": "erp",
@@ -41825,6 +44859,62 @@
   },
   {
    "schemaname": "erp",
+   "tablename": "aprovacoes",
+   "indexname": "aprovacoes_decidido_por_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX aprovacoes_decidido_por_idx ON erp.aprovacoes USING btree (decidido_por)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "aprovacoes",
+   "indexname": "aprovacoes_documento_ativa_idx",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX aprovacoes_documento_ativa_idx ON erp.aprovacoes USING btree (empresa_id, tipo, documento_id) WHERE (status = ANY (ARRAY['pendente'::text, 'aprovada'::text]))"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "aprovacoes",
+   "indexname": "aprovacoes_empresa_id_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX aprovacoes_empresa_id_id_key ON erp.aprovacoes USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "aprovacoes",
+   "indexname": "aprovacoes_fila_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX aprovacoes_fila_idx ON erp.aprovacoes USING btree (empresa_id, status, solicitado_em DESC)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "aprovacoes",
+   "indexname": "aprovacoes_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX aprovacoes_pkey ON erp.aprovacoes USING btree (id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "aprovacoes",
+   "indexname": "aprovacoes_solicitado_por_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX aprovacoes_solicitado_por_idx ON erp.aprovacoes USING btree (solicitado_por)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "aprovacoes_config",
+   "indexname": "aprovacoes_config_atualizado_por_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX aprovacoes_config_atualizado_por_idx ON erp.aprovacoes_config USING btree (atualizado_por)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "aprovacoes_config",
+   "indexname": "aprovacoes_config_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX aprovacoes_config_pkey ON erp.aprovacoes_config USING btree (empresa_id)"
+  },
+  {
+   "schemaname": "erp",
    "tablename": "arquivos",
    "indexname": "arquivos_caminho_unico_idx",
    "tablespace": null,
@@ -41878,6 +44968,97 @@
    "indexname": "cadastros_eventos_tenant_id_id_key",
    "tablespace": null,
    "indexdef": "CREATE UNIQUE INDEX cadastros_eventos_tenant_id_id_key ON erp.cadastros_eventos USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "cartoes_corporativos",
+   "indexname": "cartoes_corporativos_criado_por_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX cartoes_corporativos_criado_por_idx ON erp.cartoes_corporativos USING btree (criado_por)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "cartoes_corporativos",
+   "indexname": "cartoes_corporativos_emissor_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX cartoes_corporativos_emissor_idx ON erp.cartoes_corporativos USING btree (empresa_id, emissor_id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "cartoes_corporativos",
+   "indexname": "cartoes_corporativos_empresa_id_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX cartoes_corporativos_empresa_id_id_key ON erp.cartoes_corporativos USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "cartoes_corporativos",
+   "indexname": "cartoes_corporativos_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX cartoes_corporativos_pkey ON erp.cartoes_corporativos USING btree (id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "cartoes_faturas",
+   "indexname": "cartoes_faturas_empresa_id_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX cartoes_faturas_empresa_id_id_key ON erp.cartoes_faturas USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "cartoes_faturas",
+   "indexname": "cartoes_faturas_fechada_por_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX cartoes_faturas_fechada_por_idx ON erp.cartoes_faturas USING btree (fechada_por)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "cartoes_faturas",
+   "indexname": "cartoes_faturas_mes_idx",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX cartoes_faturas_mes_idx ON erp.cartoes_faturas USING btree (empresa_id, cartao_id, competencia) WHERE (status <> 'cancelada'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "cartoes_faturas",
+   "indexname": "cartoes_faturas_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX cartoes_faturas_pkey ON erp.cartoes_faturas USING btree (id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "cartoes_lancamentos",
+   "indexname": "cartoes_lancamentos_criado_por_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX cartoes_lancamentos_criado_por_idx ON erp.cartoes_lancamentos USING btree (criado_por)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "cartoes_lancamentos",
+   "indexname": "cartoes_lancamentos_empresa_id_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX cartoes_lancamentos_empresa_id_id_key ON erp.cartoes_lancamentos USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "cartoes_lancamentos",
+   "indexname": "cartoes_lancamentos_fatura_id_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX cartoes_lancamentos_fatura_id_idx ON erp.cartoes_lancamentos USING btree (empresa_id, fatura_id) WHERE (fatura_id IS NOT NULL)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "cartoes_lancamentos",
+   "indexname": "cartoes_lancamentos_fatura_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX cartoes_lancamentos_fatura_idx ON erp.cartoes_lancamentos USING btree (empresa_id, cartao_id, competencia_fatura) WHERE (excluido_em IS NULL)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "cartoes_lancamentos",
+   "indexname": "cartoes_lancamentos_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX cartoes_lancamentos_pkey ON erp.cartoes_lancamentos USING btree (id)"
   },
   {
    "schemaname": "erp",
@@ -43505,6 +46686,62 @@
   },
   {
    "schemaname": "erp",
+   "tablename": "emprestimos",
+   "indexname": "emprestimos_credor_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX emprestimos_credor_idx ON erp.emprestimos USING btree (empresa_id, credor_id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "emprestimos",
+   "indexname": "emprestimos_criado_por_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX emprestimos_criado_por_idx ON erp.emprestimos USING btree (criado_por)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "emprestimos",
+   "indexname": "emprestimos_empresa_id_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX emprestimos_empresa_id_id_key ON erp.emprestimos USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "emprestimos",
+   "indexname": "emprestimos_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX emprestimos_pkey ON erp.emprestimos USING btree (id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "emprestimos_parcelas",
+   "indexname": "emprestimos_parcelas_conta_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX emprestimos_parcelas_conta_idx ON erp.emprestimos_parcelas USING btree (empresa_id, conta_pagar_id) WHERE (conta_pagar_id IS NOT NULL)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "emprestimos_parcelas",
+   "indexname": "emprestimos_parcelas_empresa_id_emprestimo_id_numero_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX emprestimos_parcelas_empresa_id_emprestimo_id_numero_key ON erp.emprestimos_parcelas USING btree (empresa_id, emprestimo_id, numero)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "emprestimos_parcelas",
+   "indexname": "emprestimos_parcelas_empresa_id_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX emprestimos_parcelas_empresa_id_id_key ON erp.emprestimos_parcelas USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "emprestimos_parcelas",
+   "indexname": "emprestimos_parcelas_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX emprestimos_parcelas_pkey ON erp.emprestimos_parcelas USING btree (id)"
+  },
+  {
+   "schemaname": "erp",
    "tablename": "entidades",
    "indexname": "entidades_categoria_idx",
    "tablespace": null,
@@ -43890,6 +47127,34 @@
   },
   {
    "schemaname": "erp",
+   "tablename": "lembretes_cobranca_config",
+   "indexname": "lembretes_cobranca_config_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX lembretes_cobranca_config_pkey ON erp.lembretes_cobranca_config USING btree (empresa_id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "lembretes_cobranca_envios",
+   "indexname": "lembretes_cobranca_envios_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX lembretes_cobranca_envios_pkey ON erp.lembretes_cobranca_envios USING btree (id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "lembretes_cobranca_envios",
+   "indexname": "lembretes_envio_automatico_unico",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX lembretes_envio_automatico_unico ON erp.lembretes_cobranca_envios USING btree (empresa_id, parcela_id, momento, canal) WHERE (NOT manual)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "lembretes_cobranca_envios",
+   "indexname": "lembretes_envios_empresa_data",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX lembretes_envios_empresa_data ON erp.lembretes_cobranca_envios USING btree (empresa_id, enviado_em DESC)"
+  },
+  {
+   "schemaname": "erp",
    "tablename": "locais_estoque",
    "indexname": "locais_estoque_codigo_unico_idx",
    "tablespace": null,
@@ -43915,6 +47180,69 @@
    "indexname": "locais_estoque_tenant_id_id_key",
    "tablespace": null,
    "indexdef": "CREATE UNIQUE INDEX locais_estoque_tenant_id_id_key ON erp.locais_estoque USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "lotes_estoque",
+   "indexname": "lotes_estoque_empresa_id_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX lotes_estoque_empresa_id_id_key ON erp.lotes_estoque USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "lotes_estoque",
+   "indexname": "lotes_estoque_empresa_id_produto_id_local_estoque_id_lote_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX lotes_estoque_empresa_id_produto_id_local_estoque_id_lote_key ON erp.lotes_estoque USING btree (empresa_id, produto_id, local_estoque_id, lote)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "lotes_estoque",
+   "indexname": "lotes_estoque_local_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX lotes_estoque_local_idx ON erp.lotes_estoque USING btree (empresa_id, local_estoque_id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "lotes_estoque",
+   "indexname": "lotes_estoque_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX lotes_estoque_pkey ON erp.lotes_estoque USING btree (id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "lotes_estoque",
+   "indexname": "lotes_estoque_validade_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX lotes_estoque_validade_idx ON erp.lotes_estoque USING btree (empresa_id, validade) WHERE (quantidade > (0)::numeric)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "lotes_movimentos",
+   "indexname": "lotes_movimentos_criado_por_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX lotes_movimentos_criado_por_idx ON erp.lotes_movimentos USING btree (criado_por)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "lotes_movimentos",
+   "indexname": "lotes_movimentos_lote_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX lotes_movimentos_lote_idx ON erp.lotes_movimentos USING btree (empresa_id, lote_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "lotes_movimentos",
+   "indexname": "lotes_movimentos_mov_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX lotes_movimentos_mov_idx ON erp.lotes_movimentos USING btree (empresa_id, movimentacao_id) WHERE (movimentacao_id IS NOT NULL)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "lotes_movimentos",
+   "indexname": "lotes_movimentos_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX lotes_movimentos_pkey ON erp.lotes_movimentos USING btree (id)"
   },
   {
    "schemaname": "erp",
@@ -44370,6 +47698,55 @@
    "indexname": "numeracoes_pkey",
    "tablespace": null,
    "indexdef": "CREATE UNIQUE INDEX numeracoes_pkey ON erp.numeracoes USING btree (empresa_id, tipo, ano)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "numeros_serie",
+   "indexname": "numeros_serie_atualizado_por_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX numeros_serie_atualizado_por_idx ON erp.numeros_serie USING btree (atualizado_por)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "numeros_serie",
+   "indexname": "numeros_serie_criado_por_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX numeros_serie_criado_por_idx ON erp.numeros_serie USING btree (criado_por)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "numeros_serie",
+   "indexname": "numeros_serie_empresa_id_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX numeros_serie_empresa_id_id_key ON erp.numeros_serie USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "numeros_serie",
+   "indexname": "numeros_serie_empresa_id_produto_id_numero_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX numeros_serie_empresa_id_produto_id_numero_key ON erp.numeros_serie USING btree (empresa_id, produto_id, numero)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "numeros_serie",
+   "indexname": "numeros_serie_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX numeros_serie_pkey ON erp.numeros_serie USING btree (id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "numeros_serie",
+   "indexname": "numeros_serie_status_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX numeros_serie_status_idx ON erp.numeros_serie USING btree (empresa_id, produto_id, status)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "numeros_serie",
+   "indexname": "numeros_serie_venda_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX numeros_serie_venda_idx ON erp.numeros_serie USING btree (empresa_id, venda_id) WHERE (venda_id IS NOT NULL)"
   },
   {
    "schemaname": "erp",
@@ -45235,6 +48612,13 @@
   {
    "schemaname": "erp",
    "tablename": "vendas",
+   "indexname": "vendas_entrega_pendente",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX vendas_entrega_pendente ON erp.vendas USING btree (empresa_id, entrega_status) WHERE ((status = 'confirmada'::text) AND (excluido_em IS NULL))"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "vendas",
    "indexname": "vendas_local_estoque_id_fk_idx",
    "tablespace": null,
    "indexdef": "CREATE INDEX vendas_local_estoque_id_fk_idx ON erp.vendas USING btree (empresa_id, local_estoque_id) WHERE (local_estoque_id IS NOT NULL)"
@@ -45703,6 +49087,66 @@
   },
   {
    "schemaname": "erp",
+   "tablename": "aprovacoes",
+   "policyname": "decidir_aprovacao",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "UPDATE",
+   "qual": "(shared.has_erp_capability(empresa_id, 'erp.configuracoes.gerenciar'::text) OR ((tipo = 'desconto'::text) AND shared.has_erp_capability(empresa_id, 'erp.vendas.gerenciar'::text)))",
+   "with_check": "(shared.has_erp_capability(empresa_id, 'erp.configuracoes.gerenciar'::text) OR ((tipo = 'desconto'::text) AND (status = 'cancelada'::text)))"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "aprovacoes",
+   "policyname": "inserir_aprovacao",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "INSERT",
+   "qual": null,
+   "with_check": "((status = 'pendente'::text) AND shared.has_erp_capability(empresa_id,\nCASE tipo\n    WHEN 'pagamento'::text THEN 'erp.financeiro.gerenciar'::text\n    WHEN 'compra'::text THEN 'erp.compras.gerenciar'::text\n    ELSE 'erp.vendas.gerenciar'::text\nEND))"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "aprovacoes",
+   "policyname": "ler_aprovacao",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "SELECT",
+   "qual": "(shared.has_erp_capability(empresa_id, 'erp.configuracoes.gerenciar'::text) OR shared.has_erp_capability(empresa_id,\nCASE tipo\n    WHEN 'pagamento'::text THEN 'erp.financeiro.visualizar'::text\n    WHEN 'compra'::text THEN 'erp.compras.visualizar'::text\n    ELSE 'erp.vendas.visualizar'::text\nEND))",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "aprovacoes_config",
+   "policyname": "atualizar_config_aprovacao",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "UPDATE",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.configuracoes.gerenciar'::text)",
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.configuracoes.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "aprovacoes_config",
+   "policyname": "inserir_config_aprovacao",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "INSERT",
+   "qual": null,
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.configuracoes.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "aprovacoes_config",
+   "policyname": "ler_config_aprovacao",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "SELECT",
+   "qual": "(shared.has_erp_capability(empresa_id, 'erp.financeiro.visualizar'::text) OR shared.has_erp_capability(empresa_id, 'erp.compras.visualizar'::text) OR shared.has_erp_capability(empresa_id, 'erp.configuracoes.gerenciar'::text))",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
    "tablename": "arquivos",
    "policyname": "arquivos_delete_policy",
    "permissive": "PERMISSIVE",
@@ -45759,6 +49203,96 @@
    "roles": "{public}",
    "cmd": "SELECT",
    "qual": "\nCASE\n    WHEN (empresa_id = shared.erp_empresa_contexto()) THEN ( SELECT shared.can_read_erp_module(shared.erp_empresa_contexto(), 'cadastros'::text) AS can_read_erp_module)\n    ELSE shared.can_read_erp_module(empresa_id, 'cadastros'::text)\nEND",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "cartoes_corporativos",
+   "policyname": "alterar_cartao",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "UPDATE",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.financeiro.gerenciar'::text)",
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.financeiro.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "cartoes_corporativos",
+   "policyname": "gravar_cartao",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "INSERT",
+   "qual": null,
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.financeiro.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "cartoes_corporativos",
+   "policyname": "ler_cartao",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "SELECT",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.financeiro.visualizar'::text)",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "cartoes_faturas",
+   "policyname": "alterar_fatura",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "UPDATE",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.financeiro.gerenciar'::text)",
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.financeiro.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "cartoes_faturas",
+   "policyname": "gravar_fatura",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "INSERT",
+   "qual": null,
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.financeiro.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "cartoes_faturas",
+   "policyname": "ler_fatura",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "SELECT",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.financeiro.visualizar'::text)",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "cartoes_lancamentos",
+   "policyname": "alterar_lancamento_cartao",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "UPDATE",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.financeiro.gerenciar'::text)",
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.financeiro.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "cartoes_lancamentos",
+   "policyname": "gravar_lancamento_cartao",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "INSERT",
+   "qual": null,
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.financeiro.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "cartoes_lancamentos",
+   "policyname": "ler_lancamento_cartao",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "SELECT",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.financeiro.visualizar'::text)",
    "with_check": null
   },
   {
@@ -47443,6 +50977,66 @@
   },
   {
    "schemaname": "erp",
+   "tablename": "emprestimos",
+   "policyname": "alterar_emprestimo",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "UPDATE",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.financeiro.gerenciar'::text)",
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.financeiro.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "emprestimos",
+   "policyname": "gravar_emprestimo",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "INSERT",
+   "qual": null,
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.financeiro.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "emprestimos",
+   "policyname": "ler_emprestimo",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "SELECT",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.financeiro.visualizar'::text)",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "emprestimos_parcelas",
+   "policyname": "alterar_parcela_emprestimo",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "UPDATE",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.financeiro.gerenciar'::text)",
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.financeiro.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "emprestimos_parcelas",
+   "policyname": "gravar_parcela_emprestimo",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "INSERT",
+   "qual": null,
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.financeiro.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "emprestimos_parcelas",
+   "policyname": "ler_parcela_emprestimo",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "SELECT",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.financeiro.visualizar'::text)",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
    "tablename": "entidades",
    "policyname": "entidades_delete_policy",
    "permissive": "PERMISSIVE",
@@ -47933,6 +51527,46 @@
   },
   {
    "schemaname": "erp",
+   "tablename": "lembretes_cobranca_config",
+   "policyname": "lembretes_config_select",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "SELECT",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.financeiro.visualizar'::text)",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "lembretes_cobranca_config",
+   "policyname": "lembretes_config_write",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "ALL",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.financeiro.gerenciar'::text)",
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.financeiro.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "lembretes_cobranca_envios",
+   "policyname": "lembretes_envios_insert",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "INSERT",
+   "qual": null,
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.financeiro.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "lembretes_cobranca_envios",
+   "policyname": "lembretes_envios_select",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "SELECT",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.financeiro.visualizar'::text)",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
    "tablename": "locais_estoque",
    "policyname": "locais_estoque_delete_policy",
    "permissive": "PERMISSIVE",
@@ -47970,6 +51604,36 @@
    "cmd": "UPDATE",
    "qual": "\nCASE\n    WHEN (empresa_id = shared.erp_empresa_contexto()) THEN ( SELECT shared.has_erp_capability(shared.erp_empresa_contexto(), 'erp.estoque.ajustar'::text) AS has_erp_capability)\n    ELSE shared.has_erp_capability(empresa_id, 'erp.estoque.ajustar'::text)\nEND",
    "with_check": "\nCASE\n    WHEN (empresa_id = shared.erp_empresa_contexto()) THEN ( SELECT shared.has_erp_capability(shared.erp_empresa_contexto(), 'erp.estoque.ajustar'::text) AS has_erp_capability)\n    ELSE shared.has_erp_capability(empresa_id, 'erp.estoque.ajustar'::text)\nEND"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "lotes_estoque",
+   "policyname": "ajustar_validade_lote",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "UPDATE",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.estoque.movimentar'::text)",
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.estoque.movimentar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "lotes_estoque",
+   "policyname": "ler_lote",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "SELECT",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.estoque.visualizar'::text)",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "lotes_movimentos",
+   "policyname": "ler_movimento_lote",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "SELECT",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.estoque.visualizar'::text)",
+   "with_check": null
   },
   {
    "schemaname": "erp",
@@ -48509,6 +52173,36 @@
    "roles": "{erp_runtime}",
    "cmd": "SELECT",
    "qual": "shared.has_erp_capability(empresa_id, 'erp.compras.visualizar'::text)",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "numeros_serie",
+   "policyname": "atualizar_serie",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "UPDATE",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.estoque.movimentar'::text)",
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.estoque.movimentar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "numeros_serie",
+   "policyname": "inserir_serie",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "INSERT",
+   "qual": null,
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.estoque.movimentar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "numeros_serie",
+   "policyname": "ler_serie",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "SELECT",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.estoque.visualizar'::text)",
    "with_check": null
   },
   {
@@ -49671,6 +53365,22 @@
   },
   {
    "schema": "erp",
+   "relname": "aprovacoes",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "aprovacoes_config",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
    "relname": "arquivos",
    "relrowsecurity": true,
    "relforcerowsecurity": false,
@@ -49680,6 +53390,30 @@
   {
    "schema": "erp",
    "relname": "cadastros_eventos",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "cartoes_corporativos",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "cartoes_faturas",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "cartoes_lancamentos",
    "relrowsecurity": true,
    "relforcerowsecurity": false,
    "relkind": "r",
@@ -50055,6 +53789,22 @@
   },
   {
    "schema": "erp",
+   "relname": "emprestimos",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "emprestimos_parcelas",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
    "relname": "entidades",
    "relrowsecurity": true,
    "relforcerowsecurity": false,
@@ -50167,7 +53917,39 @@
   },
   {
    "schema": "erp",
+   "relname": "lembretes_cobranca_config",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "lembretes_cobranca_envios",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
    "relname": "locais_estoque",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "lotes_estoque",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "lotes_movimentos",
    "relrowsecurity": true,
    "relforcerowsecurity": false,
    "relkind": "r",
@@ -50296,6 +54078,14 @@
   {
    "schema": "erp",
    "relname": "numeracoes",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "numeros_serie",
    "relrowsecurity": true,
    "relforcerowsecurity": false,
    "relkind": "r",
@@ -50736,6 +54526,13 @@
   },
   {
    "schema": "erp",
+   "table_name": "aprovacoes_config",
+   "name": "aprovacao_config_alterada",
+   "tgenabled": "O",
+   "definition": "CREATE TRIGGER aprovacao_config_alterada AFTER INSERT OR UPDATE ON erp.aprovacoes_config FOR EACH ROW EXECUTE FUNCTION erp.aprovacao_config_alterada()"
+  },
+  {
+   "schema": "erp",
    "table_name": "arquivos",
    "name": "preservar_arquivo_referenciado",
    "tgenabled": "O",
@@ -50919,9 +54716,23 @@
   {
    "schema": "erp",
    "table_name": "compras",
+   "name": "a_aprovacao_compra",
+   "tgenabled": "O",
+   "definition": "CREATE TRIGGER a_aprovacao_compra BEFORE INSERT OR UPDATE OF status, total, excluido_em ON erp.compras FOR EACH ROW EXECUTE FUNCTION erp.aprovacao_compra()"
+  },
+  {
+   "schema": "erp",
+   "table_name": "compras",
    "name": "a_preservar_chave",
    "tgenabled": "O",
    "definition": "CREATE TRIGGER a_preservar_chave BEFORE INSERT OR DELETE OR UPDATE ON erp.compras FOR EACH ROW EXECUTE FUNCTION erp.preservar_chave_operacao()"
+  },
+  {
+   "schema": "erp",
+   "table_name": "compras",
+   "name": "aprovacao_compra_criada",
+   "tgenabled": "O",
+   "definition": "CREATE TRIGGER aprovacao_compra_criada AFTER INSERT ON erp.compras FOR EACH ROW EXECUTE FUNCTION erp.aprovacao_compra_criada()"
   },
   {
    "schema": "erp",
@@ -51146,6 +54957,13 @@
    "name": "a_proteger_dependencias",
    "tgenabled": "O",
    "definition": "CREATE TRIGGER a_proteger_dependencias BEFORE INSERT OR DELETE OR UPDATE ON erp.contas_pagar FOR EACH ROW EXECUTE FUNCTION erp.proteger_dependencias_financeiras()"
+  },
+  {
+   "schema": "erp",
+   "table_name": "contas_pagar",
+   "name": "aprovacao_conta_pagar",
+   "tgenabled": "O",
+   "definition": "CREATE TRIGGER aprovacao_conta_pagar AFTER INSERT OR UPDATE OF valor_total, status, excluido_em ON erp.contas_pagar FOR EACH ROW EXECUTE FUNCTION erp.aprovacao_conta_pagar()"
   },
   {
    "schema": "erp",
@@ -51940,6 +55758,13 @@
   },
   {
    "schema": "erp",
+   "table_name": "movimentacoes_estoque",
+   "name": "z_movimentar_lotes_series",
+   "tgenabled": "O",
+   "definition": "CREATE TRIGGER z_movimentar_lotes_series AFTER INSERT ON erp.movimentacoes_estoque FOR EACH ROW EXECUTE FUNCTION erp.movimentar_lotes_series()"
+  },
+  {
+   "schema": "erp",
    "table_name": "naturezas_operacao_compra",
    "name": "set_atualizado_em",
    "tgenabled": "O",
@@ -52165,6 +55990,13 @@
   {
    "schema": "erp",
    "table_name": "pagamentos",
+   "name": "a_exigir_aprovacao",
+   "tgenabled": "O",
+   "definition": "CREATE TRIGGER a_exigir_aprovacao BEFORE INSERT ON erp.pagamentos FOR EACH ROW EXECUTE FUNCTION erp.exigir_aprovacao_pagamento()"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pagamentos",
    "name": "a_preservar_chave",
    "tgenabled": "O",
    "definition": "CREATE TRIGGER a_preservar_chave BEFORE INSERT OR DELETE OR UPDATE ON erp.pagamentos FOR EACH ROW EXECUTE FUNCTION erp.preservar_chave_operacao()"
@@ -52231,6 +56063,13 @@
    "name": "set_atualizado_em",
    "tgenabled": "O",
    "definition": "CREATE TRIGGER set_atualizado_em BEFORE UPDATE ON erp.pagamentos_arquivos FOR EACH ROW EXECUTE FUNCTION erp.set_atualizado_em()"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos",
+   "name": "iniciar_lotes_produto",
+   "tgenabled": "O",
+   "definition": "CREATE TRIGGER iniciar_lotes_produto AFTER INSERT OR UPDATE OF controla_lote ON erp.produtos FOR EACH ROW EXECUTE FUNCTION erp.iniciar_lotes_produto()"
   },
   {
    "schema": "erp",
@@ -52487,6 +56326,13 @@
   {
    "schema": "erp",
    "table_name": "vendas",
+   "name": "a_exigir_aprovacao_desconto",
+   "tgenabled": "O",
+   "definition": "CREATE TRIGGER a_exigir_aprovacao_desconto BEFORE UPDATE OF status ON erp.vendas FOR EACH ROW EXECUTE FUNCTION erp.exigir_aprovacao_desconto()"
+  },
+  {
+   "schema": "erp",
+   "table_name": "vendas",
    "name": "a_preservar_chave",
    "tgenabled": "O",
    "definition": "CREATE TRIGGER a_preservar_chave BEFORE INSERT OR DELETE OR UPDATE ON erp.vendas FOR EACH ROW EXECUTE FUNCTION erp.preservar_chave_operacao()"
@@ -52532,6 +56378,13 @@
    "name": "validar_periodo_comercial_financeiro",
    "tgenabled": "O",
    "definition": "CREATE TRIGGER validar_periodo_comercial_financeiro BEFORE INSERT OR DELETE OR UPDATE ON erp.vendas FOR EACH ROW EXECUTE FUNCTION erp.validar_periodo_comercial_financeiro()"
+  },
+  {
+   "schema": "erp",
+   "table_name": "vendas",
+   "name": "venda_entrega_sem_produto",
+   "tgenabled": "O",
+   "definition": "CREATE TRIGGER venda_entrega_sem_produto BEFORE INSERT OR UPDATE OF atendimento_status ON erp.vendas FOR EACH ROW EXECUTE FUNCTION erp.venda_entrega_sem_produto()"
   },
   {
    "schema": "erp",
@@ -52739,12 +56592,66 @@
   },
   {
    "schema": "erp",
+   "name": "aprovacao_compra",
+   "prosecdef": true,
+   "proconfig": [
+    "search_path=pg_catalog"
+   ],
+   "definition": "CREATE OR REPLACE FUNCTION erp.aprovacao_compra()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE v_limite numeric;\nBEGIN\n IF NEW.origem IN ('xml','recorrencia') THEN RETURN NEW; END IF;\n IF NEW.status='cancelada' OR NEW.excluido_em IS NOT NULL THEN\n  IF TG_OP='UPDATE' THEN PERFORM erp.cancelar_aprovacao(NEW.empresa_id,'compra',NEW.id,'Compra cancelada.'); END IF;\n  RETURN NEW;\n END IF;\n SELECT compra_limite INTO v_limite FROM erp.aprovacoes_config WHERE empresa_id=NEW.empresa_id;\n IF v_limite IS NULL OR NEW.total<v_limite THEN\n  IF TG_OP='UPDATE' AND NEW.status='rascunho' THEN PERFORM erp.cancelar_aprovacao(NEW.empresa_id,'compra',NEW.id,'Valor abaixo do limite.'); END IF;\n  RETURN NEW;\n END IF;\n IF NEW.status='rascunho' THEN\n  IF TG_OP='INSERT' THEN RETURN NEW; END IF;\n  PERFORM erp.exigir_aprovacao(NEW.empresa_id,'compra',NEW.id,NEW.total,'Compra '||coalesce(NEW.numero,NEW.id::text)||coalesce(' · '||NEW.fornecedor_nome_snapshot,''),coalesce(NEW.criado_por,NEW.atualizado_por));\n  RETURN NEW;\n END IF;\n IF TG_OP='UPDATE' AND OLD.status<>'rascunho' THEN RETURN NEW; END IF;\n IF EXISTS(SELECT 1 FROM erp.aprovacoes WHERE empresa_id=NEW.empresa_id AND tipo='compra' AND documento_id=NEW.id AND status='aprovada' AND valor>=NEW.total) THEN RETURN NEW; END IF;\n IF TG_OP='INSERT' THEN RAISE EXCEPTION 'Compras a partir do limite de aprovação precisam ser salvas como rascunho e aprovadas antes de confirmar.' USING ERRCODE='P0001'; END IF;\n RAISE EXCEPTION 'Esta compra passa do limite de aprovação e ainda não foi aprovada. Peça a aprovação em Financeiro, Aprovações.' USING ERRCODE='P0001';\nEND $function$\n"
+  },
+  {
+   "schema": "erp",
+   "name": "aprovacao_compra_criada",
+   "prosecdef": true,
+   "proconfig": [
+    "search_path=pg_catalog"
+   ],
+   "definition": "CREATE OR REPLACE FUNCTION erp.aprovacao_compra_criada()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE v_limite numeric;\nBEGIN\n IF NEW.status<>'rascunho' OR NEW.origem IN ('xml','recorrencia') OR NEW.excluido_em IS NOT NULL THEN RETURN NULL; END IF;\n SELECT compra_limite INTO v_limite FROM erp.aprovacoes_config WHERE empresa_id=NEW.empresa_id;\n IF v_limite IS NULL OR NEW.total<v_limite THEN RETURN NULL; END IF;\n PERFORM erp.exigir_aprovacao(NEW.empresa_id,'compra',NEW.id,NEW.total,'Compra '||coalesce(NEW.numero,NEW.id::text)||coalesce(' · '||NEW.fornecedor_nome_snapshot,''),coalesce(NEW.criado_por,NEW.atualizado_por));\n RETURN NULL;\nEND $function$\n"
+  },
+  {
+   "schema": "erp",
+   "name": "aprovacao_config_alterada",
+   "prosecdef": true,
+   "proconfig": [
+    "search_path=pg_catalog"
+   ],
+   "definition": "CREATE OR REPLACE FUNCTION erp.aprovacao_config_alterada()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE r record;\nBEGIN\n IF NEW.pagamento_limite IS NOT NULL THEN\n  FOR r IN SELECT id,valor_total,descricao,fornecedor_nome_snapshot,criado_por,atualizado_por,compra_id FROM erp.contas_pagar c WHERE c.empresa_id=NEW.empresa_id AND c.excluido_em IS NULL\n    AND c.status IN ('aberto','parcial') AND c.valor_total>=NEW.pagamento_limite LOOP\n   CONTINUE WHEN r.compra_id IS NOT NULL AND EXISTS(SELECT 1 FROM erp.aprovacoes WHERE empresa_id=NEW.empresa_id AND tipo='compra' AND documento_id=r.compra_id AND status='aprovada' AND valor>=r.valor_total);\n   PERFORM erp.exigir_aprovacao(NEW.empresa_id,'pagamento',r.id,r.valor_total,coalesce(nullif(btrim(r.descricao),''),'Conta a pagar '||r.id)||coalesce(' · '||r.fornecedor_nome_snapshot,''),coalesce(r.criado_por,r.atualizado_por));\n  END LOOP;\n END IF;\n IF NEW.compra_limite IS NOT NULL THEN\n  FOR r IN SELECT id,total,numero,fornecedor_nome_snapshot,criado_por,atualizado_por FROM erp.compras c WHERE c.empresa_id=NEW.empresa_id AND c.excluido_em IS NULL\n    AND c.status='rascunho' AND c.origem NOT IN ('xml','recorrencia') AND c.total>=NEW.compra_limite LOOP\n   PERFORM erp.exigir_aprovacao(NEW.empresa_id,'compra',r.id,r.total,'Compra '||coalesce(r.numero,r.id::text)||coalesce(' · '||r.fornecedor_nome_snapshot,''),coalesce(r.criado_por,r.atualizado_por));\n  END LOOP;\n END IF;\n RETURN NULL;\nEND $function$\n"
+  },
+  {
+   "schema": "erp",
+   "name": "aprovacao_conta_pagar",
+   "prosecdef": true,
+   "proconfig": [
+    "search_path=pg_catalog"
+   ],
+   "definition": "CREATE OR REPLACE FUNCTION erp.aprovacao_conta_pagar()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE v_limite numeric;\nBEGIN\n IF NEW.excluido_em IS NOT NULL OR NEW.status='cancelado' THEN\n  PERFORM erp.cancelar_aprovacao(NEW.empresa_id,'pagamento',NEW.id,'Conta cancelada.'); RETURN NULL;\n END IF;\n IF NEW.status='pago' THEN RETURN NULL; END IF;\n SELECT pagamento_limite INTO v_limite FROM erp.aprovacoes_config WHERE empresa_id=NEW.empresa_id;\n IF v_limite IS NULL OR NEW.valor_total<v_limite THEN RETURN NULL; END IF;\n IF NEW.compra_id IS NOT NULL AND EXISTS(SELECT 1 FROM erp.aprovacoes WHERE empresa_id=NEW.empresa_id AND tipo='compra' AND documento_id=NEW.compra_id AND status='aprovada' AND valor>=NEW.valor_total) THEN RETURN NULL; END IF;\n PERFORM erp.exigir_aprovacao(NEW.empresa_id,'pagamento',NEW.id,NEW.valor_total,coalesce(nullif(btrim(NEW.descricao),''),'Conta a pagar '||NEW.id)||coalesce(' · '||NEW.fornecedor_nome_snapshot,''),coalesce(NEW.criado_por,NEW.atualizado_por));\n RETURN NULL;\nEND $function$\n"
+  },
+  {
+   "schema": "erp",
    "name": "bloquear_mutacao_evento",
    "prosecdef": false,
    "proconfig": [
     "search_path=\"\""
    ],
    "definition": "CREATE OR REPLACE FUNCTION erp.bloquear_mutacao_evento()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'O histórico de eventos não pode ser alterado.';\nEND;\n$function$\n"
+  },
+  {
+   "schema": "erp",
+   "name": "cancelar_aprovacao",
+   "prosecdef": true,
+   "proconfig": [
+    "search_path=pg_catalog"
+   ],
+   "definition": "CREATE OR REPLACE FUNCTION erp.cancelar_aprovacao(p_empresa bigint, p_tipo text, p_documento bigint, p_observacao text)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n UPDATE erp.aprovacoes SET status='cancelada',observacao=coalesce(observacao,p_observacao) WHERE empresa_id=p_empresa AND tipo=p_tipo AND documento_id=p_documento AND status='pendente';\nEND $function$\n"
+  },
+  {
+   "schema": "erp",
+   "name": "categoria_financeira_padrao",
+   "prosecdef": true,
+   "proconfig": [
+    "search_path=pg_catalog"
+   ],
+   "definition": "CREATE OR REPLACE FUNCTION erp.categoria_financeira_padrao(p_empresa bigint, p_tipo text)\n RETURNS bigint\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE v_nome text:=CASE p_tipo WHEN 'amortizacao' THEN 'Amortização de empréstimos' WHEN 'juros' THEN 'Juros e encargos financeiros' END; v_id bigint; v_grupo bigint;\nBEGIN\n IF v_nome IS NULL THEN RAISE EXCEPTION 'Tipo de categoria inválido.' USING ERRCODE='P0001'; END IF;\n IF NOT shared.has_erp_capability(p_empresa,'erp.financeiro.gerenciar') THEN RAISE EXCEPTION 'Seu perfil não permite esta operação.' USING ERRCODE='42501'; END IF;\n SELECT id INTO v_id FROM erp.categorias WHERE empresa_id=p_empresa AND tipo='despesa' AND excluido_em IS NULL AND lower(nome)=lower(v_nome) ORDER BY id LIMIT 1;\n IF v_id IS NOT NULL THEN RETURN v_id; END IF;\n IF p_tipo='juros' THEN SELECT id INTO v_grupo FROM erp.dre_grupos WHERE empresa_id=p_empresa AND codigo=7 LIMIT 1; END IF;\n INSERT INTO erp.categorias(empresa_id,nome,tipo,fora_dre,dre_grupo_id,criado_por,atualizado_por)\n  VALUES(p_empresa,v_nome,'despesa',p_tipo='amortizacao',v_grupo,nullif(current_setting('app.erp_user_id',true),'')::bigint,nullif(current_setting('app.erp_user_id',true),'')::bigint)\n  RETURNING id INTO v_id;\n RETURN v_id;\nEND $function$\n"
   },
   {
    "schema": "erp",
@@ -52772,6 +56679,15 @@
     "search_path=pg_catalog"
    ],
    "definition": "CREATE OR REPLACE FUNCTION erp.congelar_nota_fiscal_finalizada()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  -- Deferred until children are inserted: preserves existing atomic XML imports.\n  UPDATE erp.notas_fiscais SET conteudo_bloqueado_em=transaction_timestamp()\n    WHERE empresa_id=NEW.empresa_id AND id=NEW.id AND conteudo_bloqueado_em IS NULL\n      AND status IN ('emitida','cancelada','corrigida','denegada');\n  RETURN NULL;\nEND $function$\n"
+  },
+  {
+   "schema": "erp",
+   "name": "consumir_lotes",
+   "prosecdef": true,
+   "proconfig": [
+    "search_path=pg_catalog"
+   ],
+   "definition": "CREATE OR REPLACE FUNCTION erp.consumir_lotes(p_empresa bigint, p_produto bigint, p_local bigint, p_lote text, p_quantidade numeric, p_movimentacao bigint, p_motivo text, p_usuario bigint)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE v_resto numeric:=p_quantidade; v_lote record; v_tira numeric;\nBEGIN\n FOR v_lote IN SELECT id,quantidade FROM erp.lotes_estoque WHERE empresa_id=p_empresa AND produto_id=p_produto AND local_estoque_id=p_local AND quantidade>0\n   ORDER BY (lote=coalesce(nullif(btrim(p_lote),''),'')) DESC,(lote='SEM LOTE'),validade NULLS LAST,id FOR UPDATE LOOP\n  EXIT WHEN v_resto<=0;\n  v_tira:=least(v_lote.quantidade,v_resto);\n  UPDATE erp.lotes_estoque SET quantidade=quantidade-v_tira,atualizado_em=now() WHERE id=v_lote.id;\n  INSERT INTO erp.lotes_movimentos(empresa_id,lote_id,movimentacao_id,quantidade,motivo,criado_por) VALUES(p_empresa,v_lote.id,p_movimentacao,-v_tira,p_motivo,p_usuario);\n  v_resto:=v_resto-v_tira;\n END LOOP;\n IF v_resto>0 THEN PERFORM erp.somar_lote(p_empresa,p_produto,p_local,'SEM LOTE',NULL,-v_resto,p_movimentacao,p_motivo,p_usuario); END IF;\nEND $function$\n"
   },
   {
    "schema": "erp",
@@ -52829,6 +56745,33 @@
   },
   {
    "schema": "erp",
+   "name": "exigir_aprovacao",
+   "prosecdef": true,
+   "proconfig": [
+    "search_path=pg_catalog"
+   ],
+   "definition": "CREATE OR REPLACE FUNCTION erp.exigir_aprovacao(p_empresa bigint, p_tipo text, p_documento bigint, p_valor numeric, p_descricao text, p_solicitante bigint)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n IF EXISTS(SELECT 1 FROM erp.aprovacoes WHERE empresa_id=p_empresa AND tipo=p_tipo AND documento_id=p_documento AND status IN ('pendente','aprovada') AND valor>=p_valor) THEN\n  UPDATE erp.aprovacoes SET valor=p_valor WHERE empresa_id=p_empresa AND tipo=p_tipo AND documento_id=p_documento AND status='pendente' AND valor<>p_valor;\n  RETURN;\n END IF;\n UPDATE erp.aprovacoes SET status='cancelada',observacao=coalesce(observacao,'Valor do documento mudou.') WHERE empresa_id=p_empresa AND tipo=p_tipo AND documento_id=p_documento AND status IN ('pendente','aprovada');\n INSERT INTO erp.aprovacoes(empresa_id,tipo,documento_id,valor,descricao,solicitado_por) VALUES(p_empresa,p_tipo,p_documento,p_valor,left(p_descricao,300),p_solicitante);\nEND $function$\n"
+  },
+  {
+   "schema": "erp",
+   "name": "exigir_aprovacao_desconto",
+   "prosecdef": true,
+   "proconfig": [
+    "search_path=pg_catalog"
+   ],
+   "definition": "CREATE OR REPLACE FUNCTION erp.exigir_aprovacao_desconto()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n IF OLD.status='rascunho' AND NEW.status NOT IN ('rascunho','cancelada') AND EXISTS(SELECT 1 FROM erp.aprovacoes\n   WHERE empresa_id=NEW.empresa_id AND tipo='desconto' AND documento_id=NEW.id AND status='pendente') THEN\n  RAISE EXCEPTION 'O desconto desta venda ainda espera a liberação de um gestor.' USING ERRCODE='P0001';\n END IF;\n IF NEW.status='cancelada' AND OLD.status<>'cancelada' THEN PERFORM erp.cancelar_aprovacao(NEW.empresa_id,'desconto',NEW.id,'Venda cancelada.'); END IF;\n RETURN NEW;\nEND $function$\n"
+  },
+  {
+   "schema": "erp",
+   "name": "exigir_aprovacao_pagamento",
+   "prosecdef": true,
+   "proconfig": [
+    "search_path=pg_catalog"
+   ],
+   "definition": "CREATE OR REPLACE FUNCTION erp.exigir_aprovacao_pagamento()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE v_limite numeric; v_conta record;\nBEGIN\n IF NEW.tipo<>'pagar' OR NEW.estorno_de_pagamento_id IS NOT NULL OR NEW.conta_pagar_parcela_id IS NULL THEN RETURN NEW; END IF;\n SELECT pagamento_limite INTO v_limite FROM erp.aprovacoes_config WHERE empresa_id=NEW.empresa_id;\n IF v_limite IS NULL THEN RETURN NEW; END IF;\n SELECT c.id,c.valor_total,c.compra_id INTO v_conta FROM erp.contas_pagar_parcelas p JOIN erp.contas_pagar c ON c.empresa_id=p.empresa_id AND c.id=p.conta_pagar_id\n  WHERE p.empresa_id=NEW.empresa_id AND p.id=NEW.conta_pagar_parcela_id;\n IF v_conta.id IS NULL OR v_conta.valor_total<v_limite THEN RETURN NEW; END IF;\n IF EXISTS(SELECT 1 FROM erp.aprovacoes WHERE empresa_id=NEW.empresa_id AND status='aprovada' AND valor>=v_conta.valor_total\n   AND ((tipo='pagamento' AND documento_id=v_conta.id) OR (tipo='compra' AND documento_id=v_conta.compra_id))) THEN RETURN NEW; END IF;\n RAISE EXCEPTION 'Este pagamento passa do limite de aprovação e ainda não foi aprovado. Peça a aprovação em Financeiro, Aprovações.' USING ERRCODE='P0001';\nEND $function$\n"
+  },
+  {
+   "schema": "erp",
    "name": "exigir_obrigacao_efetiva",
    "prosecdef": true,
    "proconfig": [
@@ -52861,7 +56804,7 @@
    "proconfig": [
     "search_path=pg_catalog"
    ],
-   "definition": "CREATE OR REPLACE FUNCTION erp.fiscal_issuer_for_operations(input_tenant_id bigint)\n RETURNS TABLE(tenant_id bigint, id bigint, cnpj text, inscricao_estadual text, endereco_codigo_municipio text)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n  SELECT * FROM erp.fiscal_issuer_for_operations(input_tenant_id,'producao');\n$function$\n"
+   "definition": "CREATE OR REPLACE FUNCTION erp.fiscal_issuer_for_operations(input_empresa_id bigint, input_ambiente text)\n RETURNS TABLE(empresa_id bigint, id bigint, cnpj text, inscricao_estadual text, endereco_codigo_municipio text)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n  SELECT c.empresa_id,c.id,c.cnpj,c.inscricao_estadual,c.endereco_codigo_municipio\n  FROM erp.configuracoes_fiscais c WHERE c.empresa_id=input_empresa_id AND c.ambiente=input_ambiente\n    AND c.padrao AND c.ativo AND c.excluido_em IS NULL\n    AND (shared.can_read_erp_module(input_empresa_id,'vendas') OR shared.can_read_erp_module(input_empresa_id,'compras')\n      OR shared.can_read_erp_module(input_empresa_id,'configuracoes'));\n$function$\n"
   },
   {
    "schema": "erp",
@@ -52870,7 +56813,7 @@
    "proconfig": [
     "search_path=pg_catalog"
    ],
-   "definition": "CREATE OR REPLACE FUNCTION erp.fiscal_issuer_for_operations(input_empresa_id bigint, input_ambiente text)\n RETURNS TABLE(empresa_id bigint, id bigint, cnpj text, inscricao_estadual text, endereco_codigo_municipio text)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n  SELECT c.empresa_id,c.id,c.cnpj,c.inscricao_estadual,c.endereco_codigo_municipio\n  FROM erp.configuracoes_fiscais c WHERE c.empresa_id=input_empresa_id AND c.ambiente=input_ambiente\n    AND c.padrao AND c.ativo AND c.excluido_em IS NULL\n    AND (shared.can_read_erp_module(input_empresa_id,'vendas') OR shared.can_read_erp_module(input_empresa_id,'compras')\n      OR shared.can_read_erp_module(input_empresa_id,'configuracoes'));\n$function$\n"
+   "definition": "CREATE OR REPLACE FUNCTION erp.fiscal_issuer_for_operations(input_tenant_id bigint)\n RETURNS TABLE(tenant_id bigint, id bigint, cnpj text, inscricao_estadual text, endereco_codigo_municipio text)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n  SELECT * FROM erp.fiscal_issuer_for_operations(input_tenant_id,'producao');\n$function$\n"
   },
   {
    "schema": "erp",
@@ -52892,12 +56835,30 @@
   },
   {
    "schema": "erp",
+   "name": "iniciar_lotes_produto",
+   "prosecdef": true,
+   "proconfig": [
+    "search_path=pg_catalog"
+   ],
+   "definition": "CREATE OR REPLACE FUNCTION erp.iniciar_lotes_produto()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n IF NEW.controla_lote AND NOT coalesce(OLD.controla_lote,false) THEN\n  IF EXISTS(SELECT 1 FROM erp.lotes_estoque WHERE empresa_id=NEW.empresa_id AND produto_id=NEW.id) THEN RETURN NULL; END IF;\n  INSERT INTO erp.lotes_estoque(empresa_id,produto_id,local_estoque_id,lote,quantidade)\n   SELECT empresa_id,produto_id,local_estoque_id,'SEM LOTE',quantidade_fisica FROM erp.saldos_estoque WHERE empresa_id=NEW.empresa_id AND produto_id=NEW.id AND quantidade_fisica<>0;\n END IF;\n RETURN NULL;\nEND $function$\n"
+  },
+  {
+   "schema": "erp",
    "name": "listar_anexos",
    "prosecdef": true,
    "proconfig": [
     "search_path=pg_catalog"
    ],
    "definition": "CREATE OR REPLACE FUNCTION erp.listar_anexos(empresa_id bigint, p_tipo text, p_registro_id bigint)\n RETURNS TABLE(id bigint, nome text, mime_type text, tamanho_bytes bigint, finalidade text, criado_em timestamp with time zone, criado_por text)\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n#variable_conflict use_column\nDECLARE empresa bigint := shared.erp_empresa_contexto(); d record;\nBEGIN\n  IF $1 IS DISTINCT FROM empresa THEN RETURN; END IF;\n  SELECT * INTO d FROM erp.anexo_destino(p_tipo);\n  IF d.tabela IS NULL OR empresa IS NULL OR NOT shared.has_erp_capability(empresa, d.leitura) THEN RETURN; END IF;\n  RETURN QUERY EXECUTE format(\n    'SELECT a.id, a.nome, a.mime_type, a.tamanho_bytes, %s, a.criado_em, u.full_name::text\n     FROM erp.%I v JOIN erp.arquivos a ON a.empresa_id = v.empresa_id AND a.id = v.arquivo_id\n     LEFT JOIN shared.usuarios u ON u.id = a.criado_por\n     WHERE v.empresa_id = $1 AND v.%I = $2 AND a.excluido_em IS NULL AND NOT coalesce((a.metadata ->> ''pendente'')::boolean, false)%s\n     ORDER BY a.criado_em DESC',\n    CASE WHEN d.tem_finalidade THEN 'v.finalidade' ELSE '''anexo''::text' END, d.vinculo, d.coluna,\n    CASE WHEN d.vinculo IN ('pagamentos_arquivos', 'contas_pagar_arquivos', 'compras_arquivos') THEN ' AND v.excluido_em IS NULL' ELSE '' END)\n  USING empresa, p_registro_id;\nEND $function$\n"
+  },
+  {
+   "schema": "erp",
+   "name": "movimentar_lotes_series",
+   "prosecdef": true,
+   "proconfig": [
+    "search_path=pg_catalog"
+   ],
+   "definition": "CREATE OR REPLACE FUNCTION erp.movimentar_lotes_series()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE v_produto record; v_validade date; v_lote record; v_serie text; v_series jsonb:=NEW.metadata->'series'; v_origem bigint;\nBEGIN\n SELECT controla_lote,controla_serie INTO v_produto FROM erp.produtos WHERE empresa_id=NEW.empresa_id AND id=NEW.produto_id;\n IF NOT coalesce(v_produto.controla_lote,false) AND NOT coalesce(v_produto.controla_serie,false) THEN RETURN NULL; END IF;\n IF v_produto.controla_lote THEN\n  BEGIN v_validade:=nullif(NEW.metadata->>'validade','')::date; EXCEPTION WHEN others THEN v_validade:=NULL; END;\n  IF NEW.quantidade>0 THEN\n   \n   IF NEW.tipo='transferencia_entrada' AND NEW.origem_id IS NOT NULL AND NOT (NEW.metadata ? 'lote') THEN\n    FOR v_lote IN SELECT l.lote,l.validade,-sum(m.quantidade) AS quantidade FROM erp.lotes_movimentos m\n      JOIN erp.lotes_estoque l ON l.empresa_id=m.empresa_id AND l.id=m.lote_id\n      JOIN erp.movimentacoes_estoque s ON s.empresa_id=m.empresa_id AND s.id=m.movimentacao_id\n      WHERE m.empresa_id=NEW.empresa_id AND s.tipo='transferencia_saida' AND s.origem_tipo=NEW.origem_tipo AND s.origem_id=NEW.origem_id AND s.produto_id=NEW.produto_id\n      GROUP BY l.lote,l.validade HAVING sum(m.quantidade)<0 LOOP\n     PERFORM erp.somar_lote(NEW.empresa_id,NEW.produto_id,NEW.local_estoque_id,v_lote.lote,v_lote.validade,least(v_lote.quantidade,NEW.quantidade),NEW.id,'transferência',NEW.criado_por);\n    END LOOP;\n    IF FOUND THEN NULL; ELSE PERFORM erp.somar_lote(NEW.empresa_id,NEW.produto_id,NEW.local_estoque_id,NULL,NULL,NEW.quantidade,NEW.id,'transferência',NEW.criado_por); END IF;\n   ELSE\n    PERFORM erp.somar_lote(NEW.empresa_id,NEW.produto_id,NEW.local_estoque_id,NEW.metadata->>'lote',v_validade,NEW.quantidade,NEW.id,NEW.tipo,NEW.criado_por);\n   END IF;\n  ELSIF NEW.quantidade<0 THEN\n   PERFORM erp.consumir_lotes(NEW.empresa_id,NEW.produto_id,NEW.local_estoque_id,NEW.metadata->>'lote',-NEW.quantidade,NEW.id,NEW.tipo,NEW.criado_por);\n  END IF;\n END IF;\n IF v_produto.controla_serie AND jsonb_typeof(v_series)='array' AND jsonb_array_length(v_series)>0 THEN\n  IF jsonb_array_length(v_series)>abs(NEW.quantidade) THEN RAISE EXCEPTION 'Há mais números de série do que unidades no movimento.' USING ERRCODE='P0001'; END IF;\n  FOR v_serie IN SELECT btrim(value) FROM jsonb_array_elements_text(v_series) LOOP\n   IF NEW.quantidade>0 THEN\n    v_origem:=CASE WHEN NEW.origem_tipo='compra' THEN NEW.origem_id END;\n    INSERT INTO erp.numeros_serie(empresa_id,produto_id,numero,local_estoque_id,entrada_movimentacao_id,compra_id,criado_por,atualizado_por)\n     VALUES(NEW.empresa_id,NEW.produto_id,v_serie,NEW.local_estoque_id,NEW.id,v_origem,NEW.criado_por,NEW.criado_por)\n     ON CONFLICT(empresa_id,produto_id,numero) DO UPDATE SET status='em_estoque',saida_em=NULL,saida_movimentacao_id=NULL,venda_id=NULL,local_estoque_id=EXCLUDED.local_estoque_id,atualizado_por=EXCLUDED.atualizado_por\n     WHERE erp.numeros_serie.status<>'em_estoque';\n    IF NOT FOUND THEN RAISE EXCEPTION 'O número de série % já está no estoque.', v_serie USING ERRCODE='P0001'; END IF;\n   ELSE\n    UPDATE erp.numeros_serie SET status=CASE WHEN NEW.origem_tipo='venda' THEN 'vendido' ELSE 'baixado' END,saida_em=now(),saida_movimentacao_id=NEW.id,\n      venda_id=CASE WHEN NEW.origem_tipo='venda' THEN NEW.origem_id END,atualizado_por=NEW.criado_por\n     WHERE empresa_id=NEW.empresa_id AND produto_id=NEW.produto_id AND numero=v_serie AND status='em_estoque';\n    IF NOT FOUND THEN RAISE EXCEPTION 'O número de série % não está no estoque.', v_serie USING ERRCODE='P0001'; END IF;\n   END IF;\n  END LOOP;\n END IF;\n RETURN NULL;\nEND $function$\n"
   },
   {
    "schema": "erp",
@@ -53081,6 +57042,15 @@
   },
   {
    "schema": "erp",
+   "name": "reclassificar_lote",
+   "prosecdef": true,
+   "proconfig": [
+    "search_path=pg_catalog"
+   ],
+   "definition": "CREATE OR REPLACE FUNCTION erp.reclassificar_lote(p_empresa bigint, p_lote_origem bigint, p_lote_destino text, p_validade date, p_quantidade numeric)\n RETURNS bigint\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE v_origem record; v_usuario bigint:=nullif(current_setting('app.erp_user_id',true),'')::bigint; v_destino bigint;\nBEGIN\n IF NOT shared.has_erp_capability(p_empresa,'erp.estoque.ajustar') THEN RAISE EXCEPTION 'Seu perfil não permite ajustar lotes.' USING ERRCODE='42501'; END IF;\n IF p_quantidade IS NULL OR p_quantidade<=0 THEN RAISE EXCEPTION 'Informe uma quantidade maior que zero.' USING ERRCODE='P0001'; END IF;\n SELECT * INTO v_origem FROM erp.lotes_estoque WHERE empresa_id=p_empresa AND id=p_lote_origem FOR UPDATE;\n IF v_origem.id IS NULL THEN RAISE EXCEPTION 'Lote não encontrado.' USING ERRCODE='P0001'; END IF;\n IF v_origem.quantidade<p_quantidade THEN RAISE EXCEPTION 'O lote de origem não tem essa quantidade.' USING ERRCODE='P0001'; END IF;\n IF coalesce(nullif(btrim(p_lote_destino),''),'SEM LOTE')=v_origem.lote THEN RAISE EXCEPTION 'Escolha um lote de destino diferente.' USING ERRCODE='P0001'; END IF;\n UPDATE erp.lotes_estoque SET quantidade=quantidade-p_quantidade,atualizado_em=now() WHERE id=v_origem.id;\n INSERT INTO erp.lotes_movimentos(empresa_id,lote_id,quantidade,motivo,criado_por) VALUES(p_empresa,v_origem.id,-p_quantidade,'reclassificação',v_usuario);\n v_destino:=erp.somar_lote(p_empresa,v_origem.produto_id,v_origem.local_estoque_id,p_lote_destino,p_validade,p_quantidade,NULL,'reclassificação',v_usuario);\n IF p_validade IS NOT NULL THEN UPDATE erp.lotes_estoque SET validade=p_validade WHERE id=v_destino; END IF;\n RETURN v_destino;\nEND $function$\n"
+  },
+  {
+   "schema": "erp",
    "name": "refletir_cadastro_normalizado",
    "prosecdef": true,
    "proconfig": [
@@ -53195,6 +57165,15 @@
     "search_path=pg_catalog"
    ],
    "definition": "CREATE OR REPLACE FUNCTION erp.snapshot_item_contrato()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE j jsonb; c jsonb;\nBEGIN\n IF TG_OP='UPDATE' AND EXISTS(SELECT 1 FROM erp.contratos_vendas_versoes WHERE empresa_id=OLD.empresa_id AND id=OLD.contrato_versao_id AND status='efetivada') THEN RETURN NEW; END IF;\n IF TG_OP='INSERT' OR ROW(OLD.produto_id,OLD.servico_id) IS DISTINCT FROM ROW(NEW.produto_id,NEW.servico_id) THEN\n  IF NEW.servico_id IS NOT NULL THEN SELECT to_jsonb(s) INTO j FROM erp.servicos s WHERE empresa_id=NEW.empresa_id AND id=NEW.servico_id;\n  ELSE SELECT to_jsonb(p) INTO j FROM erp.produtos p WHERE empresa_id=NEW.empresa_id AND id=NEW.produto_id; END IF;\n  SELECT jsonb_build_object('id',id,'nome',nome,'tipo',tipo) INTO c FROM erp.categorias WHERE empresa_id=NEW.empresa_id AND id=(j->>'categoria_id')::bigint;\n  NEW.unidade:=coalesce(nullif(btrim(NEW.unidade),''),j->>'unidade_medida');\n  NEW.classificacao_snapshot:=jsonb_build_object('item_id',j->'id','nome',j->'nome','tipo',coalesce(j->'tipo_servico',j->'tipo_produto'),'categoria',c,'origem','cadastro_no_item');\n ELSIF NEW.classificacao_snapshot IS DISTINCT FROM OLD.classificacao_snapshot THEN RAISE EXCEPTION 'A classificação do item é registrada automaticamente.' USING ERRCODE='23514'; END IF;\n RETURN NEW;\nEND $function$\n"
+  },
+  {
+   "schema": "erp",
+   "name": "somar_lote",
+   "prosecdef": true,
+   "proconfig": [
+    "search_path=pg_catalog"
+   ],
+   "definition": "CREATE OR REPLACE FUNCTION erp.somar_lote(p_empresa bigint, p_produto bigint, p_local bigint, p_lote text, p_validade date, p_quantidade numeric, p_movimentacao bigint, p_motivo text, p_usuario bigint)\n RETURNS bigint\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE v_id bigint;\nBEGIN\n INSERT INTO erp.lotes_estoque(empresa_id,produto_id,local_estoque_id,lote,validade,quantidade) VALUES(p_empresa,p_produto,p_local,coalesce(nullif(btrim(p_lote),''),'SEM LOTE'),p_validade,p_quantidade)\n ON CONFLICT(empresa_id,produto_id,local_estoque_id,lote) DO UPDATE SET quantidade=erp.lotes_estoque.quantidade+EXCLUDED.quantidade,\n  validade=coalesce(erp.lotes_estoque.validade,EXCLUDED.validade),atualizado_em=now()\n RETURNING id INTO v_id;\n INSERT INTO erp.lotes_movimentos(empresa_id,lote_id,movimentacao_id,quantidade,motivo,criado_por) VALUES(p_empresa,v_id,p_movimentacao,p_quantidade,p_motivo,p_usuario);\n RETURN v_id;\nEND $function$\n"
   },
   {
    "schema": "erp",
@@ -53593,6 +57572,22 @@
    "definition": "CREATE OR REPLACE FUNCTION erp.validar_vinculo_previsao()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE lado text; j jsonb; v_origem bigint; valido boolean; existe boolean;\nBEGIN\n j:=to_jsonb(NEW); lado:=CASE WHEN TG_TABLE_NAME='contas_receber_parcelas' THEN 'receber' ELSE 'pagar' END;\n v_origem:=(j->>CASE WHEN lado='receber' THEN 'recebimento_previsto_id' ELSE 'parcela_prevista_id' END)::bigint;\n IF TG_OP='UPDATE' AND (to_jsonb(OLD)->>CASE WHEN lado='receber' THEN 'recebimento_previsto_id' ELSE 'parcela_prevista_id' END) IS NOT NULL AND\n (to_jsonb(OLD)->>CASE WHEN lado='receber' THEN 'recebimento_previsto_id' ELSE 'parcela_prevista_id' END)::bigint IS DISTINCT FROM v_origem THEN RAISE EXCEPTION 'Previsão já utilizada não pode ser alterada.' USING ERRCODE='23514'; END IF;\n IF v_origem IS NULL THEN RETURN NEW; END IF;\n PERFORM erp.travar_evolucao(NEW.empresa_id);\n IF lado='receber' THEN\n  SELECT p.venda_id=t.venda_id AND p.valor=NEW.valor AND p.data_vencimento=NEW.data_vencimento INTO valido\n  FROM erp.vendas_recebimentos_previstos p JOIN erp.contas_receber t ON t.empresa_id=p.empresa_id AND t.id=NEW.conta_receber_id WHERE p.empresa_id=NEW.empresa_id AND p.id=v_origem;\n  SELECT EXISTS(SELECT 1 FROM erp.contas_receber_parcelas WHERE empresa_id=NEW.empresa_id AND recebimento_previsto_id=v_origem AND id<>NEW.id) INTO existe;\n ELSE\n  SELECT p.compra_id=t.compra_id AND p.valor=NEW.valor AND p.data_vencimento=NEW.data_vencimento INTO valido\n  FROM erp.compras_parcelas_previstas p JOIN erp.contas_pagar t ON t.empresa_id=p.empresa_id AND t.id=NEW.conta_pagar_id WHERE p.empresa_id=NEW.empresa_id AND p.id=v_origem;\n  SELECT EXISTS(SELECT 1 FROM erp.contas_pagar_parcelas WHERE empresa_id=NEW.empresa_id AND parcela_prevista_id=v_origem AND id<>NEW.id) INTO existe;\n END IF;\n IF valido IS DISTINCT FROM true OR existe THEN RAISE EXCEPTION 'Esta previsão não corresponde ao documento ou já foi utilizada.' USING ERRCODE='23514'; END IF;\n RETURN NEW;\nEND $function$\n"
   },
   {
+   "schema": "erp",
+   "name": "venda_entrega_sem_produto",
+   "prosecdef": false,
+   "proconfig": null,
+   "definition": "CREATE OR REPLACE FUNCTION erp.venda_entrega_sem_produto()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF NEW.atendimento_status = 'nao_aplicavel' AND NEW.entrega_status = 'pendente' THEN NEW.entrega_status := 'nao_aplicavel'; END IF;\n  IF NEW.atendimento_status <> 'nao_aplicavel' AND NEW.entrega_status = 'nao_aplicavel' AND NEW.status = 'confirmada' THEN NEW.entrega_status := 'pendente'; END IF;\n  RETURN NEW;\nEND $function$\n"
+  },
+  {
+   "schema": "erp",
+   "name": "vendedor_do_usuario",
+   "prosecdef": true,
+   "proconfig": [
+    "search_path=pg_catalog, public"
+   ],
+   "definition": "CREATE OR REPLACE FUNCTION erp.vendedor_do_usuario(p_empresa bigint)\n RETURNS bigint\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'public'\nAS $function$\n  SELECT e.id FROM erp.entidades e\n  JOIN shared.usuarios u ON u.id = nullif(current_setting('app.erp_user_id', true), '')::bigint AND lower(u.email) = lower(e.email)\n  WHERE e.empresa_id = p_empresa AND p_empresa = nullif(current_setting('app.erp_empresa_id', true), '')::bigint\n    AND e.eh_vendedor AND e.excluido_em IS NULL AND coalesce(e.email, '') <> ''\n  ORDER BY e.ativo DESC, e.id LIMIT 1\n$function$\n"
+  },
+  {
    "schema": "shared",
    "name": "auditar_acesso",
    "prosecdef": true,
@@ -53764,6 +57759,36 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "aprovacoes",
+   "grantee": "erp_runtime",
+   "privilege_type": "INSERT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "aprovacoes",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "aprovacoes_config",
+   "grantee": "erp_runtime",
+   "privilege_type": "INSERT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "aprovacoes_config",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "aprovacoes_config",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
    "table_name": "arquivos",
    "grantee": "erp_runtime",
    "privilege_type": "DELETE"
@@ -53797,6 +57822,60 @@
    "table_name": "cadastros_eventos",
    "grantee": "erp_runtime",
    "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_corporativos",
+   "grantee": "erp_runtime",
+   "privilege_type": "INSERT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_corporativos",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_corporativos",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_faturas",
+   "grantee": "erp_runtime",
+   "privilege_type": "INSERT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_faturas",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_faturas",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "grantee": "erp_runtime",
+   "privilege_type": "INSERT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
   },
   {
    "table_schema": "erp",
@@ -54832,6 +58911,42 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "emprestimos",
+   "grantee": "erp_runtime",
+   "privilege_type": "INSERT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos_parcelas",
+   "grantee": "erp_runtime",
+   "privilege_type": "INSERT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos_parcelas",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "emprestimos_parcelas",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
    "table_name": "entidades",
    "grantee": "erp_runtime",
    "privilege_type": "DELETE"
@@ -55156,6 +59271,54 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "lembretes_cobranca_config",
+   "grantee": "erp_runtime",
+   "privilege_type": "DELETE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_config",
+   "grantee": "erp_runtime",
+   "privilege_type": "INSERT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_config",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_config",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_envios",
+   "grantee": "erp_runtime",
+   "privilege_type": "DELETE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_envios",
+   "grantee": "erp_runtime",
+   "privilege_type": "INSERT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_envios",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lembretes_cobranca_envios",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
    "table_name": "locais_estoque",
    "grantee": "erp_runtime",
    "privilege_type": "DELETE"
@@ -55177,6 +59340,18 @@
    "table_name": "locais_estoque",
    "grantee": "erp_runtime",
    "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lotes_estoque",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lotes_movimentos",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
   },
   {
    "table_schema": "erp",
@@ -55525,6 +59700,18 @@
    "table_name": "numeracoes",
    "grantee": "erp_runtime",
    "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "numeros_serie",
+   "grantee": "erp_runtime",
+   "privilege_type": "INSERT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "numeros_serie",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
   },
   {
    "table_schema": "erp",
@@ -56292,6 +60479,34 @@
  "columnGrants": [
   {
    "table_schema": "erp",
+   "table_name": "aprovacoes",
+   "column_name": "decidido_em",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "aprovacoes",
+   "column_name": "decidido_por",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "aprovacoes",
+   "column_name": "observacao",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "aprovacoes",
+   "column_name": "status",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
    "table_name": "certificados_fiscais",
    "column_name": "ativo",
    "grantee": "erp_runtime",
@@ -56434,6 +60649,27 @@
    "table_schema": "erp",
    "table_name": "inutilizacoes_nfe",
    "column_name": "xml",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lotes_estoque",
+   "column_name": "atualizado_em",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lotes_estoque",
+   "column_name": "fabricacao",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "lotes_estoque",
+   "column_name": "validade",
    "grantee": "erp_runtime",
    "privilege_type": "UPDATE"
   },
@@ -56637,6 +60873,55 @@
    "table_schema": "erp",
    "table_name": "notas_recebidas_sincronizacoes",
    "column_name": "sincronizada_em",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "numeros_serie",
+   "column_name": "atualizado_por",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "numeros_serie",
+   "column_name": "local_estoque_id",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "numeros_serie",
+   "column_name": "observacao",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "numeros_serie",
+   "column_name": "saida_em",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "numeros_serie",
+   "column_name": "saida_movimentacao_id",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "numeros_serie",
+   "column_name": "status",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "numeros_serie",
+   "column_name": "venda_id",
    "grantee": "erp_runtime",
    "privilege_type": "UPDATE"
   }
@@ -57372,6 +61657,24 @@
   },
   {
    "version": "20261212150000"
+  },
+  {
+   "version": "20261213100000"
+  },
+  {
+   "version": "20261213110000"
+  },
+  {
+   "version": "20261213120000"
+  },
+  {
+   "version": "20261213130000"
+  },
+  {
+   "version": "m4b.sql"
+  },
+  {
+   "version": "m4c.sql"
   }
  ]
 }

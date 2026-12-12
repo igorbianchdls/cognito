@@ -112,6 +112,42 @@ export const ERP_API_ROUTES = [
     "transportOnlyFiscal": false
   },
   {
+    "path": "/api/erp/aprovacoes/[id]",
+    "route": "src/app/api/erp/aprovacoes/[id]/route.ts",
+    "handler": "src/products/erp/api/handlers/aprovacoes/detail.ts",
+    "methods": [
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.configuracoes.gerenciar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/aprovacoes",
+    "route": "src/app/api/erp/aprovacoes/route.ts",
+    "handler": "src/products/erp/api/handlers/aprovacoes/index.ts",
+    "methods": [
+      "GET",
+      "PUT"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.compras.visualizar",
+      "erp.configuracoes.gerenciar",
+      "erp.financeiro.visualizar",
+      "erp.vendas.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
     "path": "/api/erp/automacoes",
     "route": "src/app/api/erp/automacoes/route.ts",
     "handler": "src/products/erp/api/handlers/automacoes/index.ts",
@@ -139,6 +175,104 @@ export const ERP_API_ROUTES = [
     "maxBodyBytes": 4194304,
     "capabilities": [
       "erp.financeiro.gerenciar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/cartoes-corporativos/[id]",
+    "route": "src/app/api/erp/cartoes-corporativos/[id]/route.ts",
+    "handler": "src/products/erp/api/handlers/cartoes-corporativos/detail.ts",
+    "methods": [
+      "PUT"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.financeiro.gerenciar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/cartoes-corporativos/faturas/[id]",
+    "route": "src/app/api/erp/cartoes-corporativos/faturas/[id]/route.ts",
+    "handler": "src/products/erp/api/handlers/cartoes-corporativos/invoice.ts",
+    "methods": [
+      "PATCH"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.financeiro.gerenciar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/cartoes-corporativos/faturas",
+    "route": "src/app/api/erp/cartoes-corporativos/faturas/route.ts",
+    "handler": "src/products/erp/api/handlers/cartoes-corporativos/invoices.ts",
+    "methods": [
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.financeiro.gerenciar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/cartoes-corporativos/lancamentos/[id]",
+    "route": "src/app/api/erp/cartoes-corporativos/lancamentos/[id]/route.ts",
+    "handler": "src/products/erp/api/handlers/cartoes-corporativos/entry.ts",
+    "methods": [
+      "DELETE"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.financeiro.gerenciar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/cartoes-corporativos/lancamentos",
+    "route": "src/app/api/erp/cartoes-corporativos/lancamentos/route.ts",
+    "handler": "src/products/erp/api/handlers/cartoes-corporativos/entries.ts",
+    "methods": [
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.financeiro.gerenciar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/cartoes-corporativos",
+    "route": "src/app/api/erp/cartoes-corporativos/route.ts",
+    "handler": "src/products/erp/api/handlers/cartoes-corporativos/index.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.financeiro.gerenciar",
+      "erp.financeiro.visualizar"
     ],
     "permissionRule": "Capabilities vary by method; see handler.",
     "idempotency": "Business-operation rules; see handler.",
@@ -428,6 +562,24 @@ export const ERP_API_ROUTES = [
     ],
     "permissionRule": "Capabilities vary by method; see handler.",
     "idempotency": "Optional header; operation-specific behavior.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/compras/sugestao",
+    "route": "src/app/api/erp/compras/sugestao/route.ts",
+    "handler": "src/products/erp/api/handlers/compras-sugestao/index.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 262144,
+    "capabilities": [
+      "erp.compras.gerenciar",
+      "erp.compras.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
     "transportOnlyFiscal": false
   },
   {
@@ -756,6 +908,56 @@ export const ERP_API_ROUTES = [
     "transportOnlyFiscal": false
   },
   {
+    "path": "/api/erp/emprestimos",
+    "route": "src/app/api/erp/emprestimos/route.ts",
+    "handler": "src/products/erp/api/handlers/emprestimos/index.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.financeiro.gerenciar",
+      "erp.financeiro.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/emprestimos/simular",
+    "route": "src/app/api/erp/emprestimos/simular/route.ts",
+    "handler": "src/products/erp/api/handlers/emprestimos/preview.ts",
+    "methods": [
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.financeiro.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/estoque/analise",
+    "route": "src/app/api/erp/estoque/analise/route.ts",
+    "handler": "src/products/erp/api/handlers/estoque-analise/index.ts",
+    "methods": [
+      "GET"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.estoque.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
     "path": "/api/erp/estoque/contagem",
     "route": "src/app/api/erp/estoque/contagem/route.ts",
     "handler": "src/products/erp/api/handlers/estoque/contagem.ts",
@@ -766,6 +968,90 @@ export const ERP_API_ROUTES = [
     "maxBodyBytes": 1048576,
     "capabilities": [
       "erp.estoque.ajustar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/estoque/lotes/[id]/historico",
+    "route": "src/app/api/erp/estoque/lotes/[id]/historico/route.ts",
+    "handler": "src/products/erp/api/handlers/estoque-lotes/history.ts",
+    "methods": [
+      "GET"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.estoque.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/estoque/lotes/[id]",
+    "route": "src/app/api/erp/estoque/lotes/[id]/route.ts",
+    "handler": "src/products/erp/api/handlers/estoque-lotes/detail.ts",
+    "methods": [
+      "PATCH"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.estoque.movimentar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/estoque/lotes",
+    "route": "src/app/api/erp/estoque/lotes/route.ts",
+    "handler": "src/products/erp/api/handlers/estoque-lotes/index.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.estoque.ajustar",
+      "erp.estoque.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/estoque/series/movimentar",
+    "route": "src/app/api/erp/estoque/series/movimentar/route.ts",
+    "handler": "src/products/erp/api/handlers/estoque-series/move.ts",
+    "methods": [
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.estoque.movimentar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/estoque/series",
+    "route": "src/app/api/erp/estoque/series/route.ts",
+    "handler": "src/products/erp/api/handlers/estoque-series/index.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 262144,
+    "capabilities": [
+      "erp.estoque.movimentar",
+      "erp.estoque.visualizar"
     ],
     "permissionRule": "Capabilities vary by method; see handler.",
     "idempotency": "Business-operation rules; see handler.",
@@ -826,6 +1112,22 @@ export const ERP_API_ROUTES = [
     "transportOnlyFiscal": false
   },
   {
+    "path": "/api/erp/financeiro/fluxo-projetado",
+    "route": "src/app/api/erp/financeiro/fluxo-projetado/route.ts",
+    "handler": "src/products/erp/api/handlers/fluxo-projetado/index.ts",
+    "methods": [
+      "GET"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.financeiro.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
     "path": "/api/erp/financeiro/formas-pagamento",
     "route": "src/app/api/erp/financeiro/formas-pagamento/route.ts",
     "handler": "src/products/erp/api/handlers/financeiro/formas-pagamento.ts",
@@ -835,6 +1137,40 @@ export const ERP_API_ROUTES = [
     ],
     "authentication": "session",
     "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.financeiro.gerenciar",
+      "erp.financeiro.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/financeiro/lembretes/enviar",
+    "route": "src/app/api/erp/financeiro/lembretes/enviar/route.ts",
+    "handler": "src/products/erp/api/handlers/lembretes-cobranca/send.ts",
+    "methods": [
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.financeiro.gerenciar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/financeiro/lembretes",
+    "route": "src/app/api/erp/financeiro/lembretes/route.ts",
+    "handler": "src/products/erp/api/handlers/lembretes-cobranca/index.ts",
+    "methods": [
+      "GET",
+      "PUT"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
     "capabilities": [
       "erp.financeiro.gerenciar",
       "erp.financeiro.visualizar"
@@ -1856,6 +2192,40 @@ export const ERP_API_ROUTES = [
     ],
     "authentication": "session",
     "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.vendas.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/vendas/entregas",
+    "route": "src/app/api/erp/vendas/entregas/route.ts",
+    "handler": "src/products/erp/api/handlers/entregas/index.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.vendas.gerenciar",
+      "erp.vendas.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/vendas/painel-vendedor",
+    "route": "src/app/api/erp/vendas/painel-vendedor/route.ts",
+    "handler": "src/products/erp/api/handlers/painel-vendedor/index.ts",
+    "methods": [
+      "GET"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
     "capabilities": [
       "erp.vendas.visualizar"
     ],

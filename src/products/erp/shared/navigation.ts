@@ -49,6 +49,7 @@ const navigation: ErpNavigationItem[] = [
     modules: [
       { id: 'orcamentos', label: 'Orçamentos', href: '/erp/vendas/orcamentos', description: 'Propostas comerciais e conversão em venda.' },
       { id: 'pedidos', label: 'Pedidos', href: '/erp/vendas/pedidos', description: 'Pedidos de venda e acompanhamento.' },
+      { id: 'entregas', label: 'Separação e entrega', href: '/erp/vendas/entregas', description: 'Pedidos a separar, despachados e entregues, com rastreio e data prevista.' },
       { id: 'ordens-servico', label: 'Ordens de serviço', href: '/erp/vendas/ordens-servico', description: 'Execução de serviços, equipamentos e histórico.' },
       { id: 'contratos', label: 'Contratos', href: '/erp/vendas/contratos', description: 'Vendas recorrentes e geracoes.' },
       { id: 'documentos-fiscais', label: 'Todas as notas', href: '/erp/vendas/documentos-fiscais', description: 'NFS-e, NF-e, NFC-e e notas de compra num lugar: arquivos, e-mail, NF-e em lote e pacote do contador.' },
@@ -58,6 +59,7 @@ const navigation: ErpNavigationItem[] = [
       { id: 'tabelas-preco', label: 'Tabelas de preço', href: '/erp/vendas/tabelas-preco', description: 'Preços por cliente, faixa de quantidade, mínimo e desconto máximo.' },
       { id: 'metas-vendas', label: 'Metas', href: '/erp/vendas/metas-vendas', description: 'Metas de venda por mês e vendedor, com atingimento.' },
       { id: 'gestao-comissoes', label: 'Comissões', href: '/erp/vendas/gestao-comissoes', description: 'Regras, comissões liberadas e pagamento aos vendedores.' },
+      { id: 'painel-vendedor', label: 'Painel do vendedor', href: '/erp/vendas/painel-vendedor', description: 'Meta do mês, quanto falta, vendas e comissão prevista por vendedor.' },
     ],
   },
   {
@@ -65,6 +67,7 @@ const navigation: ErpNavigationItem[] = [
     description: 'Ciclo de compras e recebimentos.',
     modules: [
       { id: 'pedidos-compra', label: 'Compras', href: '/erp/compras/pedidos-compra', description: 'Cotacoes, pedidos e compras efetivas.' },
+      { id: 'sugestao-compra', label: 'Sugestão de compra', href: '/erp/compras/sugestao-compra', description: 'O que repor pelo estoque mínimo, agrupado por fornecedor, em um clique.' },
       { id: 'parcelas-a-pagar', label: 'Parcelas a pagar', href: '/erp/compras/parcelas-a-pagar', description: 'Parcelas originadas de compras.' },
       { id: 'notas-compra', label: 'Notas de compra', href: '/erp/compras/notas-compra', description: 'NF-e recebidas e vinculacoes.' },
       { id: 'notas-recebidas', label: 'Notas recebidas', href: '/erp/compras/notas-recebidas', description: 'NF-e emitidas contra o CNPJ da empresa: manifestação e importação como compra.' },
@@ -75,6 +78,9 @@ const navigation: ErpNavigationItem[] = [
     description: 'Saldos, reservas, movimentos e inventários.',
     modules: [
       { id: 'posicao-estoque', label: 'Situação', href: '/erp/estoque/posicao-estoque', description: 'Saldo e disponibilidade por local.' },
+      { id: 'analise-estoque', label: 'Curva ABC e giro', href: '/erp/estoque/analise-estoque', description: 'Curva ABC, giro e cobertura em dias por produto.' },
+      { id: 'lotes', label: 'Lotes e validade', href: '/erp/estoque/lotes', description: 'Saldo por lote, validade, saída pelo vencimento mais próximo e avisos.' },
+      { id: 'numeros-serie', label: 'Números de série', href: '/erp/estoque/numeros-serie', description: 'Cada unidade por número de série: entrada, venda e situação.' },
       { id: 'movimentacoes', label: 'Movimentações', href: '/erp/estoque/movimentacoes', description: 'Extrato imutavel de estoque.' },
       { id: 'inventarios', label: 'Inventários', href: '/erp/estoque/inventarios', description: 'Contagens e ajustes.' },
       { id: 'locais-estoque', label: 'Locais', href: '/erp/estoque/locais-estoque', description: 'Depositos, lojas e pontos de estoque.' },
@@ -90,6 +96,11 @@ const navigation: ErpNavigationItem[] = [
       { id: 'contas-a-receber', label: 'Contas a receber', href: '/erp/financeiro/contas-a-receber', description: 'Títulos e cobranças.' },
       { id: 'extrato', label: 'Extrato de movimentações', href: '/erp/financeiro/extrato', description: 'Receitas e despesas do período numa lista só, com saldo.' },
       { id: 'contas-a-pagar', label: 'Contas a pagar', href: '/erp/financeiro/contas-a-pagar', description: 'Compromissos e vencimentos.' },
+      { id: 'aprovacoes', label: 'Aprovações', href: '/erp/financeiro/aprovacoes', description: 'Pagamentos, compras e descontos que esperam aprovação, com limites e histórico.' },
+      { id: 'fluxo-projetado', label: 'Fluxo projetado', href: '/erp/financeiro/fluxo-projetado', description: 'Saldo dos próximos 90 dias com parcelas, recorrências e cenários de atraso.' },
+      { id: 'lembretes-cobranca', label: 'Lembretes de cobrança', href: '/erp/financeiro/lembretes-cobranca', description: 'Lembretes por e-mail e WhatsApp antes e depois do vencimento, com histórico.' },
+      { id: 'cartoes-corporativos', label: 'Cartão corporativo', href: '/erp/financeiro/cartoes-corporativos', description: 'Compras no cartão da empresa, fechamento da fatura e pagamento.' },
+      { id: 'emprestimos', label: 'Empréstimos', href: '/erp/financeiro/emprestimos', description: 'Empréstimos e financiamentos: parcelas, juros e saldo devedor.' },
       { id: 'contas-financeiras', label: 'Contas financeiras', href: '/erp/financeiro/contas-financeiras', description: 'Caixas, bancos, carteiras e cartoes.' },
       { id: 'conciliacao-bancaria', label: 'Conciliação', href: '/erp/financeiro/conciliacao-bancaria', description: 'Extrato e lançamentos financeiros.' },
       { id: 'transferencias-financeiras', label: 'Transferências', href: '/erp/financeiro/transferencias-financeiras', description: 'Movimentos entre contas.' },

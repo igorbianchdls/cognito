@@ -8,6 +8,7 @@ import { validarParcelas } from '../../regras/geral'
 import { exigirRegra } from '../core/exigirRegra'
 import { runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
 import { erpToday } from '@/products/erp/server/core/businessDate'
+import { syncDiscountApproval } from '../core/approvalsRepository'
 import { assertCustomerCredit, assertDiscountLimit, assertTablePriceRules, cancelSaleCommissions, generateSaleCommissions, resolvePriceTable, saleSeller, saleTransport, sellerRules, tablePrice, type TablePrice } from '@/products/erp/server/vendas/commercialRules'
 import { nextDocumentNumber } from '@/products/erp/server/core/documentNumbers'
 import { assertErpPeriodOpen } from '@/products/erp/server/contabilidade/periodRepository'
@@ -653,7 +654,7 @@ export async function createSaleRecord(client: SQLClient, input: CreateInput) {
        WHERE empresa_id = $1 AND chave_idempotencia = $2 AND excluido_em IS NULL LIMIT 1`,
       [input.tenantId, idempotencyKey],
     )
-    if (existing.rows[0]) { assertCommercialReplay((existing.rows[0].metadata as Record<string,unknown>)?.commercialRequest,input.values); return { id: String(existing.rows[0].id) } }
+    if (existing.rows[0]) { assertCommercialReplay((existing.rows[0].metadata as Record<string,unknown>)?.commercialRequest,input.values); return { id: String(existing.rows[0].id), discountPending: null } }
   }
 
   const customerId = numericId(input.values.cliente_id, 'Cliente')
@@ -765,8 +766,16 @@ export async function createSaleRecord(client: SQLClient, input: CreateInput) {
   // Permissões do usuário (1.7): vendedor da venda e desconto máximo (itens + venda sobre o bruto).
   const seller = await sellerRules(client)
   const sellerId = saleSeller(seller, input.values.vendedor_id)
-  assertDiscountLimit(seller, sumMoney(items.map(item => item.total + item.desconto)),
-    sumMoney([...items.map(item => item.desconto), appliedDiscount]))
+  // Acima do limite: recusa, ou (com solicitar_liberacao_desconto) salva o rascunho com o pedido de liberação.
+  let discountPending: { percentual: number; maximo: number } | null = null
+  try {
+    assertDiscountLimit(seller, sumMoney(items.map(item => item.total + item.desconto)),
+      sumMoney([...items.map(item => item.desconto), appliedDiscount]))
+  } catch (error) {
+    if (input.values.solicitar_liberacao_desconto !== true || !(error instanceof ErpDomainError) || error.code !== 'DISCOUNT_LIMIT_EXCEEDED') throw error
+    const details = error.details as { desconto_percentual: number; desconto_maximo_percentual: number }
+    discountPending = { percentual: Number(details.desconto_percentual), maximo: Number(details.desconto_maximo_percentual) }
+  }
 
   const rawInstallments = Array.isArray(input.values.parcelas) && input.values.parcelas.length > 0
     ? input.values.parcelas as Record<string, unknown>[]
@@ -897,9 +906,10 @@ export async function createSaleRecord(client: SQLClient, input: CreateInput) {
        VALUES ($1, $2, 'criada', 'rascunho', 1, '{}'::jsonb, $3)`,
       [input.tenantId, saleId, input.actorId],
     )
+    if (discountPending) await syncDiscountApproval(client, input.tenantId, input.actorId, saleId, { ...discountPending, motivo: optionalText(input.values.motivo_desconto), numero: number })
   }
 
-  return { id: String(saleId) }
+  return { id: String(saleId), discountPending }
 }
 export async function updateErpSaleDraft(input: {
   tenantId: number
@@ -956,6 +966,8 @@ export async function updateErpSaleDraft(input: {
       [input.tenantId, id, stagedId, optionalText(input.values.numero) || current.numero, input.actorId, input.expectedVersion],
     )
     if (!updated.rows[0]) exigirRegra(versaoMudou('Esta venda'))
+    await syncDiscountApproval(client, input.tenantId, input.actorId, id, staged.discountPending
+      ? { ...staged.discountPending, motivo: optionalText(input.values.motivo_desconto), numero: String(updated.rows[0].numero) } : null)
     await client.query(`DELETE FROM erp.vendas WHERE empresa_id = $1 AND id = $2`, [input.tenantId, stagedId])
     await client.query(
       `INSERT INTO erp.vendas_eventos (empresa_id, venda_id, evento, status_anterior, status_novo, versao, dados, criado_por)

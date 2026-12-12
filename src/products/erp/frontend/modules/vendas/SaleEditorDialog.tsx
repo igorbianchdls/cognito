@@ -37,9 +37,9 @@ function tablePriceFor(item: SaleItem, table: PriceTable): number | null {
   return row ? Number(row.preco) : null;
 }
 
-export function SaleEditorDialog({ editorOpen, setEditorOpen, isQuote, editingSale, catalogs, setCatalogs, saving, saveSale, form, onChangeType, error }: {
+export function SaleEditorDialog({ editorOpen, setEditorOpen, isQuote, editingSale, catalogs, setCatalogs, saving, saveSale, releaseAvailable, form, onChangeType, error }: {
   editorOpen: boolean; setEditorOpen: Dispatch<SetStateAction<boolean>>; isQuote: boolean; editingSale: { id: string; version: number } | null;
-  catalogs: Catalogs; setCatalogs: Dispatch<SetStateAction<Catalogs>>; saving: boolean; saveSale: (again?: boolean) => Promise<void>; form: SaleForm;
+  catalogs: Catalogs; setCatalogs: Dispatch<SetStateAction<Catalogs>>; saving: boolean; saveSale: (again?: boolean, requestRelease?: boolean) => Promise<void>; releaseAvailable?: boolean; form: SaleForm;
   /** Troca entre orçamento e venda avulsa; "recorrente" leva ao cadastro de contrato. */
   onChangeType: (type: 'orcamento' | 'venda' | 'recorrente') => void; error?: string | null;
 }) {
@@ -89,7 +89,8 @@ export function SaleEditorDialog({ editorOpen, setEditorOpen, isQuote, editingSa
     error={error || discountError || tableError || null}
     subtitle={isQuote ? 'Orçamentos não movimentam financeiro nem estoque' : extras.situacao === 'aprovado' && !editingSale ? 'Ao salvar, a venda é confirmada e gera as contas a receber' : 'A confirmação gera as contas a receber'}
     onSubmit={() => saveSale(false)} saveLabel={editingSale ? 'Salvar alterações' : 'Salvar'}
-    saveMenu={editingSale ? [] : [{ label: isQuote ? 'Salvar e criar outro' : 'Salvar e criar outra', onSelect: () => void saveSale(true) }]}>
+    saveMenu={[...(releaseAvailable ? [{ label: 'Salvar e pedir liberação do desconto', onSelect: () => void saveSale(false, true) }] : []),
+      ...(editingSale ? [] : [{ label: isQuote ? 'Salvar e criar outro' : 'Salvar e criar outra', onSelect: () => void saveSale(true) }])]}>
     <ErpFormSection title="Informações">
       <div className="mb-4 flex flex-wrap items-end gap-6">
         <ErpFormField label="Tipo da venda"><ErpFormSegmented ariaLabel="Tipo da venda" value={typeValue} disabled={Boolean(editingSale)}

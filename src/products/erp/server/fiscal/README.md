@@ -92,7 +92,7 @@ ICMS, ICMS-ST por MVA, DIFAL, IPI, PIS/COFINS, classificação do IBS/CBS, obser
 ## Notas recebidas (beta)
 
 Compras › Notas recebidas (`/api/erp/notas-recebidas`). Sincronizar lê até 10 páginas novas a partir do cursor guardado
-em `erp.notas_recebidas_sincronizacoes` (a tela sincroniza sozinha se a última leitura passou de 1 hora; não há cron).
+em `erp.notas_recebidas_sincronizacoes` (a tela sincroniza sozinha se a última leitura passou de 1 hora, e a rotina diária do ERP busca as novas de cada empresa com provedor real).
 A SEFAZ entrega primeiro o resumo: a ciência (210210) ou a confirmação (210200) libera o XML completo, que é importado
 pela importação de NF-e de entrada (cria fornecedor, compra e contas a pagar). Desconhecimento (210220) e operação não
 realizada (210240, com justificativa) bloqueiam a importação. Manifestação sem resposta fica "incerta" e pode ser repetida.

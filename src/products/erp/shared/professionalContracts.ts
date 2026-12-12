@@ -75,6 +75,10 @@ export const partialStockItemSchema = z.object({
   item_id: id,
   quantidade: quantity,
   local_estoque_id: optionalId,
+  /** Produtos com lote/série: lote e validade da entrada (ou lote preferido na saída) e os números de série. */
+  lote: z.string().trim().max(60).optional().nullable(),
+  validade: isoDate.optional().nullable(),
+  series: z.array(z.string().trim().min(1).max(80)).max(1000).optional(),
 })
 
 export const partialStockActionSchema = z.object({

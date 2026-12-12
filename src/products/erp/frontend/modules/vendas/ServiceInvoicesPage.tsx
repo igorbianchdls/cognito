@@ -29,7 +29,7 @@ type FieldIssue={campo:string;mensagem:string}
 const noteLabel=(note:{numero:string;status:string})=>['emitida','cancelada'].includes(note.status)||/^\d+$/.test(String(note.numero))?note.numero:note.status==='aguardando_retorno'?'Aguardando retorno':'Rascunho'
 type Fiscal={cnpj:string;razao_social:string;nome_fantasia:string;inscricao_municipal:string;regime_tributario:string;endereco_logradouro:string;endereco_numero:string
  endereco_bairro:string;endereco_codigo_municipio:string;endereco_municipio:string;endereco_uf:string;endereco_cep:string;serie_dps:string;aliquota_iss_padrao:number|null
- inscricao_estadual:string;serie_nfe:number|string|null;natureza_operacao_padrao:string
+ inscricao_estadual:string;serie_nfe:number|string|null;natureza_operacao_padrao:string;emitir_nota_ao_confirmar?:boolean
  ibscbs_classificacao_padrao:string;codigo_atividade_simples_padrao:string;ibscbs_regime_regular:boolean
  aliquota_cbs:Rate;aliquota_ibs_estadual:Rate;aliquota_ibs_municipal:Rate;aliquota_ibs_simples:Rate;aliquota_cbs_simples:Rate}
 type Rate=number|string|null
@@ -220,6 +220,7 @@ export function ServiceInvoicesPage(){
     <p className="text-sm font-medium text-gray-700 sm:col-span-2">NF-e e NFC-e de produtos</p>
     {fiscalField('inscricao_estadual','Inscrição estadual',{maxLength:14})}{fiscalField('serie_nfe','Série da NF-e',{type:'number',min:0,max:889})}
     {fiscalField('natureza_operacao_padrao','Natureza de operação padrão',{maxLength:60,placeholder:'Venda de mercadoria'})}
+    <label className="flex items-center gap-2 self-end pb-2 text-sm sm:col-span-2"><input type="checkbox" className="size-4" checked={!!fiscalForm.emitir_nota_ao_confirmar} onChange={e=>setFiscalForm({...fiscalForm,emitir_nota_ao_confirmar:e.target.checked})}/>Emitir a NF-e automaticamente ao confirmar uma venda com produtos</label>
     <p className="text-sm font-medium text-gray-700 sm:col-span-2">Reforma tributária (IBS/CBS)</p>
     <p className="-mt-2 text-xs text-gray-600 sm:col-span-2">A classificação padrão vale para produtos e serviços sem a sua. No Simples, o IBS e a CBS vão na NF-e a partir de 01/01/2027. Em 2026 as alíquotas de teste (CBS 0,9% e IBS 0,1%) já vêm sozinhas; a partir de 2027 informe a CBS do ano. Confira com o contador.</p>
     <div className="grid gap-2 text-sm font-medium sm:col-span-2"><span id="ibscbs-padrao-label">Classificação padrão do IBS/CBS</span>

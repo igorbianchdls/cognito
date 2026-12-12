@@ -38,6 +38,16 @@ type StockItemInput = {
   custoUnitario?: number
   vendaItemId?: number | null
   compraItemId?: number | null
+  lote?: string | null
+  validade?: string | null
+  series?: string[] | null
+}
+/** Números de série informados como lista ou texto (um por linha ou separados por vírgula). */
+export function stockSerials(value: unknown): string[] | null {
+  const list = Array.isArray(value) ? value.map(String) : typeof value === 'string' ? value.split(/[\n,;]+/) : []
+  const clean = [...new Set(list.map(item => item.trim()).filter(Boolean))]
+  if (clean.some(item => item.length > 80)) throw new ErpDomainError('STOCK_OPERATION_INVALID', 'Número de série com mais de 80 caracteres.')
+  return clean.length ? clean : null
 }
 
 function requiredId(value: unknown, label: string) {
@@ -189,6 +199,11 @@ export async function applyStockMovement(
     historical?: boolean
     reverseReceipt?: boolean
     motivo?: string | null
+    /** Produtos com lote: lote e validade da entrada (ou o lote preferido na saída). */
+    lote?: string | null
+    validade?: string | null
+    /** Produtos com número de série: os números das unidades que entram ou saem. */
+    series?: string[] | null
   },
 ) {
   if (!input.chaveIdempotencia?.trim()) throw new ErpDomainError('STOCK_OPERATION_INVALID', 'Identificação da operação obrigatória.')
@@ -239,11 +254,13 @@ export async function applyStockMovement(
        (empresa_id, produto_id, local_estoque_id, documento_estoque_id, tipo, quantidade,
         custo_unitario, custo_medio_apos, saldo_apos, origem_tipo, origem_id,
         chave_idempotencia, criado_por, request_hash, data_operacional, metadata)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, jsonb_build_object('motivo',$16::text))
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
+       jsonb_build_object('motivo',$16::text) || jsonb_strip_nulls(jsonb_build_object('lote',$17::text,'validade',$18::text,'series',$19::jsonb)))
      RETURNING id, saldo_apos, custo_medio_apos`,
     [input.tenantId, input.produtoId, input.localEstoqueId, input.documentoEstoqueId || null,
       input.tipo, movementQuantity, inputCost, nextAverage, nextQuantity, input.origemTipo,
-      input.origemId || null, input.chaveIdempotencia, input.actorId, requestHash, operationDate, input.motivo || null],
+      input.origemId || null, input.chaveIdempotencia, input.actorId, requestHash, operationDate, input.motivo || null,
+      input.lote?.trim() || null, input.validade || null, input.series?.length ? JSON.stringify(input.series) : null],
   )
   return created.rows[0]
 }
@@ -343,6 +360,7 @@ export async function createFinalStockDocument(
       origemTipo: input.originType || 'documento_estoque',
       origemId: input.compraId || input.vendaId || documentId,
       chaveIdempotencia: `${input.chaveIdempotencia}:item:${Number(itemResult.rows[0].id)}:${index}`,
+      lote: item.lote, validade: item.validade, series: item.series,
     })
   }
   return { id: documentId }
@@ -784,6 +802,8 @@ async function createStockOperationWithClient(client: Pick<SQLClient, 'query'>, 
         chaveIdempotencia: input.idempotencyKey,
         dataOperacional: dateText(input.values.data),
         motivo: optionalText(input.values.motivo),
+        lote: optionalText(input.values.lote), validade: optionalText(input.values.validade) ? dateText(input.values.validade) : null,
+        series: stockSerials(input.values.series),
       })
     }
     if (input.resource === 'inventarios') {

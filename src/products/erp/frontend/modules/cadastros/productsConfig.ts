@@ -36,6 +36,9 @@ export const productsConfig: ErpEntityConfig<ErpEntityRecord> = {
     { key: 'estoque_minimo', label: 'Estoque mínimo', type: 'number', section: 'Estoque' },
     { key: 'estoque_maximo', label: 'Estoque máximo', type: 'number', section: 'Estoque' },
     { key: 'ponto_reposicao', label: 'Ponto de reposição', type: 'number', section: 'Estoque', help: 'Quantidade em que o produto entra na lista de reposição.' },
+    { key: 'controla_lote', label: 'Controlar lote e validade', type: 'select', section: 'Estoque', options: [{ value: 'nao', label: 'Não' }, { value: 'sim', label: 'Sim' }], help: 'Entradas por lote; as saídas usam o vencimento mais próximo. O saldo atual vira "SEM LOTE" para identificar em Estoque › Lotes.' },
+    { key: 'dias_alerta_validade', label: 'Avisar vencimento (dias antes)', type: 'number', section: 'Estoque', help: 'Padrão: 30 dias.' },
+    { key: 'controla_serie', label: 'Controlar número de série', type: 'select', section: 'Estoque', options: [{ value: 'nao', label: 'Não' }, { value: 'sim', label: 'Sim' }], help: 'Cada unidade com o seu número: de que entrada veio e em que venda saiu.' },
     { key: 'ncm', label: 'NCM', type: 'text', section: 'Dados fiscais', placeholder: '8 dígitos', help: 'Nomenclatura Comum do Mercosul. Confira com o contador.' },
     { key: 'cest', label: 'CEST', type: 'text', section: 'Dados fiscais', placeholder: '7 dígitos', help: 'Código Especificador da Substituição Tributária, quando houver ICMS-ST.' },
     { key: 'origem', label: 'Origem', type: 'select', section: 'Dados fiscais', options: [

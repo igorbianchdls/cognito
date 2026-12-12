@@ -76,6 +76,8 @@ export type ErpModuleId =
   | 'orcado-realizado'
   | 'orcamento'
   | 'metas-vendas' | 'regras-fiscais' | 'documentos-fiscais'
+  | 'aprovacoes' | 'fluxo-projetado' | 'cartoes-corporativos' | 'emprestimos' | 'lembretes-cobranca' | 'sugestao-compra'
+  | 'lotes' | 'numeros-serie' | 'analise-estoque' | 'entregas' | 'painel-vendedor'
 
 export type ErpEntityFieldType = 'text' | 'email' | 'tel' | 'number' | 'date' | 'select' | 'textarea' | 'checkboxes'
 

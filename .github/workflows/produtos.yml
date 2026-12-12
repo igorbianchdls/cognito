@@ -71,6 +71,8 @@ jobs:
         run: pnpm erp:fiscal-notaas-tela
       - name: Telas novas do fiscal (notas recebidas, todas as notas, lote, regras fiscais)
         run: pnpm erp:fiscal-telas-novas
+      - name: Telas novas de operação (aprovações, fluxo projetado, cartões, empréstimos, lembretes, lotes, séries, entregas, painel)
+        run: pnpm erp:operacoes-telas
       - name: Capturas das telas (se falhar)
         if: failure()
         uses: actions/upload-artifact@v4

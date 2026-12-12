@@ -180,6 +180,7 @@ export async function getErpEntityRecord(input: {
       produtos.codigo_barras, produtos.ncm, produtos.cest, produtos.origem, produtos.tipo_produto, produtos.peso_bruto, produtos.peso_liquido,
       produtos.altura, produtos.largura, produtos.profundidade, produtos.estoque_maximo, produtos.centro_custo_id::text AS centro_custo_id,
       produtos.custo AS custo_medio, COALESCE(produtos.descricao, '') AS observacoes,
+      CASE WHEN produtos.controla_lote THEN 'sim' ELSE 'nao' END AS controla_lote, CASE WHEN produtos.controla_serie THEN 'sim' ELSE 'nao' END AS controla_serie, produtos.dias_alerta_validade,
       produtos.cfop, produtos.cst_icms, produtos.csosn, produtos.aliquota_icms, produtos.cst_pis_cofins, produtos.ibscbs_cst, produtos.ibscbs_classificacao, produtos.codigo_atividade_simples,
       CASE WHEN produtos.ativo THEN 'ativo' ELSE 'pausado' END AS status, produtos.versao
       FROM erp.produtos LEFT JOIN erp.categorias_cadastro AS categorias
@@ -521,7 +522,7 @@ export async function createErpEntityWithClient(client: SQLClient, input: Create
     }
 
     if (input.entityId === 'pedidos') {
-      return createSaleRecord(client, input)
+      return { id: (await createSaleRecord(client, input)).id }
     }
 
     if (input.entityId === 'pedidos-compra') {

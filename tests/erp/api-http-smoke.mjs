@@ -1121,6 +1121,18 @@ try {
     assert.equal((await call('/api/erp/notas-produto/lote',{token:'seller'})).status,200)
     assert.equal((await call('/api/erp/notas-produto/lote',{method:'POST',token:'leitor-v1',body:{chave_operacao:'6f9d1f9e-2c39-4b1a-9a52-9a3cba0d1a12',venda_ids:[1]}})).status,403)
     assert.equal((await call('/api/erp/notas-produto/lote',{method:'POST',body:{chave_operacao:'6f9d1f9e-2c39-4b1a-9a52-9a3cba0d1a12',venda_ids:Array.from({length:51},(_,i)=>i+1)}})).status,422,'no máximo 50 vendas')
+    // Telas novas de operação: leitura pelo dono; gravação negada a quem não gerencia o assunto.
+    for(const path of ['/api/erp/aprovacoes','/api/erp/financeiro/fluxo-projetado?dias=90','/api/erp/financeiro/lembretes','/api/erp/cartoes-corporativos','/api/erp/emprestimos',
+      '/api/erp/compras/sugestao','/api/erp/estoque/lotes','/api/erp/estoque/series','/api/erp/estoque/analise?dias=90','/api/erp/vendas/entregas','/api/erp/vendas/painel-vendedor'])
+      assert.equal((await call(path)).status,200,path)
+    assert.equal((await call('/api/erp/financeiro/fluxo-projetado?dias=7')).status,400,'horizonte inválido')
+    assert.equal((await call('/api/erp/aprovacoes',{method:'PUT',token:'seller',body:{pagamento_limite:10,compra_limite:null}})).status,403,'vendedor não define limites')
+    assert.equal((await call('/api/erp/emprestimos',{method:'POST',token:'seller',body:{}})).status,403,'vendedor não contrata empréstimo')
+    assert.equal((await call('/api/erp/cartoes-corporativos',{method:'POST',token:'leitor-v1',body:{}})).status,403)
+    assert.equal((await call('/api/erp/financeiro/lembretes/enviar',{method:'POST',token:'seller',body:{parcela_id:1,canal:'email'}})).status,403)
+    assert.equal((await call('/api/erp/vendas/entregas',{method:'POST',token:'leitor-v1',body:{venda_ids:[1],status:'separado'}})).status,403)
+    assert.equal((await call('/api/erp/estoque/lotes',{method:'POST',token:'seller',body:{}})).status,403,'reclassificar lote exige ajuste de estoque')
+    assert.equal((await call('/api/erp/emprestimos/simular',{method:'POST',body:{valor_principal:1000,taxa_mensal:1,parcelas:2,sistema:'price',primeiro_vencimento:'2027-01-10'}})).status,200)
     // API v1: lista com filtros e resumo, pacote do contador em zip, NF-e de outra empresa não existe.
     const v1lista=await v1call(opV1('notas.listar'),dono,{query:{tipo:'nfse',por_pagina:'100'}});assert.equal(v1lista.status,200,await v1lista.clone().text())
     const corpoLista=await v1lista.json();assert(corpoLista.records.length>0&&corpoLista.records.every(r=>r.tipo==='nfse'));assert.equal(typeof corpoLista.summary.emitidas,'number')

@@ -8,16 +8,16 @@ O código é organizado por assunto, com as mesmas pastas de `frontend/modules`.
 
 | Pasta | O que tem |
 |---|---|
-| `core/` | Peças usadas por todos os domínios: fachada `repository.ts` e `repositoryCore.ts`, CRUD genérico, acesso e sessão (`access.ts`, `sessaoDaPessoa.ts`), `exigirRegra.ts` (ponte com `../regras`), data de negócio, numeração de documentos, storage, anexos, histórico, importação/exportação, leituras do chat (`readService.ts`, `readQueries.ts`), operações genéricas e contadores do menu |
+| `core/` | Peças usadas por todos os domínios: aprovações (`approvalsRepository.ts`: pagamento, compra e desconto; a regra vale no banco), fachada `repository.ts` e `repositoryCore.ts`, CRUD genérico, acesso e sessão (`access.ts`, `sessaoDaPessoa.ts`), `exigirRegra.ts` (ponte com `../regras`), data de negócio, numeração de documentos, storage, anexos, histórico, importação/exportação, leituras do chat (`readService.ts`, `readQueries.ts`), operações genéricas e contadores do menu |
 | `cadastros/` | Clientes, fornecedores, produtos, serviços, categorias, marcas, unidades, centros de custo e formas de pagamento |
-| `vendas/` | Vendas, contratos, tabelas de preço, comissões, devoluções e documentos comerciais (`documentos/`: orçamentos, PDF e links) |
+| `vendas/` | Vendas, contratos, tabelas de preço, comissões, devoluções e documentos comerciais (`documentos/`: orçamentos, PDF e links), separação e entrega (`deliveriesRepository.ts`), painel do vendedor (`sellerDashboard.ts`) e NF-e automática ao confirmar (`autoInvoice.ts`) |
 | `servicos/` | Ordens de serviço (`ordensServicoRepository.ts`) |
-| `compras/` | Compras |
-| `estoque/` | Posição, movimentações, inventários, transferências, kits e conversões |
-| `financeiro/` | Títulos, contas a pagar e receber, baixas, extrato, importação bancária, regras de conciliação, cartões e recorrências |
+| `compras/` | Compras e sugestão de compra pelo estoque mínimo (`purchaseSuggestionsRepository.ts`) |
+| `estoque/` | Posição, movimentações, inventários, transferências, kits e conversões, lotes/validade e números de série (`lotsSerialsRepository.ts`; o consumo FEFO é feito por trigger no banco) e curva ABC/giro/cobertura (`stockAnalysis.ts`) |
+| `financeiro/` | Títulos, contas a pagar e receber, baixas, extrato, importação bancária, regras de conciliação, cartões e recorrências, cartão corporativo e faturas (`corporateCardsRepository.ts`), empréstimos (`loansRepository.ts`: amortização fora da DRE, juros na despesa; a entrada do dinheiro vem pelo extrato), fluxo de caixa projetado com cenários (`projectedCashFlow.ts`) e lembretes de cobrança (`collectionReminders.ts`: e-mail pelo SES com remetente em `ERP_COBRANCA_EMAIL_FROM`, WhatsApp por link wa.me) |
 | `contabilidade/` | Plano de contas, DRE, fechamento de períodos e orçamento anual |
 | `relatorios/` | Dashboards (`dashboards/`, ver o [README](relatorios/dashboards/README.md)) e relatórios financeiros |
-| `automacoes/` | Agenda e execução das rotinas automáticas por empresa |
+| `automacoes/` | Agenda e execução das rotinas automáticas por empresa (inclui os lembretes de cobrança do dia e a busca das notas recebidas) |
 | `fiscal/` | Notas fiscais: configuração, certificado digital, NFS-e (DPS), NF-e e NFC-e de produto, PDFs, provedores de emissão e retornos. Ver o [README](fiscal/README.md) |
 
 ## Regras para código novo

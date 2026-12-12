@@ -169,8 +169,16 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/anexos/[id]/confirmar` | POST | session | 1 MiB | Sessão / regra dinâmica |
 | `/api/erp/anexos/[id]` | GET, DELETE | session | 1 MiB | Sessão / regra dinâmica |
 | `/api/erp/anexos` | GET, POST | session | 1 MiB | `erp.compras.gerenciar`, `erp.compras.visualizar`, `erp.financeiro.baixar`, `erp.financeiro.gerenciar`, `erp.financeiro.visualizar`, `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
+| `/api/erp/aprovacoes/[id]` | POST | session | 0.0625 MiB | `erp.configuracoes.gerenciar` |
+| `/api/erp/aprovacoes` | GET, PUT | session | 0.0625 MiB | `erp.compras.visualizar`, `erp.configuracoes.gerenciar`, `erp.financeiro.visualizar`, `erp.vendas.visualizar` |
 | `/api/erp/automacoes` | GET, POST | session | 1 MiB | `erp.configuracoes.gerenciar` |
 | `/api/erp/bancos/importar-ofx` | POST | session | 4 MiB | `erp.financeiro.gerenciar` |
+| `/api/erp/cartoes-corporativos/[id]` | PUT | session | 0.0625 MiB | `erp.financeiro.gerenciar` |
+| `/api/erp/cartoes-corporativos/faturas/[id]` | PATCH | session | 0.0625 MiB | `erp.financeiro.gerenciar` |
+| `/api/erp/cartoes-corporativos/faturas` | POST | session | 0.0625 MiB | `erp.financeiro.gerenciar` |
+| `/api/erp/cartoes-corporativos/lancamentos/[id]` | DELETE | session | 0.0625 MiB | `erp.financeiro.gerenciar` |
+| `/api/erp/cartoes-corporativos/lancamentos` | POST | session | 0.0625 MiB | `erp.financeiro.gerenciar` |
+| `/api/erp/cartoes-corporativos` | GET, POST | session | 0.0625 MiB | `erp.financeiro.gerenciar`, `erp.financeiro.visualizar` |
 | `/api/erp/catalogos/busca` | GET | session | 1 MiB | `erp.cadastros.visualizar` |
 | `/api/erp/catalogos/categorias` | GET | session | 1 MiB | `erp.cadastros.visualizar` |
 | `/api/erp/catalogos/contas-contabeis` | GET | session | 1 MiB | `erp.cadastros.visualizar` |
@@ -188,6 +196,7 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/compras/[id]` | GET, PATCH, DELETE | session | 1 MiB | `erp.compras.gerenciar`, `erp.compras.visualizar`, `erp.estoque.visualizar`, `erp.financeiro.visualizar` |
 | `/api/erp/compras/catalogos` | GET | session | 1 MiB | `erp.compras.visualizar` |
 | `/api/erp/compras` | GET, POST | session | 1 MiB | `erp.compras.gerenciar`, `erp.compras.visualizar` |
+| `/api/erp/compras/sugestao` | GET, POST | session | 0.25 MiB | `erp.compras.gerenciar`, `erp.compras.visualizar` |
 | `/api/erp/conciliacao/concluidas` | GET | session | 1 MiB | `erp.financeiro.visualizar` |
 | `/api/erp/conciliacao/lancamentos` | GET, POST, DELETE | session | 1 MiB | `erp.financeiro.gerenciar`, `erp.financeiro.visualizar` |
 | `/api/erp/conciliacao/regras` | GET, POST | session | 1 MiB | `erp.financeiro.gerenciar`, `erp.financeiro.visualizar` |
@@ -208,11 +217,22 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/documentos-fiscais/[id]/email` | POST | session | 0.0625 MiB | `erp.vendas.gerenciar` |
 | `/api/erp/documentos-fiscais/pacote-contador` | GET | session | 0.0625 MiB | `erp.vendas.visualizar` |
 | `/api/erp/documentos-fiscais` | GET | session | 0.0625 MiB | `erp.vendas.visualizar` |
+| `/api/erp/emprestimos` | GET, POST | session | 0.0625 MiB | `erp.financeiro.gerenciar`, `erp.financeiro.visualizar` |
+| `/api/erp/emprestimos/simular` | POST | session | 0.0625 MiB | `erp.financeiro.visualizar` |
+| `/api/erp/estoque/analise` | GET | session | 0.0625 MiB | `erp.estoque.visualizar` |
 | `/api/erp/estoque/contagem` | GET | session | 1 MiB | `erp.estoque.ajustar` |
+| `/api/erp/estoque/lotes/[id]/historico` | GET | session | 0.0625 MiB | `erp.estoque.visualizar` |
+| `/api/erp/estoque/lotes/[id]` | PATCH | session | 0.0625 MiB | `erp.estoque.movimentar` |
+| `/api/erp/estoque/lotes` | GET, POST | session | 0.0625 MiB | `erp.estoque.ajustar`, `erp.estoque.visualizar` |
+| `/api/erp/estoque/series/movimentar` | POST | session | 0.0625 MiB | `erp.estoque.movimentar` |
+| `/api/erp/estoque/series` | GET, POST | session | 0.25 MiB | `erp.estoque.movimentar`, `erp.estoque.visualizar` |
 | `/api/erp/extrato` | GET | session | 1 MiB | `erp.financeiro.visualizar` |
 | `/api/erp/fechamentos` | GET, POST, PATCH | session | 1 MiB | `erp.configuracoes.gerenciar`, `erp.financeiro.visualizar` |
 | `/api/erp/financeiro/[operation]` | GET, POST | session | 1 MiB | `erp.financeiro.estornar`, `erp.financeiro.gerenciar`, `erp.financeiro.visualizar` |
+| `/api/erp/financeiro/fluxo-projetado` | GET | session | 0.0625 MiB | `erp.financeiro.visualizar` |
 | `/api/erp/financeiro/formas-pagamento` | GET, POST | session | 1 MiB | `erp.financeiro.gerenciar`, `erp.financeiro.visualizar` |
+| `/api/erp/financeiro/lembretes/enviar` | POST | session | 0.0625 MiB | `erp.financeiro.gerenciar` |
+| `/api/erp/financeiro/lembretes` | GET, PUT | session | 0.0625 MiB | `erp.financeiro.gerenciar`, `erp.financeiro.visualizar` |
 | `/api/erp/historicos/[kind]/[id]` | GET | session | 1 MiB | `erp.compras.visualizar`, `erp.financeiro.visualizar`, `erp.vendas.visualizar` |
 | `/api/erp/importacoes/[type]` | GET, POST | session | 4 MiB | `erp.cadastros.gerenciar`, `erp.cadastros.visualizar` |
 | `/api/erp/importacoes/lotes/[id]` | GET | session | 4 MiB | `erp.cadastros.visualizar` |
@@ -273,6 +293,8 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/vendas/[id]/pre-validacao-fiscal` | GET | session | 1 MiB | `erp.vendas.visualizar` |
 | `/api/erp/vendas/[id]` | GET, PATCH, DELETE | session | 1 MiB | `erp.estoque.visualizar`, `erp.financeiro.visualizar`, `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/vendas/catalogos` | GET | session | 1 MiB | `erp.vendas.visualizar` |
+| `/api/erp/vendas/entregas` | GET, POST | session | 0.0625 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
+| `/api/erp/vendas/painel-vendedor` | GET | session | 0.0625 MiB | `erp.vendas.visualizar` |
 | `/api/erp/vendas` | GET, POST | session | 1 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
 <!-- API-CATALOG:END -->
 

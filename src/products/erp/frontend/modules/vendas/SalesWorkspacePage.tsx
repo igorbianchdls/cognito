@@ -32,6 +32,8 @@ import { useSaleForm } from './useSaleForm';
  * Vendas e orçamentos na mesma tela, como uma lista só: o "Tipo de negociação" (Todos | Vendas | Orçamentos) filtra a
  * tabela, não troca de tela. Os endereços antigos (pedidos, orçamentos) abrem esta tela já filtrada.
  */
+type ConfirmResponse = { nota_automatica?: { status: string; mensagem: string; nota_id: string | null } };
+
 export function SalesWorkspacePage({
   initialDocumentType,
 }: {
@@ -169,8 +171,11 @@ export function SalesWorkspacePage({
 
 
   const [createOperation] = useState(()=>new ErpMutation(undefined,true));
-  async function saveSale(again = false) {
+  // Desconto acima do limite do vendedor: em vez de só recusar, oferece salvar em andamento pedindo a liberação.
+  const [releaseAvailable, setReleaseAvailable] = useState(false);
+  async function saveSale(again = false, requestRelease = false) {
     if (saving) return;
+    setReleaseAvailable(false);
     if (discountError) {setError(discountError);return;}
     setSaving(true);
     setError(null);
@@ -216,6 +221,7 @@ export function SalesWorkspacePage({
                   transportadora_id: form.extras.transportadoraId || null, modalidade_frete: form.extras.modalidadeFrete || null,
                   volumes: form.extras.volumes || null, peso_bruto: form.extras.pesoBruto || null,
                 } : {}),
+                ...(requestRelease ? { solicitar_liberacao_desconto: true } : {}),
 
       }};
       if (editingSale) await parseResponse(await fetch(`/api/erp/vendas/${editingSale.id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,expectedVersion:editingSale.version})}));
@@ -223,10 +229,10 @@ export function SalesWorkspacePage({
         const created = await createOperation.submit<{ record?: { id?: string; versao?: number }; id?: string; versao?: number }>('/api/erp/vendas',payload);
         // "Aprovado": confirma ao salvar (gera contas a receber e reserva estoque).
         const createdId = String(created?.record?.id ?? created?.id ?? '');
-        if (!isQuote && form.extras.situacao === 'aprovado' && createdId) {
+        if (!isQuote && !requestRelease && form.extras.situacao === 'aprovado' && createdId) {
           try {
-            await parseResponse(await fetch(`/api/erp/vendas/${createdId}/confirmar`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
-              body: JSON.stringify({ values: { expectedVersion: Number(created?.record?.versao ?? created?.versao ?? 1) } }) }));
+            autoInvoiceNotice(await parseResponse<ConfirmResponse>(await fetch(`/api/erp/vendas/${createdId}/confirmar`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
+              body: JSON.stringify({ values: { expectedVersion: Number(created?.record?.versao ?? created?.versao ?? 1) } }) })));
           } catch (confirmError) {
             setEditorOpen(false); await loadData();
             setError(`Venda salva em andamento, mas não confirmada: ${confirmError instanceof Error ? confirmError.message : 'confirme pela lista.'}`);
@@ -238,6 +244,9 @@ export function SalesWorkspacePage({
       if (again && !editingSale) { const type = editorType; resetForm(); setEditorType(type); return; }
       setEditorOpen(false);
     } catch (saveError) {
+      const canRelease = !requestRelease && saveError instanceof Error && ((saveError as { code?: string }).code === 'DISCOUNT_LIMIT_EXCEEDED' || /acima do máximo permitido para você/.test(saveError.message));
+      setReleaseAvailable(canRelease);
+      if (canRelease) { setError(`${(saveError as Error).message} Para seguir, use "Salvar e pedir liberação do desconto" no menu ao lado de Salvar: a venda fica em andamento até um gestor aprovar.`); return; }
       setError(
         saveError instanceof Error
           ? saveError.message
@@ -246,6 +255,12 @@ export function SalesWorkspacePage({
     } finally {
       setSaving(false);
     }
+  }
+
+  // NF-e automática (opção nos dados fiscais): só a falha vira aviso; a venda já está confirmada.
+  function autoInvoiceNotice(response: ConfirmResponse | null | undefined) {
+    const note = response?.nota_automatica;
+    if (note?.status === 'falha') setError(`Venda confirmada, mas a NF-e automática não saiu: ${note.mensagem} Emita pela tela de notas.`);
   }
 
   async function runAction(
@@ -267,7 +282,7 @@ export function SalesWorkspacePage({
     setLoading(true);
     setError(null);
     try {
-      await parseResponse(
+      const response = await parseResponse<ConfirmResponse>(
         await fetch(`/api/erp/vendas/${record.id}/${action}`, {
           method: "POST",
           headers: {
@@ -278,6 +293,7 @@ export function SalesWorkspacePage({
         }),
       );
       await loadData();
+      autoInvoiceNotice(response);
     } catch (actionError) {
       setError(
         actionError instanceof Error
@@ -557,7 +573,7 @@ export function SalesWorkspacePage({
       <SalesTable records={records} loading={loading} selectedIds={selectedIds} setSelectedIds={setSelectedIds} showSaleColumns={documentFilter !== "orcamento"} canManage={canManage} page={page} totalRecords={totalRecords} setPage={setPage} openDetails={openDetails} openFiscalPreflight={openFiscalPreflight} openProductInvoice={record => setProductInvoiceSale({ id: record.id, numero: String(record.numero ?? record.id) })} openEdit={openEdit} runQuoteAction={runQuoteAction} runAction={runAction} openFulfill={openFulfill} />
       {kpis ? <ErpTotalsFooter title={documentFilter === "orcamento" ? "Total dos orçamentos" : "Total das vendas"} items={[{ label: "Total (R$)", value: currency(kpis.todos.valor) }]} /> : null}
 
-      <SaleEditorDialog editorOpen={editorOpen} setEditorOpen={setEditorOpen} isQuote={isQuote} editingSale={editingSale} catalogs={catalogs} setCatalogs={setCatalogs} saving={saving} saveSale={saveSale} form={form} error={editorOpen ? error : null}
+      <SaleEditorDialog editorOpen={editorOpen} setEditorOpen={setEditorOpen} isQuote={isQuote} editingSale={editingSale} catalogs={catalogs} setCatalogs={setCatalogs} saving={saving} saveSale={saveSale} releaseAvailable={releaseAvailable} form={form} error={editorOpen ? error : null}
         onChangeType={type => { if (type === 'recorrente') { setEditorOpen(false); router.push('/erp/vendas/contratos?novo=1'); return; } setEditorType(type); }} />
       <SaleFulfillDialog fulfillOpen={fulfillOpen} setFulfillOpen={setFulfillOpen} fulfillSale={fulfillSale} fulfillItems={fulfillItems} setFulfillItems={setFulfillItems} saving={saving} fulfill={fulfill} />
       <SaleProductInvoiceDialog sale={productInvoiceSale} canManage={canManage} onClose={() => setProductInvoiceSale(null)} onChanged={() => void loadData()} />

@@ -30,6 +30,17 @@ import { BudgetPage } from '@/products/erp/frontend/modules/financeiro/BudgetPag
 import { SalesGoalsPage } from '@/products/erp/frontend/modules/vendas/SalesGoalsPage'
 import { FiscalRulesPage } from '@/products/erp/frontend/modules/vendas/FiscalRulesPage'
 import { FiscalDocumentsPage } from '@/products/erp/frontend/modules/vendas/FiscalDocumentsPage'
+import { ApprovalsPage } from '@/products/erp/frontend/modules/financeiro/ApprovalsPage'
+import { ProjectedCashFlowPage } from '@/products/erp/frontend/modules/financeiro/ProjectedCashFlowPage'
+import { CollectionRemindersPage } from '@/products/erp/frontend/modules/financeiro/CollectionRemindersPage'
+import { CorporateCardsPage } from '@/products/erp/frontend/modules/financeiro/CorporateCardsPage'
+import { LoansPage } from '@/products/erp/frontend/modules/financeiro/LoansPage'
+import { PurchaseSuggestionsPage } from '@/products/erp/frontend/modules/compras/PurchaseSuggestionsPage'
+import { StockAnalysisPage } from '@/products/erp/frontend/modules/estoque/StockAnalysisPage'
+import { LotsPage } from '@/products/erp/frontend/modules/estoque/LotsPage'
+import { SerialNumbersPage } from '@/products/erp/frontend/modules/estoque/SerialNumbersPage'
+import { DeliveriesPage } from '@/products/erp/frontend/modules/vendas/DeliveriesPage'
+import { SellerDashboardPage } from '@/products/erp/frontend/modules/vendas/SellerDashboardPage'
 import { ReceivedInvoicesPage } from '@/products/erp/frontend/modules/compras/ReceivedInvoicesPage'
 import { SalesWorkspacePage } from '@/products/erp/frontend/modules/vendas/SalesWorkspacePage'
 import { StatementPage } from '@/products/erp/frontend/modules/financeiro/StatementPage'
@@ -111,9 +122,9 @@ function ErpPageContent({
   const needed = reportsIndex ? 'erp.relatorios.visualizar' : SECTION_CAPABILITY[sectionConfig.id]
   const blocked = Boolean(needed && !access.loading && !access.error && !access.can(needed))
   const usesWorkspaceChrome =
-    (sectionConfig.id === 'financeiro' && ['contas-a-pagar', 'contas-a-receber', 'extrato', 'formas-pagamento', 'orcamento', 'fechamentos'].includes(moduleConfig?.id ?? '')) ||
+    (sectionConfig.id === 'financeiro' && ['contas-a-pagar', 'contas-a-receber', 'extrato', 'formas-pagamento', 'orcamento', 'fechamentos', 'aprovacoes', 'fluxo-projetado', 'lembretes-cobranca', 'cartoes-corporativos', 'emprestimos'].includes(moduleConfig?.id ?? '')) ||
     (sectionConfig.id === 'cadastros' && ['centros-custo', 'unidades-medida', 'marcas'].includes(moduleConfig?.id ?? '')) ||
-    (sectionConfig.id === 'vendas' && ['orcamentos', 'pedidos', 'ordens-servico', 'contratos','notas-fiscais', 'documentos-fiscais', 'regras-fiscais', 'devolucoes', 'tabelas-preco', 'gestao-comissoes', 'metas-vendas'].includes(moduleConfig?.id ?? '')) ||
+    (sectionConfig.id === 'vendas' && ['orcamentos', 'pedidos', 'ordens-servico', 'contratos','notas-fiscais', 'documentos-fiscais', 'regras-fiscais', 'devolucoes', 'tabelas-preco', 'gestao-comissoes', 'metas-vendas', 'entregas', 'painel-vendedor'].includes(moduleConfig?.id ?? '')) ||
     ['compras', 'estoque'].includes(sectionConfig.id) || Boolean(entityConfig)
 
   return (
@@ -133,6 +144,28 @@ function ErpPageContent({
               ) : (
                 <DashboardRouter key={moduleConfig?.id} id={moduleConfig!.id as DashboardId} />
               )
+            ) : sectionConfig.id === 'financeiro' && moduleConfig?.id === 'aprovacoes' ? (
+              <ApprovalsPage />
+            ) : sectionConfig.id === 'financeiro' && moduleConfig?.id === 'fluxo-projetado' ? (
+              <ProjectedCashFlowPage />
+            ) : sectionConfig.id === 'financeiro' && moduleConfig?.id === 'lembretes-cobranca' ? (
+              <CollectionRemindersPage />
+            ) : sectionConfig.id === 'financeiro' && moduleConfig?.id === 'cartoes-corporativos' ? (
+              <CorporateCardsPage />
+            ) : sectionConfig.id === 'financeiro' && moduleConfig?.id === 'emprestimos' ? (
+              <LoansPage />
+            ) : sectionConfig.id === 'compras' && moduleConfig?.id === 'sugestao-compra' ? (
+              <PurchaseSuggestionsPage />
+            ) : sectionConfig.id === 'estoque' && moduleConfig?.id === 'analise-estoque' ? (
+              <StockAnalysisPage />
+            ) : sectionConfig.id === 'estoque' && moduleConfig?.id === 'lotes' ? (
+              <LotsPage />
+            ) : sectionConfig.id === 'estoque' && moduleConfig?.id === 'numeros-serie' ? (
+              <SerialNumbersPage />
+            ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'entregas' ? (
+              <DeliveriesPage />
+            ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'painel-vendedor' ? (
+              <SellerDashboardPage />
             ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'notas-fiscais' ? (
               <ServiceInvoicesPage />
             ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'documentos-fiscais' ? (
