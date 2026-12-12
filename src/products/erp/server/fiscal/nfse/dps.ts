@@ -48,6 +48,27 @@ const SIMPLES = ['simples_nacional', 'simples_nacional_excesso', 'mei']
 // opSimpNac do leiaute: 1 não optante, 2 MEI, 3 ME/EPP optante.
 const simplesOption = (regime: unknown) => regime === 'mei' ? 2 : SIMPLES.includes(String(regime)) ? 3 : 1
 
+// CST do IBS/CBS em que o indicador da operação (cIndOp) não vai (regra E0859 da NT-009).
+const CST_SEM_INDICADOR = ['400', '410', '820']
+/** Grupo IBSCBS do DPS (NT-009): só quando o serviço tem a classificação no cadastro; sem ela, o provedor usa o padrão
+ * configurado nele ou a tabela oficial (Anexo VIII). */
+export function ibsCbsGroup(services: Row[], regime: unknown, consumidorFinal: boolean) {
+  const issues: DpsIssue[] = []
+  const filled = services.filter(service => service.ibscbs_cst || service.ibscbs_classificacao || service.ibscbs_indicador_operacao)
+  if (!filled.length || regime === 'mei') return { group: null, issues }
+  const signature = (service: Row) => [service.ibscbs_cst, service.ibscbs_classificacao, service.ibscbs_indicador_operacao].map(value => String(value || '')).join('|')
+  if (filled.length !== services.length || new Set(services.map(signature)).size > 1)
+    issues.push({ campo: 'IBSCBS', mensagem: 'Todos os serviços da nota precisam ter a mesma classificação de IBS/CBS no cadastro (ou nenhum).' })
+  const service = filled[0]
+  const cst = String(service.ibscbs_cst || ''), cClassTrib = String(service.ibscbs_classificacao || ''), cIndOp = String(service.ibscbs_indicador_operacao || '')
+  if (!/^\d{3}$/.test(cst)) issues.push({ campo: 'IBSCBS.valores.trib.gIBSCBS.CST', mensagem: `Informe o CST do IBS/CBS (3 dígitos) no serviço "${service.nome}".` })
+  if (!/^\d{6}$/.test(cClassTrib)) issues.push({ campo: 'IBSCBS.valores.trib.gIBSCBS.cClassTrib', mensagem: `Informe a classificação tributária do IBS/CBS (6 dígitos) no serviço "${service.nome}".` })
+  if (cIndOp && !/^\d{6}$/.test(cIndOp)) issues.push({ campo: 'IBSCBS.cIndOp', mensagem: `O indicador da operação do IBS/CBS tem 6 dígitos (serviço "${service.nome}").` })
+  const withIndicator = Boolean(cIndOp) && !CST_SEM_INDICADOR.includes(cst)
+  return { group: { finNFSe: 0, indFinal: consumidorFinal ? 1 : 0, ...(withIndicator ? { cIndOp } : {}), indDest: 0,
+    valores: { trib: { gIBSCBS: { CST: cst, cClassTrib } } } }, issues }
+}
+
 export type DpsInput = {
   ambiente: 'homologacao' | 'producao'; serie: string; numero: number; competencia: string; emitidaEm: string
   /** Today in the company's time zone (YYYY-MM-DD); emitidaEm is UTC, a day ahead in the Brazilian evening. */
@@ -97,6 +118,9 @@ export function buildDps(input: DpsInput) {
   if (federalTotal > 0) require(isCompany, 'valores.trib.tribFed', 'Retenções federais só se aplicam a tomador pessoa jurídica.')
   const retained = money(input.totals.retencao_iss + federalTotal)
   require(retained < input.totals.total, 'valores', 'As retenções não podem ser maiores que o valor dos serviços.')
+  // IBS/CBS (LC 214/2025): classificação do cadastro do serviço. Todos os serviços da nota com a mesma; MEI fica fora.
+  const ibsCbs = ibsCbsGroup(services, config.regime_tributario, !isCompany)
+  for (const issue of ibsCbs.issues) issues.push(issue)
 
   const description = input.items.map(item => `${item.descricao} — ${item.quantidade} x ${item.valor_unitario.toFixed(2)}${item.desconto ? ` (desconto ${item.desconto.toFixed(2)})` : ''}`).join('; ')
   const service = services[0] || {}
@@ -127,6 +151,7 @@ export function buildDps(input: DpsInput) {
           totTrib: { indTotTrib: 0 },
         },
       },
+      ...(ibsCbs.group ? { IBSCBS: ibsCbs.group } : {}),
     },
   }
   return { dps, issues, retencoes: { iss: input.totals.retencao_iss, federais: federalTotal, total: retained }, valorLiquido: money(input.totals.total - retained) }

@@ -112,6 +112,20 @@ try {
     await page.getByText(venda.numero).first().waitFor()
   })
 
+  await check('NF-e da venda pela tela: Ações › Nota fiscal (NF-e) abre a prévia com os itens; no simulador diz para ligar um provedor real e não deixa emitir', async () => {
+    await abrir('/erp/vendas/pedidos')
+    const venda = (await api('/api/erp/vendas?pageSize=10')).data.records.find(v => Number(v.total ?? v.valor) === 58.5)
+    await page.getByRole('row').filter({ hasText: venda.numero }).first().getByRole('button', { name: 'Ações' }).click()
+    await page.getByRole('menuitem', { name: 'Nota fiscal (NF-e)' }).click()
+    const dialogo = page.getByRole('dialog').filter({ hasText: 'Nota fiscal de produto' })
+    await dialogo.getByText(/provedor fiscal real/).first().waitFor()
+    await dialogo.getByRole('cell', { name: /Produto A|Item/ }).first().waitFor()
+    assert.equal(await dialogo.getByRole('button', { name: 'Emitir NF-e' }).isDisabled(), true)
+    await dialogo.getByLabel('Modelo da nota').selectOption('65')
+    await dialogo.getByRole('button', { name: 'Emitir NFC-e' }).waitFor()
+    await page.keyboard.press('Escape')
+  })
+
   await check('Nova despesa pelo botão Novo: valor com vírgula e milhar, salvar → conta a pagar de R$ 1.234,56 e contador do menu', async () => {
     await abrir('/erp')
     await novo('Nova despesa')
@@ -534,15 +548,17 @@ try {
     assert.ok(contratos.some(c => Math.abs(Number(c.valor ?? c.valor_mensal ?? c.total ?? 0) - 199.9) < 0.01), JSON.stringify(contratos).slice(0, 400))
   })
 
-  await check('Nota de serviço simulada pela tela: sem município a tela diz o que falta; completa, vira rascunho', async () => {
+  await check('Nota de serviço simulada pela tela: o local da prestação vem do cadastro; sem município a tela diz o que falta; completa, vira rascunho', async () => {
     await abrir('/erp/vendas/notas-fiscais')
     await page.getByRole('button', { name: 'Nova nota simulada' }).click()
     await dialogo().getByLabel('Cliente').selectOption({ label: 'Parceiro A' })
     const servicos = dialogo().locator('select').filter({ hasText: 'Selecione um serviço' })
     await servicos.selectOption({ label: 'Consultoria tela' })
     await dialogo().getByRole('button', { name: 'Adicionar' }).click()
+    // Cliente sem endereço e empresa sem município: a tela avisa o que falta no cadastro e pede o código só nesse caso.
+    await dialogo().getByText(/sem endereço no cadastro/).waitFor()
     await dialogo().getByRole('button', { name: 'Revisar nota' }).click()
-    await dialogo().getByText(/Informe o código IBGE do município/).waitFor()
+    await dialogo().getByRole('alert').filter({hasText:/o local da prestação/}).waitFor()
     await dialogo().getByLabel('Código IBGE do município de prestação').fill('3550308')
     await dialogo().getByRole('button', { name: 'Revisar nota' }).click()
     await dialogo().getByRole('button', { name: 'Confirmar rascunho simulado' }).click()

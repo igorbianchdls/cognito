@@ -10,7 +10,7 @@ import {FISCAL_PDF_BUCKET,fiscalStorageConfiguration} from './pdf/fiscalPdfStora
 // do provedor para mostrar uma nota já emitida.
 
 type Row=Record<string,unknown>
-type Finalidade='xml_autorizado'|'documento_auxiliar'
+export type Finalidade='xml_autorizado'|'documento_auxiliar'|'xml_evento'
 type Configuration={base?:string;key?:string;databaseUrl?:string;send?:typeof fetch}
 const MAX=10*1024*1024
 const mime=(finalidade:Finalidade)=>finalidade==='documento_auxiliar'?'application/pdf':'application/xml'
@@ -38,19 +38,9 @@ export async function storeOfficialDocuments(input:{company:number;note:Row;prov
   try{
    const file=await provider.download({ambiente:note.ambiente==='producao'?'producao':'homologacao',referencia_externa:String(note.referencia_externa),token_secret_ref:'',
     credencial:input.credencial,documento_provedor:String(note.provedor_documento_id)},tipo)
-   if(file.bytes.length>MAX)throw new Error('Arquivo grande demais.')
-   const hash=createHash('sha256').update(file.bytes).digest('hex'),path=officialPath(company,Number(note.id),finalidade,hash)
-   const config=fiscalStorageConfiguration(configuration)
-   // Caminho determinístico: um reenvio incerto só é aceito depois de conferir os mesmos bytes.
-   await config.send(`${config.origin}/storage/v1/object/${objectPath(path)}`,{method:'POST',headers:{apikey:config.key,Authorization:`Bearer ${config.key}`,'Content-Type':mime(finalidade),
-    'x-upsert':'false','Cache-Control':'private, no-store'},body:new Uint8Array(file.bytes),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(20000)}).catch(()=>undefined)
-   await readObject(path,file.bytes.length,hash,configuration)
    const name=`NFSe-${String(note.numero||note.id).replace(/[^A-Za-z0-9-]/g,'')}.${tipo}`
-   await withTransaction(async client=>{
-    await client.query('SELECT erp.registrar_documento_oficial(empresa_id,$2,$3,$4,$5,$6,$7,$8) FROM (SELECT $1::bigint AS empresa_id) contexto',[company,note.id,finalidade,path,name,mime(finalidade),file.bytes.length,hash])
-    if(tipo==='xml')await client.query(`UPDATE erp.notas_fiscais SET xml_url=$3 WHERE empresa_id=$1 AND id=$2`,[company,note.id,`/api/erp/notas-servico/${note.id}/xml`])
-    else await client.query(`UPDATE erp.notas_fiscais SET pdf_url=$3 WHERE empresa_id=$1 AND id=$2`,[company,note.id,`/api/erp/notas-servico/${note.id}/pdf`])
-   })
+   await storeOfficialFile({company,noteId:Number(note.id),finalidade,nome:name,bytes:file.bytes,
+    link:tipo==='xml'?{coluna:'xml_url',url:`/api/erp/notas-servico/${note.id}/xml`}:{coluna:'pdf_url',url:`/api/erp/notas-servico/${note.id}/pdf`}},configuration)
    guardados.push(finalidade)
   }catch(error){
    falhas.push(finalidade)
@@ -58,6 +48,38 @@ export async function storeOfficialDocuments(input:{company:number;note:Row;prov
   }
  }
  return {guardados,falhas}
+}
+
+/** Guarda um arquivo oficial já baixado do provedor: bucket privado, caminho pelo hash, registro no banco e, se
+ * pedido, o link na nota. Idempotente pelo hash (o mesmo arquivo de novo não duplica). */
+export async function storeOfficialFile(input:{company:number;noteId:number;finalidade:Finalidade;nome:string;bytes:Buffer;link?:{coluna:'xml_url'|'pdf_url'|'danfe_url';url:string}},configuration:Configuration={}){
+ if(input.bytes.length>MAX)throw new Error('Arquivo grande demais.')
+ const hash=createHash('sha256').update(input.bytes).digest('hex'),path=officialPath(input.company,input.noteId,input.finalidade,hash)
+ const config=fiscalStorageConfiguration(configuration)
+ // Caminho determinístico: um reenvio incerto só é aceito depois de conferir os mesmos bytes.
+ await config.send(`${config.origin}/storage/v1/object/${objectPath(path)}`,{method:'POST',headers:{apikey:config.key,Authorization:`Bearer ${config.key}`,'Content-Type':mime(input.finalidade),
+  'x-upsert':'false','Cache-Control':'private, no-store'},body:new Uint8Array(input.bytes),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(20000)}).catch(()=>undefined)
+ await readObject(path,input.bytes.length,hash,configuration)
+ await withTransaction(async client=>{
+  await client.query('SELECT erp.registrar_documento_oficial(empresa_id,$2,$3,$4,$5,$6,$7,$8) FROM (SELECT $1::bigint AS empresa_id) contexto',[input.company,input.noteId,input.finalidade,path,input.nome,mime(input.finalidade),input.bytes.length,hash])
+  if(input.link)await client.query(`UPDATE erp.notas_fiscais SET ${input.link.coluna}=$3 WHERE empresa_id=$1 AND id=$2`,[input.company,input.noteId,input.link.url])
+ })
+ return {hash,path}
+}
+
+/** Arquivos oficiais já guardados de uma nota (finalidade e nome), do mais novo para o mais antigo. */
+export async function listOfficialFiles(company:number,noteId:number){
+ return (await runQuery<Row>(`SELECT f.finalidade,a.nome FROM erp.notas_fiscais_arquivos f JOIN erp.arquivos a ON a.empresa_id=f.empresa_id AND a.id=f.arquivo_id
+  WHERE f.empresa_id=$1 AND f.nota_fiscal_id=$2 AND a.bucket=$3 AND a.excluido_em IS NULL ORDER BY f.id DESC`,[company,noteId,FISCAL_PDF_BUCKET])).map(row=>({finalidade:String(row.finalidade),nome:String(row.nome)}))
+}
+
+/** Lê um arquivo oficial guardado pela finalidade (e, para eventos, pelo nome exato). */
+export async function readOfficialFile(company:number,noteId:number,finalidade:Finalidade,nome?:string,configuration:Configuration={}){
+ const [row]=await runQuery<Row>(`SELECT a.caminho,a.nome,a.tamanho_bytes,a.hash_sha256 FROM erp.notas_fiscais_arquivos f JOIN erp.arquivos a ON a.empresa_id=f.empresa_id AND a.id=f.arquivo_id
+  WHERE f.empresa_id=$1 AND f.nota_fiscal_id=$2 AND f.finalidade=$3 AND a.bucket=$4 AND a.excluido_em IS NULL AND ($5::text IS NULL OR a.nome=$5) ORDER BY f.id DESC LIMIT 1`,[company,noteId,finalidade,FISCAL_PDF_BUCKET,nome??null])
+ if(!row)return null
+ const bytes=await readObject(String(row.caminho),Number(row.tamanho_bytes),String(row.hash_sha256),configuration)
+ return {name:String(row.nome),bytes,hash:String(row.hash_sha256),contentType:mime(finalidade)}
 }
 
 /** Lê o arquivo oficial guardado (XML ou PDF) de uma nota real. */

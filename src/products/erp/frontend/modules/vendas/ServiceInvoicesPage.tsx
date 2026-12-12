@@ -24,12 +24,13 @@ type FieldIssue={campo:string;mensagem:string}
 // O número só identifica a nota depois de autorizada; antes disso é um código interno de rascunho.
 const noteLabel=(note:{numero:string;status:string})=>['emitida','cancelada'].includes(note.status)||/^\d+$/.test(String(note.numero))?note.numero:note.status==='aguardando_retorno'?'Aguardando retorno':'Rascunho'
 type Fiscal={cnpj:string;razao_social:string;nome_fantasia:string;inscricao_municipal:string;regime_tributario:string;endereco_logradouro:string;endereco_numero:string
- endereco_bairro:string;endereco_codigo_municipio:string;endereco_municipio:string;endereco_uf:string;endereco_cep:string;serie_dps:string;aliquota_iss_padrao:number|null}
+ endereco_bairro:string;endereco_codigo_municipio:string;endereco_municipio:string;endereco_uf:string;endereco_cep:string;serie_dps:string;aliquota_iss_padrao:number|null
+ inscricao_estadual:string;serie_nfe:number|string|null;natureza_operacao_padrao:string}
 const FEDERAL=[['irrf','IRRF'],['inss','INSS'],['pis','PIS'],['cofins','COFINS'],['csll','CSLL']] as const
 const REASONS=[['1','1 - Erro na emissão'],['2','2 - Serviço não prestado'],['9','9 - Outros']] as const
 const REGIMES=[['simples_nacional','Simples Nacional'],['simples_nacional_excesso','Simples Nacional (excesso de sublimite)'],['mei','MEI'],['lucro_presumido','Lucro presumido'],['lucro_real','Lucro real']] as const
 const blankFiscal=():Fiscal=>({cnpj:'',razao_social:'',nome_fantasia:'',inscricao_municipal:'',regime_tributario:'simples_nacional',endereco_logradouro:'',endereco_numero:'',endereco_bairro:'',
- endereco_codigo_municipio:'',endereco_municipio:'',endereco_uf:'',endereco_cep:'',serie_dps:'1',aliquota_iss_padrao:null})
+ endereco_codigo_municipio:'',endereco_municipio:'',endereco_uf:'',endereco_cep:'',serie_dps:'1',aliquota_iss_padrao:null,inscricao_estadual:'',serie_nfe:'',natureza_operacao_padrao:''})
 // Erros por campo do leiaute (vêm do servidor como details.campos).
 const issuesOf=(error:unknown)=>error instanceof ErpRequestError&&Array.isArray((error.details as {campos?:unknown})?.campos)?(error.details as {campos:FieldIssue[]}).campos:[]
 type Details={record:Note;input:ServiceInvoiceInput;items:Record<string,unknown>[];totals:Record<string,unknown>;events:Record<string,unknown>[]}
@@ -49,13 +50,24 @@ export function ServiceInvoicesPage(){
  const [selectedService,setSelectedService]=useState(''),[action,setAction]=useState<{note:Note;name:'simular'|'emitir'|'consultar'|'cancelar'|'excluir'}|null>(null),[scenario,setScenario]=useState('sucesso'),[reason,setReason]=useState('')
  const [codeReason,setCodeReason]=useState('1'),[issues,setIssues]=useState<FieldIssue[]>([]),[fiscal,setFiscal]=useState<Fiscal|null>(null),[fiscalForm,setFiscalForm]=useState<Fiscal|null>(null)
  const pending=useRef<{payload:string;key:string}|null>(null)
+ // Local da prestação sugerido pelo cadastro do cliente (ou da empresa); o código IBGE só aparece se a pessoa quiser trocar.
+ const [place,setPlace]=useState<{codigo:string;nome:string;uf:string;origem:'cliente'|'empresa'}|null>(null),[placeEdit,setPlaceEdit]=useState(false),[hints,setHints]=useState<string[]>([])
+ async function chooseCustomer(id:number){
+  setForm(current=>({...current,cliente_id:id}));setHints([]);setPlaceEdit(false)
+  if(!id){setPlace(null);return}
+  try{const data=await json<{municipio:{codigo:string;nome:string;uf:string;origem:'cliente'|'empresa'}|null;aliquota_iss:number|null;avisos:string[]}>('/api/erp/notas-servico/sugestao?cliente_id='+id)
+   setPlace(data.municipio);setHints(data.avisos)
+   setForm(current=>current.cliente_id!==id?current:{...current,...(data.municipio?{codigo_municipio_prestacao:data.municipio.codigo}:{}),...(!current.aliquota_iss&&data.aliquota_iss?{aliquota_iss:data.aliquota_iss}:{})})
+  }catch{setPlace(null);setPlaceEdit(true)}
+ }
  const fail=(e:unknown,fallback:string)=>{setError(e instanceof Error?e.message:fallback);setIssues(issuesOf(e))}
  const loadFiscal=useCallback(async()=>{const data=await json<{record:Fiscal|null}>('/api/erp/notas-servico/configuracao');setFiscal(data.record);return data.record},[])
  useEffect(()=>{void loadFiscal().catch(()=>undefined)},[loadFiscal])
  async function saveFiscal(){
   if(!fiscalForm)return;setBusy(true);setError('');setIssues([])
   try{const data=await json<{record:Fiscal}>('/api/erp/notas-servico/configuracao',{method:'PUT',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({...fiscalForm,aliquota_iss_padrao:fiscalForm.aliquota_iss_padrao?Number(fiscalForm.aliquota_iss_padrao):null})})
+   body:JSON.stringify({...fiscalForm,aliquota_iss_padrao:fiscalForm.aliquota_iss_padrao?Number(fiscalForm.aliquota_iss_padrao):null,
+    serie_nfe:fiscalForm.serie_nfe===''||fiscalForm.serie_nfe==null?null:Number(fiscalForm.serie_nfe)})})
    setFiscal(data.record);setFiscalForm(null);setMessage('Dados fiscais salvos. Eles entram como prestador no DPS das próximas notas.')}catch(e){fail(e,'Não foi possível salvar os dados fiscais.')}finally{setBusy(false)}
  }
  const [kpi,setKpi]=useState('todos'),[kpis,setKpis]=useState<KpiValues|null>(null)
@@ -79,7 +91,7 @@ export function ServiceInvoicesPage(){
  }
  async function openEditor(note?:Note){
   setError('');setBusy(true);pending.current=null
-  try{await catalogs();const config=fiscal||await loadFiscal().catch(()=>null);setEditing(note||null);if(note){const data=await json<Details>('/api/erp/notas-servico/'+note.id);setForm({...data.input,retencoes_federais:data.input.retencoes_federais||{}});setEditing(data.record)}else setForm(empty(config));setReview(false);setIssues([]);setEditor(true)}catch(e){fail(e,'Não foi possível abrir o formulário.')}finally{setBusy(false)}
+  try{await catalogs();const config=fiscal||await loadFiscal().catch(()=>null);setEditing(note||null);setPlace(null);setHints([]);setPlaceEdit(false);if(note){const data=await json<Details>('/api/erp/notas-servico/'+note.id);setForm({...data.input,retencoes_federais:data.input.retencoes_federais||{}});setEditing(data.record)}else setForm(empty(config));setReview(false);setIssues([]);setEditor(true)}catch(e){fail(e,'Não foi possível abrir o formulário.')}finally{setBusy(false)}
  }
  function addService(){const item=services.find(s=>s.id===selectedService);if(!item)return;setForm(current=>({...current,itens:[...current.itens,{tipo:'servico',item_id:Number(item.id),descricao:item.nome,quantidade:1,valor_unitario:Number(item.preco||0),desconto:0}]}));setSelectedService('')}
  async function mutate(url:string,method:string,data:Record<string,unknown>){
@@ -137,10 +149,12 @@ export function ServiceInvoicesPage(){
    {(editing?.modo_operacao??mode.modo)==='real'?<p className="rounded border border-sky-200 bg-sky-50 p-3 text-sm">{(editing?.ambiente??mode.ambiente)==='producao'?'Produção: depois de emitida, a nota tem validade fiscal.':'Homologação: nota de teste na prefeitura, sem validade fiscal.'} Salvar só guarda o rascunho; a nota vai à prefeitura quando você emitir.</p>
     :<p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm">{SIMULATION_NOTICE}</p>}
    <fieldset disabled={review||busy} className="grid gap-4 sm:grid-cols-2">
-    <Label>Cliente<select className="mt-2 h-10 w-full rounded border bg-white px-3" value={form.cliente_id||''} onChange={e=>change('cliente_id',Number(e.target.value))}><option value="">Selecione</option>{customers.map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}</select></Label>
+    <Label>Cliente<select className="mt-2 h-10 w-full rounded border bg-white px-3" value={form.cliente_id||''} onChange={e=>void chooseCustomer(Number(e.target.value))}><option value="">Selecione</option>{customers.map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}</select></Label>
     <Label>Competência<Input type="date" value={form.data_competencia} onChange={e=>change('data_competencia',e.target.value)}/></Label>
     <Label>Venda vinculada (opcional)<Input type="number" min={1} value={form.venda_id||''} onChange={e=>change('venda_id',e.target.value?Number(e.target.value):undefined)}/></Label>
-    <Label>Código IBGE do município de prestação<Input value={form.codigo_municipio_prestacao} maxLength={7} onChange={e=>change('codigo_municipio_prestacao',e.target.value)}/></Label>
+    {placeEdit||(!place&&!/^\d{7}$/.test(String(form.codigo_municipio_prestacao||'')))?<Label>Código IBGE do município de prestação<Input value={form.codigo_municipio_prestacao} maxLength={7} inputMode="numeric" placeholder="7 dígitos" onChange={e=>change('codigo_municipio_prestacao',e.target.value.replace(/\D/g,''))}/></Label>
+     :<div className="grid gap-1 text-sm"><span className="font-medium">Local da prestação</span><div className="flex h-9 items-center justify-between gap-2 rounded-md border bg-gray-50 px-3"><span className="truncate">{place&&place.codigo===form.codigo_municipio_prestacao?`${place.nome||'Município'}${place.uf?'/'+place.uf:''}`:`Município ${form.codigo_municipio_prestacao}`}{place?.origem==='empresa'&&place.codigo===form.codigo_municipio_prestacao?' (da empresa)':''}</span><button type="button" className="shrink-0 text-xs text-blue-700 hover:underline" onClick={()=>setPlaceEdit(true)}>Alterar</button></div></div>}
+    {hints.length>0&&<ul className="grid gap-1 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-2">{hints.map((hint,i)=><li key={i}>{hint}</li>)}</ul>}
     <Label>Modelo<select className="mt-2 h-10 w-full rounded border bg-white px-3" value={form.modelo_emissao} onChange={e=>change('modelo_emissao',e.target.value as 'nfse_nacional')}><option value="nfse_nacional">NFS-e Nacional</option><option value="nfse_municipal">NFS-e Municipal</option></select></Label>
     <Label>Alíquota de ISS (%)<ErpMoneyInput className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-right text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50" value={form.aliquota_iss} onValue={v=>change('aliquota_iss',Number(v))}/></Label>
     <Label className="flex items-center gap-2"><input type="checkbox" checked={form.iss_retido} onChange={e=>change('iss_retido',e.target.checked)}/>ISS retido pelo tomador (só pessoa jurídica)</Label>
@@ -152,7 +166,7 @@ export function ServiceInvoicesPage(){
    </fieldset>
    {totals&&<div className="grid grid-cols-2 gap-4 rounded-lg bg-gray-50 p-4 text-sm sm:grid-cols-4"><p>Total<br/><strong>{money(totals.total)}</strong></p><p>ISS<br/><strong>{money(totals.valor_iss)}</strong></p><p>Retido (ISS + federais)<br/><strong>{money(totals.retencao_iss+totals.retencao_federal)}</strong></p><p>Líquido a receber<br/><strong>{money(totals.valor_liquido)}</strong></p></div>}
    {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}{issueList}
-   <div className="flex justify-end gap-2">{review?<><Button variant="outline" disabled={busy} onClick={()=>setReview(false)}>Ajustar</Button><Button disabled={busy} onClick={()=>void save()}>{(editing?.modo_operacao??mode.modo)==='real'?'Salvar rascunho':'Confirmar rascunho simulado'}</Button></>:<Button disabled={busy} onClick={()=>{try{serviceInvoiceInputSchema.parse(form);setReview(true);setError('')}catch{const falta=[!form.cliente_id&&'o cliente',!form.data_competencia&&'a competência',!/^\d{7}$/.test(String(form.codigo_municipio_prestacao||''))&&'o código IBGE do município (7 dígitos)',!form.itens?.length&&'ao menos um serviço'].filter(Boolean);setError(falta.length?'Informe '+falta.join(', ')+'.':'Confira os serviços (descrição, quantidade e valor) antes de revisar.')}}}>Revisar nota</Button>}</div>
+   <div className="flex justify-end gap-2">{review?<><Button variant="outline" disabled={busy} onClick={()=>setReview(false)}>Ajustar</Button><Button disabled={busy} onClick={()=>void save()}>{(editing?.modo_operacao??mode.modo)==='real'?'Salvar rascunho':'Confirmar rascunho simulado'}</Button></>:<Button disabled={busy} onClick={()=>{try{serviceInvoiceInputSchema.parse(form);setReview(true);setError('')}catch{const falta=[!form.cliente_id&&'o cliente',!form.data_competencia&&'a competência',!/^\d{7}$/.test(String(form.codigo_municipio_prestacao||''))&&'o local da prestação (cadastre o endereço do cliente ou o município da empresa)',!form.itens?.length&&'ao menos um serviço'].filter(Boolean);setError(falta.length?'Informe '+falta.join(', ')+'.':'Confira os serviços (descrição, quantidade e valor) antes de revisar.')}}}>Revisar nota</Button>}</div>
   </DialogContent></Dialog>
   <Dialog open={!!detail} onOpenChange={v=>{if(!v)setDetail(null)}}><DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto"><DialogHeader><DialogTitle>{detail?noteLabel(detail.record):''} · Nota de serviço</DialogTitle></DialogHeader>{detail&&<>{detail.record.modo_operacao==='real'?(detail.record.ambiente==='homologacao'?<p className="rounded border border-sky-200 bg-sky-50 p-3 text-sm">Homologação: nota de teste na prefeitura, sem validade fiscal.</p>:null)
    :<p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm">{SIMULATION_NOTICE}</p>}
@@ -193,6 +207,9 @@ export function ServiceInvoicesPage(){
     {fiscalField('endereco_codigo_municipio','Código IBGE do município',{maxLength:7})}{fiscalField('endereco_municipio','Município')}{fiscalField('endereco_uf','UF',{maxLength:2})}
     {fiscalField('endereco_logradouro','Logradouro')}{fiscalField('endereco_numero','Número')}{fiscalField('endereco_bairro','Bairro')}{fiscalField('endereco_cep','CEP')}
     {fiscalField('serie_dps','Série do DPS',{maxLength:5})}{fiscalField('aliquota_iss_padrao','Alíquota de ISS padrão (%)',{type:'number',min:2,max:5,step:'0.01'})}
+    <p className="text-sm font-medium text-gray-700 sm:col-span-2">NF-e e NFC-e de produtos</p>
+    {fiscalField('inscricao_estadual','Inscrição estadual',{maxLength:14})}{fiscalField('serie_nfe','Série da NF-e',{type:'number',min:0,max:889})}
+    {fiscalField('natureza_operacao_padrao','Natureza de operação padrão',{maxLength:60,placeholder:'Venda de mercadoria'})}
    </fieldset>}
    {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
    <div className="flex justify-end gap-2"><Button variant="outline" disabled={busy} onClick={()=>setFiscalForm(null)}>Fechar</Button><Button disabled={busy} onClick={()=>void saveFiscal()}>Salvar dados fiscais</Button></div>

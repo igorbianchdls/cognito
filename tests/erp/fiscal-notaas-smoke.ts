@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import {createHmac} from 'node:crypto'
 import {createNotaasProvider,notaasIdempotencyKey,notaasNumber,notaasPayload,notaasStatus} from '../../src/products/erp/server/fiscal/providers/notaas'
 import {findFiscalProvider,listFiscalProviders} from '../../src/products/erp/server/fiscal/providers/registry'
+import {ibsCbsGroup} from '../../src/products/erp/server/fiscal/nfse/dps'
 
 type Call={method:string;url:string;headers:Record<string,string>;body:unknown}
 const ID='0b8f2c3e-1a2b-4c5d-8e9f-0123456789ab'
@@ -48,6 +49,24 @@ async function main(){
   assert.equal(fora.servico.localPrestacao,'2611606')
   const cpf=notaasPayload({dps:{infDPS:{...dps.infDPS,toma:{CPF:'52998224725',xNome:'Pessoa'}}},referencia:'x'}) as {tomador:Record<string,unknown>}
   assert.deepEqual(cpf.tomador,{cpf:'52998224725',nome:'Pessoa'})
+ })
+
+ await check('IBS/CBS: classificação do serviço vira o grupo IBSCBS do DPS e valores.ibscbs da Notaas; MEI e serviço sem classificação ficam fora',()=>{
+  const service={id:1,nome:'Consultoria',ibscbs_cst:'000',ibscbs_classificacao:'000001',ibscbs_indicador_operacao:'100301'}
+  const built=ibsCbsGroup([service],'simples_nacional',false)
+  assert.deepEqual(built.issues,[])
+  assert.deepEqual(built.group,{finNFSe:0,indFinal:0,cIndOp:'100301',indDest:0,valores:{trib:{gIBSCBS:{CST:'000',cClassTrib:'000001'}}}})
+  const body=notaasPayload({dps:{infDPS:{...dps.infDPS,IBSCBS:built.group}},referencia:'x'}) as {valores:Record<string,unknown>}
+  assert.deepEqual(body.valores.ibscbs,{classificacaoTributaria:'000001',cst:'000',indicadorOperacao:'100301',nbs:'113011000',consumidorFinal:false,destinatarioPrincipal:'0'})
+  // CST 410 (imunidade): o indicador da operação não vai (a Notaas recusa).
+  const imune=ibsCbsGroup([{...service,ibscbs_cst:'410'}],'lucro_presumido',true)
+  assert.equal('cIndOp' in (imune.group as object),false);assert.equal((imune.group as {indFinal:number}).indFinal,1)
+  assert.equal(ibsCbsGroup([service],'mei',false).group,null,'MEI não destaca IBS/CBS')
+  assert.equal(ibsCbsGroup([{id:2,nome:'Sem'}],'simples_nacional',false).group,null,'sem classificação: padrão do provedor')
+  assert.equal('ibscbs' in (notaasPayload({dps,referencia:'x'}) as {valores:object}).valores,false)
+  const mixed=ibsCbsGroup([service,{id:2,nome:'Outro'}],'simples_nacional',false)
+  assert.match(mixed.issues[0]?.mensagem??'',/mesma classificação/)
+  assert.ok(ibsCbsGroup([{...service,ibscbs_classificacao:'12'}],'simples_nacional',false).issues.some(issue=>issue.campo.endsWith('cClassTrib')))
  })
 
  await check('chave de idempotência no formato da Notaas; número curto da NFS-e Nacional sai da chave',()=>{
@@ -143,7 +162,7 @@ async function main(){
  await check('cadastro do aviso: cria com eventos e segredo; atualiza o existente; id antigo sumido → cria de novo; chave recusada → erro claro',async()=>{
   const created=fake(()=>({status:201,body:{id:'wh_1'}}))
   assert.deepEqual(await created.provider.configureWebhook!({credencial:'k',url:'https://app/x',segredo:'s'}),{id:'wh_1'})
-  assert.deepEqual(created.calls[0].body,{url:'https://app/x',events:['nfse.issued','nfse.error','nfse.cancelled'],secret:'s'})
+  assert.deepEqual(created.calls[0].body,{url:'https://app/x',events:['nfse.issued','nfse.error','nfse.cancelled','nfe.issued','nfe.error','nfe.cancelled','nfe.corrected','nfe.correction_error','nfce.issued','nfce.error','nfce.cancelled'],secret:'s'})
   const updated=fake(call=>call.method==='PATCH'?{status:200,body:{endpoint:{id:'wh_1'}}}:{status:500,body:{}})
   assert.deepEqual(await updated.provider.configureWebhook!({credencial:'k',url:'u',segredo:'s',id_existente:'wh_1'}),{id:'wh_1'});assert.equal(updated.calls[0].url,'https://notaas.test/api/v1/webhooks/endpoints/wh_1')
   const gone=fake(call=>call.method==='PATCH'?{status:404,body:{}}:{status:201,body:{id:'wh_2'}})

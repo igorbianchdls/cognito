@@ -180,6 +180,7 @@ export async function getErpEntityRecord(input: {
       produtos.codigo_barras, produtos.ncm, produtos.cest, produtos.origem, produtos.tipo_produto, produtos.peso_bruto, produtos.peso_liquido,
       produtos.altura, produtos.largura, produtos.profundidade, produtos.estoque_maximo, produtos.centro_custo_id::text AS centro_custo_id,
       produtos.custo AS custo_medio, COALESCE(produtos.descricao, '') AS observacoes,
+      produtos.cfop, produtos.cst_icms, produtos.csosn, produtos.aliquota_icms, produtos.cst_pis_cofins, produtos.ibscbs_cst, produtos.ibscbs_classificacao,
       CASE WHEN produtos.ativo THEN 'ativo' ELSE 'pausado' END AS status, produtos.versao
       FROM erp.produtos LEFT JOIN erp.categorias_cadastro AS categorias
         ON categorias.empresa_id = produtos.empresa_id AND categorias.id = produtos.categoria_id
@@ -189,6 +190,7 @@ export async function getErpEntityRecord(input: {
       COALESCE(categorias.nome, '') AS categoria, servicos.preco, servicos.custo,
       COALESCE(servicos.codigo_tributacao_nacional, '') AS codigo_tributacao_nacional,
       COALESCE(servicos.codigo_servico_municipal, '') AS codigo_servico_municipal, COALESCE(servicos.codigo_nbs, '') AS codigo_nbs,
+      servicos.ibscbs_cst, servicos.ibscbs_classificacao, servicos.ibscbs_indicador_operacao,
       COALESCE(servicos.tipo_servico, '') AS tipo_servico, servicos.centro_custo_id::text AS centro_custo_id,
       CASE WHEN servicos.ativo THEN 'ativo' ELSE 'pausado' END AS status, servicos.versao
       FROM erp.servicos LEFT JOIN erp.categorias_cadastro AS categorias

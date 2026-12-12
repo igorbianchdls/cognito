@@ -119,7 +119,7 @@ async function references(client:SQLClient,company:number,input:ServiceInvoiceIn
  const customer=await fiscalCustomer(client,company,data.cliente_id,true)
  if(!customer)throw new ErpDomainError('VALIDATION_ERROR','Escolha um cliente ativo desta empresa.')
  const ids=[...new Set(data.itens.map(i=>i.item_id))]
- const services=await query(client,'SELECT id,nome,codigo,codigo_servico_municipal,codigo_tributacao_nacional,codigo_nbs FROM erp.servicos WHERE empresa_id=$1 AND id=ANY($2::bigint[]) AND ativo AND excluido_em IS NULL FOR SHARE',[company,ids])
+ const services=await query(client,'SELECT id,nome,codigo,codigo_servico_municipal,codigo_tributacao_nacional,codigo_nbs,ibscbs_cst,ibscbs_classificacao,ibscbs_indicador_operacao FROM erp.servicos WHERE empresa_id=$1 AND id=ANY($2::bigint[]) AND ativo AND excluido_em IS NULL FOR SHARE',[company,ids])
  if(services.length!==ids.length)throw new ErpDomainError('VALIDATION_ERROR','Escolha serviços ativos desta empresa.')
  let commercial:Row[]=[]
  if(data.venda_id){
@@ -208,7 +208,7 @@ export async function validateServiceInvoice(company:number,id:number){
 async function prepareDps(client:SQLClient,company:number,row:Row,detail:Awaited<ReturnType<typeof getServiceInvoice>>){
  const config=await fiscalConfig(client,company)
  const data=serviceInvoiceInputSchema.parse(detail.input),totals=serviceInvoiceTotals(data)
- const services=await query(client,'SELECT id,nome,codigo,codigo_servico_municipal,codigo_tributacao_nacional,codigo_nbs FROM erp.servicos WHERE empresa_id=$1 AND id=ANY($2::bigint[])',[company,data.itens.map(i=>i.item_id)])
+ const services=await query(client,'SELECT id,nome,codigo,codigo_servico_municipal,codigo_tributacao_nacional,codigo_nbs,ibscbs_cst,ibscbs_classificacao,ibscbs_indicador_operacao FROM erp.servicos WHERE empresa_id=$1 AND id=ANY($2::bigint[])',[company,data.itens.map(i=>i.item_id)])
  // Cadastro posterior não pode alterar silenciosamente o tomador já revisado.
  // Editar o rascunho atualiza essa mesma fotografia usada no PDF e no XML.
  const customer=(row.destinatario_snapshot||{}) as Row
@@ -528,6 +528,24 @@ export async function validateServiceInvoiceAtProvider(company:number,actor:numb
  })
 }
 
+/** Sugestão para o formulário: local da prestação pelo endereço do cliente (ou o município da empresa), alíquota de ISS
+ * da configuração e avisos do que falta no cadastro, para ninguém digitar código IBGE à mão. */
+export async function suggestServiceInvoiceFields(company:number,clienteId:number){
+ context(company)
+ return withTransaction(async client=>{
+  const [config,customer]=await Promise.all([fiscalConfig(client,company),fiscalCustomer(client,company,clienteId,false)])
+  if(!customer)throw new ErpDomainError('NOT_FOUND','Cliente não encontrado nesta empresa.',404)
+  const avisos:string[]=[],documento=String(customer.documento||'').replace(/\D/g,'')
+  if(![11,14].includes(documento.length))avisos.push('O cliente está sem CPF/CNPJ no cadastro; a nota exige o documento do tomador.')
+  const doCliente=/^\d{7}$/.test(String(customer.codigo_municipio||''))
+  if(!doCliente)avisos.push(customer.cidade?`O endereço do cliente (${customer.cidade}${customer.uf?'/'+customer.uf:''}) está sem o código do município: confira o CEP no cadastro. Usamos o município da empresa.`
+   :'O cliente está sem endereço no cadastro. Usamos o município da empresa como local da prestação.')
+  const municipio=doCliente?{codigo:String(customer.codigo_municipio),nome:String(customer.cidade||''),uf:String(customer.uf||''),origem:'cliente' as const}
+   :/^\d{7}$/.test(String(config?.endereco_codigo_municipio||''))?{codigo:String(config!.endereco_codigo_municipio),nome:String(config!.endereco_municipio||''),uf:String(config!.endereco_uf||''),origem:'empresa' as const}:null
+  if(!municipio)avisos.push('Cadastre o município da empresa nos dados fiscais.')
+  return {municipio,aliquota_iss:config?.aliquota_iss_padrao==null?null:Number(config.aliquota_iss_padrao),avisos}
+ })
+}
 export async function listServiceInvoices(company:number,input:{busca?:string;status?:string;inicio?:string;fim?:string;pagina?:number;por_pagina?:number;kpi?:string}={}){
  context(company);const page=input.pagina||1,size=input.por_pagina||20
  // Busca e competência valem para a tabela e para os cartões (Canceladas, Pendentes, Emitidas, Total); situação e cartão escolhido, só para a tabela.
@@ -574,9 +592,10 @@ export async function getServiceInvoicePdf(company:number,id:number,requestedVer
  if(!rows[0])throw new ErpDomainError('NOT_FOUND','PDF ainda não disponível para esta nota demonstrativa.',404)
  const row=rows[0],hash=String(row.hash_sha256),version=Number(row.versao),layoutVersion=Number(row.layout_versao)
  if(row.arquivo_id&&(row.bucket!=='erp-fiscal'||row.arquivo_hash!==hash))throw new ErpDomainError('FILE_UNAVAILABLE','Metadados do PDF fiscal inconsistentes.',503)
- const bytes=row.arquivo_id?await readFiscalPdf({empresaId:company,notaId:id,versao:version,layoutVersao:layoutVersion,caminho:String(row.caminho),tamanho:Number(row.tamanho_bytes),hash}):row.conteudo as Buffer
+ // Os bytes ficam só no Storage (migração 20261010110100): o banco guarda a referência e o hash.
+ const bytes=await readFiscalPdf({empresaId:company,notaId:id,versao:version,layoutVersao:layoutVersion,caminho:String(row.caminho),tamanho:Number(row.tamanho_bytes),hash})
  if(!Buffer.isBuffer(bytes)||createHash('sha256').update(bytes).digest('hex')!==hash)throw new ErpDomainError('FILE_UNAVAILABLE','PDF fiscal indisponível ou inconsistente.',503)
- return {name:String(row.nome),bytes,hash,version,layoutVersion,source:row.arquivo_id?'storage' as const:'database' as const}
+ return {name:String(row.nome),bytes,hash,version,layoutVersion,source:'storage' as const}
 }
 export async function generateServiceInvoicePdf(company:number,actor:number,id:number){
  context(company,actor)

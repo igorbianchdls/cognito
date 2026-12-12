@@ -147,7 +147,7 @@ try{
   cancelAll()
   await dialog().getByRole('button',{name:'Consultar no provedor'}).click()
   await page.getByRole('button',{name:'Confirmar',exact:true}).click()
-  await page.getByText(/Cancelamento confirmado/).waitFor({timeout:15000});await shot('cancelada')
+  await page.getByText('Cancelamento confirmado.',{exact:true}).waitFor({timeout:15000});await shot('cancelada')
  })
  await passo('celular',async()=>{
   await page.keyboard.press('Escape');await page.setViewportSize({width:390,height:844});await page.reload();await page.waitForLoadState('networkidle')

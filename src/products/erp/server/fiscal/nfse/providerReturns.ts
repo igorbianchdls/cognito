@@ -5,6 +5,7 @@ import type {FiscalEnvironment,FiscalProviderResult} from '../../../shared/fisca
 import {findFiscalProvider} from '../providers/registry'
 import {recordFiscalReturn} from '../integrationRepository'
 import {applyProviderResult,refreshProviderNote} from './serviceInvoiceRepository'
+import {applyProductInvoiceResult,refreshProductInvoice} from '../nfe/productInvoiceRepository'
 
 // Retornos de provedores reais (webhook ou consulta): cada retorno é gravado uma vez na caixa de entrada
 // (notas_fiscais_retornos) e depois aplicado à nota que está aguardando. Nunca reenvia nem reemite.
@@ -29,20 +30,22 @@ export async function applyFiscalReturn(company:number,actor:number,input:{retor
  return withTransaction(async client=>{
   const byDocument=!input.referencia_externa&&input.documento_provedor
   const note=(await client.query(`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND provedor=$2 AND ${byDocument?'provedor_documento_id=$3':'ambiente=$4 AND referencia_externa=$3'}
-   AND tipo='nfse' AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL FOR UPDATE`,
+   AND tipo IN ('nfse','nfe','nfce') AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL FOR UPDATE`,
    byDocument?[company,input.provedor,input.documento_provedor]:[company,input.provedor,input.referencia_externa,input.ambiente])).rows[0] as Row|undefined
   if(!note){await markReturn(client,company,input.retorno_id,'ignorado',null,{codigo:'NOTA_NAO_ENCONTRADA',mensagem:'Nenhuma nota real aguardando este retorno.'});return {aplicado:false,motivo:'nota_nao_encontrada'}}
   // O retorno passa a apontar para a nota antes do evento (o banco confere que evento e retorno são da mesma nota).
   await client.query('UPDATE erp.notas_fiscais_retornos SET nota_fiscal_id=COALESCE(nota_fiscal_id,$3) WHERE empresa_id=$1 AND id=$2',[company,input.retorno_id,note.id])
-  const applied=await applyProviderResult(client,company,actor,note,input.resultado,{retorno_id:input.retorno_id})
+  // NFS-e e NF-e/NFC-e têm regras próprias de aplicação (a NF-e tem carta de correção, por exemplo).
+  const applied=note.tipo==='nfse'?await applyProviderResult(client,company,actor,note,input.resultado,{retorno_id:input.retorno_id})
+   :await applyProductInvoiceResult(client,company,actor,note,input.resultado,{retorno_id:input.retorno_id})
   if(!applied.aplicado){
    const motivo=applied.motivo??'sem_mudanca'
    await markReturn(client,company,input.retorno_id,motivo==='autorizacao_incompleta'?'falha':'ignorado',note.id,
     motivo==='autorizacao_incompleta'?{codigo:'AUTORIZACAO_INCOMPLETA',mensagem:'O provedor informou autorização sem número nem chave.'}:{codigo:'SEM_MUDANCA',mensagem:`Retorno "${input.resultado.status}" com a nota em "${note.status}".`})
-   return {aplicado:false,motivo,nota_id:String(note.id)}
+   return {aplicado:false,motivo,nota_id:String(note.id),tipo:String(note.tipo)}
   }
   await markReturn(client,company,input.retorno_id,'processado',note.id)
-  return {aplicado:true,nota_id:String(note.id),status:String(applied.row.status)}
+  return {aplicado:true,nota_id:String(note.id),tipo:String(note.tipo),status:String(applied.row.status)}
  })
 }
 
@@ -59,16 +62,17 @@ export async function receiveFiscalReturn(company:number,actor:number,input:{pro
  * cancelamento pedido) há mais de alguns minutos. Nunca reemite: envio incerto é refeito com a mesma chave. */
 export async function consultPendingFiscalNotes(company:number,actor:number,limit=20){
  assertContext(company,actor)
- const notes=await runQuery<Row>(`SELECT id,provedor FROM erp.notas_fiscais WHERE empresa_id=$1 AND tipo='nfse' AND direcao='saida'
+ const notes=await runQuery<Row>(`SELECT id,provedor,tipo FROM erp.notas_fiscais WHERE empresa_id=$1 AND tipo IN ('nfse','nfe','nfce') AND direcao='saida'
   AND modo_operacao='real' AND excluido_em IS NULL AND atualizado_em<now()-make_interval(mins=>$2)
-  AND (status='aguardando_retorno' OR (status='emitida' AND resposta_provedor->'cancelamento'->>'pendente'='true'))
+  AND (status='aguardando_retorno' OR (status='emitida' AND (resposta_provedor->'cancelamento'->>'pendente'='true'
+   OR (tipo='nfe' AND jsonb_typeof(resposta_provedor->'correcao_pendente')='object'))))
   ORDER BY atualizado_em LIMIT $3`,[company,PENDING_RETURN_MINUTES,limit])
  const results:Array<{nota_id:string;status:string}>=[]
  for(const note of notes){
   const provider=findFiscalProvider(String(note.provedor))
   if(!provider||provider.simulated){results.push({nota_id:String(note.id),status:'provedor_indisponivel'});continue}
   try{
-   const out=await refreshProviderNote(company,actor,Number(note.id))
+   const out=note.tipo==='nfse'?await refreshProviderNote(company,actor,Number(note.id)):await refreshProductInvoice(company,actor,Number(note.id))
    results.push({nota_id:String(note.id),status:out.aplicado?out.status:'sem_mudanca'})
   }catch(error){
    results.push({nota_id:String(note.id),status:'falha_consulta'})

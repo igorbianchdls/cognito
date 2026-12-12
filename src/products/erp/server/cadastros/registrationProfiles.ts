@@ -81,6 +81,18 @@ export async function saveEntityProfile(client: Query, tenantId: number, id: num
 }
 
 const ORIGINS = ['0', '1', '2', '3', '4', '5', '6', '7', '8']
+// Códigos fiscais de dígitos fixos (aceitos com pontuação): vazio limpa o campo.
+function fixedDigits(values: Values, sets: Array<[string, unknown]>, key: string, size: number, label: string, pattern?: RegExp) {
+  if (!has(values, key)) return
+  const code = String(values[key] ?? '').replace(/\D/g, '')
+  if (code && (code.length !== size || (pattern && !pattern.test(code)))) fail(`${label} deve ter ${size} dígitos${pattern ? ' válidos' : ''}.`)
+  sets.push([key, code || null])
+}
+/** IBS/CBS (reforma tributária): CST de 3 dígitos e classificação tributária (cClassTrib) de 6. */
+function ibsCbs(values: Values, sets: Array<[string, unknown]>) {
+  fixedDigits(values, sets, 'ibscbs_cst', 3, 'CST do IBS/CBS')
+  fixedDigits(values, sets, 'ibscbs_classificacao', 6, 'Classificação tributária do IBS/CBS')
+}
 /** Produto: código de barras, fiscal (NCM, CEST, origem, tipo), pesos e dimensões, estoque máximo, centro de custo e observações. */
 export async function saveProductProfile(client: Query, tenantId: number, id: number, values: Values) {
   const sets: Array<[string, unknown]> = []
@@ -109,10 +121,21 @@ export async function saveProductProfile(client: Query, tenantId: number, id: nu
     if (has(values, key)) sets.push([key, numberOrNull(values[key], label)])
   if (has(values, 'centro_custo_id')) sets.push(['centro_custo_id', await costCenter(client, tenantId, values.centro_custo_id)])
   if (has(values, 'observacoes')) sets.push(['descricao', textOrNull(values.observacoes, 2000)])
+  // NF-e: CFOP de venda no estado, ICMS (CST no regime normal, CSOSN no Simples), PIS/COFINS e IBS/CBS.
+  fixedDigits(values, sets, 'cfop', 4, 'CFOP de venda (5xxx, 6xxx ou 7xxx)', /^[5-7]/)
+  fixedDigits(values, sets, 'cst_icms', 2, 'CST do ICMS')
+  fixedDigits(values, sets, 'csosn', 3, 'CSOSN')
+  fixedDigits(values, sets, 'cst_pis_cofins', 2, 'CST do PIS/COFINS')
+  if (has(values, 'aliquota_icms')) {
+    const rate = numberOrNull(values.aliquota_icms, 'Alíquota de ICMS')
+    if (rate != null && rate > 100) fail('Alíquota de ICMS deve ficar entre 0 e 100%.')
+    sets.push(['aliquota_icms', rate])
+  }
+  ibsCbs(values, sets)
   await applyUpdate(client, 'produtos', tenantId, id, sets)
 }
 
-/** Serviço: tipo (prestado ou tomado) e centro de custo. */
+/** Serviço: tipo (prestado ou tomado), centro de custo e IBS/CBS da NFS-e. */
 export async function saveServiceProfile(client: Query, tenantId: number, id: number, values: Values) {
   const sets: Array<[string, unknown]> = []
   if (has(values, 'tipo_servico')) {
@@ -121,5 +144,8 @@ export async function saveServiceProfile(client: Query, tenantId: number, id: nu
     sets.push(['tipo_servico', kind || null])
   }
   if (has(values, 'centro_custo_id')) sets.push(['centro_custo_id', await costCenter(client, tenantId, values.centro_custo_id)])
+  // NFS-e: IBS/CBS e o indicador da operação (cIndOp).
+  ibsCbs(values, sets)
+  fixedDigits(values, sets, 'ibscbs_indicador_operacao', 6, 'Indicador da operação do IBS/CBS')
   await applyUpdate(client, 'servicos', tenantId, id, sets)
 }

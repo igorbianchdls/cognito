@@ -948,6 +948,76 @@ export const ERP_API_ROUTES = [
     "transportOnlyFiscal": true
   },
   {
+    "path": "/api/erp/notas-produto/[id]/[operation]",
+    "route": "src/app/api/erp/notas-produto/[id]/[operation]/route.ts",
+    "handler": "src/products/erp/api/handlers/notas-produto/operation.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.vendas.gerenciar",
+      "erp.vendas.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/notas-produto/[id]",
+    "route": "src/app/api/erp/notas-produto/[id]/route.ts",
+    "handler": "src/products/erp/api/handlers/notas-produto/detail.ts",
+    "methods": [
+      "GET"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.vendas.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/notas-produto/previa",
+    "route": "src/app/api/erp/notas-produto/previa/route.ts",
+    "handler": "src/products/erp/api/handlers/notas-produto/previa.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.vendas.gerenciar",
+      "erp.vendas.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/notas-produto",
+    "route": "src/app/api/erp/notas-produto/route.ts",
+    "handler": "src/products/erp/api/handlers/notas-produto/index.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.vendas.gerenciar",
+      "erp.vendas.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
     "path": "/api/erp/notas-servico/[id]/[operation]",
     "route": "src/app/api/erp/notas-servico/[id]/[operation]/route.ts",
     "handler": "src/products/erp/api/handlers/notas-servico/operation.ts",
@@ -1050,6 +1120,22 @@ export const ERP_API_ROUTES = [
     "maxBodyBytes": 65536,
     "capabilities": [
       "erp.vendas.gerenciar",
+      "erp.vendas.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/notas-servico/sugestao",
+    "route": "src/app/api/erp/notas-servico/sugestao/route.ts",
+    "handler": "src/products/erp/api/handlers/notas-servico/sugestao.ts",
+    "methods": [
+      "GET"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
       "erp.vendas.visualizar"
     ],
     "permissionRule": "Capabilities vary by method; see handler.",

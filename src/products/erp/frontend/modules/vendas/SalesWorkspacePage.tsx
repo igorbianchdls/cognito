@@ -22,6 +22,7 @@ import { useErpAccess } from "@/products/erp/frontend/hooks/useErpAccess";
 
 import { SaleEditorDialog } from './SaleEditorDialog';
 import { SaleFiscalDialog } from './SaleFiscalDialog';
+import { SaleProductInvoiceDialog } from './SaleProductInvoiceDialog';
 import { SaleFulfillDialog } from './SaleFulfillDialog';
 import { SalesTable } from './SalesTable';
 import { Catalogs, FulfillItem, SaleRecord, currency, emptyCatalogs, emptySaleExtras, itemDescription, newItem, parseResponse, today } from './salesWorkspaceModel';
@@ -66,6 +67,7 @@ export function SalesWorkspacePage({
   const [editorOpen, setEditorOpen] = useState(novo === "venda" || novo === "orcamento");
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [fiscalOpen, setFiscalOpen] = useState(false);
+  const [productInvoiceSale, setProductInvoiceSale] = useState<{ id: string; numero: string } | null>(null);
   const [fiscalLoading, setFiscalLoading] = useState(false);
   const [fiscalResult, setFiscalResult] = useState<{ ready: boolean; issues: Array<{ code: string; field: string; message: string; severity: 'error' | 'warning' }> } | null>(null);
   const [fulfillOpen, setFulfillOpen] = useState(false);
@@ -552,12 +554,13 @@ export function SalesWorkspacePage({
           {error}
         </div>
       ) : null}
-      <SalesTable records={records} loading={loading} selectedIds={selectedIds} setSelectedIds={setSelectedIds} showSaleColumns={documentFilter !== "orcamento"} canManage={canManage} page={page} totalRecords={totalRecords} setPage={setPage} openDetails={openDetails} openFiscalPreflight={openFiscalPreflight} openEdit={openEdit} runQuoteAction={runQuoteAction} runAction={runAction} openFulfill={openFulfill} />
+      <SalesTable records={records} loading={loading} selectedIds={selectedIds} setSelectedIds={setSelectedIds} showSaleColumns={documentFilter !== "orcamento"} canManage={canManage} page={page} totalRecords={totalRecords} setPage={setPage} openDetails={openDetails} openFiscalPreflight={openFiscalPreflight} openProductInvoice={record => setProductInvoiceSale({ id: record.id, numero: String(record.numero ?? record.id) })} openEdit={openEdit} runQuoteAction={runQuoteAction} runAction={runAction} openFulfill={openFulfill} />
       {kpis ? <ErpTotalsFooter title={documentFilter === "orcamento" ? "Total dos orçamentos" : "Total das vendas"} items={[{ label: "Total (R$)", value: currency(kpis.todos.valor) }]} /> : null}
 
       <SaleEditorDialog editorOpen={editorOpen} setEditorOpen={setEditorOpen} isQuote={isQuote} editingSale={editingSale} catalogs={catalogs} setCatalogs={setCatalogs} saving={saving} saveSale={saveSale} form={form} error={editorOpen ? error : null}
         onChangeType={type => { if (type === 'recorrente') { setEditorOpen(false); router.push('/erp/vendas/contratos?novo=1'); return; } setEditorType(type); }} />
       <SaleFulfillDialog fulfillOpen={fulfillOpen} setFulfillOpen={setFulfillOpen} fulfillSale={fulfillSale} fulfillItems={fulfillItems} setFulfillItems={setFulfillItems} saving={saving} fulfill={fulfill} />
+      <SaleProductInvoiceDialog sale={productInvoiceSale} canManage={canManage} onClose={() => setProductInvoiceSale(null)} onChanged={() => void loadData()} />
       <SaleFiscalDialog fiscalOpen={fiscalOpen} setFiscalOpen={setFiscalOpen} fiscalLoading={fiscalLoading} fiscalResult={fiscalResult} />
       <ErpDocumentDetailsDialog
         documentKind="vendas"

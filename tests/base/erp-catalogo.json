@@ -1,5 +1,5 @@
 {
- "date": "2026-12-08T14:28:36.805Z",
+ "date": "2026-12-12T13:47:02.840Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -6200,6 +6200,34 @@
    "column_default": null,
    "numeric_precision": 7,
    "numeric_scale": 4,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "column_name": "serie_nfe",
+   "data_type": "integer",
+   "udt_name": "int4",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 32,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "column_name": "natureza_operacao_padrao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
    "is_identity": "NO",
    "is_generated": "NEVER",
    "generation_expression": null
@@ -18121,20 +18149,6 @@
   {
    "table_schema": "erp",
    "table_name": "notas_fiscais_pdfs",
-   "column_name": "conteudo",
-   "data_type": "bytea",
-   "udt_name": "bytea",
-   "is_nullable": "YES",
-   "column_default": null,
-   "numeric_precision": null,
-   "numeric_scale": null,
-   "is_identity": "NO",
-   "is_generated": "NEVER",
-   "generation_expression": null
-  },
-  {
-   "table_schema": "erp",
-   "table_name": "notas_fiscais_pdfs",
    "column_name": "hash_sha256",
    "data_type": "text",
    "udt_name": "text",
@@ -18208,7 +18222,7 @@
    "column_name": "arquivo_id",
    "data_type": "bigint",
    "udt_name": "int8",
-   "is_nullable": "YES",
+   "is_nullable": "NO",
    "column_default": null,
    "numeric_precision": 64,
    "numeric_scale": 0,
@@ -21788,6 +21802,104 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "produtos",
+   "column_name": "cfop",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "produtos",
+   "column_name": "cst_icms",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "produtos",
+   "column_name": "csosn",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "produtos",
+   "column_name": "aliquota_icms",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 5,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "produtos",
+   "column_name": "cst_pis_cofins",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "produtos",
+   "column_name": "ibscbs_cst",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "produtos",
+   "column_name": "ibscbs_classificacao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
    "table_name": "rateios_financeiros",
    "column_name": "id",
    "data_type": "bigint",
@@ -23792,6 +23904,48 @@
    "table_schema": "erp",
    "table_name": "servicos",
    "column_name": "codigo_nbs",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "servicos",
+   "column_name": "ibscbs_cst",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "servicos",
+   "column_name": "ibscbs_classificacao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "servicos",
+   "column_name": "ibscbs_indicador_operacao",
    "data_type": "text",
    "udt_name": "text",
    "is_nullable": "YES",
@@ -30779,6 +30933,14 @@
   {
    "schema": "erp",
    "table_name": "configuracoes_fiscais",
+   "name": "configuracoes_fiscais_natureza_operacao_padrao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((natureza_operacao_padrao IS NULL) OR ((length(btrim(natureza_operacao_padrao)) >= 1) AND (length(btrim(natureza_operacao_padrao)) <= 60))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "configuracoes_fiscais",
    "name": "configuracoes_fiscais_pkey",
    "type": "p",
    "validated": true,
@@ -30807,6 +30969,14 @@
    "type": "c",
    "validated": true,
    "definition": "CHECK ((serie_dps ~ '^\\d{1,5}$'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "name": "configuracoes_fiscais_serie_nfe_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((serie_nfe IS NULL) OR ((serie_nfe >= 0) AND (serie_nfe <= 889))))"
   },
   {
    "schema": "erp",
@@ -35259,14 +35429,6 @@
   {
    "schema": "erp",
    "table_name": "notas_fiscais_pdfs",
-   "name": "notas_fiscais_pdfs_conteudo_check",
-   "type": "c",
-   "validated": true,
-   "definition": "CHECK (((octet_length(conteudo) >= 100) AND (octet_length(conteudo) <= 2097152)))"
-  },
-  {
-   "schema": "erp",
-   "table_name": "notas_fiscais_pdfs",
    "name": "notas_fiscais_pdfs_criado_por_fkey",
    "type": "f",
    "validated": true,
@@ -35359,14 +35521,6 @@
    "type": "u",
    "validated": true,
    "definition": "UNIQUE (empresa_id, arquivo_id)"
-  },
-  {
-   "schema": "erp",
-   "table_name": "notas_fiscais_pdfs",
-   "name": "pdf_fiscal_origem",
-   "type": "c",
-   "validated": true,
-   "definition": "CHECK (((conteudo IS NOT NULL) OR (arquivo_id IS NOT NULL)))"
   },
   {
    "schema": "erp",
@@ -36483,6 +36637,14 @@
   {
    "schema": "erp",
    "table_name": "produtos",
+   "name": "produtos_aliquota_icms_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((aliquota_icms IS NULL) OR ((aliquota_icms >= (0)::numeric) AND (aliquota_icms <= (100)::numeric))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos",
    "name": "produtos_atualizado_por_fkey",
    "type": "f",
    "validated": true,
@@ -36515,6 +36677,14 @@
   {
    "schema": "erp",
    "table_name": "produtos",
+   "name": "produtos_cfop_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((cfop IS NULL) OR (cfop ~ '^[5-7][0-9]{3}$'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos",
    "name": "produtos_criado_por_fkey",
    "type": "f",
    "validated": true,
@@ -36523,10 +36693,50 @@
   {
    "schema": "erp",
    "table_name": "produtos",
+   "name": "produtos_csosn_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((csosn IS NULL) OR (csosn ~ '^[0-9]{3}$'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos",
+   "name": "produtos_cst_icms_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((cst_icms IS NULL) OR (cst_icms ~ '^[0-9]{2}$'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos",
+   "name": "produtos_cst_pis_cofins_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((cst_pis_cofins IS NULL) OR (cst_pis_cofins ~ '^[0-9]{2}$'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos",
    "name": "produtos_formato_chk",
    "type": "c",
    "validated": true,
    "definition": "CHECK ((formato = ANY (ARRAY['simples'::text, 'variacao'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos",
+   "name": "produtos_ibscbs_classificacao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((ibscbs_classificacao IS NULL) OR (ibscbs_classificacao ~ '^[0-9]{6}$'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos",
+   "name": "produtos_ibscbs_cst_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((ibscbs_cst IS NULL) OR (ibscbs_cst ~ '^[0-9]{3}$'::text)))"
   },
   {
    "schema": "erp",
@@ -37423,6 +37633,30 @@
    "type": "f",
    "validated": true,
    "definition": "FOREIGN KEY (criado_por) REFERENCES shared.usuarios(id) ON DELETE SET NULL"
+  },
+  {
+   "schema": "erp",
+   "table_name": "servicos",
+   "name": "servicos_ibscbs_classificacao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((ibscbs_classificacao IS NULL) OR (ibscbs_classificacao ~ '^[0-9]{6}$'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "servicos",
+   "name": "servicos_ibscbs_cst_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((ibscbs_cst IS NULL) OR (ibscbs_cst ~ '^[0-9]{3}$'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "servicos",
+   "name": "servicos_ibscbs_indicador_operacao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((ibscbs_indicador_operacao IS NULL) OR (ibscbs_indicador_operacao ~ '^[0-9]{6}$'::text)))"
   },
   {
    "schema": "erp",
@@ -50024,7 +50258,7 @@
    "proconfig": [
     "search_path=pg_catalog"
    ],
-   "definition": "CREATE OR REPLACE FUNCTION erp.fiscal_issuer_for_operations(input_empresa_id bigint, input_ambiente text)\n RETURNS TABLE(empresa_id bigint, id bigint, cnpj text, inscricao_estadual text, endereco_codigo_municipio text)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n  SELECT c.empresa_id,c.id,c.cnpj,c.inscricao_estadual,c.endereco_codigo_municipio\n  FROM erp.configuracoes_fiscais c WHERE c.empresa_id=input_empresa_id AND c.ambiente=input_ambiente\n    AND c.padrao AND c.ativo AND c.excluido_em IS NULL\n    AND (shared.can_read_erp_module(input_empresa_id,'vendas') OR shared.can_read_erp_module(input_empresa_id,'compras')\n      OR shared.can_read_erp_module(input_empresa_id,'configuracoes'));\n$function$\n"
+   "definition": "CREATE OR REPLACE FUNCTION erp.fiscal_issuer_for_operations(input_tenant_id bigint)\n RETURNS TABLE(tenant_id bigint, id bigint, cnpj text, inscricao_estadual text, endereco_codigo_municipio text)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n  SELECT * FROM erp.fiscal_issuer_for_operations(input_tenant_id,'producao');\n$function$\n"
   },
   {
    "schema": "erp",
@@ -50033,7 +50267,7 @@
    "proconfig": [
     "search_path=pg_catalog"
    ],
-   "definition": "CREATE OR REPLACE FUNCTION erp.fiscal_issuer_for_operations(input_tenant_id bigint)\n RETURNS TABLE(tenant_id bigint, id bigint, cnpj text, inscricao_estadual text, endereco_codigo_municipio text)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n  SELECT * FROM erp.fiscal_issuer_for_operations(input_tenant_id,'producao');\n$function$\n"
+   "definition": "CREATE OR REPLACE FUNCTION erp.fiscal_issuer_for_operations(input_empresa_id bigint, input_ambiente text)\n RETURNS TABLE(empresa_id bigint, id bigint, cnpj text, inscricao_estadual text, endereco_codigo_municipio text)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n  SELECT c.empresa_id,c.id,c.cnpj,c.inscricao_estadual,c.endereco_codigo_municipio\n  FROM erp.configuracoes_fiscais c WHERE c.empresa_id=input_empresa_id AND c.ambiente=input_ambiente\n    AND c.padrao AND c.ativo AND c.excluido_em IS NULL\n    AND (shared.can_read_erp_module(input_empresa_id,'vendas') OR shared.can_read_erp_module(input_empresa_id,'compras')\n      OR shared.can_read_erp_module(input_empresa_id,'configuracoes'));\n$function$\n"
   },
   {
    "schema": "erp",
@@ -50258,7 +50492,7 @@
    "proconfig": [
     "search_path=pg_catalog"
    ],
-   "definition": "CREATE OR REPLACE FUNCTION erp.registrar_documento_oficial(p_empresa bigint, p_nota bigint, p_finalidade text, p_caminho text, p_nome text, p_mime text, p_tamanho bigint, p_hash text)\n RETURNS bigint\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE n erp.notas_fiscais; a erp.arquivos; actor bigint; extensao text;\nBEGIN\n  actor:=shared.current_user_id();\n  IF p_empresa IS DISTINCT FROM shared.erp_empresa_contexto() OR actor IS NULL THEN\n    RAISE EXCEPTION 'Contexto fiscal inválido' USING ERRCODE='42501'; END IF;\n  SELECT * INTO n FROM erp.notas_fiscais WHERE empresa_id=p_empresa AND id=p_nota AND excluido_em IS NULL;\n  IF n.id IS NULL OR n.tipo<>'nfse' OR n.direcao<>'saida' OR n.modo_operacao<>'real' OR n.status NOT IN ('emitida','cancelada')\n    OR NOT shared.has_erp_capability(p_empresa,'erp.vendas.gerenciar') THEN\n    RAISE EXCEPTION 'Sem permissão para registrar este documento fiscal.' USING ERRCODE='42501'; END IF;\n  extensao:=CASE p_mime WHEN 'application/pdf' THEN 'pdf' WHEN 'application/xml' THEN 'xml' END;\n  IF extensao IS NULL OR p_finalidade NOT IN ('xml_autorizado','documento_auxiliar','xml_evento')\n    OR (p_finalidade='documento_auxiliar')<>(extensao='pdf') OR p_tamanho NOT BETWEEN 1 AND 10485760 OR p_hash !~ '^[0-9a-f]{64}$'\n    OR p_caminho IS DISTINCT FROM p_empresa||'/notas/'||p_nota||'/oficial/'||p_finalidade||'-'||p_hash||'.'||extensao\n    OR p_nome !~ '^[A-Za-z0-9._-]{1,120}$' THEN\n    RAISE EXCEPTION 'Referência do documento fiscal inválida' USING ERRCODE='22023'; END IF;\n  INSERT INTO erp.arquivos(empresa_id,bucket,caminho,nome,mime_type,tamanho_bytes,hash_sha256,criado_por,atualizado_por,metadata)\n    VALUES(p_empresa,'erp-fiscal',p_caminho,p_nome,p_mime,p_tamanho,p_hash,actor,actor,jsonb_build_object('documento','nota_fiscal','nota_fiscal_id',p_nota,'origem','provedor','provedor',n.provedor))\n    ON CONFLICT(bucket,caminho) WHERE bucket='erp-fiscal' DO NOTHING;\n  SELECT * INTO a FROM erp.arquivos WHERE bucket='erp-fiscal' AND caminho=p_caminho;\n  IF a.empresa_id<>p_empresa OR a.hash_sha256<>p_hash OR a.tamanho_bytes<>p_tamanho OR a.excluido_em IS NOT NULL THEN\n    RAISE EXCEPTION 'Arquivo fiscal já registrado com outros metadados' USING ERRCODE='23514'; END IF;\n  INSERT INTO erp.notas_fiscais_arquivos(empresa_id,nota_fiscal_id,arquivo_id,finalidade,descricao,criado_por)\n    VALUES(p_empresa,p_nota,a.id,p_finalidade,CASE p_finalidade WHEN 'xml_autorizado' THEN 'XML oficial da NFS-e (provedor)'\n      WHEN 'documento_auxiliar' THEN 'PDF oficial da NFS-e (provedor)' ELSE 'XML do cancelamento (provedor)' END,actor)\n    ON CONFLICT(empresa_id,nota_fiscal_id,arquivo_id) DO NOTHING;\n  RETURN a.id;\nEND $function$\n"
+   "definition": "CREATE OR REPLACE FUNCTION erp.registrar_documento_oficial(p_empresa bigint, p_nota bigint, p_finalidade text, p_caminho text, p_nome text, p_mime text, p_tamanho bigint, p_hash text)\n RETURNS bigint\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE n erp.notas_fiscais; a erp.arquivos; actor bigint; extensao text;\nBEGIN\n  actor:=shared.current_user_id();\n  IF p_empresa IS DISTINCT FROM shared.erp_empresa_contexto() OR actor IS NULL THEN\n    RAISE EXCEPTION 'Contexto fiscal inválido' USING ERRCODE='42501'; END IF;\n  SELECT * INTO n FROM erp.notas_fiscais WHERE empresa_id=p_empresa AND id=p_nota AND excluido_em IS NULL;\n  IF n.id IS NULL OR n.tipo NOT IN ('nfse','nfe','nfce') OR n.direcao<>'saida' OR n.modo_operacao<>'real' OR n.status NOT IN ('emitida','cancelada')\n    OR NOT shared.has_erp_capability(p_empresa,'erp.vendas.gerenciar') THEN\n    RAISE EXCEPTION 'Sem permissão para registrar este documento fiscal.' USING ERRCODE='42501'; END IF;\n  extensao:=CASE p_mime WHEN 'application/pdf' THEN 'pdf' WHEN 'application/xml' THEN 'xml' END;\n  IF extensao IS NULL OR p_finalidade NOT IN ('xml_autorizado','documento_auxiliar','xml_evento')\n    OR (p_finalidade='documento_auxiliar')<>(extensao='pdf') OR p_tamanho NOT BETWEEN 1 AND 10485760 OR p_hash !~ '^[0-9a-f]{64}$'\n    OR p_caminho IS DISTINCT FROM p_empresa||'/notas/'||p_nota||'/oficial/'||p_finalidade||'-'||p_hash||'.'||extensao\n    OR p_nome !~ '^[A-Za-z0-9._-]{1,120}$' THEN\n    RAISE EXCEPTION 'Referência do documento fiscal inválida' USING ERRCODE='22023'; END IF;\n  INSERT INTO erp.arquivos(empresa_id,bucket,caminho,nome,mime_type,tamanho_bytes,hash_sha256,criado_por,atualizado_por,metadata)\n    VALUES(p_empresa,'erp-fiscal',p_caminho,p_nome,p_mime,p_tamanho,p_hash,actor,actor,jsonb_build_object('documento','nota_fiscal','nota_fiscal_id',p_nota,'origem','provedor','provedor',n.provedor))\n    ON CONFLICT(bucket,caminho) WHERE bucket='erp-fiscal' DO NOTHING;\n  SELECT * INTO a FROM erp.arquivos WHERE bucket='erp-fiscal' AND caminho=p_caminho;\n  IF a.empresa_id<>p_empresa OR a.hash_sha256<>p_hash OR a.tamanho_bytes<>p_tamanho OR a.excluido_em IS NOT NULL THEN\n    RAISE EXCEPTION 'Arquivo fiscal já registrado com outros metadados' USING ERRCODE='23514'; END IF;\n  INSERT INTO erp.notas_fiscais_arquivos(empresa_id,nota_fiscal_id,arquivo_id,finalidade,descricao,criado_por)\n    VALUES(p_empresa,p_nota,a.id,p_finalidade,CASE p_finalidade WHEN 'xml_autorizado' THEN 'XML oficial da '||(CASE n.tipo WHEN 'nfse' THEN 'NFS-e' WHEN 'nfe' THEN 'NF-e' ELSE 'NFC-e' END)||' (provedor)'\n      WHEN 'documento_auxiliar' THEN CASE n.tipo WHEN 'nfse' THEN 'PDF oficial da NFS-e (provedor)' ELSE 'DANFE da '||(CASE n.tipo WHEN 'nfse' THEN 'NFS-e' WHEN 'nfe' THEN 'NF-e' ELSE 'NFC-e' END)||' (provedor)' END\n      ELSE 'XML de evento da '||(CASE n.tipo WHEN 'nfse' THEN 'NFS-e' WHEN 'nfe' THEN 'NF-e' ELSE 'NFC-e' END)||' (provedor)' END,actor)\n    ON CONFLICT(empresa_id,nota_fiscal_id,arquivo_id) DO NOTHING;\n  RETURN a.id;\nEND $function$\n"
   },
   {
    "schema": "erp",
@@ -53902,6 +54136,9 @@
    "version": "20261010110000"
   },
   {
+   "version": "20261010110100"
+  },
+  {
    "version": "20261010120000"
   },
   {
@@ -54188,6 +54425,18 @@
   },
   {
    "version": "20261208100000"
+  },
+  {
+   "version": "20261210100000"
+  },
+  {
+   "version": "20261212100000"
+  },
+  {
+   "version": "20261212100100"
+  },
+  {
+   "version": "20261212110000"
   }
  ]
 }

@@ -5,6 +5,7 @@ import {ErpDomainError} from '../../shared/erpErrors'
 import {findFiscalProvider} from './providers/registry'
 import {receiveFiscalReturn} from './nfse/providerReturns'
 import {fetchOfficialDocuments} from './nfse/serviceInvoiceRepository'
+import {fetchProductInvoiceDocuments} from './nfe/productInvoiceRepository'
 import {providerCredential} from './credenciais'
 
 // Notificações dos provedores. A URL cadastrada no provedor leva a empresa (/api/erp/fiscal/webhooks/<provedor>/<empresa>);
@@ -48,7 +49,7 @@ export async function receiveFiscalWebhook(input:{provedor:string;empresa:number
   })
   // Autorizada ou cancelada: os arquivos oficiais vêm do provedor (falha aqui não desfaz o retorno; a tela tenta de novo).
   if(applied.aplicado&&'nota_id' in applied&&applied.nota_id&&['emitida','cancelada'].includes(String(applied.status)))
-   await fetchOfficialDocuments(input.empresa,Number(applied.nota_id)).catch(()=>undefined)
+   await (applied.tipo==='nfse'?fetchOfficialDocuments(input.empresa,Number(applied.nota_id)):fetchProductInvoiceDocuments(input.empresa,Number(applied.nota_id))).catch(()=>undefined)
   return applied
  })
 }

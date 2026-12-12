@@ -17,11 +17,7 @@ test('o catálogo do ERP é só estrutura, sem dados de empresas', () => {
 })
 
 /** Migrações de propósito ainda não aplicadas em produção (com o motivo). */
-const PENDENTES: Record<string, string> = {
-  // Apaga os bytes dos PDFs fiscais do banco depois de conferir que todos estão no Storage; roda só pelo
-  // scripts/erp/fiscal-pdf-storage.mjs (verificação byte a byte). Em 30/11/2026: 43 PDFs com arquivo, 28 ainda com bytes.
-  '20261010110100': 'finalização dos PDFs fiscais no Storage (apaga dados; decisão manual)',
-}
+const PENDENTES: Record<string, string> = {}
 
 test('o catálogo do ERP está em dia com as migrações do ERP e do shared', () => {
   assert.ok(catalogo.migracoes?.length, 'catálogo sem a lista de migrações: gere de novo')

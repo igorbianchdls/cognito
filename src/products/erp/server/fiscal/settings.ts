@@ -23,10 +23,14 @@ export const fiscalSettingsSchema=z.object({
  endereco_cep:z.string().trim().transform(digits).pipe(z.string().regex(/^(\d{8})?$/,'CEP tem 8 dígitos.')),
  serie_dps:z.string().trim().regex(/^\d{1,5}$/,'Série do DPS: até 5 dígitos.').default('1'),
  aliquota_iss_padrao:z.number().min(2).max(5).nullable().optional(),
+ // NF-e/NFC-e de produto: inscrição estadual do emitente, série da NF-e e natureza de operação padrão.
+ inscricao_estadual:z.string().trim().transform(digits).pipe(z.string().max(14,'Inscrição estadual: até 14 dígitos.')).optional().default(''),
+ serie_nfe:z.number().int().min(0).max(889).nullable().optional(),
+ natureza_operacao_padrao:z.string().trim().max(60).optional().default(''),
 }).strict()
 export type FiscalSettings=z.infer<typeof fiscalSettingsSchema>
 
-const COLUMNS='id,cnpj,razao_social,nome_fantasia,inscricao_municipal,regime_tributario,ambiente,provedor,endereco_logradouro,endereco_numero,endereco_bairro,endereco_codigo_municipio,endereco_municipio,endereco_uf,endereco_cep,serie_dps,aliquota_iss_padrao'
+const COLUMNS='id,cnpj,razao_social,nome_fantasia,inscricao_municipal,regime_tributario,ambiente,provedor,endereco_logradouro,endereco_numero,endereco_bairro,endereco_codigo_municipio,endereco_municipio,endereco_uf,endereco_cep,serie_dps,aliquota_iss_padrao,inscricao_estadual,serie_nfe,natureza_operacao_padrao'
 const SELECT=`SELECT ${COLUMNS} FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1`
 const publicSettings=(row:Row|undefined)=>row?{...row,id:String(row.id),aliquota_iss_padrao:row.aliquota_iss_padrao==null?null:Number(row.aliquota_iss_padrao)}:null
 
@@ -39,15 +43,15 @@ export async function saveFiscalSettings(company:number,actor:number,input:unkno
  return withTransaction(async client=>{
   const current=(await client.query(SELECT+' FOR UPDATE',[company])).rows[0] as Row|undefined
   const values=[data.cnpj,data.razao_social,data.nome_fantasia||null,data.inscricao_municipal,data.regime_tributario,data.endereco_logradouro||null,data.endereco_numero||null,
-   data.endereco_bairro||null,data.endereco_codigo_municipio,data.endereco_municipio,data.endereco_uf,data.endereco_cep||null,data.serie_dps,data.aliquota_iss_padrao??null,actor]
+   data.endereco_bairro||null,data.endereco_codigo_municipio,data.endereco_municipio,data.endereco_uf,data.endereco_cep||null,data.serie_dps,data.aliquota_iss_padrao??null,actor,data.inscricao_estadual||null,data.serie_nfe??null,data.natureza_operacao_padrao||null]
   try{
    const row=current
     ?(await client.query(`UPDATE erp.configuracoes_fiscais SET cnpj=$2,razao_social=$3,nome_fantasia=$4,inscricao_municipal=$5,regime_tributario=$6,endereco_logradouro=$7,endereco_numero=$8,
-      endereco_bairro=$9,endereco_codigo_municipio=$10,endereco_municipio=$11,endereco_uf=$12,endereco_cep=$13,serie_dps=$14,aliquota_iss_padrao=$15,atualizado_por=$16
-      WHERE empresa_id=$1 AND id=$17 RETURNING ${COLUMNS}`,[company,...values,current.id])).rows[0]
+      endereco_bairro=$9,endereco_codigo_municipio=$10,endereco_municipio=$11,endereco_uf=$12,endereco_cep=$13,serie_dps=$14,aliquota_iss_padrao=$15,atualizado_por=$16,
+      inscricao_estadual=$17,serie_nfe=$18,natureza_operacao_padrao=$19 WHERE empresa_id=$1 AND id=$20 RETURNING ${COLUMNS}`,[company,...values,current.id])).rows[0]
     :(await client.query(`INSERT INTO erp.configuracoes_fiscais(empresa_id,cnpj,razao_social,nome_fantasia,inscricao_municipal,regime_tributario,endereco_logradouro,endereco_numero,
-      endereco_bairro,endereco_codigo_municipio,endereco_municipio,endereco_uf,endereco_cep,serie_dps,aliquota_iss_padrao,criado_por,atualizado_por,ambiente,provedor,padrao)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$16,'homologacao','simulador_local',true) RETURNING ${COLUMNS}`,[company,...values])).rows[0]
+      endereco_bairro,endereco_codigo_municipio,endereco_municipio,endereco_uf,endereco_cep,serie_dps,aliquota_iss_padrao,criado_por,atualizado_por,inscricao_estadual,serie_nfe,natureza_operacao_padrao,ambiente,provedor,padrao)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$16,$17,$18,$19,'homologacao','simulador_local',true) RETURNING ${COLUMNS}`,[company,...values])).rows[0]
    return {record:publicSettings(row)}
   }catch(error){
    if((error as {code?:string}).code==='23505')throw new ErpDomainError('CONFLICT','Já existe uma configuração fiscal com esse CNPJ.',409)

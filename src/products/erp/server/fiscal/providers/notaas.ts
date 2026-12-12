@@ -1,6 +1,7 @@
 import {createHmac,timingSafeEqual} from 'node:crypto'
 import type {FiscalEnvironment,FiscalProviderAdapter,FiscalProviderError,FiscalProviderFile,FiscalProviderRequest,FiscalProviderResult,
  FiscalValidation,FiscalWebhookEvent,FiscalWebhookRequest} from '../../../shared/fiscalContracts'
+import {createNotaasNfeAdapter,notaasNfeWebhookResult} from './notaasNfe'
 
 // Provedor Notaas (https://docs.notaas.com.br). A Notaas monta o XML, numera o DPS/RPS, assina com o certificado A1
 // da empresa (guardado nela) e transmite à prefeitura ou ao Ambiente Nacional. O ERP manda o DPS já validado,
@@ -37,6 +38,12 @@ export function notaasPayload(input:{dps:Row;referencia:string;tomador?:{cidade?
   bairro:text(end.xBairro)||'-',cep:digits(endNac.CEP),...(text(input.tomador?.cidade)?{cidade:text(input.tomador?.cidade)}:{}),
   ...(text(input.tomador?.uf)?{uf:String(input.tomador?.uf).trim().toUpperCase()}:{})}:null
  const localPrestacao=text(obj(serv.locPrest).cLocPrestacao)
+ // IBS/CBS (grupo IBSCBS do DPS) → valores.ibscbs. O indicador da operação só vai quando o DPS o trouxe (a Notaas
+ // recusa cIndOp nos CST 400, 410 e 820); sem o grupo, a Notaas usa o padrão do projeto ou a tabela oficial.
+ const grupo=obj(inf.IBSCBS),gIBSCBS=obj(obj(obj(grupo.valores).trib).gIBSCBS)
+ const ibscbs=text(gIBSCBS.cClassTrib)?{classificacaoTributaria:String(gIBSCBS.cClassTrib),cst:String(gIBSCBS.CST),
+  ...(text(grupo.cIndOp)?{indicadorOperacao:String(grupo.cIndOp)}:{}),...(text(cServ.cNBS)?{nbs:digits(cServ.cNBS)}:{}),
+  consumidorFinal:Number(grupo.indFinal)===1,destinatarioPrincipal:'0'}:null
  const retencoes={retencaoIrrf:money(tribFed.vRetIRRF),retencaoCp:money(tribFed.vRetCP),retencaoCsll:money(tribFed.vRetCSLL),
   retencaoPis:money(piscofins.vPis),retencaoCofins:money(piscofins.vCofins)}
  return {
@@ -47,7 +54,7 @@ export function notaasPayload(input:{dps:Row;referencia:string;tomador?:{cidade?
    ...(text(cServ.cTribMun)?{codigoServico:text(cServ.cTribMun)}:{}),...(text(cServ.cNBS)?{nbs:digits(cServ.cNBS)}:{}),
    ...(localPrestacao&&localPrestacao!==text(inf.cLocEmi)?{localPrestacao}:{})},
   valores:{total:money(obj(valores.vServPrest).vServ),aliquotaIss:Number(tribMun.pAliq??0),issRetido:Number(tribMun.tpRetISSQN)===2,
-   ...Object.fromEntries(Object.entries(retencoes).filter(([,value])=>value>0))},
+   ...Object.fromEntries(Object.entries(retencoes).filter(([,value])=>value>0)),...(ibscbs?{ibscbs}:{})},
  }
 }
 
@@ -189,18 +196,23 @@ export function createNotaasProvider(options:{send?:Send;base?:string}={}):Fisca
   try{payload=obj(JSON.parse(request.body))}catch{return null}
   const event=String(payload.event||request.headers.get('x-notaas-event')||''),data=obj(payload.data)
   const id=text(data.invoiceId)
-  if(!id||!event.startsWith('nfse.'))return null
+  const product=event.startsWith('nfe.')||event.startsWith('nfce.')
+  if(!id||(!event.startsWith('nfse.')&&!product))return null
   const delivery=text(payload.deliveryId)??text(request.headers.get('x-notaas-delivery'))
+  const ambiente:FiscalEnvironment=data.ambiente==='producao'||Number(data.tpAmb)===1?'producao':'homologacao'
+  // NF-e/NFC-e: mesmo caminho dos retornos (a nota é achada pelo id do provedor); o documento vai no payload.
+  if(product)return {ambiente,referencia_externa:'',documento_provedor:id,...(delivery?{evento_externo_id:`notaas:${delivery}`}:{}),
+   resultado:notaasNfeWebhookResult(event,data,id),payload:{evento:event,documento:event.split('.')[0],dados:data}}
   const statusOf:Record<string,string>={'nfse.issued':'issued','nfse.error':'error','nfse.cancelled':'cancelled'}
   // nfse.error com cancelOutcome é recusa ou análise do cancelamento: a nota continua emitida.
   const status=event==='nfse.error'&&data.cancelOutcome?'issued':statusOf[event]
   const resultado:FiscalProviderResult=status?notaasStatus({...data,invoiceId:id,status,numeroNfe:data.nNFSe??data.numeroNfse})
    :{status:'resultado_desconhecido',resposta:{evento:event},documento_provedor:id,codigo:'AVISO_SEM_MUDANCA',mensagem:`Aviso "${event}" sem mudança de situação.`}
-  const ambiente:FiscalEnvironment=data.ambiente==='producao'?'producao':'homologacao'
   return {ambiente,referencia_externa:'',documento_provedor:id,...(delivery?{evento_externo_id:`notaas:${delivery}`}:{}),resultado,payload:{evento:event,dados:data}}
  }
  async function configureWebhook(input:{credencial:string;url:string;segredo:string;id_existente?:string|null}){
-  const body={url:input.url,events:['nfse.issued','nfse.error','nfse.cancelled'],secret:input.segredo}
+  const body={url:input.url,events:['nfse.issued','nfse.error','nfse.cancelled','nfe.issued','nfe.error','nfe.cancelled','nfe.corrected','nfe.correction_error',
+  'nfce.issued','nfce.error','nfce.cancelled'],secret:input.segredo}
   const result=input.id_existente?await call('PATCH',`/webhooks/endpoints/${encodeURIComponent(input.id_existente)}`,input.credencial,{...body,active:true})
    :await call('POST','/webhooks/endpoints',input.credencial,body)
   if(result.kind!=='http')throw new Error(result.kind==='credential'?'Chave da Notaas não configurada.':'Sem resposta da Notaas ao cadastrar o aviso.')
@@ -210,7 +222,8 @@ export function createNotaasProvider(options:{send?:Send;base?:string}={}):Fisca
   if(!id)throw new Error('A Notaas não devolveu o id do aviso cadastrado.')
   return {id}
  }
- return {id:'notaas',models:['nfse_nacional','nfse_municipal'],simulated:false,numbersDocuments:true,emit,consult,cancel,validate,download,verifyWebhook,configureWebhook}
+ return {id:'notaas',models:['nfse_nacional','nfse_municipal','nfe','nfce'],simulated:false,numbersDocuments:true,emit,consult,cancel,validate,download,verifyWebhook,configureWebhook,
+  productInvoices:createNotaasNfeAdapter(options)}
 }
 
 export const notaasProvider=createNotaasProvider()

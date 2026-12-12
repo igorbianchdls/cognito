@@ -122,7 +122,7 @@ async function main(){
   assert.equal(saved.final,'_123')
   const row=await one('SELECT chave_cifrada,chave_final,webhook_id,webhook_segredo_cifrado FROM erp.credenciais_fiscais WHERE ativo')
   assert(!row.chave_cifrada.includes('ntaas'),'chave cifrada');assert.equal(row.webhook_id,'wh_0')
-  assert.equal(notaas.endpoints.get('wh_0').url,'https://app.test/api/public/fiscal/webhooks/notaas/1');assert.deepEqual(notaas.endpoints.get('wh_0').events,['nfse.issued','nfse.error','nfse.cancelled'])
+  assert.equal(notaas.endpoints.get('wh_0').url,'https://app.test/api/public/fiscal/webhooks/notaas/1');assert.deepEqual(notaas.endpoints.get('wh_0').events,['nfse.issued','nfse.error','nfse.cancelled','nfe.issued','nfe.error','nfe.cancelled','nfe.corrected','nfe.correction_error','nfce.issued','nfce.error','nfce.cancelled'])
   await assert.rejects(as(()=>credenciais.saveProviderCredential(1,2,{provedor:'notaas',chave:'ntaas_chave_valida_123'}),2),e=>e.code==='FORBIDDEN','perfil vendas não grava a chave');assert.equal(notaas.endpoints.size,1,'e não chega a chamar o provedor')
   await assert.rejects(as(()=>settings.setFiscalProvider(1,1,{provedor:'notaas',ambiente:'producao'})),/Confirme/)
   await as(()=>settings.setFiscalProvider(1,1,{provedor:'notaas',ambiente:'homologacao'}))

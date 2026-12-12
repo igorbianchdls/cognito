@@ -16,11 +16,12 @@ import { SaleRecord, currency } from './salesWorkspaceModel';
 const NOTE_STATUS: Record<string, string> = { nao_emitida: 'Não emitida', pronta_emissao: 'Pronta para emitir', processando: 'Emitindo', emitida: 'Emitida', falha: 'Com falha', cancelada: 'Cancelada' };
 
 // Vendas e orçamentos na mesma tabela; as ações de cada linha ("Ações ▾") dependem do tipo do documento.
-export function SalesTable({ records, loading, showSaleColumns, canManage, page, totalRecords, setPage, selectedIds, setSelectedIds, openDetails, openFiscalPreflight, openEdit, runQuoteAction, runAction, openFulfill }: {
+export function SalesTable({ records, loading, showSaleColumns, canManage, page, totalRecords, setPage, selectedIds, setSelectedIds, openDetails, openFiscalPreflight, openProductInvoice, openEdit, runQuoteAction, runAction, openFulfill }: {
   records: SaleRecord[]; loading: boolean; showSaleColumns: boolean; canManage: boolean; page: number; totalRecords: number;
   setPage: (page: number) => void;
   selectedIds: Set<string>; setSelectedIds: (ids: Set<string>) => void;
   openDetails: (record: SaleRecord) => Promise<void>; openFiscalPreflight: (record: SaleRecord) => Promise<void>;
+  openProductInvoice: (record: SaleRecord) => void;
   openEdit: (record: SaleRecord) => Promise<void>; openFulfill: (record: SaleRecord) => Promise<void>;
   runQuoteAction: (record: SaleRecord, action: "enviar" | "aprovar" | "recusar" | "cancelar" | "converter") => Promise<void>;
   runAction: (record: SaleRecord, action: "confirmar" | "cancelar") => Promise<void>;
@@ -80,6 +81,7 @@ export function SalesTable({ records, loading, showSaleColumns, canManage, page,
                     canManage && !isQuote && draft && { label: 'Confirmar venda', onClick: () => void runAction(record, 'confirmar') },
                     canManage && !isQuote && record.status === 'confirmada' && ['pendente', 'parcial'].includes(record.atendimento_status) && { label: 'Registrar atendimento', onClick: () => void openFulfill(record) },
                     !isQuote && { label: 'Pré-validação fiscal', onClick: () => void openFiscalPreflight(record) },
+                    !isQuote && record.status === 'confirmada' && { label: 'Nota fiscal (NF-e)', onClick: () => openProductInvoice(record) },
                     canManage && !isQuote && !["rascunho", "cancelada", "cancelado"].includes(record.status) && { label: 'Registrar devolução', onClick: () => router.push(`/erp/vendas/devolucoes?venda=${record.id}`) },
                     canManage && !isQuote && record.status !== 'cancelada' && { label: 'Cancelar venda', destructive: true, onClick: () => void runAction(record, 'cancelar') },
                   ]} />

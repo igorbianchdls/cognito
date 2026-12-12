@@ -10,14 +10,17 @@ Há dois tipos de provedor. No simulador, o ERP monta, numera e "autoriza" o DPS
 |---|---|
 | `providers/registry.ts` | Provedores disponíveis, pelo valor da coluna `provedor`. `getFiscalProvider(id)` devolve o adapter. |
 | `providers/notaas.ts` | Notaas (real): converte o DPS no JSON da Notaas, emite com `Idempotency-Key`, consulta, cancela, valida sem emitir (`dryRun`), baixa XML/PDF, confere o aviso (`X-Notaas-Signature`) e cadastra o aviso na conta. |
+| `providers/notaasNfe.ts` | NF-e e NFC-e na Notaas (`productInvoices` do adapter): emite (`/nfe/emitir` com `Idempotency-Key`), valida sem emitir, consulta, cancela, carta de correção, baixa DANFE e XML (autorizado, cancelamento e carta) e traduz os avisos `nfe.*`/`nfce.*`. |
 | `providers/simuladorLocal.ts` | Provedor simulado (`simulador_local`): mesmo contrato de um provedor real, sem rede e sem validade fiscal. |
 | `nfse/serviceInvoiceRepository.ts` | Ciclo da NFS-e: rascunho, edição, emissão, consulta, cancelamento, retenções, XML e PDF. Fala com o provedor só pelo adapter. |
-| `nfse/dps.ts` | Montagem e validação do DPS no padrão NFS-e Nacional e chave de acesso. |
+| `nfse/dps.ts` | Montagem e validação do DPS no padrão NFS-e Nacional (com o grupo IBS/CBS da reforma tributária quando o serviço tem CST e classificação) e chave de acesso. |
 | `nfse/serviceInvoiceLinks.ts` | Links públicos da nota. |
-| `nfse/providerReturns.ts` | Retornos de provedores reais (webhook ou consulta): grava uma vez, aplica na nota que aguarda e consulta as notas paradas há mais de 10 minutos. Nunca reemite. |
+| `nfse/providerReturns.ts` | Retornos de provedores reais (webhook ou consulta), de NFS-e, NF-e e NFC-e: grava uma vez, aplica na nota que aguarda (cada tipo com a sua regra) e consulta as notas paradas há mais de 10 minutos. Nunca reemite. |
 | `pdf/` | Layout do PDF da NFS-e e storage privado dos PDFs (bucket `erp-fiscal`). |
 | `nfe/nfeParser.ts` | Leitura de XML de NF-e (notas de compra). |
-| `settings.ts` | Dados fiscais da empresa (prestador do DPS). |
+| `nfe/nfePayload.ts` | Montagem pura do pedido da NF-e/NFC-e a partir da venda e dos cadastros (emitente, destinatário, itens com NCM/CFOP/CST ou CSOSN, IBS/CBS no regime normal, frete, cobrança e pagamento), com a lista do que falta. |
+| `nfe/productInvoiceRepository.ts` | Ciclo da NF-e de venda: prévia, rascunho (um por venda e modelo), emissão, consulta, cancelamento, carta de correção, exclusão do rascunho, `vendas.fiscal_status` e arquivos oficiais. |
+| `settings.ts` | Dados fiscais da empresa (prestador do DPS e emitente da NF-e: inscrição estadual, série da NF-e e natureza de operação padrão). |
 | `credenciais.ts` | Chave da empresa no provedor e segredo do aviso, cifrados com `ERP_FISCAL_CERT_KEY`. Ao salvar, cadastra o aviso no provedor (só quem gerencia configurações). |
 | `documentosOficiais.ts` | XML e PDF oficiais da nota real: baixados do provedor, guardados no bucket `erp-fiscal` com caminho pelo hash e registrados por `erp.registrar_documento_oficial`. |
 | `certificados.ts` | Certificado digital A1: validação do .pfx, cifragem, storage e aviso de vencimento. |
@@ -51,3 +54,12 @@ Envio incerto (rede caiu, sem id do provedor): a nota fica "aguardando" com `env
 
 
 Toda resposta assíncrona do provedor passa pela caixa de entrada `erp.notas_fiscais_retornos` (deduplicada) e só então é aplicada à nota. Se o aviso falhar, o relógio de minuto (`plataforma/server/relogio.ts`, parte `notas_fiscais`) consulta no provedor as notas reais paradas em "aguardando retorno" ou com cancelamento pedido há mais de 10 minutos (a automação diária também consulta). Essa consulta só roda quando existe um provedor real registrado.
+
+## NF-e e NFC-e de produto
+
+Saem de uma venda confirmada, sempre por um provedor real (o simulador não emite NF-e). Ações da venda › "Nota fiscal (NF-e)" mostra a prévia montada dos cadastros e o que falta (NCM, CFOP, CSOSN/CST do produto; endereço com código IBGE do cliente; IE do emitente). A nota é montada de novo a cada envio, com os cadastros atuais: corrigir o produto e emitir de novo já vale. Cada tentativa tem a sua `Idempotency-Key` (dados + versão da nota); envio sem resposta é refeito pela consulta com a chave gravada.
+
+- Número, série, chave e protocolo vêm da autorização (número e série também saem da chave de acesso).
+- Cancelamento é assíncrono como na NFS-e. Carta de correção (só NF-e, até 20) fica em `resposta_provedor.correcoes`.
+- DANFE, XML autorizado e XML dos eventos (cancelamento e cada carta) ficam no bucket `erp-fiscal`.
+- Na Notaas: certificado A1 enviado no painel e, para NFC-e, o CSC. O aviso precisa dos eventos `nfe.*` e `nfce.*`: salvar a chave de novo nos dados fiscais recadastra o aviso.

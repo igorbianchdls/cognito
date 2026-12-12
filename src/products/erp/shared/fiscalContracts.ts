@@ -45,6 +45,24 @@ export interface FiscalProviderAdapter {
   validate?(request:FiscalProviderRequest):Promise<FiscalValidation>
   /** Registers (or updates) the notification endpoint for the company's account at the provider. */
   configureWebhook?(input:{credencial:string;url:string;segredo:string;id_existente?:string|null}):Promise<{id:string}>
+  /** NF-e (modelo 55) and NFC-e (65) of products, when the provider issues them. */
+  readonly productInvoices?:FiscalProductInvoiceAdapter
+}
+/** NF-e/NFC-e: the ERP sends the note already built (emitter comes from the provider account); the provider numbers,
+ * signs and transmits to SEFAZ. Same rules as the NFS-e: async result, consult before any resend. */
+export interface FiscalProductInvoiceAdapter {
+  emit(input:{credencial:string;payload:Record<string,unknown>;chave_idempotencia:string}):Promise<FiscalProviderResult>
+  validate(input:{credencial:string;payload:Record<string,unknown>}):Promise<FiscalValidation>
+  consult(input:{credencial:string;documento_provedor:string}):Promise<FiscalProviderResult>
+  cancel(input:{credencial:string;documento_provedor:string;motivo:string}):Promise<FiscalProviderResult>
+  /** Carta de correção (NF-e only). */
+  correct(input:{credencial:string;documento_provedor:string;correcao:string}):Promise<FiscalCorrectionResult>
+  download(input:{credencial:string;documento_provedor:string},tipo:FiscalProductInvoiceFile,sequencial?:number):Promise<FiscalProviderFile>
+}
+export type FiscalProductInvoiceFile='danfe'|'xml'|'xml_cancelamento'|'xml_correcao'
+export type FiscalCorrectionResult={
+  status:'registrada'|'aguardando_retorno'|'falha'|'resultado_desconhecido'
+  sequencial?:number;protocolo?:string;codigo?:string;mensagem?:string;http_status?:number;erros?:FiscalProviderError[]
 }
 export type FiscalProviderRequest={
   ambiente:FiscalEnvironment;referencia_externa:string;payload:Record<string,unknown>
@@ -62,7 +80,7 @@ export type FiscalProviderRequest={
 export type FiscalProviderStatus='aguardando_retorno'|'emitida'|'falha'|'cancelada'|'resultado_desconhecido'
 export type FiscalProviderError={codigo:string;campo:string;mensagem:string}
 /** Dados da nota autorizada, já sem nomes de campo do provedor. */
-export type FiscalAuthorization={numero?:string;chave_acesso?:string;codigo_verificacao?:string}
+export type FiscalAuthorization={numero?:string;serie?:string;chave_acesso?:string;codigo_verificacao?:string;protocolo?:string}
 export type FiscalProviderResult={
   status:FiscalProviderStatus
   resposta:Record<string,unknown>;http_status?:number
