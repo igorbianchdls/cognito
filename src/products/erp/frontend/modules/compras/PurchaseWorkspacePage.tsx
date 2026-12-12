@@ -22,6 +22,7 @@ import { PurchaseReceiveDialog } from './PurchaseReceiveDialog';
 import { PurchasesTable } from './PurchasesTable';
 import { PurchaseCatalogs, PurchaseRecord, ReceiveItem, emptyCatalogs, formatCurrency, money, newItem, parseResponse, today } from './purchaseWorkspaceModel';
 import { usePurchaseForm } from './usePurchaseForm';
+import { SaleProductInvoiceDialog, type ReturnInvoiceSource } from '../vendas/SaleProductInvoiceDialog';
 
 export function PurchaseWorkspacePage() {
   const confirmAction = useErpConfirmation()
@@ -31,6 +32,7 @@ export function PurchaseWorkspacePage() {
   const access = useErpAccess()
   const canReturn = canManage && access.can('erp.financeiro.gerenciar') && access.can('erp.estoque.movimentar')
   const [records, setRecords] = useState<PurchaseRecord[]>([]);
+  const [returnInvoice, setReturnInvoice] = useState<ReturnInvoiceSource | null>(null);
   const [page, setPage] = useState(1);
   const [totalRecords, setTotalRecords] = useState(0);
   const [catalogs, setCatalogs] = useState<PurchaseCatalogs>(emptyCatalogs);
@@ -491,7 +493,9 @@ export function PurchaseWorkspacePage() {
           {error}
         </div>
       ) : null}
-      <PurchasesTable canManage={canManage} canReturn={canReturn} records={records} page={page} setPage={setPage} totalRecords={totalRecords} loading={loading} returnPurchase={returnPurchase} runAction={runAction} openDetails={openDetails} openReceive={openReceive} openEdit={openEdit} />
+      <PurchasesTable canManage={canManage} canReturn={canReturn} records={records} page={page} setPage={setPage} totalRecords={totalRecords} loading={loading} returnPurchase={returnPurchase} runAction={runAction} openDetails={openDetails} openReceive={openReceive} openEdit={openEdit}
+        openReturnInvoice={record => setReturnInvoice({ tipo: 'devolucao_compra', id: String(record.id), numero: String(record.numero || record.id) })} />
+      <SaleProductInvoiceDialog sale={null} devolucao={returnInvoice} canManage={canManage} onClose={() => setReturnInvoice(null)} onChanged={() => undefined} />
 
       <PurchaseEditorDialog catalogs={catalogs} setCatalogs={setCatalogs} editorOpen={editorOpen} setEditorOpen={setEditorOpen} editingPurchase={editingPurchase} saving={saving} savePurchase={savePurchase} itemCatalog={itemCatalog} form={form} error={editorOpen ? error : null} attachment={attachment} setAttachment={setAttachment} reference={reference} setReference={setReference} />
       <PurchaseReceiveDialog catalogs={catalogs} receiveOpen={receiveOpen} setReceiveOpen={setReceiveOpen} receivePurchase={receivePurchase} receiveItems={receiveItems} setReceiveItems={setReceiveItems} saving={saving} receive={receive} />

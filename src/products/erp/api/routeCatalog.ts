@@ -862,6 +862,40 @@ export const ERP_API_ROUTES = [
     "transportOnlyFiscal": false
   },
   {
+    "path": "/api/erp/inutilizacoes-nfe/[id]",
+    "route": "src/app/api/erp/inutilizacoes-nfe/[id]/route.ts",
+    "handler": "src/products/erp/api/handlers/inutilizacoes-nfe/detail.ts",
+    "methods": [
+      "GET"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.vendas.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/inutilizacoes-nfe",
+    "route": "src/app/api/erp/inutilizacoes-nfe/route.ts",
+    "handler": "src/products/erp/api/handlers/inutilizacoes-nfe/index.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.vendas.gerenciar",
+      "erp.vendas.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
     "path": "/api/erp/marcas/[id]",
     "route": "src/app/api/erp/marcas/[id]/route.ts",
     "handler": "src/products/erp/api/handlers/marcas/registro.ts",
@@ -946,6 +980,24 @@ export const ERP_API_ROUTES = [
     "permissionRule": "Capabilities vary by method; see handler.",
     "idempotency": "Business-operation rules; see handler.",
     "transportOnlyFiscal": true
+  },
+  {
+    "path": "/api/erp/notas-devolucao",
+    "route": "src/app/api/erp/notas-devolucao/route.ts",
+    "handler": "src/products/erp/api/handlers/notas-devolucao/index.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.vendas.gerenciar",
+      "erp.vendas.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
   },
   {
     "path": "/api/erp/notas-produto/[id]/[operation]",

@@ -31,6 +31,20 @@ export type NfeInput={
  parcels:Array<{numero:number;vencimento:string;valor:number;metodo?:string|null}>
  paymentMethod?:string|null
  naturezaOperacao?:string;observacoes?:string;hoje:string
+ /** NF-e de devolução (finalidade 4): de venda (entrada, tipoOperacao 0) ou de compra (saída, 1), citando a nota original. */
+ devolucao?:{tipo:'venda'|'compra';chaves:string[];referencias:Array<{chaveAcesso:string;nItem:number}|null>}
+}
+
+/**
+ * CFOP da devolução a partir do CFOP da operação original (sem o primeiro dígito, que vira 1/2 na entrada e 5/6 na saída).
+ * Venda devolvida: 5101→1201 (produção), 5102→1202 (revenda), 5401→1410 e 5403/5405→1411 (com ST).
+ * Compra devolvida: 5202 (revenda) ou 5411 (mercadoria com ST); para outro estado, 6xxx.
+ */
+export function returnCfop(kind:'venda'|'compra',original:string,interestadual:boolean,st:boolean){
+ if(kind==='compra')return (interestadual?'6':'5')+(st?'411':'202')
+ const tail=original.slice(1)
+ const mapped=tail==='101'?'201':tail==='401'?'410':['403','405'].includes(tail)||st?'411':'202'
+ return (interestadual?'2':'1')+mapped
 }
 
 /** CFOP do cadastro é o da venda no estado (5xxx); para outro estado a nota usa 6xxx. */
@@ -54,7 +68,9 @@ export function buildNfePayload(input:NfeInput){
  const issues:NfeIssue[]=[]
  const error=(campo:string,mensagem:string)=>{if(!issues.some(issue=>issue.campo===campo&&issue.mensagem===mensagem))issues.push({campo,mensagem,gravidade:'erro'})}
  const warn=(campo:string,mensagem:string)=>issues.push({campo,mensagem,gravidade:'aviso'})
- const nfce=input.modelo===65
+ const nfce=input.modelo===65,devolucao=input.devolucao
+ if(devolucao&&nfce)error('modelo','A devolução sai em NF-e (modelo 55), mesmo quando a venda foi com NFC-e.')
+ if(devolucao&&!devolucao.chaves.length)error('nfeReferenciada',devolucao.tipo==='venda'?'A venda não tem NF-e ou NFC-e autorizada para a devolução citar.':'A compra não tem a NF-e do fornecedor importada para a devolução citar.')
  const config=input.config||{}
  const regime=str(config.regime_tributario),simples=SIMPLES.includes(regime),mei=regime==='mei'
 
@@ -133,7 +149,10 @@ export function buildNfePayload(input:NfeInput){
   const product=item.produto||{},name=str(product.nome)||item.descricao,label=`"${name}"`
   const ncm=digits(product.ncm),cfop=digits(product.cfop),cst=digits(product.cst_icms),csosn=digits(product.csosn),cest=digits(product.cest)
   if(ncm.length!==8)error(`itens[${index}].ncm`,`Informe o NCM (8 dígitos) no produto ${label}.`)
-  if(!/^[5-7]\d{3}$/.test(cfop))error(`itens[${index}].cfop`,`Informe o CFOP de venda (ex.: 5102) no produto ${label}.`)
+  if(!devolucao&&!/^[5-7]\d{3}$/.test(cfop))error(`itens[${index}].cfop`,`Informe o CFOP de venda (ex.: 5102) no produto ${label}.`)
+  const st=csosn==='500'||cst==='60'||['5401','5403','5405'].includes(cfop)
+  const ref=devolucao?.referencias[index]??null
+  if(devolucao&&!ref)error(`itens[${index}].nfeReferenciada`,`O produto ${label} não está na nota original: não dá para devolvê-lo nesta nota.`)
   if(simples||mei){
    if(!/^\d{3}$/.test(csosn))error(`itens[${index}].csosn`,`Informe o CSOSN (ex.: 102) no produto ${label}: a empresa é do ${mei?'MEI':'Simples Nacional'}.`)
    else if(nfce&&!NFCE_CSOSN.includes(csosn))error(`itens[${index}].csosn`,`O CSOSN ${csosn} do produto ${label} não é aceito na NFC-e (use 102, 103, 300, 400 ou 500).`)
@@ -147,12 +166,13 @@ export function buildNfePayload(input:NfeInput){
   const ean=digits(product.codigo_barras),unit=str(product.unidade_medida).toUpperCase().slice(0,6)||'UN'
   const pisCofins=digits(product.cst_pis_cofins)
   const discount=money(Number(item.desconto||0)+shares[index])
-  return {codigo:str(product.sku)||str(product.codigo)||String(product.id??index+1),descricao:item.descricao.slice(0,120)||name.slice(0,120),ncm,cfop:cfopFor(cfop,interestadual),
+  return {codigo:str(product.sku)||str(product.codigo)||String(product.id??index+1),descricao:item.descricao.slice(0,120)||name.slice(0,120),ncm,cfop:devolucao?returnCfop(devolucao.tipo,cfop||'5102',interestadual,st):cfopFor(cfop,interestadual),
    unidade:unit,quantidade:item.quantidade,valorUnitario:item.valor_unitario,valorTotal:gross[index],...(discount>0?{desconto:discount}:{}),
    ...([8,12,13,14].includes(ean.length)?{ean}:{}),origem:Number(/^[0-8]$/.test(str(product.origem))?product.origem:0),
    ...(simples||mei?{csosn}:{cst,...(product.aliquota_icms!=null?{aliquotaIcms:Number(product.aliquota_icms)}:{})}),
-   ...(cest.length===7?{cest}:{}),...(pisCofins.length===2?{cstPis:pisCofins,cstCofins:pisCofins}:{}),...(ibscbs?{ibscbs}:{}),...(simplesRtc&&atividade?{codigoAtividadeSimples:atividade}:{})}
+   ...(cest.length===7?{cest}:{}),...(pisCofins.length===2?{cstPis:pisCofins,cstCofins:pisCofins}:{}),...(ibscbs?{ibscbs}:{}),...(simplesRtc&&atividade?{codigoAtividadeSimples:atividade}:{}),...(ref?{nfeReferenciada:ref}:{})}
  })
+ if(devolucao?.tipo==='compra'&&(simples||mei))warn('itens.csosn','Devolução de compra no Simples: confira com o contador o CSOSN (em geral 900) e o ICMS destacado na nota do fornecedor.')
  if(simples&&!simplesRtc&&products.length)warn('ibscbs','Empresa do Simples: o IBS e a CBS passam a ir na nota em 01/01/2027. Configure nos dados fiscais a classificação padrão e as alíquotas do Simples para já emitir com eles.')
 
  // Pagamento e cobrança. Parcelas futuras de uma venda a prazo viram a duplicata da NF-e.
@@ -161,9 +181,9 @@ export function buildNfePayload(input:NfeInput){
  const future=input.parcels.filter(parcel=>parcel.vencimento>input.hoje)
  const method=input.paymentMethod||input.parcels.find(parcel=>parcel.metodo)?.metodo||null
  const tipo=method&&PAYMENT[method]?PAYMENT[method]:future.length?'14':'99'
- const pagamentos=[{tipoPagamento:nfce&&tipo==='14'?'05':tipo,valor:noteTotal,...((nfce&&tipo==='14'?'05':tipo)==='99'?{descricaoPagamento:'A combinar'}:{})}]
+ const pagamentos=devolucao?[{tipoPagamento:'90',valor:0}]:[{tipoPagamento:nfce&&tipo==='14'?'05':tipo,valor:noteTotal,...((nfce&&tipo==='14'?'05':tipo)==='99'?{descricaoPagamento:'A combinar'}:{})}]
  const parcelSum=money(input.parcels.reduce((sum,parcel)=>sum+parcel.valor,0))
- const cobranca=!nfce&&future.length&&Math.abs(parcelSum-noteTotal)<=0.05?{fatura:{numero:str(input.sale.numero).slice(0,60)||input.referencia.slice(-20),valorOriginal:noteTotal,desconto:0,valorLiquido:noteTotal},
+ const cobranca=!devolucao&&!nfce&&future.length&&Math.abs(parcelSum-noteTotal)<=0.05?{fatura:{numero:str(input.sale.numero).slice(0,60)||input.referencia.slice(-20),valorOriginal:noteTotal,desconto:0,valorLiquido:noteTotal},
   parcelas:input.parcels.map((parcel,index)=>({numero:String(index+1).padStart(3,'0'),vencimento:parcel.vencimento,valor:parcel.valor}))}:null
 
  // Transporte (só NF-e).
@@ -183,9 +203,10 @@ export function buildNfePayload(input:NfeInput){
   ...(fullAddress?{endereco:{logradouro:str(address.logradouro).slice(0,60),numero:str(address.numero).slice(0,60)||'SN',...(str(address.complemento)?{complemento:str(address.complemento).slice(0,60)}:{}),
    bairro:str(address.bairro).slice(0,60),codigoMunicipio:Number(cMun),cidade:str(address.cidade).slice(0,60),uf,...(digits(address.cep).length===8?{cep:digits(address.cep)}:{})}}:{})}:null
 
- const natureza=(input.naturezaOperacao||str(config.natureza_operacao_padrao)||'Venda de mercadoria').slice(0,60)
- const infCpl=[`Pedido ${str(input.sale.numero)}`,input.observacoes].filter(Boolean).join(' | ').slice(0,2000)
- const payload={modelo:input.modelo,...(!nfce&&config.serie_nfe!=null?{serie:Number(config.serie_nfe)}:{}),naturezaOperacao:natureza,tipoOperacao:1,finalidade:1,...(regular&&simplesRtc?{tipoRegimeIbsCbs:'1'}:{}),
+ const natureza=(input.naturezaOperacao||(devolucao?(devolucao.tipo==='venda'?'Devolução de venda':'Devolução de compra'):str(config.natureza_operacao_padrao))||'Venda de mercadoria').slice(0,60)
+ const infCpl=[devolucao?`${str(input.sale.numero)}, referente à nota ${devolucao.chaves.join(', ')}`:`Pedido ${str(input.sale.numero)}`,input.observacoes].filter(Boolean).join(' | ').slice(0,2000)
+ const payload={modelo:input.modelo,...(!nfce&&config.serie_nfe!=null?{serie:Number(config.serie_nfe)}:{}),naturezaOperacao:natureza,tipoOperacao:devolucao?.tipo==='venda'?0:1,finalidade:devolucao?4:1,
+  ...(devolucao?{nfesReferenciadas:devolucao.chaves}:{}),...(regular&&simplesRtc?{tipoRegimeIbsCbs:'1'}:{}),
   consumidorFinal,presencaComprador:nfce?1:9,...(nfce?{}:{indicadorIntermediador:0}),...(dest?{dest}:{}),items,
   ...(Number(input.sale.frete||0)>0?{valorFrete:money(Number(input.sale.frete))}:{}),pagamentos,transporte,...(cobranca?{cobranca}:{}),infCpl}
  return {payload,issues,totais:{produtos:productsTotal,frete:money(Number(input.sale.frete||0)),total:noteTotal},interestadual}

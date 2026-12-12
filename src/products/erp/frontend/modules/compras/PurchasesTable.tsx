@@ -19,7 +19,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import { PurchaseRecord, formatCurrency, movementLabel } from './purchaseWorkspaceModel';
 
 // Tabela de compras: Nº do pedido, data, previsão, nota, fornecedor, tipo, valor, movimento e "Ações" por linha.
-export function PurchasesTable({ canManage, canReturn, records, page, setPage, totalRecords, loading, returnPurchase, runAction, openDetails, openReceive, openEdit }: {
+export function PurchasesTable({ canManage, canReturn, records, page, setPage, totalRecords, loading, returnPurchase, runAction, openDetails, openReceive, openEdit, openReturnInvoice }: {
   canManage: boolean;
   canReturn: boolean;
   records: PurchaseRecord[];
@@ -32,6 +32,7 @@ export function PurchasesTable({ canManage, canReturn, records, page, setPage, t
   openDetails: (record: PurchaseRecord) => Promise<void>;
   openReceive: (record: PurchaseRecord) => Promise<void>;
   openEdit: (record: PurchaseRecord) => Promise<void>;
+  openReturnInvoice?: (record: PurchaseRecord) => void;
 }) {
   return (
       <div className="min-h-[300px] min-w-0 flex-1 overflow-x-auto">
@@ -74,6 +75,7 @@ export function PurchasesTable({ canManage, canReturn, records, page, setPage, t
                       canManage && !["compra", "cancelada"].includes(record.tipo_movimento) && { label: "Confirmar compra", onClick: () => void runAction(record, "confirmar") },
                       canManage && record.tipo_movimento === "compra" && ["confirmada", "parcialmente_recebida"].includes(record.status) && { label: "Registrar recebimento", onClick: () => void openReceive(record) },
                       canManage && canReturn && record.tipo_movimento === 'compra' && record.status === 'recebida' && record.tipo_compra === 'produto' && { label: "Devolver ao fornecedor", onClick: () => void returnPurchase(record) },
+                      record.devolvida && openReturnInvoice && { label: "NF-e de devolução", onClick: () => openReturnInvoice(record) },
                       canManage && record.tipo_movimento !== "cancelada" && { label: "Cancelar", destructive: true, onClick: () => void runAction(record, "cancelar") },
                     ]} />
                   </TableCell>

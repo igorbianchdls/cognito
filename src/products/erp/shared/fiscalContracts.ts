@@ -58,6 +58,12 @@ export interface FiscalProductInvoiceAdapter {
   /** Carta de correção (NF-e only). */
   correct(input:{credencial:string;documento_provedor:string;correcao:string}):Promise<FiscalCorrectionResult>
   download(input:{credencial:string;documento_provedor:string},tipo:FiscalProductInvoiceFile,sequencial?:number):Promise<FiscalProviderFile>
+  /** Inutilização de uma faixa de números na SEFAZ (síncrona). */
+  disableNumbers?(input:{credencial:string;modelo:55|65;serie?:number|null;ano?:number|null;inicio:number;fim:number;justificativa:string}):Promise<FiscalNumberDisableResult>
+}
+export type FiscalNumberDisableResult={
+  status:'concluida'|'falha'|'resultado_desconhecido'
+  protocolo?:string;codigo_status?:string;mensagem:string;xml?:string;http_status?:number;codigo?:string
 }
 export type FiscalProductInvoiceFile='danfe'|'xml'|'xml_cancelamento'|'xml_correcao'
 export type FiscalCorrectionResult={

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {resolve,dirname} from 'node:path'
 import {createRequire} from 'node:module'
-import {createHmac,randomBytes} from 'node:crypto'
+import {createHmac,randomBytes,randomUUID} from 'node:crypto'
 import vm from 'node:vm'
 import ts from 'typescript'
 import {db,restoreCatalog} from './evolution-fixture.mjs'
@@ -59,6 +59,10 @@ globalThis.fetch=async(input,init={})=>{
   return new Response(file[2]==='danfe'?`%PDF-1.4 DANFE ${inv.status} ${inv.id} `.padEnd(400,'.'):`<?xml version="1.0"?><nfeProc tipo="${type||'nfe'}" seq="${url.searchParams.get('seq')||''}"><nNF>${inv.numero}</nNF></nfeProc>`,{status:200})}
  if(path==='/nfe/cancelar'){const inv=notaas.invoices.get(body.invoiceId);if(!inv||inv.status!=='issued')return Response.json({error:'Nota não autorizada'},{status:409})
   inv.cancelPedido=body;return Response.json({queued:true,status:'cancelling'},{status:202})}
+ if(path==='/nfe/inutilizar'){notaas.inutilizacoes=(notaas.inutilizacoes||[]);notaas.inutilizacoes.push(body)
+  if(notaas.nextInut==='network'){notaas.nextInut=null;throw new TypeError('fetch failed')}
+  const repeated=notaas.inutilizacoes.filter(i=>i.nNFIni===body.nNFIni).length>1
+  return Response.json({inutilized:true,status:'inutilized',idInut:'ID26'+body.nNFIni,cStat:repeated?563:102,xMotivo:repeated?'Rejeição: já inutilizada':'Inutilização de número homologado',nProt:'126260000777',xml:'<procInutNFe><nProt>126260000777</nProt></procInutNFe>'})}
  return Response.json({error:'rota desconhecida'},{status:404})
 }
 const issue=(id,numero,modelo=55)=>{const inv=notaas.invoices.get(id);inv.status='issued';inv.numero=numero;inv.view={status:'issued',chaveAcesso:CHAVE(numero,modelo),protocolo:'12626000000'+numero,codigoStatus:'100',motivo:'Autorizado o uso da NF-e',tpAmb:2}}
@@ -108,6 +112,8 @@ async function main(){
  const repo=load('@/products/erp/server/fiscal/nfe/productInvoiceRepository')
  const webhooks=load('@/products/erp/server/fiscal/webhooks')
  const returns=load('@/products/erp/server/fiscal/nfse/providerReturns')
+ const inut=load('@/products/erp/server/fiscal/nfe/numberDisableRepository')
+ const salesRepo=load('@/products/erp/server/vendas/salesRepository')
  const as=(fn,user=1,company=1)=>runWithErpDatabaseContext({tenantId:company,userId:user,timeZone:'America/Recife'},fn)
  const fiscal={cnpj:'11444777000161',razao_social:'Empresa Fictícia Ltda',inscricao_municipal:'12345',regime_tributario:'simples_nacional',endereco_logradouro:'Av. B',endereco_numero:'1',
   endereco_bairro:'Centro',endereco_codigo_municipio:'2607901',endereco_municipio:'Jaboatão dos Guararapes',endereco_uf:'PE',endereco_cep:'54000000',serie_dps:'1',aliquota_iss_padrao:5,
@@ -271,6 +277,84 @@ async function main(){
   assert.deepEqual(preview.itens[0].ibscbs,{cst:'000',cClassTrib:'000001',aliquotaIbsEstadual:0.1,aliquotaIbsMunicipal:0,aliquotaCbs:0.9,tributacaoSimples:{aliquotaIbsSimples:0.05,aliquotaCbsSimples:2.1}})
   await as(()=>settings.saveFiscalSettings(1,1,fiscal))
   assert.equal((await as(()=>settings.getFiscalSettings(1))).record.ibscbs_classificacao_padrao,null)
+ })
+
+ await check('devolução de venda: NF-e de entrada (finalidade 4) cita a nota da venda e o item; CFOP 1202; sem pagamento; não muda a situação fiscal da venda',async()=>{
+  const s=await sale(101,[[301,3,250]]);let n=(await create(s)).record;n=(await act(n,'emitir')).record
+  const id=await docId(n);issue(id,3001);await post('nfe.issued',{invoiceId:id,...notaas.invoices.get(id).view})
+  const item=await one('SELECT id FROM erp.vendas_itens WHERE venda_id=$1',[s])
+  const dev=await one(`INSERT INTO erp.devolucoes(empresa_id,venda_id,cliente_id,numero,data_devolucao,motivo,tratamento,valor_total,chave_idempotencia) VALUES(1,$1,101,'DEV-1',current_date,'Produto com defeito','abater',250,'dev-1') RETURNING id`,[s])
+  await db.query('INSERT INTO erp.devolucoes_itens(empresa_id,devolucao_id,venda_item_id,quantidade,valor) VALUES(1,$1,$2,1,250)',[dev.id,item.id])
+  const origem={tipo:'devolucao_venda',devolucao_id:Number(dev.id)}
+  const preview=await as(()=>repo.previewReturnInvoice(1,origem))
+  assert.equal(preview.pronta,true,JSON.stringify(preview.issues));assert.deepEqual(preview.referencias,[CHAVE(3001)])
+  assert.deepEqual([preview.tipo_operacao,preview.itens[0].cfop,preview.itens[0].quantidade,preview.itens[0].nfe_referenciada],[0,'1202',1,{chaveAcesso:CHAVE(3001),nItem:1}])
+  let r=(await as(()=>repo.createReturnInvoice(1,1,{origem},randomBytes(8).toString('hex')))).record
+  assert.deepEqual([r.finalidade,r.status,r.venda_id],['devolucao','rascunho',String(s)])
+  await assert.rejects(as(()=>repo.createReturnInvoice(1,1,{origem},randomBytes(8).toString('hex'))),/já tem uma NF-e/)
+  r=(await act(r,'emitir')).record
+  const sent=notaas.calls.findLast(c=>c.path==='/api/v1/nfe/emitir').body
+  assert.deepEqual([sent.finalidade,sent.tipoOperacao,sent.nfesReferenciadas,sent.pagamentos,sent.naturezaOperacao],[4,0,[CHAVE(3001)],[{tipoPagamento:'90',valor:0}],'Devolução de venda'])
+  assert.equal('cobranca' in sent,false);assert.match(sent.infCpl,/DEV-1, referente à nota/)
+  const rid=await docId(r);issue(rid,3002);await post('nfe.issued',{invoiceId:rid,...notaas.invoices.get(rid).view})
+  assert.equal((await as(()=>repo.getProductInvoice(1,Number(r.id)))).record.status,'emitida')
+  assert.equal(await fiscalStatus(s),'emitida','a nota de devolução não troca a situação fiscal da venda')
+  assert.equal((await as(()=>repo.previewProductInvoice(1,s,55))).notas.length,1,'a prévia da venda só lista a nota da venda')
+  // Venda sem nota autorizada: a devolução não tem o que citar.
+  const s2=await sale(),item2=await one('SELECT id FROM erp.vendas_itens WHERE venda_id=$1',[s2])
+  const dev2=await one(`INSERT INTO erp.devolucoes(empresa_id,venda_id,cliente_id,numero,data_devolucao,motivo,tratamento,valor_total,chave_idempotencia) VALUES(1,$1,101,'DEV-2',current_date,'Arrependimento','abater',250,'dev-2') RETURNING id`,[s2])
+  await db.query('INSERT INTO erp.devolucoes_itens(empresa_id,devolucao_id,venda_item_id,quantidade,valor) VALUES(1,$1,$2,1,250)',[dev2.id,item2.id])
+  const none=await as(()=>repo.previewReturnInvoice(1,{tipo:'devolucao_venda',devolucao_id:Number(dev2.id)}))
+  assert.equal(none.pronta,false);assert.match(none.issues.map(i=>i.mensagem).join(' '),/não tem NF-e ou NFC-e autorizada/)
+ })
+
+ await check('devolução de compra: NF-e de saída para o fornecedor cita a nota dele (item da nota original); CFOP 5202; exige a devolução registrada',async()=>{
+  const c=await one(`INSERT INTO erp.compras(empresa_id,fornecedor_id,numero,data_compra,status,subtotal,total,metadata) VALUES(1,101,'C-9',current_date,'rascunho',500,500,'{}') RETURNING id`)
+  const ci=await one(`INSERT INTO erp.compras_itens(empresa_id,compra_id,produto_id,descricao,quantidade,valor_unitario,total) VALUES(1,$1,301,'Cadeira',2,250,500) RETURNING id`,[c.id])
+  const chave='26261299888777000166550010000004561000004567'
+  const entry=await one(`INSERT INTO erp.notas_fiscais(empresa_id,entidade_id,compra_id,tipo,direcao,status,chave_acesso,valor_total,numero,serie) VALUES(1,101,$1,'nfe','entrada','rascunho',$2,500,'456','1') RETURNING id`,[c.id,chave])
+  await db.query(`INSERT INTO erp.notas_fiscais_itens(empresa_id,nota_fiscal_id,compra_item_id,produto_id,tipo_item,descricao,quantidade,valor_unitario,valor_total,numero_item) VALUES(1,$1,$2,301,'produto','Cadeira',2,250,500,3)`,[entry.id,ci.id])
+  await db.query(`UPDATE erp.notas_fiscais SET status='emitida' WHERE id=$1`,[entry.id])
+  const origem={tipo:'devolucao_compra',compra_id:Number(c.id)}
+  await assert.rejects(as(()=>repo.previewReturnInvoice(1,origem)),/Registre a devolução/)
+  await db.query(`UPDATE erp.compras SET metadata=metadata||'{"devolucao_fornecedor":{"motivo":"Avaria"}}' WHERE id=$1`,[c.id])
+  const preview=await as(()=>repo.previewReturnInvoice(1,origem))
+  assert.equal(preview.pronta,true,JSON.stringify(preview.issues))
+  assert.deepEqual([preview.tipo_operacao,preview.itens[0].cfop,preview.itens[0].nfe_referenciada,preview.destinatario],[1,'5202',{chaveAcesso:chave,nItem:3},'Loja Cliente Ltda'])
+  assert.ok(preview.issues.some(i=>/CSOSN/.test(i.mensagem)&&i.gravidade==='aviso'))
+  const r=(await as(()=>repo.createReturnInvoice(1,1,{origem},randomBytes(8).toString('hex')))).record
+  assert.deepEqual([r.finalidade,r.compra_id,r.venda_id],['devolucao',String(c.id),null])
+  assert.equal(String((await one('SELECT compra_item_id FROM erp.notas_fiscais_itens WHERE nota_fiscal_id=$1',[r.id])).compra_item_id),String(ci.id))
+ })
+
+ await check('inutilização: faixa recusada se tem nota emitida; homologada guarda protocolo e XML; sem resposta fica incerta e o repetir conclui (563)',async()=>{
+  const ask=(dados,key=randomUUID())=>as(()=>inut.disableNumbers(1,1,dados,key))
+  await assert.rejects(ask({modelo:55,numero_inicial:3000,numero_final:3001,justificativa:'Falha no sistema antes da autorização'}),/3001 dessa faixa já é de uma nota/)
+  await assert.rejects(ask({modelo:55,numero_inicial:10,numero_final:5,justificativa:'Falha no sistema antes da autorização'}),/menor que o inicial/)
+  await assert.rejects(ask({modelo:55,numero_inicial:10,justificativa:'curta'}),/15 caracteres/)
+  const done=(await ask({modelo:55,numero_inicial:50,numero_final:52,justificativa:'Números pulados por falha no sistema'})).record
+  assert.deepEqual([done.status,done.protocolo,done.codigo_status,done.serie,done.tem_xml],['concluida','126260000777','102',2,true])
+  assert.deepEqual(notaas.inutilizacoes.at(-1),{nNFIni:50,nNFFin:52,justificativa:'Números pulados por falha no sistema',modelo:55,serie:2})
+  assert.match((await as(()=>inut.getNumberDisableXml(1,Number(done.id)))).xml,/procInutNFe/)
+  await assert.rejects(ask({modelo:55,numero_inicial:51,justificativa:'Números pulados por falha no sistema'}),/já foi inutilizada/)
+  notaas.nextInut='network';const key=randomUUID()
+  const uncertain=(await ask({modelo:65,numero_inicial:70,justificativa:'Números pulados por falha no sistema'},key)).record
+  assert.equal(uncertain.status,'incerta')
+  await db.query(`UPDATE erp.inutilizacoes_nfe SET atualizado_em=now()-interval '2 minutes' WHERE id=$1`,[uncertain.id])
+  const retried=(await ask({modelo:65,numero_inicial:70,justificativa:'Números pulados por falha no sistema'},key)).record
+  assert.deepEqual([retried.id,retried.status,retried.codigo_status,retried.tentativas],[uncertain.id,'concluida','563',2])
+  assert.equal((await as(()=>inut.listNumberDisables(1))).items.length,2)
+ })
+
+ await check('cancelar venda com rascunho de NF-e: o rascunho não bloqueia e some junto; nota enviada continua bloqueando',async()=>{
+  const s=await sale(),draft=(await create(s)).record
+  const v=await one('SELECT versao FROM erp.vendas WHERE id=$1',[s])
+  await as(()=>salesRepo.cancelErpSale({tenantId:1,actorId:1,id:s,expectedVersion:Number(v.versao),reason:'Cliente desistiu'}))
+  assert.equal((await one('SELECT status FROM erp.vendas WHERE id=$1',[s])).status,'cancelada')
+  assert((await one('SELECT excluido_em FROM erp.notas_fiscais WHERE id=$1',[draft.id])).excluido_em)
+  const s2=await sale();await act((await create(s2)).record,'emitir')
+  const v2=await one('SELECT versao FROM erp.vendas WHERE id=$1',[s2])
+  await assert.rejects(as(()=>salesRepo.cancelErpSale({tenantId:1,actorId:1,id:s2,expectedVersion:Number(v2.versao),reason:'Cliente desistiu'})),/nota/i)
  })
 
  console.log(JSON.stringify({status:'passed',checks:checks.length,database:'PGlite + catálogo da produção',rede:'nenhuma (Notaas e armazenamento falsos)'}))

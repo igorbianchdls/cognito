@@ -14,6 +14,7 @@ import {ErpRecordIdentity} from '../../components/ErpRecordIdentity'
 import {parseErpResponse,ErpRequestError} from '../../services/erpProfessionalClient'
 import {FiscalCertificateSection} from './FiscalCertificateSection'
 import {FiscalProviderSection} from './FiscalProviderSection'
+import {NfeNumberDisableSection} from './NfeNumberDisableSection'
 import {ErpTaxClassificationSelect} from '../../components/ErpTaxClassificationSelect'
 import {SIMPLES_ACTIVITY_CODES} from '../../../shared/ibsCbs'
 import {serviceInvoiceInputSchema,serviceInvoiceTotals,SIMULATION_NOTICE,type ServiceInvoiceInput} from '../../../shared/serviceInvoiceContracts'
@@ -235,6 +236,7 @@ export function ServiceInvoicesPage(){
    <div className="flex justify-end gap-2"><Button variant="outline" disabled={busy} onClick={()=>setFiscalForm(null)}>Fechar</Button><Button disabled={busy} onClick={()=>void saveFiscal()}>Salvar dados fiscais</Button></div>
    <FiscalCertificateSection enabled={!!fiscal}/>
    <FiscalProviderSection enabled={!!fiscal} onChanged={()=>void load()}/>
+   <NfeNumberDisableSection enabled={!!fiscal}/>
   </DialogContent></Dialog>
  </div>
 }

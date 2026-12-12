@@ -9,13 +9,16 @@ import {ErpStatusBadge} from '../../components/ErpWorkspaceChrome'
 import {parseErpResponse,ErpRequestError} from '../../services/erpProfessionalClient'
 
 // NF-e (modelo 55) ou NFC-e (65) da venda, pelo provedor fiscal real: prévia com o que falta nos cadastros, emissão,
-// consulta, cancelamento e carta de correção. O provedor numera, assina e transmite à SEFAZ.
+// consulta, cancelamento e carta de correção. O provedor numera, assina e transmite à SEFAZ. Com "devolucao", o mesmo
+// diálogo faz a NF-e de devolução (de uma devolução de venda ou de uma compra devolvida ao fornecedor).
+export type ReturnInvoiceSource={tipo:'devolucao_venda'|'devolucao_compra';id:string;numero:string}
 type Issue={campo:string;mensagem:string;gravidade?:'erro'|'aviso'}
 type Note={id:string;tipo:string;modelo:number;numero:string|null;serie:string|null;status:string;versao:number;valor_total:number;chave_acesso:string|null;protocolo:string|null
  ambiente:string;erro_mensagem:string|null;erros:Issue[];envio_incerto:boolean;cancelamento_pendente:boolean;correcao_pendente:boolean
  correcoes:Array<{sequencial:number;correcao:string;protocolo:string|null}>;danfe_url:string|null;xml_url:string|null;xml_cancelamento_url:string|null;natureza_operacao:string|null}
 type Preview={pronta:boolean;issues:Issue[];totais:{produtos:number;frete:number;total:number};interestadual:boolean;provedor:string;ambiente:string;natureza_operacao:string
- itens:Array<{descricao:string;quantidade:number;valor_total:number;ncm?:string;cfop?:string;cst?:string|null;csosn?:string|null;ibscbs?:{cClassTrib?:string}|null}>;notas:Note[]}
+ itens:Array<{descricao:string;quantidade:number;valor_total:number;ncm?:string;cfop?:string;cst?:string|null;csosn?:string|null;ibscbs?:{cClassTrib?:string}|null}>;notas:Note[]
+ referencias?:string[];destinatario?:string}
 type Action='emitir'|'consultar'|'cancelar'|'corrigir'|'excluir'
 const money=(value:number)=>Number(value||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
 const STATUS:Record<string,string>={rascunho:'Rascunho',aguardando_retorno:'Aguardando SEFAZ',emitida:'Autorizada',falha:'Rejeitada',cancelada:'Cancelada'}
@@ -23,19 +26,22 @@ const key=()=>globalThis.crypto?.randomUUID?.()??`${Date.now()}-${Math.random().
 async function json<T>(url:string,init?:RequestInit){return parseErpResponse<T>(await fetch(url,{cache:'no-store',...init}))}
 const issuesOf=(error:unknown)=>error instanceof ErpRequestError&&Array.isArray((error.details as {campos?:unknown})?.campos)?(error.details as {campos:Issue[]}).campos:[]
 
-export function SaleProductInvoiceDialog({sale,canManage,onClose,onChanged}:{sale:{id:string;numero:string}|null;canManage:boolean;onClose:()=>void;onChanged:()=>void}){
+export function SaleProductInvoiceDialog({sale,devolucao=null,canManage,onClose,onChanged}:{sale:{id:string;numero:string}|null;devolucao?:ReturnInvoiceSource|null;canManage:boolean;onClose:()=>void;onChanged:()=>void}){
+ const open=Boolean(sale||devolucao)
+ const origem=devolucao?(devolucao.tipo==='devolucao_venda'?{tipo:devolucao.tipo,devolucao_id:Number(devolucao.id)}:{tipo:devolucao.tipo,compra_id:Number(devolucao.id)}):null
+ const previewUrl=devolucao?`/api/erp/notas-devolucao?${devolucao.tipo==='devolucao_venda'?'devolucao_id':'compra_id'}=${devolucao.id}`:sale?`/api/erp/notas-produto/previa?venda_id=${sale.id}`:''
  const [modelo,setModelo]=useState<55|65>(55),[preview,setPreview]=useState<Preview|null>(null),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false)
  const [error,setError]=useState(''),[issues,setIssues]=useState<Issue[]>([]),[message,setMessage]=useState(''),[natureza,setNatureza]=useState(''),[obs,setObs]=useState('')
  const [action,setAction]=useState<{name:Action;note:Note}|null>(null),[text,setText]=useState('')
  const load=useCallback(async()=>{
-  if(!sale)return
+  if(!previewUrl)return
   setLoading(true);setError('')
-  try{setPreview(await json<Preview>(`/api/erp/notas-produto/previa?venda_id=${sale.id}&modelo=${modelo}`))}
+  try{setPreview(await json<Preview>(devolucao?previewUrl:`${previewUrl}&modelo=${modelo}`))}
   catch(e){setError(e instanceof Error?e.message:'Não foi possível montar a prévia da nota.')}finally{setLoading(false)}
- },[sale,modelo])
- useEffect(()=>{if(sale){setMessage('');setIssues([]);void load()}else{setPreview(null);setAction(null)}},[sale,load])
+ },[previewUrl,devolucao,modelo])
+ useEffect(()=>{if(open){setMessage('');setIssues([]);void load()}else{setPreview(null);setAction(null)}},[open,load])
  const fail=(e:unknown,fallback:string)=>{setError(e instanceof Error?e.message:fallback);setIssues(issuesOf(e))}
- const tipo=modelo===65?'nfce':'nfe'
+ const tipo=devolucao?'nfe':modelo===65?'nfce':'nfe'
  const current=preview?.notas.find(note=>note.tipo===tipo&&!['cancelada'].includes(note.status))??null
  const history=preview?.notas.filter(note=>note!==current)??[]
 
@@ -53,11 +59,13 @@ export function SaleProductInvoiceDialog({sale,canManage,onClose,onChanged}:{sal
   }catch(e){fail(e,'Não foi possível concluir a operação.')}finally{setBusy(false)}
  }
  async function create(){
-  if(!sale)return
+  if(!sale&&!origem)return
   setBusy(true);setError('');setIssues([]);setMessage('')
   try{
-   const out=await json<{record:Note}>('/api/erp/notas-produto',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({chave_operacao:key(),dados:{venda_id:Number(sale.id),modelo,...(natureza.trim()?{natureza_operacao:natureza.trim()}:{}),...(obs.trim()?{observacoes:obs.trim()}:{})}})})
+   const out=origem?await json<{record:Note}>('/api/erp/notas-devolucao',{method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({chave_operacao:key(),dados:{origem,...(obs.trim()?{observacoes:obs.trim()}:{})}})})
+    :await json<{record:Note}>('/api/erp/notas-produto',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({chave_operacao:key(),dados:{venda_id:Number(sale!.id),modelo,...(natureza.trim()?{natureza_operacao:natureza.trim()}:{}),...(obs.trim()?{observacoes:obs.trim()}:{})}})})
    await run('emitir',out.record)
   }catch(e){fail(e,'Não foi possível criar a nota.');setBusy(false);await load()}
  }
@@ -96,14 +104,16 @@ export function SaleProductInvoiceDialog({sale,canManage,onClose,onChanged}:{sal
    </>}
   </div></div>
 
- return <Dialog open={!!sale} onOpenChange={open=>{if(!open&&!busy)onClose()}}><DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
-  <DialogHeader><DialogTitle>Nota fiscal de produto · venda {sale?.numero}</DialogTitle></DialogHeader>
-  <div className="flex flex-wrap items-end gap-3">
+ return <Dialog open={open} onOpenChange={next=>{if(!next&&!busy)onClose()}}><DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+  <DialogHeader><DialogTitle>{devolucao?`NF-e de devolução · ${devolucao.numero}`:`Nota fiscal de produto · venda ${sale?.numero}`}</DialogTitle></DialogHeader>
+  {devolucao?<p className="text-sm text-gray-600">{devolucao.tipo==='devolucao_venda'?'NF-e de entrada (finalidade devolução) emitida pela empresa, citando a nota da venda.':'NF-e de saída para o fornecedor (finalidade devolução), citando a nota dele importada na compra.'}
+   {preview?.destinatario?` Destinatário: ${preview.destinatario}.`:''}{preview?.referencias?.length?` Nota citada: ${preview.referencias.join(', ')}.`:''}</p>
+  :<div className="flex flex-wrap items-end gap-3">
    <Label>Modelo<select aria-label="Modelo da nota" className="mt-2 h-10 rounded border bg-white px-3" value={modelo} disabled={busy} onChange={e=>setModelo(Number(e.target.value) as 55|65)}>
     <option value={55}>NF-e (modelo 55)</option><option value={65}>NFC-e (modelo 65, consumidor)</option></select></Label>
    {preview&&<p className="pb-2 text-sm text-gray-600">{preview.provedor==='simulador_local'?'Sem provedor real':preview.ambiente==='producao'?'Produção: a nota tem validade fiscal.':'Homologação: nota de teste, sem validade fiscal.'}{preview.interestadual?' · Operação interestadual (CFOP 6xxx).':''}</p>}
-  </div>
-  {loading&&<p className="flex items-center gap-2 text-sm text-gray-600"><Loader2 className="size-4 animate-spin"/>Montando a nota a partir da venda…</p>}
+  </div>}
+  {loading&&<p className="flex items-center gap-2 text-sm text-gray-600"><Loader2 className="size-4 animate-spin"/>Montando a nota…</p>}
   {message&&<p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{message}</p>}
   {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}{list(issues,'red')}
   {preview&&!loading&&<>
@@ -114,15 +124,15 @@ export function SaleProductInvoiceDialog({sale,canManage,onClose,onChanged}:{sal
       <td className="text-right">{item.quantidade}</td><td className="text-right">{money(item.valor_total)}</td></tr>)}</tbody></table>
     <p className="text-right text-sm">Produtos {money(preview.totais.produtos)} · Frete {money(preview.totais.frete)} · <strong>Total {money(preview.totais.total)}</strong></p>
     {canManage&&<div className="grid gap-3 sm:grid-cols-2">
-     <Label>Natureza da operação<Input className="mt-2" maxLength={60} placeholder={preview.natureza_operacao} value={natureza} onChange={e=>setNatureza(e.target.value)}/></Label>
+     {!devolucao&&<Label>Natureza da operação<Input className="mt-2" maxLength={60} placeholder={preview.natureza_operacao} value={natureza} onChange={e=>setNatureza(e.target.value)}/></Label>}
      <Label>Informações complementares<Input className="mt-2" maxLength={2000} value={obs} onChange={e=>setObs(e.target.value)}/></Label>
     </div>}
     {canManage&&<div className="flex flex-wrap justify-end gap-2">
-     <Button variant="outline" disabled={busy||preview.provedor==='simulador_local'} onClick={()=>void validate()}>Validar no provedor</Button>
-     <Button disabled={busy||!preview.pronta} onClick={()=>void create()}>{busy?<Loader2 className="size-4 animate-spin"/>:null}Emitir {modelo===65?'NFC-e':'NF-e'}</Button>
+     {!devolucao&&<Button variant="outline" disabled={busy||preview.provedor==='simulador_local'} onClick={()=>void validate()}>Validar no provedor</Button>}
+     <Button disabled={busy||!preview.pronta} onClick={()=>void create()}>{busy?<Loader2 className="size-4 animate-spin"/>:null}{devolucao?'Emitir NF-e de devolução':`Emitir ${modelo===65?'NFC-e':'NF-e'}`}</Button>
     </div>}
    </>}
-   {history.length>0&&<div className="space-y-2"><p className="text-sm font-medium text-gray-700">Outras notas desta venda</p>{history.map(note=>noteCard(note,false))}</div>}
+   {history.length>0&&<div className="space-y-2"><p className="text-sm font-medium text-gray-700">{devolucao?'Outras notas desta devolução':'Outras notas desta venda'}</p>{history.map(note=>noteCard(note,false))}</div>}
   </>}
   <Dialog open={!!action} onOpenChange={open=>{if(!open&&!busy)setAction(null)}}><DialogContent>
    <DialogHeader><DialogTitle>{action?.name==='cancelar'?'Cancelar nota':'Carta de correção'}</DialogTitle></DialogHeader>

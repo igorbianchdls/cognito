@@ -214,11 +214,14 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/importacoes/[type]` | GET, POST | session | 4 MiB | `erp.cadastros.gerenciar`, `erp.cadastros.visualizar` |
 | `/api/erp/importacoes/lotes/[id]` | GET | session | 4 MiB | `erp.cadastros.visualizar` |
 | `/api/erp/internal/automacoes` | GET | cron | 1 MiB | Sessão / regra dinâmica |
+| `/api/erp/inutilizacoes-nfe/[id]` | GET | session | 0.0625 MiB | `erp.vendas.visualizar` |
+| `/api/erp/inutilizacoes-nfe` | GET, POST | session | 0.0625 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/marcas/[id]` | PATCH | session | 1 MiB | `erp.cadastros.gerenciar` |
 | `/api/erp/marcas` | GET, POST | session | 1 MiB | `erp.cadastros.gerenciar`, `erp.cadastros.visualizar` |
 | `/api/erp/menu/contadores` | GET | session | 1 MiB | `erp.financeiro.visualizar` |
 | `/api/erp/metas-vendas` | GET, POST | session | 1 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/notas-compra` | GET, POST | session | 1 MiB | `erp.compras.gerenciar`, `erp.compras.visualizar` |
+| `/api/erp/notas-devolucao` | GET, POST | session | 0.0625 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/notas-produto/[id]/[operation]` | GET, POST | session | 0.0625 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/notas-produto/[id]` | GET | session | 0.0625 MiB | `erp.vendas.visualizar` |
 | `/api/erp/notas-produto/previa` | GET, POST | session | 0.0625 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |

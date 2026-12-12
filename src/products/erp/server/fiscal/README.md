@@ -19,7 +19,8 @@ Há dois tipos de provedor. No simulador, o ERP monta, numera e "autoriza" o DPS
 | `pdf/` | Layout do PDF da NFS-e e storage privado dos PDFs (bucket `erp-fiscal`). |
 | `nfe/nfeParser.ts` | Leitura de XML de NF-e (notas de compra). |
 | `nfe/nfePayload.ts` | Montagem pura do pedido da NF-e/NFC-e a partir da venda e dos cadastros (emitente, destinatário, itens com NCM/CFOP/CST ou CSOSN, IBS/CBS no regime normal, frete, cobrança e pagamento), com a lista do que falta. |
-| `nfe/productInvoiceRepository.ts` | Ciclo da NF-e de venda: prévia, rascunho (um por venda e modelo), emissão, consulta, cancelamento, carta de correção, exclusão do rascunho, `vendas.fiscal_status` e arquivos oficiais. |
+| `nfe/productInvoiceRepository.ts` | Ciclo da NF-e de venda e da NF-e de devolução: prévia, rascunho (um por venda e modelo), emissão, consulta, cancelamento, carta de correção, exclusão do rascunho, `vendas.fiscal_status` e arquivos oficiais. |
+| `nfe/numberDisableRepository.ts` | Inutilização de numeração da NF-e/NFC-e pelo provedor (faixa, protocolo, XML; pedido incerto pode ser repetido). |
 | `settings.ts` | Dados fiscais da empresa (prestador do DPS e emitente da NF-e: inscrição estadual, série da NF-e e natureza de operação padrão). |
 | `credenciais.ts` | Chave da empresa no provedor e segredo do aviso, cifrados com `ERP_FISCAL_CERT_KEY`. Ao salvar, cadastra o aviso no provedor (só quem gerencia configurações). |
 | `documentosOficiais.ts` | XML e PDF oficiais da nota real: baixados do provedor, guardados no bucket `erp-fiscal` com caminho pelo hash e registrados por `erp.registrar_documento_oficial`. |
@@ -63,6 +64,12 @@ Saem de uma venda confirmada, sempre por um provedor real (o simulador não emit
 - Cancelamento é assíncrono como na NFS-e. Carta de correção (só NF-e, até 20) fica em `resposta_provedor.correcoes`.
 - DANFE, XML autorizado e XML dos eventos (cancelamento e cada carta) ficam no bucket `erp-fiscal`.
 - Na Notaas: certificado A1 enviado no painel e, para NFC-e, o CSC. O aviso precisa dos eventos `nfe.*` e `nfce.*`: salvar a chave de novo nos dados fiscais recadastra o aviso.
+
+## Devolução, inutilização e cancelamento da venda
+
+- NF-e de devolução (`createReturnInvoice`, rota `/api/erp/notas-devolucao`): de uma devolução de venda (NF-e de entrada, finalidade 4, CFOP 1201/1202/1410/1411 conforme a venda) ou de uma compra devolvida ao fornecedor (NF-e de saída, CFOP 5202/5411). Cita a nota original (`nfesReferenciadas` e `nfeReferenciada` por item, com o número do item da nota original) e vai sem pagamento (tipo 90). Depois de criada, usa as mesmas ações das outras NF-e (`/api/erp/notas-produto/[id]`). Não muda a situação fiscal da venda.
+- Inutilização (`nfe/numberDisableRepository.ts`, tabela `erp.inutilizacoes_nfe`, rota `/api/erp/inutilizacoes-nfe`): faixa de até 1.000 números sem nota emitida; guarda protocolo e XML. Sem resposta fica "incerta" e o repetir (mesma chave) conclui; cStat 563 vale como concluída.
+- Cancelar a venda com rascunho de NF-e/NFS-e: o rascunho (nunca enviado) é excluído junto; nota enviada continua bloqueando.
 
 ## IBS e CBS (reforma tributária)
 

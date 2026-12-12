@@ -11,6 +11,7 @@ import { listKpiCards, type KpiValues } from '@/products/erp/shared/listKpis'
 import { ErpListPagination } from '@/products/erp/frontend/components/ErpListPagination'
 import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone'
 import { sumMoney } from '@/products/erp/shared/erpMoney'
+import { SaleProductInvoiceDialog, type ReturnInvoiceSource } from './SaleProductInvoiceDialog'
 import {
   CatalogPicker, DialogActions, DialogError, ErrorBanner, Field, currency, dateLabel, erpJson, errorMessage, inputClass,
   toNumber, useCommercialMutation, type Option,
@@ -43,6 +44,7 @@ export function SaleReturnsPage() {
   const [error, setError] = useState<string | null>(null)
   const [creating, setCreating] = useState<{ saleId?: string } | null>(null)
   const [usingCredit, setUsingCredit] = useState<SaleReturn | null>(null)
+  const [returnInvoice, setReturnInvoice] = useState<ReturnInvoiceSource | null>(null)
 
   const load = useCallback(async () => {
     const sequence = ++request.current
@@ -80,11 +82,13 @@ export function SaleReturnsPage() {
             <TableCell className="text-right tabular-nums">{record.tratamento === 'credito' ? currency(record.credito_disponivel) : '—'}</TableCell>
             <TableCell className="text-right"><ErpRowActions items={[
               Number(record.credito_disponivel) > 0 && { label: 'Usar crédito', onClick: () => setUsingCredit(record) },
+              { label: 'NF-e de devolução', onClick: () => setReturnInvoice({ tipo: 'devolucao_venda', id: record.id, numero: record.numero }) },
             ]} /></TableCell>
           </TableRow>)}
       </TableBody></Table></div>
     <ErpListPagination page={page} count={records.length} hasMore={hasMore} loading={loading || Boolean(error)} onPage={setPage} />
     {creating ? <ReturnDialog initialSaleId={creating.saleId} onClose={() => setCreating(null)} onSaved={() => { setCreating(null); void load() }} /> : null}
+    <SaleProductInvoiceDialog sale={null} devolucao={returnInvoice} canManage onClose={() => setReturnInvoice(null)} onChanged={() => undefined} />
     {usingCredit ? <CreditDialog record={usingCredit} onClose={() => setUsingCredit(null)} onSaved={() => { setUsingCredit(null); void load() }} /> : null}
   </div>
 }

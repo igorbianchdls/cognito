@@ -4,7 +4,7 @@ import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
 import {ErpDomainError} from '../../../shared/erpErrors'
 import {canonicalRequest} from '../../../shared/commercialContracts'
 import type {FiscalProductInvoiceAdapter,FiscalProductInvoiceFile,FiscalProviderResult,FiscalValidation} from '../../../shared/fiscalContracts'
-import {productInvoiceActionSchema,productInvoiceCreateSchema,type ProductInvoiceAction,type ProductInvoiceCreate} from '../../../shared/productInvoiceContracts'
+import {productInvoiceActionSchema,productInvoiceCreateSchema,returnInvoiceCreateSchema,returnInvoiceOriginSchema,type ProductInvoiceAction,type ProductInvoiceCreate,type ReturnInvoiceCreate,type ReturnInvoiceOrigin} from '../../../shared/productInvoiceContracts'
 import {erpToday} from '../../core/businessDate'
 import {getFiscalProvider} from '../providers/registry'
 import {providerCredential} from '../credenciais'
@@ -19,6 +19,10 @@ import {buildNfePayload,type NfeModel} from './nfePayload'
 
 type Row=Record<string,unknown>
 const SIMULATOR='simulador_local'
+// Produto do item no formato que a montagem da NF-e lê.
+const PRODUCT_JSON=`CASE WHEN p.id IS NULL THEN NULL ELSE jsonb_build_object('id',p.id,'nome',p.nome,'sku',p.sku,'codigo',p.codigo,'codigo_barras',p.codigo_barras,'unidade_medida',p.unidade_medida,
+ 'ncm',p.ncm,'cest',p.cest,'origem',p.origem,'cfop',p.cfop,'cst_icms',p.cst_icms,'csosn',p.csosn,'aliquota_icms',p.aliquota_icms,'cst_pis_cofins',p.cst_pis_cofins,
+ 'ibscbs_cst',p.ibscbs_cst,'ibscbs_classificacao',p.ibscbs_classificacao,'codigo_atividade_simples',p.codigo_atividade_simples) END AS produto`
 const fingerprint=(value:unknown)=>createHash('sha256').update(canonicalRequest(value)).digest('hex')
 const ambienteOf=(row:Row)=>(row.ambiente==='producao'?'producao':'homologacao') as 'homologacao'|'producao'
 const modelOf=(row:Row):NfeModel=>row.tipo==='nfce'?65:55
@@ -50,19 +54,9 @@ async function credentialFor(client:SQLClient|null,company:number,row:Row){
  return credential
 }
 
-/** Tudo o que a nota precisa da venda: cabeçalho, itens com produto, cliente (endereço normalizado), transportadora e parcelas. */
-async function saleData(client:SQLClient,company:number,saleId:number,lock:boolean){
- const sale=(await query(client,`SELECT v.id,v.numero,v.cliente_id,v.status,v.tipo_documento,v.total,v.frete,v.modalidade_frete,v.volumes,v.especie_volumes,v.peso_bruto,v.peso_liquido,
-  v.observacoes,v.transportadora_id,m.tipo AS metodo_tipo FROM erp.vendas v LEFT JOIN erp.metodos_pagamento m ON m.empresa_id=v.empresa_id AND m.id=v.metodo_pagamento_id
-  WHERE v.empresa_id=$1 AND v.id=$2 AND v.excluido_em IS NULL${lock?' FOR SHARE OF v':''}`,[company,saleId]))[0]
- if(!sale)throw new ErpDomainError('NOT_FOUND','Venda não encontrada nesta empresa.',404)
- const items=await query(client,`SELECT i.id,i.descricao,i.quantidade,i.valor_unitario,i.desconto,i.produto_id,i.servico_id,
-  CASE WHEN p.id IS NULL THEN NULL ELSE jsonb_build_object('id',p.id,'nome',p.nome,'sku',p.sku,'codigo',p.codigo,'codigo_barras',p.codigo_barras,'unidade_medida',p.unidade_medida,
-   'ncm',p.ncm,'cest',p.cest,'origem',p.origem,'cfop',p.cfop,'cst_icms',p.cst_icms,'csosn',p.csosn,'aliquota_icms',p.aliquota_icms,'cst_pis_cofins',p.cst_pis_cofins,
-   'ibscbs_cst',p.ibscbs_cst,'ibscbs_classificacao',p.ibscbs_classificacao,'codigo_atividade_simples',p.codigo_atividade_simples) END AS produto
-  FROM erp.vendas_itens i LEFT JOIN erp.produtos p ON p.empresa_id=i.empresa_id AND p.id=i.produto_id
-  WHERE i.empresa_id=$1 AND i.venda_id=$2 AND i.excluido_em IS NULL ORDER BY i.id`,[company,saleId])
- const person=async(id:unknown)=>id?(await query(client,`SELECT c.id,c.nome,c.documento,c.inscricao_estadual,c.indicador_inscricao_estadual,
+/** Cliente, fornecedor ou transportadora com o endereço comercial e o contato principal. */
+async function personData(client:SQLClient,company:number,id:unknown){
+ return id?(await query(client,`SELECT c.id,c.nome,c.documento,c.inscricao_estadual,c.indicador_inscricao_estadual,
   coalesce(nullif(ct.email,''),c.email) AS email,coalesce(nullif(ct.telefone,''),c.telefone) AS telefone,
   coalesce(a.cep,c.cep) AS cep,coalesce(a.logradouro,c.logradouro) AS logradouro,coalesce(a.numero,c.numero) AS numero,coalesce(a.complemento,c.complemento) AS complemento,
   coalesce(a.bairro,c.bairro) AS bairro,coalesce(a.cidade,c.cidade) AS cidade,coalesce(a.uf,c.uf) AS uf,a.codigo_municipio
@@ -70,7 +64,18 @@ async function saleData(client:SQLClient,company:number,saleId:number,lock:boole
   LEFT JOIN LATERAL (SELECT * FROM erp.entidades_enderecos e WHERE e.empresa_id=c.empresa_id AND e.entidade_id=c.id AND e.ativo ORDER BY ('comercial'=ANY(e.principais)) DESC,('comercial'=ANY(e.finalidades)) DESC,e.id LIMIT 1) a ON true
   LEFT JOIN LATERAL (SELECT email,telefone FROM erp.entidades_contatos k WHERE k.empresa_id=c.empresa_id AND k.entidade_id=c.id AND k.ativo ORDER BY ('comercial'=ANY(k.principais)) DESC,k.id LIMIT 1) ct ON true
   WHERE c.empresa_id=$1 AND c.id=$2`,[company,id]))[0]||null:null
- const [customer,carrier]=await Promise.all([person(sale.cliente_id),person(sale.transportadora_id)])
+}
+/** Tudo o que a nota precisa da venda: cabeçalho, itens com produto, cliente (endereço normalizado), transportadora e parcelas. */
+async function saleData(client:SQLClient,company:number,saleId:number,lock:boolean){
+ const sale=(await query(client,`SELECT v.id,v.numero,v.cliente_id,v.status,v.tipo_documento,v.total,v.frete,v.modalidade_frete,v.volumes,v.especie_volumes,v.peso_bruto,v.peso_liquido,
+  v.observacoes,v.transportadora_id,m.tipo AS metodo_tipo FROM erp.vendas v LEFT JOIN erp.metodos_pagamento m ON m.empresa_id=v.empresa_id AND m.id=v.metodo_pagamento_id
+  WHERE v.empresa_id=$1 AND v.id=$2 AND v.excluido_em IS NULL${lock?' FOR SHARE OF v':''}`,[company,saleId]))[0]
+ if(!sale)throw new ErpDomainError('NOT_FOUND','Venda não encontrada nesta empresa.',404)
+ const items=await query(client,`SELECT i.id,i.descricao,i.quantidade,i.valor_unitario,i.desconto,i.produto_id,i.servico_id,
+  ${PRODUCT_JSON}
+  FROM erp.vendas_itens i LEFT JOIN erp.produtos p ON p.empresa_id=i.empresa_id AND p.id=i.produto_id
+  WHERE i.empresa_id=$1 AND i.venda_id=$2 AND i.excluido_em IS NULL ORDER BY i.id`,[company,saleId])
+ const [customer,carrier]=await Promise.all([personData(client,company,sale.cliente_id),personData(client,company,sale.transportadora_id)])
  // Parcelas combinadas na venda (sempre existem numa venda confirmada; a soma confere com o total).
  const parcels=await query(client,`SELECT p.numero_parcela,p.data_vencimento::text AS vencimento,p.valor,m.tipo AS metodo FROM erp.vendas_recebimentos_previstos p
   LEFT JOIN erp.metodos_pagamento m ON m.empresa_id=p.empresa_id AND m.id=p.metodo_pagamento_id
@@ -98,7 +103,8 @@ function publicRecord(row:Row){
  const resposta=respostaOf(row),cancelamento=cancelamentoOf(row),snapshot=snapshotOf(row),final=['emitida','cancelada'].includes(String(row.status))
  const correcoes=Array.isArray(resposta.correcoes)?resposta.correcoes as Row[]:[]
  return {id:String(row.id),tipo:String(row.tipo),modelo:modelOf(row),numero:row.numero??null,serie:row.serie??null,status:String(row.status),versao:Number(row.versao),
-  venda_id:row.venda_id?String(row.venda_id):null,cliente:String((row.destinatario_snapshot as Row)?.nome||''),valor_total:Number(row.valor_total),
+  venda_id:row.venda_id?String(row.venda_id):null,compra_id:row.compra_id?String(row.compra_id):null,finalidade:String(row.finalidade||'normal'),
+  origem:((row.metadata||{}) as Row).origem??null,cliente:String((row.destinatario_snapshot as Row)?.nome||''),valor_total:Number(row.valor_total),
   natureza_operacao:row.natureza_operacao??null,chave_acesso:row.chave_acesso??null,protocolo:row.protocolo??null,ambiente:ambienteOf(row),provedor:row.provedor,
   emitida_em:row.emitida_em??null,autorizada_em:row.autorizada_em??null,cancelada_em:row.cancelada_em??null,criado_em:row.criado_em??null,
   erro_codigo:row.erro_codigo??null,erro_mensagem:row.erro_mensagem??null,erros:row.status==='falha'&&Array.isArray(resposta.erros)?resposta.erros:[],
@@ -129,24 +135,25 @@ async function replay(client:SQLClient,company:number,actor:number,row:Row,actio
  return true
 }
 async function syncSale(client:SQLClient,company:number,row:Row){
- if(!row.venda_id||row.excluido_em||!SALE_STATUS[String(row.status)])return
+ if(!row.venda_id||row.excluido_em||row.finalidade==='devolucao'||!SALE_STATUS[String(row.status)])return
  await client.query(`UPDATE erp.vendas SET fiscal_status=$3 WHERE empresa_id=$1 AND id=$2 AND fiscal_status IS DISTINCT FROM $3`,[company,row.venda_id,SALE_STATUS[String(row.status)]])
 }
-async function children(client:SQLClient,company:number,actor:number,row:Row,data:Awaited<ReturnType<typeof saleData>>,payload:Row){
+const saleLines=(data:Awaited<ReturnType<typeof saleData>>)=>data.items.filter(item=>item.produto&&!item.servico_id)
+/** Itens e totais gravados da nota: uma linha por item enviado (da venda ou da devolução). */
+async function children(client:SQLClient,company:number,actor:number,row:Row,products:Row[],payload:Row){
  await client.query('DELETE FROM erp.notas_fiscais_itens WHERE empresa_id=$1 AND nota_fiscal_id=$2',[company,row.id])
  await client.query('DELETE FROM erp.notas_fiscais_totais WHERE empresa_id=$1 AND nota_fiscal_id=$2',[company,row.id])
  const sent=Array.isArray(payload.items)?payload.items as Row[]:[]
- const products=data.items.filter(item=>item.produto&&!item.servico_id)
  let discount=0
  for(const [index,item] of products.entries()){
   const line=sent[index]||{},product=(item.produto||{}) as Row
   discount+=Number(line.desconto||0)
   await client.query(`INSERT INTO erp.notas_fiscais_itens(empresa_id,nota_fiscal_id,tipo_item,produto_id,venda_item_id,numero_item,codigo_item,unidade,descricao,quantidade,valor_unitario,valor_total,desconto,
-   ncm,cfop,cst,csosn,origem,cest,payload_item,tributos,metadata,criado_por,atualizado_por)
-   VALUES($1,$2,'produto',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19::jsonb,$20::jsonb,'{}'::jsonb,$21,$21)`,
-   [company,row.id,item.produto_id,item.id,index+1,line.codigo??product.sku??null,line.unidade??'UN',line.descricao??item.descricao,Number(item.quantidade),Number(item.valor_unitario),
+   ncm,cfop,cst,csosn,origem,cest,payload_item,tributos,metadata,criado_por,atualizado_por,compra_item_id)
+   VALUES($1,$2,'produto',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19::jsonb,$20::jsonb,'{}'::jsonb,$21,$21,$22)`,
+   [company,row.id,item.produto_id,item.venda_item_id??item.id??null,index+1,line.codigo??product.sku??null,line.unidade??'UN',line.descricao??item.descricao,Number(item.quantidade),Number(item.valor_unitario),
     Number(line.valorTotal??0),Number(line.desconto||0),line.ncm??null,line.cfop??null,line.cst??null,line.csosn??null,line.origem==null?null:String(line.origem),line.cest??null,
-    JSON.stringify(line),JSON.stringify(line.ibscbs?{ibscbs:line.ibscbs}:{}),actor])
+    JSON.stringify(line),JSON.stringify(line.ibscbs?{ibscbs:line.ibscbs}:{}),actor,item.compra_item_id??null])
  }
  await client.query(`INSERT INTO erp.notas_fiscais_totais(empresa_id,nota_fiscal_id,desconto,frete,valor_liquido,metadata,criado_por,atualizado_por)
   VALUES($1,$2,$3,$4,$5,'{}'::jsonb,$6,$6)`,[company,row.id,Math.round(discount*100)/100,Number(payload.valorFrete||0),Number(row.valor_total),actor])
@@ -162,7 +169,7 @@ export async function previewProductInvoice(company:number,saleId:number,modelo:
   if(data.sale.tipo_documento!=='venda'||data.sale.status!=='confirmada')issues.unshift({campo:'venda',gravidade:'erro',mensagem:data.sale.status==='cancelada'?'A venda está cancelada.':'Confirme a venda antes de emitir a nota.'})
   const real=Boolean(config?.provedor&&config.provedor!==SIMULATOR)
   if(!real)issues.unshift({campo:'provedor',gravidade:'erro',mensagem:'Ligue um provedor fiscal real (ex.: Notaas) em Notas de serviço › Dados fiscais. O simulador não emite NF-e.'})
-  const notes=(await query(client,`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND venda_id=$2 AND tipo IN ('nfe','nfce') AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL ORDER BY id DESC`,[company,saleId])).map(publicRecord)
+  const notes=(await query(client,`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND venda_id=$2 AND tipo IN ('nfe','nfce') AND finalidade='normal' AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL ORDER BY id DESC`,[company,saleId])).map(publicRecord)
   return {pronta:!blocking(issues).length,issues,totais:built.totais,interestadual:built.interestadual,provedor:config?.provedor??SIMULATOR,ambiente:config?.ambiente??'homologacao',
    natureza_operacao:String((built.payload as Row).naturezaOperacao),itens:((built.payload as Row).items as Row[]).map(item=>({descricao:item.descricao,quantidade:item.quantidade,
     valor_total:item.valorTotal,desconto:item.desconto??0,ncm:item.ncm,cfop:item.cfop,cst:item.cst??null,csosn:item.csosn??null,ibscbs:item.ibscbs??null,atividade_simples:item.codigoAtividadeSimples??null})),notas:notes}
@@ -179,7 +186,7 @@ export async function createProductInvoice(company:number,actor:number,input:Pro
   await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`erp:nfe:${company}:${data.venda_id}`])
   const existing=(await query(client,'SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND referencia_externa=$2 FOR UPDATE',[company,external]))[0]
   if(existing){if(!await replay(client,company,actor,existing,'criar',key,data))throw new ErpDomainError('IDEMPOTENCY_CONFLICT','Referência de operação já existente.',409);return {record:publicRecord(existing),reused:true}}
-  const open=(await query(client,`SELECT id,status FROM erp.notas_fiscais WHERE empresa_id=$1 AND venda_id=$2 AND tipo=$3 AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL AND status NOT IN ('cancelada','denegada')`,[company,data.venda_id,tipo]))[0]
+  const open=(await query(client,`SELECT id,status FROM erp.notas_fiscais WHERE empresa_id=$1 AND venda_id=$2 AND tipo=$3 AND finalidade='normal' AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL AND status NOT IN ('cancelada','denegada')`,[company,data.venda_id,tipo]))[0]
   if(open)throw new ErpDomainError('INVALID_STATE',`Esta venda já tem uma ${tipo==='nfce'?'NFC-e':'NF-e'} (${String(open.status).replaceAll('_',' ')}). Abra a nota existente.`,409,{nota_id:String(open.id)})
   const sale=await saleData(client,company,data.venda_id,true)
   assertSale(sale.sale)
@@ -192,7 +199,7 @@ export async function createProductInvoice(company:number,actor:number,input:Pro
    [company,sale.sale.cliente_id,data.venda_id,config!.id,tipo,(built.payload as Row).naturezaOperacao,external,config!.provedor,config!.ambiente==='producao'?'producao':'homologacao',
     built.totais.produtos,built.totais.total,String(sale.customer.documento||'').replace(/\D/g,'')||null,JSON.stringify(issuer(config)),JSON.stringify(sale.customer),
     JSON.stringify({numeracao:'provedor',payload:built.payload}),JSON.stringify({observacoes:data.observacoes??null,natureza_operacao:data.natureza_operacao??null}),actor]))[0]
-  await children(client,company,actor,created,sale,built.payload as Row)
+  await children(client,company,actor,created,saleLines(sale),built.payload as Row)
   await history(client,company,actor,created,'criada',null,'rascunho')
   await recordOperation(client,company,actor,created,'criar',key,data)
   await syncSale(client,company,created)
@@ -214,7 +221,7 @@ export async function actOnProductInvoice(company:number,actor:number,id:number,
    if(row.status!=='rascunho')throw new ErpDomainError('INVALID_STATE','Só rascunhos podem ser excluídos. Para notas emitidas, use o cancelamento.',409)
    done=(await query(client,'UPDATE erp.notas_fiscais SET excluido_em=now(),versao=versao+1,atualizado_por=$3 WHERE empresa_id=$1 AND id=$2 RETURNING *',[company,id,actor]))[0]
    await history(client,company,actor,done,'excluida','rascunho','rascunho',{motivo:data.motivo??null})
-   if(row.venda_id)await client.query(`UPDATE erp.vendas SET fiscal_status='nao_emitida' WHERE empresa_id=$1 AND id=$2 AND fiscal_status='pronta_emissao'`,[company,row.venda_id])
+   if(row.venda_id&&row.finalidade!=='devolucao')await client.query(`UPDATE erp.vendas SET fiscal_status='nao_emitida' WHERE empresa_id=$1 AND id=$2 AND fiscal_status='pronta_emissao'`,[company,row.venda_id])
   }else done=await providerAction(client,company,actor,row,data)
   await recordOperation(client,company,actor,done,data.acao,data.chave_operacao,data)
   await syncSale(client,company,done)
@@ -233,10 +240,7 @@ async function providerAction(client:SQLClient,company:number,actor:number,row:R
   const config=await fiscalConfig(client,company)
   if(!config||config.provedor!==row.provedor||(config.ambiente==='producao'?'producao':'homologacao')!==ambienteOf(row))
    throw new ErpDomainError('INVALID_STATE','A configuração fiscal mudou (provedor ou ambiente). Exclua este rascunho e crie a nota de novo.',409)
-  const sale=await saleData(client,company,Number(row.venda_id),true)
-  assertSale(sale.sale)
-  const meta=(row.metadata||{}) as Row
-  const built=build(sale,config,modelOf(row),String(row.referencia_externa),{natureza_operacao:(meta.natureza_operacao as string|undefined)??undefined,observacoes:(meta.observacoes as string|undefined)??undefined})
+  const {built,customer,lines}=await sourceFor(client,company,row,config)
   const errors=blocking(built.issues)
   if(errors.length)throw new ErpDomainError('VALIDATION_ERROR',`A nota tem ${errors.length} problema(s) para corrigir antes: ${errors.map(issue=>issue.mensagem).join(' ')}`,422,{campos:errors})
   const payload=built.payload as Row
@@ -249,10 +253,10 @@ async function providerAction(client:SQLClient,company:number,actor:number,row:R
   let updated=(await query(client,`UPDATE erp.notas_fiscais SET status=$3,emitente_snapshot=$4::jsonb,destinatario_snapshot=$5::jsonb,integracao_snapshot=integracao_snapshot||$6::jsonb,payload_enviado=$7::jsonb,
    provedor_documento_id=COALESCE($8,CASE WHEN status='falha' THEN NULL ELSE provedor_documento_id END),resposta_provedor=$9::jsonb,erro_codigo=$10,erro_mensagem=$11,
    valor_produtos=$12,valor_total=$13,natureza_operacao=$14,versao=versao+1,atualizado_por=$15 WHERE empresa_id=$1 AND id=$2 RETURNING *`,
-   [company,row.id,status,JSON.stringify(issuer(config)),JSON.stringify(sale.customer),JSON.stringify({payload,envio:{payload,chave_idempotencia:chave},envio_incerto:incerto}),JSON.stringify(payload),
+   [company,row.id,status,JSON.stringify(issuer(config)),JSON.stringify(customer),JSON.stringify({payload,envio:{payload,chave_idempotencia:chave},envio_incerto:incerto}),JSON.stringify(payload),
     result.documento_provedor??null,JSON.stringify({...result.resposta,codigo:result.codigo??null,mensagem:result.mensagem??null,...(result.erros?{erros:result.erros}:{})}),
     status==='falha'?result.codigo??'REJEITADA':null,status==='falha'?result.mensagem??'O provedor recusou a nota.':null,built.totais.produtos,built.totais.total,payload.naturezaOperacao,actor]))[0]
-  await children(client,company,actor,updated,sale,payload)
+  await children(client,company,actor,updated,lines,payload)
   await history(client,company,actor,updated,'enviada',before,status,{codigo:result.codigo??null,mensagem:result.mensagem??null,envio_incerto:incerto})
   if(result.status==='emitida'||result.status==='cancelada')updated=(await applyProductInvoiceResult(client,company,actor,updated,result)).row
   return updated
@@ -462,4 +466,118 @@ export async function getProductInvoice(company:number,id:number){
   runQuery<Row>(`SELECT numero_item,descricao,quantidade,valor_unitario,valor_total,desconto,ncm,cfop,cst,csosn,unidade FROM erp.notas_fiscais_itens WHERE empresa_id=$1 AND nota_fiscal_id=$2 AND excluido_em IS NULL ORDER BY numero_item,id`,[company,id]),
   runQuery<Row>('SELECT evento,status_anterior,status_novo,payload,criado_em FROM erp.notas_fiscais_eventos WHERE empresa_id=$1 AND nota_fiscal_id=$2 ORDER BY id DESC LIMIT 100',[company,id])])
  return {record:publicRecord(row),items,events}
+}
+
+// ---------------------------------------------------------------- NF-e de devolução
+// Devolução de venda: a empresa emite NF-e de entrada (finalidade 4) citando a NF-e/NFC-e da venda, com os itens e as
+// quantidades da devolução registrada. Devolução de compra: NF-e de saída para o fornecedor citando a NF-e dele
+// importada na compra. Depois de criada, segue o mesmo caminho das outras notas (emitir, consultar, cancelar, carta).
+type ReturnLine=Row&{quantidade:number;valor_unitario:number;ref:{chaveAcesso:string;nItem:number}|null}
+async function returnData(client:SQLClient,company:number,origem:ReturnInvoiceOrigin,lock:boolean){
+ if(origem.tipo==='devolucao_venda'){
+  const dev=(await query(client,`SELECT id,numero,venda_id,cliente_id FROM erp.devolucoes WHERE empresa_id=$1 AND id=$2${lock?' FOR SHARE':''}`,[company,origem.devolucao_id]))[0]
+  if(!dev)throw new ErpDomainError('NOT_FOUND','Devolução não encontrada nesta empresa.',404)
+  const sale=await saleData(client,company,Number(dev.venda_id),false)
+  const notes=await query(client,`SELECT id,chave_acesso FROM erp.notas_fiscais WHERE empresa_id=$1 AND venda_id=$2 AND tipo IN ('nfe','nfce') AND finalidade='normal'
+   AND direcao='saida' AND modo_operacao='real' AND status='emitida' AND chave_acesso ~ '^[0-9]{44}$' AND excluido_em IS NULL ORDER BY id`,[company,dev.venda_id])
+  const noteItems=notes.length?await query(client,`SELECT nota_fiscal_id,venda_item_id,numero_item FROM erp.notas_fiscais_itens WHERE empresa_id=$1 AND nota_fiscal_id=ANY($2::bigint[]) AND excluido_em IS NULL`,
+   [company,notes.map(note=>note.id)]):[]
+  const devItems=await query(client,`SELECT venda_item_id,quantidade,valor FROM erp.devolucoes_itens WHERE empresa_id=$1 AND devolucao_id=$2 ORDER BY id`,[company,dev.id])
+  const lines=devItems.map((devItem):ReturnLine=>{
+   const item:Row=sale.items.find(saleItem=>String(saleItem.id)===String(devItem.venda_item_id))||{}
+   const noteItem=noteItems.find(entry=>String(entry.venda_item_id)===String(devItem.venda_item_id))
+   const note=noteItem&&notes.find(entry=>String(entry.id)===String(noteItem.nota_fiscal_id))
+   const quantidade=Number(devItem.quantidade)
+   return {...item,venda_item_id:devItem.venda_item_id,quantidade,valor_unitario:Math.round(Number(devItem.valor)/quantidade*1e10)/1e10,desconto:0,
+    ref:note?{chaveAcesso:String(note.chave_acesso),nItem:Number(noteItem!.numero_item)}:null}
+  }).filter(line=>line.produto&&!line.servico_id)
+  return {kind:'venda' as const,numero:`Devolução ${dev.numero??dev.id}`,venda_id:Number(dev.venda_id),compra_id:null,entidade_id:dev.cliente_id??sale.sale.cliente_id,
+   customer:sale.customer,lines,chaves:[...new Set(lines.map(line=>line.ref?.chaveAcesso).filter(Boolean))] as string[]}
+ }
+ const purchase=(await query(client,`SELECT id,numero,fornecedor_id,metadata FROM erp.compras WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL${lock?' FOR SHARE':''}`,[company,origem.compra_id]))[0]
+ if(!purchase)throw new ErpDomainError('NOT_FOUND','Compra não encontrada nesta empresa.',404)
+ if(!((purchase.metadata||{}) as Row).devolucao_fornecedor)throw new ErpDomainError('INVALID_STATE','Registre a devolução da compra ao fornecedor antes de emitir a nota de devolução.',409)
+ const entry=(await query(client,`SELECT id,chave_acesso FROM erp.notas_fiscais WHERE empresa_id=$1 AND compra_id=$2 AND direcao='entrada' AND chave_acesso ~ '^[0-9]{44}$' AND excluido_em IS NULL ORDER BY id LIMIT 1`,[company,purchase.id]))[0]
+ const entryItems=entry?await query(client,`SELECT compra_item_id,numero_item FROM erp.notas_fiscais_itens WHERE empresa_id=$1 AND nota_fiscal_id=$2 AND excluido_em IS NULL`,[company,entry.id]):[]
+ const items=await query(client,`SELECT i.id AS compra_item_id,i.descricao,i.quantidade,i.valor_unitario,i.produto_id,i.servico_id,${PRODUCT_JSON}
+  FROM erp.compras_itens i LEFT JOIN erp.produtos p ON p.empresa_id=i.empresa_id AND p.id=i.produto_id WHERE i.empresa_id=$1 AND i.compra_id=$2 AND i.excluido_em IS NULL ORDER BY i.id`,[company,purchase.id])
+ const products=items.filter(item=>item.produto&&!item.servico_id)
+ const lines=products.map((item,index):ReturnLine=>{
+  const mapped=entryItems.find(row=>String(row.compra_item_id)===String(item.compra_item_id))
+  return {...item,quantidade:Number(item.quantidade),valor_unitario:Number(item.valor_unitario),desconto:0,
+   ref:entry?{chaveAcesso:String(entry.chave_acesso),nItem:Number(mapped?.numero_item??index+1)}:null}
+ })
+ return {kind:'compra' as const,numero:`Devolução da compra ${purchase.numero??purchase.id}`,venda_id:null,compra_id:Number(purchase.id),entidade_id:purchase.fornecedor_id,
+  customer:(await personData(client,company,purchase.fornecedor_id))||{},lines,chaves:entry?[String(entry.chave_acesso)]:[]}
+}
+function buildReturn(data:Awaited<ReturnType<typeof returnData>>,config:Row|null,referencia:string,observacoes?:string){
+ const total=Math.round(data.lines.reduce((sum,line)=>sum+line.quantidade*line.valor_unitario,0)*100)/100
+ return buildNfePayload({modelo:55,referencia,config,customer:data.customer,carrier:null,hoje:erpToday(),observacoes,
+  sale:{numero:data.numero,total,frete:0,modalidade_frete:'sem_frete'},parcels:[],
+  items:data.lines.map(line=>({descricao:String(line.descricao||''),quantidade:line.quantidade,valor_unitario:line.valor_unitario,desconto:0,produto:(line.produto||null) as Row|null})),
+  devolucao:{tipo:data.kind,chaves:data.chaves,referencias:data.lines.map(line=>line.ref)}})
+}
+/** A nota com os cadastros atuais: da venda ou, na devolução, da devolução registrada. */
+async function sourceFor(client:SQLClient,company:number,row:Row,config:Row|null){
+ const meta=(row.metadata||{}) as Row
+ if(row.finalidade==='devolucao'){
+  const data=await returnData(client,company,returnInvoiceOriginSchema.parse(meta.origem),true)
+  return {built:buildReturn(data,config,String(row.referencia_externa),(meta.observacoes as string|undefined)??undefined),customer:data.customer,lines:data.lines as Row[]}
+ }
+ const sale=await saleData(client,company,Number(row.venda_id),true)
+ assertSale(sale.sale)
+ return {built:build(sale,config,modelOf(row),String(row.referencia_externa),{natureza_operacao:(meta.natureza_operacao as string|undefined)??undefined,observacoes:(meta.observacoes as string|undefined)??undefined}),
+  customer:sale.customer,lines:saleLines(sale)}
+}
+const originKey=(origem:ReturnInvoiceOrigin)=>origem.tipo==='devolucao_venda'?`devolucao:${origem.devolucao_id}`:`compra:${origem.compra_id}`
+async function returnNotes(client:SQLClient,company:number,origem:ReturnInvoiceOrigin){
+ return (await query(client,`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND finalidade='devolucao' AND tipo='nfe' AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL
+  AND metadata->'origem'=$2::jsonb ORDER BY id DESC`,[company,JSON.stringify(origem)])).map(publicRecord)
+}
+
+/** Prévia da NF-e de devolução: o que iria ao provedor e o que falta. Não grava nada. */
+export async function previewReturnInvoice(company:number,origemInput:unknown){
+ context(company);const origem=returnInvoiceOriginSchema.parse(origemInput)
+ return withTransaction(async client=>{
+  const config=await fiscalConfig(client,company),data=await returnData(client,company,origem,false)
+  const built=buildReturn(data,config,'previa'),issues=[...built.issues]
+  if(!config?.provedor||config.provedor===SIMULATOR)issues.unshift({campo:'provedor',gravidade:'erro',mensagem:'Ligue um provedor fiscal real (ex.: Notaas) em Notas de serviço › Dados fiscais. O simulador não emite NF-e.'})
+  if(!data.lines.length)issues.unshift({campo:'itens',gravidade:'erro',mensagem:'A devolução não tem produtos para a nota.'})
+  const payload=built.payload as Row
+  return {pronta:!blocking(issues).length,issues,totais:built.totais,interestadual:built.interestadual,provedor:config?.provedor??SIMULATOR,ambiente:config?.ambiente??'homologacao',
+   natureza_operacao:String(payload.naturezaOperacao),tipo_operacao:Number(payload.tipoOperacao),
+   referencias:data.chaves,destinatario:String(data.customer.nome||''),
+   itens:(payload.items as Row[]).map(item=>({descricao:item.descricao,quantidade:item.quantidade,valor_total:item.valorTotal,ncm:item.ncm,cfop:item.cfop,cst:item.cst??null,csosn:item.csosn??null,
+    nfe_referenciada:item.nfeReferenciada??null})),notas:await returnNotes(client,company,origem)}
+ })
+}
+
+/** Rascunho da NF-e de devolução (uma por devolução, enquanto não cancelada). Emitir é a ação "emitir" da nota. */
+export async function createReturnInvoice(company:number,actor:number,input:ReturnInvoiceCreate,key:string){
+ context(company,actor);const data=returnInvoiceCreateSchema.parse(input)
+ return withTransaction(async client=>{
+  const config=await fiscalConfig(client,company)
+  adapterOf(config?.provedor)
+  const external=`nfe-${fingerprint({company,key})}`
+  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`erp:nfe-devolucao:${company}:${originKey(data.origem)}`])
+  const existing=(await query(client,'SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND referencia_externa=$2 FOR UPDATE',[company,external]))[0]
+  if(existing){if(!await replay(client,company,actor,existing,'criar',key,data))throw new ErpDomainError('IDEMPOTENCY_CONFLICT','Referência de operação já existente.',409);return {record:publicRecord(existing),reused:true}}
+  const open=(await returnNotes(client,company,data.origem)).find(note=>!['cancelada','denegada'].includes(note.status))
+  if(open)throw new ErpDomainError('INVALID_STATE',`Esta devolução já tem uma NF-e (${open.status.replaceAll('_',' ')}). Abra a nota existente.`,409,{nota_id:open.id})
+  const source=await returnData(client,company,data.origem,true)
+  if(!source.lines.length)throw new ErpDomainError('VALIDATION_ERROR','A devolução não tem produtos para a nota.',422)
+  const built=buildReturn(source,config,external,data.observacoes)
+  const errors=blocking(built.issues)
+  if(errors.length)throw new ErpDomainError('VALIDATION_ERROR',`A nota tem ${errors.length} problema(s) para corrigir antes: ${errors.map(issue=>issue.mensagem).join(' ')}`,422,{campos:errors})
+  const created=(await query(client,`INSERT INTO erp.notas_fiscais(empresa_id,entidade_id,venda_id,compra_id,configuracao_fiscal_id,tipo,direcao,finalidade,status,natureza_operacao,referencia_externa,provedor,ambiente,modelo_emissao,
+   valor_produtos,valor_total,destinatario_documento,emitente_snapshot,destinatario_snapshot,integracao_snapshot,metadata,criado_por,atualizado_por)
+   VALUES($1,$2,$3,$4,$5,'nfe','saida','devolucao','rascunho',$6,$7,$8,$9,'nfe',$10,$11,$12,$13::jsonb,$14::jsonb,$15::jsonb,$16::jsonb,$17,$17) RETURNING *`,
+   [company,source.entidade_id,source.venda_id,source.compra_id,config!.id,(built.payload as Row).naturezaOperacao,external,config!.provedor,config!.ambiente==='producao'?'producao':'homologacao',
+    built.totais.produtos,built.totais.total,String(source.customer.documento||'').replace(/\D/g,'')||null,JSON.stringify(issuer(config)),JSON.stringify(source.customer),
+    JSON.stringify({numeracao:'provedor',payload:built.payload}),JSON.stringify({origem:data.origem,observacoes:data.observacoes??null}),actor]))[0]
+  await children(client,company,actor,created,source.lines as Row[],built.payload as Row)
+  await history(client,company,actor,created,'criada',null,'rascunho',{origem:data.origem})
+  await recordOperation(client,company,actor,created,'criar',key,data)
+  return {record:publicRecord(created),reused:false,avisos:built.issues.filter(issue=>issue.gravidade==='aviso')}
+ })
 }

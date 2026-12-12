@@ -1,4 +1,4 @@
-import type {FiscalCorrectionResult,FiscalProductInvoiceAdapter,FiscalProductInvoiceFile,FiscalProviderError,FiscalProviderFile,FiscalProviderResult,
+import type {FiscalCorrectionResult,FiscalNumberDisableResult,FiscalProductInvoiceAdapter,FiscalProductInvoiceFile,FiscalProviderError,FiscalProviderFile,FiscalProviderResult,
  FiscalValidation} from '../../../shared/fiscalContracts'
 
 // NF-e (modelo 55) e NFC-e (65) pela Notaas (https://docs.notaas.com.br/docs/nfe). O emitente vem da conta da empresa na
@@ -159,6 +159,21 @@ export function createNotaasNfeAdapter(options:{send?:Send;base?:string}={}):Fis
    if(tipo==='danfe'&&bytes.subarray(0,4).toString('latin1')!=='%PDF')throw new Error('O provedor não devolveu um PDF.')
    if(tipo!=='danfe'&&!/^\s*(<\?xml|<)/.test(bytes.subarray(0,64).toString('utf8')))throw new Error('O provedor não devolveu um XML.')
    return {bytes,content_type:tipo==='danfe'?'application/pdf':'application/xml'}
+  },
+  // cStat 102: inutilização homologada; 563: a mesma faixa já foi inutilizada antes (vale como concluída).
+  async disableNumbers({credencial,modelo,serie,ano,inicio,fim,justificativa}):Promise<FiscalNumberDisableResult>{
+   const result=await call('POST','/nfe/inutilizar',credencial,{nNFIni:inicio,...(fim!==inicio?{nNFFin:fim}:{}),justificativa:justificativa.slice(0,255),modelo,
+    ...(serie!=null?{serie}:{}),...(ano!=null?{ano:ano%100}:{})})
+   if(result.kind==='credential')return {status:'falha',codigo:noCredential.codigo,mensagem:noCredential.mensagem!}
+   if(result.kind==='network')return {status:'resultado_desconhecido',codigo:'SEM_RESPOSTA',mensagem:'Sem resposta do provedor. Tente de novo: pedir a mesma faixa outra vez não duplica.'}
+   const body=result.body,cStat=text(body.cStat)
+   if(result.status===200&&(body.inutilized===true||cStat==='102'||cStat==='563'))return {status:'concluida',http_status:200,codigo_status:cStat,
+    protocolo:text(body.nProt)??text(body.idInut),mensagem:text(body.xMotivo)??'Numeração inutilizada na SEFAZ.',...(text(body.xml)?{xml:String(body.xml)}:{})}
+   if(result.status===200)return {status:'falha',http_status:200,codigo_status:cStat,codigo:'INUTILIZACAO_RECUSADA',mensagem:text(body.xMotivo)??'A SEFAZ recusou a inutilização.'}
+   if(result.status===409)return {status:'falha',http_status:409,codigo:'FAIXA_EM_USO',mensagem:errorText(body)??'Há nota emitida ou em processamento nessa faixa de números.'}
+   if(result.status===400||result.status===422)return {status:'falha',http_status:result.status,codigo:errorCode(body)??'DADOS_INVALIDOS',mensagem:errorText(body)??'O provedor recusou o pedido de inutilização.'}
+   const failed=httpResult(result.status,body,'cancelar')
+   return {status:failed.status==='falha'?'falha':'resultado_desconhecido',http_status:result.status,codigo:failed.codigo,mensagem:failed.mensagem!}
   },
  }
 }

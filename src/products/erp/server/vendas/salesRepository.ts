@@ -546,11 +546,17 @@ export async function cancelErpSale(input: IdActionInput & { reason?: string | n
        WHERE empresa_id = $1
          AND venda_id = $2
          AND excluido_em IS NULL
-         AND status NOT IN ('cancelada', 'falha')
+         AND status NOT IN ('cancelada', 'falha', 'rascunho')
        LIMIT 1`,
       [input.tenantId, sale.id],
     )
     exigirRegra(validarCancelamentoVenda({ temNotaAtiva: Boolean(invoiceResult.rows[0]) }))
+    // Rascunho de nota nunca foi ao provedor: some junto com a venda cancelada, sem bloquear o cancelamento.
+    await client.query(
+      `UPDATE erp.notas_fiscais SET excluido_em = now(), versao = versao + 1, atualizado_por = $3
+       WHERE empresa_id = $1 AND venda_id = $2 AND excluido_em IS NULL AND status = 'rascunho'`,
+      [input.tenantId, sale.id, input.actorId],
+    )
 
     const chargeResult = await client.query(
       `SELECT cobrancas.id

@@ -3,7 +3,7 @@
 // assíncrona, erros, consulta, cancelamento, carta de correção, arquivos) e avisos nfe.* assinados.
 import assert from 'node:assert/strict'
 import {createHmac} from 'node:crypto'
-import {buildNfePayload,cfopFor,spreadDiscount,type NfeInput} from '../../src/products/erp/server/fiscal/nfe/nfePayload'
+import {buildNfePayload,cfopFor,returnCfop,spreadDiscount,type NfeInput} from '../../src/products/erp/server/fiscal/nfe/nfePayload'
 import {createNotaasNfeAdapter,nfeKeyParts,notaasNfeStatus} from '../../src/products/erp/server/fiscal/providers/notaasNfe'
 import {createNotaasProvider} from '../../src/products/erp/server/fiscal/providers/notaas'
 
@@ -96,6 +96,12 @@ async function main(){
   assert.deepEqual((imune.payload as any).items[0].ibscbs,{cst:'410',cClassTrib:'410999'}) // eslint-disable-line @typescript-eslint/no-explicit-any
   const fallback=buildNfePayload(base({config:{...config,ibscbs_cst_padrao:'000',ibscbs_classificacao_padrao:'000001'},items:[{...simplesItem,produto:{...product,ibscbs_cst:null,ibscbs_classificacao:null}}],sale:{numero:'V-12',total:280,frete:0}}))
   assert.equal((fallback.payload as any).items[0].ibscbs.cClassTrib,'000001') // eslint-disable-line @typescript-eslint/no-explicit-any
+ })
+ await check('devolução: CFOP da devolução de venda (1201/1202/1411, 2xxx fora do estado) e de compra (5202/5411); NFC-e não serve de devolução',()=>{
+  assert.deepEqual([returnCfop('venda','5102',false,false),returnCfop('venda','5101',false,false),returnCfop('venda','5405',false,true),returnCfop('venda','6102',true,false)],['1202','1201','1411','2202'])
+  assert.deepEqual([returnCfop('compra','5102',false,false),returnCfop('compra','5102',true,true)],['5202','6411'])
+  const built=buildNfePayload(base({modelo:65,devolucao:{tipo:'venda',chaves:[],referencias:[null]}}))
+  for(const campo of ['modelo','nfeReferenciada','itens[0].nfeReferenciada'])assert.ok(built.issues.some(issue=>issue.campo===campo),campo)
  })
  await check('montagem: problemas de cadastro viram lista por campo (NCM, CFOP, alíquota, endereço, IE, serviços na venda)',()=>{
   const built=buildNfePayload(base({config:{...config,inscricao_estadual:''},customer:{...customer,codigo_municipio:''},

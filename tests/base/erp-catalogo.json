@@ -1,5 +1,5 @@
 {
- "date": "2026-12-12T15:14:59.966Z",
+ "date": "2026-12-12T15:25:43.772Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -14586,6 +14586,328 @@
    "column_default": null,
    "numeric_precision": null,
    "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "configuracao_fiscal_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "provedor",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "ambiente",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "modelo",
+   "data_type": "smallint",
+   "udt_name": "int2",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 16,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "serie",
+   "data_type": "integer",
+   "udt_name": "int4",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 32,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "ano",
+   "data_type": "smallint",
+   "udt_name": "int2",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 16,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "numero_inicial",
+   "data_type": "integer",
+   "udt_name": "int4",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 32,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "numero_final",
+   "data_type": "integer",
+   "udt_name": "int4",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 32,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "justificativa",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "status",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'enviando'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "protocolo",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "codigo_status",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "mensagem",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "xml",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "chave_operacao",
+   "data_type": "uuid",
+   "udt_name": "uuid",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "tentativas",
+   "data_type": "integer",
+   "udt_name": "int4",
+   "is_nullable": "NO",
+   "column_default": "0",
+   "numeric_precision": 32,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "concluida_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "criado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "criado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "atualizado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "atualizado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
    "is_identity": "NO",
    "is_generated": "NEVER",
    "generation_expression": null
@@ -34408,6 +34730,182 @@
   },
   {
    "schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "name": "inutilizacoes_nfe_ambiente_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((ambiente = ANY (ARRAY['homologacao'::text, 'producao'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "name": "inutilizacoes_nfe_ano_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((ano >= 2000) AND (ano <= 2099)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "name": "inutilizacoes_nfe_atualizado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (atualizado_por) REFERENCES shared.usuarios(id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "name": "inutilizacoes_nfe_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((numero_final >= numero_inicial) AND (numero_final <= (numero_inicial + 999))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "name": "inutilizacoes_nfe_check1",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((status <> 'concluida'::text) OR ((concluida_em IS NOT NULL) AND (protocolo IS NOT NULL))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "name": "inutilizacoes_nfe_codigo_status_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((codigo_status IS NULL) OR (length(codigo_status) <= 10)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "name": "inutilizacoes_nfe_criado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (criado_por) REFERENCES shared.usuarios(id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "name": "inutilizacoes_nfe_empresa_id_chave_operacao_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, chave_operacao)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "name": "inutilizacoes_nfe_empresa_id_configuracao_fiscal_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, configuracao_fiscal_id) REFERENCES erp.configuracoes_fiscais(empresa_id, id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "name": "inutilizacoes_nfe_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "name": "inutilizacoes_nfe_empresa_id_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "name": "inutilizacoes_nfe_justificativa_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((length(btrim(justificativa)) >= 15) AND (length(btrim(justificativa)) <= 255)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "name": "inutilizacoes_nfe_mensagem_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((mensagem IS NULL) OR (length(mensagem) <= 1000)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "name": "inutilizacoes_nfe_modelo_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((modelo = ANY (ARRAY[55, 65])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "name": "inutilizacoes_nfe_numero_inicial_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((numero_inicial >= 1) AND (numero_inicial <= 999999999)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "name": "inutilizacoes_nfe_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "name": "inutilizacoes_nfe_protocolo_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((protocolo IS NULL) OR (length(protocolo) <= 60)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "name": "inutilizacoes_nfe_provedor_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((provedor ~ '^[a-z][a-z0-9_]{1,63}$'::text) AND (provedor <> 'simulador_local'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "name": "inutilizacoes_nfe_serie_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((serie IS NULL) OR ((serie >= 0) AND (serie <= 999))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "name": "inutilizacoes_nfe_status_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((status = ANY (ARRAY['enviando'::text, 'concluida'::text, 'falha'::text, 'incerta'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "name": "inutilizacoes_nfe_tentativas_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((tentativas >= 0))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "name": "inutilizacoes_nfe_xml_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((xml IS NULL) OR (length(xml) <= 200000)))"
+  },
+  {
+   "schema": "erp",
    "table_name": "inventarios",
    "name": "inventarios_atualizado_por_fkey",
    "type": "f",
@@ -41666,6 +42164,55 @@
   },
   {
    "schemaname": "erp",
+   "tablename": "inutilizacoes_nfe",
+   "indexname": "inutilizacoes_nfe_atualizado_por_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX inutilizacoes_nfe_atualizado_por_idx ON erp.inutilizacoes_nfe USING btree (atualizado_por)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "inutilizacoes_nfe",
+   "indexname": "inutilizacoes_nfe_configuracao_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX inutilizacoes_nfe_configuracao_idx ON erp.inutilizacoes_nfe USING btree (empresa_id, configuracao_fiscal_id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "inutilizacoes_nfe",
+   "indexname": "inutilizacoes_nfe_criado_por_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX inutilizacoes_nfe_criado_por_idx ON erp.inutilizacoes_nfe USING btree (criado_por)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "inutilizacoes_nfe",
+   "indexname": "inutilizacoes_nfe_empresa_id_chave_operacao_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX inutilizacoes_nfe_empresa_id_chave_operacao_key ON erp.inutilizacoes_nfe USING btree (empresa_id, chave_operacao)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "inutilizacoes_nfe",
+   "indexname": "inutilizacoes_nfe_empresa_id_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX inutilizacoes_nfe_empresa_id_id_key ON erp.inutilizacoes_nfe USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "inutilizacoes_nfe",
+   "indexname": "inutilizacoes_nfe_empresa_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX inutilizacoes_nfe_empresa_idx ON erp.inutilizacoes_nfe USING btree (empresa_id, criado_em DESC)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "inutilizacoes_nfe",
+   "indexname": "inutilizacoes_nfe_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX inutilizacoes_nfe_pkey ON erp.inutilizacoes_nfe USING btree (id)"
+  },
+  {
+   "schemaname": "erp",
    "tablename": "inventarios",
    "indexname": "inventarios_numero_unico_idx",
    "tablespace": null,
@@ -45512,6 +46059,36 @@
   },
   {
    "schemaname": "erp",
+   "tablename": "inutilizacoes_nfe",
+   "policyname": "atualizar_inutilizacao_nfe",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "UPDATE",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.vendas.gerenciar'::text)",
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.vendas.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "inutilizacoes_nfe",
+   "policyname": "inserir_inutilizacao_nfe",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "INSERT",
+   "qual": null,
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.vendas.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "inutilizacoes_nfe",
+   "policyname": "ler_inutilizacao_nfe",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "SELECT",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.vendas.visualizar'::text)",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
    "tablename": "inventarios",
    "policyname": "inventarios_delete_policy",
    "permissive": "PERMISSIVE",
@@ -47769,6 +48346,14 @@
   {
    "schema": "erp",
    "relname": "importacoes_dados_linhas",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "inutilizacoes_nfe",
    "relrowsecurity": true,
    "relforcerowsecurity": false,
    "relkind": "r",
@@ -52665,6 +53250,18 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "grantee": "erp_runtime",
+   "privilege_type": "INSERT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
    "table_name": "inventarios",
    "grantee": "erp_runtime",
    "privilege_type": "DELETE"
@@ -53936,6 +54533,69 @@
    "column_name": "webhook_segredo_cifrado",
    "grantee": "erp_runtime",
    "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "atualizado_em",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "atualizado_por",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "codigo_status",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "concluida_em",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "mensagem",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "protocolo",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "status",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "tentativas",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "inutilizacoes_nfe",
+   "column_name": "xml",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
   }
  ],
  "perfis": [
@@ -54660,6 +55320,9 @@
   },
   {
    "version": "20261212120000"
+  },
+  {
+   "version": "20261212130000"
   }
  ]
 }
