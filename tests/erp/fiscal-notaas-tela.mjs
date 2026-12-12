@@ -12,7 +12,9 @@ import {randomBytes,randomUUID} from 'node:crypto'
 const ROOT=process.cwd(),OUT=process.argv[2]||ROOT+'/.cache/erp-ui/notaas'
 mkdirSync(OUT,{recursive:true})
 const require=createRequire(ROOT+'/package.json')
-const {chromium}=require('playwright')
+// Playwright do ambiente ou o playwright-core do projeto (no CI, com o Chromium instalado por ele; ERP_UI_CHROMIUM aponta outro).
+let chromium,launchOptions={}
+try{({chromium}=require('playwright'))}catch{({chromium}=require('playwright-core'));if(process.env.ERP_UI_CHROMIUM)launchOptions={executablePath:process.env.ERP_UI_CHROMIUM}}
 
 // ---------- Notaas falsa
 const notaas={invoices:new Map(),endpoints:new Map(),log:[]}
@@ -50,7 +52,7 @@ const base=await new Promise((done,fail)=>{const t=setTimeout(()=>fail(new Error
  server.once('exit',c=>fail(new Error('servidor saiu '+c)))})
 const api=async(path,init={})=>{const r=await fetch(base+path,{...init,headers:{'content-type':'application/json','x-test-identity':'owner-a',...(init.headers||{})}});return {status:r.status,data:await r.json().catch(()=>null)}}
 
-const browser=await chromium.launch()
+const browser=await chromium.launch(launchOptions)
 const page=await browser.newPage({viewport:{width:1366,height:900},locale:'pt-BR'})
 const problemas=[];page.on('pageerror',e=>problemas.push('erro na tela: '+e.message));page.on('response',r=>{if(r.status()>=500)problemas.push(`${r.status()} ${new URL(r.url()).pathname}`)})
 page.on('dialog',d=>d.accept())

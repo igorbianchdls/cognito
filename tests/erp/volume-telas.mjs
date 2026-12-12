@@ -9,7 +9,7 @@ import { createInterface } from 'node:readline'
 import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
 let chromium, launchOptions = {}
-try { ({ chromium } = require('playwright')) } catch { ({ chromium } = require('playwright-core')); launchOptions = { executablePath: process.env.ERP_UI_CHROMIUM || '/opt/pw-browsers/chromium' } }
+try { ({ chromium } = require('playwright')) } catch { ({ chromium } = require('playwright-core')); if (process.env.ERP_UI_CHROMIUM) launchOptions = { executablePath: process.env.ERP_UI_CHROMIUM } }
 const N = Number(process.argv.find(a => /^\d+$/.test(a))) || 20000
 const limitArg = process.argv.indexOf('--limite-ms'), limite = limitArg > 0 ? Number(process.argv[limitArg + 1]) : 4000
 const root = resolve('.')

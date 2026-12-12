@@ -1,6 +1,7 @@
 # Produto: tipos, lint (tudo menos o marketing), smokes dos servidores MCP (ChatGPT e Claude) em bancos isolados (PGlite),
 # as regras de acesso de Drive, Analytics e Inbox num Postgres de verdade (migrações aplicadas do zero)
-# e o build de produção, para um erro de build aparecer aqui e não só na Vercel.
+# e o build de produção, para um erro de build aparecer aqui e não só na Vercel. Em paralelo, o job "telas" abre as
+# telas reais do ERP num Chromium (Playwright) com o servidor em modo de teste e banco em memória.
 # Nenhum teste acessa o banco de produção nem precisa de segredos.
 name: Produtos
 
@@ -49,3 +50,30 @@ jobs:
         run: pnpm test:banco
       - name: Build de produção
         run: pnpm build
+
+  telas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Chromium do Playwright
+        run: node node_modules/playwright-core/cli.js install --with-deps chromium
+      - name: Telas do ERP (cadastros, vendas, compras, financeiro, estoque, perfis)
+        run: pnpm erp:telas-ui
+      - name: Notas de serviço com a Notaas (falsa, local)
+        run: pnpm erp:fiscal-notaas-tela
+      - name: Telas novas do fiscal (notas recebidas, todas as notas, lote, regras fiscais)
+        run: pnpm erp:fiscal-telas-novas
+      - name: Capturas das telas (se falhar)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-telas
+          path: .cache/erp-ui/**/*.png
+          if-no-files-found: ignore

@@ -105,7 +105,7 @@ try {
   postgres=load('@/lib/postgres')
   const routes=load('@/products/erp/api/routeCatalog').ERP_API_ROUTES.map(route=>({...route,module:load(resolve(root,route.route)),segments:route.path.split('/').filter(Boolean)}))
     .sort((a,b)=>b.segments.length-a.segments.length || a.segments.filter(part=>part.startsWith('[')).length-b.segments.filter(part=>part.startsWith('[')).length)
-  const actors={'owner-a':{tenantId:1,userId:1},'owner-b':{tenantId:2,userId:1},reader:{tenantId:1,userId:2},seller:{tenantId:1,userId:3},consulta:{tenantId:1,userId:4},vendas:{tenantId:1,userId:5},estoque:{tenantId:1,userId:6},financeiro:{tenantId:1,userId:7},compras:{tenantId:1,userId:8},contador:{tenantId:1,userId:9}}
+  const actors={'owner-a':{tenantId:1,userId:1},'owner-b':{tenantId:2,userId:1},reader:{tenantId:1,userId:2},seller:{tenantId:1,userId:3},consulta:{tenantId:1,userId:4},vendas:{tenantId:1,userId:5},estoque:{tenantId:1,userId:6},financeiro:{tenantId:1,userId:7},compras:{tenantId:1,userId:8},contador:{tenantId:1,userId:9},'leitor-v1':{tenantId:1,userId:90}}
   // --serve-ui: abre as telas reais do ERP no navegador (tests/erp/telas-ui.mjs), com a pessoa dona da empresa A.
   const serveUi=process.argv.includes('--serve-ui')
   // Pessoas com os perfis reais "consulta", "vendas" e "estoque" (o navegador escolhe pelo cookie "identidade").
@@ -1080,6 +1080,69 @@ try {
     assert.equal(previa.status,'preview');assert(previa.rascunho_id);assert.equal(previa.confirmar.argumentos.rascunho_id,previa.rascunho_id)
     const salvo=await rodar('definir_meta_venda',{rascunho_id:previa.rascunho_id});assert.equal(salvo.status,'saved',JSON.stringify(salvo))
     await assert.rejects(rodar('definir_meta_venda',{rascunho_id:previa.rascunho_id}),e=>e.code==='DRAFT_EXPIRED','o mesmo rascunho não executa duas vezes')
+  })
+  await check('Fiscal: permissões por perfil, isolamento entre empresas, API v1 e conector das notas',async()=>{
+    // Regras fiscais: vendedor lê, mas não cria, altera nem apaga; a dona da empresa cria.
+    const regra={nome:'Regra HTTP A',cfop:'5102',csosn:'102',ncm_prefixo:'94'}
+    assert.equal((await call('/api/erp/regras-fiscais',{token:'seller'})).status,200)
+    assert.equal((await call('/api/erp/regras-fiscais',{method:'POST',token:'seller',body:regra})).status,403)
+    assert.equal((await call('/api/erp/regras-fiscais',{method:'POST',token:'leitor-v1',body:regra})).status,403)
+    const criada=await call('/api/erp/regras-fiscais',{method:'POST',body:regra});assert.equal(criada.status,201,JSON.stringify(criada.data))
+    const regraId=criada.data.record?.id??criada.data.id;assert(regraId,JSON.stringify(criada.data))
+    assert.equal((await call('/api/erp/regras-fiscais/'+regraId,{method:'PUT',token:'seller',body:{dados:{...regra,nome:'Mudada'}}})).status,403)
+    assert.equal((await call('/api/erp/regras-fiscais/'+regraId,{method:'DELETE',token:'seller'})).status,403)
+    // Empresa B não vê nem altera a regra da A.
+    const listaB=await call('/api/erp/regras-fiscais',{token:'owner-b'});assert.equal(listaB.status,200)
+    assert(!listaB.data.records.some(r=>r.nome==='Regra HTTP A'),'regra da A não aparece para a B')
+    assert([403,404].includes((await call('/api/erp/regras-fiscais/'+regraId,{method:'PUT',token:'owner-b',body:{dados:{...regra,nome:'Invadida'}}})).status))
+    assert([403,404].includes((await call('/api/erp/regras-fiscais/'+regraId,{method:'DELETE',token:'owner-b'})).status))
+    assert.equal((await db.query('SELECT nome FROM erp.regras_fiscais WHERE id=$1 AND excluido_em IS NULL',[regraId])).rows[0]?.nome,'Regra HTTP A')
+    // Notas recebidas: sem permissão de compras não vê nem sincroniza; a B não vê a nota da A.
+    const [recebida]=(await db.query(`INSERT INTO erp.notas_recebidas(empresa_id,provedor,tipo,chave_acesso,emitente_documento,emitente_nome,numero,serie,valor_total,data_emissao)
+      VALUES(1,'notaas','nfe',$1,'11222333000181','Fornecedor HTTP','77','1',150,now()) RETURNING id`,['35261211222333000181550010000000771000000771'])).rows
+    assert.equal((await call('/api/erp/notas-recebidas',{token:'seller'})).status,403)
+    assert.equal((await call('/api/erp/notas-recebidas',{method:'POST',token:'seller',body:{acao:'sincronizar'}})).status,403)
+    assert.equal((await call('/api/erp/notas-recebidas/'+recebida.id,{method:'POST',token:'seller',body:{acao:'manifestar',evento:'ciencia'}})).status,403)
+    const minhas=await call('/api/erp/notas-recebidas');assert.equal(minhas.status,200,JSON.stringify(minhas.data));assert(minhas.data.records.some(r=>String(r.id)===String(recebida.id)))
+    const deB=await call('/api/erp/notas-recebidas',{token:'owner-b'});assert.equal(deB.status,200);assert(!deB.data.records.some(r=>String(r.id)===String(recebida.id)))
+    assert([403,404].includes((await call('/api/erp/notas-recebidas/'+recebida.id,{method:'POST',token:'owner-b',body:{acao:'manifestar',evento:'ciencia'}})).status))
+    assert.equal((await db.query('SELECT manifestacao FROM erp.notas_recebidas WHERE id=$1',[recebida.id])).rows[0].manifestacao,null,'nada foi manifestado')
+    // Todas as notas: a lista da A tem as NFS-e simuladas; a B não vê nenhuma da A; filtro inválido é recusado.
+    const docsA=await call('/api/erp/documentos-fiscais?por_pagina=100');assert.equal(docsA.status,200,JSON.stringify(docsA.data))
+    assert(docsA.data.records.length>0&&docsA.data.records.some(r=>r.tipo==='nfse'),'NFS-e simuladas na lista')
+    const idsA=new Set(docsA.data.records.map(r=>String(r.id)))
+    const docsB=await call('/api/erp/documentos-fiscais?por_pagina=100',{token:'owner-b'});assert.equal(docsB.status,200);assert(!docsB.data.records.some(r=>idsA.has(String(r.id))))
+    assert.equal((await call('/api/erp/documentos-fiscais?tipo=boleto')).status,400)
+    assert.equal((await call('/api/erp/documentos-fiscais',{token:'leitor-v1'})).status,403,'sem vendas.visualizar')
+    const umaA=docsA.data.records[0].id
+    assert.equal((await call(`/api/erp/documentos-fiscais/${umaA}/email`,{method:'POST',token:'leitor-v1',body:{}})).status,403)
+    assert([403,404].includes((await call(`/api/erp/documentos-fiscais/${umaA}/email`,{method:'POST',token:'owner-b',body:{para:'x@example.invalid'}})).status),'a B não manda a nota da A')
+    // Lote: leitura pelo vendedor, gravação negada ao leitor, corpo conferido.
+    assert.equal((await call('/api/erp/notas-produto/lote',{token:'seller'})).status,200)
+    assert.equal((await call('/api/erp/notas-produto/lote',{method:'POST',token:'leitor-v1',body:{chave_operacao:'6f9d1f9e-2c39-4b1a-9a52-9a3cba0d1a12',venda_ids:[1]}})).status,403)
+    assert.equal((await call('/api/erp/notas-produto/lote',{method:'POST',body:{chave_operacao:'6f9d1f9e-2c39-4b1a-9a52-9a3cba0d1a12',venda_ids:Array.from({length:51},(_,i)=>i+1)}})).status,422,'no máximo 50 vendas')
+    // API v1: lista com filtros e resumo, pacote do contador em zip, NF-e de outra empresa não existe.
+    const v1lista=await v1call(opV1('notas.listar'),dono,{query:{tipo:'nfse',por_pagina:'100'}});assert.equal(v1lista.status,200,await v1lista.clone().text())
+    const corpoLista=await v1lista.json();assert(corpoLista.records.length>0&&corpoLista.records.every(r=>r.tipo==='nfse'));assert.equal(typeof corpoLista.summary.emitidas,'number')
+    assert.equal((await v1call(opV1('notas.listar'),leitor)).status,403)
+    const [{mes}]=(await db.query(`SELECT to_char(COALESCE(emitida_em,autorizada_em,criado_em) AT TIME ZONE 'America/Sao_Paulo','YYYY-MM') mes FROM erp.notas_fiscais WHERE empresa_id=1 AND status IN ('emitida','cancelada') AND excluido_em IS NULL ORDER BY id LIMIT 1`)).rows
+    const pacote=await v1call(opV1('notas.pacote'),dono,{query:{mes}});assert.equal(pacote.status,200,await pacote.clone().text())
+    const {unzipSync,strFromU8}=await import('fflate'),zip=unzipSync(new Uint8Array(await pacote.arrayBuffer()))
+    assert(zip['notas.csv']&&zip['LEIA-ME.txt']);const csv=strFromU8(zip['notas.csv'])
+    assert(csv.split('\r\n').filter(Boolean).length>=2,'ao menos uma nota na planilha');assert.match(csv,/nfse;saida/);assert.match(strFromU8(zip['LEIA-ME.txt']),/simuladas/)
+    assert.equal((await v1call(opV1('notas.pacote'),dono,{query:{mes:'2026-13'}})).status,400)
+    const nfseId=String(corpoLista.records[0].id)
+    assert.equal((await v1call(opV1('nfe.ler'),dono,{caminho:{id:nfseId}})).status,404,'NFS-e não é lida como NF-e')
+    assert.equal((await v1call(opV1('nfe.lote.elegiveis'),dono)).status,200)
+    // Conector: as ferramentas novas existem e respeitam a empresa.
+    const {ferramentasDaApi}=load('@/products/mcpcore/domains/erp/tools/apiV1')
+    const {runWithErpDatabaseContext}=load('@/lib/erpDatabaseContext')
+    const principal={userId:1,clerkUserId:'local_owner',clientId:'t',scopes:['erp:read','erp:write'],companies:[]}
+    const rodar=(nome,input,empresa=1)=>{const t=ferramentasDaApi.find(f=>f.name===nome);assert(t,nome);return runWithErpDatabaseContext({tenantId:empresa,userId:1},()=>t.execute({},empresa,t.schema.parse(input),{origin:'http://127.0.0.1',userId:1,principal}))}
+    const pelaFerramenta=await rodar('listar_notas_fiscais',{});assert(pelaFerramenta.records.some(r=>idsA.has(String(r.id))))
+    const pelaFerramentaB=await rodar('listar_notas_fiscais',{},2);assert(!pelaFerramentaB.records.some(r=>idsA.has(String(r.id))))
+    await assert.rejects(rodar('obter_nota_produto',{id:nfseId}),e=>e.code==='NOT_FOUND'||e.status===404,'NFS-e não sai como NF-e pelo conector')
+    return {regra:regraId,recebida:recebida.id,notas:docsA.data.records.length,mes}
   })
   await check('Volume: vendas, títulos e parcelas aos milhares; listas, DRE, fluxo de caixa, atrasos e dashboards respondem no limite',async()=>{
     // Copia uma venda, um título e uma parcela reais do teste (mesmas colunas e regras), com ids e números novos.

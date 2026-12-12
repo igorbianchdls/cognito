@@ -12,7 +12,7 @@ import { createRequire } from 'node:module'
 // Playwright do ambiente (com o navegador já instalado) ou o playwright-core do projeto com um Chromium indicado.
 const require = createRequire(import.meta.url)
 let chromium, launchOptions = {}
-try { ({ chromium } = require('playwright')) } catch { ({ chromium } = require('playwright-core')); launchOptions = { executablePath: process.env.ERP_UI_CHROMIUM || '/opt/pw-browsers/chromium' } }
+try { ({ chromium } = require('playwright')) } catch { ({ chromium } = require('playwright-core')); if (process.env.ERP_UI_CHROMIUM) launchOptions = { executablePath: process.env.ERP_UI_CHROMIUM } }
 const root = resolve('.'), shots = resolve('.cache/erp-ui/telas')
 mkdirSync(shots, { recursive: true })
 execFileSync(process.execPath, ['tests/erp/telas-ui-build.mjs'], { cwd: root, stdio: 'inherit' })

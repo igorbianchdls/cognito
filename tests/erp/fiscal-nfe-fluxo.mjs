@@ -45,6 +45,8 @@ globalThis.fetch=async(input,init={})=>{
   const key=headers['idempotency-key'],existing=[...notaas.invoices.values()].find(i=>i.key===key)
   if(existing)return Response.json({queued:true,invoiceId:existing.id,status:existing.status,idempotentReplay:true},{status:202})
   const next=notaas.nextEmit;notaas.nextEmit=null
+ notaas.emitCount=(notaas.emitCount||0)+1
+ if(notaas.failEmitAt===notaas.emitCount){notaas.failEmitAt=null;return Response.json({error:'Emitente sem certificado A1 válido'},{status:422})}
   if(next==='network'){const id=uuid();notaas.invoices.set(id,{id,key,status:'queued',body,view:{status:'queued'}});throw new TypeError('fetch failed')}
   const id=uuid();notaas.invoices.set(id,{id,key,status:'queued',body,view:{status:'queued'},correcoes:[]});return Response.json({queued:true,invoiceId:id,status:'queued'},{status:202})
  }
@@ -483,6 +485,49 @@ async function main(){
   const csv=strFromU8(zip['notas.csv'])
   assert.equal(zip['notas.csv'][0],0xef);assert.match(csv,/^\uFEFF?tipo;direcao;finalidade/);assert.match(csv,/;\d{4}-\d{2}-\d{2};/);assert.equal(csv.trim().split('\r\n').length-1,pack.quantidade)
   await assert.rejects(as(()=>docsRepo.buildAccountantPackage(1,'2026-13')),/Mês inválido/)
+ })
+
+ await check('lote com falha no meio: a venda recusada pelo provedor vira falha com motivo e as outras seguem; repetir só tenta a que falhou; pacote do contador com NFS-e real e notas de compra',async()=>{
+  const a=await sale(),b=await sale(),c=await sale(),key=randomUUID()
+  notaas.failEmitAt=(notaas.emitCount||0)+2
+  const out=await as(()=>batchRepo.emitProductInvoiceBatch(1,1,{chave_operacao:key,venda_ids:[a,b,c]}))
+  const by=Object.fromEntries(out.resultados.map(r=>[Number(r.venda_id),r]))
+  assert.deepEqual([by[a].status,by[b].status,by[c].status],['aguardando','falha','aguardando'],JSON.stringify(out))
+  assert.ok(by[b].mensagem&&by[b].mensagem.length>3,'falha com motivo');assert.deepEqual([out.resumo.aguardando,out.resumo.falhas],[2,1])
+  const sent=notaas.calls.filter(x=>x.path.endsWith('/nfe/emitir')).length
+  const again=await as(()=>batchRepo.emitProductInvoiceBatch(1,1,{chave_operacao:key,venda_ids:[a,b,c]}))
+  const by2=Object.fromEntries(again.resultados.map(r=>[Number(r.venda_id),r]))
+  assert.equal(by2[b].status,'aguardando',JSON.stringify(again));assert.equal(notaas.calls.filter(x=>x.path.endsWith('/nfe/emitir')).length,sent+1,'só a que falhou foi reenviada')
+  assert.equal((await one(`SELECT count(*)::int AS n FROM erp.notas_fiscais WHERE venda_id=ANY($1) AND excluido_em IS NULL`,[[a,b,c]])).n,3,'uma nota por venda')
+  // Lote novo: uma venda recusada é reenviada (a mesma nota); a que já está em andamento não ganha outra nota.
+  const d=await sale();notaas.failEmitAt=(notaas.emitCount||0)+1
+  const third=await as(()=>batchRepo.emitProductInvoiceBatch(1,1,{chave_operacao:randomUUID(),venda_ids:[d]}));assert.equal(third.resultados[0].status,'falha')
+  assert.ok((await as(()=>batchRepo.listBatchEligibleSales(1))).records.some(r=>Number(r.id)===d),'recusada volta para a lista do lote')
+  const fourth=await as(()=>batchRepo.emitProductInvoiceBatch(1,1,{chave_operacao:randomUUID(),venda_ids:[d,b]}))
+  const by4=Object.fromEntries(fourth.resultados.map(r=>[Number(r.venda_id),r]))
+  assert.equal(by4[d].status,'aguardando',JSON.stringify(fourth));assert.equal(by4[d].nota_id,third.resultados[0].nota_id,'reenvia a mesma nota')
+  assert.equal(by4[b].status,'falha');assert.match(by4[b].mensagem,/já tem uma NF-e/)
+  assert.equal((await one(`SELECT count(*)::int AS n FROM erp.notas_fiscais WHERE venda_id=ANY($1) AND excluido_em IS NULL`,[[b,d]])).n,2)
+  // NFS-e real emitida com XML guardado e uma nota de compra (entrada) entram no pacote do mês.
+  const docs=load('@/products/erp/server/fiscal/documentosOficiais')
+  const nfse=await one(`INSERT INTO erp.notas_fiscais(empresa_id,entidade_id,tipo,direcao,finalidade,provedor,ambiente,configuracao_fiscal_id,modelo_emissao,integracao_snapshot,emitente_snapshot,status,numero,serie,valor_total,emitida_em,natureza_operacao,destinatario_snapshot,provedor_documento_id,referencia_externa)
+   SELECT 1,101,'nfse','saida','normal',c.provedor,c.ambiente,c.id,'nfse_nacional','{"numeracao":"provedor"}'::jsonb,'{"razao_social":"Empresa Teste"}'::jsonb,'emitida','9001','1',480,now(),'Prestação de serviço','{"nome":"Tomador Real Ltda"}'::jsonb,gen_random_uuid()::text,'teste-nfse-9001'
+   FROM erp.configuracoes_fiscais c WHERE c.empresa_id=1 AND c.excluido_em IS NULL ORDER BY c.id DESC LIMIT 1 RETURNING id`)
+  await as(()=>docs.storeOfficialFile({company:1,noteId:Number(nfse.id),finalidade:'xml_autorizado',nome:'NFSe-9001.xml',bytes:Buffer.from('<?xml version="1.0"?><NFSe><nNFSe>9001</nNFSe></NFSe>')}))
+  const entrada=await one(`SELECT count(*)::int AS n FROM erp.notas_fiscais WHERE empresa_id=1 AND direcao='entrada' AND status IN ('emitida','cancelada') AND excluido_em IS NULL
+   AND COALESCE(emitida_em,autorizada_em,criado_em)>=date_trunc('month',now() AT TIME ZONE 'America/Sao_Paulo')`)
+  const {unzipSync,strFromU8}=await import('fflate')
+  const month=(await one(`SELECT to_char(now() AT TIME ZONE 'America/Sao_Paulo','YYYY-MM') AS m`)).m
+  const pack=await as(()=>docsRepo.buildAccountantPackage(1,month)),zip=unzipSync(new Uint8Array(pack.bytes)),names=Object.keys(zip),csv=strFromU8(zip['notas.csv'])
+  assert.ok(names.includes('nfse-saida/NFSe-9001.xml'),names.join(','));assert.match(strFromU8(zip['nfse-saida/NFSe-9001.xml']),/9001/)
+  assert.match(csv,/nfse;saida;normal;real;9001;1;emitida;\d{4}-\d{2}-\d{2};/);assert.ok(csv.includes((await one('SELECT nome FROM erp.entidades WHERE id=101')).nome),'contraparte na planilha');assert.match(csv,/;480,00\r\n/)
+  if(entrada.n>0)assert.match(csv,/\r\nnfe;entrada;/,'nota de compra na planilha')
+  else{const compra=await one(`INSERT INTO erp.notas_fiscais(empresa_id,entidade_id,tipo,direcao,finalidade,provedor,status,numero,serie,valor_total,emitida_em,emitente_snapshot)
+    VALUES(1,101,'nfe','entrada','normal','notaas','emitida','555','1',150,now(),'{"razao_social":"Fornecedor Real"}'::jsonb) RETURNING id`)
+   const again2=strFromU8(unzipSync(new Uint8Array((await as(()=>docsRepo.buildAccountantPackage(1,month))).bytes))['notas.csv']);assert.match(again2,/\r\nnfe;entrada;normal;real;555;/);void compra}
+  // Outra empresa: o pacote dela não leva nada da empresa 1.
+  const other=unzipSync(new Uint8Array((await as(()=>docsRepo.buildAccountantPackage(2,month),1,2)).bytes))
+  assert.ok(!Object.keys(other).some(n=>n.includes('9001')));assert.doesNotMatch(strFromU8(other['notas.csv']),/;9001;/)
  })
 
  console.log(JSON.stringify({status:'passed',checks:checks.length,database:'PGlite + catálogo da produção',rede:'nenhuma (Notaas e armazenamento falsos)'}))

@@ -46,7 +46,11 @@ export async function saveFiscalRule(company:number,actor:number,input:FiscalRul
   }
   const row=(await client.query(`UPDATE erp.regras_fiscais SET ${FIELDS.map((key,i)=>`${key}=$${i+3}`).join(',')},versao=versao+1,atualizado_em=now(),atualizado_por=$${FIELDS.length+3}
    WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL AND ($${FIELDS.length+4}::int IS NULL OR versao=$${FIELDS.length+4}) RETURNING *`,[company,id,...params,actor,versao??null])).rows[0] as Row|undefined
-  if(!row)throw new ErpDomainError('STALE_VERSION','A regra mudou ou foi excluída. Abra de novo antes de salvar.',409)
+  if(!row){
+   const exists=(await client.query('SELECT 1 FROM erp.regras_fiscais WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL',[company,id])).rows[0]
+   if(!exists)throw new ErpDomainError('NOT_FOUND','Regra não encontrada.',404)
+   throw new ErpDomainError('STALE_VERSION','A regra mudou desde que foi aberta. Abra de novo antes de salvar.',409)
+  }
   return {record:publicRule(row)}
  })
 }

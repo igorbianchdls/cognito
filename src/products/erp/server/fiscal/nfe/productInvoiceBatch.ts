@@ -1,6 +1,7 @@
 // Emissão de NF-e/NFC-e em lote: para cada venda confirmada escolhida, cria a nota (ou reaproveita a do mesmo lote) e
 // manda emitir. Uma venda por vez; o erro de uma não para as outras. Repetir o lote com a mesma chave não emite duas
-// vezes: cada venda usa uma chave derivada (lote + venda).
+// vezes: cada venda usa uma chave derivada (lote + venda). Uma venda cuja nota foi recusada é reenviada (no mesmo lote
+// repetido ou num lote novo), com os cadastros atuais.
 import {z} from 'zod'
 import {runQuery} from '@/lib/postgres'
 import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
@@ -34,6 +35,18 @@ export async function listBatchEligibleSales(company:number){
 }
 
 const message=(error:unknown)=>error instanceof Error?error.message:'Erro inesperado.'
+/** A nota da venda neste lote: a criada (ou reaproveitada) pela chave do lote, ou a que já existe e foi recusada. */
+async function noteFor(company:number,actor:number,sale:number,modelo:55|65,key:string):Promise<Row>{
+ try{return (await createProductInvoice(company,actor,{venda_id:sale,modelo},`${key}:${sale}`)).record as Row}
+ catch(error){
+  const existing=error instanceof ErpDomainError&&error.code==='INVALID_STATE'?Number((error.details as {nota_id?:unknown}|undefined)?.nota_id):NaN
+  if(!Number.isSafeInteger(existing))throw error
+  const [row]=await runQuery<Row>(`SELECT id,status,versao FROM erp.notas_fiscais WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL`,[company,existing])
+  if(!row||row.status!=='falha')throw error
+  return row
+ }
+}
+
 export async function emitProductInvoiceBatch(company:number,actor:number,input:ProductInvoiceBatch){
  context(company,actor)
  const data=productInvoiceBatchSchema.parse(input)
@@ -41,10 +54,11 @@ export async function emitProductInvoiceBatch(company:number,actor:number,input:
  for(const sale of data.venda_ids){
   let noteId:string|null=null
   try{
-   const created=await createProductInvoice(company,actor,{venda_id:sale,modelo:data.modelo},`${data.chave_operacao}:${sale}`)
-   const record=created.record as Row
+   const record=await noteFor(company,actor,sale,data.modelo,data.chave_operacao)
    noteId=String(record.id)
-   const done=record.status==='rascunho'?(await actOnProductInvoice(company,actor,Number(record.id),{acao:'emitir',chave_operacao:`${data.chave_operacao}:${sale}:emitir`,versao:Number(record.versao)})).record as Row:record
+   // Rascunho: primeiro envio. Falha (recusada antes): reenvio com os cadastros atuais, uma chave por versão da nota.
+   const sendKey=record.status==='rascunho'?`${data.chave_operacao}:${sale}:emitir`:`${data.chave_operacao}:${sale}:reenviar:v${record.versao}`
+   const done=['rascunho','falha'].includes(String(record.status))?(await actOnProductInvoice(company,actor,Number(record.id),{acao:'emitir',chave_operacao:sendKey,versao:Number(record.versao)})).record as Row:record
    const status=String(done.status)
    results.push({venda_id:String(sale),nota_id:noteId,status:status==='emitida'?'emitida':['falha','rejeitada'].includes(status)?'falha':'aguardando',
     mensagem:status==='emitida'?'Autorizada.':['falha','rejeitada'].includes(status)?String(done.erro_mensagem??'Recusada pela SEFAZ.'):'Enviada; o resultado chega pelo aviso do provedor.'})

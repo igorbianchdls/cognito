@@ -101,7 +101,8 @@ realizada (210240, com justificativa) bloqueiam a importação. Manifestação s
 
 Tela Vendas › Todas as notas (`/api/erp/documentos-fiscais`): NFS-e, NF-e, NFC-e, devoluções e notas de compra do mês,
 com filtros, resumo, arquivos e envio por e-mail. "Emitir NF-e em lote" (`/api/erp/notas-produto/lote`) cria e emite as
-notas das vendas escolhidas; repetir o lote com a mesma chave não emite duas vezes. "Pacote do contador"
+notas das vendas escolhidas; repetir o lote com a mesma chave não emite duas vezes. Uma venda cuja nota foi recusada
+volta para a lista e é reenviada (a mesma nota, com os cadastros atuais) no lote repetido ou num lote novo. "Pacote do contador"
 (`/api/erp/documentos-fiscais/pacote-contador?mes=AAAA-MM`) baixa o zip do mês. O e-mail precisa do SES ligado
 (`INBOX_SES_*`) e do remetente verificado em `ERP_FISCAL_EMAIL_FROM`; nota simulada não é enviada. Na API v1 e no
 conector: `listar_notas_fiscais` e `obter_nota_produto` (leitura); lote, e-mail e pacote só pela API v1.
@@ -113,3 +114,11 @@ Emissão automática ao confirmar a venda não existe: a emissão real fica semp
 - Classificação padrão da empresa (dados fiscais) vale para produtos e serviços sem a sua, na NF-e e na NFS-e.
 - Alíquotas (`ibsCbsRates`): 2026 CBS 0,9% e IBS 0,1% sozinhas; 2027–2028 IBS 0,05% + 0,05% e a CBS do ano informada pela empresa; depois, as três informadas. Nada é inventado: sem alíquota a prévia diz o que falta.
 - Simples (CRT 1 e 2): obrigatório na NF-e a partir de 01/01/2027 (antes vai se a empresa já configurou). Cada item leva `codigoAtividadeSimples` (produto ou padrão da empresa) e `tributacaoSimples` com os percentuais do IBS e da CBS dentro do Simples; no excesso de sublimite a CBS é 0 e não vai o IBS do Simples; quem optou pelo regime regular manda `tipoRegimeIbsCbs: "1"`. MEI nunca leva esses campos.
+
+## Testes do fiscal
+
+- `erp:fiscal-nfe-smoke` e `erp:fiscal-nfe-fluxo` (PGlite + Notaas falsa): montagem da NF-e, regras, devolução, inutilização,
+  notas recebidas, lote (inclusive com recusa no meio), e-mail e pacote do contador com NFS-e real e notas de compra.
+- `erp:api-http-smoke`: permissões por perfil (vendedor não altera regra fiscal; sem compras não vê notas recebidas),
+  isolamento entre empresas, API v1 (`/notas-fiscais`, pacote, NF-e) e as ferramentas do conector.
+- `erp:fiscal-telas-novas`, `erp:fiscal-notaas-tela` e `erp:telas-ui` (Chromium): as telas reais; rodam no CI (job "telas").

@@ -102,6 +102,9 @@ async function getRow(company:number,id:number){
 export async function actOnReceivedInvoice(company:number,actor:number,id:number,input:ReceivedAction){
  context(company,actor)
  const action=receivedActionSchema.parse(input)
+ // Nota de outra empresa (ou inexistente) responde "não encontrada" antes de qualquer conferência do provedor.
+ const [exists]=await runQuery<Row>('SELECT 1 FROM erp.notas_recebidas WHERE empresa_id=$1 AND id=$2',[company,id])
+ if(!exists)throw new ErpDomainError('NOT_FOUND','Nota recebida não encontrada.',404)
  return action.acao==='manifestar'?manifest(company,actor,id,action.evento,action.justificativa):importAsPurchase(company,actor,id,action)
 }
 
