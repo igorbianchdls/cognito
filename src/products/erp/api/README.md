@@ -205,6 +205,9 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/devolucoes/[id]/usar-credito` | POST | session | 1 MiB | `erp.financeiro.baixar` |
 | `/api/erp/devolucoes` | GET | session | 1 MiB | `erp.vendas.visualizar` |
 | `/api/erp/documentos-comerciais/[tipo]/[id]/pdf` | GET, POST | session | 1 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
+| `/api/erp/documentos-fiscais/[id]/email` | POST | session | 0.0625 MiB | `erp.vendas.gerenciar` |
+| `/api/erp/documentos-fiscais/pacote-contador` | GET | session | 0.0625 MiB | `erp.vendas.visualizar` |
+| `/api/erp/documentos-fiscais` | GET | session | 0.0625 MiB | `erp.vendas.visualizar` |
 | `/api/erp/estoque/contagem` | GET | session | 1 MiB | `erp.estoque.ajustar` |
 | `/api/erp/extrato` | GET | session | 1 MiB | `erp.financeiro.visualizar` |
 | `/api/erp/fechamentos` | GET, POST, PATCH | session | 1 MiB | `erp.configuracoes.gerenciar`, `erp.financeiro.visualizar` |
@@ -224,6 +227,7 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/notas-devolucao` | GET, POST | session | 0.0625 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/notas-produto/[id]/[operation]` | GET, POST | session | 0.0625 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/notas-produto/[id]` | GET | session | 0.0625 MiB | `erp.vendas.visualizar` |
+| `/api/erp/notas-produto/lote` | GET, POST | session | 0.0625 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/notas-produto/previa` | GET, POST | session | 0.0625 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/notas-produto` | GET, POST | session | 0.0625 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/notas-recebidas/[id]` | POST | session | 0.0625 MiB | `erp.compras.gerenciar` |

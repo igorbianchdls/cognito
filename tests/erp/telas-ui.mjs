@@ -121,7 +121,7 @@ try {
     await dialogo.getByText(/provedor fiscal real/).first().waitFor()
     await dialogo.getByRole('cell', { name: /Produto A|Item/ }).first().waitFor()
     assert.equal(await dialogo.getByRole('button', { name: 'Emitir NF-e' }).isDisabled(), true)
-    await dialogo.getByLabel('Modelo da nota').selectOption('65')
+    await dialogo.getByRole('combobox', { name: 'Modelo da nota' }).click(); await page.getByRole('option', { name: /NFC-e/ }).click()
     await dialogo.getByRole('button', { name: 'Emitir NFC-e' }).waitFor()
     await page.keyboard.press('Escape')
   })
@@ -551,9 +551,8 @@ try {
   await check('Nota de serviço simulada pela tela: o local da prestação vem do cadastro; sem município a tela diz o que falta; completa, vira rascunho', async () => {
     await abrir('/erp/vendas/notas-fiscais')
     await page.getByRole('button', { name: 'Nova nota simulada' }).click()
-    await dialogo().getByLabel('Cliente').selectOption({ label: 'Parceiro A' })
-    const servicos = dialogo().locator('select').filter({ hasText: 'Selecione um serviço' })
-    await servicos.selectOption({ label: 'Consultoria tela' })
+    await dialogo().getByRole('combobox', { name: 'Cliente' }).click(); await page.getByRole('option', { name: 'Parceiro A' }).click()
+    await dialogo().getByRole('combobox', { name: 'Adicionar serviço' }).click(); await page.getByRole('option', { name: 'Consultoria tela' }).click()
     await dialogo().getByRole('button', { name: 'Adicionar' }).click()
     // Cliente sem endereço e empresa sem município: a tela avisa o que falta no cadastro e pede o código só nesse caso.
     await dialogo().getByText(/sem endereço no cadastro/).waitFor()

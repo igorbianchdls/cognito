@@ -24,6 +24,8 @@ Há dois tipos de provedor. No simulador, o ERP monta, numera e "autoriza" o DPS
 | `nfe/fiscalRulesRepository.ts` | Cadastro das regras fiscais (`erp.regras_fiscais`): lista, cria, altera com versão e exclui. |
 | `nfe/receivedInvoicesRepository.ts` | Notas recebidas (`erp.notas_recebidas`): sincroniza pelo cursor do provedor, manifestação do destinatário e importação como compra. |
 | `nfe/numberDisableRepository.ts` | Inutilização de numeração da NF-e/NFC-e pelo provedor (faixa, protocolo, XML; pedido incerto pode ser repetido). |
+| `fiscalDocumentsRepository.ts` | Todas as notas numa lista (filtros e resumo), pacote mensal do contador (zip com os XML oficiais + `notas.csv`) e envio do PDF/XML por e-mail (Amazon SES, MIME com anexos). |
+| `nfe/productInvoiceBatch.ts` | Emissão de NF-e/NFC-e em lote (até 50 vendas, uma por vez, chave derivada lote + venda). |
 | `settings.ts` | Dados fiscais da empresa (prestador do DPS e emitente da NF-e: inscrição estadual, série da NF-e e natureza de operação padrão). |
 | `credenciais.ts` | Chave da empresa no provedor e segredo do aviso, cifrados com `ERP_FISCAL_CERT_KEY`. Ao salvar, cadastra o aviso no provedor (só quem gerencia configurações). |
 | `documentosOficiais.ts` | XML e PDF oficiais da nota real: baixados do provedor, guardados no bucket `erp-fiscal` com caminho pelo hash e registrados por `erp.registrar_documento_oficial`. |
@@ -94,6 +96,16 @@ em `erp.notas_recebidas_sincronizacoes` (a tela sincroniza sozinha se a última 
 A SEFAZ entrega primeiro o resumo: a ciência (210210) ou a confirmação (210200) libera o XML completo, que é importado
 pela importação de NF-e de entrada (cria fornecedor, compra e contas a pagar). Desconhecimento (210220) e operação não
 realizada (210240, com justificativa) bloqueiam a importação. Manifestação sem resposta fica "incerta" e pode ser repetida.
+
+## Todas as notas, lote, e-mail e contador
+
+Tela Vendas › Todas as notas (`/api/erp/documentos-fiscais`): NFS-e, NF-e, NFC-e, devoluções e notas de compra do mês,
+com filtros, resumo, arquivos e envio por e-mail. "Emitir NF-e em lote" (`/api/erp/notas-produto/lote`) cria e emite as
+notas das vendas escolhidas; repetir o lote com a mesma chave não emite duas vezes. "Pacote do contador"
+(`/api/erp/documentos-fiscais/pacote-contador?mes=AAAA-MM`) baixa o zip do mês. O e-mail precisa do SES ligado
+(`INBOX_SES_*`) e do remetente verificado em `ERP_FISCAL_EMAIL_FROM`; nota simulada não é enviada. Na API v1 e no
+conector: `listar_notas_fiscais` e `obter_nota_produto` (leitura); lote, e-mail e pacote só pela API v1.
+Emissão automática ao confirmar a venda não existe: a emissão real fica sempre num clique (tela ou lote).
 
 ## IBS e CBS (reforma tributária)
 

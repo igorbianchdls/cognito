@@ -5,6 +5,7 @@ import {Button} from '@/components/ui/button'
 import {Input} from '@/components/ui/input'
 import {Label} from '@/components/ui/label'
 import {parseErpResponse} from '../../services/erpProfessionalClient'
+import {ErpChoice} from '../../components/ErpChoice'
 
 // Inutilização de numeração da NF-e/NFC-e: números pulados (falha antes da autorização) são inutilizados na SEFAZ pelo
 // provedor. Pedido sem resposta fica "incerto" e pode ser repetido com a mesma chave (não duplica).
@@ -36,7 +37,7 @@ export function NfeNumberDisableSection({enabled}:{enabled:boolean}){
   <h3 className="font-medium">Inutilizar numeração da NF-e</h3>
   <p className="text-sm text-gray-600">Para números que ficaram pulados (a nota falhou antes de ser autorizada). Não vale para nota autorizada: essa se cancela.</p>
   <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-4">
-   <Label>Modelo<select aria-label="Modelo da numeração" className="mt-2 h-10 w-full rounded border bg-white px-3" value={form.modelo} onChange={e=>setForm({...form,modelo:e.target.value})}><option value="55">NF-e (55)</option><option value="65">NFC-e (65)</option></select></Label>
+   <Label className="grid gap-2">Modelo<ErpChoice label="Modelo da numeração" value={form.modelo} onChange={modelo=>setForm({...form,modelo})} options={[['55','NF-e (55)'],['65','NFC-e (65)']]}/></Label>
    <Label>Série<Input className="mt-2" inputMode="numeric" placeholder="Padrão" value={form.serie} onChange={e=>setForm({...form,serie:e.target.value.replace(/\D/g,'')})}/></Label>
    <Label>Do número<Input className="mt-2" inputMode="numeric" value={form.inicio} onChange={e=>setForm({...form,inicio:e.target.value.replace(/\D/g,'')})}/></Label>
    <Label>Até o número<Input className="mt-2" inputMode="numeric" placeholder="O mesmo" value={form.fim} onChange={e=>setForm({...form,fim:e.target.value.replace(/\D/g,'')})}/></Label>

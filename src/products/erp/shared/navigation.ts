@@ -51,6 +51,7 @@ const navigation: ErpNavigationItem[] = [
       { id: 'pedidos', label: 'Pedidos', href: '/erp/vendas/pedidos', description: 'Pedidos de venda e acompanhamento.' },
       { id: 'ordens-servico', label: 'Ordens de serviço', href: '/erp/vendas/ordens-servico', description: 'Execução de serviços, equipamentos e histórico.' },
       { id: 'contratos', label: 'Contratos', href: '/erp/vendas/contratos', description: 'Vendas recorrentes e geracoes.' },
+      { id: 'documentos-fiscais', label: 'Todas as notas', href: '/erp/vendas/documentos-fiscais', description: 'NFS-e, NF-e, NFC-e e notas de compra num lugar: arquivos, e-mail, NF-e em lote e pacote do contador.' },
       {id:'notas-fiscais',label:'Notas de serviço',href:'/erp/vendas/notas-fiscais',description:'NFS-e simuladas, revisão, histórico e PDF demonstrativo.'},
       { id: 'regras-fiscais', label: 'Regras fiscais', href: '/erp/vendas/regras-fiscais', description: 'Cenários da NF-e: CFOP, ICMS, ST, DIFAL, IPI, PIS/COFINS e IBS/CBS por operação e destino.' },
       { id: 'devolucoes', label: 'Devoluções', href: '/erp/vendas/devolucoes', description: 'Devoluções de venda, abatimentos, créditos e reembolsos.' },

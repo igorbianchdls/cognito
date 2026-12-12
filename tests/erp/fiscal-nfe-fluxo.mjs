@@ -132,6 +132,8 @@ async function main(){
  const salesRepo=load('@/products/erp/server/vendas/salesRepository')
  const rulesRepo=load('@/products/erp/server/fiscal/nfe/fiscalRulesRepository')
  const receivedRepo=load('@/products/erp/server/fiscal/nfe/receivedInvoicesRepository')
+ const docsRepo=load('@/products/erp/server/fiscal/fiscalDocumentsRepository')
+ const batchRepo=load('@/products/erp/server/fiscal/nfe/productInvoiceBatch')
  const as=(fn,user=1,company=1)=>runWithErpDatabaseContext({tenantId:company,userId:user,timeZone:'America/Recife'},fn)
  const fiscal={cnpj:'11444777000161',razao_social:'Empresa Fictícia Ltda',inscricao_municipal:'12345',regime_tributario:'simples_nacional',endereco_logradouro:'Av. B',endereco_numero:'1',
   endereco_bairro:'Centro',endereco_codigo_municipio:'2607901',endereco_municipio:'Jaboatão dos Guararapes',endereco_uf:'PE',endereco_cep:'54000000',serie_dps:'1',aliquota_iss_padrao:5,
@@ -438,6 +440,49 @@ async function main(){
   list=await as(()=>receivedRepo.listReceivedInvoices(1))
   assert.equal(list.total,3);assert.equal(list.records.find(r=>r.numero==='501').manifestacao,'confirmada')
   assert.equal((await as(()=>receivedRepo.listReceivedInvoices(2),1,2)).total,0)
+ })
+
+ await check('todas as notas: lista única com filtros e resumo; NF-e em lote sem duplicar; e-mail com DANFE e XML; pacote do contador com XML e planilha',async()=>{
+  const all=await as(()=>docsRepo.listFiscalDocuments(1,{}))
+  assert.ok(all.total>0);assert.ok(all.records.some(r=>r.tipo==='nfe'&&r.direcao==='saida'));assert.ok(all.summary.emitidas>=1)
+  const onlyEntradas=await as(()=>docsRepo.listFiscalDocuments(1,{direcao:'entrada'}))
+  assert.ok(onlyEntradas.records.every(r=>r.direcao==='entrada'))
+  assert.equal((await as(()=>docsRepo.listFiscalDocuments(2,{}),1,2)).records.some(r=>r.contraparte==='Loja Cliente Ltda'),false)
+  // Lote: duas vendas novas elegíveis; repetir com a mesma chave não cria nem envia de novo.
+  const a=await sale(),b=await sale()
+  const eligible=(await as(()=>batchRepo.listBatchEligibleSales(1))).records.map(r=>Number(r.id))
+  assert.ok(eligible.includes(a)&&eligible.includes(b))
+  const key=randomUUID(),sent=notaas.calls.filter(c=>c.path.endsWith('/nfe/emitir')).length
+  const out=await as(()=>batchRepo.emitProductInvoiceBatch(1,1,{chave_operacao:key,venda_ids:[a,b,999999]}))
+  assert.deepEqual([out.resumo.aguardando,out.resumo.falhas],[2,1],JSON.stringify(out))
+  assert.equal(notaas.calls.filter(c=>c.path.endsWith('/nfe/emitir')).length,sent+2)
+  const again=await as(()=>batchRepo.emitProductInvoiceBatch(1,1,{chave_operacao:key,venda_ids:[a,b]}))
+  assert.equal(notaas.calls.filter(c=>c.path.endsWith('/nfe/emitir')).length,sent+2);assert.equal(again.resumo.falhas,0)
+  assert.equal((await one(`SELECT count(*)::int AS n FROM erp.notas_fiscais WHERE venda_id=ANY($1) AND excluido_em IS NULL`,[[a,b]])).n,2)
+  assert.ok(!(await as(()=>batchRepo.listBatchEligibleSales(1))).records.some(r=>Number(r.id)===a))
+  await assert.rejects(as(()=>batchRepo.emitProductInvoiceBatch(1,1,{chave_operacao:randomUUID(),venda_ids:[a,a]})),/repetida/)
+  // E-mail: nota emitida com DANFE e XML guardados vai como MIME com dois anexos.
+  const issued=await one(`SELECT id FROM erp.notas_fiscais WHERE empresa_id=1 AND tipo='nfe' AND status='emitida' AND direcao='saida' AND finalidade='normal' ORDER BY id LIMIT 1`)
+  let mail=null
+  const ses={region:'us-east-1',accessKeyId:'AKIATEST',secretAccessKey:'segredo',endpoint:'https://ses.test'}
+  const fakeSend=async(url,init)=>{mail={url:String(url),body:JSON.parse(init.body),auth:init.headers.authorization};return Response.json({MessageId:'msg-1'})}
+  await assert.rejects(as(()=>docsRepo.emailFiscalDocument(1,1,Number(issued.id),{},{send:fakeSend,ses:null,from:'notas@empresa.test'})),/não foi ligado/)
+  const sentMail=await as(()=>docsRepo.emailFiscalDocument(1,1,Number(issued.id),{para:'cliente@example.invalid'},{send:fakeSend,ses,from:'notas@empresa.test'}))
+  assert.equal(sentMail.para,'cliente@example.invalid');assert.equal(sentMail.anexos.length,2);assert.equal(sentMail.id_mensagem,'msg-1')
+  const raw=Buffer.from(mail.body.Content.Raw.Data,'base64').toString()
+  assert.match(raw,/To: cliente@example\.invalid/);assert.match(raw,/application\/pdf/);assert.match(raw,/application\/xml/);assert.match(mail.auth,/^AWS4-HMAC-SHA256 Credential=AKIATEST/)
+  const draft=await one(`SELECT id FROM erp.notas_fiscais WHERE empresa_id=1 AND status<>'emitida' AND status<>'cancelada' AND tipo='nfe' AND excluido_em IS NULL LIMIT 1`)
+  if(draft)await assert.rejects(as(()=>docsRepo.emailFiscalDocument(1,1,Number(draft.id),{para:'x@example.invalid'},{send:fakeSend,ses,from:'n@e.test'})),/emitidas/)
+  // Pacote do contador do mês atual: XML oficiais das notas emitidas/canceladas, inutilizações e notas.csv.
+  const {unzipSync,strFromU8}=await import('fflate')
+  const month=(await one(`SELECT to_char(now() AT TIME ZONE 'America/Recife','YYYY-MM') AS m`)).m
+  const pack=await as(()=>docsRepo.buildAccountantPackage(1,month))
+  const zip=unzipSync(new Uint8Array(pack.bytes)),names=Object.keys(zip)
+  assert.ok(names.includes('notas.csv')&&names.includes('LEIA-ME.txt'));assert.ok(names.some(n=>/^nfe-saida\/.*\.xml$/.test(n)),names.join(','))
+  assert.ok(names.some(n=>n.startsWith('inutilizacoes/')),names.join(','))
+  const csv=strFromU8(zip['notas.csv'])
+  assert.equal(zip['notas.csv'][0],0xef);assert.match(csv,/^\uFEFF?tipo;direcao;finalidade/);assert.match(csv,/;\d{4}-\d{2}-\d{2};/);assert.equal(csv.trim().split('\r\n').length-1,pack.quantidade)
+  await assert.rejects(as(()=>docsRepo.buildAccountantPackage(1,'2026-13')),/Mês inválido/)
  })
 
  console.log(JSON.stringify({status:'passed',checks:checks.length,database:'PGlite + catálogo da produção',rede:'nenhuma (Notaas e armazenamento falsos)'}))

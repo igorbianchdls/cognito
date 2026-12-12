@@ -9,8 +9,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useErpConfirmation } from '@/products/erp/frontend/components/ErpConfirmation'
 import { ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { ErpActionBar, ErpEmptyState, ErpFilterBar, ErpRowActions, ErpSearchField } from '@/products/erp/frontend/components/ErpListControls'
+import { ErpChoice } from '@/products/erp/frontend/components/ErpChoice'
 import { ErpTaxClassificationSelect } from '@/products/erp/frontend/components/ErpTaxClassificationSelect'
-import { CatalogPicker, DialogActions, DialogError, ErrorBanner, Field, NativeSelect, erpJson, errorMessage, inputClass, toNumber, type Option } from './commercialUi'
+import { CatalogPicker, DialogActions, DialogError, ErrorBanner, Field, erpJson, errorMessage, inputClass, toNumber, type Option } from './commercialUi'
 
 type Value = string | number | boolean | null
 type Rule = Record<string, Value> & { id: string; nome: string; ativo: boolean; prioridade: number; operacao: string; versao: number; produto_nome?: string | null }
@@ -24,6 +25,7 @@ const OPERATIONS: Option[] = [{ id: 'venda', nome: 'Venda' }, { id: 'devolucao_v
 const DESTINATIONS: Option[] = [{ id: 'mesmo_estado', nome: 'Mesmo estado' }, { id: 'outro_estado', nome: 'Outro estado' }]
 const BUYERS: Option[] = [{ id: 'contribuinte', nome: 'Contribuinte do ICMS' }, { id: 'nao_contribuinte', nome: 'Não contribuinte (consumidor final)' }]
 const INTERSTATE: Option[] = [{ id: '4', nome: '4% (importados)' }, { id: '7', nome: '7%' }, { id: '12', nome: '12%' }]
+const pairs = (options: Option[]) => options.map(option => [option.id, option.nome] as [string, string])
 const label = (options: Option[], id: unknown, fallback = 'Qualquer') => options.find(option => option.id === id)?.nome ?? fallback
 
 function toDraft(source: Record<string, Value>, keep?: { id: string; versao: number }): Draft {
@@ -143,10 +145,10 @@ function RuleDialog({ initial, onClose, onSaved }: { initial: Draft; onClose: ()
       <label className="col-span-full flex items-center gap-2 text-sm"><Switch checked={Boolean(draft.ativo)} onCheckedChange={set('ativo')} /> Regra ativa</label>
 
       {section('Quando vale')}
-      <Field label="Operação"><NativeSelect label="Operação" value={String(draft.operacao)} onChange={set('operacao')} options={OPERATIONS} /></Field>
-      <Field label="Destino"><NativeSelect label="Destino" value={String(draft.destino)} onChange={set('destino')} options={DESTINATIONS} placeholder="Qualquer" /></Field>
+      <Field label="Operação"><ErpChoice label="Operação" value={String(draft.operacao)} onChange={set('operacao')} options={pairs(OPERATIONS)} /></Field>
+      <Field label="Destino"><ErpChoice label="Destino" value={String(draft.destino)} onChange={set('destino')} options={pairs(DESTINATIONS)} emptyLabel="Qualquer" /></Field>
       <Field label="UF de destino">{text('uf_destino', { placeholder: 'Qualquer', maxLength: 2 })}</Field>
-      <Field label="Comprador"><NativeSelect label="Comprador" value={String(draft.contribuinte)} onChange={set('contribuinte')} options={BUYERS} placeholder="Qualquer" /></Field>
+      <Field label="Comprador"><ErpChoice label="Comprador" value={String(draft.contribuinte)} onChange={set('contribuinte')} options={pairs(BUYERS)} emptyLabel="Qualquer" /></Field>
       <Field label="NCM começa com">{text('ncm_prefixo', { placeholder: 'Qualquer', maxLength: 8, numeric: true })}</Field>
       <Field label="Produto"><CatalogPicker type="produto" value={draft.produto_id ? { id: String(draft.produto_id), nome: String(draft.produto_nome || `Produto ${draft.produto_id}`) } : null}
         onChange={option => setDraft(current => ({ ...current, produto_id: option?.id ?? '', produto_nome: option?.nome ?? '' }))} placeholder="Qualquer" /></Field>
@@ -167,7 +169,7 @@ function RuleDialog({ initial, onClose, onSaved }: { initial: Draft; onClose: ()
       <label className="col-span-full flex items-center gap-2 text-sm"><Switch checked={Boolean(draft.difal)} onCheckedChange={set('difal')} /> Calcular o DIFAL</label>
       {draft.difal ? <>
         <Field label="Alíquota interna do destino (%)">{rate('aliquota_icms_uf_destino')}</Field>
-        <Field label="Alíquota interestadual"><NativeSelect label="Alíquota interestadual" value={String(draft.aliquota_interestadual)} onChange={set('aliquota_interestadual')} options={INTERSTATE} placeholder="Escolha" /></Field>
+        <Field label="Alíquota interestadual"><ErpChoice label="Alíquota interestadual" value={String(draft.aliquota_interestadual)} onChange={set('aliquota_interestadual')} options={pairs(INTERSTATE)} emptyLabel="Escolha" /></Field>
         <Field label="FCP do destino (%)">{rate('fcp_uf_destino')}</Field>
       </> : null}
 

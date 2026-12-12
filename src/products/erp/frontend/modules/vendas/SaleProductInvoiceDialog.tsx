@@ -7,6 +7,7 @@ import {Label} from '@/components/ui/label'
 import {Dialog,DialogContent,DialogHeader,DialogTitle} from '@/components/ui/dialog'
 import {ErpStatusBadge} from '../../components/ErpWorkspaceChrome'
 import {parseErpResponse,ErpRequestError} from '../../services/erpProfessionalClient'
+import {ErpChoice} from '../../components/ErpChoice'
 
 // NF-e (modelo 55) ou NFC-e (65) da venda, pelo provedor fiscal real: prévia com o que falta nos cadastros, emissão,
 // consulta, cancelamento e carta de correção. O provedor numera, assina e transmite à SEFAZ. Com "devolucao", o mesmo
@@ -109,8 +110,7 @@ export function SaleProductInvoiceDialog({sale,devolucao=null,canManage,onClose,
   {devolucao?<p className="text-sm text-gray-600">{devolucao.tipo==='devolucao_venda'?'NF-e de entrada (finalidade devolução) emitida pela empresa, citando a nota da venda.':'NF-e de saída para o fornecedor (finalidade devolução), citando a nota dele importada na compra.'}
    {preview?.destinatario?` Destinatário: ${preview.destinatario}.`:''}{preview?.referencias?.length?` Nota citada: ${preview.referencias.join(', ')}.`:''}</p>
   :<div className="flex flex-wrap items-end gap-3">
-   <Label>Modelo<select aria-label="Modelo da nota" className="mt-2 h-10 rounded border bg-white px-3" value={modelo} disabled={busy} onChange={e=>setModelo(Number(e.target.value) as 55|65)}>
-    <option value={55}>NF-e (modelo 55)</option><option value={65}>NFC-e (modelo 65, consumidor)</option></select></Label>
+   <Label className="grid gap-2">Modelo<ErpChoice label="Modelo da nota" className="min-w-64" value={String(modelo)} disabled={busy} onChange={value=>setModelo(Number(value) as 55|65)} options={[['55','NF-e (modelo 55)'],['65','NFC-e (modelo 65, consumidor)']]}/></Label>
    {preview&&<p className="pb-2 text-sm text-gray-600">{preview.provedor==='simulador_local'?'Sem provedor real':preview.ambiente==='producao'?'Produção: a nota tem validade fiscal.':'Homologação: nota de teste, sem validade fiscal.'}{preview.interestadual?' · Operação interestadual (CFOP 6xxx).':''}</p>}
   </div>}
   {loading&&<p className="flex items-center gap-2 text-sm text-gray-600"><Loader2 className="size-4 animate-spin"/>Montando a nota…</p>}

@@ -5,6 +5,8 @@ import {Button} from '@/components/ui/button'
 import {Input} from '@/components/ui/input'
 import {Label} from '@/components/ui/label'
 import {parseErpResponse} from '../../services/erpProfessionalClient'
+import {ErpChoice} from '../../components/ErpChoice'
+import {useErpConfirmation} from '../../components/ErpConfirmation'
 
 type Credential={configurada:boolean;final:string|null;aviso_cadastrado:boolean;validada_em:string|null;ultimo_teste:Record<string,unknown>}
 type Provider={configurado:boolean;provedor:string;ambiente:'homologacao'|'producao';provedores:{id:string;nome:string}[];credenciais:Record<string,Credential>}
@@ -14,6 +16,7 @@ const send=async<T,>(method:string,body:unknown)=>parseErpResponse<T>(await fetc
 /** Provedor de emissão da empresa, dentro de "Dados fiscais": simulador ou Notaas, homologação ou produção, e a chave
  * da Notaas (guardada cifrada; a tela só mostra os 4 últimos caracteres). Notas já criadas ficam no provedor em que nasceram. */
 export function FiscalProviderSection({enabled,onChanged}:{enabled:boolean;onChanged?:()=>void}){
+ const confirmAction=useErpConfirmation()
  const [data,setData]=useState<Provider|null>(null),[unavailable,setUnavailable]=useState(false)
  const [provedor,setProvedor]=useState('simulador_local'),[ambiente,setAmbiente]=useState<'homologacao'|'producao'>('homologacao')
  const [chave,setChave]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('')
@@ -32,7 +35,7 @@ export function FiscalProviderSection({enabled,onChanged}:{enabled:boolean;onCha
  }
  async function apply(){
   const toProduction=ambiente==='producao'&&data?.ambiente!=='producao'
-  if(toProduction&&!window.confirm('Em produção as notas têm validade fiscal e são enviadas à prefeitura. Ligar a emissão real em produção?'))return
+  if(toProduction&&!await confirmAction('Em produção as notas têm validade fiscal e são enviadas à prefeitura e à SEFAZ. Ligar a emissão real em produção?'))return
   setBusy(true);setError('');setMessage('')
   try{await send('PUT',{provedor,ambiente:provedor==='simulador_local'?'homologacao':ambiente,...(toProduction?{confirmar_producao:true}:{})})
    setMessage(provedor==='simulador_local'?'Notas novas voltam a ser simuladas.':`Notas novas saem pela ${data?.provedores.find(p=>p.id===provedor)?.nome??provedor} em ${ambiente==='producao'?'produção':'homologação'}.`)
@@ -50,10 +53,8 @@ export function FiscalProviderSection({enabled,onChanged}:{enabled:boolean;onCha
      :`Agora: ${data.provedores.find(p=>p.id===data.provedor)?.nome??data.provedor} em ${data.ambiente==='producao'?'produção (notas com validade fiscal)':'homologação (teste, sem validade fiscal)'}.`}
    </p>
    <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">
-    <Label className="grid">Provedor<select value={provedor} onChange={e=>setProvedor(e.target.value)} className="mt-1 block h-9 w-full rounded-md border bg-white px-2 text-sm">
-     {data.provedores.map(p=><option key={p.id} value={p.id}>{p.nome}</option>)}</select></Label>
-    {provedor!=='simulador_local'?<Label className="grid">Ambiente<select value={ambiente} onChange={e=>setAmbiente(e.target.value as 'homologacao'|'producao')} className="mt-1 block h-9 w-full rounded-md border bg-white px-2 text-sm">
-     <option value="homologacao">Homologação (teste)</option><option value="producao">Produção (validade fiscal)</option></select></Label>:null}
+    <Label className="grid gap-1">Provedor<ErpChoice label="Provedor" value={provedor} onChange={setProvedor} disabled={busy} options={data.provedores.map(p=>[p.id,p.nome] as [string,string])}/></Label>
+    {provedor!=='simulador_local'?<Label className="grid gap-1">Ambiente<ErpChoice label="Ambiente" value={ambiente} onChange={value=>setAmbiente(value as 'homologacao'|'producao')} disabled={busy} options={[['homologacao','Homologação (teste)'],['producao','Produção (validade fiscal)']]}/></Label>:null}
    </fieldset>
    {provedor!=='simulador_local'?<div className="grid gap-2 rounded-lg bg-gray-50 p-3 text-sm">
     <p>{credential?.configurada?<>Chave configurada (final <b>{credential.final}</b>). {credential.aviso_cadastrado?'Aviso de retorno cadastrado no provedor.':'Aviso de retorno ainda não cadastrado.'}</>

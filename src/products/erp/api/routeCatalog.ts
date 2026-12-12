@@ -708,6 +708,54 @@ export const ERP_API_ROUTES = [
     "transportOnlyFiscal": false
   },
   {
+    "path": "/api/erp/documentos-fiscais/[id]/email",
+    "route": "src/app/api/erp/documentos-fiscais/[id]/email/route.ts",
+    "handler": "src/products/erp/api/handlers/documentos-fiscais/email.ts",
+    "methods": [
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.vendas.gerenciar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/documentos-fiscais/pacote-contador",
+    "route": "src/app/api/erp/documentos-fiscais/pacote-contador/route.ts",
+    "handler": "src/products/erp/api/handlers/documentos-fiscais/pacote-contador.ts",
+    "methods": [
+      "GET"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.vendas.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/documentos-fiscais",
+    "route": "src/app/api/erp/documentos-fiscais/route.ts",
+    "handler": "src/products/erp/api/handlers/documentos-fiscais/index.ts",
+    "methods": [
+      "GET"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.vendas.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
     "path": "/api/erp/estoque/contagem",
     "route": "src/app/api/erp/estoque/contagem/route.ts",
     "handler": "src/products/erp/api/handlers/estoque/contagem.ts",
@@ -1027,6 +1075,24 @@ export const ERP_API_ROUTES = [
     "authentication": "session",
     "maxBodyBytes": 65536,
     "capabilities": [
+      "erp.vendas.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/notas-produto/lote",
+    "route": "src/app/api/erp/notas-produto/lote/route.ts",
+    "handler": "src/products/erp/api/handlers/notas-produto/lote.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.vendas.gerenciar",
       "erp.vendas.visualizar"
     ],
     "permissionRule": "Capabilities vary by method; see handler.",
