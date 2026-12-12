@@ -63,6 +63,20 @@ globalThis.fetch=async(input,init={})=>{
   if(notaas.nextInut==='network'){notaas.nextInut=null;throw new TypeError('fetch failed')}
   const repeated=notaas.inutilizacoes.filter(i=>i.nNFIni===body.nNFIni).length>1
   return Response.json({inutilized:true,status:'inutilized',idInut:'ID26'+body.nNFIni,cStat:repeated?563:102,xMotivo:repeated?'Rejeição: já inutilizada':'Inutilização de número homologado',nProt:'126260000777',xml:'<procInutNFe><nProt>126260000777</nProt></procInutNFe>'})}
+ if(path==='/recebidas'&&method==='GET'){
+  if(notaas.nextRecebidas==='network'){notaas.nextRecebidas=null;throw new TypeError('fetch failed')}
+  const all=notaas.recebidas||[],start=url.searchParams.get('cursor')?Number(url.searchParams.get('cursor').slice(1)):0,limit=2
+  const view=all.slice(start,start+limit).map(r=>({...r.item,nivelDetalhe:r.ciencia?'completo':'resumo',eventos:r.eventos}))
+  return Response.json({items:view,nextCursor:start+limit<all.length?'c'+(start+limit):null})
+ }
+ const received=path.match(/^\/recebidas\/(nfe)\/(\d{44})\/(xml|eventos)$/)
+ if(received){const r=(notaas.recebidas||[]).find(x=>x.item.chaveAcesso===received[2]);if(!r)return Response.json({error:'not found'},{status:404})
+  if(received[3]==='xml')return r.ciencia?new Response(r.xml,{status:200}):Response.json({error:'Apenas resumo'},{status:409})
+  if(notaas.nextEvento==='network'){notaas.nextEvento=null;throw new TypeError('fetch failed')}
+  const repeated=r.eventos.some(e=>e.tpEvento===body.tpEvento)
+  if(body.tpEvento==='210240'&&!(body.detEvento?.xJust?.length>=15))return Response.json({error:'xJust obrigatório'},{status:400})
+  if(!repeated)r.eventos.push({tpEvento:body.tpEvento});if(['210210','210200'].includes(body.tpEvento))r.ciencia=true
+  return Response.json({success:true,cStat:repeated?'573':'135',xMotivo:repeated?'Duplicidade de evento':'Evento registrado e vinculado a NF-e',nProt:'1262600099'+body.tpEvento.slice(-2)})}
  return Response.json({error:'rota desconhecida'},{status:404})
 }
 const issue=(id,numero,modelo=55)=>{const inv=notaas.invoices.get(id);inv.status='issued';inv.numero=numero;inv.view={status:'issued',chaveAcesso:CHAVE(numero,modelo),protocolo:'12626000000'+numero,codigoStatus:'100',motivo:'Autorizado o uso da NF-e',tpAmb:2}}
@@ -96,6 +110,7 @@ async function main(){
  // Migração nova por cima do catálogo enquanto ela não chega à produção (arquivos oficiais de NF-e e NFC-e).
  const fn=await one(`SELECT pg_get_functiondef('erp.registrar_documento_oficial'::regproc) AS d`)
  if(!fn.d.includes("'nfe'"))await db.exec(readFileSync('supabase/migrations/20261212110000_erp_nfe_documentos_oficiais.sql','utf8'))
+ if(!(await one(`SELECT to_regclass('erp.notas_recebidas') AS t`)).t)await db.exec(readFileSync('supabase/migrations/20261212150000_erp_notas_recebidas.sql','utf8'))
  if(!(await one(`SELECT to_regclass('erp.regras_fiscais') AS t`)).t)await db.exec(readFileSync('supabase/migrations/20261212140000_erp_regras_fiscais.sql','utf8'))
  await db.exec(`BEGIN;
   INSERT INTO shared.empresas(id,name,slug) VALUES(1,'Empresa fictícia','nfe-a'),(2,'Outra empresa','nfe-b');
@@ -116,6 +131,7 @@ async function main(){
  const inut=load('@/products/erp/server/fiscal/nfe/numberDisableRepository')
  const salesRepo=load('@/products/erp/server/vendas/salesRepository')
  const rulesRepo=load('@/products/erp/server/fiscal/nfe/fiscalRulesRepository')
+ const receivedRepo=load('@/products/erp/server/fiscal/nfe/receivedInvoicesRepository')
  const as=(fn,user=1,company=1)=>runWithErpDatabaseContext({tenantId:company,userId:user,timeZone:'America/Recife'},fn)
  const fiscal={cnpj:'11444777000161',razao_social:'Empresa Fictícia Ltda',inscricao_municipal:'12345',regime_tributario:'simples_nacional',endereco_logradouro:'Av. B',endereco_numero:'1',
   endereco_bairro:'Centro',endereco_codigo_municipio:'2607901',endereco_municipio:'Jaboatão dos Guararapes',endereco_uf:'PE',endereco_cep:'54000000',serie_dps:'1',aliquota_iss_padrao:5,
@@ -380,6 +396,48 @@ async function main(){
   preview=await as(()=>repo.previewProductInvoice(1,s,55))
   assert.deepEqual([preview.itens[0].cfop,preview.itens[0].regra],['5102',null])
   assert.equal((await as(()=>rulesRepo.listFiscalRules(2),1,2)).records.length,0)
+ })
+
+ await check('notas recebidas: sincroniza em páginas pelo cursor sem duplicar; ciência libera o XML; importa como compra uma vez; desconhecida não importa; sem resposta fica incerta e o repetir registra',async()=>{
+  const key=(n)=>'26'+'2612'+'33000167000101'+'55'+'001'+String(n).padStart(9,'0')+'1'+'87654321'+'0'
+  const xml=(k,n)=>`<nfeProc><NFe><infNFe Id="NFe${k}"><ide><nNF>${n}</nNF><serie>1</serie><tpAmb>2</tpAmb><dhEmi>2026-12-10T09:00:00-03:00</dhEmi></ide><emit><CNPJ>33000167000101</CNPJ><xNome>Fornecedor Teste SA</xNome><enderEmit><xMun>Recife</xMun></enderEmit></emit><dest><CNPJ>11444777000161</CNPJ><xNome>Empresa Fictícia Ltda</xNome></dest><det nItem="1"><prod><cProd>F-1</cProd><xProd>Parafuso</xProd><NCM>73181500</NCM><CFOP>5102</CFOP><uCom>UN</uCom><qCom>10</qCom><vUnCom>12</vUnCom><vProd>120</vProd><vDesc>0</vDesc></prod><imposto><ICMS><ICMSSN102><CSOSN>102</CSOSN></ICMSSN102></ICMS></imposto></det><total><ICMSTot><vProd>120</vProd><vNF>120</vNF></ICMSTot></total></infNFe></NFe><protNFe><infProt><cStat>100</cStat><nProt>1</nProt><chNFe>${k}</chNFe></infProt></protNFe></nfeProc>`
+  const item=(n,valor)=>({item:{tipo:'nfe',chaveAcesso:key(n),papelEmpresa:'destinatario',emitente:{documento:'33.000.167/0001-01',nome:'Fornecedor Teste SA'},serie:'1',numero:String(n),dhEmissao:'2026-12-10T09:00:00-03:00',valorTotal:valor,nsu:String(n),nfe:{tipoOperacao:'1',finalidade:'1'}},eventos:[],xml:xml(key(n),n)})
+  notaas.recebidas=[item(501,120),item(502,80),item(503,45)]
+  notaas.recebidas[2].eventos.push({tpEvento:'110111'})
+  let sync=await as(()=>receivedRepo.syncReceivedInvoices(1,1))
+  assert.deepEqual([sync.lidas,sync.paginas,sync.mensagem],[3,2,null])
+  sync=await as(()=>receivedRepo.syncReceivedInvoices(1,1))
+  assert.equal(sync.lidas,1) // relê só a última página guardada
+  let list=await as(()=>receivedRepo.listReceivedInvoices(1))
+  assert.equal(list.total,3);assert.ok(list.sincronizacao.sincronizada_em)
+  const byNumber=Object.fromEntries(list.records.map(r=>[r.numero,r]))
+  assert.deepEqual([byNumber['501'].emitente_documento,byNumber['501'].valor_total,byNumber['501'].nivel_detalhe,byNumber['503'].situacao],['33000167000101',120,'resumo','cancelada'])
+  assert.equal((await as(()=>receivedRepo.listReceivedInvoices(1,{situacao:'pendentes'}))).total,2)
+  const id=(n)=>Number(byNumber[n].id)
+  await assert.rejects(as(()=>receivedRepo.actOnReceivedInvoice(1,1,id('501'),{acao:'importar'})),/resumo/)
+  const ciencia=await as(()=>receivedRepo.actOnReceivedInvoice(1,1,id('501'),{acao:'manifestar',evento:'ciencia'}))
+  assert.deepEqual([ciencia.record.manifestacao,ciencia.record.manifestacao_status,ciencia.record.manifestacao_protocolo],['ciencia','registrada','126260009910'])
+  const imported=await as(()=>receivedRepo.actOnReceivedInvoice(1,1,id('501'),{acao:'importar'}))
+  assert.ok(imported.compra?.id);assert.equal(imported.record.nivel_detalhe,'completo')
+  const purchase=await one('SELECT total,fornecedor_id FROM erp.compras WHERE id=$1',[imported.compra.id])
+  assert.equal(Number(purchase.total),120)
+  const again=await as(()=>receivedRepo.actOnReceivedInvoice(1,1,id('501'),{acao:'importar'}))
+  assert.equal(again.reaproveitada,true);assert.equal(again.compra.id,imported.compra.id)
+  await as(()=>receivedRepo.actOnReceivedInvoice(1,1,id('501'),{acao:'manifestar',evento:'confirmada'}))
+  await assert.rejects(as(()=>receivedRepo.actOnReceivedInvoice(1,1,id('501'),{acao:'manifestar',evento:'desconhecida'})),/conclusiva/)
+  await assert.rejects(as(()=>receivedRepo.actOnReceivedInvoice(1,1,id('502'),{acao:'manifestar',evento:'nao_realizada',justificativa:'curta'})),/15 caracteres/)
+  notaas.nextEvento='network'
+  const uncertain=await as(()=>receivedRepo.actOnReceivedInvoice(1,1,id('502'),{acao:'manifestar',evento:'desconhecida'}))
+  assert.equal(uncertain.resultado,'incerta')
+  const retried=await as(()=>receivedRepo.actOnReceivedInvoice(1,1,id('502'),{acao:'manifestar',evento:'desconhecida'}))
+  assert.equal(retried.record.manifestacao_status,'registrada')
+  await assert.rejects(as(()=>receivedRepo.actOnReceivedInvoice(1,1,id('502'),{acao:'importar'})),/negada/)
+  await assert.rejects(as(()=>receivedRepo.actOnReceivedInvoice(1,1,id('503'),{acao:'manifestar',evento:'confirmada'})),/cancelada/)
+  // A sincronização seguinte não apaga a manifestação local nem duplica.
+  await as(()=>receivedRepo.syncReceivedInvoices(1,1))
+  list=await as(()=>receivedRepo.listReceivedInvoices(1))
+  assert.equal(list.total,3);assert.equal(list.records.find(r=>r.numero==='501').manifestacao,'confirmada')
+  assert.equal((await as(()=>receivedRepo.listReceivedInvoices(2),1,2)).total,0)
  })
 
  console.log(JSON.stringify({status:'passed',checks:checks.length,database:'PGlite + catálogo da produção',rede:'nenhuma (Notaas e armazenamento falsos)'}))

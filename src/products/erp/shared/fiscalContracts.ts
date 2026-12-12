@@ -60,7 +60,21 @@ export interface FiscalProductInvoiceAdapter {
   download(input:{credencial:string;documento_provedor:string},tipo:FiscalProductInvoiceFile,sequencial?:number):Promise<FiscalProviderFile>
   /** Inutilização de uma faixa de números na SEFAZ (síncrona). */
   disableNumbers?(input:{credencial:string;modelo:55|65;serie?:number|null;ano?:number|null;inicio:number;fim:number;justificativa:string}):Promise<FiscalNumberDisableResult>
+  /** Notas emitidas contra o CNPJ da empresa (distribuição DF-e), em páginas com cursor. */
+  listReceived?(input:{credencial:string;cursor?:string|null;limite?:number}):Promise<FiscalReceivedPage>
+  /** XML completo de uma nota recebida (só depois da ciência ou confirmação; antes disso o provedor só tem o resumo). */
+  receivedXml?(input:{credencial:string;tipo:string;chave:string}):Promise<{status:'ok';xml:string}|{status:'resumo'|'falha';mensagem:string}>
+  /** Manifestação do destinatário na SEFAZ. */
+  manifestReceived?(input:{credencial:string;tipo:string;chave:string;evento:FiscalManifestation;justificativa?:string}):Promise<FiscalManifestationResult>
 }
+export type FiscalManifestation='ciencia'|'confirmada'|'desconhecida'|'nao_realizada'
+export type FiscalManifestationResult={status:'registrada'|'falha'|'resultado_desconhecido';protocolo?:string;codigo_status?:string;codigo?:string;mensagem:string;http_status?:number}
+export type FiscalReceivedInvoice={
+  tipo:string;chave:string;papel_empresa:string|null;emitente_documento:string|null;emitente_nome:string|null;serie:string|null;numero:string|null
+  data_emissao:string|null;valor_total:number|null;nsu:string|null;nivel_detalhe:'resumo'|'completo';tipo_operacao:string|null;finalidade:string|null
+  situacao:'autorizada'|'cancelada';manifestacao:FiscalManifestation|null;dados:Record<string,unknown>
+}
+export type FiscalReceivedPage={status:'ok';itens:FiscalReceivedInvoice[];proximo:string|null}|{status:'falha'|'resultado_desconhecido';codigo:string;mensagem:string}
 export type FiscalNumberDisableResult={
   status:'concluida'|'falha'|'resultado_desconhecido'
   protocolo?:string;codigo_status?:string;mensagem:string;xml?:string;http_status?:number;codigo?:string

@@ -1,5 +1,5 @@
 {
- "date": "2026-12-12T15:40:03.866Z",
+ "date": "2026-12-12T18:35:51.230Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -19772,6 +19772,510 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "provedor",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "tipo",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "chave_acesso",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "papel_empresa",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "emitente_documento",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "emitente_nome",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "serie",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "numero",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "data_emissao",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "valor_total",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 14,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "nsu",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "nivel_detalhe",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'resumo'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "tipo_operacao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "finalidade",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "situacao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'autorizada'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "manifestacao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "manifestacao_status",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "manifestacao_justificativa",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "manifestacao_protocolo",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "manifestacao_mensagem",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "manifestada_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "nota_fiscal_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "compra_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "importada_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "dados",
+   "data_type": "jsonb",
+   "udt_name": "jsonb",
+   "is_nullable": "NO",
+   "column_default": "'{}'::jsonb",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "sincronizada_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "criado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "atualizado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "atualizado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas_sincronizacoes",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas_sincronizacoes",
+   "column_name": "cursor",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas_sincronizacoes",
+   "column_name": "sincronizada_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas_sincronizacoes",
+   "column_name": "mensagem",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas_sincronizacoes",
+   "column_name": "atualizado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
    "table_name": "numeracoes",
    "column_name": "empresa_id",
    "data_type": "bigint",
@@ -37100,6 +37604,246 @@
   },
   {
    "schema": "erp",
+   "table_name": "notas_recebidas",
+   "name": "notas_recebidas_atualizado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (atualizado_por) REFERENCES shared.usuarios(id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas",
+   "name": "notas_recebidas_chave_acesso_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((chave_acesso ~ '^[0-9]{44,50}$'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas",
+   "name": "notas_recebidas_dados_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((jsonb_typeof(dados) = 'object'::text) AND (pg_column_size(dados) <= 65536)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas",
+   "name": "notas_recebidas_emitente_documento_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((emitente_documento IS NULL) OR (emitente_documento ~ '^[0-9]{11,14}$'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas",
+   "name": "notas_recebidas_emitente_nome_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((emitente_nome IS NULL) OR (length(emitente_nome) <= 200)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas",
+   "name": "notas_recebidas_empresa_id_compra_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, compra_id) REFERENCES erp.compras(empresa_id, id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas",
+   "name": "notas_recebidas_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas",
+   "name": "notas_recebidas_empresa_id_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas",
+   "name": "notas_recebidas_empresa_id_nota_fiscal_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, nota_fiscal_id) REFERENCES erp.notas_fiscais(empresa_id, id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas",
+   "name": "notas_recebidas_empresa_id_tipo_chave_acesso_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, tipo, chave_acesso)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas",
+   "name": "notas_recebidas_finalidade_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((finalidade IS NULL) OR (length(finalidade) <= 10)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas",
+   "name": "notas_recebidas_manifestacao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((manifestacao IS NULL) OR (manifestacao = ANY (ARRAY['ciencia'::text, 'confirmada'::text, 'desconhecida'::text, 'nao_realizada'::text]))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas",
+   "name": "notas_recebidas_manifestacao_justificativa_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((manifestacao_justificativa IS NULL) OR ((length(btrim(manifestacao_justificativa)) >= 15) AND (length(btrim(manifestacao_justificativa)) <= 255))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas",
+   "name": "notas_recebidas_manifestacao_mensagem_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((manifestacao_mensagem IS NULL) OR (length(manifestacao_mensagem) <= 1000)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas",
+   "name": "notas_recebidas_manifestacao_protocolo_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((manifestacao_protocolo IS NULL) OR (length(manifestacao_protocolo) <= 60)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas",
+   "name": "notas_recebidas_manifestacao_status_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((manifestacao_status IS NULL) OR (manifestacao_status = ANY (ARRAY['enviando'::text, 'registrada'::text, 'falha'::text, 'incerta'::text]))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas",
+   "name": "notas_recebidas_nivel_detalhe_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((nivel_detalhe = ANY (ARRAY['resumo'::text, 'completo'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas",
+   "name": "notas_recebidas_nsu_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((nsu IS NULL) OR (length(nsu) <= 30)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas",
+   "name": "notas_recebidas_numero_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((numero IS NULL) OR (length(numero) <= 20)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas",
+   "name": "notas_recebidas_papel_empresa_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((papel_empresa IS NULL) OR (length(papel_empresa) <= 30)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas",
+   "name": "notas_recebidas_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas",
+   "name": "notas_recebidas_provedor_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((provedor ~ '^[a-z][a-z0-9_]{1,63}$'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas",
+   "name": "notas_recebidas_serie_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((serie IS NULL) OR (length(serie) <= 10)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas",
+   "name": "notas_recebidas_situacao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((situacao = ANY (ARRAY['autorizada'::text, 'cancelada'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas",
+   "name": "notas_recebidas_tipo_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((tipo ~ '^[a-z]{2,10}$'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas",
+   "name": "notas_recebidas_tipo_operacao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((tipo_operacao IS NULL) OR (length(tipo_operacao) <= 10)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas_sincronizacoes",
+   "name": "notas_recebidas_sincronizacoes_cursor_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((cursor IS NULL) OR (length(cursor) <= 500)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas_sincronizacoes",
+   "name": "notas_recebidas_sincronizacoes_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas_sincronizacoes",
+   "name": "notas_recebidas_sincronizacoes_mensagem_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((mensagem IS NULL) OR (length(mensagem) <= 1000)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas_sincronizacoes",
+   "name": "notas_recebidas_sincronizacoes_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (empresa_id)"
+  },
+  {
+   "schema": "erp",
    "table_name": "numeracoes",
    "name": "numeracoes_ano_check",
    "type": "c",
@@ -43566,6 +44310,62 @@
   },
   {
    "schemaname": "erp",
+   "tablename": "notas_recebidas",
+   "indexname": "notas_recebidas_atualizado_por_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX notas_recebidas_atualizado_por_idx ON erp.notas_recebidas USING btree (atualizado_por)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "notas_recebidas",
+   "indexname": "notas_recebidas_compra_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX notas_recebidas_compra_idx ON erp.notas_recebidas USING btree (empresa_id, compra_id) WHERE (compra_id IS NOT NULL)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "notas_recebidas",
+   "indexname": "notas_recebidas_empresa_id_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX notas_recebidas_empresa_id_id_key ON erp.notas_recebidas USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "notas_recebidas",
+   "indexname": "notas_recebidas_empresa_id_tipo_chave_acesso_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX notas_recebidas_empresa_id_tipo_chave_acesso_key ON erp.notas_recebidas USING btree (empresa_id, tipo, chave_acesso)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "notas_recebidas",
+   "indexname": "notas_recebidas_empresa_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX notas_recebidas_empresa_idx ON erp.notas_recebidas USING btree (empresa_id, data_emissao DESC NULLS LAST, id DESC)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "notas_recebidas",
+   "indexname": "notas_recebidas_nota_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX notas_recebidas_nota_idx ON erp.notas_recebidas USING btree (empresa_id, nota_fiscal_id) WHERE (nota_fiscal_id IS NOT NULL)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "notas_recebidas",
+   "indexname": "notas_recebidas_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX notas_recebidas_pkey ON erp.notas_recebidas USING btree (id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "notas_recebidas_sincronizacoes",
+   "indexname": "notas_recebidas_sincronizacoes_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX notas_recebidas_sincronizacoes_pkey ON erp.notas_recebidas_sincronizacoes USING btree (empresa_id)"
+  },
+  {
+   "schemaname": "erp",
    "tablename": "numeracoes",
    "indexname": "numeracoes_pkey",
    "tablespace": null,
@@ -47653,6 +48453,66 @@
   },
   {
    "schemaname": "erp",
+   "tablename": "notas_recebidas",
+   "policyname": "atualizar_nota_recebida",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "UPDATE",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.compras.gerenciar'::text)",
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.compras.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "notas_recebidas",
+   "policyname": "inserir_nota_recebida",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "INSERT",
+   "qual": null,
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.compras.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "notas_recebidas",
+   "policyname": "ler_nota_recebida",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "SELECT",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.compras.visualizar'::text)",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "notas_recebidas_sincronizacoes",
+   "policyname": "atualizar_sincronizacao_recebidas",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "UPDATE",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.compras.gerenciar'::text)",
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.compras.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "notas_recebidas_sincronizacoes",
+   "policyname": "inserir_sincronizacao_recebidas",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "INSERT",
+   "qual": null,
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.compras.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "notas_recebidas_sincronizacoes",
+   "policyname": "ler_sincronizacao_recebidas",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "SELECT",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.compras.visualizar'::text)",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
    "tablename": "operacoes_estoque",
    "policyname": "operacoes_estoque_gravacao",
    "permissive": "PERMISSIVE",
@@ -49412,6 +50272,22 @@
   {
    "schema": "erp",
    "relname": "notas_fiscais_totais",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "notas_recebidas",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "notas_recebidas_sincronizacoes",
    "relrowsecurity": true,
    "relforcerowsecurity": false,
    "relkind": "r",
@@ -54604,6 +55480,30 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "grantee": "erp_runtime",
+   "privilege_type": "INSERT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas_sincronizacoes",
+   "grantee": "erp_runtime",
+   "privilege_type": "INSERT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas_sincronizacoes",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
    "table_name": "numeracoes",
    "grantee": "erp_runtime",
    "privilege_type": "DELETE"
@@ -55536,6 +56436,209 @@
    "column_name": "xml",
    "grantee": "erp_runtime",
    "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "atualizado_em",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "atualizado_por",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "compra_id",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "dados",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "data_emissao",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "emitente_documento",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "emitente_nome",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "finalidade",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "importada_em",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "manifestacao",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "manifestacao_justificativa",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "manifestacao_mensagem",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "manifestacao_protocolo",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "manifestacao_status",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "manifestada_em",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "nivel_detalhe",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "nota_fiscal_id",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "nsu",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "numero",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "papel_empresa",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "serie",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "sincronizada_em",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "situacao",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "tipo_operacao",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "valor_total",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas_sincronizacoes",
+   "column_name": "atualizado_em",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas_sincronizacoes",
+   "column_name": "cursor",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas_sincronizacoes",
+   "column_name": "mensagem",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas_sincronizacoes",
+   "column_name": "sincronizada_em",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
   }
  ],
  "perfis": [
@@ -56266,6 +57369,9 @@
   },
   {
    "version": "20261212140000"
+  },
+  {
+   "version": "20261212150000"
   }
  ]
 }

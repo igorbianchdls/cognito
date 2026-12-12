@@ -1070,6 +1070,40 @@ export const ERP_API_ROUTES = [
     "transportOnlyFiscal": false
   },
   {
+    "path": "/api/erp/notas-recebidas/[id]",
+    "route": "src/app/api/erp/notas-recebidas/[id]/route.ts",
+    "handler": "src/products/erp/api/handlers/notas-recebidas/detail.ts",
+    "methods": [
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.compras.gerenciar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/notas-recebidas",
+    "route": "src/app/api/erp/notas-recebidas/route.ts",
+    "handler": "src/products/erp/api/handlers/notas-recebidas/index.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.compras.gerenciar",
+      "erp.compras.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
     "path": "/api/erp/notas-servico/[id]/[operation]",
     "route": "src/app/api/erp/notas-servico/[id]/[operation]/route.ts",
     "handler": "src/products/erp/api/handlers/notas-servico/operation.ts",

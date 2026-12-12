@@ -22,6 +22,7 @@ Há dois tipos de provedor. No simulador, o ERP monta, numera e "autoriza" o DPS
 | `nfe/productInvoiceRepository.ts` | Ciclo da NF-e de venda e da NF-e de devolução: prévia, rascunho (um por venda e modelo), emissão, consulta, cancelamento, carta de correção, exclusão do rascunho, `vendas.fiscal_status` e arquivos oficiais. |
 | `nfe/fiscalRules.ts` | Regras fiscais (cenários), função pura: escolhe a regra mais específica do item e calcula ICMS-ST, IPI, DIFAL e PIS/COFINS da regra. Tem os modelos prontos da tela. |
 | `nfe/fiscalRulesRepository.ts` | Cadastro das regras fiscais (`erp.regras_fiscais`): lista, cria, altera com versão e exclui. |
+| `nfe/receivedInvoicesRepository.ts` | Notas recebidas (`erp.notas_recebidas`): sincroniza pelo cursor do provedor, manifestação do destinatário e importação como compra. |
 | `nfe/numberDisableRepository.ts` | Inutilização de numeração da NF-e/NFC-e pelo provedor (faixa, protocolo, XML; pedido incerto pode ser repetido). |
 | `settings.ts` | Dados fiscais da empresa (prestador do DPS e emitente da NF-e: inscrição estadual, série da NF-e e natureza de operação padrão). |
 | `credenciais.ts` | Chave da empresa no provedor e segredo do aviso, cifrados com `ERP_FISCAL_CERT_KEY`. Ao salvar, cadastra o aviso no provedor (só quem gerencia configurações). |
@@ -85,6 +86,14 @@ ICMS, ICMS-ST por MVA, DIFAL, IPI, PIS/COFINS, classificação do IBS/CBS, obser
   10/30/70/90 ou CSOSN 201/202/203/900. IPI e ST somam ao total da nota (aviso na prévia).
 - DIFAL só para não contribuinte de outro estado; o provedor calcula com as alíquotas da regra. IPI não vai na NFC-e.
 - Os modelos são pontos de partida: as alíquotas precisam ser conferidas com o contador.
+
+## Notas recebidas (beta)
+
+Compras › Notas recebidas (`/api/erp/notas-recebidas`). Sincronizar lê até 10 páginas novas a partir do cursor guardado
+em `erp.notas_recebidas_sincronizacoes` (a tela sincroniza sozinha se a última leitura passou de 1 hora; não há cron).
+A SEFAZ entrega primeiro o resumo: a ciência (210210) ou a confirmação (210200) libera o XML completo, que é importado
+pela importação de NF-e de entrada (cria fornecedor, compra e contas a pagar). Desconhecimento (210220) e operação não
+realizada (210240, com justificativa) bloqueiam a importação. Manifestação sem resposta fica "incerta" e pode ser repetida.
 
 ## IBS e CBS (reforma tributária)
 

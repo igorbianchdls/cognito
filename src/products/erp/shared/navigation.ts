@@ -66,6 +66,7 @@ const navigation: ErpNavigationItem[] = [
       { id: 'pedidos-compra', label: 'Compras', href: '/erp/compras/pedidos-compra', description: 'Cotacoes, pedidos e compras efetivas.' },
       { id: 'parcelas-a-pagar', label: 'Parcelas a pagar', href: '/erp/compras/parcelas-a-pagar', description: 'Parcelas originadas de compras.' },
       { id: 'notas-compra', label: 'Notas de compra', href: '/erp/compras/notas-compra', description: 'NF-e recebidas e vinculacoes.' },
+      { id: 'notas-recebidas', label: 'Notas recebidas', href: '/erp/compras/notas-recebidas', description: 'NF-e emitidas contra o CNPJ da empresa: manifestação e importação como compra.' },
     ],
   },
   {

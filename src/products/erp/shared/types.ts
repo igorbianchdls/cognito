@@ -32,6 +32,7 @@ export type ErpModuleId =
   | 'recebimentos'
   | 'parcelas-a-pagar'
   | 'notas-compra'
+  | 'notas-recebidas'
   | 'movimentacoes'
   | 'inventario'
   | 'inventarios'

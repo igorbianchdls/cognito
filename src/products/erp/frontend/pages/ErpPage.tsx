@@ -29,6 +29,7 @@ import { PaymentMethodsPage } from '@/products/erp/frontend/modules/financeiro/P
 import { BudgetPage } from '@/products/erp/frontend/modules/financeiro/BudgetPage'
 import { SalesGoalsPage } from '@/products/erp/frontend/modules/vendas/SalesGoalsPage'
 import { FiscalRulesPage } from '@/products/erp/frontend/modules/vendas/FiscalRulesPage'
+import { ReceivedInvoicesPage } from '@/products/erp/frontend/modules/compras/ReceivedInvoicesPage'
 import { SalesWorkspacePage } from '@/products/erp/frontend/modules/vendas/SalesWorkspacePage'
 import { StatementPage } from '@/products/erp/frontend/modules/financeiro/StatementPage'
 import { CostCentersPage } from '@/products/erp/frontend/modules/cadastros/CostCentersPage'
@@ -151,6 +152,8 @@ function ErpPageContent({
               <PurchaseWorkspacePage />
             ) : sectionConfig.id === 'compras' && moduleConfig?.id === 'parcelas-a-pagar' ? (
               <PayablesWorkspacePage purchaseOnly />
+            ) : sectionConfig.id === 'compras' && moduleConfig?.id === 'notas-recebidas' ? (
+              <ReceivedInvoicesPage />
             ) : sectionConfig.id === 'compras' && moduleConfig?.id === 'notas-compra' ? (
               <PurchaseInvoicesPage />
             ) : sectionConfig.id === 'financeiro' && moduleConfig?.id === 'contas-a-pagar' ? (

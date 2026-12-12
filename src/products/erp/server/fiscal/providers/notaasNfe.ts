@@ -1,4 +1,4 @@
-import type {FiscalCorrectionResult,FiscalNumberDisableResult,FiscalProductInvoiceAdapter,FiscalProductInvoiceFile,FiscalProviderError,FiscalProviderFile,FiscalProviderResult,
+import type {FiscalCorrectionResult,FiscalManifestation,FiscalManifestationResult,FiscalReceivedInvoice,FiscalReceivedPage,FiscalNumberDisableResult,FiscalProductInvoiceAdapter,FiscalProductInvoiceFile,FiscalProviderError,FiscalProviderFile,FiscalProviderResult,
  FiscalValidation} from '../../../shared/fiscalContracts'
 
 // NF-e (modelo 55) e NFC-e (65) pela Notaas (https://docs.notaas.com.br/docs/nfe). O emitente vem da conta da empresa na
@@ -175,7 +175,62 @@ export function createNotaasNfeAdapter(options:{send?:Send;base?:string}={}):Fis
    const failed=httpResult(result.status,body,'cancelar')
    return {status:failed.status==='falha'?'falha':'resultado_desconhecido',http_status:result.status,codigo:failed.codigo,mensagem:failed.mensagem!}
   },
+  async listReceived({credencial,cursor,limite}):Promise<FiscalReceivedPage>{
+   const query=new URLSearchParams({limite:String(Math.min(100,Math.max(1,limite??100))),...(cursor?{cursor}:{})})
+   const result=await call('GET',`/recebidas?${query}`,credencial)
+   if(result.kind==='credential')return {status:'falha',codigo:'SEM_CREDENCIAL',mensagem:noCredential.mensagem!}
+   if(result.kind==='network')return {status:'resultado_desconhecido',codigo:'SEM_RESPOSTA',mensagem:'Sem resposta do provedor. Tente sincronizar de novo.'}
+   if(result.status!==200){const failed=httpResult(result.status,result.body,'consultar');return {status:'falha',codigo:failed.codigo??'FALHA',mensagem:failed.mensagem??'O provedor recusou a leitura das notas recebidas.'}}
+   const items=Array.isArray(result.body.items)?result.body.items.map(obj):[]
+   return {status:'ok',itens:items.map(receivedInvoice).filter((item):item is FiscalReceivedInvoice=>item!==null),proximo:text(result.body.nextCursor)??null}
+  },
+  async receivedXml({credencial,tipo,chave}){
+   if(!credencial)return {status:'falha',mensagem:noCredential.mensagem!}
+   if(!/^[a-z]{2,10}$/.test(tipo)||!/^\d{44,50}$/.test(chave))return {status:'falha',mensagem:'Nota recebida inválida.'}
+   try{
+    const response=await send()(`${base()}/recebidas/${tipo}/${chave}/xml`,{headers:{'x-api-key':credencial},signal:AbortSignal.timeout(30000)})
+    if(response.status===409)return {status:'resumo',mensagem:'A SEFAZ só entregou o resumo desta nota. Registre a ciência da operação e sincronize de novo para receber o XML completo.'}
+    if(!response.ok)return {status:'falha',mensagem:`O provedor não entregou o XML (HTTP ${response.status}).`}
+    const xml=await response.text()
+    if(!/^\s*</.test(xml)||xml.length>5*1024*1024)return {status:'falha',mensagem:'O provedor não devolveu um XML válido.'}
+    return {status:'ok',xml}
+   }catch{return {status:'falha',mensagem:'Sem resposta do provedor. Tente de novo.'}}
+  },
+  // cStat 135/136: evento registrado; 573: o mesmo evento já estava registrado (vale como registrado).
+  async manifestReceived({credencial,tipo,chave,evento,justificativa}):Promise<FiscalManifestationResult>{
+   const tpEvento=MANIFESTATION_CODE[evento]
+   const result=await call('POST',`/recebidas/${tipo}/${chave}/eventos`,credencial,{tpEvento,detEvento:evento==='nao_realizada'?{xJust:String(justificativa??'').slice(0,255)}:{}})
+   if(result.kind==='credential')return {status:'falha',codigo:'SEM_CREDENCIAL',mensagem:noCredential.mensagem!}
+   if(result.kind==='network')return {status:'resultado_desconhecido',codigo:'SEM_RESPOSTA',mensagem:'Sem resposta do provedor. Tente de novo: o mesmo evento não é registrado duas vezes.'}
+   const body=result.body,cStat=text(body.cStat)
+   if((result.status===200||result.status===201)&&(body.success===true||['135','136','573'].includes(cStat??'')||(!cStat&&body.success!==false)))
+    return {status:'registrada',http_status:result.status,codigo_status:cStat,protocolo:text(body.nProt)??text(body.protocolo),mensagem:text(body.xMotivo)??'Manifestação registrada na SEFAZ.'}
+   if(result.status===200||result.status===201)return {status:'falha',http_status:result.status,codigo_status:cStat,codigo:'MANIFESTACAO_RECUSADA',mensagem:text(body.xMotivo)??errorText(body)??'A SEFAZ recusou a manifestação.'}
+   if(result.status===400||result.status===409||result.status===422)return {status:'falha',http_status:result.status,codigo:errorCode(body)??'DADOS_INVALIDOS',mensagem:errorText(body)??'O provedor recusou a manifestação.'}
+   const failed=httpResult(result.status,body,'cancelar')
+   return {status:failed.status==='falha'?'falha':'resultado_desconhecido',http_status:result.status,codigo:failed.codigo,mensagem:failed.mensagem!}
+  },
  }
+}
+
+const MANIFESTATION_CODE:Record<FiscalManifestation,string>={ciencia:'210210',confirmada:'210200',desconhecida:'210220',nao_realizada:'210240'}
+const MANIFESTATION_OF:Record<string,FiscalManifestation>=Object.fromEntries(Object.entries(MANIFESTATION_CODE).map(([key,code])=>[code,key as FiscalManifestation]))
+const MANIFESTATION_RANK:Record<FiscalManifestation,number>={ciencia:1,confirmada:2,desconhecida:2,nao_realizada:2}
+/** Item de GET /recebidas → nota recebida do ERP (eventos: cancelamento 110111 e manifestações 2102xx). */
+export function receivedInvoice(raw:Row):FiscalReceivedInvoice|null{
+ const chave=String(raw.chaveAcesso??'').replace(/\D/g,''),tipo=String(raw.tipo??'nfe').toLowerCase()
+ if(!/^\d{44,50}$/.test(chave)||!/^[a-z]{2,10}$/.test(tipo))return null
+ const emitente=obj(raw.emitente),nfe=obj(raw.nfe),doc=String(emitente.documento??'').replace(/\D/g,'')
+ const events=(Array.isArray(raw.eventos)?raw.eventos:[]).map(obj).map(event=>String(event.tpEvento??event.tipo??event.codigo??''))
+ let manifestacao:FiscalManifestation|null=null
+ for(const code of events){const found=MANIFESTATION_OF[code];if(found&&(!manifestacao||MANIFESTATION_RANK[found]>=MANIFESTATION_RANK[manifestacao]))manifestacao=found}
+ const value=Number(raw.valorTotal),date=text(raw.dhEmissao)
+ return {tipo,chave,papel_empresa:text(raw.papelEmpresa)??null,emitente_documento:/^\d{11,14}$/.test(doc)?doc:null,emitente_nome:text(emitente.nome)?.slice(0,200)??null,
+  serie:text(raw.serie)?.slice(0,10)??null,numero:text(raw.numero)?.slice(0,20)??null,data_emissao:date&&!Number.isNaN(Date.parse(date))?date:null,
+  valor_total:Number.isFinite(value)?Math.round(value*100)/100:null,nsu:text(raw.nsu)?.slice(0,30)??null,nivel_detalhe:raw.nivelDetalhe==='completo'?'completo':'resumo',
+  tipo_operacao:text(nfe.tipoOperacao)?.slice(0,10)??null,finalidade:text(nfe.finalidade)?.slice(0,10)??null,
+  situacao:events.includes('110111')||String(raw.situacao??'').toLowerCase().startsWith('cancel')?'cancelada':'autorizada',manifestacao,
+  dados:{referencias:Array.isArray(nfe.referencias)?nfe.referencias.slice(0,50):[],eventos:(Array.isArray(raw.eventos)?raw.eventos:[]).slice(0,30),valor_liquido:raw.valorLiquido??null}}
 }
 
 /** Aviso nfe.* / nfce.* → resultado do ERP (a carta de correção vira um resultado "emitida" com o código da carta). */
