@@ -20,6 +20,8 @@ Há dois tipos de provedor. No simulador, o ERP monta, numera e "autoriza" o DPS
 | `nfe/nfeParser.ts` | Leitura de XML de NF-e (notas de compra). |
 | `nfe/nfePayload.ts` | Montagem pura do pedido da NF-e/NFC-e a partir da venda e dos cadastros (emitente, destinatário, itens com NCM/CFOP/CST ou CSOSN, IBS/CBS no regime normal, frete, cobrança e pagamento), com a lista do que falta. |
 | `nfe/productInvoiceRepository.ts` | Ciclo da NF-e de venda e da NF-e de devolução: prévia, rascunho (um por venda e modelo), emissão, consulta, cancelamento, carta de correção, exclusão do rascunho, `vendas.fiscal_status` e arquivos oficiais. |
+| `nfe/fiscalRules.ts` | Regras fiscais (cenários), função pura: escolhe a regra mais específica do item e calcula ICMS-ST, IPI, DIFAL e PIS/COFINS da regra. Tem os modelos prontos da tela. |
+| `nfe/fiscalRulesRepository.ts` | Cadastro das regras fiscais (`erp.regras_fiscais`): lista, cria, altera com versão e exclui. |
 | `nfe/numberDisableRepository.ts` | Inutilização de numeração da NF-e/NFC-e pelo provedor (faixa, protocolo, XML; pedido incerto pode ser repetido). |
 | `settings.ts` | Dados fiscais da empresa (prestador do DPS e emitente da NF-e: inscrição estadual, série da NF-e e natureza de operação padrão). |
 | `credenciais.ts` | Chave da empresa no provedor e segredo do aviso, cifrados com `ERP_FISCAL_CERT_KEY`. Ao salvar, cadastra o aviso no provedor (só quem gerencia configurações). |
@@ -70,6 +72,19 @@ Saem de uma venda confirmada, sempre por um provedor real (o simulador não emit
 - NF-e de devolução (`createReturnInvoice`, rota `/api/erp/notas-devolucao`): de uma devolução de venda (NF-e de entrada, finalidade 4, CFOP 1201/1202/1410/1411 conforme a venda) ou de uma compra devolvida ao fornecedor (NF-e de saída, CFOP 5202/5411). Cita a nota original (`nfesReferenciadas` e `nfeReferenciada` por item, com o número do item da nota original) e vai sem pagamento (tipo 90). Depois de criada, usa as mesmas ações das outras NF-e (`/api/erp/notas-produto/[id]`). Não muda a situação fiscal da venda.
 - Inutilização (`nfe/numberDisableRepository.ts`, tabela `erp.inutilizacoes_nfe`, rota `/api/erp/inutilizacoes-nfe`): faixa de até 1.000 números sem nota emitida; guarda protocolo e XML. Sem resposta fica "incerta" e o repetir (mesma chave) conclui; cStat 563 vale como concluída.
 - Cancelar a venda com rascunho de NF-e/NFS-e: o rascunho (nunca enviado) é excluído junto; nota enviada continua bloqueando.
+
+## Regras fiscais (cenários)
+
+Tela em Vendas › Regras fiscais (`/api/erp/regras-fiscais`). Cada regra diz quando vale (operação: venda, devolução de venda
+ou de compra; destino; UF; contribuinte; início do NCM; produto) e o que a NF-e leva (natureza, CFOP, CST/CSOSN, alíquota do
+ICMS, ICMS-ST por MVA, DIFAL, IPI, PIS/COFINS, classificação do IBS/CBS, observação). Campo vazio = vem do cadastro do produto.
+
+- Por item vale a regra mais específica: produto (1000) > NCM (10 por dígito) > UF (5) > destino e contribuinte (3 cada);
+  no empate, a menor prioridade e depois a mais antiga. A prévia mostra a regra de cada item.
+- ICMS-ST: base = (valor líquido + IPI) × (1 + MVA) × (1 − redução); valor = base × alíquota ST − ICMS próprio. Só com CST
+  10/30/70/90 ou CSOSN 201/202/203/900. IPI e ST somam ao total da nota (aviso na prévia).
+- DIFAL só para não contribuinte de outro estado; o provedor calcula com as alíquotas da regra. IPI não vai na NFC-e.
+- Os modelos são pontos de partida: as alíquotas precisam ser conferidas com o contador.
 
 ## IBS e CBS (reforma tributária)
 

@@ -1,5 +1,5 @@
 {
- "date": "2026-12-12T15:25:43.772Z",
+ "date": "2026-12-12T15:40:03.866Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -23076,6 +23076,552 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "nome",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "ativo",
+   "data_type": "boolean",
+   "udt_name": "bool",
+   "is_nullable": "NO",
+   "column_default": "true",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "prioridade",
+   "data_type": "integer",
+   "udt_name": "int4",
+   "is_nullable": "NO",
+   "column_default": "100",
+   "numeric_precision": 32,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "operacao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'venda'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "destino",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "uf_destino",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "contribuinte",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "ncm_prefixo",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "produto_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "natureza_operacao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "cfop",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "cst_icms",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "csosn",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "aliquota_icms",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 7,
+   "numeric_scale": 4,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "st_mva",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 7,
+   "numeric_scale": 4,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "st_aliquota",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 7,
+   "numeric_scale": 4,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "st_reducao_bc",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 7,
+   "numeric_scale": 4,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "difal",
+   "data_type": "boolean",
+   "udt_name": "bool",
+   "is_nullable": "NO",
+   "column_default": "false",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "aliquota_icms_uf_destino",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 7,
+   "numeric_scale": 4,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "aliquota_interestadual",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 7,
+   "numeric_scale": 4,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "fcp_uf_destino",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 7,
+   "numeric_scale": 4,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "ipi_cst",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "ipi_enquadramento",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "ipi_aliquota",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 7,
+   "numeric_scale": 4,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "cst_pis",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "aliquota_pis",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 7,
+   "numeric_scale": 4,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "cst_cofins",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "aliquota_cofins",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 7,
+   "numeric_scale": 4,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "ibscbs_cst",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "ibscbs_classificacao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "informacoes_complementares",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "versao",
+   "data_type": "integer",
+   "udt_name": "int4",
+   "is_nullable": "NO",
+   "column_default": "1",
+   "numeric_precision": 32,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "criado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "criado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "atualizado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "atualizado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "excluido_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
    "table_name": "regras_lancamento_bancario",
    "column_name": "id",
    "data_type": "bigint",
@@ -37778,6 +38324,302 @@
   },
   {
    "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_aliquota_cofins_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((aliquota_cofins IS NULL) OR ((aliquota_cofins >= (0)::numeric) AND (aliquota_cofins <= (100)::numeric))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_aliquota_icms_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((aliquota_icms IS NULL) OR ((aliquota_icms >= (0)::numeric) AND (aliquota_icms <= (100)::numeric))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_aliquota_icms_uf_destino_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((aliquota_icms_uf_destino IS NULL) OR ((aliquota_icms_uf_destino >= (0)::numeric) AND (aliquota_icms_uf_destino <= (100)::numeric))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_aliquota_interestadual_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((aliquota_interestadual IS NULL) OR (aliquota_interestadual = ANY (ARRAY[(4)::numeric, (7)::numeric, (12)::numeric]))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_aliquota_pis_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((aliquota_pis IS NULL) OR ((aliquota_pis >= (0)::numeric) AND (aliquota_pis <= (100)::numeric))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_atualizado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (atualizado_por) REFERENCES shared.usuarios(id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_cfop_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((cfop IS NULL) OR (cfop ~ '^[1-7][0-9]{3}$'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((((ibscbs_cst IS NULL) = (ibscbs_classificacao IS NULL)) AND ((ibscbs_classificacao IS NULL) OR (\"left\"(ibscbs_classificacao, 3) = ibscbs_cst))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_check1",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((NOT difal) OR ((aliquota_icms_uf_destino IS NOT NULL) AND (aliquota_interestadual IS NOT NULL))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_check2",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((st_aliquota IS NULL) OR (st_mva IS NOT NULL)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_contribuinte_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((contribuinte IS NULL) OR (contribuinte = ANY (ARRAY['contribuinte'::text, 'nao_contribuinte'::text]))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_criado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (criado_por) REFERENCES shared.usuarios(id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_csosn_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((csosn IS NULL) OR (csosn ~ '^[0-9]{3}$'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_cst_cofins_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((cst_cofins IS NULL) OR (cst_cofins ~ '^[0-9]{2}$'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_cst_icms_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((cst_icms IS NULL) OR (cst_icms ~ '^[0-9]{2}$'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_cst_pis_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((cst_pis IS NULL) OR (cst_pis ~ '^[0-9]{2}$'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_destino_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((destino IS NULL) OR (destino = ANY (ARRAY['mesmo_estado'::text, 'outro_estado'::text]))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_empresa_id_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_empresa_id_produto_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, produto_id) REFERENCES erp.produtos(empresa_id, id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_fcp_uf_destino_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((fcp_uf_destino IS NULL) OR ((fcp_uf_destino >= (0)::numeric) AND (fcp_uf_destino <= (4)::numeric))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_ibscbs_classificacao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((ibscbs_classificacao IS NULL) OR (ibscbs_classificacao ~ '^[0-9]{6}$'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_ibscbs_cst_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((ibscbs_cst IS NULL) OR (ibscbs_cst ~ '^[0-9]{3}$'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_informacoes_complementares_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((informacoes_complementares IS NULL) OR (length(informacoes_complementares) <= 500)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_ipi_aliquota_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((ipi_aliquota IS NULL) OR ((ipi_aliquota >= (0)::numeric) AND (ipi_aliquota <= (100)::numeric))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_ipi_cst_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((ipi_cst IS NULL) OR (ipi_cst ~ '^[0-9]{2}$'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_ipi_enquadramento_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((ipi_enquadramento IS NULL) OR (ipi_enquadramento ~ '^[0-9]{3}$'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_natureza_operacao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((natureza_operacao IS NULL) OR ((length(btrim(natureza_operacao)) >= 1) AND (length(btrim(natureza_operacao)) <= 60))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_ncm_prefixo_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((ncm_prefixo IS NULL) OR (ncm_prefixo ~ '^[0-9]{2,8}$'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_nome_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((length(btrim(nome)) >= 2) AND (length(btrim(nome)) <= 120)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_operacao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((operacao = ANY (ARRAY['venda'::text, 'devolucao_venda'::text, 'devolucao_compra'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_prioridade_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((prioridade >= 0) AND (prioridade <= 1000)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_st_aliquota_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((st_aliquota IS NULL) OR ((st_aliquota >= (0)::numeric) AND (st_aliquota <= (100)::numeric))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_st_mva_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((st_mva IS NULL) OR ((st_mva >= (0)::numeric) AND (st_mva <= (1000)::numeric))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_st_reducao_bc_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((st_reducao_bc IS NULL) OR ((st_reducao_bc >= (0)::numeric) AND (st_reducao_bc <= (100)::numeric))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_uf_destino_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((uf_destino IS NULL) OR (uf_destino ~ '^[A-Z]{2}$'::text)))"
+  },
+  {
+   "schema": "erp",
    "table_name": "regras_lancamento_bancario",
    "name": "regras_lancamento_bancario_atualizado_por_fkey",
    "type": "f",
@@ -43116,6 +43958,48 @@
   },
   {
    "schemaname": "erp",
+   "tablename": "regras_fiscais",
+   "indexname": "regras_fiscais_atualizado_por_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX regras_fiscais_atualizado_por_idx ON erp.regras_fiscais USING btree (atualizado_por)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "regras_fiscais",
+   "indexname": "regras_fiscais_criado_por_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX regras_fiscais_criado_por_idx ON erp.regras_fiscais USING btree (criado_por)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "regras_fiscais",
+   "indexname": "regras_fiscais_empresa_id_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX regras_fiscais_empresa_id_id_key ON erp.regras_fiscais USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "regras_fiscais",
+   "indexname": "regras_fiscais_empresa_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX regras_fiscais_empresa_idx ON erp.regras_fiscais USING btree (empresa_id, operacao) WHERE (excluido_em IS NULL)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "regras_fiscais",
+   "indexname": "regras_fiscais_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX regras_fiscais_pkey ON erp.regras_fiscais USING btree (id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "regras_fiscais",
+   "indexname": "regras_fiscais_produto_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX regras_fiscais_produto_idx ON erp.regras_fiscais USING btree (empresa_id, produto_id) WHERE (produto_id IS NOT NULL)"
+  },
+  {
+   "schemaname": "erp",
    "tablename": "regras_lancamento_bancario",
    "indexname": "regras_lancamento_ativas_idx",
    "tablespace": null,
@@ -47229,6 +48113,36 @@
   },
   {
    "schemaname": "erp",
+   "tablename": "regras_fiscais",
+   "policyname": "atualizar_regra_fiscal",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "UPDATE",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.configuracoes.gerenciar'::text)",
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.configuracoes.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "regras_fiscais",
+   "policyname": "inserir_regra_fiscal",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "INSERT",
+   "qual": null,
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.configuracoes.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "regras_fiscais",
+   "policyname": "ler_regra_fiscal",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "SELECT",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.vendas.visualizar'::text)",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
    "tablename": "regras_lancamento_bancario",
    "policyname": "regras_lancamento_bancario_delete_policy",
    "permissive": "PERMISSIVE",
@@ -48610,6 +49524,14 @@
   {
    "schema": "erp",
    "relname": "regras_conciliacao_bancaria",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "regras_fiscais",
    "relrowsecurity": true,
    "relforcerowsecurity": false,
    "relkind": "r",
@@ -53994,6 +54916,24 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "grantee": "erp_runtime",
+   "privilege_type": "INSERT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
    "table_name": "regras_lancamento_bancario",
    "grantee": "erp_runtime",
    "privilege_type": "DELETE"
@@ -55323,6 +56263,9 @@
   },
   {
    "version": "20261212130000"
+  },
+  {
+   "version": "20261212140000"
   }
  ]
 }

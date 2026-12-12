@@ -74,7 +74,7 @@ export type ErpModuleId =
   | 'margem'
   | 'orcado-realizado'
   | 'orcamento'
-  | 'metas-vendas'
+  | 'metas-vendas' | 'regras-fiscais'
 
 export type ErpEntityFieldType = 'text' | 'email' | 'tel' | 'number' | 'date' | 'select' | 'textarea' | 'checkboxes'
 

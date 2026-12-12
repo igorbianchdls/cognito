@@ -1394,6 +1394,41 @@ export const ERP_API_ROUTES = [
     "transportOnlyFiscal": false
   },
   {
+    "path": "/api/erp/regras-fiscais/[id]",
+    "route": "src/app/api/erp/regras-fiscais/[id]/route.ts",
+    "handler": "src/products/erp/api/handlers/regras-fiscais/detail.ts",
+    "methods": [
+      "PUT",
+      "DELETE"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.configuracoes.gerenciar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/regras-fiscais",
+    "route": "src/app/api/erp/regras-fiscais/route.ts",
+    "handler": "src/products/erp/api/handlers/regras-fiscais/index.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.configuracoes.gerenciar",
+      "erp.vendas.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
     "path": "/api/erp/relatorios/[report]",
     "route": "src/app/api/erp/relatorios/[report]/route.ts",
     "handler": "src/products/erp/api/handlers/relatorios/report.ts",

@@ -96,6 +96,7 @@ async function main(){
  // Migração nova por cima do catálogo enquanto ela não chega à produção (arquivos oficiais de NF-e e NFC-e).
  const fn=await one(`SELECT pg_get_functiondef('erp.registrar_documento_oficial'::regproc) AS d`)
  if(!fn.d.includes("'nfe'"))await db.exec(readFileSync('supabase/migrations/20261212110000_erp_nfe_documentos_oficiais.sql','utf8'))
+ if(!(await one(`SELECT to_regclass('erp.regras_fiscais') AS t`)).t)await db.exec(readFileSync('supabase/migrations/20261212140000_erp_regras_fiscais.sql','utf8'))
  await db.exec(`BEGIN;
   INSERT INTO shared.empresas(id,name,slug) VALUES(1,'Empresa fictícia','nfe-a'),(2,'Outra empresa','nfe-b');
   INSERT INTO shared.usuarios(id,email,full_name,clerk_user_id) VALUES(1,'dono@example.invalid','Dono','local_dono');
@@ -114,6 +115,7 @@ async function main(){
  const returns=load('@/products/erp/server/fiscal/nfse/providerReturns')
  const inut=load('@/products/erp/server/fiscal/nfe/numberDisableRepository')
  const salesRepo=load('@/products/erp/server/vendas/salesRepository')
+ const rulesRepo=load('@/products/erp/server/fiscal/nfe/fiscalRulesRepository')
  const as=(fn,user=1,company=1)=>runWithErpDatabaseContext({tenantId:company,userId:user,timeZone:'America/Recife'},fn)
  const fiscal={cnpj:'11444777000161',razao_social:'Empresa Fictícia Ltda',inscricao_municipal:'12345',regime_tributario:'simples_nacional',endereco_logradouro:'Av. B',endereco_numero:'1',
   endereco_bairro:'Centro',endereco_codigo_municipio:'2607901',endereco_municipio:'Jaboatão dos Guararapes',endereco_uf:'PE',endereco_cep:'54000000',serie_dps:'1',aliquota_iss_padrao:5,
@@ -355,6 +357,29 @@ async function main(){
   const s2=await sale();await act((await create(s2)).record,'emitir')
   const v2=await one('SELECT versao FROM erp.vendas WHERE id=$1',[s2])
   await assert.rejects(as(()=>salesRepo.cancelErpSale({tenantId:1,actorId:1,id:s2,expectedVersion:Number(v2.versao),reason:'Cliente desistiu'})),/nota/i)
+ })
+
+ await check('regras fiscais: regra gravada muda CFOP, CSOSN, PIS/COFINS e natureza na prévia; a do produto vence a do NCM; versão conferida; excluída sai da nota',async()=>{
+  await assert.rejects(as(()=>rulesRepo.saveFiscalRule(1,1,{nome:'Sem MVA',st_aliquota:18})),/MVA/)
+  await assert.rejects(as(()=>rulesRepo.saveFiscalRule(1,1,{nome:'Produto de outra empresa',produto_id:999999})),/Produto da regra/)
+  const ncm=(await as(()=>rulesRepo.saveFiscalRule(1,1,{nome:'Móveis',ncm_prefixo:'940',cfop:'5101',csosn:'101',cst_pis:'49',cst_cofins:'49',natureza_operacao:'Venda de produção própria'}))).record
+  const s=await sale()
+  let preview=await as(()=>repo.previewProductInvoice(1,s,55))
+  assert.equal(preview.pronta,true,JSON.stringify(preview.issues))
+  assert.deepEqual([preview.itens[0].cfop,preview.itens[0].csosn,preview.itens[0].regra,preview.natureza_operacao],['5101','101','Móveis','Venda de produção própria'])
+  const product=(await as(()=>rulesRepo.saveFiscalRule(1,1,{nome:'Só a cadeira',produto_id:301,cfop:'5102',csosn:'500'}))).record
+  preview=await as(()=>repo.previewProductInvoice(1,s,55))
+  assert.deepEqual([preview.itens[0].cfop,preview.itens[0].csosn,preview.itens[0].regra],['5102','500','Só a cadeira'])
+  await assert.rejects(as(()=>rulesRepo.saveFiscalRule(1,1,{nome:'Só a cadeira',produto_id:301},Number(product.id),99)),/mudou/)
+  const updated=(await as(()=>rulesRepo.saveFiscalRule(1,1,{nome:'Só a cadeira',produto_id:301,cfop:'5102',csosn:'102',ativo:false},Number(product.id),Number(product.versao)))).record
+  assert.equal(updated.versao,Number(product.versao)+1)
+  const listed=await as(()=>rulesRepo.listFiscalRules(1))
+  assert.equal(listed.records.length,2);assert.ok(listed.modelos.length>=5);assert.equal(listed.records.find(rule=>rule.id===product.id).produto_nome,'Cadeira')
+  assert.equal((await as(()=>repo.previewProductInvoice(1,s,55))).itens[0].regra,'Móveis')
+  await as(()=>rulesRepo.deleteFiscalRule(1,1,Number(ncm.id)));await as(()=>rulesRepo.deleteFiscalRule(1,1,Number(product.id)))
+  preview=await as(()=>repo.previewProductInvoice(1,s,55))
+  assert.deepEqual([preview.itens[0].cfop,preview.itens[0].regra],['5102',null])
+  assert.equal((await as(()=>rulesRepo.listFiscalRules(2),1,2)).records.length,0)
  })
 
  console.log(JSON.stringify({status:'passed',checks:checks.length,database:'PGlite + catálogo da produção',rede:'nenhuma (Notaas e armazenamento falsos)'}))

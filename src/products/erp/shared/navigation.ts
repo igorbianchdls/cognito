@@ -52,6 +52,7 @@ const navigation: ErpNavigationItem[] = [
       { id: 'ordens-servico', label: 'Ordens de serviço', href: '/erp/vendas/ordens-servico', description: 'Execução de serviços, equipamentos e histórico.' },
       { id: 'contratos', label: 'Contratos', href: '/erp/vendas/contratos', description: 'Vendas recorrentes e geracoes.' },
       {id:'notas-fiscais',label:'Notas de serviço',href:'/erp/vendas/notas-fiscais',description:'NFS-e simuladas, revisão, histórico e PDF demonstrativo.'},
+      { id: 'regras-fiscais', label: 'Regras fiscais', href: '/erp/vendas/regras-fiscais', description: 'Cenários da NF-e: CFOP, ICMS, ST, DIFAL, IPI, PIS/COFINS e IBS/CBS por operação e destino.' },
       { id: 'devolucoes', label: 'Devoluções', href: '/erp/vendas/devolucoes', description: 'Devoluções de venda, abatimentos, créditos e reembolsos.' },
       { id: 'tabelas-preco', label: 'Tabelas de preço', href: '/erp/vendas/tabelas-preco', description: 'Preços por cliente, faixa de quantidade, mínimo e desconto máximo.' },
       { id: 'metas-vendas', label: 'Metas', href: '/erp/vendas/metas-vendas', description: 'Metas de venda por mês e vendedor, com atingimento.' },

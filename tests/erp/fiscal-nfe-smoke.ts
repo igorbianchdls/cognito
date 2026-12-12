@@ -4,6 +4,8 @@
 import assert from 'node:assert/strict'
 import {createHmac} from 'node:crypto'
 import {buildNfePayload,cfopFor,returnCfop,spreadDiscount,type NfeInput} from '../../src/products/erp/server/fiscal/nfe/nfePayload'
+import {FISCAL_RULE_TEMPLATES,matchFiscalRule,ruleItemFields} from '../../src/products/erp/server/fiscal/nfe/fiscalRules'
+import {fiscalRuleSchema} from '../../src/products/erp/shared/fiscalRuleContracts'
 import {createNotaasNfeAdapter,nfeKeyParts,notaasNfeStatus} from '../../src/products/erp/server/fiscal/providers/notaasNfe'
 import {createNotaasProvider} from '../../src/products/erp/server/fiscal/providers/notaas'
 
@@ -129,6 +131,48 @@ async function main(){
   const out=await adapter.emit({credencial:'ntaas_k',payload:{modelo:55},chave_idempotencia:'otto:nfe-1'})
   assert.equal(out.status,'aguardando_retorno');assert.equal(out.documento_provedor,ID)
   assert.equal(calls[0].url,'https://notaas.test/api/v1/nfe/emitir');assert.equal(calls[0].headers['x-api-key'],'ntaas_k');assert.equal(calls[0].headers['idempotency-key'],'otto:nfe-1')
+ })
+ await check('regras fiscais: a mais específica vence (produto > NCM > UF > destino), empate pela prioridade; operação separa venda de devolução',()=>{
+  const ctx={operacao:'venda' as const,interestadual:true,uf:'SP',contribuinte:false,ncm:'94013010',produtoId:7}
+  const rules=[{id:1,nome:'Geral',operacao:'venda',prioridade:100},{id:2,nome:'Fora',operacao:'venda',destino:'outro_estado',prioridade:100},
+   {id:3,nome:'SP',operacao:'venda',uf_destino:'SP',prioridade:100},{id:4,nome:'NCM 9401',operacao:'venda',ncm_prefixo:'9401',prioridade:100},
+   {id:5,nome:'Produto 7',operacao:'venda',produto_id:7,prioridade:100},{id:6,nome:'Devolução',operacao:'devolucao_venda'},{id:7,nome:'Inativa',operacao:'venda',produto_id:7,ativo:false}]
+  assert.equal(matchFiscalRule(rules,ctx)?.nome,'Produto 7')
+  assert.equal(matchFiscalRule(rules.filter(rule=>rule.id!==5),ctx)?.nome,'NCM 9401')
+  assert.equal(matchFiscalRule(rules.filter(rule=>![4,5].includes(rule.id)),ctx)?.nome,'SP')
+  assert.equal(matchFiscalRule(rules.filter(rule=>![3,4,5].includes(rule.id)),ctx)?.nome,'Fora')
+  assert.equal(matchFiscalRule(rules.filter(rule=>![3,4,5].includes(rule.id)),{...ctx,interestadual:false,uf:'PE'})?.nome,'Geral')
+  assert.equal(matchFiscalRule([{id:9,nome:'B',operacao:'venda',prioridade:50},{id:8,nome:'A',operacao:'venda',prioridade:100}],ctx)?.nome,'B')
+  assert.equal(matchFiscalRule(rules,{...ctx,operacao:'devolucao_venda'})?.nome,'Devolução')
+  assert.equal(matchFiscalRule([{id:1,nome:'NCM 85',operacao:'venda',ncm_prefixo:'85'}],ctx),null)
+ })
+ await check('regras fiscais: ST calculada ((valor+IPI)×(1+MVA)×alíq. − ICMS próprio), IPI, PIS/COFINS e DIFAL só para consumidor final de outro estado',()=>{
+  const rule={nome:'ST',st_mva:40,st_aliquota:18,ipi_cst:'50',ipi_aliquota:10,cst_pis:'01',aliquota_pis:0.65,cst_cofins:'01',aliquota_cofins:3,difal:true,aliquota_icms_uf_destino:18,aliquota_interestadual:12}
+  const out=ruleItemFields(rule,{net:100,cst:'10',csosn:'',aliquotaIcms:18,nfce:false,difalAplicavel:true,label:'"Cadeira"'})
+  assert.deepEqual(out.errors,[])
+  assert.deepEqual(out.fields.ipi,{cst:'50',codigoEnquadramento:'999',baseCalculo:100,aliquota:10,valor:10})
+  assert.equal(out.fields.baseCalculoIcmsSt,154);assert.equal(out.fields.valorIcmsSt,9.72) // 154×18% − 18
+  assert.equal(out.extra,19.72);assert.equal(out.fields.gerarDifal,true);assert.equal(out.fields.aliquotaInterestadual,12)
+  assert.equal(out.fields.cstPis,'01');assert.equal(out.fields.aliquotaCofins,3)
+  assert.equal(ruleItemFields(rule,{net:100,cst:'10',csosn:'',aliquotaIcms:18,nfce:false,difalAplicavel:false,label:'x'}).fields.gerarDifal,undefined)
+  const bad=ruleItemFields(rule,{net:100,cst:'00',csosn:'',aliquotaIcms:18,nfce:true,difalAplicavel:false,label:'"Cadeira"'})
+  assert.ok(bad.errors.some(message=>message.includes('NFC-e')));assert.ok(bad.errors.some(message=>message.includes('substituição tributária')))
+  assert.equal(ruleItemFields(null,{net:100,cst:'00',csosn:'',aliquotaIcms:18,nfce:false,difalAplicavel:false,label:'x'}).extra,0)
+ })
+ await check('regras fiscais na NF-e: CFOP, natureza e observação da regra, IPI somado ao total, e cadastro da regra validado (DIFAL, ST, IBS/CBS, modelos)',()=>{
+  const rules=[{id:11,nome:'Industrial',operacao:'venda',ncm_prefixo:'9401',cfop:'5101',natureza_operacao:'Venda de produção',ipi_cst:'50',ipi_aliquota:5,informacoes_complementares:'Regra industrial'}]
+  const built=buildNfePayload(base({rules})),p=built.payload as Record<string,any> // eslint-disable-line @typescript-eslint/no-explicit-any
+  assert.deepEqual(built.issues.filter(issue=>issue.gravidade==='erro'),[])
+  assert.equal(p.items[0].cfop,'5101');assert.equal(p.items[0].ipi.valor,14);assert.equal(p.naturezaOperacao,'Venda de produção')
+  assert.ok(String(p.informacoesComplementares??p.infCpl??JSON.stringify(p)).includes('Regra industrial'))
+  assert.deepEqual(built.regras,[{item:0,regra_id:'11',nome:'Industrial'}]);assert.equal(built.totais.impostos,14);assert.equal(built.totais.total,304)
+  assert.ok(built.issues.some(issue=>issue.campo==='totais'))
+  const ok={nome:'Regra'}
+  assert.equal(fiscalRuleSchema.safeParse({...ok,difal:true}).success,false)
+  assert.equal(fiscalRuleSchema.safeParse({...ok,st_mva:40}).success,false)
+  assert.equal(fiscalRuleSchema.safeParse({...ok,ibscbs_classificacao:'999999'}).success,false)
+  assert.equal(fiscalRuleSchema.safeParse({...ok,ncm_prefixo:'94.01'}).data?.ncm_prefixo,'9401')
+  for(const template of FISCAL_RULE_TEMPLATES)assert.equal(fiscalRuleSchema.safeParse(template.regra).success,true,template.id)
  })
  await check('emitir: 400 com campos, 401, 403 sem crédito, 422 sem certificado viram falha clara; rede e 5xx ficam incertos',async()=>{
   const cases:[number,unknown,string,string][]=[[400,{error:{code:'PAYLOAD_INVALID',message:'Dados inválidos'},campos:['items[0].ncm']},'falha','DADOS_INVALIDOS'],

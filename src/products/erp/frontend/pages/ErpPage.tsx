@@ -28,6 +28,7 @@ import { PeriodClosuresPage } from '@/products/erp/frontend/modules/financeiro/P
 import { PaymentMethodsPage } from '@/products/erp/frontend/modules/financeiro/PaymentMethodsPage'
 import { BudgetPage } from '@/products/erp/frontend/modules/financeiro/BudgetPage'
 import { SalesGoalsPage } from '@/products/erp/frontend/modules/vendas/SalesGoalsPage'
+import { FiscalRulesPage } from '@/products/erp/frontend/modules/vendas/FiscalRulesPage'
 import { SalesWorkspacePage } from '@/products/erp/frontend/modules/vendas/SalesWorkspacePage'
 import { StatementPage } from '@/products/erp/frontend/modules/financeiro/StatementPage'
 import { CostCentersPage } from '@/products/erp/frontend/modules/cadastros/CostCentersPage'
@@ -110,7 +111,7 @@ function ErpPageContent({
   const usesWorkspaceChrome =
     (sectionConfig.id === 'financeiro' && ['contas-a-pagar', 'contas-a-receber', 'extrato', 'formas-pagamento', 'orcamento', 'fechamentos'].includes(moduleConfig?.id ?? '')) ||
     (sectionConfig.id === 'cadastros' && ['centros-custo', 'unidades-medida', 'marcas'].includes(moduleConfig?.id ?? '')) ||
-    (sectionConfig.id === 'vendas' && ['orcamentos', 'pedidos', 'ordens-servico', 'contratos','notas-fiscais', 'devolucoes', 'tabelas-preco', 'gestao-comissoes', 'metas-vendas'].includes(moduleConfig?.id ?? '')) ||
+    (sectionConfig.id === 'vendas' && ['orcamentos', 'pedidos', 'ordens-servico', 'contratos','notas-fiscais', 'regras-fiscais', 'devolucoes', 'tabelas-preco', 'gestao-comissoes', 'metas-vendas'].includes(moduleConfig?.id ?? '')) ||
     ['compras', 'estoque'].includes(sectionConfig.id) || Boolean(entityConfig)
 
   return (
@@ -132,6 +133,8 @@ function ErpPageContent({
               )
             ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'notas-fiscais' ? (
               <ServiceInvoicesPage />
+            ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'regras-fiscais' ? (
+              <FiscalRulesPage />
             ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'devolucoes' ? (
               <SaleReturnsPage />
             ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'tabelas-preco' ? (

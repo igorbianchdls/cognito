@@ -245,6 +245,8 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/pagamentos` | GET | session | 1 MiB | `erp.financeiro.visualizar` |
 | `/api/erp/recorrencias/processar` | POST | session | 1 MiB | `erp.financeiro.gerenciar` |
 | `/api/erp/recorrencias` | GET, PATCH | session | 1 MiB | `erp.configuracoes.gerenciar`, `erp.financeiro.gerenciar` |
+| `/api/erp/regras-fiscais/[id]` | PUT, DELETE | session | 0.0625 MiB | `erp.configuracoes.gerenciar` |
+| `/api/erp/regras-fiscais` | GET, POST | session | 0.0625 MiB | `erp.configuracoes.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/relatorios/[report]` | GET | session | 1 MiB | `erp.relatorios.visualizar` |
 | `/api/erp/relatorios/dre` | GET | session | 1 MiB | `erp.relatorios.visualizar` |
 | `/api/erp/resumo/profissional` | GET | session | 1 MiB | `erp.relatorios.visualizar` |

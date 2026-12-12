@@ -38,10 +38,13 @@ function context(company:number,actor?:number){
 }
 async function query(client:SQLClient,sql:string,params:unknown[]){return (await client.query(getErpDatabaseContext()?.readOnly?sql.replace(/ FOR (SHARE|UPDATE)\b/g,''):sql,params)).rows as Row[]}
 
+/** Dados fiscais da empresa, com as regras fiscais ativas (cenários) em regras_fiscais. */
 async function fiscalConfig(client:SQLClient,company:number){
- return (await query(client,`SELECT id,cnpj,razao_social,nome_fantasia,inscricao_estadual,regime_tributario,ambiente,provedor,endereco_logradouro,endereco_numero,endereco_bairro,
+ const config=(await query(client,`SELECT id,cnpj,razao_social,nome_fantasia,inscricao_estadual,regime_tributario,ambiente,provedor,endereco_logradouro,endereco_numero,endereco_bairro,
   endereco_codigo_municipio,endereco_municipio,endereco_uf,endereco_cep,serie_nfe,natureza_operacao_padrao,ibscbs_cst_padrao,ibscbs_classificacao_padrao,codigo_atividade_simples_padrao,ibscbs_regime_regular,aliquota_cbs,aliquota_ibs_estadual,aliquota_ibs_municipal,aliquota_ibs_simples,aliquota_cbs_simples
   FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1`,[company]))[0]||null
+ if(config)config.regras_fiscais=await query(client,'SELECT * FROM erp.regras_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY id',[company])
+ return config
 }
 function adapterOf(provedor:unknown):FiscalProductInvoiceAdapter{
  const provider=provedor&&provedor!==SIMULATOR?getFiscalProvider(String(provedor)):null
@@ -85,7 +88,7 @@ async function saleData(client:SQLClient,company:number,saleId:number,lock:boole
 
 function build(data:Awaited<ReturnType<typeof saleData>>,config:Row|null,modelo:NfeModel,referencia:string,extra:{natureza_operacao?:string;observacoes?:string}){
  const {sale,items,customer,carrier,parcels}=data
- return buildNfePayload({modelo,referencia,config,customer,carrier,hoje:erpToday(),naturezaOperacao:extra.natureza_operacao,observacoes:extra.observacoes,
+ return buildNfePayload({modelo,referencia,config,customer,carrier,hoje:erpToday(),rules:(config?.regras_fiscais as Row[]|undefined)??[],naturezaOperacao:extra.natureza_operacao,observacoes:extra.observacoes,
   sale:{numero:sale.numero,total:Number(sale.total),frete:Number(sale.frete||0),modalidade_frete:sale.modalidade_frete,volumes:sale.volumes,especie_volumes:sale.especie_volumes,
    peso_bruto:sale.peso_bruto,peso_liquido:sale.peso_liquido,observacoes:sale.observacoes},
   items:items.map(item=>({descricao:String(item.descricao||''),quantidade:Number(item.quantidade),valor_unitario:Number(item.valor_unitario),desconto:Number(item.desconto||0),
@@ -171,8 +174,9 @@ export async function previewProductInvoice(company:number,saleId:number,modelo:
   if(!real)issues.unshift({campo:'provedor',gravidade:'erro',mensagem:'Ligue um provedor fiscal real (ex.: Notaas) em Notas de serviço › Dados fiscais. O simulador não emite NF-e.'})
   const notes=(await query(client,`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND venda_id=$2 AND tipo IN ('nfe','nfce') AND finalidade='normal' AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL ORDER BY id DESC`,[company,saleId])).map(publicRecord)
   return {pronta:!blocking(issues).length,issues,totais:built.totais,interestadual:built.interestadual,provedor:config?.provedor??SIMULATOR,ambiente:config?.ambiente??'homologacao',
-   natureza_operacao:String((built.payload as Row).naturezaOperacao),itens:((built.payload as Row).items as Row[]).map(item=>({descricao:item.descricao,quantidade:item.quantidade,
-    valor_total:item.valorTotal,desconto:item.desconto??0,ncm:item.ncm,cfop:item.cfop,cst:item.cst??null,csosn:item.csosn??null,ibscbs:item.ibscbs??null,atividade_simples:item.codigoAtividadeSimples??null})),notas:notes}
+   natureza_operacao:String((built.payload as Row).naturezaOperacao),itens:((built.payload as Row).items as Row[]).map((item,index)=>({descricao:item.descricao,quantidade:item.quantidade,
+    valor_total:item.valorTotal,desconto:item.desconto??0,ncm:item.ncm,cfop:item.cfop,cst:item.cst??null,csosn:item.csosn??null,ibscbs:item.ibscbs??null,atividade_simples:item.codigoAtividadeSimples??null,
+    regra:built.regras.find(entry=>entry.item===index)?.nome??null,st:item.valorIcmsSt??null,ipi:(item.ipi as Row|undefined)?.valor??null,difal:item.gerarDifal===true})),notas:notes}
  })
 }
 
@@ -512,7 +516,7 @@ async function returnData(client:SQLClient,company:number,origem:ReturnInvoiceOr
 }
 function buildReturn(data:Awaited<ReturnType<typeof returnData>>,config:Row|null,referencia:string,observacoes?:string){
  const total=Math.round(data.lines.reduce((sum,line)=>sum+line.quantidade*line.valor_unitario,0)*100)/100
- return buildNfePayload({modelo:55,referencia,config,customer:data.customer,carrier:null,hoje:erpToday(),observacoes,
+ return buildNfePayload({modelo:55,referencia,config,customer:data.customer,carrier:null,hoje:erpToday(),observacoes,rules:(config?.regras_fiscais as Row[]|undefined)??[],
   sale:{numero:data.numero,total,frete:0,modalidade_frete:'sem_frete'},parcels:[],
   items:data.lines.map(line=>({descricao:String(line.descricao||''),quantidade:line.quantidade,valor_unitario:line.valor_unitario,desconto:0,produto:(line.produto||null) as Row|null})),
   devolucao:{tipo:data.kind,chaves:data.chaves,referencias:data.lines.map(line=>line.ref)}})
@@ -547,8 +551,8 @@ export async function previewReturnInvoice(company:number,origemInput:unknown){
   return {pronta:!blocking(issues).length,issues,totais:built.totais,interestadual:built.interestadual,provedor:config?.provedor??SIMULATOR,ambiente:config?.ambiente??'homologacao',
    natureza_operacao:String(payload.naturezaOperacao),tipo_operacao:Number(payload.tipoOperacao),
    referencias:data.chaves,destinatario:String(data.customer.nome||''),
-   itens:(payload.items as Row[]).map(item=>({descricao:item.descricao,quantidade:item.quantidade,valor_total:item.valorTotal,ncm:item.ncm,cfop:item.cfop,cst:item.cst??null,csosn:item.csosn??null,
-    nfe_referenciada:item.nfeReferenciada??null})),notas:await returnNotes(client,company,origem)}
+   itens:(payload.items as Row[]).map((item,index)=>({descricao:item.descricao,quantidade:item.quantidade,valor_total:item.valorTotal,ncm:item.ncm,cfop:item.cfop,cst:item.cst??null,csosn:item.csosn??null,
+    nfe_referenciada:item.nfeReferenciada??null,regra:built.regras.find(entry=>entry.item===index)?.nome??null})),notas:await returnNotes(client,company,origem)}
  })
 }
 

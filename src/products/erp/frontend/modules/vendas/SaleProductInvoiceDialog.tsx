@@ -16,8 +16,8 @@ type Issue={campo:string;mensagem:string;gravidade?:'erro'|'aviso'}
 type Note={id:string;tipo:string;modelo:number;numero:string|null;serie:string|null;status:string;versao:number;valor_total:number;chave_acesso:string|null;protocolo:string|null
  ambiente:string;erro_mensagem:string|null;erros:Issue[];envio_incerto:boolean;cancelamento_pendente:boolean;correcao_pendente:boolean
  correcoes:Array<{sequencial:number;correcao:string;protocolo:string|null}>;danfe_url:string|null;xml_url:string|null;xml_cancelamento_url:string|null;natureza_operacao:string|null}
-type Preview={pronta:boolean;issues:Issue[];totais:{produtos:number;frete:number;total:number};interestadual:boolean;provedor:string;ambiente:string;natureza_operacao:string
- itens:Array<{descricao:string;quantidade:number;valor_total:number;ncm?:string;cfop?:string;cst?:string|null;csosn?:string|null;ibscbs?:{cClassTrib?:string}|null}>;notas:Note[]
+type Preview={pronta:boolean;issues:Issue[];totais:{produtos:number;frete:number;impostos?:number;total:number};interestadual:boolean;provedor:string;ambiente:string;natureza_operacao:string
+ itens:Array<{descricao:string;quantidade:number;valor_total:number;ncm?:string;cfop?:string;cst?:string|null;csosn?:string|null;ibscbs?:{cClassTrib?:string}|null;regra?:string|null;st?:number|null;ipi?:number|null;difal?:boolean}>;notas:Note[]
  referencias?:string[];destinatario?:string}
 type Action='emitir'|'consultar'|'cancelar'|'corrigir'|'excluir'
 const money=(value:number)=>Number(value||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
@@ -119,10 +119,11 @@ export function SaleProductInvoiceDialog({sale,devolucao=null,canManage,onClose,
   {preview&&!loading&&<>
    {current?noteCard(current,true):<>
     {list(errorsList,'red')}{list(warnings,'amber')}
-    <table className="w-full text-sm"><thead><tr className="text-left text-gray-500"><th>Item</th><th>NCM</th><th>CFOP</th><th>{preview.itens.some(item=>item.csosn)?'CSOSN':'CST'}</th><th>IBS/CBS</th><th className="text-right">Qtd.</th><th className="text-right">Total</th></tr></thead>
+    <table className="w-full text-sm"><thead><tr className="text-left text-gray-500"><th>Item</th><th>NCM</th><th>CFOP</th><th>{preview.itens.some(item=>item.csosn)?'CSOSN':'CST'}</th><th>IBS/CBS</th><th>Regra</th><th className="text-right">Qtd.</th><th className="text-right">Total</th></tr></thead>
      <tbody>{preview.itens.map((item,i)=><tr key={i} className="border-t"><td className="py-1">{item.descricao}</td><td>{item.ncm||'—'}</td><td>{item.cfop||'—'}</td><td>{item.csosn??item.cst??'—'}</td><td>{item.ibscbs?.cClassTrib||'—'}</td>
+      <td className="text-xs text-gray-600">{[item.regra,item.st?`ST ${money(item.st)}`:'',item.ipi?`IPI ${money(item.ipi)}`:'',item.difal?'DIFAL':''].filter(Boolean).join(' · ')||'Cadastro'}</td>
       <td className="text-right">{item.quantidade}</td><td className="text-right">{money(item.valor_total)}</td></tr>)}</tbody></table>
-    <p className="text-right text-sm">Produtos {money(preview.totais.produtos)} · Frete {money(preview.totais.frete)} · <strong>Total {money(preview.totais.total)}</strong></p>
+    <p className="text-right text-sm">Produtos {money(preview.totais.produtos)} · Frete {money(preview.totais.frete)}{preview.totais.impostos?` · ST e IPI ${money(preview.totais.impostos)}`:''} · <strong>Total {money(preview.totais.total)}</strong></p>
     {canManage&&<div className="grid gap-3 sm:grid-cols-2">
      {!devolucao&&<Label>Natureza da operação<Input className="mt-2" maxLength={60} placeholder={preview.natureza_operacao} value={natureza} onChange={e=>setNatureza(e.target.value)}/></Label>}
      <Label>Informações complementares<Input className="mt-2" maxLength={2000} value={obs} onChange={e=>setObs(e.target.value)}/></Label>
