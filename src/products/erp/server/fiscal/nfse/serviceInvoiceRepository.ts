@@ -92,7 +92,7 @@ async function replay(client:SQLClient,company:number,actor:number,row:Row,actio
 function version(row:Row,expected:number){if(Number(row.versao)!==expected)throw new ErpDomainError('STALE_VERSION','A nota mudou. Consulte os dados atuais antes de confirmar.',409)}
 async function fiscalConfig(client:SQLClient,company:number){
  return (await query(client,`SELECT id,cnpj,razao_social,nome_fantasia,inscricao_municipal,regime_tributario,ambiente,provedor,endereco_logradouro,endereco_numero,
-  endereco_bairro,endereco_codigo_municipio,endereco_municipio,endereco_uf,endereco_cep,serie_dps,aliquota_iss_padrao
+  endereco_bairro,endereco_codigo_municipio,endereco_municipio,endereco_uf,endereco_cep,serie_dps,aliquota_iss_padrao,ibscbs_cst_padrao,ibscbs_classificacao_padrao
   FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1`,[company]))[0]||null
 }
 function issuerSnapshot(config:Row|null,company:number,sim=true){

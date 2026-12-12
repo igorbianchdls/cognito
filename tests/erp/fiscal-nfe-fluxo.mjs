@@ -255,10 +255,22 @@ async function main(){
   const s=await sale(),before=notaas.invoices.size
   const v=await as(()=>repo.validateProductInvoiceAtProvider(1,s,55))
   assert.deepEqual([v.valida,v.certificado_configurado],[true,false]);assert.equal(notaas.invoices.size,before)
-  let n=(await create(s)).record;n=(await act(n,'excluir')).record
+  await act((await create(s)).record,'excluir')
   assert.equal(await fiscalStatus(s),'nao_emitida')
   assert.equal((await as(()=>repo.listProductInvoices(2,{}),1,2)).total,0)
   assert((await as(()=>repo.listProductInvoices(1,{}))).total>=4)
+ })
+
+ await check('IBS/CBS: padrões da empresa gravados (CST vem da classificação), código fora da tabela recusado; Simples configurado já leva IBS/CBS na prévia',async()=>{
+  await assert.rejects(as(()=>settings.saveFiscalSettings(1,1,{...fiscal,ibscbs_classificacao_padrao:'000999'})),/tabela oficial/)
+  const saved=(await as(()=>settings.saveFiscalSettings(1,1,{...fiscal,ibscbs_classificacao_padrao:'000001',codigo_atividade_simples_padrao:'01',aliquota_ibs_simples:0.05,aliquota_cbs_simples:2.1}))).record
+  assert.deepEqual([saved.ibscbs_cst_padrao,saved.ibscbs_classificacao_padrao,saved.codigo_atividade_simples_padrao,saved.aliquota_cbs_simples,saved.aliquota_cbs],['000','000001','01',2.1,null])
+  const s=await sale(),preview=await as(()=>repo.previewProductInvoice(1,s,55))
+  assert.equal(preview.pronta,true,JSON.stringify(preview.issues))
+  assert.equal(preview.itens[0].atividade_simples,'01')
+  assert.deepEqual(preview.itens[0].ibscbs,{cst:'000',cClassTrib:'000001',aliquotaIbsEstadual:0.1,aliquotaIbsMunicipal:0,aliquotaCbs:0.9,tributacaoSimples:{aliquotaIbsSimples:0.05,aliquotaCbsSimples:2.1}})
+  await as(()=>settings.saveFiscalSettings(1,1,fiscal))
+  assert.equal((await as(()=>settings.getFiscalSettings(1))).record.ibscbs_classificacao_padrao,null)
  })
 
  console.log(JSON.stringify({status:'passed',checks:checks.length,database:'PGlite + catálogo da produção',rede:'nenhuma (Notaas e armazenamento falsos)'}))

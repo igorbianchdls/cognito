@@ -1,5 +1,5 @@
 {
- "date": "2026-12-12T13:47:02.840Z",
+ "date": "2026-12-12T15:14:59.966Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -6228,6 +6228,132 @@
    "column_default": null,
    "numeric_precision": null,
    "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "column_name": "ibscbs_cst_padrao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "column_name": "ibscbs_classificacao_padrao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "column_name": "codigo_atividade_simples_padrao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "column_name": "ibscbs_regime_regular",
+   "data_type": "boolean",
+   "udt_name": "bool",
+   "is_nullable": "NO",
+   "column_default": "false",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "column_name": "aliquota_cbs",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 7,
+   "numeric_scale": 4,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "column_name": "aliquota_ibs_estadual",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 7,
+   "numeric_scale": 4,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "column_name": "aliquota_ibs_municipal",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 7,
+   "numeric_scale": 4,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "column_name": "aliquota_ibs_simples",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 7,
+   "numeric_scale": 4,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "column_name": "aliquota_cbs_simples",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 7,
+   "numeric_scale": 4,
    "is_identity": "NO",
    "is_generated": "NEVER",
    "generation_expression": null
@@ -21900,6 +22026,20 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "produtos",
+   "column_name": "codigo_atividade_simples",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
    "table_name": "rateios_financeiros",
    "column_name": "id",
    "data_type": "bigint",
@@ -30893,6 +31033,46 @@
   {
    "schema": "erp",
    "table_name": "configuracoes_fiscais",
+   "name": "configuracoes_fiscais_aliquota_cbs_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((aliquota_cbs IS NULL) OR ((aliquota_cbs >= (0)::numeric) AND (aliquota_cbs <= (100)::numeric))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "name": "configuracoes_fiscais_aliquota_cbs_simples_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((aliquota_cbs_simples IS NULL) OR ((aliquota_cbs_simples >= (0)::numeric) AND (aliquota_cbs_simples <= (100)::numeric))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "name": "configuracoes_fiscais_aliquota_ibs_estadual_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((aliquota_ibs_estadual IS NULL) OR ((aliquota_ibs_estadual >= (0)::numeric) AND (aliquota_ibs_estadual <= (100)::numeric))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "name": "configuracoes_fiscais_aliquota_ibs_municipal_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((aliquota_ibs_municipal IS NULL) OR ((aliquota_ibs_municipal >= (0)::numeric) AND (aliquota_ibs_municipal <= (100)::numeric))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "name": "configuracoes_fiscais_aliquota_ibs_simples_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((aliquota_ibs_simples IS NULL) OR ((aliquota_ibs_simples >= (0)::numeric) AND (aliquota_ibs_simples <= (100)::numeric))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "configuracoes_fiscais",
    "name": "configuracoes_fiscais_aliquota_iss_padrao_check",
    "type": "c",
    "validated": true,
@@ -30917,10 +31097,42 @@
   {
    "schema": "erp",
    "table_name": "configuracoes_fiscais",
+   "name": "configuracoes_fiscais_codigo_atividade_simples_padrao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((codigo_atividade_simples_padrao IS NULL) OR (codigo_atividade_simples_padrao = ANY (ARRAY['01'::text, '02'::text, '03'::text, '04'::text, '90'::text]))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "configuracoes_fiscais",
    "name": "configuracoes_fiscais_criado_por_fkey",
    "type": "f",
    "validated": true,
    "definition": "FOREIGN KEY (criado_por) REFERENCES shared.usuarios(id) ON DELETE SET NULL"
+  },
+  {
+   "schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "name": "configuracoes_fiscais_ibscbs_classificacao_padrao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((ibscbs_classificacao_padrao IS NULL) OR (ibscbs_classificacao_padrao ~ '^[0-9]{6}$'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "name": "configuracoes_fiscais_ibscbs_cst_padrao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((ibscbs_cst_padrao IS NULL) OR (ibscbs_cst_padrao ~ '^[0-9]{3}$'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "name": "configuracoes_fiscais_ibscbs_padrao_chk",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((((ibscbs_cst_padrao IS NULL) = (ibscbs_classificacao_padrao IS NULL)) AND ((ibscbs_classificacao_padrao IS NULL) OR (\"left\"(ibscbs_classificacao_padrao, 3) = ibscbs_cst_padrao))))"
   },
   {
    "schema": "erp",
@@ -36681,6 +36893,14 @@
    "type": "c",
    "validated": true,
    "definition": "CHECK (((cfop IS NULL) OR (cfop ~ '^[5-7][0-9]{3}$'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos",
+   "name": "produtos_codigo_atividade_simples_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((codigo_atividade_simples IS NULL) OR (codigo_atividade_simples = ANY (ARRAY['01'::text, '02'::text, '03'::text, '04'::text, '90'::text]))))"
   },
   {
    "schema": "erp",
@@ -54437,6 +54657,9 @@
   },
   {
    "version": "20261212110000"
+  },
+  {
+   "version": "20261212120000"
   }
  ]
 }

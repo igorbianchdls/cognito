@@ -30,8 +30,7 @@ export const servicesConfig: ErpEntityConfig<ErpEntityRecord> = {
     { key: 'codigo_tributacao_nacional', label: 'Código de tributação nacional (NFS-e)', type: 'text', placeholder: 'Ex: 01.07.01', section: 'Dados fiscais', help: 'Item da Lei Complementar 116 com o desdobro. Confira com o contador.' },
     { key: 'codigo_servico_municipal', label: 'Código de serviço municipal', type: 'text', placeholder: 'Se a prefeitura exigir', section: 'Dados fiscais' },
     { key: 'codigo_nbs', label: 'Código NBS', type: 'text', placeholder: '9 dígitos, se exigido', section: 'Dados fiscais', help: 'Nomenclatura Brasileira de Serviços.' },
-    { key: 'ibscbs_cst', label: 'CST do IBS/CBS', type: 'text', placeholder: '3 dígitos, ex.: 000', section: 'Reforma tributária (IBS/CBS)', help: 'Situação tributária do IBS e da CBS (LC 214/2025). Vazio: o provedor usa o padrão configurado nele ou a tabela oficial.' },
-    { key: 'ibscbs_classificacao', label: 'Classificação tributária (cClassTrib)', type: 'text', placeholder: '6 dígitos, ex.: 000001', section: 'Reforma tributária (IBS/CBS)', help: 'Classificação da tabela oficial da reforma. Confira com o contador.' },
+    { key: 'ibscbs_classificacao', label: 'Classificação do IBS/CBS', type: 'text', span: 2, section: 'Reforma tributária (IBS/CBS)', help: 'Tabela oficial da reforma (cClassTrib); o CST vem junto. Vazio: a classificação padrão dos dados fiscais ou, sem ela, a do provedor. Confira com o contador.' },
     { key: 'ibscbs_indicador_operacao', label: 'Indicador da operação (cIndOp)', type: 'text', placeholder: '6 dígitos, se exigido', section: 'Reforma tributária (IBS/CBS)', help: 'Onde a operação é consumida. Não vai quando o CST é 400, 410 ou 820.' },
   ],
   filters: [

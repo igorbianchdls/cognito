@@ -14,6 +14,8 @@ import {ErpRecordIdentity} from '../../components/ErpRecordIdentity'
 import {parseErpResponse,ErpRequestError} from '../../services/erpProfessionalClient'
 import {FiscalCertificateSection} from './FiscalCertificateSection'
 import {FiscalProviderSection} from './FiscalProviderSection'
+import {ErpTaxClassificationSelect} from '../../components/ErpTaxClassificationSelect'
+import {SIMPLES_ACTIVITY_CODES} from '../../../shared/ibsCbs'
 import {serviceInvoiceInputSchema,serviceInvoiceTotals,SIMULATION_NOTICE,type ServiceInvoiceInput} from '../../../shared/serviceInvoiceContracts'
 
 type Note={id:string;numero:string;cliente:string;status:string;versao:number;valor_total:number;data_competencia:string;erro_mensagem?:string;pdf_url:string|null
@@ -25,12 +27,17 @@ type FieldIssue={campo:string;mensagem:string}
 const noteLabel=(note:{numero:string;status:string})=>['emitida','cancelada'].includes(note.status)||/^\d+$/.test(String(note.numero))?note.numero:note.status==='aguardando_retorno'?'Aguardando retorno':'Rascunho'
 type Fiscal={cnpj:string;razao_social:string;nome_fantasia:string;inscricao_municipal:string;regime_tributario:string;endereco_logradouro:string;endereco_numero:string
  endereco_bairro:string;endereco_codigo_municipio:string;endereco_municipio:string;endereco_uf:string;endereco_cep:string;serie_dps:string;aliquota_iss_padrao:number|null
- inscricao_estadual:string;serie_nfe:number|string|null;natureza_operacao_padrao:string}
+ inscricao_estadual:string;serie_nfe:number|string|null;natureza_operacao_padrao:string
+ ibscbs_classificacao_padrao:string;codigo_atividade_simples_padrao:string;ibscbs_regime_regular:boolean
+ aliquota_cbs:Rate;aliquota_ibs_estadual:Rate;aliquota_ibs_municipal:Rate;aliquota_ibs_simples:Rate;aliquota_cbs_simples:Rate}
+type Rate=number|string|null
+const RATES=['aliquota_cbs','aliquota_ibs_estadual','aliquota_ibs_municipal','aliquota_ibs_simples','aliquota_cbs_simples'] as const
 const FEDERAL=[['irrf','IRRF'],['inss','INSS'],['pis','PIS'],['cofins','COFINS'],['csll','CSLL']] as const
 const REASONS=[['1','1 - Erro na emissão'],['2','2 - Serviço não prestado'],['9','9 - Outros']] as const
 const REGIMES=[['simples_nacional','Simples Nacional'],['simples_nacional_excesso','Simples Nacional (excesso de sublimite)'],['mei','MEI'],['lucro_presumido','Lucro presumido'],['lucro_real','Lucro real']] as const
 const blankFiscal=():Fiscal=>({cnpj:'',razao_social:'',nome_fantasia:'',inscricao_municipal:'',regime_tributario:'simples_nacional',endereco_logradouro:'',endereco_numero:'',endereco_bairro:'',
- endereco_codigo_municipio:'',endereco_municipio:'',endereco_uf:'',endereco_cep:'',serie_dps:'1',aliquota_iss_padrao:null,inscricao_estadual:'',serie_nfe:'',natureza_operacao_padrao:''})
+ endereco_codigo_municipio:'',endereco_municipio:'',endereco_uf:'',endereco_cep:'',serie_dps:'1',aliquota_iss_padrao:null,inscricao_estadual:'',serie_nfe:'',natureza_operacao_padrao:'',
+ ibscbs_classificacao_padrao:'',codigo_atividade_simples_padrao:'',ibscbs_regime_regular:false,aliquota_cbs:'',aliquota_ibs_estadual:'',aliquota_ibs_municipal:'',aliquota_ibs_simples:'',aliquota_cbs_simples:''})
 // Erros por campo do leiaute (vêm do servidor como details.campos).
 const issuesOf=(error:unknown)=>error instanceof ErpRequestError&&Array.isArray((error.details as {campos?:unknown})?.campos)?(error.details as {campos:FieldIssue[]}).campos:[]
 type Details={record:Note;input:ServiceInvoiceInput;items:Record<string,unknown>[];totals:Record<string,unknown>;events:Record<string,unknown>[]}
@@ -67,7 +74,8 @@ export function ServiceInvoicesPage(){
   if(!fiscalForm)return;setBusy(true);setError('');setIssues([])
   try{const data=await json<{record:Fiscal}>('/api/erp/notas-servico/configuracao',{method:'PUT',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({...fiscalForm,aliquota_iss_padrao:fiscalForm.aliquota_iss_padrao?Number(fiscalForm.aliquota_iss_padrao):null,
-    serie_nfe:fiscalForm.serie_nfe===''||fiscalForm.serie_nfe==null?null:Number(fiscalForm.serie_nfe)})})
+    serie_nfe:fiscalForm.serie_nfe===''||fiscalForm.serie_nfe==null?null:Number(fiscalForm.serie_nfe),
+    ...Object.fromEntries(RATES.map(key=>[key,fiscalForm[key]===''||fiscalForm[key]==null?null:Number(String(fiscalForm[key]).replace(',','.'))]))})})
    setFiscal(data.record);setFiscalForm(null);setMessage('Dados fiscais salvos. Eles entram como prestador no DPS das próximas notas.')}catch(e){fail(e,'Não foi possível salvar os dados fiscais.')}finally{setBusy(false)}
  }
  const [kpi,setKpi]=useState('todos'),[kpis,setKpis]=useState<KpiValues|null>(null)
@@ -210,6 +218,18 @@ export function ServiceInvoicesPage(){
     <p className="text-sm font-medium text-gray-700 sm:col-span-2">NF-e e NFC-e de produtos</p>
     {fiscalField('inscricao_estadual','Inscrição estadual',{maxLength:14})}{fiscalField('serie_nfe','Série da NF-e',{type:'number',min:0,max:889})}
     {fiscalField('natureza_operacao_padrao','Natureza de operação padrão',{maxLength:60,placeholder:'Venda de mercadoria'})}
+    <p className="text-sm font-medium text-gray-700 sm:col-span-2">Reforma tributária (IBS/CBS)</p>
+    <p className="-mt-2 text-xs text-gray-600 sm:col-span-2">A classificação padrão vale para produtos e serviços sem a sua. No Simples, o IBS e a CBS vão na NF-e a partir de 01/01/2027. Em 2026 as alíquotas de teste (CBS 0,9% e IBS 0,1%) já vêm sozinhas; a partir de 2027 informe a CBS do ano. Confira com o contador.</p>
+    <div className="grid gap-2 text-sm font-medium sm:col-span-2"><span id="ibscbs-padrao-label">Classificação padrão do IBS/CBS</span>
+     <ErpTaxClassificationSelect value={fiscalForm.ibscbs_classificacao_padrao||''} documento="ambos" emptyLabel="Sem classificação padrão" onChange={value=>setFiscalForm(current=>current&&{...current,ibscbs_classificacao_padrao:value})}/></div>
+    {fiscalForm.regime_tributario.startsWith('simples')&&<>
+     <Label>Atividade no Simples (padrão)<select className="mt-2 h-10 w-full rounded border bg-white px-3" value={fiscalForm.codigo_atividade_simples_padrao||''} onChange={e=>setFiscalForm({...fiscalForm,codigo_atividade_simples_padrao:e.target.value})}><option value="">Sem padrão</option>{SIMPLES_ACTIVITY_CODES.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}</select></Label>
+     <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" className="size-4" checked={!!fiscalForm.ibscbs_regime_regular} onChange={e=>setFiscalForm({...fiscalForm,ibscbs_regime_regular:e.target.checked})}/>Recolho IBS e CBS pelo regime regular</label>
+     {!fiscalForm.ibscbs_regime_regular&&<>{fiscalForm.regime_tributario==='simples_nacional'&&fiscalField('aliquota_ibs_simples','IBS dentro do Simples (%)',{inputMode:'decimal',placeholder:'Conforme a faixa do anexo'})}
+      {fiscalField('aliquota_cbs_simples','CBS dentro do Simples (%)',{inputMode:'decimal',placeholder:'Conforme a faixa do anexo'})}</>}
+    </>}
+    {fiscalField('aliquota_cbs','Alíquota da CBS (%)',{inputMode:'decimal',placeholder:'2026: 0,9'})}{fiscalField('aliquota_ibs_estadual','IBS estadual (%)',{inputMode:'decimal',placeholder:'2026: 0,1'})}
+    {fiscalField('aliquota_ibs_municipal','IBS municipal (%)',{inputMode:'decimal',placeholder:'2026: 0'})}
    </fieldset>}
    {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
    <div className="flex justify-end gap-2"><Button variant="outline" disabled={busy} onClick={()=>setFiscalForm(null)}>Fechar</Button><Button disabled={busy} onClick={()=>void saveFiscal()}>Salvar dados fiscais</Button></div>

@@ -4,10 +4,14 @@ import {ErpDomainError} from '../../shared/erpErrors'
 import {validCnpj} from './nfse/dps'
 import {credentialStatus,PROVEDORES_REAIS} from './credenciais'
 import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
+import {findIbsCbsClassification} from '../../shared/ibsCbs'
 
 // Dados fiscais da empresa (prestador do DPS). Na simulação só o ambiente de homologação é usado.
 type Row=Record<string,unknown>
 const digits=(value:string)=>value.replace(/\D/g,'')
+const rate=z.number().min(0).max(100).nullable().optional()
+const RTC_COLUMNS=['codigo_atividade_simples_padrao','ibscbs_regime_regular','aliquota_cbs','aliquota_ibs_estadual','aliquota_ibs_municipal','aliquota_ibs_simples','aliquota_cbs_simples'] as const
+const RATE_COLUMNS=['aliquota_cbs','aliquota_ibs_estadual','aliquota_ibs_municipal','aliquota_ibs_simples','aliquota_cbs_simples']
 export const fiscalSettingsSchema=z.object({
  cnpj:z.string().trim().transform(digits).refine(validCnpj,'CNPJ inválido.'),
  razao_social:z.string().trim().min(2).max(150),
@@ -27,12 +31,19 @@ export const fiscalSettingsSchema=z.object({
  inscricao_estadual:z.string().trim().transform(digits).pipe(z.string().max(14,'Inscrição estadual: até 14 dígitos.')).optional().default(''),
  serie_nfe:z.number().int().min(0).max(889).nullable().optional(),
  natureza_operacao_padrao:z.string().trim().max(60).optional().default(''),
+ // IBS/CBS: classificação padrão (da tabela oficial; o CST são os 3 primeiros dígitos), atividade do Simples e alíquotas.
+ ibscbs_classificacao_padrao:z.string().trim().regex(/^(\d{6})?$/,'Classificação do IBS/CBS: 6 dígitos.').refine(code=>!code||Boolean(findIbsCbsClassification(code)),'Classificação fora da tabela oficial do IBS/CBS.').optional().default(''),
+ codigo_atividade_simples_padrao:z.enum(['','01','02','03','04','90']).optional().default(''),
+ ibscbs_regime_regular:z.boolean().optional().default(false),
+ aliquota_cbs:rate,aliquota_ibs_estadual:rate,aliquota_ibs_municipal:rate,aliquota_ibs_simples:rate,aliquota_cbs_simples:rate,
 }).strict()
 export type FiscalSettings=z.infer<typeof fiscalSettingsSchema>
 
-const COLUMNS='id,cnpj,razao_social,nome_fantasia,inscricao_municipal,regime_tributario,ambiente,provedor,endereco_logradouro,endereco_numero,endereco_bairro,endereco_codigo_municipio,endereco_municipio,endereco_uf,endereco_cep,serie_dps,aliquota_iss_padrao,inscricao_estadual,serie_nfe,natureza_operacao_padrao'
+const COLUMNS='id,cnpj,razao_social,nome_fantasia,inscricao_municipal,regime_tributario,ambiente,provedor,endereco_logradouro,endereco_numero,endereco_bairro,endereco_codigo_municipio,endereco_municipio,endereco_uf,endereco_cep,serie_dps,aliquota_iss_padrao,inscricao_estadual,serie_nfe,natureza_operacao_padrao,ibscbs_cst_padrao,ibscbs_classificacao_padrao,codigo_atividade_simples_padrao,ibscbs_regime_regular,aliquota_cbs,aliquota_ibs_estadual,aliquota_ibs_municipal,aliquota_ibs_simples,aliquota_cbs_simples'
 const SELECT=`SELECT ${COLUMNS} FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1`
-const publicSettings=(row:Row|undefined)=>row?{...row,id:String(row.id),aliquota_iss_padrao:row.aliquota_iss_padrao==null?null:Number(row.aliquota_iss_padrao)}:null
+const numberOrNull=(value:unknown)=>value==null?null:Number(value)
+const publicSettings=(row:Row|undefined)=>row?{...row,id:String(row.id),aliquota_iss_padrao:numberOrNull(row.aliquota_iss_padrao),
+ ...Object.fromEntries(RATE_COLUMNS.map(column=>[column,numberOrNull(row[column])]))}:null
 
 export async function getFiscalSettings(company:number){
  return {record:publicSettings((await runQuery<Row>(SELECT,[company]))[0])}
@@ -52,7 +63,12 @@ export async function saveFiscalSettings(company:number,actor:number,input:unkno
     :(await client.query(`INSERT INTO erp.configuracoes_fiscais(empresa_id,cnpj,razao_social,nome_fantasia,inscricao_municipal,regime_tributario,endereco_logradouro,endereco_numero,
       endereco_bairro,endereco_codigo_municipio,endereco_municipio,endereco_uf,endereco_cep,serie_dps,aliquota_iss_padrao,criado_por,atualizado_por,inscricao_estadual,serie_nfe,natureza_operacao_padrao,ambiente,provedor,padrao)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$16,$17,$18,$19,'homologacao','simulador_local',true) RETURNING ${COLUMNS}`,[company,...values])).rows[0]
-   return {record:publicSettings(row)}
+   // Reforma tributária: gravado à parte para não alongar os parâmetros acima.
+   const classification=data.ibscbs_classificacao_padrao||null
+   const rtc=(await client.query(`UPDATE erp.configuracoes_fiscais SET ibscbs_classificacao_padrao=$3,ibscbs_cst_padrao=left($3,3),
+     ${RTC_COLUMNS.map((column,index)=>`${column}=$${index+4}`).join(',')} WHERE empresa_id=$1 AND id=$2 RETURNING ${COLUMNS}`,
+    [company,row.id,classification,...RTC_COLUMNS.map(column=>column==='codigo_atividade_simples_padrao'?data[column]||null:data[column]??null)])).rows[0]
+   return {record:publicSettings(rtc)}
   }catch(error){
    if((error as {code?:string}).code==='23505')throw new ErpDomainError('CONFLICT','Já existe uma configuração fiscal com esse CNPJ.',409)
    throw error

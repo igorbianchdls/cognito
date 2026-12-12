@@ -36,7 +36,7 @@ async function query(client:SQLClient,sql:string,params:unknown[]){return (await
 
 async function fiscalConfig(client:SQLClient,company:number){
  return (await query(client,`SELECT id,cnpj,razao_social,nome_fantasia,inscricao_estadual,regime_tributario,ambiente,provedor,endereco_logradouro,endereco_numero,endereco_bairro,
-  endereco_codigo_municipio,endereco_municipio,endereco_uf,endereco_cep,serie_nfe,natureza_operacao_padrao
+  endereco_codigo_municipio,endereco_municipio,endereco_uf,endereco_cep,serie_nfe,natureza_operacao_padrao,ibscbs_cst_padrao,ibscbs_classificacao_padrao,codigo_atividade_simples_padrao,ibscbs_regime_regular,aliquota_cbs,aliquota_ibs_estadual,aliquota_ibs_municipal,aliquota_ibs_simples,aliquota_cbs_simples
   FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1`,[company]))[0]||null
 }
 function adapterOf(provedor:unknown):FiscalProductInvoiceAdapter{
@@ -59,7 +59,7 @@ async function saleData(client:SQLClient,company:number,saleId:number,lock:boole
  const items=await query(client,`SELECT i.id,i.descricao,i.quantidade,i.valor_unitario,i.desconto,i.produto_id,i.servico_id,
   CASE WHEN p.id IS NULL THEN NULL ELSE jsonb_build_object('id',p.id,'nome',p.nome,'sku',p.sku,'codigo',p.codigo,'codigo_barras',p.codigo_barras,'unidade_medida',p.unidade_medida,
    'ncm',p.ncm,'cest',p.cest,'origem',p.origem,'cfop',p.cfop,'cst_icms',p.cst_icms,'csosn',p.csosn,'aliquota_icms',p.aliquota_icms,'cst_pis_cofins',p.cst_pis_cofins,
-   'ibscbs_cst',p.ibscbs_cst,'ibscbs_classificacao',p.ibscbs_classificacao) END AS produto
+   'ibscbs_cst',p.ibscbs_cst,'ibscbs_classificacao',p.ibscbs_classificacao,'codigo_atividade_simples',p.codigo_atividade_simples) END AS produto
   FROM erp.vendas_itens i LEFT JOIN erp.produtos p ON p.empresa_id=i.empresa_id AND p.id=i.produto_id
   WHERE i.empresa_id=$1 AND i.venda_id=$2 AND i.excluido_em IS NULL ORDER BY i.id`,[company,saleId])
  const person=async(id:unknown)=>id?(await query(client,`SELECT c.id,c.nome,c.documento,c.inscricao_estadual,c.indicador_inscricao_estadual,
@@ -165,7 +165,7 @@ export async function previewProductInvoice(company:number,saleId:number,modelo:
   const notes=(await query(client,`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND venda_id=$2 AND tipo IN ('nfe','nfce') AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL ORDER BY id DESC`,[company,saleId])).map(publicRecord)
   return {pronta:!blocking(issues).length,issues,totais:built.totais,interestadual:built.interestadual,provedor:config?.provedor??SIMULATOR,ambiente:config?.ambiente??'homologacao',
    natureza_operacao:String((built.payload as Row).naturezaOperacao),itens:((built.payload as Row).items as Row[]).map(item=>({descricao:item.descricao,quantidade:item.quantidade,
-    valor_total:item.valorTotal,desconto:item.desconto??0,ncm:item.ncm,cfop:item.cfop,cst:item.cst??null,csosn:item.csosn??null})),notas:notes}
+    valor_total:item.valorTotal,desconto:item.desconto??0,ncm:item.ncm,cfop:item.cfop,cst:item.cst??null,csosn:item.csosn??null,ibscbs:item.ibscbs??null,atividade_simples:item.codigoAtividadeSimples??null})),notas:notes}
  })
 }
 

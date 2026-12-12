@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { validarCompetencia } from '../../../regras/notas-servico'
+import { findIbsCbsClassification } from '../../../shared/ibsCbs'
 
 // DPS (Declaração de Prestação de Serviço) no formato da NFS-e Nacional. É o pedido que um provedor real recebe:
 // a simulação monta e valida exatamente este conteúdo; ligar o provedor real passa a ser só trocar o adaptador.
@@ -50,10 +51,13 @@ const simplesOption = (regime: unknown) => regime === 'mei' ? 2 : SIMPLES.includ
 
 // CST do IBS/CBS em que o indicador da operação (cIndOp) não vai (regra E0859 da NT-009).
 const CST_SEM_INDICADOR = ['400', '410', '820']
-/** Grupo IBSCBS do DPS (NT-009): só quando o serviço tem a classificação no cadastro; sem ela, o provedor usa o padrão
- * configurado nele ou a tabela oficial (Anexo VIII). */
-export function ibsCbsGroup(services: Row[], regime: unknown, consumidorFinal: boolean) {
+/** Grupo IBSCBS do DPS (NT-009): com a classificação do serviço ou, sem ela, a padrão dos dados fiscais da empresa; sem
+ * nenhuma das duas, o provedor usa o padrão configurado nele ou a tabela oficial (Anexo VIII). */
+export function ibsCbsGroup(rawServices: Row[], regime: unknown, consumidorFinal: boolean, defaults: { cst?: unknown; classificacao?: unknown } = {}) {
   const issues: DpsIssue[] = []
+  const hasDefault = Boolean(defaults.cst && defaults.classificacao)
+  const services = rawServices.map(service => service.ibscbs_cst || service.ibscbs_classificacao || !hasDefault ? service
+    : { ...service, ibscbs_cst: defaults.cst, ibscbs_classificacao: defaults.classificacao })
   const filled = services.filter(service => service.ibscbs_cst || service.ibscbs_classificacao || service.ibscbs_indicador_operacao)
   if (!filled.length || regime === 'mei') return { group: null, issues }
   const signature = (service: Row) => [service.ibscbs_cst, service.ibscbs_classificacao, service.ibscbs_indicador_operacao].map(value => String(value || '')).join('|')
@@ -63,6 +67,10 @@ export function ibsCbsGroup(services: Row[], regime: unknown, consumidorFinal: b
   const cst = String(service.ibscbs_cst || ''), cClassTrib = String(service.ibscbs_classificacao || ''), cIndOp = String(service.ibscbs_indicador_operacao || '')
   if (!/^\d{3}$/.test(cst)) issues.push({ campo: 'IBSCBS.valores.trib.gIBSCBS.CST', mensagem: `Informe o CST do IBS/CBS (3 dígitos) no serviço "${service.nome}".` })
   if (!/^\d{6}$/.test(cClassTrib)) issues.push({ campo: 'IBSCBS.valores.trib.gIBSCBS.cClassTrib', mensagem: `Informe a classificação tributária do IBS/CBS (6 dígitos) no serviço "${service.nome}".` })
+  const official = /^\d{6}$/.test(cClassTrib) ? findIbsCbsClassification(cClassTrib) : undefined
+  if (/^\d{6}$/.test(cClassTrib) && !official) issues.push({ campo: 'IBSCBS.valores.trib.gIBSCBS.cClassTrib', mensagem: `A classificação ${cClassTrib} do serviço "${service.nome}" não está na tabela oficial do IBS/CBS.` })
+  else if (official && official.cst !== cst) issues.push({ campo: 'IBSCBS.valores.trib.gIBSCBS.CST', mensagem: `A classificação ${cClassTrib} do serviço "${service.nome}" é do CST ${official.cst}, não ${cst}.` })
+  else if (official && !official.nfse) issues.push({ campo: 'IBSCBS.valores.trib.gIBSCBS.cClassTrib', mensagem: `A classificação ${cClassTrib} do serviço "${service.nome}" não é aceita na NFS-e.` })
   if (cIndOp && !/^\d{6}$/.test(cIndOp)) issues.push({ campo: 'IBSCBS.cIndOp', mensagem: `O indicador da operação do IBS/CBS tem 6 dígitos (serviço "${service.nome}").` })
   const withIndicator = Boolean(cIndOp) && !CST_SEM_INDICADOR.includes(cst)
   return { group: { finNFSe: 0, indFinal: consumidorFinal ? 1 : 0, ...(withIndicator ? { cIndOp } : {}), indDest: 0,
@@ -119,7 +127,7 @@ export function buildDps(input: DpsInput) {
   const retained = money(input.totals.retencao_iss + federalTotal)
   require(retained < input.totals.total, 'valores', 'As retenções não podem ser maiores que o valor dos serviços.')
   // IBS/CBS (LC 214/2025): classificação do cadastro do serviço. Todos os serviços da nota com a mesma; MEI fica fora.
-  const ibsCbs = ibsCbsGroup(services, config.regime_tributario, !isCompany)
+  const ibsCbs = ibsCbsGroup(services, config.regime_tributario, !isCompany, { cst: config.ibscbs_cst_padrao, classificacao: config.ibscbs_classificacao_padrao })
   for (const issue of ibsCbs.issues) issues.push(issue)
 
   const description = input.items.map(item => `${item.descricao} — ${item.quantidade} x ${item.valor_unitario.toFixed(2)}${item.desconto ? ` (desconto ${item.desconto.toFixed(2)})` : ''}`).join('; ')

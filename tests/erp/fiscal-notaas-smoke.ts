@@ -59,8 +59,13 @@ async function main(){
   const body=notaasPayload({dps:{infDPS:{...dps.infDPS,IBSCBS:built.group}},referencia:'x'}) as {valores:Record<string,unknown>}
   assert.deepEqual(body.valores.ibscbs,{classificacaoTributaria:'000001',cst:'000',indicadorOperacao:'100301',nbs:'113011000',consumidorFinal:false,destinatarioPrincipal:'0'})
   // CST 410 (imunidade): o indicador da operação não vai (a Notaas recusa).
-  const imune=ibsCbsGroup([{...service,ibscbs_cst:'410'}],'lucro_presumido',true)
-  assert.equal('cIndOp' in (imune.group as object),false);assert.equal((imune.group as {indFinal:number}).indFinal,1)
+  const imune=ibsCbsGroup([{...service,ibscbs_cst:'410',ibscbs_classificacao:'410999'}],'lucro_presumido',true)
+  assert.equal('cIndOp' in (imune.group as object),false);assert.equal((imune.group as {indFinal:number}).indFinal,1);assert.deepEqual(imune.issues,[])
+  // Classificação de outro CST ou fora da tabela oficial: erro; serviço sem classificação usa a padrão da empresa.
+  assert.ok(ibsCbsGroup([{...service,ibscbs_cst:'410'}],'lucro_presumido',true).issues.some(issue=>/é do CST 000/.test(issue.mensagem)))
+  assert.ok(ibsCbsGroup([{...service,ibscbs_classificacao:'000999'}],'lucro_presumido',true).issues.some(issue=>/tabela oficial/.test(issue.mensagem)))
+  const padrao=ibsCbsGroup([{id:2,nome:'Sem'}],'simples_nacional',false,{cst:'000',classificacao:'000001'})
+  assert.deepEqual((padrao.group as {valores:unknown}).valores,{trib:{gIBSCBS:{CST:'000',cClassTrib:'000001'}}});assert.deepEqual(padrao.issues,[])
   assert.equal(ibsCbsGroup([service],'mei',false).group,null,'MEI não destaca IBS/CBS')
   assert.equal(ibsCbsGroup([{id:2,nome:'Sem'}],'simples_nacional',false).group,null,'sem classificação: padrão do provedor')
   assert.equal('ibscbs' in (notaasPayload({dps,referencia:'x'}) as {valores:object}).valores,false)

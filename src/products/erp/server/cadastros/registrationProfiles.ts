@@ -1,5 +1,6 @@
 // Campos completos dos cadastros (padrão de mercado): pessoa (fiscal, endereço, cobrança, papéis), produto (fiscal,
 // pesos e dimensões, estoque máximo, centro de custo) e serviço (tipo e centro de custo). Grava só as chaves enviadas,
+import { findIbsCbsClassification, SIMPLES_ACTIVITY_CODES } from '@/products/erp/shared/ibsCbs'
 // então clientes da API que mandam apenas os campos básicos não apagam o resto.
 import type { SQLClient } from '@/lib/postgres'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
@@ -88,10 +89,21 @@ function fixedDigits(values: Values, sets: Array<[string, unknown]>, key: string
   if (code && (code.length !== size || (pattern && !pattern.test(code)))) fail(`${label} deve ter ${size} dígitos${pattern ? ' válidos' : ''}.`)
   sets.push([key, code || null])
 }
-/** IBS/CBS (reforma tributária): CST de 3 dígitos e classificação tributária (cClassTrib) de 6. */
+/** IBS/CBS (reforma tributária): classificação tributária (cClassTrib, 6 dígitos) da tabela oficial; o CST são os seus 3
+ * primeiros dígitos, preenchido sozinho quando não vem. */
 function ibsCbs(values: Values, sets: Array<[string, unknown]>) {
+  if (has(values, 'ibscbs_classificacao')) {
+    const code = String(values.ibscbs_classificacao ?? '').replace(/\D/g, '')
+    if (code && code.length !== 6) fail('Classificação tributária do IBS/CBS deve ter 6 dígitos.')
+    const official = code ? findIbsCbsClassification(code) : undefined
+    if (code && !official) fail(`A classificação ${code} não está na tabela oficial do IBS/CBS.`)
+    const cst = String(values.ibscbs_cst ?? '').replace(/\D/g, '')
+    if (official && cst && cst !== official.cst) fail(`A classificação ${code} é do CST ${official.cst}, não ${cst}.`)
+    sets.push(['ibscbs_classificacao', code || null], ['ibscbs_cst', official?.cst ?? (code ? null : (cst || null))])
+    if (!code && cst) fail('Escolha a classificação tributária do IBS/CBS junto com o CST.')
+    return
+  }
   fixedDigits(values, sets, 'ibscbs_cst', 3, 'CST do IBS/CBS')
-  fixedDigits(values, sets, 'ibscbs_classificacao', 6, 'Classificação tributária do IBS/CBS')
 }
 /** Produto: código de barras, fiscal (NCM, CEST, origem, tipo), pesos e dimensões, estoque máximo, centro de custo e observações. */
 export async function saveProductProfile(client: Query, tenantId: number, id: number, values: Values) {
@@ -132,6 +144,11 @@ export async function saveProductProfile(client: Query, tenantId: number, id: nu
     sets.push(['aliquota_icms', rate])
   }
   ibsCbs(values, sets)
+  if (has(values, 'codigo_atividade_simples')) {
+    const code = String(values.codigo_atividade_simples ?? '').trim()
+    if (code && !SIMPLES_ACTIVITY_CODES.some(item => item.value === code)) fail('Código de atividade do Simples inválido (01, 02, 03, 04 ou 90).')
+    sets.push(['codigo_atividade_simples', code || null])
+  }
   await applyUpdate(client, 'produtos', tenantId, id, sets)
 }
 

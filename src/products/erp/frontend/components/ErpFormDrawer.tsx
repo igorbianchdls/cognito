@@ -8,6 +8,7 @@ import { Loader2, Search } from 'lucide-react'
 
 import { ErpRegistrationRelations } from './ErpRegistrationRelations'
 import { ErpAccountingSelect } from './ErpAccountingSelect'
+import { ErpTaxClassificationSelect } from './ErpTaxClassificationSelect'
 import { ErpFormField, ErpFormGrid, ErpFormSection, ErpFullForm, ErpMoneyInput } from './ErpFullForm'
 import { parseRegistrationRelations, type RegistrationRelations } from '@/products/erp/shared/registrationContracts'
 import { parseErpResponse } from '@/products/erp/frontend/services/erpProfessionalClient'
@@ -140,6 +141,8 @@ export function ErpFormDrawer({ config, open, onOpenChange, onSubmit, initialVal
           ? <ErpAccountingSelect value={values[field.key] || ''} selectedLabel={String(initialValues?.[field.key === 'conta_pai_id' ? 'conta_pai_label' : 'conta_contabil_label'] || '')}
               kind={field.key === 'conta_pai_id' ? 'sintetica' : 'analitica'} exclude={field.key === 'conta_pai_id' && initialValues?.id ? String(initialValues.id) : undefined}
               classification={field.key === 'conta_pai_id' ? values.classificacao || undefined : undefined} onChange={value => set(field.key, value)} />
+          : field.key === 'ibscbs_classificacao'
+          ? <ErpTaxClassificationSelect id={field.key} value={values[field.key] || ''} documento={config.id === 'servicos' ? 'nfse' : 'nfe'} onChange={value => set(field.key, value)} />
           : <FieldControl field={{ ...field, options: fieldOptions?.[field.key] || field.options }} value={values[field.key] || ''} onChange={value => set(field.key, value)} />
         // "Buscar dados": CNPJ (pessoa jurídica) e CEP preenchem o cadastro pela consulta pública.
         const lookupKind = isPerson && field.key === 'documento' && values.tipo === 'PJ' ? 'cnpj' : isPerson && field.key === 'cep' ? 'cep' : null

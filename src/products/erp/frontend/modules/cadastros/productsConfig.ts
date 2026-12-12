@@ -1,3 +1,4 @@
+import { SIMPLES_ACTIVITY_CODES } from '@/products/erp/shared/ibsCbs'
 import type { ErpEntityConfig, ErpEntityRecord } from '@/products/erp/shared/types'
 
 export const productsConfig: ErpEntityConfig<ErpEntityRecord> = {
@@ -52,8 +53,8 @@ export const productsConfig: ErpEntityConfig<ErpEntityRecord> = {
     { key: 'cst_icms', label: 'CST do ICMS (regime normal)', type: 'text', placeholder: 'Ex.: 00', section: 'Dados fiscais', help: 'Para empresas do Lucro Presumido ou Real.' },
     { key: 'aliquota_icms', label: 'Alíquota de ICMS (%)', type: 'number', section: 'Dados fiscais', help: 'Exigida nos CST 00, 10 e 20. Vazio: o provedor calcula.' },
     { key: 'cst_pis_cofins', label: 'CST do PIS/COFINS', type: 'text', placeholder: 'Ex.: 01', section: 'Dados fiscais', help: 'Vazio: o padrão do provedor (01 no regime normal, 07 no Simples).' },
-    { key: 'ibscbs_cst', label: 'CST do IBS/CBS', type: 'text', placeholder: '3 dígitos, ex.: 000', section: 'Reforma tributária (IBS/CBS)', help: 'Situação tributária do IBS e da CBS (LC 214/2025). Não vale para MEI.' },
-    { key: 'ibscbs_classificacao', label: 'Classificação tributária (cClassTrib)', type: 'text', placeholder: '6 dígitos, ex.: 000001', section: 'Reforma tributária (IBS/CBS)', help: 'Classificação da tabela oficial da reforma. Confira com o contador.' },
+    { key: 'ibscbs_classificacao', label: 'Classificação do IBS/CBS', type: 'text', span: 2, section: 'Reforma tributária (IBS/CBS)', help: 'Tabela oficial da reforma (cClassTrib); o CST vem junto. Vazio: a classificação padrão dos dados fiscais. Não vale para MEI. Confira com o contador.' },
+    { key: 'codigo_atividade_simples', label: 'Atividade no Simples', type: 'select', section: 'Reforma tributária (IBS/CBS)', placeholder: 'Padrão da empresa', options: SIMPLES_ACTIVITY_CODES, help: 'Só para empresa do Simples: vai em cada item da NF-e a partir de 2027.' },
     { key: 'peso_bruto', label: 'Peso bruto (kg)', type: 'number', section: 'Pesos e dimensões' },
     { key: 'peso_liquido', label: 'Peso líquido (kg)', type: 'number', section: 'Pesos e dimensões' },
     { key: 'altura', label: 'Altura (cm)', type: 'number', section: 'Pesos e dimensões' },

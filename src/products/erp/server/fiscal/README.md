@@ -63,3 +63,10 @@ Saem de uma venda confirmada, sempre por um provedor real (o simulador não emit
 - Cancelamento é assíncrono como na NFS-e. Carta de correção (só NF-e, até 20) fica em `resposta_provedor.correcoes`.
 - DANFE, XML autorizado e XML dos eventos (cancelamento e cada carta) ficam no bucket `erp-fiscal`.
 - Na Notaas: certificado A1 enviado no painel e, para NFC-e, o CSC. O aviso precisa dos eventos `nfe.*` e `nfce.*`: salvar a chave de novo nos dados fiscais recadastra o aviso.
+
+## IBS e CBS (reforma tributária)
+
+- Tabela oficial de CST e classificação (`cClassTrib`) em `shared/ibsCbsClassificacoes.ts` (Calculadora da Receita e IT 2025.002), lida por `shared/ibsCbs.ts`. Cadastros e dados fiscais só aceitam códigos dessa tabela; o CST são os 3 primeiros dígitos da classificação. Para atualizar, gere o arquivo de novo com a versão nova da tabela.
+- Classificação padrão da empresa (dados fiscais) vale para produtos e serviços sem a sua, na NF-e e na NFS-e.
+- Alíquotas (`ibsCbsRates`): 2026 CBS 0,9% e IBS 0,1% sozinhas; 2027–2028 IBS 0,05% + 0,05% e a CBS do ano informada pela empresa; depois, as três informadas. Nada é inventado: sem alíquota a prévia diz o que falta.
+- Simples (CRT 1 e 2): obrigatório na NF-e a partir de 01/01/2027 (antes vai se a empresa já configurou). Cada item leva `codigoAtividadeSimples` (produto ou padrão da empresa) e `tributacaoSimples` com os percentuais do IBS e da CBS dentro do Simples; no excesso de sublimite a CBS é 0 e não vai o IBS do Simples; quem optou pelo regime regular manda `tipoRegimeIbsCbs: "1"`. MEI nunca leva esses campos.

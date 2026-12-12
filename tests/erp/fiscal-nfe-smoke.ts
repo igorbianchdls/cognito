@@ -65,6 +65,38 @@ async function main(){
   const mei=buildNfePayload(base({config:{...config,regime_tributario:'mei'},items:[{descricao:'Cadeira',quantidade:1,valor_unitario:280,desconto:0,produto:{...product,csosn:'102'}}]}))
   assert.equal('ibscbs' in (mei.payload as {items:Record<string,unknown>[]}).items[0],false)
  })
+ await check('montagem: Simples a partir de 2027 leva IBS/CBS, atividade do Simples e tributação do Simples (padrões da empresa)',()=>{
+  const simplesItem={descricao:'Cadeira',quantidade:1,valor_unitario:280,desconto:0,produto:{...product,csosn:'102',ibscbs_cst:null,ibscbs_classificacao:null}}
+  const sn={...config,regime_tributario:'simples_nacional',ibscbs_cst_padrao:'000',ibscbs_classificacao_padrao:'000001',codigo_atividade_simples_padrao:'01'}
+  // 2027 sem alíquotas: a CBS do ano e os percentuais do Simples são da empresa; o ERP não inventa.
+  const missing=buildNfePayload(base({hoje:'2027-01-04',config:sn,items:[simplesItem],sale:{numero:'V-12',total:280,frete:0}}))
+  assert.ok(missing.issues.some(issue=>issue.campo==='ibscbs.aliquotas'&&issue.gravidade==='erro'))
+  assert.equal(missing.issues.filter(issue=>issue.campo==='ibscbs.aliquotas').length,1,'erro repetido por item vira um só')
+  const full={...sn,aliquota_cbs:'8.7',aliquota_ibs_simples:'0.05',aliquota_cbs_simples:'2.1'}
+  const ok=buildNfePayload(base({hoje:'2027-01-04',config:full,items:[simplesItem],sale:{numero:'V-12',total:280,frete:0}}))
+  assert.deepEqual(ok.issues,[])
+  const p=ok.payload as Record<string,any> // eslint-disable-line @typescript-eslint/no-explicit-any
+  assert.equal('tipoRegimeIbsCbs' in p,false);assert.equal(p.items[0].codigoAtividadeSimples,'01')
+  assert.deepEqual(p.items[0].ibscbs,{cst:'000',cClassTrib:'000001',aliquotaIbsEstadual:0.05,aliquotaIbsMunicipal:0.05,aliquotaCbs:8.7,tributacaoSimples:{aliquotaIbsSimples:0.05,aliquotaCbsSimples:2.1}})
+  // Excesso de sublimite (CRT 2): CBS 0 e sem IBS do Simples. Regime regular: tipoRegimeIbsCbs 1, sem tributação do Simples.
+  const crt2=buildNfePayload(base({hoje:'2027-01-04',config:{...full,regime_tributario:'simples_nacional_excesso'},items:[simplesItem],sale:{numero:'V-12',total:280,frete:0}}))
+  assert.deepEqual((crt2.payload as any).items[0].ibscbs.tributacaoSimples,{aliquotaCbsSimples:2.1}) // eslint-disable-line @typescript-eslint/no-explicit-any
+  assert.equal((crt2.payload as any).items[0].ibscbs.aliquotaCbs,0) // eslint-disable-line @typescript-eslint/no-explicit-any
+  const regular=buildNfePayload(base({hoje:'2027-01-04',config:{...sn,aliquota_cbs:8.7,ibscbs_regime_regular:true},items:[simplesItem],sale:{numero:'V-12',total:280,frete:0}}))
+  assert.equal((regular.payload as any).tipoRegimeIbsCbs,'1');assert.equal('tributacaoSimples' in (regular.payload as any).items[0].ibscbs,false) // eslint-disable-line @typescript-eslint/no-explicit-any
+  // Sem atividade nem classificação: erro claro; classificação fora da tabela oficial ou de outro CST: erro.
+  const bare=buildNfePayload(base({hoje:'2027-01-04',config:{...config,regime_tributario:'simples_nacional',aliquota_cbs:8.7},items:[simplesItem],sale:{numero:'V-12',total:280,frete:0}}))
+  for(const campo of ['itens[0].ibscbs','itens[0].codigoAtividadeSimples'])assert.ok(bare.issues.some(issue=>issue.campo===campo),campo)
+  const wrong=buildNfePayload(base({items:[{...simplesItem,produto:{...product,ibscbs_cst:'200',ibscbs_classificacao:'000001'}}],sale:{numero:'V-12',total:280,frete:0}}))
+  assert.match(wrong.issues.find(issue=>issue.campo==='itens[0].ibscbs')!.mensagem,/é do CST 000/)
+  const unknown=buildNfePayload(base({items:[{...simplesItem,produto:{...product,ibscbs_cst:'000',ibscbs_classificacao:'000999'}}],sale:{numero:'V-12',total:280,frete:0}}))
+  assert.match(unknown.issues.find(issue=>issue.campo==='itens[0].ibscbs')!.mensagem,/tabela oficial/)
+  // Isenção/imunidade (CST 410) vai sem alíquotas; regime normal sem classificação no produto usa a padrão da empresa.
+  const imune=buildNfePayload(base({items:[{...simplesItem,produto:{...product,ibscbs_cst:'410',ibscbs_classificacao:'410999'}}],sale:{numero:'V-12',total:280,frete:0}}))
+  assert.deepEqual((imune.payload as any).items[0].ibscbs,{cst:'410',cClassTrib:'410999'}) // eslint-disable-line @typescript-eslint/no-explicit-any
+  const fallback=buildNfePayload(base({config:{...config,ibscbs_cst_padrao:'000',ibscbs_classificacao_padrao:'000001'},items:[{...simplesItem,produto:{...product,ibscbs_cst:null,ibscbs_classificacao:null}}],sale:{numero:'V-12',total:280,frete:0}}))
+  assert.equal((fallback.payload as any).items[0].ibscbs.cClassTrib,'000001') // eslint-disable-line @typescript-eslint/no-explicit-any
+ })
  await check('montagem: problemas de cadastro viram lista por campo (NCM, CFOP, alíquota, endereço, IE, serviços na venda)',()=>{
   const built=buildNfePayload(base({config:{...config,inscricao_estadual:''},customer:{...customer,codigo_municipio:''},
    items:[{descricao:'Sem fiscal',quantidade:1,valor_unitario:10,desconto:0,produto:{id:1,nome:'Sem fiscal',cst_icms:'00'}},{descricao:'Instalação',quantidade:1,valor_unitario:5,desconto:0,produto:null,servico:true}]}))

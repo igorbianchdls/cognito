@@ -3,6 +3,8 @@
 // O emitente (CNPJ, IE, endereço, certificado, CSC) fica na conta da empresa no provedor; aqui só se confere o mínimo.
 // Os nomes dos campos são os do provedor atual (Notaas), mas o pedido só sai pelo adaptador.
 
+import {findIbsCbsClassification,ibsCbsRates,IBSCBS_TAXED_CST} from '../../../shared/ibsCbs'
+
 type Row=Record<string,unknown>
 export type NfeIssue={campo:string;mensagem:string;gravidade:'erro'|'aviso'}
 export type NfeModel=55|65
@@ -14,8 +16,9 @@ const SIMPLES=['simples_nacional','simples_nacional_excesso']
 const NFCE_CSOSN=['102','103','300','400','500']
 // CST do ICMS em que a alíquota é obrigatória.
 const CST_COM_ALIQUOTA=['00','10','20']
-// Alíquotas de teste do IBS/CBS em 2026 (LC 214/2025, arts. 343 a 346): CBS 0,9% e IBS 0,1% (estadual).
-const IBSCBS_2026={aliquotaCbs:0.9,aliquotaIbsEstadual:0.1,aliquotaIbsMunicipal:0}
+// IBS/CBS no Simples (CRT 1 e 2) é obrigatório nas notas a partir de 2027; antes vai só se a empresa já configurou.
+const IBSCBS_SIMPLES_DESDE='2027-01-01'
+const SIMPLES_ACTIVITY=['01','02','03','04','90']
 const PAYMENT:Record<string,string>={dinheiro:'01',cheque:'02',cartao_credito:'03',cartao_debito:'04',boleto:'15',deposito:'16',pix:'17',transferencia:'18'}
 const FREIGHT:Record<string,number>={emitente:0,destinatario:1,terceiros:2,proprio_remetente:3,proprio_destinatario:4,sem_frete:9}
 const IE_INDICATOR:Record<string,number>={contribuinte:1,contribuinte_isento:2,nao_contribuinte:9}
@@ -49,11 +52,11 @@ export function spreadDiscount(gross:number[],discount:number){
 
 export function buildNfePayload(input:NfeInput){
  const issues:NfeIssue[]=[]
- const error=(campo:string,mensagem:string)=>issues.push({campo,mensagem,gravidade:'erro'})
+ const error=(campo:string,mensagem:string)=>{if(!issues.some(issue=>issue.campo===campo&&issue.mensagem===mensagem))issues.push({campo,mensagem,gravidade:'erro'})}
  const warn=(campo:string,mensagem:string)=>issues.push({campo,mensagem,gravidade:'aviso'})
  const nfce=input.modelo===65
  const config=input.config||{}
- const regime=str(config.regime_tributario),simples=SIMPLES.includes(regime),mei=regime==='mei',normal=!simples&&!mei
+ const regime=str(config.regime_tributario),simples=SIMPLES.includes(regime),mei=regime==='mei'
 
  // Emitente: o provedor tem o cadastro completo; conferimos o que muda a nota.
  if(!input.config)error('emitente','Cadastre os dados fiscais da empresa (CNPJ, inscrição estadual, regime e endereço).')
@@ -81,6 +84,41 @@ export function buildNfePayload(input:NfeInput){
  if(nfce&&uf&&emitterUf&&uf!==emitterUf)warn('dest.uf','A NFC-e é só para venda presencial no estado; para outro estado use a NF-e.')
  const consumidorFinal=nfce||indicator===9?1:0
 
+ // IBS/CBS. Regime normal: desde 2026. Simples (CRT 1 = simples_nacional, CRT 2 = excesso de sublimite): obrigatório a
+ // partir de 2027, por item com código de atividade do Simples; com regime regular (tipoRegimeIbsCbs 1) vai como no normal.
+ // MEI nunca leva esses campos. Produto sem classificação usa a padrão da empresa.
+ const crt2=regime==='simples_nacional_excesso',regular=simples&&config.ibscbs_regime_regular===true
+ const simplesConfigured=regular||(config.aliquota_cbs_simples!=null&&(crt2||config.aliquota_ibs_simples!=null))
+ const simplesRtc=simples&&(input.hoje>=IBSCBS_SIMPLES_DESDE||simplesConfigured)
+ const rates=ibsCbsRates(input.hoje,{cbs:config.aliquota_cbs,ibsEstadual:config.aliquota_ibs_estadual,ibsMunicipal:config.aliquota_ibs_municipal})
+ const pct=(value:unknown)=>Math.round(Number(value)*10000)/10000
+ const ibsCbsFor=(product:Row,label:string,index:number)=>{
+  if(mei||(simples&&!simplesRtc))return null
+  const own=digits(product.ibscbs_classificacao)
+  const cClassTrib=own||digits(config.ibscbs_classificacao_padrao),cst=own?digits(product.ibscbs_cst):digits(config.ibscbs_cst_padrao)
+  if(!cClassTrib&&!cst){
+   if(simplesRtc)error(`itens[${index}].ibscbs`,`Informe a classificação do IBS/CBS no produto ${label} ou a padrão nos dados fiscais (obrigatória para o Simples a partir de 2027).`)
+   return null
+  }
+  if(cst.length!==3||cClassTrib.length!==6){error(`itens[${index}].ibscbs`,`Complete o CST (3 dígitos) e a classificação (6 dígitos) do IBS/CBS no produto ${label}.`);return null}
+  const official=findIbsCbsClassification(cClassTrib)
+  if(!official)error(`itens[${index}].ibscbs`,`A classificação ${cClassTrib} do produto ${label} não está na tabela oficial do IBS/CBS.`)
+  else if(official.cst!==cst)error(`itens[${index}].ibscbs`,`A classificação ${cClassTrib} do produto ${label} é do CST ${official.cst}, não ${cst}.`)
+  else if(!official.nfe)error(`itens[${index}].ibscbs`,`A classificação ${cClassTrib} do produto ${label} não é aceita na NF-e/NFC-e.`)
+  if(!IBSCBS_TAXED_CST.includes(cst))return {cst,cClassTrib}
+  if(rates.cbs==null||rates.ibsEstadual==null||rates.ibsMunicipal==null){
+   error('ibscbs.aliquotas','Informe nos dados fiscais as alíquotas do IBS e da CBS deste ano (a lei não fixa um valor único).');return {cst,cClassTrib}
+  }
+  const cbs=simples&&crt2&&!regular?0:rates.cbs
+  const group:Row={cst,cClassTrib,aliquotaIbsEstadual:pct(rates.ibsEstadual),aliquotaIbsMunicipal:pct(rates.ibsMunicipal),aliquotaCbs:pct(cbs)}
+  if(simples&&!regular){
+   if(config.aliquota_cbs_simples==null||(!crt2&&config.aliquota_ibs_simples==null))
+    error('ibscbs.simples',`Informe nos dados fiscais ${crt2?'o percentual da CBS':'os percentuais do IBS e da CBS'} dentro do Simples (conforme a faixa do anexo).`)
+   else group.tributacaoSimples={...(crt2?{}:{aliquotaIbsSimples:pct(config.aliquota_ibs_simples)}),aliquotaCbsSimples:pct(config.aliquota_cbs_simples)}
+  }
+  return group
+ }
+
  // Itens: só produtos. Serviços da mesma venda saem na nota de serviço.
  const products=input.items.filter(item=>item.produto&&!item.servico)
  if(products.length<input.items.length)warn('itens','A venda também tem serviços: eles ficam fora desta nota e saem na nota de serviço.')
@@ -103,10 +141,9 @@ export function buildNfePayload(input:NfeInput){
    if(!/^\d{2}$/.test(cst))error(`itens[${index}].cst`,`Informe o CST do ICMS (ex.: 00) no produto ${label}: a empresa é do regime normal.`)
    else if(CST_COM_ALIQUOTA.includes(cst)&&product.aliquota_icms==null)error(`itens[${index}].aliquotaIcms`,`Informe a alíquota de ICMS no produto ${label} (exigida no CST ${cst}).`)
   }
-  const ibscbsCst=digits(product.ibscbs_cst),cClassTrib=digits(product.ibscbs_classificacao)
-  // IBS/CBS: destacado no regime normal desde 2026; Simples e MEI só a partir de 2027 (MEI nunca no campo próprio).
-  const ibscbs=normal&&ibscbsCst.length===3&&cClassTrib.length===6?{cst:ibscbsCst,cClassTrib,...(ibscbsCst==='000'?IBSCBS_2026:{})}:null
-  if(normal&&!ibscbs&&(ibscbsCst||cClassTrib))error(`itens[${index}].ibscbs`,`Complete o CST (3 dígitos) e a classificação (6 dígitos) do IBS/CBS no produto ${label}.`)
+  const ibscbs=ibsCbsFor(product,label,index)
+  const atividade=simplesRtc?(digits(product.codigo_atividade_simples)||digits(config.codigo_atividade_simples_padrao)):''
+  if(simplesRtc&&!SIMPLES_ACTIVITY.includes(atividade))error(`itens[${index}].codigoAtividadeSimples`,`Informe o código de atividade do Simples no produto ${label} ou o padrão nos dados fiscais (ex.: 01 para revenda).`)
   const ean=digits(product.codigo_barras),unit=str(product.unidade_medida).toUpperCase().slice(0,6)||'UN'
   const pisCofins=digits(product.cst_pis_cofins)
   const discount=money(Number(item.desconto||0)+shares[index])
@@ -114,9 +151,9 @@ export function buildNfePayload(input:NfeInput){
    unidade:unit,quantidade:item.quantidade,valorUnitario:item.valor_unitario,valorTotal:gross[index],...(discount>0?{desconto:discount}:{}),
    ...([8,12,13,14].includes(ean.length)?{ean}:{}),origem:Number(/^[0-8]$/.test(str(product.origem))?product.origem:0),
    ...(simples||mei?{csosn}:{cst,...(product.aliquota_icms!=null?{aliquotaIcms:Number(product.aliquota_icms)}:{})}),
-   ...(cest.length===7?{cest}:{}),...(pisCofins.length===2?{cstPis:pisCofins,cstCofins:pisCofins}:{}),...(ibscbs?{ibscbs}:{})}
+   ...(cest.length===7?{cest}:{}),...(pisCofins.length===2?{cstPis:pisCofins,cstCofins:pisCofins}:{}),...(ibscbs?{ibscbs}:{}),...(simplesRtc&&atividade?{codigoAtividadeSimples:atividade}:{})}
  })
- if(simples&&products.some(item=>item.produto?.ibscbs_classificacao))warn('ibscbs','Empresa do Simples: a classificação do IBS/CBS dos produtos fica guardada e passa a ir na nota em 2027.')
+ if(simples&&!simplesRtc&&products.length)warn('ibscbs','Empresa do Simples: o IBS e a CBS passam a ir na nota em 01/01/2027. Configure nos dados fiscais a classificação padrão e as alíquotas do Simples para já emitir com eles.')
 
  // Pagamento e cobrança. Parcelas futuras de uma venda a prazo viram a duplicata da NF-e.
  const productsTotal=money(gross.reduce((a,b)=>a+b,0)-items.reduce((sum,item)=>sum+Number(item.desconto||0),0))
@@ -148,7 +185,7 @@ export function buildNfePayload(input:NfeInput){
 
  const natureza=(input.naturezaOperacao||str(config.natureza_operacao_padrao)||'Venda de mercadoria').slice(0,60)
  const infCpl=[`Pedido ${str(input.sale.numero)}`,input.observacoes].filter(Boolean).join(' | ').slice(0,2000)
- const payload={modelo:input.modelo,...(!nfce&&config.serie_nfe!=null?{serie:Number(config.serie_nfe)}:{}),naturezaOperacao:natureza,tipoOperacao:1,finalidade:1,
+ const payload={modelo:input.modelo,...(!nfce&&config.serie_nfe!=null?{serie:Number(config.serie_nfe)}:{}),naturezaOperacao:natureza,tipoOperacao:1,finalidade:1,...(regular&&simplesRtc?{tipoRegimeIbsCbs:'1'}:{}),
   consumidorFinal,presencaComprador:nfce?1:9,...(nfce?{}:{indicadorIntermediador:0}),...(dest?{dest}:{}),items,
   ...(Number(input.sale.frete||0)>0?{valorFrete:money(Number(input.sale.frete))}:{}),pagamentos,transporte,...(cobranca?{cobranca}:{}),infCpl}
  return {payload,issues,totais:{produtos:productsTotal,frete:money(Number(input.sale.frete||0)),total:noteTotal},interestadual}
