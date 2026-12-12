@@ -158,6 +158,10 @@ async function main(){
 
  let note,invoiceId
  await check('criar e emitir: rascunho com itens; um por venda; id da Notaas gravado; venda "processando"; série e emitente da configuração',async()=>{
+  // NF-e simulada antiga (demonstração) na mesma venda: não aparece nem impede a nota real.
+  await db.query(`INSERT INTO erp.notas_fiscais(empresa_id,entidade_id,venda_id,tipo,direcao,status,referencia_externa,provedor,ambiente,modelo_emissao,valor_total,numero,metadata)
+   VALUES(1,101,$1,'nfe','saida','rascunho','demo-antiga','simulador_local','homologacao','nfe',500,'DEMO-1','{"simulado":true,"sem_validade_fiscal":true}')`,[s1])
+  assert.equal((await as(()=>repo.previewProductInvoice(1,s1,55))).notas.length,0)
   note=(await create(s1)).record
   assert.deepEqual([note.tipo,note.status,note.provedor,note.ambiente],['nfe','rascunho','notaas','homologacao'])
   assert.equal(await fiscalStatus(s1),'pronta_emissao')

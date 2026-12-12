@@ -13,6 +13,7 @@ import {buildNfePayload,type NfeModel} from './nfePayload'
 
 // NF-e (modelo 55) e NFC-e (65) de venda de produtos, sempre por um provedor real (ex.: Notaas). A nota nasce da venda
 // confirmada: o ERP monta o pedido a partir da venda e dos cadastros, o provedor numera, assina e transmite à SEFAZ.
+// Só notas reais: as NF-e do simulador (dados de demonstração antigos) não aparecem nem bloqueiam a venda.
 // O resultado é assíncrono (aviso ou consulta). Em envio incerto, a consulta reenvia o mesmo pedido com a mesma chave
 // de idempotência: nunca sai outra nota. Número, chave, protocolo, XML e DANFE ficam no nosso banco e storage.
 
@@ -108,7 +109,7 @@ function publicRecord(row:Row){
   xml_cancelamento_url:row.status==='cancelada'?`/api/erp/notas-produto/${row.id}/xml-cancelamento`:null}
 }
 async function noteRow(client:SQLClient,company:number,id:number,lock=true){
- const row=(await query(client,`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND id=$2 AND tipo IN ('nfe','nfce') AND direcao='saida' AND excluido_em IS NULL${lock?' FOR UPDATE':''}`,[company,id]))[0]
+ const row=(await query(client,`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND id=$2 AND tipo IN ('nfe','nfce') AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL${lock?' FOR UPDATE':''}`,[company,id]))[0]
  if(!row)throw new ErpDomainError('NOT_FOUND','Nota fiscal de produto não encontrada.',404)
  return row
 }
@@ -161,7 +162,7 @@ export async function previewProductInvoice(company:number,saleId:number,modelo:
   if(data.sale.tipo_documento!=='venda'||data.sale.status!=='confirmada')issues.unshift({campo:'venda',gravidade:'erro',mensagem:data.sale.status==='cancelada'?'A venda está cancelada.':'Confirme a venda antes de emitir a nota.'})
   const real=Boolean(config?.provedor&&config.provedor!==SIMULATOR)
   if(!real)issues.unshift({campo:'provedor',gravidade:'erro',mensagem:'Ligue um provedor fiscal real (ex.: Notaas) em Notas de serviço › Dados fiscais. O simulador não emite NF-e.'})
-  const notes=(await query(client,`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND venda_id=$2 AND tipo IN ('nfe','nfce') AND direcao='saida' AND excluido_em IS NULL ORDER BY id DESC`,[company,saleId])).map(publicRecord)
+  const notes=(await query(client,`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND venda_id=$2 AND tipo IN ('nfe','nfce') AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL ORDER BY id DESC`,[company,saleId])).map(publicRecord)
   return {pronta:!blocking(issues).length,issues,totais:built.totais,interestadual:built.interestadual,provedor:config?.provedor??SIMULATOR,ambiente:config?.ambiente??'homologacao',
    natureza_operacao:String((built.payload as Row).naturezaOperacao),itens:((built.payload as Row).items as Row[]).map(item=>({descricao:item.descricao,quantidade:item.quantidade,
     valor_total:item.valorTotal,desconto:item.desconto??0,ncm:item.ncm,cfop:item.cfop,cst:item.cst??null,csosn:item.csosn??null})),notas:notes}
@@ -178,7 +179,7 @@ export async function createProductInvoice(company:number,actor:number,input:Pro
   await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`erp:nfe:${company}:${data.venda_id}`])
   const existing=(await query(client,'SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND referencia_externa=$2 FOR UPDATE',[company,external]))[0]
   if(existing){if(!await replay(client,company,actor,existing,'criar',key,data))throw new ErpDomainError('IDEMPOTENCY_CONFLICT','Referência de operação já existente.',409);return {record:publicRecord(existing),reused:true}}
-  const open=(await query(client,`SELECT id,status FROM erp.notas_fiscais WHERE empresa_id=$1 AND venda_id=$2 AND tipo=$3 AND direcao='saida' AND excluido_em IS NULL AND status NOT IN ('cancelada','denegada')`,[company,data.venda_id,tipo]))[0]
+  const open=(await query(client,`SELECT id,status FROM erp.notas_fiscais WHERE empresa_id=$1 AND venda_id=$2 AND tipo=$3 AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL AND status NOT IN ('cancelada','denegada')`,[company,data.venda_id,tipo]))[0]
   if(open)throw new ErpDomainError('INVALID_STATE',`Esta venda já tem uma ${tipo==='nfce'?'NFC-e':'NF-e'} (${String(open.status).replaceAll('_',' ')}). Abra a nota existente.`,409,{nota_id:String(open.id)})
   const sale=await saleData(client,company,data.venda_id,true)
   assertSale(sale.sale)
@@ -387,7 +388,7 @@ const fileName=(row:Row,suffix:string,ext:string)=>`${label(row).replace('-','')
 
 /** Baixa do provedor e guarda os arquivos oficiais que faltam: XML autorizado, DANFE e, se cancelada, o XML do cancelamento. */
 export async function fetchProductInvoiceDocuments(company:number,id:number){
- const [row]=await runQuery<Row>(`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND id=$2 AND tipo IN ('nfe','nfce') AND direcao='saida'`,[company,id])
+ const [row]=await runQuery<Row>(`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND id=$2 AND tipo IN ('nfe','nfce') AND direcao='saida' AND modo_operacao='real'`,[company,id])
  if(!row||!['emitida','cancelada'].includes(String(row.status))||!row.provedor_documento_id)return {guardados:[],falhas:[]}
  const credential=await providerCredential(null,company,row.configuracao_fiscal_id,String(row.provedor))
  if(!credential)return {guardados:[],falhas:['credencial']}
@@ -419,7 +420,7 @@ export async function fetchProductInvoiceDocuments(company:number,id:number){
 /** Arquivo oficial guardado (DANFE, XML, XML do cancelamento ou da carta); baixa do provedor se ainda faltar. */
 export async function getProductInvoiceFile(company:number,id:number,tipo:'danfe'|'xml'|'xml-cancelamento'|'xml-correcao',sequencial?:number){
  context(company)
- const [row]=await runQuery<Row>(`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND id=$2 AND tipo IN ('nfe','nfce') AND direcao='saida' AND excluido_em IS NULL`,[company,id])
+ const [row]=await runQuery<Row>(`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND id=$2 AND tipo IN ('nfe','nfce') AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL`,[company,id])
  if(!row)throw new ErpDomainError('NOT_FOUND','Nota fiscal de produto não encontrada.',404)
  if(!['emitida','cancelada'].includes(String(row.status)))throw new ErpDomainError('NOT_FOUND','Os arquivos da nota ficam disponíveis depois da autorização.',404)
  const read=async()=>tipo==='danfe'?await readOfficialFile(company,id,'documento_auxiliar',row.status==='cancelada'?fileName(row,'-danfe-cancelada','pdf'):fileName(row,'-danfe','pdf'))??(row.status==='cancelada'?null:await readOfficialFile(company,id,'documento_auxiliar'))
@@ -447,7 +448,7 @@ export async function validateProductInvoiceAtProvider(company:number,saleId:num
 
 export async function listProductInvoices(company:number,input:{venda_id?:number;status?:string;busca?:string;pagina?:number;por_pagina?:number}={}){
  context(company);const page=input.pagina||1,size=input.por_pagina||20
- const rows=await runQuery<Row>(`SELECT n.*,count(*) OVER()::int __total FROM erp.notas_fiscais n WHERE empresa_id=$1 AND tipo IN ('nfe','nfce') AND direcao='saida' AND excluido_em IS NULL
+ const rows=await runQuery<Row>(`SELECT n.*,count(*) OVER()::int __total FROM erp.notas_fiscais n WHERE empresa_id=$1 AND tipo IN ('nfe','nfce') AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL
   AND ($2::bigint IS NULL OR venda_id=$2) AND ($3::text IS NULL OR status=$3) AND ($4::text IS NULL OR numero ILIKE '%'||$4||'%' OR destinatario_snapshot->>'nome' ILIKE '%'||$4||'%' OR chave_acesso LIKE '%'||$4||'%')
   ORDER BY criado_em DESC,id DESC LIMIT $5 OFFSET $6`,[company,input.venda_id??null,input.status??null,input.busca??null,size,(page-1)*size])
  const total=Number(rows[0]?.__total||0)
@@ -455,7 +456,7 @@ export async function listProductInvoices(company:number,input:{venda_id?:number
 }
 export async function getProductInvoice(company:number,id:number){
  context(company)
- const [row]=await runQuery<Row>(`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND id=$2 AND tipo IN ('nfe','nfce') AND direcao='saida' AND excluido_em IS NULL`,[company,id])
+ const [row]=await runQuery<Row>(`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND id=$2 AND tipo IN ('nfe','nfce') AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL`,[company,id])
  if(!row)throw new ErpDomainError('NOT_FOUND','Nota fiscal de produto não encontrada.',404)
  const [items,events]=await Promise.all([
   runQuery<Row>(`SELECT numero_item,descricao,quantidade,valor_unitario,valor_total,desconto,ncm,cfop,cst,csosn,unidade FROM erp.notas_fiscais_itens WHERE empresa_id=$1 AND nota_fiscal_id=$2 AND excluido_em IS NULL ORDER BY numero_item,id`,[company,id]),
