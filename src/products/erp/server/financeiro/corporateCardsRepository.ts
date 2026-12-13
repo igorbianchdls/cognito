@@ -1,11 +1,13 @@
-// Cartão corporativo: compras no cartão (à vista ou parceladas) caem na fatura do mês pelo dia de fechamento;
-// fechar a fatura cria uma conta a pagar ao emissor com rateio por categoria, paga de uma vez pelo contas a pagar.
+// Fatura do cartão de crédito da empresa (o cartão que o banco já emitiu; o ERP não emite cartão): compras à vista ou
+// parceladas caem na fatura do mês pelo dia de fechamento, lançadas à mão ou importadas do arquivo da fatura (OFX ou
+// CSV do banco); fechar a fatura cria uma conta a pagar ao emissor com rateio por categoria.
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
 import { getErpDatabaseContext } from '@/lib/erpDatabaseContext'
 import { ErpDomainError } from '../../shared/erpErrors'
 import { createManualPayableRecord } from './receivablesPayablesRepository'
+import { parseCsvTransactions, parseOfxTransactions, type CsvMapping } from './bankImportRepository'
 
 type Row = Record<string, unknown>
 function context(company: number, actor?: number) {
@@ -26,6 +28,63 @@ export const cardEntrySchema = z.object({
   categoria_id: id.nullable().optional(), centro_custo_id: id.nullable().optional(), parcelas: z.number().int().min(1).max(48).default(1),
 }).strict()
 export const cardInvoiceCloseSchema = z.object({ cartao_id: id, competencia: z.string().regex(/^\d{4}-\d{2}$/, 'Mês inválido.'), total_banco: z.number().min(0).nullable().optional() }).strict()
+
+export const cardImportSchema = z.object({
+  cartao_id: id, competencia: z.string().regex(/^\d{4}-\d{2}$/, 'Mês inválido.'), formato: z.enum(['ofx', 'csv']), conteudo: z.string().min(10).max(2_000_000),
+  mapeamento: z.object({
+    separador: z.string().max(1).optional(), linhas_ignorar: z.number().int().min(0).max(50).optional(), formato_data: z.enum(['dd/mm/aaaa', 'aaaa-mm-dd']).optional(),
+    decimal: z.enum([',', '.']).optional(), coluna_data: z.string().min(1).max(80), coluna_descricao: z.string().min(1).max(80), coluna_valor: z.string().max(80).optional(),
+    coluna_credito: z.string().max(80).optional(), coluna_debito: z.string().max(80).optional(),
+  }).strict().optional(),
+  compras_negativas: z.boolean().optional(),
+  simular: z.boolean().optional(),
+}).strict()
+
+/** Linhas da fatura do arquivo do banco: compras viram valor positivo, estornos negativo; o pagamento da fatura anterior fica de fora. */
+export function cardInvoiceLines(input: Pick<z.infer<typeof cardImportSchema>, 'formato' | 'conteudo' | 'mapeamento' | 'compras_negativas'>) {
+  if (input.formato === 'csv' && !input.mapeamento) throw new ErpDomainError('VALIDATION_ERROR', 'Informe as colunas do CSV (data, descrição e valor).', 400)
+  let raw
+  try { raw = input.formato === 'csv' ? parseCsvTransactions(input.conteudo, input.mapeamento as CsvMapping) : parseOfxTransactions(input.conteudo) }
+  catch (error) { throw new ErpDomainError('VALIDATION_ERROR', error instanceof Error ? error.message : 'Arquivo inválido.', 400) }
+  // No OFX do cartão a compra vem negativa (débito); no CSV costuma vir positiva.
+  const negative = input.compras_negativas ?? input.formato === 'ofx'
+  const lines = [], ignored = []
+  for (const t of raw) {
+    const signed = t.type === 'credito' ? t.amount : -t.amount
+    const valor = round(negative ? -signed : signed)
+    const descricao = t.description.trim().slice(0, 200) || 'Compra no cartão'
+    if (valor < 0 && /pagamento|pgto|pag\s*fatura|payment/i.test(descricao)) { ignored.push({ data: t.date, descricao, valor, motivo: 'pagamento da fatura' }); continue }
+    lines.push({ id_externo: t.externalId.slice(0, 200), data: t.date, descricao, valor })
+  }
+  return { lines, ignored }
+}
+
+/** Importa a fatura do arquivo do banco na competência escolhida (a fatura ainda aberta). Repetir o arquivo não duplica. */
+export async function importCardInvoice(company: number, actor: number, input: z.infer<typeof cardImportSchema>) {
+  context(company, actor)
+  const { lines, ignored } = cardInvoiceLines(input)
+  if (!lines.length) throw new ErpDomainError('VALIDATION_ERROR', 'Nenhuma compra encontrada no arquivo.', 400)
+  const month = `${input.competencia}-01`
+  return withTransaction(async client => {
+    const card = await cardFor(client, company, input.cartao_id)
+    if (!card.ativo) throw new ErpDomainError('INVALID_STATE', 'Cartão inativo.', 409)
+    const closed = (await client.query(`SELECT 1 FROM erp.cartoes_faturas WHERE empresa_id = $1 AND cartao_id = $2 AND competencia = $3 AND status <> 'cancelada'`, [company, input.cartao_id, month])).rows[0]
+    if (closed) throw new ErpDomainError('INVALID_STATE', `A fatura de ${input.competencia.slice(5, 7)}/${input.competencia.slice(0, 4)} já foi fechada.`, 409)
+    const existing = new Set((await client.query(`SELECT id_externo FROM erp.cartoes_lancamentos WHERE empresa_id = $1 AND cartao_id = $2 AND id_externo = ANY($3::text[]) AND excluido_em IS NULL`,
+      [company, input.cartao_id, lines.map(line => line.id_externo)])).rows.map(row => String(row.id_externo)))
+    const fresh = lines.filter(line => !existing.has(line.id_externo))
+    const total = round(fresh.reduce((sum, line) => sum + line.valor, 0))
+    if (input.simular) return { simulado: true, competencia: input.competencia, novos: fresh.length, ja_importados: lines.length - fresh.length, total, linhas: fresh.slice(0, 200), ignorados: ignored }
+    const ids: string[] = []
+    for (const line of fresh) {
+      const row = (await client.query(`INSERT INTO erp.cartoes_lancamentos(empresa_id, cartao_id, data, descricao, valor, categoria_id, competencia_fatura, id_externo, criado_por)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING RETURNING id`,
+      [company, input.cartao_id, line.data, line.descricao, line.valor, card.categoria_padrao_id ?? null, month, line.id_externo, actor])).rows[0]
+      if (row) ids.push(String(row.id))
+    }
+    return { competencia: input.competencia, importados: ids.length, ja_importados: lines.length - fresh.length, total, ids, ignorados: ignored }
+  })
+}
 
 /** Mês da fatura (primeiro dia) de uma compra: depois do fechamento, vai para a fatura seguinte. */
 export function invoiceMonth(date: string, closingDay: number, offset = 0) {

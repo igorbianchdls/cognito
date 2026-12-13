@@ -18,7 +18,7 @@ import { contractExecutionBody, recurrenceExecutionBody, reversePaymentBody } fr
 import { commercialDeleteBody } from '../contracts/commercialDeletion'
 import { financialTitleDeleteBody } from '../contracts/financialTitles'
 import { approvalConfigSchema, approvalDecisionSchema } from '../../server/core/approvalsRepository'
-import { cardEntrySchema, cardInvoiceCloseSchema, cardSchema } from '../../server/financeiro/corporateCardsRepository'
+import { cardEntrySchema, cardImportSchema, cardInvoiceCloseSchema, cardSchema } from '../../server/financeiro/corporateCardsRepository'
 import { loanPreviewSchema, loanSchema } from '../../server/financeiro/loansRepository'
 import { reminderConfigSchema, reminderSendSchema } from '../../server/financeiro/collectionReminders'
 import { deliveryUpdateSchema, DELIVERY_STATUSES } from '../../server/vendas/deliveriesRepository'
@@ -576,26 +576,31 @@ function gestao(): OperacaoErp[] {
         despesas_extra_pct: z.number().min(0).max(200).optional().describe('Despesas acima do previsto, em percentual.'),
         saldo_minimo: z.number().min(0).optional().describe('Saldo mínimo desejado (R$) para o aviso.') }).strict(),
       destino: { modulo: h('fluxo-projetado/index'), params: sem }, ferramenta: { nome: 'consultar_fluxo_projetado', nova: true } },
-    // Cartão corporativo
-    { id: 'cartoes.listar', grupo: 'Cartão corporativo', titulo: 'Cartões corporativos e faturas', metodo: 'GET', caminho: '/cartoes-corporativos', escopo: 'leitura', capacidade: 'erp.financeiro.visualizar',
+    // Fatura do cartão de crédito da empresa (o cartão do banco; o ERP não emite cartão)
+    { id: 'cartoes.listar', grupo: 'Cartão de crédito', titulo: 'Cartões de crédito e faturas', metodo: 'GET', caminho: '/cartoes-corporativos', escopo: 'leitura', capacidade: 'erp.financeiro.visualizar',
       descricao: 'Os cartões com limite usado e a fatura do mês: lançamentos, total e situação (aberta ou fechada, com a conta a pagar gerada).',
       parametros: () => z.object({ mes: mes('Mês da fatura (AAAA-MM); padrão: o atual.').optional() }).strict(),
       destino: { modulo: h('cartoes-corporativos/index'), params: sem }, ferramenta: { nome: 'listar_cartoes_corporativos', nova: true } },
-    { id: 'cartoes.criar', grupo: 'Cartão corporativo', titulo: 'Cadastrar cartão corporativo', metodo: 'POST', caminho: '/cartoes-corporativos', escopo: 'escrita', capacidade: 'erp.financeiro.gerenciar',
-      descricao: 'Cadastra um cartão: emissor (fornecedor que recebe a fatura), dias de fechamento e vencimento, limite e categoria padrão.',
+    { id: 'cartoes.criar', grupo: 'Cartão de crédito', titulo: 'Cadastrar cartão de crédito', metodo: 'POST', caminho: '/cartoes-corporativos', escopo: 'escrita', capacidade: 'erp.financeiro.gerenciar',
+      descricao: 'Cadastra o cartão de crédito da empresa (já emitido pelo banco): emissor (fornecedor que recebe a fatura), dias de fechamento e vencimento, limite e categoria padrão.',
       corpo: () => descrito(cardSchema, { nome: 'Nome do cartão (ex.: Visa da diretoria).', final: 'Os 4 últimos dígitos (opcional).', emissor_id: 'Fornecedor emissor do cartão (buscar_cadastros tipo fornecedores): a fatura vira conta a pagar para ele.',
         dia_fechamento: 'Dia do fechamento (1 a 28): compras depois dele vão para a fatura seguinte.', dia_vencimento: 'Dia do vencimento da fatura (1 a 28).', limite: 'Limite do cartão (R$).',
         conta_financeira_id: 'Conta que paga a fatura (buscar_cadastros tipo contas-financeiras).', categoria_padrao_id: 'Categoria usada nos lançamentos sem categoria.', ativo: 'Ativo.' }),
       destino: { modulo: h('cartoes-corporativos/index'), params: sem }, ferramenta: { nome: 'salvar_cartao_corporativo', nova: true } },
-    { id: 'cartoes.lancar', grupo: 'Cartão corporativo', titulo: 'Lançar compra no cartão', metodo: 'POST', caminho: '/cartoes-corporativos/lancamentos', escopo: 'escrita', capacidade: 'erp.financeiro.gerenciar',
+    { id: 'cartoes.lancar', grupo: 'Cartão de crédito', titulo: 'Lançar compra no cartão', metodo: 'POST', caminho: '/cartoes-corporativos/lancamentos', escopo: 'escrita', capacidade: 'erp.financeiro.gerenciar',
       descricao: 'Lança uma compra (ou estorno, com valor negativo) no cartão. Parcelada, cai uma parte em cada fatura a partir da do mês da compra.',
       corpo: () => descrito(cardEntrySchema, { cartao_id: 'Cartão (listar_cartoes_corporativos).', data: 'Data da compra (AAAA-MM-DD).', descricao: 'O que foi comprado.', valor: 'Valor total (R$); negativo para estorno.',
         categoria_id: 'Categoria de despesa (buscar_cadastros tipo categorias).', centro_custo_id: 'Centro de custo (buscar_apoio tipo centros-custo).', parcelas: 'Número de parcelas (1 a 48, padrão 1).' }),
       destino: { modulo: h('cartoes-corporativos/entries'), params: sem }, ferramenta: { nome: 'lancar_cartao_corporativo', nova: true } },
-    { id: 'cartoes.fechar_fatura', grupo: 'Cartão corporativo', titulo: 'Fechar fatura do cartão', metodo: 'POST', caminho: '/cartoes-corporativos/faturas', escopo: 'escrita', capacidade: 'erp.financeiro.gerenciar',
+    { id: 'cartoes.fechar_fatura', grupo: 'Cartão de crédito', titulo: 'Fechar fatura do cartão', metodo: 'POST', caminho: '/cartoes-corporativos/faturas', escopo: 'escrita', capacidade: 'erp.financeiro.gerenciar',
       descricao: 'Fecha a fatura do mês: gera uma conta a pagar ao emissor com o total, rateada pelas categorias dos lançamentos. Fatura fechada não aceita novos lançamentos.',
       corpo: () => descrito(cardInvoiceCloseSchema, { cartao_id: 'Cartão.', competencia: 'Mês da fatura (AAAA-MM).', total_banco: 'Total da fatura no banco, para conferir (opcional).' }),
       destino: { modulo: h('cartoes-corporativos/invoices'), params: sem }, ferramenta: { nome: 'fechar_fatura_cartao', nova: true } },
+    { id: 'cartoes.importar_fatura', grupo: 'Cartão de crédito', titulo: 'Importar fatura do cartão (OFX/CSV)', metodo: 'POST', caminho: '/cartoes-corporativos/importar', escopo: 'escrita', capacidade: 'erp.financeiro.gerenciar',
+      descricao: 'Importa o arquivo da fatura do banco (OFX ou CSV) na fatura aberta do mês: cada linha vira um lançamento, o pagamento da fatura anterior fica de fora e o mesmo arquivo de novo não duplica. simular:true só mostra o que entraria.',
+      corpo: () => descrito(cardImportSchema, { cartao_id: 'Cartão.', competencia: 'Mês da fatura (AAAA-MM), ainda aberta.', formato: 'ofx ou csv.', conteudo: 'Conteúdo do arquivo (texto).',
+        mapeamento: 'No CSV: colunas de data, descrição e valor (ou crédito/débito), separador, formato da data e decimal.', compras_negativas: 'Se as compras vêm com valor negativo (padrão: sim no OFX, não no CSV).', simular: 'Só mostra o que entraria, sem gravar.' }),
+      destino: { modulo: h('cartoes-corporativos/import'), params: sem } },
     // Empréstimos
     { id: 'emprestimos.listar', grupo: 'Empréstimos', titulo: 'Empréstimos e financiamentos', metodo: 'GET', caminho: '/emprestimos', escopo: 'leitura', capacidade: 'erp.financeiro.visualizar',
       descricao: 'Empréstimos e financiamentos com saldo devedor, parcelas pagas e a pagar e juros.', destino: { modulo: h('emprestimos/index'), params: sem }, ferramenta: { nome: 'listar_emprestimos', nova: true } },

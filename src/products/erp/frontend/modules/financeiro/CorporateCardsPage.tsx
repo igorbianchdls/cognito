@@ -22,8 +22,9 @@ const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/
 const shiftMonth = (month: string, offset: number) => { const [y, m] = month.split('-').map(Number); const date = new Date(Date.UTC(y, m - 1 + offset, 1)); return date.toISOString().slice(0, 7) }
 const monthLabel = (month: string) => { const text = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T12:00:00Z`)); return text.charAt(0).toUpperCase() + text.slice(1) }
 
-// Cartão corporativo: lança as compras (parceladas caem em faturas seguintes), fecha a fatura do mês
-// gerando uma conta a pagar ao emissor com rateio por categoria, e confere com o total do banco.
+// Fatura do cartão de crédito da empresa (o cartão do banco; aqui não se emite cartão): lança as compras à mão ou
+// importa o arquivo da fatura (OFX ou CSV do banco), fecha a fatura do mês gerando uma conta a pagar ao emissor com
+// rateio por categoria, e confere com o total do banco.
 export function CorporateCardsPage() {
   const [data, setData] = useState<Result | null>(null)
   const [cardId, setCardId] = useState('')
@@ -33,6 +34,7 @@ export function CorporateCardsPage() {
   const [editingCard, setEditingCard] = useState<Card | 'novo' | null>(null)
   const [addingEntry, setAddingEntry] = useState(false)
   const [closing, setClosing] = useState(false)
+  const [importing, setImporting] = useState(false)
   const [checking, setChecking] = useState<Invoice | null>(null)
 
   const load = useCallback(async () => {
@@ -60,9 +62,10 @@ export function CorporateCardsPage() {
   }
 
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
-    <ErpWorkspaceHeader section="Financeiro" title="Cartões corporativos" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }, { label: 'Novo cartão', onSelect: () => setEditingCard('novo') }]} />
+    <ErpWorkspaceHeader section="Financeiro" title="Fatura do cartão de crédito" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }, { label: 'Novo cartão', onSelect: () => setEditingCard('novo') }]} />
     <ErpActionBar actions={card ? [
       { label: 'Lançar compra', primary: true, onClick: () => setAddingEntry(true), disabled: Boolean(invoice) },
+      { label: 'Importar fatura (OFX/CSV)', onClick: () => setImporting(true), disabled: Boolean(invoice) },
       { label: invoice ? 'Fatura fechada' : 'Fechar fatura', onClick: () => setClosing(true), disabled: Boolean(invoice) || !entries.length },
       { label: 'Editar cartão', onClick: () => setEditingCard(card) },
     ] : [{ label: 'Novo cartão', primary: true, onClick: () => setEditingCard('novo') }]} />
@@ -118,6 +121,7 @@ export function CorporateCardsPage() {
       </>}
     {editingCard ? <CardDialog card={editingCard === 'novo' ? null : editingCard} onClose={() => setEditingCard(null)} onDone={id => { setEditingCard(null); setCardId(id); void load() }} /> : null}
     {addingEntry && card ? <EntryDialog card={card} onClose={() => setAddingEntry(false)} onDone={() => { setAddingEntry(false); void load() }} /> : null}
+    {importing && card ? <ImportDialog card={card} month={month} onClose={() => setImporting(false)} onDone={() => { setImporting(false); void load() }} /> : null}
     {closing && card ? <CloseDialog card={card} month={month} total={total} withoutCategory={withoutCategory} onClose={() => setClosing(false)} onDone={() => { setClosing(false); void load() }} /> : null}
     {checking ? <CheckDialog invoice={checking} onClose={() => setChecking(null)} onDone={() => { setChecking(null); void load() }} /> : null}
   </div>
@@ -241,5 +245,54 @@ function CheckDialog({ invoice, onClose, onDone }: { invoice: Invoice; onClose: 
       <DialogError error={error} />
     </div>
     <DialogActions onCancel={onClose} onConfirm={() => void save()} saving={saving} label="Salvar" />
+  </DialogContent></Dialog>
+}
+
+type ImportPreview = { novos?: number; importados?: number; ja_importados: number; total: number; linhas?: Array<{ data: string; descricao: string; valor: number }>; ignorados: Array<{ descricao: string; valor: number; motivo: string }> }
+
+// Importa o arquivo da fatura do banco na fatura do mês escolhido: primeiro mostra o que entra, depois grava.
+// Linhas já importadas (mesmo arquivo de novo) não duplicam; o pagamento da fatura anterior fica de fora.
+function ImportDialog({ card, month, onClose, onDone }: { card: Card; month: string; onClose: () => void; onDone: () => void }) {
+  const [content, setContent] = useState('')
+  const [fileName, setFileName] = useState('')
+  const [negative, setNegative] = useState<boolean | null>(null)
+  const [columns, setColumns] = useState({ coluna_data: 'data', coluna_descricao: 'descricao', coluna_valor: 'valor' })
+  const [preview, setPreview] = useState<ImportPreview | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const format = /\.csv$/i.test(fileName) || (!/<OFX>|<STMTTRN>/i.test(content) && content.includes('\n')) ? 'csv' : 'ofx'
+  const body = (simular: boolean) => ({ cartao_id: Number(card.id), competencia: month, formato: format, conteudo: content, simular,
+    ...(format === 'csv' ? { mapeamento: columns } : {}), ...(negative == null ? {} : { compras_negativas: negative }) })
+  async function run(simular: boolean) {
+    setSaving(true); setError(null)
+    try {
+      const result = await erpJson<ImportPreview>('/api/erp/cartoes-corporativos/importar', { method: 'POST', body: body(simular) })
+      if (simular) setPreview(result); else onDone()
+    } catch (runError) { setError(errorMessage(runError, 'Não foi possível ler a fatura.')); setPreview(null) }
+    finally { setSaving(false) }
+  }
+  async function pick(file: File | undefined) {
+    if (!file) return
+    setFileName(file.name); setPreview(null); setContent(await file.text())
+  }
+  return <Dialog open onOpenChange={open => { if (!open) onClose() }}><DialogContent className="max-w-2xl">
+    <DialogHeader><DialogTitle>Importar fatura de {monthLabel(month)} · {card.nome}</DialogTitle></DialogHeader>
+    <div className="grid gap-3 py-2 text-sm">
+      <p className="text-gray-600">Baixe a fatura no site ou app do banco em OFX (ou CSV) e escolha o arquivo. Cada linha vira um lançamento nesta fatura; parcelas já vêm como estão na fatura.</p>
+      <Field label="Arquivo da fatura (OFX ou CSV)"><input type="file" accept=".ofx,.csv,.txt" aria-label="Arquivo da fatura" onChange={event => void pick(event.target.files?.[0])} /></Field>
+      {format === 'csv' && content ? <div className="grid gap-2 sm:grid-cols-3">
+        <Field label="Coluna da data"><input className={inputClass} value={columns.coluna_data} onChange={event => { setColumns({ ...columns, coluna_data: event.target.value }); setPreview(null) }} /></Field>
+        <Field label="Coluna da descrição"><input className={inputClass} value={columns.coluna_descricao} onChange={event => { setColumns({ ...columns, coluna_descricao: event.target.value }); setPreview(null) }} /></Field>
+        <Field label="Coluna do valor"><input className={inputClass} value={columns.coluna_valor} onChange={event => { setColumns({ ...columns, coluna_valor: event.target.value }); setPreview(null) }} /></Field>
+      </div> : null}
+      {content ? <label className="flex items-center gap-2"><input type="checkbox" checked={negative ?? format === 'ofx'} onChange={event => { setNegative(event.target.checked); setPreview(null) }} /> No arquivo, as compras vêm com valor negativo</label> : null}
+      {preview ? <div className="rounded-md border border-[#e7e7e4] p-3">
+        <p><strong>{preview.novos}</strong> lançamento(s) novos · {currency(preview.total)}{preview.ja_importados ? ` · ${preview.ja_importados} já importado(s)` : ''}{preview.ignorados.length ? ` · ${preview.ignorados.length} ignorado(s) (pagamento da fatura)` : ''}</p>
+        <div className="mt-2 max-h-56 overflow-y-auto">{(preview.linhas ?? []).map((line, index) => <div key={index} className="flex justify-between gap-2 border-t border-[#f0f0ee] py-1">
+          <span>{dateLabel(line.data)} · {line.descricao}</span><span className={`tabular-nums ${line.valor < 0 ? 'text-emerald-700' : ''}`}>{currency(line.valor)}</span></div>)}</div>
+      </div> : null}
+      <DialogError error={error} />
+    </div>
+    <DialogActions onCancel={onClose} onConfirm={() => void run(!preview)} saving={saving} label={preview ? `Importar ${preview.novos ?? 0} lançamento(s)` : 'Ver o que entra'} disabled={!content || (preview != null && !preview.novos)} />
   </DialogContent></Dialog>
 }

@@ -98,7 +98,7 @@ const navigation: ErpNavigationItem[] = [
       { id: 'aprovacoes', label: 'Aprovações', href: '/erp/financeiro/aprovacoes', description: 'Pagamentos, compras e descontos que esperam aprovação, com limites e histórico.' },
       { id: 'fluxo-projetado', label: 'Fluxo projetado', href: '/erp/financeiro/fluxo-projetado', description: 'Saldo dos próximos 90 dias com parcelas, recorrências e cenários de atraso.' },
       { id: 'lembretes-cobranca', label: 'Lembretes de cobrança', href: '/erp/financeiro/lembretes-cobranca', description: 'Lembretes por e-mail e WhatsApp antes e depois do vencimento, com histórico.' },
-      { id: 'cartoes-corporativos', label: 'Cartão corporativo', href: '/erp/financeiro/cartoes-corporativos', description: 'Compras no cartão da empresa, fechamento da fatura e pagamento.' },
+      { id: 'cartoes-corporativos', label: 'Fatura do cartão de crédito', href: '/erp/financeiro/cartoes-corporativos', description: 'Compras no cartão de crédito da empresa (lançadas ou importadas do OFX/CSV do banco), fechamento da fatura e pagamento.' },
       { id: 'emprestimos', label: 'Empréstimos', href: '/erp/financeiro/emprestimos', description: 'Empréstimos e financiamentos: parcelas, juros e saldo devedor.' },
       { id: 'contas-financeiras', label: 'Contas financeiras', href: '/erp/financeiro/contas-financeiras', description: 'Caixas, bancos, carteiras e cartoes.' },
       { id: 'conciliacao-bancaria', label: 'Conciliação', href: '/erp/financeiro/conciliacao-bancaria', description: 'Extrato e lançamentos financeiros.' },
