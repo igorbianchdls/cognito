@@ -595,15 +595,12 @@ async function operacao() {
       const status = ['rascunho', 'orcamento_pendente', 'aprovada', 'em_execucao'].includes(alvo) ? alvo : 'em_execucao'
       const os = await erp('POST', '/ordens-servico', { cliente_id: I(`cli:${cliente}`), status, data_inicio: inicio, previsao_entrega: somarDias(inicio, q(1, 5)), equipamento: equip, marca: linha,
         modelo: `Série ${q(2019, 2025)}`, numero_serie: `SN${q(10000000, 99999999)}`, problema_informado: problema, ...(status === 'rascunho' ? {} : { diagnostico }), itens }, `os-${n}`)
-      const id = os.record?.id ?? os.id
+      const id = os.order?.id ?? os.record?.id ?? os.id
       if (alvo === 'concluir' || alvo === 'faturar') {
-        let lida = await erp('GET', `/ordens-servico/${id}`)
-        let versao = Number(lida.record?.versao ?? lida.versao)
-        const concl = await erp('POST', `/ordens-servico/${id}/acao`, { action: 'concluir', expectedVersion: versao }, `os-concluir-${n}`)
-        if (alvo === 'faturar') {
-          versao = Number(concl.record?.versao ?? concl.versao ?? (await erp('GET', `/ordens-servico/${id}`)).record?.versao)
-          await erp('POST', `/ordens-servico/${id}/acao`, { action: 'gerar_venda', expectedVersion: versao }, `os-venda-${n}`)
-        }
+        const versao = async () => { const o = await erp('GET', `/ordens-servico/${id}`); return Number((o.order ?? o.record ?? o).versao) }
+        if (status !== 'em_execucao') await erp('POST', `/ordens-servico/${id}/acao`, { action: 'iniciar', expectedVersion: await versao() }, `os-iniciar-${n}`)
+        await erp('POST', `/ordens-servico/${id}/acao`, { action: 'concluir', expectedVersion: await versao() }, `os-concluir-${n}`)
+        if (alvo === 'faturar') await erp('POST', `/ordens-servico/${id}/acao`, { action: 'gerar_venda', expectedVersion: await versao() }, `os-venda-${n}`)
       }
       return { id, alvo }
     })
@@ -612,7 +609,7 @@ async function operacao() {
   // Orçamentos de instalação: enviados, aprovados e convertidos, recusados e ainda sem resposta.
   const MOTIVOS = ['Fechou com concorrente mais barato', 'Adiou a obra para o ano que vem', 'Achou o prazo de instalação longo', 'Vai reformar o prédio antes']
   for (let n = 0; n < 16; n++) {
-    const quando = dataUtil('2026-10-20', '2026-12-11'), cliente = um(todos), eq = um(['split12', 'split18', 'split24', 'cassete36', 'pisoteto36']), qtd = q(2, 8)
+    const quando = dataUtil('2026-12-01', '2026-12-11'), cliente = um(todos), eq = um(['split12', 'split18', 'split24', 'cassete36', 'pisoteto36']), qtd = q(2, 8)
     const destino = n < 5 ? 'converter' : n < 9 ? 'recusar' : n < 14 ? 'enviar' : 'rascunho'
     await passo(`orc:${n}`, async () => {
       const inst = /cassete|piso/.test(eq) ? 'instcas' : eq === 'split12' ? 'inst12' : 'inst30'
@@ -643,7 +640,7 @@ async function operacao() {
       const itens = (lida.items ?? lida.itens ?? []).filter(i => i.tipo === 'servico')
       if (!itens.length) continue
       const nota = await erp('POST', '/notas-servico', { chave_operacao: crypto.randomUUID(), dados: { cliente_id: Number(lida.sale?.cliente_id ?? lida.sale?.entidade_id ?? v.entidade_id), venda_id: Number(v.id),
-        data_competencia: String(lida.sale?.data_venda ?? v.data).slice(0, 10), codigo_municipio_prestacao: '3550308', modelo_emissao: 'nfse_nacional',
+        data_competencia: String(lida.sale?.data_venda ?? v.data).slice(0, 10), codigo_municipio_prestacao: '3550308', modelo_emissao: 'nfse_nacional', aliquota_iss: 5,
         itens: itens.map(i => ({ tipo: 'servico', item_id: Number(i.item_id), descricao: i.descricao, quantidade: Number(i.quantidade), valor_unitario: Number(i.valor_unitario) })) } })
       const id = nota.registro_id ?? nota.record?.id ?? nota.id
       const versao = Number(nota.versao ?? nota.record?.versao ?? (await erp('GET', `/notas-servico/${id}`)).record?.versao ?? 1)

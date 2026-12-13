@@ -197,7 +197,7 @@ export async function listSaleRecords(input: ListInput): Promise<ErpEntityRecord
   // Mais filtros por cadastro (vários ids separados por vírgula) e origem.
   const ids = (value: unknown) => String(value ?? '').split(',').filter(item => /^\d+$/.test(item))
   const idClause = (column: string, value: unknown) => { const list = ids(value); return list.length ? ` AND ${column} = ANY($${params.push(list)}::bigint[])` : '' }
-  const refClause = idClause('vendas.cliente_id', f.cliente_id) + idClause('vendas.categoria_id', f.categoria_id) + idClause('vendas.centro_custo_id', f.centro_custo_id)
+  const refClause = idClause('vendas.id', f.id) + idClause('vendas.cliente_id', f.cliente_id) + idClause('vendas.categoria_id', f.categoria_id) + idClause('vendas.centro_custo_id', f.centro_custo_id)
     + valueRangeClause('vendas.total', f.faixa_valor, value => `$${params.push(value)}`) + createdRangeClause('vendas.criado_em', f.data_cadastro)
   const origins = text(f.origem).split(',').filter(Boolean)
   const originClause = origins.length ? ` AND coalesce(vendas.origem, 'manual') = ANY($${params.push(origins)}::text[])` : ''

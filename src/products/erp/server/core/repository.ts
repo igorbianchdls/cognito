@@ -551,7 +551,10 @@ async function fetchCreatedRecord(tenantId: number, entityId: ErpConnectedModule
   if (entityId in editableModuleTables) {
     return getErpEntityRecord({ tenantId, entityId, id: String(id) })
   }
-  const records = await listErpEntityRecords({ tenantId, entityId, page: 1, pageSize: 100 })
+  // Vendas e orçamentos: busca pelo id. Antes, só as 100 primeiras da lista eram olhadas, e um documento com data
+  // anterior a elas dava erro depois de já gravado (quem tentava de novo duplicava).
+  const filters = entityId === 'pedidos' ? { id: String(id) } : undefined
+  const records = await listErpEntityRecords({ tenantId, entityId, page: 1, pageSize: 100, filters })
   const created = records.find((record) => record.id === String(id))
   if (!created) throw new ErpDomainError('VALIDATION_ERROR', 'Registro criado, mas não foi possível recarrega-lo.')
   return created
