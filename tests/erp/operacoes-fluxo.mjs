@@ -43,7 +43,7 @@ async function main(){
   INSERT INTO shared.empresas(id,name,slug) VALUES(1,'Empresa fictícia','op-a'),(2,'Outra empresa','op-b');
   INSERT INTO shared.usuarios(id,email,full_name,clerk_user_id) VALUES(1,'dono@example.invalid','Dono','local_dono'),(2,'gestora@example.invalid','Gestora','local_gestora'),(3,'leitor@example.invalid','Leitor','local_leitor');
   INSERT INTO shared.usuarios_empresas(empresa_id,usuario_id,role,status,perfil_acesso_id) VALUES(1,1,'owner','active','administrador'),(1,2,'admin','active','administrador'),(1,3,'member','active','consulta'),(2,1,'owner','active','administrador');
-  INSERT INTO erp.contas_financeiras(id,empresa_id,nome,tipo,saldo_inicial,data_saldo_inicial) VALUES(11,1,'Banco','banco',1000,current_date-10);
+  INSERT INTO erp.contas_financeiras(id,empresa_id,nome,tipo,saldo_inicial,data_saldo_inicial) VALUES(11,1,'Banco','banco',1000,erp.hoje()-10);
   INSERT INTO erp.entidades(id,empresa_id,nome,documento,tipo_pessoa,eh_cliente,eh_fornecedor,eh_vendedor,ativo,email,celular) VALUES
    (101,1,'Cliente Bom','11222333000181','juridica',true,false,false,true,'cliente@example.invalid','(81) 99999-0000'),
    (102,1,'Cliente Sem Contato','22333444000181','juridica',true,false,false,true,null,null),
@@ -70,7 +70,7 @@ async function main(){
  const deliveries=load('@/products/erp/server/vendas/deliveriesRepository')
  const seller=load('@/products/erp/server/vendas/sellerDashboard')
  const autoInvoice=load('@/products/erp/server/vendas/autoInvoice')
- const hoje=(await one('SELECT current_date::text AS d')).d
+ const hoje=(await one('SELECT erp.hoje()::text AS d')).d
  const move=(values,user=1)=>as(()=>stock.createStockOperation({tenantId:1,actorId:user,resource:'movimentacoes',values,idempotencyKey:randomUUID()}),user)
 
  // ---------------- funções puras
@@ -103,22 +103,22 @@ async function main(){
   await as(()=>approvals.saveApprovalConfig(1,1,{pagamento_limite:1000,compra_limite:5000}))
   await db.query('BEGIN')
   payable=await one(`INSERT INTO erp.contas_pagar(empresa_id,fornecedor_id,descricao,valor_total,status,criado_por) VALUES(1,401,'Peças grandes',2500,'aberto',1) RETURNING id`)
-  const parcel=await one(`INSERT INTO erp.contas_pagar_parcelas(empresa_id,conta_pagar_id,numero_parcela,data_vencimento,valor,status) VALUES(1,$1,1,current_date+5,2500,'aberto') RETURNING id`,[payable.id])
+  const parcel=await one(`INSERT INTO erp.contas_pagar_parcelas(empresa_id,conta_pagar_id,numero_parcela,data_vencimento,valor,status) VALUES(1,$1,1,erp.hoje()+5,2500,'aberto') RETURNING id`,[payable.id])
   await db.query('COMMIT');payable.parcela=parcel.id
   await db.query('BEGIN')
   const small=await one(`INSERT INTO erp.contas_pagar(empresa_id,fornecedor_id,descricao,valor_total,status,criado_por) VALUES(1,401,'Café',50,'aberto',1) RETURNING id`)
-  await db.query(`INSERT INTO erp.contas_pagar_parcelas(empresa_id,conta_pagar_id,numero_parcela,data_vencimento,valor,status) VALUES(1,$1,1,current_date+5,50,'aberto')`,[small.id])
+  await db.query(`INSERT INTO erp.contas_pagar_parcelas(empresa_id,conta_pagar_id,numero_parcela,data_vencimento,valor,status) VALUES(1,$1,1,erp.hoje()+5,50,'aberto')`,[small.id])
   await db.query('COMMIT')
   const list=await as(()=>approvals.listApprovals(1,{status:'pendente'}))
   assert.equal(list.records.length,1);assert.equal(list.records[0].tipo,'pagamento');assert.equal(Number(list.records[0].valor),2500);assert.equal(list.records[0].pedido_por_voce,true)
   assert.equal((await one(`SELECT count(*)::int AS n FROM erp.aprovacoes WHERE documento_id=$1`,[small.id])).n,0,'abaixo do limite não pede')
-  await assert.rejects(db.query(`INSERT INTO erp.pagamentos(empresa_id,tipo,conta_financeira_id,data_pagamento,valor,valor_liquido,conta_pagar_parcela_id) VALUES(1,'pagar',11,current_date,2500,2500,$1)`,[payable.parcela]),/limite de aprovação/)
+  await assert.rejects(db.query(`INSERT INTO erp.pagamentos(empresa_id,tipo,conta_financeira_id,data_pagamento,valor,valor_liquido,conta_pagar_parcela_id) VALUES(1,'pagar',11,erp.hoje(),2500,2500,$1)`,[payable.parcela]),/limite de aprovação/)
   const id=Number(list.records[0].id)
   await assert.rejects(as(()=>approvals.decideApproval(1,1,id,{decisao:'aprovar'})),error=>error.code==='SELF_APPROVAL')
   await assert.rejects(db.query(`UPDATE erp.aprovacoes SET status='aprovada',decidido_por=1 WHERE id=$1`,[id]),/aprov/i,'o banco também barra a autoaprovação')
   await as(()=>approvals.decideApproval(1,2,id,{decisao:'aprovar',observacao:'Ok'}),2)
   await assert.rejects(as(()=>approvals.decideApproval(1,2,id,{decisao:'recusar',observacao:'Mudei'}),2),error=>error.code==='INVALID_STATE')
-  await db.query(`INSERT INTO erp.pagamentos(empresa_id,tipo,conta_financeira_id,data_pagamento,valor,valor_liquido,conta_pagar_parcela_id) VALUES(1,'pagar',11,current_date,2500,2500,$1)`,[payable.parcela])
+  await db.query(`INSERT INTO erp.pagamentos(empresa_id,tipo,conta_financeira_id,data_pagamento,valor,valor_liquido,conta_pagar_parcela_id) VALUES(1,'pagar',11,erp.hoje(),2500,2500,$1)`,[payable.parcela])
   await assert.rejects(as(()=>approvals.listApprovals(1,{status:'pendente'}),1,2),/Contexto|FORBIDDEN|inválido/,'contexto de outra empresa não lê')
  })
 
@@ -126,7 +126,7 @@ async function main(){
   await db.query('BEGIN')
   const purchase=await one(`INSERT INTO erp.compras(empresa_id,fornecedor_id,status,subtotal,total,criado_por) VALUES(1,401,'rascunho',8000,8000,1) RETURNING id`)
   await db.query(`INSERT INTO erp.compras_itens(empresa_id,compra_id,produto_id,descricao,quantidade,valor_unitario,total) VALUES(1,$1,301,'Remédio',800,10,8000)`,[purchase.id])
-  await db.query(`INSERT INTO erp.compras_parcelas_previstas(empresa_id,compra_id,numero_parcela,data_vencimento,valor) VALUES(1,$1,1,current_date+30,8000)`,[purchase.id])
+  await db.query(`INSERT INTO erp.compras_parcelas_previstas(empresa_id,compra_id,numero_parcela,data_vencimento,valor) VALUES(1,$1,1,erp.hoje()+30,8000)`,[purchase.id])
   await db.query('COMMIT')
   await assert.rejects(db.query(`INSERT INTO erp.compras(empresa_id,fornecedor_id,status,subtotal,total,criado_por) VALUES(1,401,'confirmada',9000,9000,1)`),/limite de aprovação/)
   await db.query(`UPDATE erp.compras SET status='rascunho' WHERE id=$1`,[purchase.id])
@@ -140,8 +140,8 @@ async function main(){
  // ---------------- lote, validade e série
  await check('lotes: entradas com lote e validade; saída consome o que vence antes (FEFO); vencidos e vencendo aparecem na lista',async()=>{
   await move({produto_id:301,local_estoque_id:21,quantidade:10,tipo:'entrada',custo_unitario:10,lote:'L-LONGE',validade:'2030-01-01'})
-  await move({produto_id:301,local_estoque_id:21,quantidade:5,tipo:'entrada',custo_unitario:10,lote:'L-PERTO',validade:(await one(`SELECT (current_date+10)::text AS d`)).d})
-  await move({produto_id:301,local_estoque_id:21,quantidade:2,tipo:'entrada',custo_unitario:10,lote:'L-VENCIDO',validade:(await one(`SELECT (current_date-1)::text AS d`)).d})
+  await move({produto_id:301,local_estoque_id:21,quantidade:5,tipo:'entrada',custo_unitario:10,lote:'L-PERTO',validade:(await one(`SELECT (erp.hoje()+10)::text AS d`)).d})
+  await move({produto_id:301,local_estoque_id:21,quantidade:2,tipo:'entrada',custo_unitario:10,lote:'L-VENCIDO',validade:(await one(`SELECT (erp.hoje()-1)::text AS d`)).d})
   await move({produto_id:301,local_estoque_id:21,quantidade:6,tipo:'saida'})
   const rows=await all(`SELECT lote,quantidade::float AS q FROM erp.lotes_estoque WHERE empresa_id=1 AND produto_id=301 ORDER BY lote`)
   assert.deepEqual(Object.fromEntries(rows.map(r=>[r.lote,r.q])),{'L-LONGE':10,'L-PERTO':1,'L-VENCIDO':0},'consumiu vencido e depois o mais próximo')
@@ -221,7 +221,7 @@ async function main(){
   const before=(await as(()=>loans.listLoans(1))).records[0]
   assert.equal(before.saldo_devedor,3000);assert.equal(before.pagas,0)
   const parcel=await one(`SELECT id,valor::float AS v FROM erp.contas_pagar_parcelas WHERE conta_pagar_id=$1`,[parcels[0].conta_pagar_id])
-  await db.query(`INSERT INTO erp.pagamentos(empresa_id,tipo,conta_financeira_id,data_pagamento,valor,valor_liquido,conta_pagar_parcela_id) VALUES(1,'pagar',11,current_date,$2,$2,$1)`,[parcel.id,parcel.v])
+  await db.query(`INSERT INTO erp.pagamentos(empresa_id,tipo,conta_financeira_id,data_pagamento,valor,valor_liquido,conta_pagar_parcela_id) VALUES(1,'pagar',11,erp.hoje(),$2,$2,$1)`,[parcel.id,parcel.v])
   const after=(await as(()=>loans.listLoans(1))).records[0]
   assert.equal(after.pagas,1);assert.equal(after.saldo_devedor,Math.round((3000-parcels[0].a)*100)/100)
  })
@@ -229,8 +229,8 @@ async function main(){
  // ---------------- fluxo projetado
  await check('fluxo projetado: saldo de hoje + a receber - a pagar; cenário pessimista reduz entradas; aviso de saldo negativo',async()=>{
   await db.query('BEGIN')
-  const cr=await one(`INSERT INTO erp.contas_receber(empresa_id,cliente_id,descricao,valor_total,status,data_emissao,tipo_lancamento) VALUES(1,101,'Venda grande',5000,'aberto',current_date,'efetivo') RETURNING id`)
-  await db.query(`INSERT INTO erp.contas_receber_parcelas(empresa_id,conta_receber_id,numero_parcela,data_vencimento,valor,status) VALUES(1,$1,1,current_date+3,5000,'aberto')`,[cr.id])
+  const cr=await one(`INSERT INTO erp.contas_receber(empresa_id,cliente_id,descricao,valor_total,status,data_emissao,tipo_lancamento) VALUES(1,101,'Venda grande',5000,'aberto',erp.hoje(),'efetivo') RETURNING id`)
+  await db.query(`INSERT INTO erp.contas_receber_parcelas(empresa_id,conta_receber_id,numero_parcela,data_vencimento,valor,status) VALUES(1,$1,1,erp.hoje()+3,5000,'aberto')`,[cr.id])
   await db.query('COMMIT')
   const base=await as(()=>projection.projectedCashFlow(1,projection.projectionSchema.parse({dias:90})))
   const pess=await as(()=>projection.projectedCashFlow(1,projection.projectionSchema.parse({dias:90,inadimplencia_pct:20})))
@@ -242,10 +242,10 @@ async function main(){
  // ---------------- lembretes de cobrança
  await check('lembretes: desligado não envia; ligado manda e-mail (SES falso) uma vez por momento e prepara WhatsApp; sem contato registrado',async()=>{
   await db.query('BEGIN')
-  const cr=await one(`INSERT INTO erp.contas_receber(empresa_id,cliente_id,descricao,valor_total,status,data_emissao,tipo_lancamento) VALUES(1,101,'Mensalidade',300,'aberto',current_date,'efetivo') RETURNING id`)
-  await db.query(`INSERT INTO erp.contas_receber_parcelas(empresa_id,conta_receber_id,numero_parcela,data_vencimento,valor,status) VALUES(1,$1,1,current_date-1,300,'aberto')`,[cr.id])
-  const cr2=await one(`INSERT INTO erp.contas_receber(empresa_id,cliente_id,descricao,valor_total,status,data_emissao,tipo_lancamento) VALUES(1,102,'Serviço',100,'aberto',current_date,'efetivo') RETURNING id`)
-  await db.query(`INSERT INTO erp.contas_receber_parcelas(empresa_id,conta_receber_id,numero_parcela,data_vencimento,valor,status) VALUES(1,$1,1,current_date-1,100,'aberto')`,[cr2.id])
+  const cr=await one(`INSERT INTO erp.contas_receber(empresa_id,cliente_id,descricao,valor_total,status,data_emissao,tipo_lancamento) VALUES(1,101,'Mensalidade',300,'aberto',erp.hoje(),'efetivo') RETURNING id`)
+  await db.query(`INSERT INTO erp.contas_receber_parcelas(empresa_id,conta_receber_id,numero_parcela,data_vencimento,valor,status) VALUES(1,$1,1,erp.hoje()-1,300,'aberto')`,[cr.id])
+  const cr2=await one(`INSERT INTO erp.contas_receber(empresa_id,cliente_id,descricao,valor_total,status,data_emissao,tipo_lancamento) VALUES(1,102,'Serviço',100,'aberto',erp.hoje(),'efetivo') RETURNING id`)
+  await db.query(`INSERT INTO erp.contas_receber_parcelas(empresa_id,conta_receber_id,numero_parcela,data_vencimento,valor,status) VALUES(1,$1,1,erp.hoje()-1,100,'aberto')`,[cr2.id])
   await db.query('COMMIT')
   const sent=[]
   const deps={ses:{region:'us-east-1',accessKeyId:'AKIAFAKE',secretAccessKey:'fake'},from:'cobranca@example.invalid',send:async(url,init)=>{sent.push(Buffer.from(JSON.parse(init.body).Content.Raw.Data,'base64').toString());return Response.json({MessageId:'msg-'+sent.length})}}
@@ -268,9 +268,9 @@ async function main(){
  // ---------------- separação e entrega, painel do vendedor
  await check('entrega: venda confirmada nasce a separar; separa, despacha com rastreio e entrega; passo inválido é recusado',async()=>{
   await db.query('BEGIN')
-  const sale=await one(`INSERT INTO erp.vendas(empresa_id,cliente_id,vendedor_id,numero,data_venda,status,tipo_documento,subtotal,total,frete,modalidade_frete) VALUES(1,101,501,'V-1',current_date,'rascunho','venda',600,600,0,'sem_frete') RETURNING id`)
+  const sale=await one(`INSERT INTO erp.vendas(empresa_id,cliente_id,vendedor_id,numero,data_venda,status,tipo_documento,subtotal,total,frete,modalidade_frete) VALUES(1,101,501,'V-1',erp.hoje(),'rascunho','venda',600,600,0,'sem_frete') RETURNING id`)
   await db.query(`INSERT INTO erp.vendas_itens(empresa_id,venda_id,produto_id,descricao,quantidade,valor_unitario,desconto,total) VALUES(1,$1,303,'Parafuso',600,1,0,600)`,[sale.id])
-  await db.query(`INSERT INTO erp.vendas_recebimentos_previstos(empresa_id,venda_id,numero_parcela,data_vencimento,valor) VALUES(1,$1,1,current_date+30,600)`,[sale.id])
+  await db.query(`INSERT INTO erp.vendas_recebimentos_previstos(empresa_id,venda_id,numero_parcela,data_vencimento,valor) VALUES(1,$1,1,erp.hoje()+30,600)`,[sale.id])
   await db.query(`UPDATE erp.vendas SET status='confirmada',confirmada_em=now(),atendimento_status='pendente' WHERE id=$1`,[sale.id])
   await db.query('COMMIT')
   const open=await as(()=>deliveries.listDeliveries(1,{status:'abertas'}))
