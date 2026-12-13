@@ -256,9 +256,9 @@ async function cadastros() {
   for (const [segmento] of SEGMENTOS)
     await uma(`catcad:${slug(segmento)}`, () => erp('POST', '/categorias-cadastro', { values: { nome: segmento, tipo: 'cliente', status: 'ativo' } }, `catcad-${slug(segmento)}`))
 
-  const contas = [['principal', { tipo: 'banco', nome: 'Banco Horizonte — conta corrente', banco: '999', agencia: '0451', conta: '38291', digito: '7', saldo_inicial: 85000, data_saldo_inicial: '2025-12-31', padrao: 'sim', status: 'ativo' }],
-    ['reserva', { tipo: 'banco', nome: 'Cooperativa Sicredi Paulista — conta reserva', banco: '998', agencia: '0910', conta: '55210', digito: '3', saldo_inicial: 40000, data_saldo_inicial: '2025-12-31', padrao: 'nao', status: 'ativo' }],
-    ['caixa', { tipo: 'caixa', nome: 'Caixa da oficina', saldo_inicial: 800, data_saldo_inicial: '2025-12-31', padrao: 'nao', status: 'ativo' }]]
+  const contas = [['principal', { tipo: 'banco', nome: 'Banco Horizonte — conta corrente', banco: '999', agencia: '0451', conta: '38291', digito: '7', saldo_inicial: 390000, data_saldo_inicial: '2025-12-31', padrao: 'sim', status: 'ativo' }],
+    ['reserva', { tipo: 'banco', nome: 'Cooperativa de Crédito Vale Paulista — conta reserva', banco: '998', agencia: '0910', conta: '55210', digito: '3', saldo_inicial: 140000, data_saldo_inicial: '2025-12-31', padrao: 'nao', status: 'ativo' }],
+    ['caixa', { tipo: 'caixa', nome: 'Caixa da oficina', saldo_inicial: 1200, data_saldo_inicial: '2025-12-31', padrao: 'nao', status: 'ativo' }]]
   for (const [chave, values] of contas) await uma(`conta:${chave}`, () => erp('POST', '/contas-financeiras', { values }, `conta-${chave}`))
 
   const formas = [['pix', 'Pix', 'pix'], ['boleto', 'Boleto bancário', 'boleto'], ['transf', 'Transferência (TED)', 'transferencia'], ['cartao', 'Cartão de crédito', 'cartao_credito']]
