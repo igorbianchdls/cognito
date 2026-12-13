@@ -32,6 +32,7 @@ export async function executarOperacaoErp(op: OperacaoErp, sessao: ErpAccessCont
   }
   const chave = op.metodo !== 'GET' ? p.cabecalhos?.get('idempotency-key')?.trim() : undefined
   if (chave !== undefined && !/^[A-Za-z0-9:._-]{1,200}$/.test(chave)) return erroErp(400, 'INVALID_OPERATION_KEY', 'Idempotency-Key: até 200 letras, números e : . _ -')
+  if (op.chaveNoCorpo && !chave) return erroErp(400, 'OPERATION_KEY_REQUIRED', 'Esta operação exige o cabeçalho Idempotency-Key.')
   const dono = { empresa: String(sessao.tenantId), usuario: String(sessao.sharedUserId) }
   if (chave) {
     const marca = impressao(op, p)
@@ -71,6 +72,13 @@ export async function chamarRota(op: OperacaoErp, sessao: ErpAccessContext, p: P
   p.query.forEach((v, k) => url.searchParams.append(k, v))
   const cabecalhos = new Headers()
   for (const h of ['idempotency-key', 'if-match']) { const v = p.cabecalhos?.get(h); if (v) cabecalhos.set(h, v) }
+  // A rota pede chave_operacao (UUID): a Idempotency-Key, ou um UUID derivado dela quando não for UUID.
+  if (op.chaveNoCorpo && p.corpo && typeof p.corpo === 'object') {
+    const chave = p.cabecalhos?.get('idempotency-key')?.trim() ?? ''
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(chave) ? chave
+      : createHash('sha256').update(`${sessao.tenantId}:${sessao.sharedUserId}:${chave}`).digest('hex').replace(/^(.{8})(.{4}).(.{3}).(.{3})(.{12}).*$/, '$1-$2-4$3-8$4-$5')
+    p = { ...p, corpo: { ...(p.corpo as Record<string, unknown>), chave_operacao: uuid } }
+  }
   const temCorpo = p.corpo !== undefined && op.metodo !== 'GET'
   if (temCorpo) cabecalhos.set('content-type', 'application/json')
   const pedido = new Request(url, { method: op.metodo, headers: cabecalhos, ...(temCorpo ? { body: JSON.stringify(p.corpo) } : {}) })

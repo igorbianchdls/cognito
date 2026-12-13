@@ -17,6 +17,12 @@ import { bankImportBody } from '../contracts/bankImport'
 import { contractExecutionBody, recurrenceExecutionBody, reversePaymentBody } from '../contracts/routineExecution'
 import { commercialDeleteBody } from '../contracts/commercialDeletion'
 import { financialTitleDeleteBody } from '../contracts/financialTitles'
+import { approvalConfigSchema, approvalDecisionSchema } from '../../server/core/approvalsRepository'
+import { cardEntrySchema, cardInvoiceCloseSchema, cardSchema } from '../../server/financeiro/corporateCardsRepository'
+import { loanPreviewSchema, loanSchema } from '../../server/financeiro/loansRepository'
+import { reminderConfigSchema, reminderSendSchema } from '../../server/financeiro/collectionReminders'
+import { deliveryUpdateSchema, DELIVERY_STATUSES } from '../../server/vendas/deliveriesRepository'
+import { purchaseSuggestionOrderSchema } from '../../server/compras/purchaseSuggestionsRepository'
 
 import { fiscalSettingsSchema as fiscal_fiscalSettings_fiscalSettingsSchema } from '../../server/fiscal/settings'
 import { corpoConfirmar as anexos_confirmar_corpoConfirmar } from '../handlers/anexos/confirmar'
@@ -47,6 +53,8 @@ export type OperacaoErp = {
   corpo?: () => z.ZodTypeAny
   /** Ferramenta do conector do Claude/ChatGPT que faz o mesmo (existente) ou que nasce desta operação (nova). */
   ferramenta?: { nome: string; nova?: boolean }
+  /** A rota pede chave_operacao (UUID) no corpo: vem da Idempotency-Key (obrigatória nesta operação). */
+  chaveNoCorpo?: boolean
   /** Resposta não é JSON (PDF, CSV, XML). */
   arquivo?: boolean
   destino: { modulo: () => Promise<Modulo>; params: (p: Record<string, string>) => Record<string, string> }
@@ -532,7 +540,131 @@ function geral(): OperacaoErp[] {
   ]
 }
 
-export const OPERACOES_ERP: OperacaoErp[] = [...cadastros(), ...comerciais(), ...estoque(), ...financeiro(), ...geral()]
+// ---------------------------------------------------------------- aprovações, caixa, cartões, empréstimos, cobrança, entregas, estoque
+
+/** Põe a descrição em cada campo de um objeto (os esquemas das rotas não têm texto para agentes). */
+function descrito<T extends z.AnyZodObject>(esquema: T, textos: Record<string, string>): z.AnyZodObject {
+  const forma = Object.fromEntries(Object.entries(esquema.shape as z.ZodRawShape).map(([k, v]) => [k, textos[k] ? (v as z.ZodTypeAny).describe(textos[k]) : v]))
+  return (esquema._def.unknownKeys === 'strict' ? z.object(forma).strict() : z.object(forma)) as z.AnyZodObject
+}
+const mes = (d = 'Mês (AAAA-MM).') => z.string().regex(/^\d{4}-\d{2}$/).describe(d)
+
+function gestao(): OperacaoErp[] {
+  return [
+    // Aprovações
+    { id: 'aprovacoes.listar', grupo: 'Aprovações', titulo: 'Pedidos de aprovação', metodo: 'GET', caminho: '/aprovacoes', escopo: 'leitura', capacidade: 'erp.financeiro.visualizar',
+      descricao: 'Pagamentos, compras e descontos que esperam (ou já tiveram) a decisão de um gestor, com os limites atuais da empresa. Uma baixa ou confirmação recusada por limite de aprovação aparece aqui como pendente.',
+      parametros: () => z.object({ status: z.enum(['pendente', 'aprovada', 'recusada', 'cancelada', 'todas']).optional().describe('Situação (padrão: pendente).'),
+        tipo: z.enum(['pagamento', 'compra', 'desconto']).optional().describe('pagamento (conta a pagar acima do limite), compra (pedido acima do limite) ou desconto (venda com desconto acima do permitido).') }).strict(),
+      destino: { modulo: h('aprovacoes/index'), params: sem }, ferramenta: { nome: 'consultar_aprovacoes', nova: true } },
+    { id: 'aprovacoes.decidir', grupo: 'Aprovações', titulo: 'Aprovar ou recusar pedido', metodo: 'POST', caminho: '/aprovacoes/{id}', escopo: 'escrita', capacidade: 'erp.configuracoes.gerenciar',
+      descricao: 'Aprova ou recusa um pedido de aprovação pendente. Quem pediu não pode decidir o próprio pedido. Depois de aprovado, a baixa, a confirmação da compra ou da venda pode ser feita.',
+      parametros: pid('Pedido de aprovação (id de consultar_aprovacoes).'),
+      corpo: () => descrito(approvalDecisionSchema, { decisao: 'aprovar ou recusar.', observacao: 'Motivo ou comentário (opcional; recomendado ao recusar).' }),
+      destino: { modulo: h('aprovacoes/detail'), params: comId }, ferramenta: { nome: 'decidir_aprovacao', nova: true } },
+    { id: 'aprovacoes.configurar', grupo: 'Aprovações', titulo: 'Limites de aprovação', metodo: 'PUT', caminho: '/aprovacoes', escopo: 'escrita', capacidade: 'erp.configuracoes.gerenciar',
+      descricao: 'Define a partir de que valor um pagamento ou uma compra precisa da aprovação de outra pessoa. null desliga o limite.',
+      corpo: () => descrito(approvalConfigSchema, { pagamento_limite: 'Valor (R$) a partir do qual a baixa de uma conta a pagar exige aprovação; null desliga.', compra_limite: 'Valor (R$) a partir do qual confirmar uma compra exige aprovação; null desliga.' }),
+      destino: { modulo: h('aprovacoes/index'), params: sem }, ferramenta: { nome: 'configurar_aprovacoes', nova: true } },
+    // Caixa projetado
+    { id: 'financeiro.fluxo_projetado', grupo: 'Financeiro', titulo: 'Fluxo de caixa projetado', metodo: 'GET', caminho: '/financeiro/fluxo-projetado', escopo: 'leitura', capacidade: 'erp.financeiro.visualizar',
+      descricao: 'Saldo de hoje nas contas mais o que vence a receber e a pagar (inclusive vencidos e previsões), dia a dia, com cenário ajustável e o primeiro dia em que o saldo fica negativo ou abaixo do mínimo.',
+      parametros: () => z.object({ dias: z.number().int().optional().describe('Horizonte: 30, 60, 90 (padrão), 120 ou 180 dias.'),
+        atraso_pct: z.number().min(0).max(100).optional().describe('Percentual dos recebimentos que chega atrasado (cenário).'),
+        atraso_dias: z.number().int().min(1).max(120).optional().describe('Quantos dias de atraso nesses recebimentos (padrão 30).'),
+        inadimplencia_pct: z.number().min(0).max(100).optional().describe('Percentual dos recebimentos que não entra.'),
+        despesas_extra_pct: z.number().min(0).max(200).optional().describe('Despesas acima do previsto, em percentual.'),
+        saldo_minimo: z.number().min(0).optional().describe('Saldo mínimo desejado (R$) para o aviso.') }).strict(),
+      destino: { modulo: h('fluxo-projetado/index'), params: sem }, ferramenta: { nome: 'consultar_fluxo_projetado', nova: true } },
+    // Cartão corporativo
+    { id: 'cartoes.listar', grupo: 'Cartão corporativo', titulo: 'Cartões corporativos e faturas', metodo: 'GET', caminho: '/cartoes-corporativos', escopo: 'leitura', capacidade: 'erp.financeiro.visualizar',
+      descricao: 'Os cartões com limite usado e a fatura do mês: lançamentos, total e situação (aberta ou fechada, com a conta a pagar gerada).',
+      parametros: () => z.object({ mes: mes('Mês da fatura (AAAA-MM); padrão: o atual.').optional() }).strict(),
+      destino: { modulo: h('cartoes-corporativos/index'), params: sem }, ferramenta: { nome: 'listar_cartoes_corporativos', nova: true } },
+    { id: 'cartoes.criar', grupo: 'Cartão corporativo', titulo: 'Cadastrar cartão corporativo', metodo: 'POST', caminho: '/cartoes-corporativos', escopo: 'escrita', capacidade: 'erp.financeiro.gerenciar',
+      descricao: 'Cadastra um cartão: emissor (fornecedor que recebe a fatura), dias de fechamento e vencimento, limite e categoria padrão.',
+      corpo: () => descrito(cardSchema, { nome: 'Nome do cartão (ex.: Visa da diretoria).', final: 'Os 4 últimos dígitos (opcional).', emissor_id: 'Fornecedor emissor do cartão (buscar_cadastros tipo fornecedores): a fatura vira conta a pagar para ele.',
+        dia_fechamento: 'Dia do fechamento (1 a 28): compras depois dele vão para a fatura seguinte.', dia_vencimento: 'Dia do vencimento da fatura (1 a 28).', limite: 'Limite do cartão (R$).',
+        conta_financeira_id: 'Conta que paga a fatura (buscar_cadastros tipo contas-financeiras).', categoria_padrao_id: 'Categoria usada nos lançamentos sem categoria.', ativo: 'Ativo.' }),
+      destino: { modulo: h('cartoes-corporativos/index'), params: sem }, ferramenta: { nome: 'salvar_cartao_corporativo', nova: true } },
+    { id: 'cartoes.lancar', grupo: 'Cartão corporativo', titulo: 'Lançar compra no cartão', metodo: 'POST', caminho: '/cartoes-corporativos/lancamentos', escopo: 'escrita', capacidade: 'erp.financeiro.gerenciar',
+      descricao: 'Lança uma compra (ou estorno, com valor negativo) no cartão. Parcelada, cai uma parte em cada fatura a partir da do mês da compra.',
+      corpo: () => descrito(cardEntrySchema, { cartao_id: 'Cartão (listar_cartoes_corporativos).', data: 'Data da compra (AAAA-MM-DD).', descricao: 'O que foi comprado.', valor: 'Valor total (R$); negativo para estorno.',
+        categoria_id: 'Categoria de despesa (buscar_cadastros tipo categorias).', centro_custo_id: 'Centro de custo (buscar_apoio tipo centros-custo).', parcelas: 'Número de parcelas (1 a 48, padrão 1).' }),
+      destino: { modulo: h('cartoes-corporativos/entries'), params: sem }, ferramenta: { nome: 'lancar_cartao_corporativo', nova: true } },
+    { id: 'cartoes.fechar_fatura', grupo: 'Cartão corporativo', titulo: 'Fechar fatura do cartão', metodo: 'POST', caminho: '/cartoes-corporativos/faturas', escopo: 'escrita', capacidade: 'erp.financeiro.gerenciar',
+      descricao: 'Fecha a fatura do mês: gera uma conta a pagar ao emissor com o total, rateada pelas categorias dos lançamentos. Fatura fechada não aceita novos lançamentos.',
+      corpo: () => descrito(cardInvoiceCloseSchema, { cartao_id: 'Cartão.', competencia: 'Mês da fatura (AAAA-MM).', total_banco: 'Total da fatura no banco, para conferir (opcional).' }),
+      destino: { modulo: h('cartoes-corporativos/invoices'), params: sem }, ferramenta: { nome: 'fechar_fatura_cartao', nova: true } },
+    // Empréstimos
+    { id: 'emprestimos.listar', grupo: 'Empréstimos', titulo: 'Empréstimos e financiamentos', metodo: 'GET', caminho: '/emprestimos', escopo: 'leitura', capacidade: 'erp.financeiro.visualizar',
+      descricao: 'Empréstimos e financiamentos com saldo devedor, parcelas pagas e a pagar e juros.', destino: { modulo: h('emprestimos/index'), params: sem }, ferramenta: { nome: 'listar_emprestimos', nova: true } },
+    { id: 'emprestimos.simular', grupo: 'Empréstimos', titulo: 'Simular empréstimo', metodo: 'POST', caminho: '/emprestimos/simular', escopo: 'leitura', capacidade: 'erp.financeiro.visualizar',
+      descricao: 'Calcula o cronograma (Price ou SAC): parcela, amortização, juros e saldo de cada mês, sem gravar nada.',
+      corpo: () => descrito(loanPreviewSchema, { valor_principal: 'Valor contratado (R$).', taxa_mensal: 'Juros ao mês, em percentual (ex.: 1.8).', parcelas: 'Número de parcelas.', sistema: 'price (parcelas iguais) ou sac (amortização constante).', primeiro_vencimento: 'Vencimento da primeira parcela (AAAA-MM-DD).' }),
+      destino: { modulo: h('emprestimos/preview'), params: sem }, ferramenta: { nome: 'simular_emprestimo', nova: true } },
+    { id: 'emprestimos.criar', chaveNoCorpo: true, grupo: 'Empréstimos', titulo: 'Registrar empréstimo', metodo: 'POST', caminho: '/emprestimos', escopo: 'escrita', capacidade: 'erp.financeiro.gerenciar',
+      descricao: 'Registra o empréstimo e cria uma conta a pagar por parcela: a amortização fica fora da DRE e os juros entram como despesa financeira. A entrada do dinheiro vem pelo extrato/conciliação. Exige Idempotency-Key.',
+      corpo: () => descrito(loanSchema.omit({ chave_operacao: true }), { descricao: 'Descrição (ex.: Capital de giro Banco X).', tipo: 'emprestimo ou financiamento.', credor_id: 'Banco ou credor (buscar_cadastros tipo fornecedores).',
+        valor_principal: 'Valor contratado (R$).', taxa_mensal: 'Juros ao mês, em percentual.', parcelas: 'Número de parcelas.', sistema: 'price ou sac.', data_contratacao: 'Data da contratação (AAAA-MM-DD).',
+        primeiro_vencimento: 'Vencimento da primeira parcela (AAAA-MM-DD).', conta_financeira_id: 'Conta que paga as parcelas.', categoria_amortizacao_id: 'Categoria da amortização (opcional).', categoria_juros_id: 'Categoria dos juros (opcional).', observacoes: 'Observações.' }),
+      destino: { modulo: h('emprestimos/index'), params: sem }, ferramenta: { nome: 'criar_emprestimo', nova: true } },
+    // Lembretes de cobrança
+    { id: 'lembretes.listar', grupo: 'Cobrança', titulo: 'Lembretes de cobrança', metodo: 'GET', caminho: '/financeiro/lembretes', escopo: 'leitura', capacidade: 'erp.financeiro.visualizar',
+      descricao: 'A configuração dos lembretes, se o e-mail está ligado, as parcelas a receber em aberto com o lembrete de hoje (e o link do WhatsApp pronto) e o histórico de envios.',
+      destino: { modulo: h('lembretes-cobranca/index'), params: sem }, ferramenta: { nome: 'consultar_lembretes_cobranca', nova: true } },
+    { id: 'lembretes.configurar', grupo: 'Cobrança', titulo: 'Configurar lembretes de cobrança', metodo: 'PUT', caminho: '/financeiro/lembretes', escopo: 'escrita', capacidade: 'erp.financeiro.gerenciar',
+      descricao: 'Liga ou desliga o envio automático diário e define quando avisar (antes, no dia, depois) e o texto. Variáveis do texto: {cliente}, {valor}, {vencimento}, {situacao}, {descricao}, {empresa}.',
+      corpo: () => descrito(reminderConfigSchema, { ativo: 'Envio automático diário ligado.', dias_antes: 'Dias antes do vencimento para avisar (1, 2, 3, 4, 5, 6, 7, 10, 15 ou 30).', no_vencimento: 'Avisar no dia do vencimento.',
+        dias_depois: 'Dias depois do vencimento (1, 2, 3, 5, 7, 10, 15, 20, 30, 45, 60 ou 90).', enviar_email: 'Enviar por e-mail.', preparar_whatsapp: 'Preparar a mensagem de WhatsApp (link para enviar).',
+        assunto: 'Assunto do e-mail.', mensagem: 'Texto da mensagem, com as variáveis.', responder_para: 'E-mail para onde vão as respostas.' }),
+      destino: { modulo: h('lembretes-cobranca/index'), params: sem }, ferramenta: { nome: 'configurar_lembretes_cobranca', nova: true } },
+    { id: 'lembretes.enviar', grupo: 'Cobrança', titulo: 'Enviar lembrete de cobrança agora', metodo: 'POST', caminho: '/financeiro/lembretes/enviar', escopo: 'escrita', capacidade: 'erp.financeiro.gerenciar',
+      descricao: 'Envia o lembrete de uma parcela agora. E-mail sai pelo ERP (precisa estar ligado); WhatsApp devolve o link wa.me com a mensagem para a pessoa abrir e enviar.',
+      corpo: () => descrito(reminderSendSchema, { parcela_id: 'Parcela a receber (consultar_lembretes_cobranca ou consultar_financeiro).', canal: 'email ou whatsapp.' }),
+      destino: { modulo: h('lembretes-cobranca/send'), params: sem }, ferramenta: { nome: 'enviar_lembrete_cobranca', nova: true } },
+    // Entregas e vendedor
+    { id: 'entregas.listar', grupo: 'Vendas', titulo: 'Separação e entrega', metodo: 'GET', caminho: '/vendas/entregas', escopo: 'leitura', capacidade: 'erp.vendas.visualizar',
+      descricao: 'Vendas confirmadas com produtos e a situação da entrega (pendente, separado, despachado, entregue, retirado), rastreio, previsão e atrasos.',
+      parametros: () => z.object({ status: z.enum([...DELIVERY_STATUSES, 'abertas', 'todas']).optional().describe('Situação (padrão: abertas = ainda não entregues).'), busca: z.string().max(100).optional().describe('Cliente ou número da venda.') }).strict(),
+      destino: { modulo: h('entregas/index'), params: sem }, ferramenta: { nome: 'listar_entregas', nova: true } },
+    { id: 'entregas.atualizar', grupo: 'Vendas', titulo: 'Atualizar entrega', metodo: 'POST', caminho: '/vendas/entregas', escopo: 'escrita', capacidade: 'erp.vendas.gerenciar',
+      descricao: 'Avança a entrega de uma ou mais vendas (separado → despachado → entregue, ou retirado), com rastreio e previsão. Passo fora da ordem é recusado.',
+      corpo: () => descrito(deliveryUpdateSchema, { venda_ids: 'Vendas (até 100).', status: 'Nova situação.', codigo_rastreio: 'Código de rastreio.', url_rastreio: 'Link https de rastreio.', previsao_entrega: 'Data prevista (AAAA-MM-DD).', observacao: 'Observação.' }),
+      destino: { modulo: h('entregas/index'), params: sem }, ferramenta: { nome: 'atualizar_entregas', nova: true } },
+    { id: 'vendas.painel_vendedor', grupo: 'Vendas', titulo: 'Painel do vendedor', metodo: 'GET', caminho: '/vendas/painel-vendedor', escopo: 'leitura', capacidade: 'erp.vendas.visualizar',
+      descricao: 'Do vendedor (o da pessoa conectada, pelo e-mail, ou o escolhido): vendido no mês, meta, quanto falta, previsão do mês, comissão prevista, orçamentos abertos e o ranking da equipe.',
+      parametros: () => z.object({ mes: mes('Mês (AAAA-MM); padrão: o atual.').optional(), vendedor_id: z.number().int().positive().optional().describe('Vendedor (buscar_cadastros tipo vendedores).') }).strict(),
+      destino: { modulo: h('painel-vendedor/index'), params: sem }, ferramenta: { nome: 'consultar_painel_vendedor', nova: true } },
+    // Compras
+    { id: 'compras.sugestao', grupo: 'Compras', titulo: 'Sugestão de compra', metodo: 'GET', caminho: '/compras/sugestao', escopo: 'leitura', capacidade: 'erp.compras.visualizar',
+      descricao: 'Produtos abaixo do estoque mínimo (descontando o que já está em compra), com a quantidade sugerida e o último custo, agrupados por fornecedor.',
+      destino: { modulo: h('compras-sugestao/index'), params: sem }, ferramenta: { nome: 'consultar_sugestao_compra', nova: true } },
+    { id: 'compras.sugestao_gerar', chaveNoCorpo: true, grupo: 'Compras', titulo: 'Gerar cotações da sugestão', metodo: 'POST', caminho: '/compras/sugestao', escopo: 'escrita', capacidade: 'erp.compras.gerenciar',
+      descricao: 'Cria uma cotação (compra em rascunho) por fornecedor com os itens escolhidos da sugestão. Repetir a mesma chave não duplica. Exige Idempotency-Key.',
+      corpo: () => descrito(purchaseSuggestionOrderSchema.omit({ chave_operacao: true }), { grupos: 'Um grupo por fornecedor, com produto_id e quantidade de cada item (de consultar_sugestao_compra).' }),
+      destino: { modulo: h('compras-sugestao/index'), params: sem }, ferramenta: { nome: 'gerar_cotacoes_sugestao', nova: true } },
+    { id: 'notas_recebidas.listar', grupo: 'Compras', titulo: 'Notas recebidas (contra o CNPJ)', metodo: 'GET', caminho: '/notas-recebidas', escopo: 'leitura', capacidade: 'erp.compras.visualizar',
+      descricao: 'NF-e emitidas contra o CNPJ da empresa, sincronizadas do provedor fiscal todo dia: emitente, valor, manifestação e se já viraram compra. A manifestação e a importação são feitas na tela do ERP.',
+      parametros: () => z.object({ situacao: z.enum(['pendentes', 'importadas', 'nao_importadas']).optional().describe('pendentes (sem manifestação), importadas (já viraram compra) ou nao_importadas.'), pagina: z.number().int().min(1).optional().describe('Página.') }).strict(),
+      destino: { modulo: h('notas-recebidas/index'), params: sem }, ferramenta: { nome: 'listar_notas_recebidas', nova: true } },
+    // Estoque
+    { id: 'estoque.analise', grupo: 'Estoque', titulo: 'Curva ABC, giro e cobertura', metodo: 'GET', caminho: '/estoque/analise', escopo: 'leitura', capacidade: 'erp.estoque.visualizar',
+      descricao: 'Por produto no período: faturamento, classe ABC, giro, dias de cobertura do estoque atual e os parados.',
+      parametros: () => z.object({ dias: z.number().int().optional().describe('Período: 30, 60, 90 (padrão), 180 ou 365 dias.') }).strict(),
+      destino: { modulo: h('estoque-analise/index'), params: sem }, ferramenta: { nome: 'analisar_estoque', nova: true } },
+    { id: 'estoque.lotes', grupo: 'Estoque', titulo: 'Lotes e validade', metodo: 'GET', caminho: '/estoque/lotes', escopo: 'leitura', capacidade: 'erp.estoque.visualizar',
+      descricao: 'Saldo por lote e local dos produtos que controlam lote, com validade; filtra vencidos e vencendo. A saída consome o lote que vence primeiro (FEFO), a não ser que um lote seja informado.',
+      parametros: () => z.object({ produto_id: z.number().int().positive().optional().describe('Produto.'), situacao: z.enum(['todos', 'vencidos', 'vencendo', 'sem_lote']).optional().describe('Filtro (padrão: todos).'), q: z.string().max(100).optional().describe('Busca por produto ou lote.') }).strict(),
+      destino: { modulo: h('estoque-lotes/index'), params: sem }, ferramenta: { nome: 'listar_lotes', nova: true } },
+    { id: 'estoque.series', grupo: 'Estoque', titulo: 'Números de série', metodo: 'GET', caminho: '/estoque/series', escopo: 'leitura', capacidade: 'erp.estoque.visualizar',
+      descricao: 'Números de série dos produtos que controlam série: em estoque, vendidos (com a venda) ou baixados.',
+      parametros: () => z.object({ produto_id: z.number().int().positive().optional().describe('Produto.'), status: z.enum(['em_estoque', 'vendido', 'baixado', 'todos']).optional().describe('Situação (padrão: em_estoque).'), q: z.string().max(100).optional().describe('Busca pelo número ou produto.') }).strict(),
+      destino: { modulo: h('estoque-series/index'), params: sem }, ferramenta: { nome: 'listar_series', nova: true } },
+  ]
+}
+
+export const OPERACOES_ERP: OperacaoErp[] = [...cadastros(), ...comerciais(), ...estoque(), ...financeiro(), ...gestao(), ...geral()]
 
 /** Esquemas de corpo que vêm de um módulo carregado na hora (evita carregar todas as rotas para montar a lista). */
 export async function corpoDe(op: OperacaoErp): Promise<z.ZodTypeAny | undefined> {
