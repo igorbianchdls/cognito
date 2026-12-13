@@ -30,6 +30,9 @@ export function valoresDaVenda(v: VendaErp, hoje: string) {
   }
 }
 
+// Endereço do app: a operação do ERP monta a URL da rota (e os links que devolve) a partir dele; vazio, a URL é inválida.
+const origemDoApp = () => (process.env.NEXT_PUBLIC_APP_URL ?? 'https://cognito-seven.vercel.app').replace(/\/+$/, '')
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function chamar(p: Person, opId: string, caminho: Record<string, string>, corpo: unknown, chave?: string, query?: Record<string, string>): Promise<any> {
   const [{ OPERACOES_ERP }, { executarOperacaoErp }, { sessaoErpDaPessoa }] = await Promise.all([
@@ -38,7 +41,7 @@ async function chamar(p: Person, opId: string, caminho: Record<string, string>, 
   if (!op) throw new InboxError('ERP', `Operação do ERP indisponível (${opId}).`, 503)
   const sessao = await sessaoErpDaPessoa(p.userId, { clerkOrganizationId: p.orgId })
   if (!sessao) throw new InboxError('FORBIDDEN', 'Você não tem acesso ao ERP desta empresa.', 403)
-  const r = await executarOperacaoErp(op, sessao, { caminho, query: new URLSearchParams(query ?? {}), corpo, cabecalhos: new Headers(chave ? { 'idempotency-key': chave } : {}), origem: '' })
+  const r = await executarOperacaoErp(op, sessao, { caminho, query: new URLSearchParams(query ?? {}), corpo, cabecalhos: new Headers(chave ? { 'idempotency-key': chave } : {}), origem: origemDoApp() })
   const dados = await r.json().catch(() => ({})) as { error?: { message?: string } }
   if (r.status === 404) return null
   if (!r.ok) throw new InboxError(r.status === 403 ? 'FORBIDDEN' : 'ERP', `ERP: ${dados.error?.message ?? `respondeu ${r.status}`}`, r.status >= 500 ? 502 : r.status === 403 ? 403 : 400)

@@ -1160,6 +1160,9 @@ try {
     assert.equal((await call('/api/erp/fiscal/pendencias?venda_id=abc')).status,400)
     const pelaTool=await rodar('conferir_pendencias_fiscais',{});assert.equal(pelaTool.modo,'simulado');assert.equal(pelaTool.pode_emitir.nfse,false)
     assert.equal((await rodar('consultar_dados_fiscais',{})).modo,'simulado')
+    // Chamada interna sem origem (a ponte do CRM): a URL da rota ainda se monta e a operação responde.
+    const interna=await exec.executarOperacaoErp(opV1('produtos.listar'),dono,{caminho:{},query:new URLSearchParams({query:'a'}),cabecalhos:new Headers(),origem:''})
+    assert.equal(interna.status,200,await interna.clone().text())
     // Operação que leva a chave no corpo: sem Idempotency-Key é recusada antes de chegar à rota.
     const semChave=await v1call(opV1('compras.sugestao_gerar'),dono,{corpo:{grupos:[]}});assert.equal(semChave.status,400);assert.match(await semChave.text(),/OPERATION_KEY_REQUIRED/)
     // Fatura do cartão importada do OFX do banco: prévia, gravação, repetição sem duplicar e o pagamento da fatura de fora.

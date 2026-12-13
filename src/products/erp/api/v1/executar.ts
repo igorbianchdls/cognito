@@ -68,7 +68,8 @@ export async function chamarRota(op: OperacaoErp, sessao: ErpAccessContext, p: P
   const modulo = await op.destino.modulo()
   const fn = modulo[op.metodo] as ((r: Request, c: { params: Promise<Record<string, string>> }) => Promise<Response>) | undefined
   if (!fn) return erroErp(405, 'METHOD_NOT_ALLOWED', 'Método não aceito nesta rota.')
-  const url = new URL(`${p.origem}/api/erp/v1${op.caminho.replace(/\{(\w+)\}/g, (_m, n: string) => encodeURIComponent(p.caminho[n] ?? ''))}`)
+  // Sem origem (chamada interna, como a ponte do CRM), uma base local só para montar a URL da rota.
+  const url = new URL(`${p.origem || 'http://localhost'}/api/erp/v1${op.caminho.replace(/\{(\w+)\}/g, (_m, n: string) => encodeURIComponent(p.caminho[n] ?? ''))}`)
   p.query.forEach((v, k) => url.searchParams.append(k, v))
   const cabecalhos = new Headers()
   for (const h of ['idempotency-key', 'if-match']) { const v = p.cabecalhos?.get(h); if (v) cabecalhos.set(h, v) }
