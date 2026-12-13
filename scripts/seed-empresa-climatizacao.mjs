@@ -366,9 +366,10 @@ async function historico() {
     const ps = parcelas(total)
     const mes = dia.slice(0, 7); receitaMes[mes] = (receitaMes[mes] ?? 0) + total
     for (const it of itens) if (it.tipo === 'produto') estoque[it.chaveProduto] -= it.quantidade
-    const temProduto = itens.some(it => it.tipo === 'produto')
+    const temProduto = itens.some(it => it.tipo === 'produto'), vendedor = um(vendedores)
+    // Nada é sorteado dentro das ações: numa retomada elas são puladas, e o plano dos meses seguintes tem de ser o mesmo.
     ev(dia, `venda:${chave}`, async () => {
-      const criada = await erp('POST', '/vendas', { values: { cliente_id: I(`cli:${cliente}`), vendedor_id: um(vendedores), data_venda: dia, categoria_id: I(`cat:${categoria}`),
+      const criada = await erp('POST', '/vendas', { values: { cliente_id: I(`cli:${cliente}`), vendedor_id: vendedor, data_venda: dia, categoria_id: I(`cat:${categoria}`),
         conta_financeira_id: conta, local_estoque_id: local, itens: itens.map(({ chaveProduto, ...it }) => it), parcelas: ps } }, `venda-${chave}`)
       const id = criada.record.id
       const confirmar = extra => erp('POST', `/vendas/${id}/confirmar`, { values: { expectedVersion: Number(criada.record.versao ?? 1), ...extra } }, `confirma-${chave}`)
@@ -483,13 +484,20 @@ async function historico() {
     // Contratos: gera as vendas do mês e confirma.
     const primeiro = data(2026, m, 1)
     ev(primeiro, `contratos:${m}`, async () => {
-      const r = await erp('POST', '/contratos/processar', { ate: primeiro })
+      // A lista do que foi gerado fica guardada antes de confirmar: se algo falhar no meio, a retomada usa a mesma.
+      const lista = await passo(`contratos-gerados:${m}`, async () => (await erp('POST', '/contratos/processar', { ate: primeiro })).generated ?? [])
       const geradas = []
-      for (const g of r.generated ?? []) {
-        const lida = await erp('GET', `/vendas/${g.saleId}`)
-        const versao = Number(lida.record?.versao ?? lida.sale?.versao ?? lida.versao ?? 1)
-        const c = await erp('POST', `/vendas/${g.saleId}/confirmar`, { values: { expectedVersion: versao } }, `confirma-contrato-${g.saleId}`)
-        geradas.push({ venda: g.saleId, contrato: g.contractId, parcelas: c.installments.map(x => ({ id: x.id, valor: x.valor })) })
+      for (const g of lista) {
+        // Cada confirmação fica guardada à parte: numa retomada, as já feitas não são repetidas.
+        const parcelas = await passo(`confirma-contrato:${g.saleId}`, async () => {
+          const lida = await erp('GET', `/vendas/${g.saleId}`)
+          const versao = Number(lida.sale?.versao ?? lida.record?.versao ?? 1)
+          const conf = extra => erp('POST', `/vendas/${g.saleId}/confirmar`, { values: { expectedVersion: versao, ...extra } }, `confirma-contrato-${g.saleId}`)
+          const c = await conf().catch(e => e.corpo?.error?.code === 'CREDIT_LIMIT_EXCEEDED'
+            ? conf({ liberarCreditoMotivo: 'Contrato de manutenção vigente; faturamento mensal liberado pelo financeiro.' }) : Promise.reject(e))
+          return c.installments.map(x => ({ id: x.id, valor: x.valor }))
+        })
+        geradas.push({ venda: g.saleId, contrato: g.contractId, parcelas })
       }
       return { geradas }
     })
@@ -532,8 +540,8 @@ async function historico() {
       const d = data(2026, m, Math.min(ultimoDia, 3 + s * 7)), valor = dinheiro(1700 + R() * 900)
       ev(d, `cartao:${m}:comb${s}`, async () => (await erp('POST', '/cartoes-corporativos/lancamentos', { cartao_id: Number(estado.feitos.cartao.id), data: d, descricao: 'Posto Avenida Leopoldina — abastecimento da frota', valor, categoria_id: I('cat:combustivel') })).ids)
     }
-    if (p(0.8)) { const d = data(2026, m, Math.min(ultimoDia, q(5, 22))), valor = q(380, 2400)
-      ev(d, `cartao:${m}:ferr`, async () => (await erp('POST', '/cartoes-corporativos/lancamentos', { cartao_id: Number(estado.feitos.cartao.id), data: d, descricao: um(['Ferramentas Pro — bomba de vácuo e manifold', 'EPI — cintos e talabartes NR-35', 'Ferramentas Pro — kit flangeador', 'Uniformes e botinas']), valor, categoria_id: I('cat:ferramentas') })).ids) }
+    if (p(0.8)) { const d = data(2026, m, Math.min(ultimoDia, q(5, 22))), valor = q(380, 2400), descricao = um(['Ferramentas Pro — bomba de vácuo e manifold', 'EPI — cintos e talabartes NR-35', 'Ferramentas Pro — kit flangeador', 'Uniformes e botinas'])
+      ev(d, `cartao:${m}:ferr`, async () => (await erp('POST', '/cartoes-corporativos/lancamentos', { cartao_id: Number(estado.feitos.cartao.id), data: d, descricao, valor, categoria_id: I('cat:ferramentas') })).ids) }
     if (m < 12) {
       const fecha = data(2026, m, 26), venc = prox(5)
       ev(fecha, `fatura:${m}`, async () => {
@@ -614,7 +622,7 @@ async function operacao() {
       const criado = await erp('POST', '/vendas', { values: { tipo_documento: 'orcamento', cliente_id: I(`cli:${cliente}`), vendedor_id: I(um(['vend:rafael', 'vend:juliana'])), data_venda: quando,
         categoria_id: I('cat:equip'), conta_financeira_id: conta, local_estoque_id: local, itens, parcelas: [{ data_vencimento: somarDias(quando, 30), valor: total }] } }, `orc-${n}`)
       const id = criado.record.id
-      const versao = async () => Number((await erp('GET', `/vendas/${id}`)).record?.versao ?? 1)
+      const versao = async () => Number((await erp('GET', `/vendas/${id}`)).sale?.versao ?? 1)
       if (destino === 'rascunho') return { id, destino }
       await erp('POST', `/orcamentos/${id}/acao`, { action: 'enviar', expectedVersion: await versao() }, `orc-enviar-${n}`)
       if (destino === 'recusar') await erp('POST', `/orcamentos/${id}/acao`, { action: 'recusar', expectedVersion: await versao(), motivo: um(MOTIVOS) }, `orc-recusar-${n}`)
@@ -628,15 +636,14 @@ async function operacao() {
 
   // NFS-e simuladas dos serviços de dezembro (contratos e chamados).
   await passo('nfse', async () => {
-    const lista = await erp('GET', '/vendas?pageSize=200&filter.from=2026-12-01&sort=-data')
-    const vendas = (lista.records ?? []).filter(v => v.status === 'confirmada').slice(0, 30)
+    const vendas = [...(estado.feitos['contratos:12']?.geradas ?? []), ...(estado.feitos['contratos:11']?.geradas ?? [])].slice(0, 30).map(g => ({ id: g.venda }))
     let feitas = 0
     for (const v of vendas) {
       const lida = await erp('GET', `/vendas/${v.id}`)
       const itens = (lida.items ?? lida.itens ?? []).filter(i => i.tipo === 'servico')
       if (!itens.length) continue
-      const nota = await erp('POST', '/notas-servico', { chave_operacao: crypto.randomUUID(), dados: { cliente_id: Number(lida.record?.cliente_id ?? lida.record?.entidade_id ?? v.entidade_id), venda_id: Number(v.id),
-        data_competencia: String(lida.record?.data_venda ?? v.data).slice(0, 10), codigo_municipio_prestacao: '3550308', modelo_emissao: 'nfse_nacional',
+      const nota = await erp('POST', '/notas-servico', { chave_operacao: crypto.randomUUID(), dados: { cliente_id: Number(lida.sale?.cliente_id ?? lida.sale?.entidade_id ?? v.entidade_id), venda_id: Number(v.id),
+        data_competencia: String(lida.sale?.data_venda ?? v.data).slice(0, 10), codigo_municipio_prestacao: '3550308', modelo_emissao: 'nfse_nacional',
         itens: itens.map(i => ({ tipo: 'servico', item_id: Number(i.item_id), descricao: i.descricao, quantidade: Number(i.quantidade), valor_unitario: Number(i.valor_unitario) })) } })
       const id = nota.registro_id ?? nota.record?.id ?? nota.id
       const versao = Number(nota.versao ?? nota.record?.versao ?? (await erp('GET', `/notas-servico/${id}`)).record?.versao ?? 1)
