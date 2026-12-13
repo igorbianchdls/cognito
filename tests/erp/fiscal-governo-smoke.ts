@@ -1,0 +1,140 @@
+// NFS-e pela API do governo, sem rede e sem banco: XML da DPS montado pelas regras do leiaute 1.02 e validado contra o
+// XSD oficial (xmllint, quando instalado), assinatura conferida, cancelamento, regras por regime e a escolha da rota.
+import assert from 'node:assert/strict'
+import {execFileSync} from 'node:child_process'
+import {mkdtempSync,writeFileSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join,resolve} from 'node:path'
+import forge from 'node-forge'
+import {buildDps,type DpsInput} from '../../src/products/erp/server/fiscal/nfse/dps'
+import {montarXmlDps,idDps,dataHoraBrasilia,tipoRetencaoPisCofins} from '../../src/products/erp/server/fiscal/governo/xmlDps'
+import {montarXmlCancelamento,cnpjDaChave,lerNfse} from '../../src/products/erp/server/fiscal/governo/eventos'
+import {abrirCertificado,assinarXml,conferirAssinatura} from '../../src/products/erp/server/fiscal/governo/assinatura'
+import {decidirRota} from '../../src/products/erp/server/fiscal/nfse/rotaEmissao'
+
+const CNPJ='11222333000181'
+export function pfxDeTeste(cnpj=CNPJ,senha='segredo'){
+ const keys=forge.pki.rsa.generateKeyPair(2048),cert=forge.pki.createCertificate()
+ cert.publicKey=keys.publicKey;cert.serialNumber='0a1b2c3d'
+ cert.validity.notBefore=new Date(Date.now()-86400000);cert.validity.notAfter=new Date(Date.now()+365*86400000)
+ cert.setSubject([{name:'commonName',value:`EMPRESA TESTE LTDA:${cnpj}`},{name:'countryName',value:'BR'}]);cert.setIssuer([{name:'commonName',value:'AC TESTE'}])
+ cert.sign(keys.privateKey,forge.md.sha256.create())
+ return Buffer.from(forge.asn1.toDer(forge.pkcs12.toPkcs12Asn1(keys.privateKey,[cert],senha,{algorithm:'3des'})).getBytes(),'binary')
+}
+
+const config={cnpj:CNPJ,razao_social:'Empresa Teste Ltda',inscricao_municipal:'123456',regime_tributario:'simples_nacional',endereco_codigo_municipio:'2611606',
+ endereco_logradouro:'Rua A',endereco_numero:'10',endereco_bairro:'Centro',endereco_cep:'50000000'}
+const customer={documento:'11444777000161',nome:'Cliente & Filhos <Ltda>',email:'cliente@teste.com.br',codigo_municipio:'2611606',cep:'50010000',logradouro:'Av. B',numero:'200',bairro:'Boa Vista'}
+const base=(over:Partial<DpsInput>={}):DpsInput=>({ambiente:'homologacao',serie:'901',numero:7,competencia:'2026-12-10',emitidaEm:'2026-12-13T15:00:00.000Z',hoje:'2026-12-13',
+ municipioPrestacao:'2611606',config,customer,items:[{descricao:'Manutenção preventiva',quantidade:2,valor_unitario:500,desconto:0,total:1000,
+  servico:{id:1,nome:'Manutenção',codigo_tributacao_nacional:'140101',codigo_servico_municipal:'001',codigo_nbs:'120012000',ibscbs_cst:'000',ibscbs_classificacao:'000001'}}],
+ totals:{total:1000,valor_iss:50,retencao_iss:0},aliquotaIss:5,issRetido:false,retencoesFederais:{},...over})
+const dpsDe=(over:Partial<DpsInput>={})=>{const built=buildDps(base(over));assert.deepEqual(built.issues,[]);return built.dps as unknown as {infDPS:Record<string,unknown>}}
+
+// XSD oficial: valida quando há xmllint (CI e máquina local); sem ele, só avisa.
+const esquemas=resolve('src/products/erp/server/fiscal/governo/esquemas')
+let xmllint=true
+try{execFileSync('xmllint',['--version'],{stdio:'ignore'})}catch{xmllint=false;console.log('xmllint ausente: validação pelo XSD pulada.')}
+const pasta=mkdtempSync(join(tmpdir(),'dps-'))
+function validarXsd(xml:string,esquema:string){
+ if(!xmllint)return
+ const arquivo=join(pasta,'doc.xml');writeFileSync(arquivo,xml)
+ try{execFileSync('xmllint',['--noout','--nonet','--schema',join(esquemas,esquema),arquivo],{stdio:'pipe'})}
+ catch(error){assert.fail(`XSD recusou o XML: ${String((error as {stderr?:Buffer}).stderr||error)}\n${xml}`)}
+}
+
+// 1. ME/EPP no Simples: sem xNome/end do prestador, sem IM (não está no CNC), sem pAliq (sem retenção), pTotTribSN.
+const pfx=pfxDeTeste(),cert=abrirCertificado(pfx,'segredo')
+const simples=montarXmlDps(dpsDe(),{regime:'simples_nacional',informarIm:false,percentualTributos:6})
+assert.deepEqual(simples.problemas,[])
+assert.equal(simples.id,'DPS261160621122233300018100901000000000000007')
+assert.equal(simples.id.length,45)
+assert.match(simples.xml,/<prest><CNPJ>11222333000181<\/CNPJ><regTrib><opSimpNac>3<\/opSimpNac><regApTribSN>1<\/regApTribSN><regEspTrib>0<\/regEspTrib><\/regTrib><\/prest>/)
+assert.doesNotMatch(simples.xml,/<pAliq>/)
+assert.match(simples.xml,/<totTrib><pTotTribSN>6.00<\/pTotTribSN><\/totTrib>/)
+assert.match(simples.xml,/<xNome>Cliente &amp; Filhos &lt;Ltda&gt;<\/xNome>/)
+assert.match(simples.xml,/<dhEmi>2026-12-13T11:59:30-03:00<\/dhEmi>/)
+assert.match(simples.xml,/<IBSCBS><indFinal>0<\/indFinal><valores><trib><CST>000<\/CST><cClassTrib>000001<\/cClassTrib><\/trib><\/valores><\/IBSCBS>/)
+validarXsd(simples.xml,'DPS_v1.02.xsd')
+const assinado=assinarXml(simples.xml,'infDPS',cert)
+assert.match(assinado,/<\/infDPS><Signature xmlns="http:\/\/www.w3.org\/2000\/09\/xmldsig#">/)
+assert.match(assinado,/<Reference URI="#DPS261160621122233300018100901000000000000007">/)
+assert.match(assinado,/rsa-sha256/);assert.match(assinado,/xml-exc-c14n#/);assert.match(assinado,/<X509Certificate>/)
+validarXsd(assinado,'DPS_v1.02.xsd')
+assert.equal(conferirAssinatura(assinado,cert.certificadoPem),true)
+assert.equal(conferirAssinatura(assinado.replace('<vServ>1000.00</vServ>','<vServ>1.00</vServ>'),cert.certificadoPem),false,'XML alterado não pode passar na assinatura')
+
+// 2. ME/EPP com ISS retido e tributos federais: pAliq vai; IM vai quando a empresa diz que está no CNC.
+const retido=montarXmlDps(dpsDe({issRetido:true,totals:{total:1000,valor_iss:50,retencao_iss:50},retencoesFederais:{irrf:15,pis:6.5,cofins:30,csll:10}}),{regime:'simples_nacional',informarIm:true,percentualTributos:6})
+assert.deepEqual(retido.problemas,[])
+assert.match(retido.xml,/<IM>123456<\/IM>/)
+assert.match(retido.xml,/<tpRetISSQN>2<\/tpRetISSQN><pAliq>5.00<\/pAliq>/)
+assert.match(retido.xml,/<piscofins><CST>01<\/CST><vBCPisCofins>1000.00<\/vBCPisCofins><pAliqPis>0.65<\/pAliqPis><pAliqCofins>3.00<\/pAliqCofins><vPis>6.50<\/vPis><vCofins>30.00<\/vCofins><tpRetPisCofins>3<\/tpRetPisCofins><\/piscofins><vRetIRRF>15.00<\/vRetIRRF><vRetCSLL>10.00<\/vRetCSLL>/)
+validarXsd(retido.xml,'DPS_v1.02.xsd')
+
+// 3. Não optante: sem pAliq (E0617), pTotTrib com o ISS no municipal; sem regApTribSN.
+const presumido=montarXmlDps(dpsDe({config:{...config,regime_tributario:'lucro_presumido'}}),{regime:'lucro_presumido',informarIm:false,percentualTributos:13.45})
+assert.deepEqual(presumido.problemas,[])
+assert.match(presumido.xml,/<regTrib><opSimpNac>1<\/opSimpNac><regEspTrib>0<\/regEspTrib><\/regTrib>/)
+assert.match(presumido.xml,/<pTotTrib><pTotTribFed>13.45<\/pTotTribFed><pTotTribEst>0.00<\/pTotTribEst><pTotTribMun>5.00<\/pTotTribMun><\/pTotTrib>/)
+assert.doesNotMatch(presumido.xml,/<pAliq>/)
+validarXsd(presumido.xml,'DPS_v1.02.xsd')
+// Sem o percentual de tributos, o governo recusaria: vira problema antes do envio.
+assert.match(montarXmlDps(dpsDe(),{regime:'lucro_presumido',informarIm:false,percentualTributos:null}).problemas[0].mensagem,/percentual aproximado de tributos/)
+
+// 4. MEI: indTotTrib 0, sem código municipal, sem IBS/CBS; retenção vira problema.
+const mei=montarXmlDps(dpsDe({config:{...config,regime_tributario:'mei'}}),{regime:'mei',informarIm:true,percentualTributos:null})
+assert.deepEqual(mei.problemas,[])
+assert.match(mei.xml,/<opSimpNac>2<\/opSimpNac><regEspTrib>0<\/regEspTrib>/)
+assert.match(mei.xml,/<totTrib><indTotTrib>0<\/indTotTrib><\/totTrib>/)
+assert.doesNotMatch(mei.xml,/<cTribMun>|<IM>|<IBSCBS>/)
+validarXsd(mei.xml,'DPS_v1.02.xsd')
+// O ERP aceita a nota (buildDps), mas o governo não aceita retenção no MEI.
+const meiRetido=buildDps(base({config:{...config,regime_tributario:'mei'},issRetido:true,totals:{total:1000,valor_iss:50,retencao_iss:50}}))
+assert.match(montarXmlDps(meiRetido.dps as never,{regime:'mei',informarIm:false,percentualTributos:null}).problemas[0].mensagem,/MEI não tem retenção/)
+
+// 5. Tomador pessoa física sem endereço; produção (tpAmb 1).
+const pf=montarXmlDps(dpsDe({ambiente:'producao',customer:{documento:'52998224725',nome:'Maria'}}),{regime:'simples_nacional',informarIm:false,percentualTributos:6})
+assert.match(pf.xml,/<tpAmb>1<\/tpAmb>/);assert.match(pf.xml,/<toma><CPF>52998224725<\/CPF><xNome>Maria<\/xNome><\/toma>/)
+validarXsd(pf.xml,'DPS_v1.02.xsd')
+
+// 6. Cancelamento (evento 101101) assinado e válido no XSD.
+const chave='2611606'+'2'+'2'+CNPJ+'0000000000007'+'2612'+'000000001'+'1'
+assert.equal(chave.length,50)
+const cancelamento=montarXmlCancelamento({chave,cnpj:CNPJ,ambiente:'homologacao',codigoMotivo:1,motivo:'Erro no valor do serviço informado',agora:'2026-12-13T15:00:00.000Z'})
+assert.equal(cancelamento.id,'PRE'+chave+'101101')
+const cancelamentoAssinado=assinarXml(cancelamento.xml,'infPedReg',cert)
+validarXsd(cancelamentoAssinado,'pedRegEvento_v1.02.xsd')
+assert.equal(conferirAssinatura(cancelamentoAssinado,cert.certificadoPem),true)
+assert.equal(cnpjDaChave(chave),CNPJ)
+
+// 7. Auxiliares.
+assert.equal(idDps({cLocEmi:'2611606',cnpj:CNPJ,serie:'900',numero:1}),'DPS261160621122233300018100900000000000000001')
+assert.equal(dataHoraBrasilia('2026-01-01T02:00:00.000Z'),'2025-12-31T22:59:30-03:00')
+assert.deepEqual(['0','4','3','5','6','7','8','9'],[tipoRetencaoPisCofins(false,false,false),tipoRetencaoPisCofins(true,true,false),tipoRetencaoPisCofins(true,true,true),
+ tipoRetencaoPisCofins(true,false,false),tipoRetencaoPisCofins(false,true,false),tipoRetencaoPisCofins(false,true,true),tipoRetencaoPisCofins(false,false,true),tipoRetencaoPisCofins(true,false,true)])
+assert.deepEqual(lerNfse('<NFSe><infNFSe><nNFSe>42</nNFSe><dhProc>2026-12-13T12:00:00-03:00</dhProc><DPS><infDPS Id="DPS1">x</infDPS></DPS></infNFSe></NFSe>'),
+ {numero:'42',dataProcessamento:'2026-12-13T12:00:00-03:00',codigoStatus:null,idDps:'DPS1'})
+
+// 8. Rota: governo só quando tudo está pronto; o motivo diz por quê.
+const pronto={ativo:true,rota:'automatico' as const,provedorEmpresa:'notaas',ambiente:'producao' as const,regime:'simples_nacional',percentualTributos:6,homologadoEm:'2026-12-01T00:00:00Z',
+ certificado:{situacao:'valido' as const,cnpj:CNPJ},cnpjEmpresa:CNPJ,municipio:{aderente_emissor_nacional:true,regimes_permitidos:null as string[]|null}}
+assert.equal(decidirRota(pronto).destino,'governo')
+const casos:Array<[Partial<typeof pronto>,RegExp]>=[
+ [{ativo:false},/desligada/],[{rota:'provedor' as never},/sempre pelo provedor/],[{provedorEmpresa:'simulador_local'},/simulador/],
+ [{certificado:{situacao:'ausente' as never,cnpj:null as never}},/certificado/],[{certificado:{situacao:'vencido' as never,cnpj:CNPJ}},/venceu/],
+ [{certificado:{situacao:'valido',cnpj:'99999999000199'}},/CNPJ/],[{municipio:null as never},/não foi verificado/],
+ [{municipio:{aderente_emissor_nacional:false,regimes_permitidos:null}},/não emite pelo/],[{municipio:{aderente_emissor_nacional:true,regimes_permitidos:['mei']}},/regime/],
+ [{percentualTributos:null as never},/percentual/],[{homologadoEm:null as never},/homologação/],
+]
+for(const [over,motivo] of casos){const rota=decidirRota({...pronto,...over});assert.equal(rota.destino,'provedor',String(motivo));assert.match(rota.motivo,motivo)}
+// Em homologação a rota automática já usa o governo (é o teste que libera a produção); MEI não precisa do percentual.
+assert.equal(decidirRota({...pronto,ambiente:'homologacao',homologadoEm:null}).destino,'governo')
+assert.equal(decidirRota({...pronto,regime:'mei',percentualTributos:null}).destino,'governo')
+// Rota "governo" forçada: vai mesmo sem homologação, mas nunca sem certificado ou com a API desligada.
+assert.equal(decidirRota({...pronto,rota:'governo',homologadoEm:null,municipio:null}).destino,'governo')
+assert.equal(decidirRota({...pronto,rota:'governo',certificado:{situacao:'ausente',cnpj:null}}).destino,'bloqueada')
+assert.equal(decidirRota({...pronto,rota:'governo',ativo:false}).destino,'bloqueada')
+
+rmSync(pasta,{recursive:true,force:true})
+console.log(`NFS-e pelo governo: XML da DPS (${xmllint?'validado no XSD 1.02':'sem xmllint'}), assinatura, cancelamento e rota ok.`)

@@ -96,6 +96,9 @@ export type FiscalProviderRequest={
   chave_idempotencia?:string
   /** Só valida no provedor, sem emitir nem consumir crédito. */
   somente_validar?:boolean
+  /** Certificado A1 da empresa, aberto no servidor (provedor que assina e transmite com o certificado da empresa,
+   * ex.: API do governo). Nunca vai para tentativas, retornos ou logs. */
+  certificado?:{pfx:Buffer;senha:string}
 }
 export type FiscalProviderStatus='aguardando_retorno'|'emitida'|'falha'|'cancelada'|'resultado_desconhecido'
 export type FiscalProviderError={codigo:string;campo:string;mensagem:string}

@@ -28,7 +28,7 @@ async function readObject(path:string,size:number,hash:string,configuration:Conf
 }
 
 /** Baixa do provedor e guarda os arquivos que ainda faltam. Idempotente; falha de um arquivo não impede o outro. */
-export async function storeOfficialDocuments(input:{company:number;note:Row;provider:FiscalProviderAdapter;credencial:string},configuration:Configuration={}){
+export async function storeOfficialDocuments(input:{company:number;note:Row;provider:FiscalProviderAdapter;credencial:string;certificado?:{pfx:Buffer;senha:string}},configuration:Configuration={}){
  const {company,note,provider}=input
  if(!provider.download||!note.provedor_documento_id||isDryRun())return {guardados:[] as string[],falhas:[] as string[]}
  const existing=new Set((await runQuery<Row>(`SELECT finalidade FROM erp.notas_fiscais_arquivos WHERE empresa_id=$1 AND nota_fiscal_id=$2`,[company,note.id])).map(row=>String(row.finalidade)))
@@ -37,7 +37,7 @@ export async function storeOfficialDocuments(input:{company:number;note:Row;prov
   if(existing.has(finalidade))continue
   try{
    const file=await provider.download({ambiente:note.ambiente==='producao'?'producao':'homologacao',referencia_externa:String(note.referencia_externa),token_secret_ref:'',
-    credencial:input.credencial,documento_provedor:String(note.provedor_documento_id)},tipo)
+    credencial:input.credencial,...(input.certificado?{certificado:input.certificado}:{}),documento_provedor:String(note.provedor_documento_id)},tipo)
    const name=`NFSe-${String(note.numero||note.id).replace(/[^A-Za-z0-9-]/g,'')}.${tipo}`
    await storeOfficialFile({company,noteId:Number(note.id),finalidade,nome:name,bytes:file.bytes,
     link:tipo==='xml'?{coluna:'xml_url',url:`/api/erp/notas-servico/${note.id}/xml`}:{coluna:'pdf_url',url:`/api/erp/notas-servico/${note.id}/pdf`}},configuration)

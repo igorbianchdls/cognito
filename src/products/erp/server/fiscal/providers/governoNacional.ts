@@ -1,0 +1,155 @@
+import type {FiscalProviderAdapter,FiscalProviderRequest,FiscalProviderResult,FiscalValidation} from '../../../shared/fiscalContracts'
+import {abrirCertificado,assinarXml,type CertificadoAberto} from '../governo/assinatura'
+import {alertasGoverno,chamarGoverno,compactar,descompactar,errosGoverno,FalhaRedeGoverno,type AmbienteGoverno} from '../governo/cliente'
+import {EVENTO_CANCELAMENTO,cnpjDaChave,lerNfse,montarXmlCancelamento,type MotivoCancelamento} from '../governo/eventos'
+import {montarXmlDps,type OpcoesGoverno} from '../governo/xmlDps'
+
+// Adapter da NFS-e pela API do governo (Sefin Nacional). Fino de propósito: o leiaute está em ../governo/xmlDps.ts, a
+// assinatura em ../governo/assinatura.ts e o HTTP em ../governo/cliente.ts. Leia ../governo/README.md antes de mudar.
+//
+// Diferente da Notaas: o ERP numera a DPS (série própria do governo), a emissão é síncrona (volta emitida ou recusada
+// na hora) e o id da nota no "provedor" é a chave de acesso de 50 dígitos.
+// Envio incerto (rede caiu, governo fora do ar): antes de qualquer POST, GET /dps/{id} pergunta se aquela DPS já virou
+// nota. Assim repetir o envio nunca cria nota duplicada. Nunca troca para a Notaas no meio do caminho.
+
+type Row=Record<string,unknown>
+const ID='governo_nacional'
+const desconhecido=(mensagem:string,resposta:Row={}):FiscalProviderResult=>({status:'resultado_desconhecido',codigo:'GOVERNO_INDISPONIVEL',mensagem,resposta})
+const falha=(codigo:string,mensagem:string,erros=[{codigo,campo:'',mensagem}],http_status?:number):FiscalProviderResult=>({status:'falha',codigo,mensagem,erros,resposta:{codigo,mensagem},...(http_status?{http_status}:{})})
+
+function certificadoDe(request:Pick<FiscalProviderRequest,'certificado'>):CertificadoAberto|FiscalProviderResult{
+ if(!request.certificado)return falha('CERTIFICADO_AUSENTE','Envie o certificado digital A1 da empresa nos Dados fiscais.')
+ try{return abrirCertificado(request.certificado.pfx,request.certificado.senha)}
+ catch(error){return falha('CERTIFICADO_INVALIDO',error instanceof Error?error.message:'Certificado digital inválido.')}
+}
+const ehResultado=(value:unknown):value is FiscalProviderResult=>Boolean(value&&typeof value==='object'&&'status' in value&&'resposta' in value)
+
+/** Nota autorizada a partir do XML da NFS-e (base64 + gzip) e da chave. */
+function emitida(chave:string,xmlBase64:unknown,extra:Row={}):FiscalProviderResult{
+ const nfse=typeof xmlBase64==='string'&&xmlBase64?lerNfse(descompactar(xmlBase64)):{numero:null,dataProcessamento:null,codigoStatus:null,idDps:null}
+ return {status:'emitida',documento_provedor:chave,protocolo:chave,
+  autorizacao:{chave_acesso:chave,...(nfse.numero?{numero:nfse.numero}:{})},
+  resposta:{chave_acesso:chave,numero:nfse.numero,processada_em:nfse.dataProcessamento,...extra}}
+}
+
+async function buscarNfse(ambiente:AmbienteGoverno,certificado:CertificadoAberto,chave:string){
+ const resposta=await chamarGoverno({ambiente,servico:'sefin',metodo:'GET',caminho:`/nfse/${chave}`,certificado})
+ return resposta
+}
+async function cancelamentoRegistrado(ambiente:AmbienteGoverno,certificado:CertificadoAberto,chave:string){
+ const resposta=await chamarGoverno({ambiente,servico:'sefin',metodo:'GET',caminho:`/nfse/${chave}/eventos/${EVENTO_CANCELAMENTO}/1`,certificado})
+ return resposta.status>=200&&resposta.status<300
+}
+const opcoesDe=(payload:Row):OpcoesGoverno=>{
+ const g=(payload.governo||{}) as Row
+ return {regime:String(g.regime||''),informarIm:g.informarIm===true,percentualTributos:g.percentualTributos==null?null:Number(g.percentualTributos)}
+}
+
+export const governoNacionalProvider:FiscalProviderAdapter={
+ id:ID,models:['nfse_nacional'],simulated:false,numbersDocuments:false,
+
+ async emit(request){
+  const certificado=certificadoDe(request)
+  if(ehResultado(certificado))return certificado
+  const dps=request.payload.dps as {infDPS:Row}|undefined
+  if(!dps?.infDPS)return falha('DPS_AUSENTE','A nota não tem DPS montado.')
+  const montado=montarXmlDps(dps,opcoesDe(request.payload))
+  if(montado.problemas.length)return {status:'falha',codigo:'VALIDACAO',mensagem:montado.problemas.map(p=>p.mensagem).join(' '),
+   erros:montado.problemas.map(p=>({codigo:'VALIDACAO',campo:p.campo,mensagem:p.mensagem})),resposta:{codigo:'VALIDACAO'}}
+  const ambiente=request.ambiente
+  try{
+   // 1) A DPS já virou nota? (reenvio depois de rede caída ou de governo fora do ar).
+   const existente=await chamarGoverno({ambiente,servico:'sefin',metodo:'GET',caminho:`/dps/${montado.id}`,certificado})
+   if(existente.status===200&&typeof existente.json?.chaveAcesso==='string'){
+    const chave=existente.json.chaveAcesso,nfse=await buscarNfse(ambiente,certificado,chave)
+    return emitida(chave,nfse.json?.nfseXmlGZipB64,{id_dps:montado.id,reenvio:true})
+   }
+   if(existente.status===401||existente.status===403)return falha('CERTIFICADO_RECUSADO','O governo recusou o certificado digital da empresa (nada foi enviado).',undefined,existente.status)
+   if(existente.status!==404)return desconhecido(`O governo não respondeu à consulta da DPS (HTTP ${existente.status}). A nota fica aguardando e é consultada de novo.`,{http_status:existente.status})
+   // 2) Envio da DPS assinada (síncrono: volta autorizada ou recusada).
+   const xml=assinarXml(montado.xml,'infDPS',certificado)
+   const resposta=await chamarGoverno({ambiente,servico:'sefin',metodo:'POST',caminho:'/nfse',corpo:{dpsXmlGZipB64:compactar(xml)},certificado})
+   const json=resposta.json
+   if(resposta.status>=200&&resposta.status<300&&typeof json?.chaveAcesso==='string')
+    return emitida(json.chaveAcesso,json.nfseXmlGZipB64,{id_dps:montado.id,alertas:alertasGoverno(json)})
+   if(resposta.status>=500||resposta.status===0||resposta.status===429)return desconhecido(`O governo está instável (HTTP ${resposta.status}). A nota fica aguardando e é consultada de novo.`,{http_status:resposta.status})
+   const erros=errosGoverno(json)
+   if(!erros.length)return falha(resposta.status===401||resposta.status===403?'CERTIFICADO_RECUSADO':`HTTP_${resposta.status}`,
+    resposta.status===401||resposta.status===403?'O governo recusou o certificado digital da empresa.':`O governo recusou o envio (HTTP ${resposta.status}).`,undefined,resposta.status)
+   return {status:'falha',codigo:erros[0].codigo,mensagem:erros.map(e=>`${e.codigo}: ${e.mensagem}`).join(' ').slice(0,1000),erros,http_status:resposta.status,resposta:{id_dps:montado.id,erros}}
+  }catch(error){
+   if(error instanceof FalhaRedeGoverno)return desconhecido(`Sem resposta do governo: ${error.message} A nota fica aguardando e é consultada de novo.`)
+   throw error
+  }
+ },
+
+ async consult(request){
+  const certificado=certificadoDe(request)
+  if(ehResultado(certificado))return certificado
+  const chave=request.documento_provedor
+  if(!chave)return desconhecido('Nota sem chave de acesso: use o reenvio (consulta pela DPS).')
+  const cancelamentoPendente=((request as FiscalProviderRequest).payload?.cancelamento_pendente)===true
+  try{
+   if(await cancelamentoRegistrado(request.ambiente,certificado,chave))return {status:'cancelada',documento_provedor:chave,resposta:{chave_acesso:chave,cancelada:true}}
+   const nfse=await buscarNfse(request.ambiente,certificado,chave)
+   if(nfse.status===200){
+    const result=emitida(chave,nfse.json?.nfseXmlGZipB64)
+    // Cancelamento pedido que não chegou ao governo: libera a nota para pedir de novo.
+    return cancelamentoPendente?{...result,codigo:'CANCELAMENTO_NAO_REGISTRADO',mensagem:'O governo não registrou o cancelamento. Peça o cancelamento de novo.'}:result
+   }
+   return desconhecido(`O governo não devolveu a nota (HTTP ${nfse.status}).`,{http_status:nfse.status})
+  }catch(error){
+   if(error instanceof FalhaRedeGoverno)return desconhecido(`Sem resposta do governo: ${error.message}`)
+   throw error
+  }
+ },
+
+ async cancel(request){
+  const certificado=certificadoDe(request)
+  if(ehResultado(certificado))return certificado
+  const chave=request.documento_provedor
+  if(!chave||!/^\d{50}$/.test(chave))return falha('CHAVE_AUSENTE','Nota sem chave de acesso do governo.')
+  const codigo=Number(request.payload.codigo_motivo),motivo=String(request.payload.motivo||'')
+  if(![1,2,9].includes(codigo))return falha('MOTIVO_INVALIDO','Código do motivo: 1 erro na emissão, 2 serviço não prestado, 9 outros.')
+  const pedido=montarXmlCancelamento({chave,cnpj:cnpjDaChave(chave),ambiente:request.ambiente,codigoMotivo:codigo as MotivoCancelamento,motivo})
+  try{
+   const resposta=await chamarGoverno({ambiente:request.ambiente,servico:'sefin',metodo:'POST',caminho:`/nfse/${chave}/eventos`,
+    corpo:{pedidoRegistroEventoXmlGZipB64:compactar(assinarXml(pedido.xml,'infPedReg',certificado))},certificado})
+   if(resposta.status>=200&&resposta.status<300)return {status:'cancelada',documento_provedor:chave,resposta:{chave_acesso:chave,cancelada:true,evento:EVENTO_CANCELAMENTO}}
+   if(resposta.status>=500||resposta.status===429)return desconhecido(`O governo está instável (HTTP ${resposta.status}). O cancelamento é conferido de novo.`)
+   // Já cancelada antes (pedido repetido)? Confere o evento antes de dizer que falhou.
+   if(await cancelamentoRegistrado(request.ambiente,certificado,chave).catch(()=>false))return {status:'cancelada',documento_provedor:chave,resposta:{chave_acesso:chave,cancelada:true}}
+   const erros=errosGoverno(resposta.json)
+   return {status:'falha',codigo:erros[0]?.codigo??`HTTP_${resposta.status}`,mensagem:erros.length?erros.map(e=>`${e.codigo}: ${e.mensagem}`).join(' ').slice(0,1000):`O governo recusou o cancelamento (HTTP ${resposta.status}).`,
+    erros,http_status:resposta.status,resposta:{erros}}
+  }catch(error){
+   if(error instanceof FalhaRedeGoverno)return desconhecido(`Sem resposta do governo: ${error.message} O cancelamento é conferido de novo.`)
+   throw error
+  }
+ },
+
+ async download(request,tipo){
+  const certificado=certificadoDe(request)
+  if(ehResultado(certificado))throw new Error(certificado.mensagem)
+  const chave=String(request.documento_provedor||'')
+  if(tipo==='xml'){
+   const nfse=await buscarNfse(request.ambiente,certificado,chave)
+   if(nfse.status!==200||typeof nfse.json?.nfseXmlGZipB64!=='string')throw new Error(`XML da NFS-e indisponível no governo (HTTP ${nfse.status}).`)
+   return {bytes:Buffer.from(descompactar(nfse.json.nfseXmlGZipB64),'utf8'),content_type:'application/xml'}
+  }
+  // DANFSe (PDF oficial) é gerado pelo ADN.
+  const pdf=await chamarGoverno({ambiente:request.ambiente,servico:'adn',metodo:'GET',caminho:`/danfse/${chave}`,certificado,aceita:'application/pdf'})
+  if(pdf.status!==200||pdf.bytes.subarray(0,4).toString()!=='%PDF')throw new Error(`DANFSe indisponível no governo (HTTP ${pdf.status}).`)
+  return {bytes:pdf.bytes,content_type:'application/pdf'}
+ },
+
+ // O governo não tem "validar sem emitir": conferimos o leiaute e as regras localmente e o certificado ao abrir.
+ async validate(request):Promise<FiscalValidation>{
+  const certificado=certificadoDe(request)
+  const dps=request.payload.dps as {infDPS:Row}|undefined
+  const problemas=dps?.infDPS?montarXmlDps(dps,opcoesDe(request.payload)).problemas:[{campo:'DPS',mensagem:'A nota não tem DPS montado.'}]
+  const erros=[...(ehResultado(certificado)?certificado.erros??[]:[]),...problemas.map(p=>({codigo:'VALIDACAO',campo:p.campo,mensagem:p.mensagem}))]
+  return {valida:!erros.length,pronta_para_emitir:!erros.length,certificado_configurado:!ehResultado(certificado),ambiente:request.ambiente,sistema:'Emissor Nacional (API do governo)',
+   avisos:['Conferência local do leiaute 1.02 e das regras do governo. A validação final é feita pelo governo na emissão.'],erros}
+ },
+}

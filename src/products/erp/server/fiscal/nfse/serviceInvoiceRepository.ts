@@ -14,6 +14,9 @@ import type {FiscalProviderResult} from '../../../shared/fiscalContracts'
 import {providerCredential,recordCredentialTest} from '../credenciais'
 import {readOfficialDocument,storeOfficialDocuments} from '../documentosOficiais'
 import {buildDps,nfseAccessKey,simulatedNfseXml} from './dps'
+import {PROVEDOR_GOVERNO,rotaDaEmpresa} from './rotaEmissao'
+import {openFiscalCertificate} from '../certificados'
+import {montarXmlDps,type OpcoesGoverno} from '../governo/xmlDps'
 import {financialCompositionSql,reverseErpPayment} from '../../core/repository'
 import {assertErpPeriodOpen} from '../../contabilidade/periodRepository'
 import {fiscalPdfPath,uploadFiscalPdf,readFiscalPdf} from '../pdf/fiscalPdfStorage'
@@ -25,7 +28,8 @@ const SIMULATOR='simulador_local'
 const isSim=(row:Row)=>!row.provedor||row.provedor===SIMULATOR
 const providerOf=(row:Row)=>getFiscalProvider(isSim(row)?SIMULATOR:String(row.provedor))
 const ambienteOf=(row:Row)=>(row.ambiente==='producao'?'producao':'homologacao') as 'homologacao'|'producao'
-const request=(row:Row,payload:Record<string,unknown>={},extra:{credencial?:string;chave_idempotencia?:string}={})=>({ambiente:ambienteOf(row),referencia_externa:String(row.referencia_externa),payload,token_secret_ref:'',
+type Extra={credencial?:string;chave_idempotencia?:string;certificado?:{pfx:Buffer;senha:string}}
+const request=(row:Row,payload:Record<string,unknown>={},extra:Extra={})=>({ambiente:ambienteOf(row),referencia_externa:String(row.referencia_externa),payload,token_secret_ref:'',
  ...(row.provedor_documento_id?{documento_provedor:String(row.provedor_documento_id)}:{}),...extra})
 const markers={demo:true,simulado:true,sem_validade_fiscal:true,aviso:SIMULATION_NOTICE}
 const markersOf=(row:Row)=>isSim(row)?markers:{}
@@ -51,6 +55,8 @@ function publicRecord(row:Row):Row & {id:string}{
   // Nota real: só há PDF e XML oficiais depois da autorização (vêm do provedor).
   pdf_url:sim||final?`/api/erp/notas-servico/${row.id}/pdf`:null,xml_url:final?`/api/erp/notas-servico/${row.id}/xml`:null,
   envio_incerto:(row.integracao_snapshot as Row)?.envio_incerto===true,
+  // Rota da nota real (governo ou provedor) e o motivo; governo_nacional = emitida pela API do governo, sem custo.
+  rota_emissao:((row.integracao_snapshot as Row)?.rota||null) as Row|null,pelo_governo:row.provedor===PROVEDOR_GOVERNO,
   cancelamento_pendente:cancelamento?.pendente===true,cancelamento_mensagem:cancelamento?.mensagem??null,
   retencoes:(row.integracao_snapshot as Row)?.retencoes||null,resposta_provedor:{erros:row.status==='falha'?(resposta.erros||[]):[]}}
 }
@@ -92,7 +98,8 @@ async function replay(client:SQLClient,company:number,actor:number,row:Row,actio
 function version(row:Row,expected:number){if(Number(row.versao)!==expected)throw new ErpDomainError('STALE_VERSION','A nota mudou. Consulte os dados atuais antes de confirmar.',409)}
 async function fiscalConfig(client:SQLClient,company:number){
  return (await query(client,`SELECT id,cnpj,razao_social,nome_fantasia,inscricao_municipal,regime_tributario,ambiente,provedor,endereco_logradouro,endereco_numero,
-  endereco_bairro,endereco_codigo_municipio,endereco_municipio,endereco_uf,endereco_cep,serie_dps,aliquota_iss_padrao,ibscbs_cst_padrao,ibscbs_classificacao_padrao
+  endereco_bairro,endereco_codigo_municipio,endereco_municipio,endereco_uf,endereco_cep,serie_dps,aliquota_iss_padrao,ibscbs_cst_padrao,ibscbs_classificacao_padrao,
+  nfse_rota,serie_dps_governo,serie_dps_governo_teste,governo_informar_im,percentual_tributos_aproximado
   FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1`,[company]))[0]||null
 }
 function issuerSnapshot(config:Row|null,company:number,sim=true){
@@ -159,13 +166,17 @@ export async function createServiceInvoice(company:number,actor:number,input:Ser
   const refs=await references(client,company,data)
   let created:Row
   if(real){
-   const provider=getFiscalProvider(String(config!.provedor))
+   // Rota da NFS-e: API do governo (gratuita) quando tudo está pronto; senão o provedor da empresa (governo/README.md).
+   const rota=await rotaDaEmpresa(client,company,config!)
+   if(rota.destino==='bloqueada')throw new ErpDomainError('VALIDATION_ERROR',rota.motivo,422)
+   const provedorNota=rota.destino==='governo'?PROVEDOR_GOVERNO:String(config!.provedor)
+   const provider=getFiscalProvider(provedorNota)
    const mark={}
    created=(await query(client,`INSERT INTO erp.notas_fiscais(empresa_id,entidade_id,venda_id,configuracao_fiscal_id,tipo,direcao,status,referencia_externa,provedor,ambiente,modelo_emissao,data_competencia,codigo_municipio_emissao,codigo_municipio_prestacao,valor_servicos,valor_total,emitente_snapshot,destinatario_snapshot,integracao_snapshot,metadata,criado_por,atualizado_por)
    VALUES($1,$2,$3,$4,'nfse','saida','rascunho',$5,$6,$7,$8,$9,$10,$11,$12,$12,$13::jsonb,$14::jsonb,$15::jsonb,$16::jsonb,$17,$17) RETURNING *`,
-   [company,data.cliente_id,data.venda_id||null,config!.id,external,config!.provedor,config!.ambiente==='producao'?'producao':'homologacao',data.modelo_emissao,data.data_competencia,
+   [company,data.cliente_id,data.venda_id||null,config!.id,external,provedorNota,config!.ambiente==='producao'?'producao':'homologacao',data.modelo_emissao,data.data_competencia,
     config!.endereco_codigo_municipio||null,data.codigo_municipio_prestacao,total.total,JSON.stringify(issuerSnapshot(config,company,false)),JSON.stringify({...refs.customer,...mark}),
-    JSON.stringify({numeracao:provider.numbersDocuments?'provedor':'erp'}),JSON.stringify({observacoes:data.observacoes,retencoes_federais:data.retencoes_federais}),actor]))[0]
+    JSON.stringify({numeracao:provider.numbersDocuments?'provedor':'erp',rota:{destino:rota.destino,motivo:rota.motivo,decidida_em:new Date().toISOString()}}),JSON.stringify({observacoes:data.observacoes,retencoes_federais:data.retencoes_federais}),actor]))[0]
   }else{
    created=(await query(client,`INSERT INTO erp.notas_fiscais(empresa_id,entidade_id,venda_id,tipo,direcao,status,numero,serie,referencia_externa,provedor,ambiente,modelo_emissao,data_competencia,codigo_municipio_emissao,codigo_municipio_prestacao,numero_dps,serie_dps,numero_rps,serie_rps,valor_servicos,valor_total,emitente_snapshot,destinatario_snapshot,integracao_snapshot,metadata,criado_por,atualizado_por)
    VALUES($1,$2,$3,'nfse','saida','rascunho',$4,'DEMO',$5,$6,'homologacao',$7,$8,COALESCE($17,'2304400'),$9,$10,'1',$10,'DEMO',$11,$11,$12::jsonb,$13::jsonb,$14::jsonb,$15::jsonb,$16,$16) RETURNING *`,
@@ -212,7 +223,9 @@ async function prepareDps(client:SQLClient,company:number,row:Row,detail:Awaited
  // Cadastro posterior não pode alterar silenciosamente o tomador já revisado.
  // Editar o rascunho atualiza essa mesma fotografia usada no PDF e no XML.
  const customer=(row.destinatario_snapshot||{}) as Row
- const serie=String(config?.serie_dps||'1')
+ // Nota pela API do governo: série própria (produção ou teste), separada da série do provedor.
+ const governo=row.provedor===PROVEDOR_GOVERNO
+ const serie=governo?String((ambienteOf(row)==='producao'?config?.serie_dps_governo:config?.serie_dps_governo_teste)||(ambienteOf(row)==='producao'?'900':'901')):String(config?.serie_dps||'1')
  // Provedor que numera (ex.: Notaas): o número vem na autorização; o DPS vai sem número próprio do ERP.
  const providerNumbers=!isSim(row)&&(row.integracao_snapshot as Row)?.numeracao==='provedor'
  let numero=/^\d+$/.test(String(row.numero_dps||''))&&row.serie_dps===serie?Number(row.numero_dps):0
@@ -224,7 +237,13 @@ async function prepareDps(client:SQLClient,company:number,row:Row,detail:Awaited
   municipioPrestacao:data.codigo_municipio_prestacao,config,customer,items:totals.items.map(item=>({...item,servico:services.find(s=>Number(s.id)===item.item_id)||{}})),
   totals,aliquotaIss:data.aliquota_iss,issRetido:data.iss_retido,retencoesFederais:totals.retencoes_federais,observacoes:data.observacoes})
  if(built.issues.length)throw new ErpDomainError('VALIDATION_ERROR',`A nota tem ${built.issues.length} campo(s) que o provedor recusaria: ${built.issues.map(i=>i.mensagem).join(' ')}`,422,{campos:built.issues})
- return {...built,config,serie,numero}
+ // Regras do governo além das do ERP (ex.: percentual de tributos, MEI sem retenção): recusadas antes do envio.
+ const governoOpcoes=governo?opcoesGoverno(config):null
+ if(governoOpcoes){
+  const problemas=montarXmlDps(built.dps as unknown as {infDPS:Row},governoOpcoes).problemas
+  if(problemas.length)throw new ErpDomainError('VALIDATION_ERROR',`A nota tem ${problemas.length} campo(s) que o governo recusaria: ${problemas.map(i=>i.mensagem).join(' ')}`,422,{campos:problemas})
+ }
+ return {...built,config,serie,numero,governo:governoOpcoes}
 }
 
 // Autorização: número da NFS-e, código de verificação e chave de acesso (50 posições, ambiente de homologação).
@@ -361,14 +380,40 @@ export async function actOnServiceInvoice(company:number,actor:number,id:number,
 const cancelamentoOf=(row:Row)=>(((row.resposta_provedor||{}) as Row).cancelamento||null) as Row|null
 const snapshotOf=(row:Row)=>(row.integracao_snapshot||{}) as Row
 
-async function credentialFor(client:SQLClient,company:number,row:Row){
+const opcoesGoverno=(config:Row|null):OpcoesGoverno=>({regime:String(config?.regime_tributario||''),informarIm:config?.governo_informar_im===true,
+ percentualTributos:config?.percentual_tributos_aproximado==null?null:Number(config.percentual_tributos_aproximado)})
+type Credential={chave:string;certificado?:{pfx:Buffer;senha:string}}
+/** Credencial da nota: a chave do provedor (Notaas) ou, na API do governo, o certificado A1 aberto em memória. */
+async function credentialFor(client:SQLClient,company:number,row:Row):Promise<Credential>{
+ // Lido na mesma transação (a nota está travada): o certificado ativo é o da configuração desta nota.
+ if(row.provedor===PROVEDOR_GOVERNO)return {chave:'',certificado:await runWithErpTransactionClient(client,()=>openFiscalCertificate(company))}
  const credential=await providerCredential(client,company,row.configuracao_fiscal_id,String(row.provedor))
  if(!credential)throw new ErpDomainError('VALIDATION_ERROR','Configure a chave do provedor fiscal nos dados fiscais da empresa antes de emitir.',422)
- return credential
+ return {chave:credential.chave}
+}
+const credentialExtra=(credential:Credential)=>({credencial:credential.chave,...(credential.certificado?{certificado:credential.certificado}:{})})
+
+/** Antes do primeiro envio (ou do reenvio de nota recusada), confere a rota de novo: certificado, município ou a escolha
+ * da empresa podem ter mudado desde o rascunho. Nota já aceita por alguém, ou com envio incerto, nunca muda de rota. */
+async function confirmRoute(client:SQLClient,company:number,actor:number,row:Row){
+ if(row.provedor_documento_id||snapshotOf(row).envio_incerto===true||!['rascunho','falha'].includes(String(row.status)))return row
+ const config=await fiscalConfig(client,company)
+ if(!config||config.provedor===SIMULATOR||Number(config.id)!==Number(row.configuracao_fiscal_id))return row
+ const rota=await rotaDaEmpresa(client,company,config)
+ if(rota.destino==='bloqueada')throw new ErpDomainError('VALIDATION_ERROR',rota.motivo,422)
+ const provedor=rota.destino==='governo'?PROVEDOR_GOVERNO:String(config.provedor)
+ if(provedor===row.provedor)return row
+ const provider=getFiscalProvider(provedor)
+ const updated=(await query(client,`UPDATE erp.notas_fiscais SET provedor=$3,numero_dps=NULL,serie_dps=NULL,integracao_snapshot=integracao_snapshot||$4::jsonb,versao=versao+1,atualizado_por=$5
+  WHERE empresa_id=$1 AND id=$2 RETURNING *`,[company,row.id,provedor,JSON.stringify({numeracao:provider.numbersDocuments?'provedor':'erp',
+  rota:{destino:rota.destino,motivo:rota.motivo,decidida_em:new Date().toISOString()}}),actor]))[0]
+ await history(client,company,actor,updated,'rota_alterada',row.status,updated.status,{de:row.provedor,para:provedor,motivo:rota.motivo})
+ return updated
 }
 
 /** Emitir, consultar ou cancelar uma nota real. Devolve a nota atualizada (ainda dentro da transação). */
 async function realAction(client:SQLClient,company:number,actor:number,row:Row,data:ReturnType<typeof serviceInvoiceActionSchema.parse>):Promise<Row>{
+ if(data.acao==='emitir'&&['rascunho','falha'].includes(String(row.status)))row=await confirmRoute(client,company,actor,row)
  const provider=providerOf(row),credential=await credentialFor(client,company,row),before=String(row.status)
  if(data.acao==='emitir'){
   if(!['rascunho','falha'].includes(before))throw new ErpDomainError('INVALID_STATE','A nota já foi enviada ou finalizada.',409)
@@ -378,19 +423,22 @@ async function realAction(client:SQLClient,company:number,actor:number,row:Row,d
   if(Number(row.valor_total)<=0)throw new ErpDomainError('VALIDATION_ERROR','O total da nota deve ser maior que zero.')
   const prepared=await prepareDps(client,company,row,detail)
   const customer=(row.destinatario_snapshot||{}) as Row
-  const payload={dps:prepared.dps,tomador:{cidade:customer.cidade??null,uf:customer.uf??null}}
+  const payload={dps:prepared.dps,tomador:{cidade:customer.cidade??null,uf:customer.uf??null},...(prepared.governo?{governo:prepared.governo}:{})}
   // Mesma nota com os mesmos dados → mesma chave: repetir o envio nunca gera outra nota no provedor.
   const chave=`${row.referencia_externa}:${fingerprint(payload).slice(0,24)}`
-  const result=await provider.emit(request(row,payload,{credencial:credential.chave,chave_idempotencia:chave}))
+  const result=await provider.emit(request(row,payload,{...credentialExtra(credential),chave_idempotencia:chave}))
   const incerto=result.status==='resultado_desconhecido'&&!result.documento_provedor
   const status=result.status==='falha'?'falha':'aguardando_retorno'
   const snapshot={dps:prepared.dps,retencoes:prepared.retencoes,valor_liquido:prepared.valorLiquido,envio:{payload,chave_idempotencia:chave},envio_incerto:incerto}
   let updated=(await query(client,`UPDATE erp.notas_fiscais SET status=$3,emitente_snapshot=$4::jsonb,integracao_snapshot=integracao_snapshot||$5::jsonb,payload_enviado=$6::jsonb,
    provedor_documento_id=COALESCE($7,CASE WHEN status='falha' THEN NULL ELSE provedor_documento_id END),protocolo=COALESCE($7,protocolo),
-   resposta_provedor=$8::jsonb,erro_codigo=$9,erro_mensagem=$10,codigo_municipio_emissao=COALESCE($11,codigo_municipio_emissao),versao=versao+1,atualizado_por=$12
+   resposta_provedor=$8::jsonb,erro_codigo=$9,erro_mensagem=$10,codigo_municipio_emissao=COALESCE($11,codigo_municipio_emissao),versao=versao+1,atualizado_por=$12,
+   numero_dps=COALESCE($13,numero_dps),serie_dps=COALESCE($14,serie_dps)
    WHERE empresa_id=$1 AND id=$2 RETURNING *`,[company,row.id,status,JSON.stringify(issuerSnapshot(prepared.config,company,false)),JSON.stringify(snapshot),JSON.stringify(payload),
    result.documento_provedor??null,JSON.stringify({...result.resposta,codigo:result.codigo??null,mensagem:result.mensagem??null,...(result.erros?{erros:result.erros}:{})}),
-   status==='falha'?result.codigo??'REJEITADA':null,status==='falha'?result.mensagem??'O provedor recusou a nota.':null,prepared.config?.endereco_codigo_municipio||null,actor]))[0]
+   status==='falha'?result.codigo??'REJEITADA':null,status==='falha'?result.mensagem??'O provedor recusou a nota.':null,prepared.config?.endereco_codigo_municipio||null,actor,
+   // Quem numera é o ERP (API do governo): o número e a série da DPS ficam na nota.
+   prepared.numero?String(prepared.numero):null,prepared.numero?prepared.serie:null]))[0]
   await recordOperation(client,company,actor,updated,'emitir',data.chave_operacao,data)
   await history(client,company,actor,updated,'enviada',before,status,{codigo:result.codigo??null,mensagem:result.mensagem??null,envio_incerto:incerto})
   // O provedor pode já devolver o resultado final (ex.: reenvio idempotente de nota já emitida).
@@ -400,14 +448,14 @@ async function realAction(client:SQLClient,company:number,actor:number,row:Row,d
  if(data.acao==='consultar'){
   const pendingCancel=before==='emitida'&&cancelamentoOf(row)?.pendente===true
   if(before!=='aguardando_retorno'&&!pendingCancel)throw new ErpDomainError('INVALID_STATE','A nota não está aguardando resultado do provedor.',409)
-  return (await refreshInTransaction(client,company,actor,row,credential.chave)).row
+  return (await refreshInTransaction(client,company,actor,row,credential)).row
  }
  // cancelar
  if(before!=='emitida')throw new ErpDomainError('INVALID_STATE','Só notas emitidas podem ser canceladas.',409)
  if(cancelamentoOf(row)?.pendente===true)throw new ErpDomainError('INVALID_STATE','O cancelamento desta nota já está em andamento na prefeitura.',409)
  if(!data.codigo_motivo)throw new ErpDomainError('VALIDATION_ERROR','Informe o código do motivo do cancelamento (1 erro na emissão, 2 serviço não prestado, 9 outros).',422,{campos:[{campo:'cMotivo',mensagem:'Obrigatório.'}]})
  if(!data.motivo||data.motivo.length<15)throw new ErpDomainError('VALIDATION_ERROR','A justificativa do cancelamento precisa ter ao menos 15 caracteres.',422,{campos:[{campo:'xMotivo',mensagem:'Mínimo de 15 caracteres.'}]})
- const result=await provider.cancel(request(row,{codigo_motivo:data.codigo_motivo,motivo:data.motivo},{credencial:credential.chave}))
+ const result=await provider.cancel(request(row,{codigo_motivo:data.codigo_motivo,motivo:data.motivo},credentialExtra(credential)))
  if(result.status==='falha')throw new ErpDomainError('PROVIDER_REJECTED',result.mensagem??'O provedor recusou o cancelamento.',422,{campos:result.erros??[]})
  if(result.status==='cancelada')return (await applyProviderResult(client,company,actor,row,result,{motivo:data.motivo})).row
  // Pedido aceito: a nota segue emitida até a prefeitura confirmar; o estorno das retenções só vem com a confirmação.
@@ -421,10 +469,10 @@ async function realAction(client:SQLClient,company:number,actor:number,row:Row,d
 
 /** Busca no provedor a situação da nota e aplica. Nota com envio incerto (sem id): reenvia exatamente o mesmo pedido,
  * com a mesma chave de idempotência — o provedor devolve a nota original em vez de criar outra. */
-async function refreshInTransaction(client:SQLClient,company:number,actor:number,row:Row,credencial:string){
+async function refreshInTransaction(client:SQLClient,company:number,actor:number,row:Row,credential:Credential){
  const provider=providerOf(row),snapshot=snapshotOf(row),envio=(snapshot.envio||null) as Row|null
  if(!row.provedor_documento_id&&snapshot.envio_incerto===true&&envio){
-  const result=await provider.emit(request(row,envio.payload as Record<string,unknown>,{credencial,chave_idempotencia:String(envio.chave_idempotencia)}))
+  const result=await provider.emit(request(row,envio.payload as Record<string,unknown>,{...credentialExtra(credential),chave_idempotencia:String(envio.chave_idempotencia)}))
   if(result.status==='resultado_desconhecido'&&!result.documento_provedor)return {row,result,aplicado:false}
   if(result.status==='falha'&&!result.documento_provedor){
    const updated=(await query(client,`UPDATE erp.notas_fiscais SET status='falha',integracao_snapshot=integracao_snapshot||'{"envio_incerto":false}'::jsonb,
@@ -438,7 +486,7 @@ async function refreshInTransaction(client:SQLClient,company:number,actor:number
   if(result.status==='aguardando_retorno')return {row,result,aplicado:true}
   return {...(await applyProviderResult(client,company,actor,row,result)),result}
  }
- const result=await provider.consult(request(row,{},{credencial}))
+ const result=await provider.consult(request(row,{cancelamento_pendente:cancelamentoOf(row)?.pendente===true},credentialExtra(credential)))
  return {...(await applyProviderResult(client,company,actor,row,result)),result}
 }
 
@@ -493,7 +541,7 @@ export async function refreshProviderNote(company:number,actor:number,id:number)
   const pending=row.status==='aguardando_retorno'||(row.status==='emitida'&&cancelamentoOf(row)?.pendente===true)
   if(!pending)return {aplicado:false,motivo:'sem_pendencia',status:String(row.status),final:false}
   const credential=await credentialFor(client,company,row)
-  const done=await refreshInTransaction(client,company,actor,row,credential.chave)
+  const done=await refreshInTransaction(client,company,actor,row,credential)
   return {aplicado:done.aplicado,status:String(done.row.status),final:done.aplicado&&['emitida','cancelada'].includes(String(done.row.status))}
  })
  if(out.final)await fetchOfficialDocuments(company,id).catch(()=>undefined)
@@ -504,6 +552,11 @@ export async function refreshProviderNote(company:number,actor:number,id:number)
 export async function fetchOfficialDocuments(company:number,id:number){
  const [row]=await runQuery<Row>(`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND id=$2 AND tipo='nfse' AND direcao='saida'`,[company,id])
  if(!row||isSim(row)||!['emitida','cancelada'].includes(String(row.status)))return {guardados:[],falhas:[]}
+ if(row.provedor===PROVEDOR_GOVERNO){
+  const certificado=await openFiscalCertificate(company).catch(()=>null)
+  if(!certificado)return {guardados:[],falhas:['certificado']}
+  return storeOfficialDocuments({company,note:row,provider:providerOf(row),credencial:'',certificado})
+ }
  const credential=await providerCredential(null,company,row.configuracao_fiscal_id,String(row.provedor))
  if(!credential)return {guardados:[],falhas:['credencial']}
  return storeOfficialDocuments({company,note:row,provider:providerOf(row),credencial:credential.chave})
@@ -521,8 +574,8 @@ export async function validateServiceInvoiceAtProvider(company:number,actor:numb
   const detail=await runWithErpTransactionClient(client,()=>getServiceInvoice(company,id))
   const prepared=await prepareDps(client,company,row,detail)
   const customer=(row.destinatario_snapshot||{}) as Row
-  const validation=await provider.validate(request(row,{dps:prepared.dps,tomador:{cidade:customer.cidade??null,uf:customer.uf??null}},{credencial:credential.chave}))
-  await recordCredentialTest(client,company,row.configuracao_fiscal_id,String(row.provedor),{valida:validation.valida,pronta_para_emitir:validation.pronta_para_emitir,
+  const validation=await provider.validate(request(row,{dps:prepared.dps,tomador:{cidade:customer.cidade??null,uf:customer.uf??null},...(prepared.governo?{governo:prepared.governo}:{})},credentialExtra(credential)))
+  if(row.provedor!==PROVEDOR_GOVERNO)await recordCredentialTest(client,company,row.configuracao_fiscal_id,String(row.provedor),{valida:validation.valida,pronta_para_emitir:validation.pronta_para_emitir,
    certificado_configurado:validation.certificado_configurado,municipio:validation.municipio??null,sistema:validation.sistema??null,codigo:validation.codigo??null})
   return validation
  })

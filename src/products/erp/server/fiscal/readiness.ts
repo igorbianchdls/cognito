@@ -7,6 +7,7 @@ import { getErpDatabaseContext } from '@/lib/erpDatabaseContext'
 import { ErpDomainError } from '../../shared/erpErrors'
 import { getFiscalProviderSettings, getFiscalSettings } from './settings'
 import { validCnpj } from './nfse/dps'
+import { getGovernoConfig } from './governo/configuracao'
 import { preflightSaleFiscal } from '../servicos/ordensServicoRepository'
 
 type Row = Record<string, unknown>
@@ -22,13 +23,16 @@ function context(company: number) {
 /** Dados fiscais e provedor num só lugar (sem a chave: só se está salva e o final dela). */
 export async function fiscalSituation(company: number) {
   context(company)
-  const [{ record }, provider] = await Promise.all([getFiscalSettings(company), getFiscalProviderSettings(company)])
+  const [{ record }, provider, governo] = await Promise.all([getFiscalSettings(company), getFiscalProviderSettings(company), getGovernoConfig(company).catch(() => null)])
   const credencial = (provider.credenciais as Record<string, { configurada: boolean; final: string | null; validada_em: unknown }>)[String(provider.provedor)]
   return {
     dados: record,
     provedor: { atual: provider.provedor, ambiente: provider.ambiente, real: provider.provedor !== 'simulador_local',
       chave_salva: Boolean(credencial?.configurada), chave_final: credencial?.final ?? null, chave_validada_em: credencial?.validada_em ?? null },
     modo: provider.provedor === 'simulador_local' ? 'simulado' : provider.ambiente === 'producao' ? 'real_producao' : 'real_homologacao',
+    // NFS-e: rota pela API do governo (gratuita) ou pelo provedor, e por quê (governo/README.md).
+    nfse_governo: governo?.configurado ? { rota: governo.nfse_rota, notas_novas: governo.decisao.destino, motivo: governo.decisao.motivo,
+      automatica_daria: governo.decisao_automatica.destino, notas_mes_pelo_governo: governo.mes.pelo_governo } : null,
   }
 }
 
@@ -54,6 +58,12 @@ export async function fiscalReadiness(company: number, input: z.infer<typeof fis
   if (!situation.provedor.real) add('provedor', 'todas', 'bloqueia', 'A empresa está no simulador: as notas não têm validade fiscal. Ligue a Notaas nos Dados fiscais (chave, certificado A1 na Notaas e ambiente).')
   else if (!situation.provedor.chave_salva) add('provedor', 'todas', 'bloqueia', 'Provedor real escolhido, mas sem a chave salva nos Dados fiscais.')
   else if (situation.provedor.ambiente === 'homologacao') add('provedor', 'todas', 'conferir', 'Provedor em homologação: as notas são de teste. Troque para produção quando os testes passarem.')
+  const gov = situation.nfse_governo
+  if (situation.provedor.real && gov) {
+    if (gov.notas_novas === 'bloqueada') add('provedor', 'nfse', 'bloqueia', `NFS-e pelo governo: ${gov.motivo}`)
+    else if (gov.rota === 'provedor' && gov.automatica_daria === 'governo') add('provedor', 'nfse', 'conferir', 'A NFS-e pode sair de graça pela API do governo: ligue a rota automática em Dados fiscais.')
+    else if (gov.rota === 'automatico' && gov.notas_novas !== 'governo') add('provedor', 'nfse', 'conferir', `NFS-e sai pelo provedor, não pelo governo: ${gov.motivo}`)
+  }
 
   const [counts] = await runQuery<Row>(`SELECT
       (SELECT count(*) FROM erp.servicos s WHERE s.empresa_id = e.empresa_id AND s.ativo AND s.excluido_em IS NULL)::int AS servicos,

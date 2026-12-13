@@ -1,6 +1,11 @@
-# Notas de serviço — NFS-e simulada (NS)
+# Notas de serviço — NFS-e (NS)
 
-Hoje toda NFS-e é **simulada**: sem validade fiscal, nada é enviado à prefeitura nem à Receita. As validações seguem o padrão da NFS-e Nacional (DPS), como um provedor real validaria.
+A NFS-e segue o provedor dos dados fiscais da empresa:
+
+- **Simulador**: sem validade fiscal.
+- **Provedor real**: nota com validade fiscal, que sai **de graça pela API do governo** (Sefin Nacional) quando o município usa o Emissor Nacional e o certificado A1 está válido. Senão, sai pela Notaas.
+
+As validações seguem o padrão da NFS-e Nacional (DPS).
 Caminhos relativos a `src/products/erp/server/`. Legenda no [README](README.md).
 
 ## Ciclo de vida
@@ -45,3 +50,15 @@ emitida → cancelada          rascunho → excluída
 | NS-21 | Emissão em lote só para vendas de serviço confirmadas, com nota montada dos itens e totais exatos da venda; ajustes de total ou competência futura exigem emissão individual. Itens concluídos nunca são reenviados. | `mcpcore/domains/erp/workflows/repository.ts` | "Venda com competência futura ou ajustes de total exige preparar a nota individualmente no ERP." | 🧪 VEN-2026-0159 → nota nº 18 |
 | NS-22 | XML só para nota autorizada (inclusive cancelada); PDF existe também para rascunho. Links expiram. | `getServiceInvoiceXml()`, `getServiceInvoicePdf()` | "XML disponível só para notas autorizadas." | 🧪 |
 | NS-23 | Uma configuração fiscal por CNPJ. | `fiscal/settings.ts` | "Já existe uma configuração fiscal com esse CNPJ." | ❌ |
+
+## Rota (governo ou provedor)
+
+Detalhes em [`server/fiscal/governo/README.md`](../server/fiscal/governo/README.md).
+
+| # | Regra | Onde | Mensagem | Teste |
+|---|---|---|---|---|
+| NS-30 | Cada NFS-e de empresa com provedor real tem rota `governo` ou `provedor`, decidida na criação e conferida antes do envio. O motivo fica na nota. Nota já aceita ou com envio incerto não troca de rota. | `fiscal/nfse/rotaEmissao.ts` → `decidirRota()`; `serviceInvoiceRepository.ts` → `confirmRoute()` | "Município no Emissor Nacional e certificado válido: emitida pela API do governo, sem custo." / evento `rota_alterada` | 🧪 `erp:fiscal-governo-smoke`, `erp:fiscal-governo-fluxo` |
+| NS-31 | Governo só com: chave geral ligada, certificado A1 válido do mesmo CNPJ, município no Emissor Nacional, percentual aproximado de tributos (salvo MEI) e, em produção, uma nota autorizada pelo governo em homologação. Com a rota forçada no governo, falta de certificado ou chave desligada bloqueia. | `decidirRota()` | "… A empresa escolheu emitir sempre pelo governo: ajuste nos Dados fiscais." | 🧪 |
+| NS-32 | Governo fora do ar: a nota fica aguardando e é consultada pela DPS. Nunca é reenviada pela Notaas. | `providers/governoNacional.ts` → `emit()` | — | 🧪 |
+| NS-33 | Na rota do governo o ERP numera por série própria (900 em produção, 901 em homologação), diferente da série do provedor. | `prepareDps()`; `fiscal/settings.ts` | "As séries precisam ser diferentes entre si e da série do provedor …" | 🧪 |
+| NS-34 | O que o governo recusaria (alíquota no Simples, IM sem cadastro, totais de tributos) é barrado antes do envio. | `fiscal/governo/xmlDps.ts` → `montarXmlDps()` | Mensagens de `problemas` | 🧪 |

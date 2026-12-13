@@ -1608,6 +1608,24 @@ export const ERP_API_ROUTES = [
     "transportOnlyFiscal": false
   },
   {
+    "path": "/api/erp/notas-servico/configuracao/governo",
+    "route": "src/app/api/erp/notas-servico/configuracao/governo/route.ts",
+    "handler": "src/products/erp/api/handlers/notas-servico/governo.ts",
+    "methods": [
+      "GET",
+      "PUT"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.configuracoes.gerenciar",
+      "erp.vendas.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
     "path": "/api/erp/notas-servico/configuracao/provedor",
     "route": "src/app/api/erp/notas-servico/configuracao/provedor/route.ts",
     "handler": "src/products/erp/api/handlers/notas-servico/provedor.ts",

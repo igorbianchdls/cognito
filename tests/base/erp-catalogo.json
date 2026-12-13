@@ -1,5 +1,5 @@
 {
- "date": "2026-12-13T01:01:50.079Z",
+ "date": "2026-12-13T19:31:58.377Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -7222,6 +7222,76 @@
    "column_default": "false",
    "numeric_precision": null,
    "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "column_name": "nfse_rota",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'automatico'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "column_name": "serie_dps_governo",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'900'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "column_name": "serie_dps_governo_teste",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'901'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "column_name": "governo_informar_im",
+   "data_type": "boolean",
+   "udt_name": "bool",
+   "is_nullable": "NO",
+   "column_default": "false",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "column_name": "percentual_tributos_aproximado",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 5,
+   "numeric_scale": 2,
    "is_identity": "NO",
    "is_generated": "NEVER",
    "generation_expression": null
@@ -18658,6 +18728,160 @@
    "udt_name": "jsonb",
    "is_nullable": "NO",
    "column_default": "'{}'::jsonb",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "nfse_municipios",
+   "column_name": "codigo_ibge",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "nfse_municipios",
+   "column_name": "nome",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "nfse_municipios",
+   "column_name": "uf",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "nfse_municipios",
+   "column_name": "aderente_ambiente_nacional",
+   "data_type": "boolean",
+   "udt_name": "bool",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "nfse_municipios",
+   "column_name": "aderente_emissor_nacional",
+   "data_type": "boolean",
+   "udt_name": "bool",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "nfse_municipios",
+   "column_name": "regimes_permitidos",
+   "data_type": "ARRAY",
+   "udt_name": "_text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "nfse_municipios",
+   "column_name": "origem",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'api'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "nfse_municipios",
+   "column_name": "parametros",
+   "data_type": "jsonb",
+   "udt_name": "jsonb",
+   "is_nullable": "NO",
+   "column_default": "'{}'::jsonb",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "nfse_municipios",
+   "column_name": "observacao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "nfse_municipios",
+   "column_name": "verificado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "nfse_municipios",
+   "column_name": "atualizado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
    "numeric_precision": null,
    "numeric_scale": null,
    "is_identity": "NO",
@@ -35093,6 +35317,22 @@
   {
    "schema": "erp",
    "table_name": "configuracoes_fiscais",
+   "name": "configuracoes_fiscais_nfse_rota_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((nfse_rota = ANY (ARRAY['automatico'::text, 'governo'::text, 'provedor'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "name": "configuracoes_fiscais_percentual_tributos_aproximado_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((percentual_tributos_aproximado IS NULL) OR ((percentual_tributos_aproximado >= (0)::numeric) AND (percentual_tributos_aproximado <= 99.99))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "configuracoes_fiscais",
    "name": "configuracoes_fiscais_pkey",
    "type": "p",
    "validated": true,
@@ -35125,10 +35365,34 @@
   {
    "schema": "erp",
    "table_name": "configuracoes_fiscais",
+   "name": "configuracoes_fiscais_serie_dps_governo_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((serie_dps_governo ~ '^([0-9]{1,4}|[0-4][0-9]{4})$'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "name": "configuracoes_fiscais_serie_dps_governo_teste_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((serie_dps_governo_teste ~ '^([0-9]{1,4}|[0-4][0-9]{4})$'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "configuracoes_fiscais",
    "name": "configuracoes_fiscais_serie_nfe_check",
    "type": "c",
    "validated": true,
    "definition": "CHECK (((serie_nfe IS NULL) OR ((serie_nfe >= 0) AND (serie_nfe <= 889))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "name": "configuracoes_fiscais_series_governo_chk",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((serie_dps_governo <> serie_dps_governo_teste) AND (serie_dps_governo <> serie_dps) AND (serie_dps_governo_teste <> serie_dps)))"
   },
   {
    "schema": "erp",
@@ -39657,6 +39921,62 @@
    "type": "u",
    "validated": true,
    "definition": "UNIQUE (empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "nfse_municipios",
+   "name": "nfse_municipios_codigo_ibge_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((codigo_ibge ~ '^[0-9]{7}$'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "nfse_municipios",
+   "name": "nfse_municipios_nome_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((nome IS NULL) OR ((length(nome) >= 1) AND (length(nome) <= 120))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "nfse_municipios",
+   "name": "nfse_municipios_observacao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((observacao IS NULL) OR (length(observacao) <= 500)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "nfse_municipios",
+   "name": "nfse_municipios_origem_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((origem = ANY (ARRAY['api'::text, 'manual'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "nfse_municipios",
+   "name": "nfse_municipios_parametros_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((jsonb_typeof(parametros) = 'object'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "nfse_municipios",
+   "name": "nfse_municipios_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (codigo_ibge)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "nfse_municipios",
+   "name": "nfse_municipios_uf_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((uf IS NULL) OR (uf ~ '^[A-Z]{2}$'::text)))"
   },
   {
    "schema": "erp",
@@ -47394,6 +47714,13 @@
   },
   {
    "schemaname": "erp",
+   "tablename": "nfse_municipios",
+   "indexname": "nfse_municipios_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX nfse_municipios_pkey ON erp.nfse_municipios USING btree (codigo_ibge)"
+  },
+  {
+   "schemaname": "erp",
    "tablename": "notas_fiscais",
    "indexname": "notas_fiscais_chave_acesso_idx",
    "tablespace": null,
@@ -51876,6 +52203,36 @@
   },
   {
    "schemaname": "erp",
+   "tablename": "nfse_municipios",
+   "policyname": "atualizar_nfse_municipios",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "UPDATE",
+   "qual": "(origem = 'api'::text)",
+   "with_check": "(origem = 'api'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "nfse_municipios",
+   "policyname": "gravar_nfse_municipios",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "INSERT",
+   "qual": null,
+   "with_check": "((origem = 'api'::text) AND (regimes_permitidos IS NULL) AND (observacao IS NULL))"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "nfse_municipios",
+   "policyname": "ler_nfse_municipios",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "SELECT",
+   "qual": "true",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
    "tablename": "notas_fiscais",
    "policyname": "atualizar_documento_fiscal",
    "permissive": "PERMISSIVE",
@@ -54019,6 +54376,14 @@
   {
    "schema": "erp",
    "relname": "naturezas_operacao_compra",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "nfse_municipios",
    "relrowsecurity": true,
    "relforcerowsecurity": false,
    "relkind": "r",
@@ -57409,7 +57774,7 @@
    "proconfig": [
     "search_path=pg_catalog"
    ],
-   "definition": "CREATE OR REPLACE FUNCTION erp.validar_integridade_nota_fiscal()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE documento record; config record;\nBEGIN\n  IF TG_OP='UPDATE' AND OLD.provedor='simulador_local' AND NEW.provedor IS DISTINCT FROM OLD.provedor THEN\n    RAISE EXCEPTION 'Uma nota simulada não pode ser convertida em nota real.' USING ERRCODE='23514';\n  END IF;\n  IF TG_OP='DELETE' THEN\n    IF OLD.conteudo_bloqueado_em IS NOT NULL THEN RAISE EXCEPTION 'Documento fiscal autorizado não pode ser excluído.' USING ERRCODE='23514'; END IF;\n    RETURN OLD;\n  END IF;\n  IF TG_OP='UPDATE' AND OLD.conteudo_bloqueado_em IS NOT NULL THEN\n    IF (to_jsonb(NEW)-ARRAY['modo_operacao','status','atualizado_em','atualizado_por','cancelada_em','erro_codigo','erro_mensagem','codigo_status_sefaz','motivo_status_sefaz','resposta_provedor','xml_url','pdf_url','danfe_url','versao'])\n      IS DISTINCT FROM (to_jsonb(OLD)-ARRAY['modo_operacao','status','atualizado_em','atualizado_por','cancelada_em','erro_codigo','erro_mensagem','codigo_status_sefaz','motivo_status_sefaz','resposta_provedor','xml_url','pdf_url','danfe_url','versao']) THEN\n      RAISE EXCEPTION 'Nota fiscal autorizada não pode ser alterada.' USING ERRCODE='23514';\n    END IF;\n    IF NEW.status NOT IN ('emitida','cancelada','corrigida','denegada') OR\n      (OLD.status IN ('cancelada','denegada') AND NEW.status<>OLD.status) THEN\n      RAISE EXCEPTION 'Nota fiscal finalizada não pode mudar de situação.' USING ERRCODE='23514';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF TG_OP='INSERT' THEN NEW.conteudo_bloqueado_em:=NULL; END IF;\n  -- O id da nota no provedor, uma vez gravado, não muda (é por ele que o aviso do provedor acha a nota). A exceção é\n  -- a nota recusada: corrigida e reenviada, ela ganha um id novo no provedor.\n  IF TG_OP='UPDATE' AND OLD.provedor_documento_id IS NOT NULL AND NEW.provedor_documento_id IS DISTINCT FROM OLD.provedor_documento_id AND OLD.status<>'falha' THEN\n    RAISE EXCEPTION 'O id da nota no provedor não pode ser trocado.' USING ERRCODE='23514';\n  END IF;\n  IF NEW.venda_id IS NOT NULL THEN\n    SELECT cliente_id INTO documento FROM erp.vendas WHERE empresa_id=NEW.empresa_id AND id=NEW.venda_id;\n    IF documento.cliente_id IS DISTINCT FROM NEW.entidade_id THEN RAISE EXCEPTION 'Destinatário diferente do cliente da venda.' USING ERRCODE='23514'; END IF;\n  END IF;\n  IF NEW.compra_id IS NOT NULL THEN\n    SELECT fornecedor_id INTO documento FROM erp.compras WHERE empresa_id=NEW.empresa_id AND id=NEW.compra_id;\n    IF documento.fornecedor_id IS DISTINCT FROM NEW.entidade_id THEN RAISE EXCEPTION 'O emitente da nota precisa ser o fornecedor da compra.' USING ERRCODE='23514'; END IF;\n  END IF;\n  IF NEW.provedor IS DISTINCT FROM 'simulador_local' AND NEW.direcao='saida' AND NEW.status IN ('pronta_envio','aguardando_retorno','emitida','corrigida','denegada') THEN\n    SELECT * INTO config FROM erp.configuracoes_fiscais WHERE empresa_id=NEW.empresa_id AND id=NEW.configuracao_fiscal_id;\n    IF NOT FOUND OR NEW.provedor IS DISTINCT FROM config.provedor OR NEW.ambiente IS DISTINCT FROM config.ambiente\n      OR NEW.modelo_emissao IS NULL OR NEW.emitente_snapshot='{}'::jsonb OR NEW.destinatario_snapshot='{}'::jsonb THEN\n      RAISE EXCEPTION 'A nota não está pronta para emissão: confira a configuração fiscal.' USING ERRCODE='23514';\n    END IF;\n    IF NEW.status='pronta_envio' AND (NOT config.ativo OR config.excluido_em IS NOT NULL) THEN\n      RAISE EXCEPTION 'Configuração fiscal inativa.' USING ERRCODE='23514';\n    END IF;\n    IF NEW.modelo_emissao='nfse_nacional' AND COALESCE(NEW.integracao_snapshot->>'numeracao','erp')<>'provedor'\n      AND (NEW.data_competencia IS NULL OR NEW.numero_dps IS NULL OR NEW.serie_dps IS NULL\n      OR NEW.codigo_municipio_emissao IS NULL OR NEW.codigo_municipio_prestacao IS NULL) THEN\n      RAISE EXCEPTION 'Identificação da DPS nacional incompleta.' USING ERRCODE='23514';\n    END IF;\n    -- Nota real autorizada por provedor assíncrono: precisa do id do provedor (é por ele que o retorno chega).\n    IF NEW.status IN ('aguardando_retorno','emitida') AND COALESCE(NEW.integracao_snapshot->>'numeracao','erp')='provedor' AND NEW.provedor_documento_id IS NULL\n      AND COALESCE(NEW.integracao_snapshot->>'envio_incerto','false')<>'true' THEN\n      RAISE EXCEPTION 'Nota enviada ao provedor sem o id do provedor.' USING ERRCODE='23514';\n    END IF;\n  END IF;\n  RETURN NEW;\nEND $function$\n"
+   "definition": "CREATE OR REPLACE FUNCTION erp.validar_integridade_nota_fiscal()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE documento record; config record;\nBEGIN\n  IF TG_OP='UPDATE' AND OLD.provedor='simulador_local' AND NEW.provedor IS DISTINCT FROM OLD.provedor THEN\n    RAISE EXCEPTION 'Uma nota simulada não pode ser convertida em nota real.' USING ERRCODE='23514';\n  END IF;\n  IF TG_OP='DELETE' THEN\n    IF OLD.conteudo_bloqueado_em IS NOT NULL THEN RAISE EXCEPTION 'Documento fiscal autorizado não pode ser excluído.' USING ERRCODE='23514'; END IF;\n    RETURN OLD;\n  END IF;\n  IF TG_OP='UPDATE' AND OLD.conteudo_bloqueado_em IS NOT NULL THEN\n    IF (to_jsonb(NEW)-ARRAY['modo_operacao','status','atualizado_em','atualizado_por','cancelada_em','erro_codigo','erro_mensagem','codigo_status_sefaz','motivo_status_sefaz','resposta_provedor','xml_url','pdf_url','danfe_url','versao'])\n      IS DISTINCT FROM (to_jsonb(OLD)-ARRAY['modo_operacao','status','atualizado_em','atualizado_por','cancelada_em','erro_codigo','erro_mensagem','codigo_status_sefaz','motivo_status_sefaz','resposta_provedor','xml_url','pdf_url','danfe_url','versao']) THEN\n      RAISE EXCEPTION 'Nota fiscal autorizada não pode ser alterada.' USING ERRCODE='23514';\n    END IF;\n    IF NEW.status NOT IN ('emitida','cancelada','corrigida','denegada') OR\n      (OLD.status IN ('cancelada','denegada') AND NEW.status<>OLD.status) THEN\n      RAISE EXCEPTION 'Nota fiscal finalizada não pode mudar de situação.' USING ERRCODE='23514';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF TG_OP='INSERT' THEN NEW.conteudo_bloqueado_em:=NULL; END IF;\n  \n  \n  IF TG_OP='UPDATE' AND OLD.provedor_documento_id IS NOT NULL AND NEW.provedor_documento_id IS DISTINCT FROM OLD.provedor_documento_id AND OLD.status<>'falha' THEN\n    RAISE EXCEPTION 'O id da nota no provedor não pode ser trocado.' USING ERRCODE='23514';\n  END IF;\n  IF NEW.venda_id IS NOT NULL THEN\n    SELECT cliente_id INTO documento FROM erp.vendas WHERE empresa_id=NEW.empresa_id AND id=NEW.venda_id;\n    IF documento.cliente_id IS DISTINCT FROM NEW.entidade_id THEN RAISE EXCEPTION 'Destinatário diferente do cliente da venda.' USING ERRCODE='23514'; END IF;\n  END IF;\n  IF NEW.compra_id IS NOT NULL THEN\n    SELECT fornecedor_id INTO documento FROM erp.compras WHERE empresa_id=NEW.empresa_id AND id=NEW.compra_id;\n    IF documento.fornecedor_id IS DISTINCT FROM NEW.entidade_id THEN RAISE EXCEPTION 'O emitente da nota precisa ser o fornecedor da compra.' USING ERRCODE='23514'; END IF;\n  END IF;\n  IF NEW.provedor IS DISTINCT FROM 'simulador_local' AND NEW.direcao='saida' AND NEW.status IN ('pronta_envio','aguardando_retorno','emitida','corrigida','denegada') THEN\n    SELECT * INTO config FROM erp.configuracoes_fiscais WHERE empresa_id=NEW.empresa_id AND id=NEW.configuracao_fiscal_id;\n    IF NOT FOUND OR (NEW.provedor IS DISTINCT FROM config.provedor AND NOT (NEW.provedor='governo_nacional' AND NEW.tipo='nfse' AND config.provedor<>'simulador_local')) OR NEW.ambiente IS DISTINCT FROM config.ambiente\n      OR NEW.modelo_emissao IS NULL OR NEW.emitente_snapshot='{}'::jsonb OR NEW.destinatario_snapshot='{}'::jsonb THEN\n      RAISE EXCEPTION 'A nota não está pronta para emissão: confira a configuração fiscal.' USING ERRCODE='23514';\n    END IF;\n    IF NEW.status='pronta_envio' AND (NOT config.ativo OR config.excluido_em IS NOT NULL) THEN\n      RAISE EXCEPTION 'Configuração fiscal inativa.' USING ERRCODE='23514';\n    END IF;\n    IF NEW.modelo_emissao='nfse_nacional' AND COALESCE(NEW.integracao_snapshot->>'numeracao','erp')<>'provedor'\n      AND (NEW.data_competencia IS NULL OR NEW.numero_dps IS NULL OR NEW.serie_dps IS NULL\n      OR NEW.codigo_municipio_emissao IS NULL OR NEW.codigo_municipio_prestacao IS NULL) THEN\n      RAISE EXCEPTION 'Identificação da DPS nacional incompleta.' USING ERRCODE='23514';\n    END IF;\n    \n    IF NEW.status IN ('aguardando_retorno','emitida') AND COALESCE(NEW.integracao_snapshot->>'numeracao','erp')='provedor' AND NEW.provedor_documento_id IS NULL\n      AND COALESCE(NEW.integracao_snapshot->>'envio_incerto','false')<>'true' THEN\n      RAISE EXCEPTION 'Nota enviada ao provedor sem o id do provedor.' USING ERRCODE='23514';\n    END IF;\n  END IF;\n  RETURN NEW;\nEND $function$\n"
   },
   {
    "schema": "erp",
@@ -59504,6 +59869,18 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "nfse_municipios",
+   "grantee": "erp_runtime",
+   "privilege_type": "INSERT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "nfse_municipios",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
    "table_name": "notas_fiscais",
    "grantee": "erp_runtime",
    "privilege_type": "DELETE"
@@ -60704,6 +61081,55 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "nfse_municipios",
+   "column_name": "aderente_ambiente_nacional",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "nfse_municipios",
+   "column_name": "aderente_emissor_nacional",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "nfse_municipios",
+   "column_name": "atualizado_em",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "nfse_municipios",
+   "column_name": "nome",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "nfse_municipios",
+   "column_name": "parametros",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "nfse_municipios",
+   "column_name": "uf",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "nfse_municipios",
+   "column_name": "verificado_em",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
    "table_name": "notas_recebidas",
    "column_name": "atualizado_em",
    "grantee": "erp_runtime",
@@ -61701,6 +62127,9 @@
   },
   {
    "version": "20261213140000"
+  },
+  {
+   "version": "20261214100000"
   },
   {
    "version": "m4b.sql"

@@ -75,6 +75,8 @@ export async function saveFiscalSettings(company:number,actor:number,input:unkno
    return {record:publicSettings(auto)}
   }catch(error){
    if((error as {code?:string}).code==='23505')throw new ErpDomainError('CONFLICT','Já existe uma configuração fiscal com esse CNPJ.',409)
+   // A série do provedor não pode ser igual às séries da DPS no governo (governo/README.md, "Numeração").
+   if((error as {constraint?:string}).constraint==='configuracoes_fiscais_series_governo_chk')throw new ErpDomainError('VALIDATION_ERROR','A série do DPS não pode ser igual às séries da NFS-e pela API do governo (900 e 901, por padrão).',422,{campos:[{campo:'serie_dps',mensagem:'Série reservada ao governo.'}]})
    throw error
   }
  })

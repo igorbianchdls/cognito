@@ -35,7 +35,7 @@ const check=async(name:string,fn:()=>Promise<void>|void)=>{await fn();checks.pus
 
 async function main(){
  await check('registro: Notaas real ao lado do simulador; numera os documentos',()=>{
-  assert.deepEqual(listFiscalProviders().map(p=>p.id),['simulador_local','notaas'])
+  assert.deepEqual(listFiscalProviders().map(p=>p.id),['simulador_local','notaas','governo_nacional'])
   const p=findFiscalProvider('notaas')!;assert.equal(p.simulated,false);assert.equal(p.numbersDocuments,true)
  })
 

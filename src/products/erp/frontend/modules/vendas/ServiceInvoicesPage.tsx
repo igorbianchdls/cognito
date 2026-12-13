@@ -14,6 +14,7 @@ import {ErpRecordIdentity} from '../../components/ErpRecordIdentity'
 import {parseErpResponse,ErpRequestError} from '../../services/erpProfessionalClient'
 import {FiscalCertificateSection} from './FiscalCertificateSection'
 import {FiscalProviderSection} from './FiscalProviderSection'
+import {GovernmentRouteSection} from './GovernmentRouteSection'
 import {NfeNumberDisableSection} from './NfeNumberDisableSection'
 import {ErpChoice} from '../../components/ErpChoice'
 import {ErpTaxClassificationSelect} from '../../components/ErpTaxClassificationSelect'
@@ -21,7 +22,7 @@ import {SIMPLES_ACTIVITY_CODES} from '../../../shared/ibsCbs'
 import {serviceInvoiceInputSchema,serviceInvoiceTotals,SIMULATION_NOTICE,type ServiceInvoiceInput} from '../../../shared/serviceInvoiceContracts'
 
 type Note={id:string;numero:string;cliente:string;status:string;versao:number;valor_total:number;data_competencia:string;erro_mensagem?:string;pdf_url:string|null
- modo_operacao?:'simulacao'|'real';ambiente?:string;envio_incerto?:boolean;cancelamento_pendente?:boolean;cancelamento_mensagem?:string|null
+ modo_operacao?:'simulacao'|'real';ambiente?:string;envio_incerto?:boolean;pelo_governo?:boolean;rota_emissao?:{destino?:string;motivo?:string}|null;cancelamento_pendente?:boolean;cancelamento_mensagem?:string|null
  numero_dps?:string;serie_dps?:string;chave_acesso?:string|null;codigo_verificacao?:string|null;protocolo?:string|null;xml_url?:string|null
  retencoes?:{iss:number;federais:number;total:number}|null;resposta_provedor?:{erros?:FieldIssue[]}}
 type FieldIssue={campo:string;mensagem:string}
@@ -180,6 +181,7 @@ export function ServiceInvoicesPage(){
   </DialogContent></Dialog>
   <Dialog open={!!detail} onOpenChange={v=>{if(!v)setDetail(null)}}><DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto"><DialogHeader><DialogTitle>{detail?noteLabel(detail.record):''} · Nota de serviço</DialogTitle></DialogHeader>{detail&&<>{detail.record.modo_operacao==='real'?(detail.record.ambiente==='homologacao'?<p className="rounded border border-sky-200 bg-sky-50 p-3 text-sm">Homologação: nota de teste na prefeitura, sem validade fiscal.</p>:null)
    :<p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm">{SIMULATION_NOTICE}</p>}
+   {detail.record.modo_operacao==='real'&&detail.record.rota_emissao?.motivo?<p className="rounded border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700">{detail.record.pelo_governo?'Emitida pela API do governo (sem custo). ':'Emitida pelo provedor. '}{detail.record.rota_emissao.motivo}</p>:null}
    {detail.record.envio_incerto&&<p role="status" className="rounded border border-amber-200 bg-amber-50 p-3 text-sm">O provedor não respondeu ao envio. A nota é consultada automaticamente; não emita de novo.</p>}
    {detail.record.cancelamento_pendente&&<p role="status" className="rounded border border-amber-200 bg-amber-50 p-3 text-sm">Cancelamento em andamento na prefeitura. A nota continua válida até a confirmação.</p>}
    {!detail.record.cancelamento_pendente&&detail.record.cancelamento_mensagem&&<p className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800">{detail.record.cancelamento_mensagem}</p>}<p>{detail.record.cliente} · <ErpStatusBadge status={detail.record.status}/></p><p>Total: <strong>{money(detail.record.valor_total)}</strong> · Líquido: {money(detail.totals.valor_liquido)}{detail.record.retencoes?.total?<> · Retido: {money(detail.record.retencoes.total)}</>:null}</p>
@@ -238,6 +240,7 @@ export function ServiceInvoicesPage(){
    <div className="flex justify-end gap-2"><Button variant="outline" disabled={busy} onClick={()=>setFiscalForm(null)}>Fechar</Button><Button disabled={busy} onClick={()=>void saveFiscal()}>Salvar dados fiscais</Button></div>
    <FiscalCertificateSection enabled={!!fiscal}/>
    <FiscalProviderSection enabled={!!fiscal} onChanged={()=>void load()}/>
+   <GovernmentRouteSection enabled={!!fiscal}/>
    <NfeNumberDisableSection enabled={!!fiscal}/>
   </DialogContent></Dialog>
  </div>
@@ -246,5 +249,5 @@ export function ServiceInvoicesPage(){
 const ACCENTS:Record<string,string>={simulacao:'simulação',emissao:'emissão',edicao:'edição',exclusao:'exclusão',criacao:'criação',alteracao:'alteração'}
 // Eventos da nota real (provedor): nomes que a pessoa entende.
 const EVENTS:Record<string,string>={enviada:'Enviada ao provedor',retorno_emitida:'Autorizada pela prefeitura',retorno_falha:'Recusada',retorno_cancelada:'Cancelamento confirmado',
- cancelamento_solicitado:'Cancelamento pedido',cancelamento_recusado:'Cancelamento recusado pela prefeitura',cancelamento_em_analise:'Cancelamento em análise na prefeitura',aguardando_retorno:'Aguardando retorno'}
+ cancelamento_solicitado:'Cancelamento pedido',cancelamento_recusado:'Cancelamento recusado pela prefeitura',cancelamento_em_analise:'Cancelamento em análise na prefeitura',aguardando_retorno:'Aguardando retorno',rota_alterada:'Rota de emissão alterada'}
 function eventLabel(value:unknown){if(EVENTS[String(value)])return EVENTS[String(value)];const text=String(value||'').split('_').map(word=>ACCENTS[word]??word).join(' ');return text.charAt(0).toUpperCase()+text.slice(1)}

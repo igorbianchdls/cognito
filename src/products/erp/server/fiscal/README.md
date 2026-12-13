@@ -11,6 +11,9 @@ Há dois tipos de provedor. No simulador, o ERP monta, numera e "autoriza" o DPS
 | `providers/registry.ts` | Provedores disponíveis, pelo valor da coluna `provedor`. `getFiscalProvider(id)` devolve o adapter. |
 | `providers/notaas.ts` | Notaas (real): converte o DPS no JSON da Notaas, emite com `Idempotency-Key`, consulta, cancela, valida sem emitir (`dryRun`), baixa XML/PDF, confere o aviso (`X-Notaas-Signature`) e cadastra o aviso na conta. |
 | `providers/notaasNfe.ts` | NF-e e NFC-e na Notaas (`productInvoices` do adapter): emite (`/nfe/emitir` com `Idempotency-Key`), valida sem emitir, consulta, cancela, carta de correção, baixa DANFE e XML (autorizado, cancelamento e carta) e traduz os avisos `nfe.*`/`nfce.*`. |
+| `providers/governoNacional.ts` | NFS-e direto na API do governo (Sefin Nacional), sem custo por nota: DPS assinada com o A1 da empresa, mTLS, emissão síncrona, cancelamento por evento e DANFSe do ADN. Ver [governo/README.md](governo/README.md). |
+| `governo/` | Leiaute, assinatura, cliente HTTP, eventos, municípios e configuração da rota do governo. Tudo documentado em [governo/README.md](governo/README.md). |
+| `nfse/rotaEmissao.ts` | Rota de cada NFS-e (governo ou provedor), com o motivo, e a chave geral `ERP_NFSE_GOVERNO_ATIVO`. |
 | `providers/simuladorLocal.ts` | Provedor simulado (`simulador_local`): mesmo contrato de um provedor real, sem rede e sem validade fiscal. |
 | `nfse/serviceInvoiceRepository.ts` | Ciclo da NFS-e: rascunho, edição, emissão, consulta, cancelamento, retenções, XML e PDF. Fala com o provedor só pelo adapter. |
 | `nfse/dps.ts` | Montagem e validação do DPS no padrão NFS-e Nacional (com o grupo IBS/CBS da reforma tributária quando o serviço tem CST e classificação) e chave de acesso. |
@@ -117,10 +120,21 @@ Emissão automática ao confirmar a venda não existe: a emissão real fica semp
 - Alíquotas (`ibsCbsRates`): 2026 CBS 0,9% e IBS 0,1% sozinhas; 2027–2028 IBS 0,05% + 0,05% e a CBS do ano informada pela empresa; depois, as três informadas. Nada é inventado: sem alíquota a prévia diz o que falta.
 - Simples (CRT 1 e 2): obrigatório na NF-e a partir de 01/01/2027 (antes vai se a empresa já configurou). Cada item leva `codigoAtividadeSimples` (produto ou padrão da empresa) e `tributacaoSimples` com os percentuais do IBS e da CBS dentro do Simples; no excesso de sublimite a CBS é 0 e não vai o IBS do Simples; quem optou pelo regime regular manda `tipoRegimeIbsCbs: "1"`. MEI nunca leva esses campos.
 
+## NFS-e pela API do governo
+
+Sempre que dá, a NFS-e sai de graça pela API do governo (Sefin Nacional). Senão, sai pela Notaas. NF-e e NFC-e continuam sempre na Notaas.
+
+- A rota de cada nota é decidida por `nfse/rotaEmissao.ts` e gravada com o motivo em `integracao_snapshot.rota`.
+- Nota já aceita nunca troca de provedor.
+- Se o governo estiver fora do ar, a nota fica aguardando e é consultada pela DPS. Nunca vai para a Notaas.
+
+Regra completa, API, leiaute, certificado, municípios e incidentes: [governo/README.md](governo/README.md).
+
 ## Testes do fiscal
 
 - `erp:fiscal-nfe-smoke` e `erp:fiscal-nfe-fluxo` (PGlite + Notaas falsa): montagem da NF-e, regras, devolução, inutilização,
   notas recebidas, lote (inclusive com recusa no meio), e-mail e pacote do contador com NFS-e real e notas de compra.
 - `erp:api-http-smoke`: permissões por perfil (vendedor não altera regra fiscal; sem compras não vê notas recebidas),
   isolamento entre empresas, API v1 (`/notas-fiscais`, pacote, NF-e) e as ferramentas do conector.
+- `erp:fiscal-governo-smoke` (XML validado no XSD 1.02, assinatura, rota) e `erp:fiscal-governo-fluxo` (PGlite + governo falso): ver [governo/README.md](governo/README.md#testes).
 - `erp:fiscal-telas-novas`, `erp:fiscal-notaas-tela` e `erp:telas-ui` (Chromium): as telas reais; rodam no CI (job "telas").
