@@ -7,6 +7,8 @@ import { companySchema, requiredDate } from '../tools/catalog'
 import { PluginError } from '../../../shared/contracts'
 import { expandedSchemas, saleData } from './expandedContracts'
 import {serviceInvoiceInputSchema,simulationScenarioSchema,serviceInvoiceTotals,cancellationReasonSchema} from '@/products/erp/shared/serviceInvoiceContracts'
+// Produtos com lote/série: lote e validade na entrada (na saída, o lote preferido; sem ele vale o que vence antes) e números de série.
+const lotFields={lote:z.string().trim().min(1).max(60).optional(),validade:requiredDate.optional(),series:z.array(z.string().trim().min(1).max(80)).min(1).max(1000).optional()}
 
 const name = z.string().trim().min(1).max(200)
 const money = z.number().finite().min(0).max(100000000).multipleOf(0.01)
@@ -34,11 +36,11 @@ export const proposalSchema = z.discriminatedUnion('tipo', [
   // Entrada, saída ou ajuste manual de estoque de um produto num local.
   z.object({tipo:z.literal('movimento_estoque'),dados:z.object({produto_id:z.number().int().positive(),movimento:z.enum(['entrada','saida','ajuste_entrada','ajuste_saida']),
     quantidade:z.number().finite().positive().max(1000000).multipleOf(0.0001),local_estoque_id:z.number().int().positive().optional(),
-    custo_unitario:money.optional(),motivo:z.string().trim().min(3).max(500).optional()}).strict()
+    custo_unitario:money.optional(),motivo:z.string().trim().min(3).max(500).optional(),...lotFields}).strict()
     .refine(d=>!d.movimento.startsWith('ajuste')||!!d.motivo,'Ajuste de estoque exige motivo.')}).strict(),
   // Recebimento (total ou parcial) dos itens de uma compra confirmada.
   z.object({tipo:z.literal('receber_compra'),dados:z.object({registro_id:z.number().int().positive(),
-    itens:z.array(z.object({item_id:z.number().int().positive(),quantidade:z.number().finite().positive().max(1000000).multipleOf(0.0001),local_estoque_id:z.number().int().positive().optional()}).strict()).min(1).max(100),
+    itens:z.array(z.object({item_id:z.number().int().positive(),quantidade:z.number().finite().positive().max(1000000).multipleOf(0.0001),local_estoque_id:z.number().int().positive().optional(),...lotFields}).strict()).min(1).max(100),
     data:requiredDate.optional(),observacoes:z.string().trim().max(2000).optional()}).strict()}).strict(),
   // Contrato de venda recorrente com um produto ou serviço.
   z.object({tipo:z.literal('contrato'),dados:z.object({cliente_id:z.number().int().positive(),descricao:z.string().trim().min(1).max(500),

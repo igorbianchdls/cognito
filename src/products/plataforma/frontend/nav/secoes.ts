@@ -213,6 +213,7 @@ export const sections: Section[] = [
       { title: "Empresas", url: "/crm/empresas", icon: IconBuildingSkyscraper },
       { title: "Negócios", url: "/crm/negocios", icon: IconBriefcase },
       { title: "Atividades", url: "/crm/atividades", icon: IconCalendar },
+      { title: "Painel do vendedor", url: "/crm/painel-vendedor", icon: IconTarget },
       { title: "Relatórios", url: "/crm/relatorios", icon: IconChartArea },
       { title: "Configurações", url: "/crm/configuracoes", icon: IconAdjustments },
     ],

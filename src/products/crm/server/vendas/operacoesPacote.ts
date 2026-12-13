@@ -6,6 +6,7 @@ import { CAMPOS_PADRAO } from './formularios'
 import { period } from '../relatorios/reports'
 import { GATILHOS } from './regrasVendas'
 import type { DepsCrm, OperacaoCrm } from '../api/operacao'
+import { ponteErpPadrao } from '../integracoes/erp'
 
 type Exec<E> = { p: Person; e: E; origem: string; d: DepsCrm }
 function op<S extends z.AnyZodObject>(o: Omit<OperacaoCrm, 'entrada' | 'executar' | 'impacto'> & { entrada: () => S
@@ -150,6 +151,44 @@ export const OPERACOES_VENDAS: OperacaoCrm[] = [
         vendedores: [...por.entries()].filter(([k]) => k !== '__empresa__').map(([k, v]) => ({ responsavel_id: k, meta: v.meta, realizado: r2(v.realizado), negocios_ganhos: v.ganhos,
           percentual: v.meta ? Math.round(v.realizado / v.meta * 1000) / 10 : undefined })).sort((a, b) => b.realizado - a.realizado) }
     }) }),
+
+  op({ id: 'vendas.painel_vendedor', ferramenta: 'crm_painel_vendedor', grupo: 'Gestão', titulo: 'Painel do vendedor', metodo: 'GET', caminho: '/painel-vendedor', escopo: 'leitura',
+    descricao: 'O mês do vendedor num lugar só: no CRM, a meta, os negócios ganhos, os abertos com previsão no mês (valor e ponderado) e os atrasados; no ERP (quando a pessoa tem acesso), vendido, meta, quanto falta, previsão do mês, comissão prevista, orçamentos abertos e o ranking da equipe. Sem responsável, é o da pessoa conectada.',
+    entrada: () => z.object({ mes: z.string().regex(/^\d{4}-\d{2}$/).optional().describe('Mês AAAA-MM (padrão: o atual).'),
+      responsavel: z.string().max(80).optional().describe('Pessoa do CRM: "eu" (padrão) ou o id da pessoa.'),
+      vendedor_id: z.number().int().positive().optional().describe('Vendedor do ERP (buscar_cadastros tipo vendedores); padrão: o ligado à pessoa conectada.') }).strict(),
+    executar: async x => {
+      const mesTxt = x.e.mes ?? new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 7)
+      const mes = mesDe(mesTxt)
+      const dono = !x.e.responsavel || x.e.responsavel === 'eu' ? x.p.userId : x.e.responsavel
+      const crm = await comoPessoa(x, async q => {
+        const [t] = await q<{ meta: string | null; ganhos: number; ganho: string | null; abertos: number; aberto: string | null; ponderado: string | null; atrasados: number; atrasado: string | null }>(`
+          WITH d AS (SELECT d.value, d.expected_close, d.closed_at, s.kind, coalesce(s.probability, 50) AS prob FROM crm.deals d JOIN crm.pipeline_stages s ON s.id = d.stage_id
+            WHERE d.workspace_id = $1 AND d.owner IS NOT DISTINCT FROM $3)
+          SELECT (SELECT value::text FROM crm.goals WHERE workspace_id = $1 AND month = $2::date AND user_id IS NOT DISTINCT FROM $3 LIMIT 1) AS meta,
+            (SELECT count(*) FROM d WHERE kind = 'ganho' AND (closed_at AT TIME ZONE 'America/Sao_Paulo')::date >= $2::date AND (closed_at AT TIME ZONE 'America/Sao_Paulo')::date < ($2::date + interval '1 month'))::int AS ganhos,
+            (SELECT sum(value) FROM d WHERE kind = 'ganho' AND (closed_at AT TIME ZONE 'America/Sao_Paulo')::date >= $2::date AND (closed_at AT TIME ZONE 'America/Sao_Paulo')::date < ($2::date + interval '1 month'))::text AS ganho,
+            (SELECT count(*) FROM d WHERE kind = 'aberto' AND expected_close >= $2::date AND expected_close < ($2::date + interval '1 month'))::int AS abertos,
+            (SELECT sum(value) FROM d WHERE kind = 'aberto' AND expected_close >= $2::date AND expected_close < ($2::date + interval '1 month'))::text AS aberto,
+            (SELECT sum(value * prob / 100.0) FROM d WHERE kind = 'aberto' AND expected_close >= $2::date AND expected_close < ($2::date + interval '1 month'))::text AS ponderado,
+            (SELECT count(*) FROM d WHERE kind = 'aberto' AND expected_close < $2::date)::int AS atrasados,
+            (SELECT sum(value) FROM d WHERE kind = 'aberto' AND expected_close < $2::date)::text AS atrasado`, [x.p.orgId, mes, dono])
+        const meta = t.meta === null ? undefined : Number(t.meta)
+        const ganho = r2(t.ganho)
+        return { responsavel_id: dono, meta, negocios_ganhos: t.ganhos, valor_ganho: ganho, percentual: meta ? Math.round(ganho / meta * 1000) / 10 : undefined,
+          falta: meta ? r2(Math.max(0, meta - ganho)) : undefined,
+          abertos_no_mes: { negocios: t.abertos, valor: r2(t.aberto), ponderado: r2(t.ponderado) },
+          atrasados: { negocios: t.atrasados, valor: r2(t.atrasado) } }
+      })
+      const ponte = x.d.erp ?? ponteErpPadrao
+      let erp: Record<string, unknown> | null = null, aviso_erp: string | undefined
+      if (ponte.painelVendedor) {
+        try { erp = await ponte.painelVendedor(x.p, { mes: mesTxt, vendedor_id: x.e.vendedor_id }) }
+        catch (e) { aviso_erp = e instanceof Error ? e.message : 'ERP indisponível.' }
+        if (!erp && !aviso_erp) aviso_erp = 'Sem acesso ao ERP desta empresa.'
+      }
+      return { mes: mesTxt, crm, erp, ...(aviso_erp ? { aviso_erp } : {}), link: `${x.origem}/crm/painel-vendedor` }
+    } }),
 
   op({ id: 'metas.salvar', ferramenta: 'crm_definir_metas', grupo: 'Gestão', titulo: 'Definir metas do mês', metodo: 'PUT', caminho: '/metas', escopo: 'escrita',
     descricao: 'Define a meta de vendas do mês da empresa e/ou de cada vendedor (valor ganho em reais). Valor null apaga a meta.',

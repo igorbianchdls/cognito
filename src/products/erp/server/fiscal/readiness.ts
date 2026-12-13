@@ -1,0 +1,83 @@
+// O que falta para emitir nota real: os dados fiscais da empresa, o provedor e a chave, os cadastros (serviços sem
+// código de tributação nacional, produtos sem NCM/CFOP, clientes sem documento) e, se pedido, a conferência de uma venda.
+// Só leitura: usado pelo conector (conferir_pendencias_fiscais / consultar_dados_fiscais) e pela API v1.
+import { z } from 'zod'
+import { runQuery } from '@/lib/postgres'
+import { getErpDatabaseContext } from '@/lib/erpDatabaseContext'
+import { ErpDomainError } from '../../shared/erpErrors'
+import { getFiscalProviderSettings, getFiscalSettings } from './settings'
+import { validCnpj } from './nfse/dps'
+import { preflightSaleFiscal } from '../servicos/ordensServicoRepository'
+
+type Row = Record<string, unknown>
+export type FiscalPending = { area: 'empresa' | 'provedor' | 'servicos' | 'produtos' | 'clientes' | 'venda'; nota: 'nfse' | 'nfe' | 'todas'; gravidade: 'bloqueia' | 'conferir'; mensagem: string }
+
+export const fiscalReadinessSchema = z.object({ venda_id: z.coerce.number().int().positive().optional() }).strict()
+
+function context(company: number) {
+  const ctx = getErpDatabaseContext()
+  if (!ctx || ctx.tenantId !== company) throw new ErpDomainError('FORBIDDEN', 'Contexto fiscal autenticado inválido.', 403)
+}
+
+/** Dados fiscais e provedor num só lugar (sem a chave: só se está salva e o final dela). */
+export async function fiscalSituation(company: number) {
+  context(company)
+  const [{ record }, provider] = await Promise.all([getFiscalSettings(company), getFiscalProviderSettings(company)])
+  const credencial = (provider.credenciais as Record<string, { configurada: boolean; final: string | null; validada_em: unknown }>)[String(provider.provedor)]
+  return {
+    dados: record,
+    provedor: { atual: provider.provedor, ambiente: provider.ambiente, real: provider.provedor !== 'simulador_local',
+      chave_salva: Boolean(credencial?.configurada), chave_final: credencial?.final ?? null, chave_validada_em: credencial?.validada_em ?? null },
+    modo: provider.provedor === 'simulador_local' ? 'simulado' : provider.ambiente === 'producao' ? 'real_producao' : 'real_homologacao',
+  }
+}
+
+/** Lista o que bloqueia (ou deve ser conferido) para emitir NFS-e e NF-e reais. */
+export async function fiscalReadiness(company: number, input: z.infer<typeof fiscalReadinessSchema> = {}) {
+  const situation = await fiscalSituation(company)
+  const pend: FiscalPending[] = []
+  const add = (area: FiscalPending['area'], nota: FiscalPending['nota'], gravidade: FiscalPending['gravidade'], mensagem: string) => pend.push({ area, nota, gravidade, mensagem })
+  const d = (situation.dados ?? {}) as Row
+  if (!situation.dados) add('empresa', 'todas', 'bloqueia', 'Cadastre os dados fiscais da empresa (CNPJ, razão social, inscrição municipal, regime e endereço).')
+  else {
+    if (!validCnpj(String(d.cnpj ?? ''))) add('empresa', 'todas', 'bloqueia', 'CNPJ da empresa ausente ou inválido.')
+    if (!String(d.razao_social ?? '').trim()) add('empresa', 'todas', 'bloqueia', 'Informe a razão social.')
+    if (!String(d.inscricao_municipal ?? '').replace(/\D/g, '')) add('empresa', 'nfse', 'bloqueia', 'Informe a inscrição municipal (NFS-e).')
+    if (!d.regime_tributario) add('empresa', 'todas', 'bloqueia', 'Informe o regime tributário.')
+    if (!/^\d{7}$/.test(String(d.endereco_codigo_municipio ?? ''))) add('empresa', 'todas', 'bloqueia', 'Código IBGE do município da empresa (7 dígitos).')
+    if (!String(d.inscricao_estadual ?? '').replace(/\D/g, '')) add('empresa', 'nfe', 'bloqueia', 'Informe a inscrição estadual (obrigatória na NF-e e NFC-e).')
+    const iss = d.aliquota_iss_padrao == null ? null : Number(d.aliquota_iss_padrao)
+    if (iss == null) add('empresa', 'nfse', 'conferir', 'Sem alíquota de ISS padrão: cada nota precisará da alíquota.')
+    else if (String(d.regime_tributario ?? '').startsWith('simples') && iss === 5) add('empresa', 'nfse', 'conferir', 'Alíquota de ISS em 5% no Simples: confira com o contador a da sua faixa (costuma ser menor).')
+    if (!d.ibscbs_classificacao_padrao) add('empresa', 'todas', 'conferir', 'Sem classificação padrão de IBS/CBS: o provedor usa o padrão dele. Preencha antes de 2027.')
+  }
+  if (!situation.provedor.real) add('provedor', 'todas', 'bloqueia', 'A empresa está no simulador: as notas não têm validade fiscal. Ligue a Notaas nos Dados fiscais (chave, certificado A1 na Notaas e ambiente).')
+  else if (!situation.provedor.chave_salva) add('provedor', 'todas', 'bloqueia', 'Provedor real escolhido, mas sem a chave salva nos Dados fiscais.')
+  else if (situation.provedor.ambiente === 'homologacao') add('provedor', 'todas', 'conferir', 'Provedor em homologação: as notas são de teste. Troque para produção quando os testes passarem.')
+
+  const [counts] = await runQuery<Row>(`SELECT
+      (SELECT count(*) FROM erp.servicos s WHERE s.empresa_id = e.empresa_id AND s.ativo AND s.excluido_em IS NULL)::int AS servicos,
+      (SELECT count(*) FROM erp.produtos p WHERE p.empresa_id = e.empresa_id AND p.ativo AND p.excluido_em IS NULL)::int AS produtos,
+      (SELECT count(*) FROM erp.produtos p WHERE p.empresa_id = e.empresa_id AND p.ativo AND p.excluido_em IS NULL AND coalesce(p.ncm, '') !~ '^\\d{8}$')::int AS produtos_sem_ncm,
+      (SELECT count(*) FROM erp.produtos p WHERE p.empresa_id = e.empresa_id AND p.ativo AND p.excluido_em IS NULL AND coalesce(p.cfop, '') !~ '^\\d{4}$')::int AS produtos_sem_cfop,
+      (SELECT count(*) FROM erp.entidades x WHERE x.empresa_id = e.empresa_id AND x.eh_cliente AND x.ativo AND x.excluido_em IS NULL)::int AS clientes,
+      (SELECT count(*) FROM erp.entidades x WHERE x.empresa_id = e.empresa_id AND x.eh_cliente AND x.ativo AND x.excluido_em IS NULL
+        AND length(regexp_replace(coalesce(x.documento, ''), '\\D', '', 'g')) NOT IN (11, 14))::int AS clientes_sem_documento
+    FROM (SELECT $1::bigint AS empresa_id) e`, [company])
+  const servicosSemCodigo = await runQuery<Row>(`SELECT s.id::text, s.nome FROM erp.servicos s WHERE s.empresa_id = $1 AND s.ativo AND s.excluido_em IS NULL
+    AND coalesce(s.codigo_tributacao_nacional, '') !~ '^\\d{6}$' ORDER BY s.nome LIMIT 20`, [company])
+  if (servicosSemCodigo.length) add('servicos', 'nfse', 'bloqueia', `${servicosSemCodigo.length === 20 ? '20 ou mais' : servicosSemCodigo.length} serviço(s) sem código de tributação nacional (6 dígitos): ${servicosSemCodigo.map(s => `${s.nome} (id ${s.id})`).join(', ')}.`)
+  if (Number(counts.produtos_sem_ncm)) add('produtos', 'nfe', 'bloqueia', `${counts.produtos_sem_ncm} de ${counts.produtos} produto(s) sem NCM (8 dígitos).`)
+  if (Number(counts.produtos_sem_cfop)) add('produtos', 'nfe', 'conferir', `${counts.produtos_sem_cfop} produto(s) sem CFOP: vale o das regras fiscais ou o padrão da operação.`)
+  if (Number(counts.clientes_sem_documento)) add('clientes', 'todas', 'conferir', `${counts.clientes_sem_documento} cliente(s) sem CPF/CNPJ válido: a nota deles será recusada.`)
+
+  let venda: unknown = null
+  if (input.venda_id) {
+    const result = await preflightSaleFiscal(company, input.venda_id, situation.provedor.ambiente === 'producao' ? 'producao' : 'homologacao')
+    venda = { venda_id: String(input.venda_id), pronta: result.ready, problemas: result.issues }
+    for (const issue of result.issues.filter(i => i.severity === 'error')) add('venda', 'todas', 'bloqueia', issue.message)
+  }
+  const bloqueia = (nota: 'nfse' | 'nfe') => pend.some(p => p.gravidade === 'bloqueia' && (p.nota === nota || p.nota === 'todas'))
+  return { modo: situation.modo, pode_emitir: { nfse: !bloqueia('nfse'), nfe: !bloqueia('nfe') }, pendencias: pend,
+    cadastros: { ...counts, servicos_sem_codigo: servicosSemCodigo }, venda }
+}

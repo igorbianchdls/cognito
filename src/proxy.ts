@@ -85,7 +85,7 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
   if (/^\/api\/(analytics|erp|notas|crm)\/v1(\/|$)/.test(request.nextUrl.pathname)
     && (/\/v1\/openapi\.json$/.test(request.nextUrl.pathname) || /^bearer\s+otto_sk_/i.test(request.headers.get('authorization') ?? ''))) return NextResponse.next()
   // Link temporário do DANFSe/XML: o token assinado é a credencial (validado no handler).
-  if (request.nextUrl.pathname.startsWith('/api/public/nfse/') || request.nextUrl.pathname.startsWith('/api/public/documentos-comerciais/')) return NextResponse.next()
+  if (request.nextUrl.pathname.startsWith('/api/public/nfse/') || request.nextUrl.pathname.startsWith('/api/public/documentos-comerciais/') || request.nextUrl.pathname.startsWith('/api/public/pacote-contador/')) return NextResponse.next()
   // Notificações dos provedores fiscais: a assinatura do provedor é conferida pelo adapter, no handler.
   if (request.nextUrl.pathname.startsWith('/api/public/fiscal/webhooks/')) return NextResponse.next()
   // Testes de tela (npm run notas:ui, marketing:editor-ui): só fora de produção e com NOTAS_TESTE_USUARIO definido.

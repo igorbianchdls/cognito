@@ -13,6 +13,7 @@ import { workflowTools } from '../workflows/catalog'
 import { chatDashboardFields, chatDashboardSchema } from '@/products/erp/shared/chatDashboard'
 import { createServiceInvoiceLinkToken, SERVICE_INVOICE_LINK_TTL_SECONDS, SERVICE_INVOICE_PUBLIC_PATH } from '@/products/erp/server/fiscal/nfse/serviceInvoiceLinks'
 import { createCommercialLink,COMMERCIAL_LINK_PATH } from '@/products/erp/server/vendas/documentos/commercialDocumentLinks'
+import { ACCOUNTANT_PACKAGE_PUBLIC_PATH, createAccountantPackageLink } from '@/products/erp/server/fiscal/accountantPackageLinks'
 import { QUOTE_SITUATIONS } from '@/products/erp/shared/quoteLifecycle'
 import { runQuery } from '@/lib/postgres'
 import { EMPRESA_ID_DESCRICAO } from '@/products/mcpcore/shared/textos'
@@ -171,6 +172,11 @@ const readTools: ToolDefinition[] = [
       inicio:requiredDate,fim:requiredDate,pagina:paging.pagina,por_pagina:paging.por_pagina}).strict(),capabilities:['erp.relatorios.visualizar'],
     requiredCapabilities:input => ['erp.relatorios.visualizar', String(input.tipo).startsWith('vendas-') || String(input.tipo).startsWith('margem-') || input.tipo === 'metas' || input.tipo === 'comissoes' ? 'erp.vendas.visualizar' : String(input.tipo).startsWith('compras-') ? 'erp.compras.visualizar' : input.tipo === 'valor-estoque' ? 'erp.estoque.visualizar' : 'erp.financeiro.visualizar'],
     execute:(q,id,input) => q.report(id,String(input.tipo),String(input.inicio),String(input.fim),page(input)) },
+  {name:'pacote_contador',title:'Pacote do mês para o contador',output:z.object({mes:z.string(),download_url:z.string(),link_expira_em:z.string(),conteudo:z.string()}).passthrough(),
+    description:'Link temporário (15 minutos) para baixar o pacote fiscal do mês: um zip com os XML oficiais (autorizações, cancelamentos, cartas de correção e inutilizações) e notas.csv com todas as notas emitidas ou canceladas. Entregue o link à pessoa; não abra nem resuma o arquivo.',
+    schema:z.object({empresa_id:company,mes:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).describe('Mês (AAAA-MM).')}).strict(),capabilities:['erp.vendas.visualizar'],
+    execute:async(_q,id,input,ctx)=>{const mes=String(input.mes),link=createAccountantPackageLink({empresa:id,usuario:ctx.userId,mes})
+      return {mes,download_url:new URL(ACCOUNTANT_PACKAGE_PUBLIC_PATH+link.token,ctx.origin).href,link_expira_em:link.expiresAt,conteudo:'Zip com os XML oficiais do mês e notas.csv.'}}},
 ]
 // As ferramentas que nascem da API v1 (apiV1.ts) já vêm documentadas campo a campo.
 export const tools:ToolDefinition[]=[...[...readTools,...workflowTools].map(tool=>({...tool,schema:documentInputSchema(tool.schema,tool.name)})),...ferramentasDaApi]

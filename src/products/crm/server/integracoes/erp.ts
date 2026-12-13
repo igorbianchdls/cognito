@@ -14,6 +14,8 @@ export type PonteErp = {
   lerCliente: (p: Person, id: number) => Promise<{ id: number; nome: string } | null>
   criarVenda: (p: Person, v: VendaErp, chave: string) => Promise<{ id: number }>
   buscarItens?: (p: Person, busca: string) => Promise<ItemCatalogoErp[]>
+  /** Painel do vendedor no ERP (vendido, meta, comissão, orçamentos e ranking); null sem acesso ao ERP. */
+  painelVendedor?: (p: Person, q: { mes?: string; vendedor_id?: number }) => Promise<Record<string, unknown> | null>
 }
 
 /** Os valores que a venda do ERP recebe (desconto do item em reais, como o ERP calcula). */
@@ -71,5 +73,11 @@ export const ponteErpPadrao: PonteErp = {
     const conv = (tipo: 'produto' | 'servico') => (r: { id: string; nome: string; preco?: number; sku?: string; codigo?: string; status?: string }) =>
       ({ tipo, id: Number(r.id), nome: r.nome, preco: Number(r.preco ?? 0), codigo: r.sku || r.codigo || undefined, ativo: r.status === 'ativo' || r.status === undefined })
     return [...(prod?.records ?? []).map(conv('produto')), ...(serv?.records ?? []).map(conv('servico'))].filter(i => i.ativo).map(({ ativo: _a, ...i }) => i)
+  },
+  async painelVendedor(p, q) {
+    const query: Record<string, string> = {}
+    if (q.mes) query.mes = q.mes
+    if (q.vendedor_id) query.vendedor_id = String(q.vendedor_id)
+    return chamar(p, 'vendas.painel_vendedor', {}, undefined, undefined, query)
   },
 }

@@ -53,7 +53,7 @@ function detailActions(tool,args,data,record){
       :kind==='produtos'?{label:'Ver estoque',primary:true,run:()=>(open('consultar_estoque',withCompany({busca:String(record.nome||'')})))}:null;
     return [primary,{label:'Editar',run:()=>ask('Quero editar o cadastro '+name+' (ID '+id+').')}]}
   return []}
-// NFS-e simulada: "NFS-e nº 13" depois de autorizada; antes disso o número é interno e não aparece.
+// NFS-e (simulada ou real): "NFS-e nº 13" depois de autorizada; antes disso o número é interno e não aparece.
 function noteTitle(r){const authorized=['emitida','cancelada'].includes(r.status)||Boolean(r.chave_acesso);
   return authorized&&r.numero?'NFS-e nº '+r.numero:r.status==='aguardando_retorno'?'NFS-e aguardando retorno':r.status==='falha'?'NFS-e com falha':'Rascunho de NFS-e'}
 const cancelReasons={'1':'Erro na emissão','2':'Serviço não prestado','9':'Outros'};
@@ -61,7 +61,7 @@ function renderNote(target,data){const full=state.displayMode==='fullscreen',r=d
   hero(target,{eyebrow:noteTitle(r),title:r.cliente||snap.nome||'Cliente',status:r.status,amount:r.valor_total,
     meta:['Competência '+formatted('data_competencia',r.data_competencia),r.local_prestacao].filter(Boolean).join(' · ')});
   if(r.status==='falha'&&r.erro_mensagem)target.append(notice(r.erro_mensagem,'danger'));
-  else target.append(element('p',r.aviso||'Simulação — sem validade fiscal.','notice notice-warning slim'));
+  else target.append(element('p',r.modo_operacao==='real'?(r.ambiente==='producao'?'Nota real, com validade fiscal.':'Nota real de teste (homologação do provedor), sem valor fiscal.'):(r.aviso||'Simulação — sem validade fiscal.'),'notice notice-warning slim'));
   const values=kv([['valor_iss',r.valor_iss],['retencao_iss',Number(r.retencao_iss)>0?r.retencao_iss:undefined],['retencoes_federais',Number(r.retencoes_federais)>0?r.retencoes_federais:undefined],['valor_liquido',r.valor_liquido,{strong:true}]]);
   const actions=detailActions(state.tool,args,data,r).filter(Boolean);
   // Inline: só o essencial (até 5 dados) e no máximo duas ações; o resto em tela cheia.

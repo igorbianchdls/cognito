@@ -61,7 +61,7 @@ export async function operationSnapshot(tenantId:number,proposal:Proposal,client
     related.push(contact||null);Object.assign(row,{email:contact?.email??null,telefone:contact?.telefone??null})
   }
   if(table==='notas_fiscais'){
-    if(row.modo_operacao!=='simulacao'||row.tipo!=='nfse'||row.direcao!=='saida')throw new PluginError('INVALID_REFERENCE','Escolha uma nota de serviço simulada desta empresa.')
+    if(row.tipo!=='nfse'||row.direcao!=='saida')throw new PluginError('INVALID_REFERENCE','Escolha uma nota de serviço (NFS-e de saída) desta empresa.')
     related.push(await query('SELECT * FROM erp.notas_fiscais_itens WHERE empresa_id=$1 AND nota_fiscal_id=$2 AND excluido_em IS NULL ORDER BY id',[tenantId,proposal.dados.registro_id]))
     related.push(await query('SELECT * FROM erp.notas_fiscais_totais WHERE empresa_id=$1 AND nota_fiscal_id=$2',[tenantId,proposal.dados.registro_id]))
   }

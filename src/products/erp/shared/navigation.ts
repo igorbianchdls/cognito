@@ -59,7 +59,6 @@ const navigation: ErpNavigationItem[] = [
       { id: 'tabelas-preco', label: 'Tabelas de preço', href: '/erp/vendas/tabelas-preco', description: 'Preços por cliente, faixa de quantidade, mínimo e desconto máximo.' },
       { id: 'metas-vendas', label: 'Metas', href: '/erp/vendas/metas-vendas', description: 'Metas de venda por mês e vendedor, com atingimento.' },
       { id: 'gestao-comissoes', label: 'Comissões', href: '/erp/vendas/gestao-comissoes', description: 'Regras, comissões liberadas e pagamento aos vendedores.' },
-      { id: 'painel-vendedor', label: 'Painel do vendedor', href: '/erp/vendas/painel-vendedor', description: 'Meta do mês, quanto falta, vendas e comissão prevista por vendedor.' },
     ],
   },
   {

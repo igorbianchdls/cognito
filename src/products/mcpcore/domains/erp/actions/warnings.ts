@@ -26,5 +26,14 @@ export async function proposalWarnings(tenantId: number, proposal: Proposal): Pr
     const aviso = saldo == null || !conta ? null : avisoSaldoNegativo({ conta: conta.nome, saldo, valor: Number(dados.valor) })
     if (aviso) avisos.push(aviso)
   }
+  if (proposal.tipo.endsWith('nota_servico')) {
+    // NFS-e: a nota segue o provedor da empresa (rascunho novo) ou o da própria nota. Real em produção vai à prefeitura.
+    const [row] = dados.registro_id
+      ? await runQuery<{ provedor: string | null; ambiente: string | null }>('SELECT provedor, ambiente FROM erp.notas_fiscais WHERE empresa_id=$1 AND id=$2', [tenantId, dados.registro_id])
+      : await runQuery<{ provedor: string | null; ambiente: string | null }>('SELECT provedor, ambiente FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC, id LIMIT 1', [tenantId])
+    const real = Boolean(row?.provedor && row.provedor !== 'simulador_local')
+    const acao = proposal.tipo === 'simular_nota_servico' ? 'Será enviada à prefeitura pelo provedor.' : proposal.tipo === 'cancelar_nota_servico' ? 'O cancelamento será pedido à prefeitura pelo provedor.' : proposal.tipo === 'consultar_resultado_nota_servico' ? 'Consulta o retorno no provedor; não reenvia a nota.' : 'Ainda não envia nada; a emissão é um passo separado.'
+    avisos.push(!real ? 'SIMULAÇÃO - SEM VALIDADE FISCAL.' : row?.ambiente === 'producao' ? `NOTA REAL - COM VALIDADE FISCAL (produção). ${acao}` : `NOTA REAL DE TESTE (homologação do provedor), sem valor fiscal. ${acao}`)
+  }
   return avisos
 }

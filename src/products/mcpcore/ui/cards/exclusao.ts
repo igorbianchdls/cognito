@@ -55,7 +55,7 @@ function renderDeletionReview(target,data){const spec=deletionSpec(data),view=de
     if(deletionDirty(data))card.append(element('p','Atualize a prévia para revisar o motivo antes de excluir.','creation-label'))
   }
   const warning=element('div',undefined,'deletion-warning'),warningText=element('div');warning.append(deletionIcon('warning'));warningText.append(element('strong','Confira antes de excluir.'),element('p','O registro deixará de aparecer nas consultas. O histórico da operação será preservado.'));warning.append(warningText);card.append(warning);
-  if(spec.simulation)card.append(notice('Somente o rascunho da NFS-e simulada será excluído. Nenhuma nota será cancelada na prefeitura.','info'));
+  if(spec.simulation)card.append(notice('Somente o rascunho da NFS-e (nunca enviado) será excluído. Nenhuma nota é cancelada na prefeitura.','info'));
   if(creationExpired(data)||view.issue==='refresh')card.append(notice('A prévia expirou ou o registro mudou. Atualize e confira os dados novamente.','warning'));
   else if(view.issue==='blocked')card.append(notice('O ERP não permitiu a exclusão. Confira o motivo informado e as permissões antes de atualizar a prévia.','warning'));
   else if(view.issue==='uncertain')card.append(notice('O resultado da exclusão ainda não foi confirmado. Verifique a execução antes de tentar novamente.','warning'));
@@ -79,5 +79,5 @@ async function confirmDeletion(data){const view=deletionView(data);if(view.kept|
 function renderDeletionResult(target,data){const spec=deletionSpec(data),card=element('section',undefined,'deletion-card deletion-result');
   if(!deletionSucceeded(data)){deletionHeading(card,'Exclusão não confirmada','Confira a situação antes de tentar novamente');card.append(notice('Não houve confirmação válida desta exclusão no ERP. Não repita a operação sem verificar o resultado.','warning'));contextNotice(card);target.append(card);return}
   const head=element('header',undefined,'creation-success'),icon=element('span',undefined,'creation-success-icon');icon.append(creationIcon('success'));head.append(icon,element('h1',spec.done),element('p','O registro saiu das consultas. O histórico foi preservado.'));card.append(head,deletionSummary(data,true));
-  const actions=element('div',undefined,'deletion-actions');actions.append(deletionListButton(data));card.append(actions);if(spec.simulation)card.append(element('p','Rascunho de NFS-e simulada. Nenhuma nota foi cancelada na prefeitura.','creation-footnote'));contextNotice(card);target.append(card)}
+  const actions=element('div',undefined,'deletion-actions');actions.append(deletionListButton(data));card.append(actions);if(spec.simulation)card.append(element('p','Rascunho de NFS-e excluído. Nenhuma nota foi cancelada na prefeitura.','creation-footnote'));contextNotice(card);target.append(card)}
 `

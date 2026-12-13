@@ -20,7 +20,7 @@ function nextSteps(tipo,id,dados){
   if(tipo==='pagar_parcela'||tipo==='receber_parcela')return [view('obter_parcela_financeira',{tipo:tipo==='pagar_parcela'?'pagar':'receber',parcela_id:Number(dados.registro_id)})];
   const kind=tipo.replace(/^(editar)_/,'');if(registrationModules[kind]&&!/^excluir_/.test(tipo))return [view('obter_cadastro',{tipo:registrationModules[kind],registro_id:id})];
   return []}
-const noteDone={nota_servico:'Rascunho de NFS-e criado.',editar_nota_servico:'Rascunho de NFS-e atualizado.',simular_nota_servico:'Emissão processada pelo simulador.',
+const noteDone={nota_servico:'Rascunho de NFS-e criado.',editar_nota_servico:'Rascunho de NFS-e atualizado.',simular_nota_servico:'Emissão enviada.',
   consultar_resultado_nota_servico:'Retorno da emissão consultado.',cancelar_nota_servico:'NFS-e cancelada.',excluir_nota_servico:'Rascunho de NFS-e excluído.'};
 // Resultado de NFS-e: confirma o que aconteceu e busca a nota atualizada (número, situação e PDF).
 function contextNotice(target){if(state.contextWarning)target.append(element('p','O '+(HOST==='claude'?'Claude':'ChatGPT')+' pode não ter sido avisado desta confirmação; mencione-a na conversa se for continuar.','notice slim'))}

@@ -88,7 +88,7 @@ try{
   await dialog().getByLabel('Código de rastreio').fill('BR123TESTE');await dialog().getByRole('button',{name:'Despachar'}).click()
   await linha(venda.numero).getByText('BR123TESTE').waitFor({timeout:10000})
  })
- for(const [path,titulo,nome] of [['/erp/vendas/painel-vendedor','Painel do vendedor','painel'],['/erp/compras/sugestao-compra','Sugestão de compra','sugestao'],
+ for(const [path,titulo,nome] of [['/erp/compras/sugestao-compra','Sugestão de compra','sugestao'],
   ['/erp/estoque/analise-estoque','Curva ABC e giro','analise'],['/erp/estoque/lotes','Lotes e validade','lotes'],['/erp/estoque/numeros-serie','Números de série','series']]){
   await passo(`${nome}: tela abre sem erro`,async()=>{await abrir(path,titulo);await page.waitForTimeout(300);await shot(nome)})
  }

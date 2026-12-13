@@ -6,7 +6,7 @@ import { PluginError, type PluginPrincipal } from '../../../shared/contracts'
 import type { PluginConfig } from '../../../shared/config'
 import { pluginQuery } from '../../../shared/database'
 import type { assertCurrentAccess } from '../actions/approvalRepository'
-import { captureWorkflowItem, applyWorkflowItem, listWorkflowCandidates, refreshWorkflowRow } from './repository'
+import { captureWorkflowItem, applyWorkflowItem, listWorkflowCandidates, refreshWorkflowRow, fiscalNotice } from './repository'
 import { workflowInputs, workflowCapabilities, writeNames, type WorkflowItem, type WorkflowRow, type WorkflowKind, type Fields } from './contracts'
 
 export function digest(value: unknown): string {
@@ -29,7 +29,7 @@ export function workflowView(row: WorkflowRow) {
     items: row.items.map(item => ({ ...item.preview, status: item.status, ...(item.result ? { resultado: item.result } : {}), ...(item.message ? { mensagem: item.message } : {}), ...(item.code ? { codigo: item.code } : {}) })),
     ...(row.status === 'pending' && !nowExpired(row) ? { confirmar: { tool: writeNames[row.kind], argumentos: { empresa_id: Number(row.empresa_id), rascunho_id: row.id } } } : {}),
     ...(row.status === 'approved' && counts.pending && !nowExpired(row) ? { continuar: { tool: writeNames[row.kind], argumentos: { empresa_id: Number(row.empresa_id), rascunho_id: row.id } } } : {}),
-    ...(row.kind === 'notas' ? { aviso: 'SIMULAÇÃO - SEM VALIDADE FISCAL' } : {}),
+    ...(row.kind === 'notas' ? { aviso: fiscalNotice(row.items.some(item => item.preview.modo_fiscal === 'real_producao') ? 'real_producao' : row.items.some(item => item.preview.modo_fiscal === 'real_homologacao') ? 'real_homologacao' : 'simulado') } : {}),
   }
 }
 async function access(client: SQLClient, principal: PluginPrincipal, company: number, kind: WorkflowKind, deps: WorkflowDependencies) {
