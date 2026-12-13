@@ -1,7 +1,7 @@
 // Uso: npm run erp:operacoes-telas (precisa do Chromium do Playwright).
 // Abre as telas novas de operação de verdade (servidor do ERP em modo de teste, banco em memória): Aprovações,
-// Fluxo de caixa projetado, Lembretes de cobrança, Cartões corporativos, Empréstimos, Sugestão de compra, Análise de
-// estoque, Lotes, Números de série, Separação e entrega e Painel do vendedor. Capturas em .cache/erp-ui/operacoes/.
+// Fluxo de caixa projetado, Lembretes de cobrança, Fatura do cartão de crédito, Empréstimos, Sugestão de compra, Análise de
+// estoque, Lotes, Números de série, Separação e entrega (o Painel do vendedor foi para o CRM). Capturas em .cache/erp-ui/operacoes/.
 import {spawn,execFileSync} from 'node:child_process'
 import {createInterface} from 'node:readline'
 import {createRequire} from 'node:module'
@@ -59,11 +59,19 @@ try{
   await page.getByRole('button',{name:'Lançamentos'}).click();await linha('Capital de giro teste').waitFor({timeout:15000})
  })
  await passo('cartões: cartão, compra lançada e fechamento da fatura',async()=>{
-  await abrir('/erp/financeiro/cartoes-corporativos','Cartões corporativos')
+  await abrir('/erp/financeiro/cartoes-corporativos','Fatura do cartão de crédito')
   await linha('Hotel do teste').waitFor({timeout:15000});await shot('cartoes')
   await page.getByRole('button',{name:'Fechar fatura'}).click()
   await dialog().getByText(/impedem o fechamento|categoria/).first().waitFor()
   await page.keyboard.press('Escape')
+  // Importar a fatura do banco: o OFX mostra o que entra antes de gravar e deixa o pagamento da fatura de fora.
+  await page.getByRole('button',{name:'Importar fatura (OFX/CSV)'}).click()
+  const ofx='<OFX><BANKTRANLIST><STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261201<TRNAMT>-42.90<FITID>t1<MEMO>PADARIA DO TESTE</STMTTRN><STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20261202<TRNAMT>500.00<FITID>t2<MEMO>PAGAMENTO FATURA</STMTTRN></BANKTRANLIST></OFX>'
+  await dialog().getByLabel('Arquivo da fatura').setInputFiles({name:'fatura.ofx',mimeType:'application/x-ofx',buffer:Buffer.from(ofx)})
+  await dialog().getByRole('button',{name:'Ver o que entra'}).click()
+  await dialog().getByText(/1 ignorado/).waitFor({timeout:10000});await dialog().getByText(/PADARIA DO TESTE/).waitFor();await shot('cartao-importar')
+  await dialog().getByRole('button',{name:/Importar 1 lançamento/}).click()
+  await linha('PADARIA DO TESTE').waitFor({timeout:15000})
  })
  await passo('empréstimos: contrato listado com saldo devedor e cronograma',async()=>{
   await abrir('/erp/financeiro/emprestimos','Empréstimos e financiamentos')

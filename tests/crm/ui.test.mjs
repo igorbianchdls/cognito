@@ -155,6 +155,13 @@ test('configurações e relatórios: regra automática, formulário de captura e
   await page.getByText(/de R\$\s?10\.000/).waitFor()
   await page.getByText('Conversão por etapa', { exact: false }).waitFor()
   await foto('relatorios')
+  // Painel do vendedor (veio do ERP para o CRM): o mês da pessoa no CRM, com a meta; o ERP aparece ou explica a falta de acesso.
+  await page.goto(`${BASE}/crm/painel-vendedor`)
+  await page.getByRole('heading', { name: 'Painel do vendedor' }).waitFor()
+  await page.getByText('Negócios no CRM').waitFor()
+  await page.getByText('Vendas no ERP').waitFor()
+  await page.getByText('Ganho no mês').waitFor()
+  await foto('painel-vendedor')
 })
 
 test('celular: ficha do contato e empresas cabem na tela, sem rolagem lateral', async () => {
