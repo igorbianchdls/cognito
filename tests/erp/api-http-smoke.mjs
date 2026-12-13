@@ -1154,6 +1154,30 @@ try {
     const pelaFerramenta=await rodar('listar_notas_fiscais',{});assert(pelaFerramenta.records.some(r=>idsA.has(String(r.id))))
     const pelaFerramentaB=await rodar('listar_notas_fiscais',{},2);assert(!pelaFerramentaB.records.some(r=>idsA.has(String(r.id))))
     await assert.rejects(rodar('obter_nota_produto',{id:nfseId}),e=>e.code==='NOT_FOUND'||e.status===404,'NFS-e não sai como NF-e pelo conector')
+    // Situação e pendências fiscais (tela, API e conector): a A está no simulador, então emitir de verdade fica bloqueado.
+    const situ=await call('/api/erp/fiscal/situacao');assert.equal(situ.status,200,JSON.stringify(situ.data));assert.equal(situ.data.modo,'simulado')
+    const pend=await call('/api/erp/fiscal/pendencias');assert.equal(pend.status,200,JSON.stringify(pend.data));assert(Array.isArray(pend.data.pendencias)&&pend.data.pendencias.some(p=>p.area==='provedor'))
+    assert.equal((await call('/api/erp/fiscal/pendencias?venda_id=abc')).status,400)
+    const pelaTool=await rodar('conferir_pendencias_fiscais',{});assert.equal(pelaTool.modo,'simulado');assert.equal(pelaTool.pode_emitir.nfse,false)
+    assert.equal((await rodar('consultar_dados_fiscais',{})).modo,'simulado')
+    // Operação que leva a chave no corpo: sem Idempotency-Key é recusada antes de chegar à rota.
+    const semChave=await v1call(opV1('compras.sugestao_gerar'),dono,{corpo:{grupos:[]}});assert.equal(semChave.status,400);assert.match(await semChave.text(),/OPERATION_KEY_REQUIRED/)
+    // Fatura do cartão importada do OFX do banco: prévia, gravação, repetição sem duplicar e o pagamento da fatura de fora.
+    const [emissor]=(await db.query('SELECT id FROM erp.entidades WHERE empresa_id=1 AND eh_fornecedor AND excluido_em IS NULL ORDER BY id LIMIT 1')).rows
+    const cartao=await call('/api/erp/cartoes-corporativos',{method:'POST',body:{nome:'Cartão do banco',emissor_id:Number(emissor.id),dia_fechamento:5,dia_vencimento:15}});assert.equal(cartao.status,200,JSON.stringify(cartao.data))
+    const cartaoId=Number(cartao.data.id??cartao.data.record?.id)
+    const tr=(id,data,valor,memo)=>`<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>${data}<TRNAMT>${valor}<FITID>${id}<MEMO>${memo}</STMTTRN>`
+    const ofx=`<OFX><CREDITCARDMSGSRSV1><CCSTMTRS><BANKTRANLIST>${tr('a1','20291102','-120.50','LOJA DE PAPEL')}${tr('a2','20291103','-80.00','POSTO 02/03')}${tr('a3','20291104','35.00','ESTORNO LOJA')}${tr('a4','20291105','900.00','PAGAMENTO FATURA')}</BANKTRANLIST></CCSTMTRS></CREDITCARDMSGSRSV1></OFX>`
+    const importar=extra=>call('/api/erp/cartoes-corporativos/importar',{method:'POST',body:{cartao_id:cartaoId,competencia:'2029-12',formato:'ofx',conteudo:ofx,...extra}})
+    const previa=await importar({simular:true});assert.equal(previa.status,200,JSON.stringify(previa.data))
+    assert.deepEqual([previa.data.novos,previa.data.total,previa.data.ignorados.length],[3,165.5,1])
+    assert.equal((await db.query('SELECT count(*)::int n FROM erp.cartoes_lancamentos WHERE empresa_id=1 AND cartao_id=$1',[cartaoId])).rows[0].n,0,'a prévia não grava')
+    const gravou=await importar({});assert.equal(gravou.status,200);assert.equal(gravou.data.importados,3)
+    const repetiu=await importar({});assert.deepEqual([repetiu.data.importados,repetiu.data.ja_importados],[0,3])
+    assert.equal((await call('/api/erp/cartoes-corporativos/importar',{method:'POST',token:'seller',body:{cartao_id:cartaoId,competencia:'2029-12',formato:'ofx',conteudo:ofx}})).status,403)
+    assert.equal((await call('/api/erp/cartoes-corporativos/importar',{method:'POST',body:{cartao_id:cartaoId,competencia:'2029-12',formato:'csv',conteudo:'data;descricao;valor\n01/12/2029;X;10'}})).status,400,'CSV sem colunas')
+    const viaCsv=await call('/api/erp/cartoes-corporativos/importar',{method:'POST',body:{cartao_id:cartaoId,competencia:'2029-12',formato:'csv',conteudo:'data;descricao;valor\n01/12/2029;Restaurante;54,90',mapeamento:{coluna_data:'data',coluna_descricao:'descricao',coluna_valor:'valor'}}})
+    assert.equal(viaCsv.status,200,JSON.stringify(viaCsv.data));assert.equal(viaCsv.data.total,54.9)
     return {regra:regraId,recebida:recebida.id,notas:docsA.data.records.length,mes}
   })
   await check('Volume: vendas, títulos e parcelas aos milhares; listas, DRE, fluxo de caixa, atrasos e dashboards respondem no limite',async()=>{

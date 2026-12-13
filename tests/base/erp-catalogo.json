@@ -1,5 +1,5 @@
 {
- "date": "2026-12-12T23:24:08.690Z",
+ "date": "2026-12-13T01:01:50.079Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -1608,6 +1608,20 @@
    "column_default": null,
    "numeric_precision": 64,
    "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_lancamentos",
+   "column_name": "id_externo",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
    "is_identity": "NO",
    "is_generated": "NEVER",
    "generation_expression": null
@@ -33023,6 +33037,14 @@
   {
    "schema": "erp",
    "table_name": "cartoes_lancamentos",
+   "name": "cartoes_lancamentos_id_externo_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((id_externo IS NULL) OR ((length(id_externo) >= 1) AND (length(id_externo) <= 200))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_lancamentos",
    "name": "cartoes_lancamentos_parcela_check",
    "type": "c",
    "validated": true,
@@ -45052,6 +45074,13 @@
    "indexname": "cartoes_lancamentos_fatura_idx",
    "tablespace": null,
    "indexdef": "CREATE INDEX cartoes_lancamentos_fatura_idx ON erp.cartoes_lancamentos USING btree (empresa_id, cartao_id, competencia_fatura) WHERE (excluido_em IS NULL)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "cartoes_lancamentos",
+   "indexname": "cartoes_lancamentos_id_externo_uidx",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX cartoes_lancamentos_id_externo_uidx ON erp.cartoes_lancamentos USING btree (empresa_id, cartao_id, id_externo) WHERE ((id_externo IS NOT NULL) AND (excluido_em IS NULL))"
   },
   {
    "schemaname": "erp",
@@ -61669,6 +61698,9 @@
   },
   {
    "version": "20261213130000"
+  },
+  {
+   "version": "20261213140000"
   },
   {
    "version": "m4b.sql"

@@ -48,10 +48,10 @@ async function database(url: string) {
     try { await c.query('BEGIN'); await c.query("SET LOCAL session_replication_role = replica"); await c.query(`UPDATE crm.deals SET updated_at = now() - make_interval(days => $2) WHERE id = $1`, [deal, dias]); await c.query('COMMIT') } finally { c.release() }
   }
   type Quem = typeof dona
-  const rodar = async (quem: Quem, id: string, entrada: Record<string, unknown> = {}) => {
+  const rodar = async (quem: Quem, id: string, entrada: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) => {
     const op = OPERACOES_CRM.find(o => o.id === id)!
     const noCaminho = [...op.caminho.matchAll(/\{(\w+)\}/g)].map(m => m[1])
-    return executarOperacaoCrm(op, quem, { caminho: Object.fromEntries(noCaminho.map(n => [n, String(entrada[n])])), corpo: Object.fromEntries(Object.entries(entrada).filter(([k]) => !noCaminho.includes(k))) }, 'https://otto.test', { db }) as Promise<any> // eslint-disable-line @typescript-eslint/no-explicit-any
+    return executarOperacaoCrm(op, quem, { caminho: Object.fromEntries(noCaminho.map(n => [n, String(entrada[n])])), corpo: Object.fromEntries(Object.entries(entrada).filter(([k]) => !noCaminho.includes(k))) }, 'https://otto.test', { db, ...extra }) as Promise<any> // eslint-disable-line @typescript-eslint/no-explicit-any
   }
   const falha = (quem: Quem, id: string, entrada: Record<string, unknown>, re: RegExp) => assert.rejects(rodar(quem, id, entrada), (err: Error) => { assert.match(err.message, re); return true })
 
@@ -199,6 +199,16 @@ async function database(url: string) {
       assert.deepEqual([m.empresa.meta, m.empresa.realizado, m.empresa.percentual], [10000, 5000, 50])
       const v = m.vendedores.find((x: { responsavel_id: string }) => x.responsavel_id === vend.userId)
       assert.deepEqual([v.meta, v.realizado, v.percentual], [4000, 5000, 125])
+      // Painel do vendedor (crm_painel_vendedor): o mês da pessoa no CRM e o do ERP pela ponte, como a própria pessoa.
+      const pedidos: unknown[] = []
+      const erp = { criarCliente: async () => ({ id: 1 }), lerCliente: async () => null, criarVenda: async () => ({ id: 1 }),
+        painelVendedor: async (p: Quem, q: unknown) => { pedidos.push([p.userId, q]); return { painel: { vendido: 1234 }, equipe: [] } } }
+      const painel = await rodar(vend, 'vendas.painel_vendedor', { mes }, { erp })
+      assert.deepEqual([painel.crm.responsavel_id, painel.crm.meta, painel.crm.valor_ganho, painel.crm.percentual, painel.crm.falta], [vend.userId, 4000, 5000, 125, 0])
+      assert.equal(painel.erp.painel.vendido, 1234); assert.deepEqual(pedidos, [[vend.userId, { mes, vendedor_id: undefined }]]); assert.match(painel.link, /\/crm\/painel-vendedor$/)
+      const semErp = await rodar(vend, 'vendas.painel_vendedor', { mes }, { erp: { ...erp, painelVendedor: async () => { throw new Error('ERP: sem acesso') } } })
+      assert.equal(semErp.erp, null); assert.match(semErp.aviso_erp, /sem acesso/)
+      assert.equal((await rodar(dona, 'vendas.painel_vendedor', { mes, responsavel: vend.userId }, { erp })).crm.valor_ganho, 5000)
       const rel = await rodar(dona, 'relatorio.vendas', { funil: 'Vendas' })
       assert.deepEqual([rel.resumo.negocios_criados, rel.resumo.ganhos, rel.resumo.valor_ganho], [4, 1, 5000])
       assert.deepEqual(rel.conversao_por_etapa.map((x: { etapa: string; chegaram: number }) => [x.etapa, x.chegaram]), [['Novo', 4], ['Proposta', 2], ['Ganho', 1]])

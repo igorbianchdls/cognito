@@ -243,6 +243,34 @@ async function main(){
   const list=await as(()=>repo.listServiceInvoices(1,{}));assert.equal(list.modo_operacao,'real');assert.equal(list.aviso,null)
  })
 
+ await check('conector: com a Notaas ligada as prévias avisam NOTA REAL (homologação/produção), o lote marca o modo e a empresa no simulador segue SIMULAÇÃO',async()=>{
+  const {proposalWarnings}=load('@/products/mcpcore/domains/erp/actions/warnings')
+  const {fiscalMode,fiscalNotice}=load('@/products/mcpcore/domains/erp/workflows/repository')
+  const n=(await as(()=>repo.createServiceInvoice(1,1,input(),randomBytes(8).toString('hex')))).record
+  const [criar]=await as(()=>proposalWarnings(1,{tipo:'criar_nota_servico',dados:{}}))
+  assert.match(criar,/^NOTA REAL DE TESTE \(homologação do provedor\)/)
+  const [emitir]=await as(()=>proposalWarnings(1,{tipo:'simular_nota_servico',dados:{registro_id:Number(n.id)}}))
+  assert.match(emitir,/NOTA REAL DE TESTE.*enviada à prefeitura/)
+  const [cancelar]=await as(()=>proposalWarnings(1,{tipo:'cancelar_nota_servico',dados:{registro_id:Number(n.id)}}))
+  assert.match(cancelar,/cancelamento será pedido à prefeitura/)
+  const [sim]=await as(()=>proposalWarnings(2,{tipo:'criar_nota_servico',dados:{}}),1,2)
+  assert.equal(sim,'SIMULAÇÃO - SEM VALIDADE FISCAL.')
+  assert.equal(fiscalMode({provedor:'notaas',ambiente:'producao'}),'real_producao');assert.equal(fiscalMode({provedor:'notaas',ambiente:'homologacao'}),'real_homologacao')
+  assert.equal(fiscalMode({provedor:'simulador_local',ambiente:'homologacao'}),'simulado')
+  assert.match(fiscalNotice('real_producao'),/^NOTA REAL - COM VALIDADE FISCAL/);assert.match(fiscalNotice('simulado'),/^SIMULAÇÃO/)
+ })
+
+ await check('pendências fiscais: modo real em homologação e o que falta para emitir (conferir_pendencias_fiscais)',async()=>{
+  const readiness=load('@/products/erp/server/fiscal/readiness')
+  const situacao=await as(()=>readiness.fiscalSituation(1))
+  assert.deepEqual([situacao.modo,situacao.provedor.real,situacao.provedor.chave_salva,situacao.provedor.chave_final],['real_homologacao',true,true,'_123'])
+  const r=await as(()=>readiness.fiscalReadiness(1,{}))
+  assert.equal(r.modo,'real_homologacao');assert.equal(r.pode_emitir.nfse,true,JSON.stringify(r.pendencias))
+  assert(r.pendencias.some(p=>p.area==='provedor'&&p.gravidade==='conferir'),'homologação lembra que a nota é de teste')
+  const outra=await as(()=>readiness.fiscalReadiness(2,{}),1,2)
+  assert.equal(outra.modo,'simulado');assert.equal(outra.pode_emitir.nfse,false);assert(outra.pendencias.some(p=>p.gravidade==='bloqueia'))
+ })
+
  console.log(JSON.stringify({status:'passed',checks:checks.length,database:'PGlite + catálogo da produção + migração nova',rede:'nenhuma (Notaas e armazenamento falsos)'}))
 }
 main().catch(error=>{console.error(error);process.exit(1)})

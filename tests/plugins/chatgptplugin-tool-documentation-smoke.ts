@@ -55,8 +55,8 @@ async function main() {
  const legacy=await catalog(false),modern=await catalog(true)
  const expected=[...whatsappLocalTools.map(t=>t.name),...workspaceTools.map(t=>t.name),...tools.map(t=>t.name),...actionTools.map(t=>t.name),'meu_acesso','abrir_painel','ler_configuracoes','atualizar_configuracoes','search_mentions'].sort()
 
- // 75 ferramentas do ERP de antes + 35 que nascem da API v1 (erp/tools/apiV1.ts).
- assert.equal(expected.length,110+whatsappLocalTools.length+workspaceTools.length);assert.equal(new Set(expected).size,110+whatsappLocalTools.length+workspaceTools.length)
+ // 75 ferramentas do ERP de antes, 61 que nascem da API v1 (erp/tools/apiV1.ts) e pacote_contador.
+ assert.equal(expected.length,137+whatsappLocalTools.length+workspaceTools.length);assert.equal(new Set(expected).size,137+whatsappLocalTools.length+workspaceTools.length)
  let documentedParameters=0
  for(const entries of [legacy,modern]) {
   assert.deepEqual(entries.map(t=>t.name).sort(),expected)
@@ -82,7 +82,7 @@ async function main() {
  assert.equal(preferences.annotations?.readOnlyHint,false)
  assert.deepEqual(preferences._meta?.securitySchemes,[{type:'oauth2',scopes:['erp:read']}])
  assert.match(legacy.find(t=>t.name==='confirmar_compra')!.description,/Não recebe mercadoria/)
- assert.match(legacy.find(t=>t.name==='emitir_nota_servico')!.description,/saved só confirma execução/)
+ assert.match(legacy.find(t=>t.name==='emitir_nota_servico')!.description,/saved só confirma o envio/)
  console.log(`PASS MCP legacy/modern: ${expected.length} descriptions, ${documentedParameters/2} documented input occurrences; annotations/scopes preserved`)
 
  const paging=z.object({pagina:z.number().int().positive().default(1),por_pagina:z.number().int().min(10).max(50).default(20)}).strict()

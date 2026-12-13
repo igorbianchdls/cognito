@@ -176,6 +176,7 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/cartoes-corporativos/[id]` | PUT | session | 0.0625 MiB | `erp.financeiro.gerenciar` |
 | `/api/erp/cartoes-corporativos/faturas/[id]` | PATCH | session | 0.0625 MiB | `erp.financeiro.gerenciar` |
 | `/api/erp/cartoes-corporativos/faturas` | POST | session | 0.0625 MiB | `erp.financeiro.gerenciar` |
+| `/api/erp/cartoes-corporativos/importar` | POST | session | 2.384185791015625 MiB | `erp.financeiro.gerenciar` |
 | `/api/erp/cartoes-corporativos/lancamentos/[id]` | DELETE | session | 0.0625 MiB | `erp.financeiro.gerenciar` |
 | `/api/erp/cartoes-corporativos/lancamentos` | POST | session | 0.0625 MiB | `erp.financeiro.gerenciar` |
 | `/api/erp/cartoes-corporativos` | GET, POST | session | 0.0625 MiB | `erp.financeiro.gerenciar`, `erp.financeiro.visualizar` |
@@ -233,6 +234,8 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/financeiro/formas-pagamento` | GET, POST | session | 1 MiB | `erp.financeiro.gerenciar`, `erp.financeiro.visualizar` |
 | `/api/erp/financeiro/lembretes/enviar` | POST | session | 0.0625 MiB | `erp.financeiro.gerenciar` |
 | `/api/erp/financeiro/lembretes` | GET, PUT | session | 0.0625 MiB | `erp.financeiro.gerenciar`, `erp.financeiro.visualizar` |
+| `/api/erp/fiscal/pendencias` | GET | session | 0.0625 MiB | `erp.vendas.visualizar` |
+| `/api/erp/fiscal/situacao` | GET | session | 0.0625 MiB | `erp.vendas.visualizar` |
 | `/api/erp/historicos/[kind]/[id]` | GET | session | 1 MiB | `erp.compras.visualizar`, `erp.financeiro.visualizar`, `erp.vendas.visualizar` |
 | `/api/erp/importacoes/[type]` | GET, POST | session | 4 MiB | `erp.cadastros.gerenciar`, `erp.cadastros.visualizar` |
 | `/api/erp/importacoes/lotes/[id]` | GET | session | 4 MiB | `erp.cadastros.visualizar` |

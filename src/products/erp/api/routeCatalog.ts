@@ -229,6 +229,22 @@ export const ERP_API_ROUTES = [
     "transportOnlyFiscal": false
   },
   {
+    "path": "/api/erp/cartoes-corporativos/importar",
+    "route": "src/app/api/erp/cartoes-corporativos/importar/route.ts",
+    "handler": "src/products/erp/api/handlers/cartoes-corporativos/import.ts",
+    "methods": [
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 2500000,
+    "capabilities": [
+      "erp.financeiro.gerenciar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
     "path": "/api/erp/cartoes-corporativos/lancamentos/[id]",
     "route": "src/app/api/erp/cartoes-corporativos/lancamentos/[id]/route.ts",
     "handler": "src/products/erp/api/handlers/cartoes-corporativos/entry.ts",
@@ -1178,6 +1194,38 @@ export const ERP_API_ROUTES = [
     "permissionRule": "Capabilities vary by method; see handler.",
     "idempotency": "Business-operation rules; see handler.",
     "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/fiscal/pendencias",
+    "route": "src/app/api/erp/fiscal/pendencias/route.ts",
+    "handler": "src/products/erp/api/handlers/fiscal-situacao/pendencias.ts",
+    "methods": [
+      "GET"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.vendas.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": true
+  },
+  {
+    "path": "/api/erp/fiscal/situacao",
+    "route": "src/app/api/erp/fiscal/situacao/route.ts",
+    "handler": "src/products/erp/api/handlers/fiscal-situacao/index.ts",
+    "methods": [
+      "GET"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.vendas.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": true
   },
   {
     "path": "/api/erp/historicos/[kind]/[id]",

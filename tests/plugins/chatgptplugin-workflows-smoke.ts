@@ -114,7 +114,7 @@ async function backend() {
       CREATE TABLE erp.vendas(id bigint,empresa_id bigint,numero text,cliente_id bigint,status text,tipo_documento text,data_venda date,total numeric,excluido_em timestamptz);
       CREATE TABLE erp.vendas_itens(id bigint,empresa_id bigint,venda_id bigint,servico_id bigint,produto_id bigint,descricao text,quantidade numeric,valor_unitario numeric,desconto numeric,excluido_em timestamptz);
       CREATE TABLE erp.servicos(id bigint,empresa_id bigint,nome text);
-      CREATE TABLE erp.configuracoes_fiscais(id bigint,empresa_id bigint,endereco_codigo_municipio text,aliquota_iss_padrao numeric,padrao boolean,ativo boolean,excluido_em timestamptz);
+      CREATE TABLE erp.configuracoes_fiscais(id bigint,empresa_id bigint,endereco_codigo_municipio text,aliquota_iss_padrao numeric,padrao boolean,ativo boolean,excluido_em timestamptz,provedor text DEFAULT 'simulador_local',ambiente text DEFAULT 'homologacao');
       CREATE TABLE erp.notas_fiscais(id bigint,empresa_id bigint,venda_id bigint,tipo text,direcao text,modo_operacao text,status text,versao int,valor_total numeric,excluido_em timestamptz);
       CREATE TABLE erp.notas_fiscais_itens(id bigint,empresa_id bigint,nota_fiscal_id bigint,numero_item int,excluido_em timestamptz);
       CREATE TABLE erp.notas_fiscais_totais(id bigint,empresa_id bigint,nota_fiscal_id bigint);
@@ -130,7 +130,7 @@ async function backend() {
       INSERT INTO erp.vendas VALUES(40,2,'A-40',1,'confirmada','venda','2026-10-01',350,NULL);
       INSERT INTO erp.vendas_itens VALUES(1,2,40,10,NULL,'Consultoria',1,350,0,NULL);
       INSERT INTO erp.servicos VALUES(10,2,'Consultoria');
-      INSERT INTO erp.configuracoes_fiscais VALUES(1,2,'2304400',5,true,true,NULL);`)
+      INSERT INTO erp.configuracoes_fiscais (id,empresa_id,endereco_codigo_municipio,aliquota_iss_padrao,padrao,ativo,excluido_em) VALUES(1,2,'2304400',5,true,true,NULL);`)
     const classification = await captureWorkflowItem(client,2,'classificacao',{registro_id:101,categoria_id:2},false)
     assert.equal(classification.preview.categoria,'Marketing'); assert.equal(classification.preview.grupo_dre,'Administrativas')
     await assert.rejects(captureWorkflowItem(client,2,'classificacao',{registro_id:101,categoria_id:99},false),/categoria de despesa ativa/)

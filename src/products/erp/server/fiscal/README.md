@@ -26,6 +26,8 @@ Há dois tipos de provedor. No simulador, o ERP monta, numera e "autoriza" o DPS
 | `nfe/numberDisableRepository.ts` | Inutilização de numeração da NF-e/NFC-e pelo provedor (faixa, protocolo, XML; pedido incerto pode ser repetido). |
 | `fiscalDocumentsRepository.ts` | Todas as notas numa lista (filtros e resumo), pacote mensal do contador (zip com os XML oficiais + `notas.csv`) e envio do PDF/XML por e-mail (Amazon SES, MIME com anexos). |
 | `nfe/productInvoiceBatch.ts` | Emissão de NF-e/NFC-e em lote (até 50 vendas, uma por vez, chave derivada lote + venda). |
+| `readiness.ts` | Situação fiscal (`fiscalSituation`: dados, provedor sem segredos e modo simulado/real em homologação/real em produção) e pendências para emitir (`fiscalReadiness`: o que bloqueia e o que conferir em empresa, provedor, serviços, produtos, clientes e venda). Base de `consultar_dados_fiscais` e `conferir_pendencias_fiscais`. |
+| `accountantPackageLinks.ts` | Link assinado (15 min) do pacote do contador para o conector (`pacote_contador`), aberto em `/api/public/pacote-contador/<token>` sem sessão. |
 | `settings.ts` | Dados fiscais da empresa (prestador do DPS e emitente da NF-e: inscrição estadual, série da NF-e e natureza de operação padrão). |
 | `credenciais.ts` | Chave da empresa no provedor e segredo do aviso, cifrados com `ERP_FISCAL_CERT_KEY`. Ao salvar, cadastra o aviso no provedor (só quem gerencia configurações). |
 | `documentosOficiais.ts` | XML e PDF oficiais da nota real: baixados do provedor, guardados no bucket `erp-fiscal` com caminho pelo hash e registrados por `erp.registrar_documento_oficial`. |
