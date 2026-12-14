@@ -46,7 +46,7 @@ const SCENES: Scene[] = [
 export const Full: React.FC<{ captions?: boolean }> = ({ captions = true }) => (
   <AbsoluteFill style={{ background: "#000" }}>
     {SCENES.map(([[a, b], S], i) => (
-      <Sequence key={i} from={f(a)} durationInFrames={f(b) - f(a)} layout="absolute-fill">
+      <Sequence key={i} from={f(a)} durationInFrames={f(b) - f(a)} layout="absolute-fill" style={{ isolation: "isolate" }}>
         <S />
       </Sequence>
     ))}
