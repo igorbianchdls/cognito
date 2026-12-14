@@ -96,7 +96,7 @@ export function ErpImportExportPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-base font-semibold text-gray-950">Historico</h2>
+        <h2 className="text-base font-semibold text-gray-950">Histórico</h2>
         {historyError?<p role="alert">{historyError}</p>:null}
         <div className="flex flex-wrap gap-2">{history.map(record=><Button key={record.id} variant="outline" onClick={()=>setDetailId(record.id)}>Detalhes: {record.arquivo}</Button>)}</div>
         <div className="overflow-x-auto rounded-md border border-gray-200">

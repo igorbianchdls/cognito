@@ -144,7 +144,7 @@ function definition(input: DashboardRecordsFilters): Definition {
     }
   if (source === 'contas')
     return {
-      sql: `SELECT a.id::text id,a.nome label,'Saldo até '||$4::text detail,NULL::date date,'atual'::text status,a.saldo value FROM (WITH cash AS (${cashMovementsSql}) ${accountBalancesSql.replaceAll('$6', '$4')}) a`,
+      sql: `SELECT a.id::text id,a.nome label,'Saldo até '||to_char($4::date,'DD/MM/YYYY') detail,NULL::date date,'atual'::text status,a.saldo value FROM (WITH cash AS (${cashMovementsSql}) ${accountBalancesSql.replaceAll('$6', '$4')}) a`,
     }
   if (source === 'estoque') {
     const base = `SELECT s.id,s.produto_id,s.local_estoque_id,p.nome,p.estoque_minimo,l.nome local,s.quantidade_fisica,s.quantidade_reservada,s.quantidade_fisica-s.quantidade_reservada disponivel,s.quantidade_fisica*s.custo_medio valor FROM erp.saldos_estoque s JOIN erp.produtos p ON p.empresa_id=$1 AND p.id=s.produto_id AND p.excluido_em IS NULL JOIN erp.locais_estoque l ON l.empresa_id=$1 AND l.id=s.local_estoque_id WHERE s.empresa_id=$1`
@@ -156,7 +156,7 @@ function definition(input: DashboardRecordsFilters): Definition {
         format: input.status === 'reposicao' ? 'number' : 'currency',
       }
     return {
-      sql: `SELECT id::text id,nome label,local||' · físico: '||quantidade_fisica||' · reservado: '||quantidade_reservada||' · disponível: '||disponivel detail,NULL::date date,'atual'::text status,valor value,produto_id,local_estoque_id FROM (${base}) s ${input.status === 'reservas' ? 'WHERE quantidade_reservada>0' : ''}`,
+      sql: `SELECT id::text id,nome label,local||' · físico: '||replace(trim_scale(quantidade_fisica)::text,'.',',')||' · reservado: '||replace(trim_scale(quantidade_reservada)::text,'.',',')||' · disponível: '||replace(trim_scale(disponivel)::text,'.',',') detail,NULL::date date,'atual'::text status,valor value,produto_id,local_estoque_id FROM (${base}) s ${input.status === 'reservas' ? 'WHERE quantidade_reservada>0' : ''}`,
       dimensions: { produto: 'produto_id', local: 'local_estoque_id' },
       statuses: ['reservas'],
     }

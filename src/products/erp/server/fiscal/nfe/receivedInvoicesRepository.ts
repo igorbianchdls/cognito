@@ -50,7 +50,10 @@ export async function listReceivedInvoices(company:number,filters:{situacao?:str
   runQuery<Row>(`SELECT count(*)::int AS total FROM erp.notas_recebidas WHERE empresa_id=$1 ${where}`,[company]),
   runQuery<Row>('SELECT sincronizada_em,mensagem FROM erp.notas_recebidas_sincronizacoes WHERE empresa_id=$1',[company]),
  ])
- return {records:records.map(publicRow),total:Number(count?.total??0),pagina:page,sincronizacao:sync??null}
+ // A tela só sincroniza sozinha (e só oferece o botão) com um provedor real que lê as notas recebidas.
+ const [config]=await runQuery<Row>(`SELECT provedor FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1`,[company])
+ const provedorReal=Boolean(config?.provedor&&config.provedor!==SIMULATOR&&getFiscalProvider(String(config.provedor))?.productInvoices?.listReceived)
+ return {records:records.map(publicRow),total:Number(count?.total??0),pagina:page,sincronizacao:sync??null,provedor_real:provedorReal}
 }
 
 const UPSERT=`INSERT INTO erp.notas_recebidas(empresa_id,provedor,tipo,chave_acesso,papel_empresa,emitente_documento,emitente_nome,serie,numero,data_emissao,valor_total,nsu,

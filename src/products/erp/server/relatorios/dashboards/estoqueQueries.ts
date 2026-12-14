@@ -17,8 +17,8 @@ export async function estoqueQueries(ctx: DashboardContext): Promise<DashboardCo
     SELECT (SELECT coalesce(sum(valor),0) FROM posicao) valor,(SELECT count(DISTINCT produto_id) FROM posicao) produtos,(SELECT count(*) FROM posicao WHERE quantidade_reservada>0) reservas,(SELECT count(*) FROM reposicao) repor,
       (SELECT count(*) FROM movimentos WHERE quantidade>0) entradas,(SELECT count(*) FROM movimentos WHERE quantidade<0) saidas,
       (SELECT coalesce(jsonb_agg(x),'[]') FROM (SELECT dia::text label,count(*) FILTER(WHERE quantidade>0) entradas,count(*) FILTER(WHERE quantidade<0) saidas FROM movimentos GROUP BY dia ORDER BY dia) x) evolucao,
-      (SELECT coalesce(jsonb_agg(x),'[]') FROM (SELECT produto_id id,nome label,sku||' · disponível '||disponivel||' · mínimo '||minimo detail,disponivel value FROM reposicao ORDER BY disponivel-minimo,produto_id LIMIT 8) x) repor_lista,
-      (SELECT coalesce(jsonb_agg(x),'[]') FROM (SELECT id,nome label,local||' · físico '||quantidade_fisica||' · reservado '||quantidade_reservada||' · disponível '||disponivel detail,valor value FROM posicao ORDER BY valor DESC,id LIMIT 8) x) produtos_lista,
+      (SELECT coalesce(jsonb_agg(x),'[]') FROM (SELECT produto_id id,nome label,sku||' · disponível '||replace(trim_scale(disponivel)::text,'.',',')||' · mínimo '||replace(trim_scale(minimo)::text,'.',',') detail,disponivel value FROM reposicao ORDER BY disponivel-minimo,produto_id LIMIT 8) x) repor_lista,
+      (SELECT coalesce(jsonb_agg(x),'[]') FROM (SELECT id,nome label,local||' · físico '||replace(trim_scale(quantidade_fisica)::text,'.',',')||' · reservado '||replace(trim_scale(quantidade_reservada)::text,'.',',')||' · disponível '||replace(trim_scale(disponivel)::text,'.',',') detail,valor value FROM posicao ORDER BY valor DESC,id LIMIT 8) x) produtos_lista,
       (SELECT coalesce(jsonb_agg(x),'[]') FROM (SELECT min(local_estoque_id) id,local label,count(*)||' produtos/posições' detail,sum(valor) value FROM posicao GROUP BY local ORDER BY value DESC) x) locais`,
     [ctx.tenantId, ctx.filters.from, ctx.filters.to],
   )

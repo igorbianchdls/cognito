@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { useErpConfirmation } from '@/products/erp/frontend/components/ErpConfirmation'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { ErpActionBar, ErpEmptyState, ErpRowActions } from '@/products/erp/frontend/components/ErpListControls'
@@ -26,6 +27,7 @@ const monthLabel = (month: string) => { const text = new Intl.DateTimeFormat('pt
 // importa o arquivo da fatura (OFX ou CSV do banco), fecha a fatura do mês gerando uma conta a pagar ao emissor com
 // rateio por categoria, e confere com o total do banco.
 export function CorporateCardsPage() {
+  const confirm = useErpConfirmation()
   const [data, setData] = useState<Result | null>(null)
   const [cardId, setCardId] = useState('')
   const [month, setMonth] = useState(today().slice(0, 7))
@@ -56,7 +58,7 @@ export function CorporateCardsPage() {
   const history = (data?.faturas ?? []).filter(item => item.cartao_id === cardId)
 
   async function removeEntry(entry: Entry) {
-    if (!window.confirm(entry.parcelas > 1 ? 'Excluir esta compra e todas as parcelas ainda não faturadas?' : 'Excluir este lançamento?')) return
+    if (!(await confirm({ title: 'Excluir lançamento', description: entry.parcelas > 1 ? 'Excluir esta compra e todas as parcelas ainda não faturadas?' : 'Excluir este lançamento?', confirmLabel: 'Excluir' }))) return
     try { await erpJson(`/api/erp/cartoes-corporativos/lancamentos/${entry.id}`, { method: 'DELETE' }); void load() }
     catch (removeError) { setError(errorMessage(removeError, 'Não foi possível excluir o lançamento.')) }
   }

@@ -17,7 +17,7 @@ type Received = {
   valor_total: number | null; nivel_detalhe: 'resumo' | 'completo'; situacao: 'autorizada' | 'cancelada'; manifestacao: Manifestation | null
   manifestacao_status: 'enviando' | 'registrada' | 'falha' | 'incerta' | null; manifestacao_mensagem: string | null; compra_id: string | null
 }
-type ListResult = { records: Received[]; total: number; sincronizacao: { sincronizada_em: string | null; mensagem: string | null } | null }
+type ListResult = { records: Received[]; total: number; sincronizacao: { sincronizada_em: string | null; mensagem: string | null } | null; provedor_real?: boolean }
 
 const FILTERS: Array<[string, string]> = [['pendentes', 'Sem manifestação'], ['nao_importadas', 'Não importadas'], ['importadas', 'Importadas']]
 const MANIFESTATION: Record<Manifestation, string> = { ciencia: 'Ciência', confirmada: 'Confirmada', desconhecida: 'Desconhecida', nao_realizada: 'Não realizada' }
@@ -66,7 +66,7 @@ export function ReceivedInvoicesPage() {
   }, [load])
   // Ao abrir, sincroniza sozinho se a última leitura tem mais de 1 hora (falha silenciosa: o botão mostra o erro).
   useEffect(() => {
-    if (!data || autoSynced.current) return
+    if (!data || autoSynced.current || data.provedor_real === false) return
     autoSynced.current = true
     const last = data.sincronizacao?.sincronizada_em ? new Date(data.sincronizacao.sincronizada_em).getTime() : 0
     if (Date.now() - last > HOUR) void sync(true)
@@ -97,7 +97,8 @@ export function ReceivedInvoicesPage() {
   const lastSync = data?.sincronizacao?.sincronizada_em
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
     <ErpWorkspaceHeader section="Compras" title="Notas recebidas" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
-    <ErpActionBar actions={[{ label: busy === 'sync' ? 'Sincronizando…' : 'Sincronizar com o provedor', primary: true, icon: <RefreshCw className={`size-4 ${busy === 'sync' ? 'animate-spin' : ''}`} />, onClick: () => void sync(), disabled: busy !== null }]} />
+    <ErpActionBar actions={[{ label: busy === 'sync' ? 'Sincronizando…' : 'Sincronizar com o provedor', primary: true, icon: <RefreshCw className={`size-4 ${busy === 'sync' ? 'animate-spin' : ''}`} />, onClick: () => void sync(), disabled: busy !== null || data?.provedor_real === false }]} />
+    {data?.provedor_real === false ? <div role="status" className="mx-5 mt-3 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 md:mx-8 lg:mx-10">Para ver as notas emitidas contra o CNPJ da empresa, ligue um provedor fiscal real (ex.: Notaas) em Notas de serviço › Dados fiscais.</div> : null}
     <ErpFilterBar><ErpSelectField label="Mostrar" value={filter} options={FILTERS} onChange={value => { setFilter(value); setPage(1) }} allLabel="Todas" /></ErpFilterBar>
     <p className="mx-5 mt-3 text-sm text-gray-500 md:mx-8 lg:mx-10">NF-e emitidas contra o CNPJ da empresa, lidas pela SEFAZ por meio do provedor fiscal (beta).{lastSync ? ` Última leitura: ${new Date(lastSync).toLocaleString('pt-BR')}.` : ''} A SEFAZ entrega primeiro o resumo; a ciência libera o XML para importar a compra.</p>
     {notice ? <div role="status" className="mx-5 mt-3 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 md:mx-8 lg:mx-10">{notice}</div> : null}

@@ -145,9 +145,9 @@ export function AutomationWorkspacePage() {
       </div>
       {!loading && late.length ? (
         <p role="alert" className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-          Rotinas sem execução automática nas últimas 26 horas:{' '}
-          {late.map((tipo) => routines.find(([id]) => id === tipo)?.[1] || tipo).join(', ')}. Confira o agendamento
-          (CRON_SECRET na Vercel) ou execute manualmente.
+          Estas rotinas não rodaram sozinhas nas últimas 26 horas:{' '}
+          {late.map((tipo) => routines.find(([id]) => id === tipo)?.[1] || tipo).join(', ')}. Execute pelos botões acima; se
+          continuar, fale com o suporte.
         </p>
       ) : null}
       {message ? <p role="status">{message}</p> : null}

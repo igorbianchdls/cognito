@@ -35,8 +35,8 @@ export async function financeiroQueries(ctx: DashboardContext): Promise<Dashboar
       (SELECT coalesce(sum(saldo),0) FROM abertas WHERE tipo_lancamento='previsao' AND vencimento BETWEEN $2::date AND $3::date) previsoes,
       (SELECT coalesce(jsonb_agg(x),'[]') FROM (SELECT data::text label,sum(valor) FILTER(WHERE tipo='receber') entradas,-sum(valor) FILTER(WHERE tipo='pagar') saidas FROM cash WHERE data BETWEEN $2::date AND $3::date GROUP BY data ORDER BY data) x) realizado,
       (SELECT coalesce(jsonb_agg(projecao),'[]') FROM projecao) projecao,
-      (SELECT coalesce(jsonb_agg(x),'[]') FROM (SELECT id,nome label,'Saldo até '||$6::text detail,saldo value FROM accounts ORDER BY saldo DESC,id) x) contas,
-      (SELECT coalesce(jsonb_agg(x),'[]') FROM (SELECT id,descricao label,tipo||' · '||vencimento::text||CASE WHEN tipo_lancamento='previsao' THEN ' · previsão' ELSE '' END detail,saldo value,tipo,vencimento::text vencimento FROM abertas WHERE vencimento<=$6::date+7 ORDER BY vencimento,id LIMIT 8) x) pendencias`,
+      (SELECT coalesce(jsonb_agg(x),'[]') FROM (SELECT id,nome label,'Saldo até '||to_char($6::date,'DD/MM/YYYY') detail,saldo value FROM accounts ORDER BY saldo DESC,id) x) contas,
+      (SELECT coalesce(jsonb_agg(x),'[]') FROM (SELECT id,descricao label,CASE tipo WHEN 'receber' THEN 'A receber' ELSE 'A pagar' END||' · vence '||to_char(vencimento,'DD/MM/YYYY')||CASE WHEN tipo_lancamento='previsao' THEN ' · previsão' ELSE '' END detail,saldo value,tipo,vencimento::text vencimento FROM abertas WHERE vencimento<=$6::date+7 ORDER BY vencimento,id LIMIT 8) x) pendencias`,
     parameters(ctx),
   )
   const result = emptyContent(),

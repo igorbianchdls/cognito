@@ -115,6 +115,10 @@ try {
   // --volume N: empresa A com volume sintético (tests/erp/volume-seed.mjs), para medir as telas (tests/erp/volume-telas.mjs).
   const volumeArg=process.argv.indexOf('--volume')
   if(serveUi&&volumeArg>0){const {seedVolume}=await import('./volume-seed.mjs');originalInfo(JSON.stringify({volume:await seedVolume(db,Number(process.argv[volumeArg+1])||20000)}))}
+  // --dados arquivo.sql: troca os dados da empresa A por um conjunto pronto (ex.: a empresa de demonstração), para
+  // olhar as telas com dados realistas. O arquivo fica fora do repositório.
+  const dadosArg=process.argv.indexOf('--dados')
+  if(serveUi&&dadosArg>0){await db.exec(readFileSync(process.argv[dadosArg+1],'utf8'));originalInfo(JSON.stringify({dados:process.argv[dadosArg+1]}))}
   server=createServer(async(req,res)=>{
     try {
       if(serveUi&&!req.url.startsWith('/api/')){

@@ -310,7 +310,7 @@ export function ProfessionalReportPage({ reportId }: { reportId: ReportId }) {
           />
         </label>
         <label className="grid gap-1 text-xs text-gray-500">
-          Ate
+          Até
           <Input
             type="date"
             disabled={reportId === "valor-estoque"}
