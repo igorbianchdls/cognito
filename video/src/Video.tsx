@@ -1,0 +1,85 @@
+import React from "react";
+import { AbsoluteFill, Audio, OffthreadVideo, Sequence, Series, staticFile } from "remotion";
+import { Captions } from "./components/Captions";
+import { KEEP_RANGES, f } from "./timeline";
+import { INTRO, Intro } from "./scenes/Intro";
+import { LOGOS, Logos } from "./scenes/Logos";
+import { DOCS, Docs, MASCOT_IN, MascotIn, PILL, PillScene } from "./scenes/Supplement";
+import { DASHBOARD, Dashboard, INTEGRATIONS, Integrations } from "./scenes/Dashboard";
+import { CHAT, Chat } from "./scenes/Chat";
+import { IDEAS, Ideas } from "./scenes/Ideas";
+import { ADS_MANAGER, AdsManager, SHELVES, Shelves } from "./scenes/Trained";
+import { BRIEFS, Briefs, INSPIRATION, Inspiration, WORKFLOW, Workflow } from "./scenes/Research";
+import { RECREATE, Recreate, SCRIPTS, Scripts } from "./scenes/Scripts";
+import { CAROUSEL, CELEBRATE, Carousel, Celebrate, FACES, Faces, GRID, Grid } from "./scenes/Finale";
+import { END, End, TWEET, Tweet } from "./scenes/Outro";
+
+type Scene = [range: [number, number], C: React.FC];
+
+// Ordem importa: cenas posteriores ficam por cima nas sobreposições.
+const SCENES: Scene[] = [
+  [INTRO, Intro],
+  [LOGOS, Logos],
+  [MASCOT_IN, MascotIn],
+  [PILL, PillScene],
+  [DOCS, Docs],
+  [DASHBOARD, Dashboard],
+  [INTEGRATIONS, Integrations],
+  [CHAT, Chat],
+  [IDEAS, Ideas],
+  [SHELVES, Shelves],
+  [ADS_MANAGER, AdsManager],
+  [BRIEFS, Briefs],
+  [INSPIRATION, Inspiration],
+  [WORKFLOW, Workflow],
+  [RECREATE, Recreate],
+  [SCRIPTS, Scripts],
+  [GRID, Grid],
+  [CELEBRATE, Celebrate],
+  [FACES, Faces],
+  [CAROUSEL, Carousel],
+  [TWEET, Tweet],
+  [END, End],
+];
+
+/** Linha do tempo no tempo do vídeo original. */
+export const Full: React.FC<{ captions?: boolean }> = ({ captions = true }) => (
+  <AbsoluteFill style={{ background: "#000" }}>
+    {SCENES.map(([[a, b], S], i) => (
+      <Sequence key={i} from={f(a)} durationInFrames={f(b) - f(a)} layout="absolute-fill">
+        <S />
+      </Sequence>
+    ))}
+    {captions && <Captions />}
+  </AbsoluteFill>
+);
+
+/** Vídeo final: concatena só os trechos animados. */
+export const Main: React.FC = () => (
+  <AbsoluteFill style={{ background: "#000" }}>
+    <Series>
+      {KEEP_RANGES.map(([a, b], i) => (
+        <Series.Sequence key={i} durationInFrames={f(b) - f(a)}>
+          <Sequence from={-f(a)} layout="absolute-fill">
+            <Full />
+          </Sequence>
+        </Series.Sequence>
+      ))}
+    </Series>
+    <Audio src={staticFile("audio.m4a")} />
+  </AbsoluteFill>
+);
+
+/** Original em cima, réplica embaixo (metade da resolução cada). */
+export const Compare: React.FC = () => (
+  <AbsoluteFill style={{ background: "#111" }}>
+    <div style={{ position: "absolute", left: 480, top: 0, width: 960, height: 540, overflow: "hidden" }}>
+      <OffthreadVideo src={staticFile("reference.mp4")} muted style={{ width: 960, height: 540 }} />
+    </div>
+    <div style={{ position: "absolute", left: 480, top: 540, width: 960, height: 540, overflow: "hidden" }}>
+      <div style={{ width: 1920, height: 1080, transform: "scale(0.5)", transformOrigin: "0 0", position: "relative" }}>
+        <Full />
+      </div>
+    </div>
+  </AbsoluteFill>
+);

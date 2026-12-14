@@ -24,5 +24,5 @@ export default [
       }],
     },
   },
-  { ignores: ['**/dist/**', '.next/**', 'out/**', 'build/**', 'next-env.d.ts', '**/*.generated.ts'] },
+  { ignores: ['**/dist/**', 'video/**', '.next/**', 'out/**', 'build/**', 'next-env.d.ts', '**/*.generated.ts'] },
 ]

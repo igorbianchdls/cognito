@@ -1,0 +1,294 @@
+import React from "react";
+import { AbsoluteFill } from "remotion";
+import { Checker, Fill } from "../components/Background";
+import { ParkerSidebar, ScriptDoc, Window } from "../components/AppUI";
+import { MascotHead } from "../components/Mascot";
+import { PhoneCard } from "../components/Media";
+import { Cursor } from "../components/Icons";
+import { INTER } from "../theme";
+import { easeInOut, easeOut, kf } from "../util";
+import { useT } from "./common";
+
+export const BRIEFS: [number, number] = [55.9, 59.05];
+export const INSPIRATION: [number, number] = [59.0, 62.05];
+export const WORKFLOW: [number, number] = [62.0, 72.3];
+
+/** 0:56 — um brief "Ad 7 NEW", depois a parede de briefs prontos. */
+export const Briefs: React.FC = () => {
+  const t = useT(BRIEFS[0]);
+  const first = kf(t, [55.9, 56.4], [0, 1], easeOut);
+  const zoomOut = kf(t, [56.7, 57.4], [0, 1], easeInOut);
+  const pan = kf(t, [57.0, 59.05], [0, 1]);
+  const s = 2.3 - 1.3 * zoomOut;
+  return (
+    <AbsoluteFill>
+      <Fill color="#fff" />
+      <AbsoluteFill style={{ perspective: 2000 }}>
+        <div
+          style={{
+            position: "absolute",
+            left: 0,
+            top: 0,
+            width: 1920,
+            height: 1080,
+            transformOrigin: "50% 50%",
+            transform: `scale(${s}) rotateZ(${-3 * zoomOut}deg) translate(${-pan * 120}px, ${-pan * 60}px)`,
+          }}
+        >
+          {Array.from({ length: 5 * 7 }).map((_, i) => {
+            const c = i % 7;
+            const r = Math.floor(i / 7);
+            const center = c === 3 && r === 2;
+            const appear = center ? first : kf(t, [56.8 + ((c * 3 + r * 5) % 7) * 0.06, 57.2 + ((c * 3 + r * 5) % 7) * 0.06], [0, 1], easeOut);
+            return (
+              <ScriptDoc
+                key={i}
+                w={240}
+                variant={2 + ((c + r) % 3) * 3}
+                title={`Ad ${((c + r * 7) % 9) + 1} NEW`}
+                style={{ left: 845 + (c - 3) * 262, top: 384 + (r - 2) * 330 - 32, opacity: appear, filter: `blur(${(1 - appear) * 6}px)` }}
+              />
+            );
+          })}
+        </div>
+      </AbsoluteFill>
+    </AbsoluteFill>
+  );
+};
+
+const TAGS = ["#badbreath", "#creatorsearchinsights", "#dentist", "#fyp", "#hygieneessentials", "#hygieneroutine", "#hygienetips", "#learnontiktok", "#personalhygiene", "#tiktokpartner"];
+export const TIKTOKS = [
+  { label: "WHITE TONGUE HYGIENE TIP", caption: "Best Hygiene tip HYGIENE TIP Gargle Salt water-lemo...", views: "368.1k" },
+  { label: "Bad Breath part 8 Tongue Scraper Alternatives", caption: "Reply to @leomichelleox Yup! A spoon is a great...", views: "892.5k" },
+  { label: undefined, caption: "If you ever wondered how these girls are acting retire...", views: "892.5k" },
+  { label: undefined, caption: "diary of a girl with bad morning breath does anyon...", views: "371.6k" },
+  { label: "FREE BIO HACKS", caption: "Here you go—these 5 FREE biohacks are backed by scien", views: "1.2M" },
+];
+
+export const TikTokCard: React.FC<{ i: number; w?: number; style?: React.CSSProperties }> = ({ i, w = 230, style }) => {
+  const v = TIKTOKS[i % TIKTOKS.length];
+  return (
+    <div style={{ position: "absolute", width: w, fontFamily: INTER, background: "#fff", borderRadius: 10, border: "1px solid #ececf0", overflow: "hidden", boxShadow: "0 6px 18px rgba(0,0,0,0.08)", ...style }}>
+      <div style={{ position: "relative", width: w, height: w * 1.55 }}>
+        <PhoneCard w={w} h={w * 1.55} seed={500 + i} label={v.label} labelColor={i % 5 === 1 ? "#fff" : "#fff"} radius={0} style={{ boxShadow: "none" }} />
+        <div style={{ position: "absolute", left: 10, bottom: 8, color: "#fff", fontSize: w * 0.055, fontWeight: 600 }}>▷ {v.views}</div>
+        <div style={{ position: "absolute", right: 8, top: 8, width: w * 0.1, height: w * 0.1, borderRadius: "50%", background: "rgba(255,255,255,0.7)" }} />
+      </div>
+      <div style={{ padding: "8px 10px", fontSize: w * 0.048, color: "#444", height: w * 0.16 }}>{v.caption}</div>
+    </div>
+  );
+};
+
+export const InspirationWindow: React.FC<{ cards: number; cardIn?: (i: number) => number; showSearch?: number; recreate?: boolean }> = ({
+  cards,
+  cardIn = () => 1,
+  showSearch = 0,
+  recreate,
+}) => (
+  <Window w={1700} h={1000} radius={14}>
+    <ParkerSidebar active="TikTok" width={260} />
+    <div style={{ flex: 1, padding: "26px 32px", position: "relative" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+        <div style={{ width: 34, height: 34, borderRadius: 8, border: "1.5px solid #c7d6fb", color: "#3c6be0", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16 }}>▷</div>
+        <div>
+          <div style={{ fontSize: 22, fontWeight: 600 }}>TikTok Inspiration</div>
+          <div style={{ fontSize: 13, color: "#888" }}>Parker-recommended videos tailored for your brand</div>
+        </div>
+      </div>
+      <div style={{ display: "flex", gap: 30, marginTop: 22, fontSize: 14, borderBottom: "1px solid #ececf0" }}>
+        <div style={{ color: "#3c6be0", borderBottom: "2px solid #3c6be0", paddingBottom: 10 }}>◷ This Week&apos;s Recommendations</div>
+        <div style={{ color: "#666" }}>≡ All Recommendations</div>
+        <div style={{ color: "#666" }}>♡ Favorites</div>
+      </div>
+      <div style={{ display: "flex", gap: 10, marginTop: 18, alignItems: "center" }}>
+        <div style={{ fontSize: 12, color: "#3c6be0", border: "1px solid #c7d6fb", borderRadius: 6, padding: "5px 10px" }}>⚲ Filter</div>
+        <div style={{ flex: 1, height: 30, border: "1px solid #ececf0", borderRadius: 6 }} />
+      </div>
+      <div style={{ display: "flex", gap: 10, marginTop: 14, flexWrap: "wrap", opacity: cards > 0 ? 1 : 0 }}>
+        {TAGS.map((tg) => (
+          <span key={tg} style={{ fontSize: 12, fontWeight: 600, background: "#f3f3f6", borderRadius: 6, padding: "4px 8px", color: "#333" }}>{tg}</span>
+        ))}
+      </div>
+      {showSearch > 0 && (
+        <div style={{ position: "absolute", left: 0, right: 0, top: 360, display: "flex", justifyContent: "center", opacity: showSearch }}>
+          <svg viewBox="0 0 100 100" width={200} style={{ transform: `scale(${0.6 + 0.4 * showSearch}) rotate(${(1 - showSearch) * -30}deg)` }}>
+            <circle cx={42} cy={42} r={30} fill="#FBF6E6" stroke="#111" strokeWidth={8} />
+            <path d="M64 64 L88 88" stroke="#111" strokeWidth={12} strokeLinecap="round" />
+            <path d="M26 36 C30 28 38 24 46 24" stroke="#fff" strokeWidth={5} fill="none" strokeLinecap="round" />
+          </svg>
+        </div>
+      )}
+      <div style={{ position: "relative", marginTop: 26, height: 420 }}>
+        {Array.from({ length: cards }).map((_, i) => {
+          const p = cardIn(i);
+          return <TikTokCard key={i} i={i} w={230} style={{ left: i * 252, top: (1 - p) * 40, opacity: p }} />;
+        })}
+      </div>
+      <div style={{ position: "absolute", left: 32, right: 32, bottom: 26, fontSize: 12, color: "#999", textAlign: "center" }}>
+        These are this week&apos;s recommendations. You&apos;ll be getting more recommended videos as Parker continues to research and curate content for your brand.
+      </div>
+      {recreate && (
+        <div style={{ position: "absolute", right: 34, bottom: 60, width: 260, height: 54, borderRadius: 8, background: "linear-gradient(180deg, #8f80e0, #7a6bd0)", color: "#fff", fontSize: 20, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          Recreate
+        </div>
+      )}
+    </div>
+  </Window>
+);
+
+/** 0:59 — modo de pesquisa autônoma: lupa, depois os TikToks recomendados aparecem. */
+export const Inspiration: React.FC = () => {
+  const t = useT(INSPIRATION[0]);
+  const search = kf(t, [59.0, 59.35], [0, 1], easeOut) * kf(t, [59.75, 59.95], [1, 0]);
+  const cards = t > 59.9 ? 5 : 0;
+  const cardIn = (i: number) => kf(t, [59.95 + i * 0.18, 60.3 + i * 0.18], [0, 1], easeOut);
+  const s = kf(t, [59.0, 59.5, 59.9, 61.4], [0.62, 0.86, 1.4, 1.46], easeInOut);
+  const fx = kf(t, [59.0, 59.5, 59.9, 61.4], [960, 1040, 1080, 1110], easeInOut);
+  const fy = kf(t, [59.0, 59.5, 59.9], [540, 500, 520], easeInOut);
+  const blur = kf(t, [61.4, 62.0], [0, 12]);
+  const fade = kf(t, [61.6, 62.05], [1, 0]);
+  return (
+    <AbsoluteFill>
+      <Fill color="#fff" />
+      <div style={{ position: "absolute", width: 1700, height: 1000, left: 110, top: 40, transformOrigin: `${fx - 110}px ${fy - 40}px`, transform: `translate(${960 - fx}px, ${540 - fy}px) scale(${s})`, filter: `blur(${blur}px)`, opacity: fade }}>
+        <InspirationWindow cards={cards} cardIn={cardIn} showSearch={search} />
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+const Pill: React.FC<{ label: string; icon: React.ReactNode; style?: React.CSSProperties }> = ({ label, icon, style }) => (
+  <div style={{ position: "absolute", width: 200, height: 54, marginLeft: -100, marginTop: -27, borderRadius: 14, background: "#fff", boxShadow: "0 0 0 3px #F6E9B0, 0 6px 14px rgba(180,150,40,0.2)", display: "flex", alignItems: "center", gap: 10, paddingLeft: 18, boxSizing: "border-box", fontFamily: INTER, fontSize: 20, color: "#222", ...style }}>
+    {icon}
+    {label}
+  </div>
+);
+
+const CODE = [
+  "async def validate_revenue_stream(api_endpoints):",
+  "    shopify_endpoint = api_endpoints['shopify']",
+  "    tiktok_endpoint = api_endpoints['tiktok_shop']",
+  "",
+  "    shopify_data = await fetch_endpoint(shopify_endpoint,",
+  "        params={'date_range': 30})",
+  "",
+  "    tiktok_data = await fetch_endpoint(tiktok_endpoint,",
+  "        params={'include_metadata': True})",
+  "",
+  "    correlation = np.corrcoef(shopify_data['daily_revenue'],",
+  "        tiktok_data['order_references'])",
+  "",
+  "    overlap = np.sum(shopify_data['transaction_ids'] &",
+  "        tiktok_data['order_references']) / len(tiktok_data)",
+  "",
+  "    if correlation[0,1] < 0.93 and overlap < 0.87:",
+  "        raise DataIntegrityError('Duplicate revenue detected')",
+];
+
+/** 1:02 — fluxo autônomo: TikTok/YouTube/Facebook → salvando vídeos → analisando; arrasta um card para revisão. */
+export const Workflow: React.FC = () => {
+  const t = useT(WORKFLOW[0]);
+  // Câmera do quadro (posição do conteúdo do canvas)
+  const keys = [62.0, 62.5, 63.5, 64.0, 64.6, 65.3, 66.0, 66.5, 69.0, 69.5];
+  const s = kf(t, keys, [0.85, 1.0, 1.0, 1.55, 1.7, 1.7, 1.0, 0.95, 0.98, 1.0], easeInOut);
+  const fy = kf(t, keys, [540, 540, 540, 380, 640, 840, 760, 740, 740, 740], easeInOut);
+  const fx = kf(t, keys, [960, 960, 960, 960, 900, 880, 1100, 1180, 1180, 1180], easeInOut);
+  const winIn = kf(t, [62.0, 62.4], [0, 1], easeOut);
+  const purple = kf(t, [63.45, 63.7], [1, 0]);
+  const mascot = kf(t, [62.35, 62.7], [0, 1], easeOut);
+  const pill = (i: number) => kf(t, [62.75 + [1, 0, 2][i] * 0.2, 63.1 + [1, 0, 2][i] * 0.2], [0, 1], easeOut);
+  const saving = kf(t, [64.0, 64.3], [0, 1], easeOut);
+  const codePanel = kf(t, [64.4, 64.8], [0, 1], easeOut);
+  const lines = Math.floor(kf(t, [64.6, 66.2], [0, CODE.length], (x) => x));
+  const tiles = (i: number) => kf(t, [66.4 + i * 0.25, 66.75 + i * 0.25], [0, 1], easeOut);
+
+  // Arrastar o card "Bad Breath part 8"
+  const drag = kf(t, [68.1, 69.0], [0, 1], easeInOut);
+  const out = kf(t, [69.2, 69.6], [0, 1], easeInOut);
+  const dragX = 1640 + drag * 120;
+  const dragY = 520 - drag * 120;
+  const insp = kf(t, [69.9, 70.6], [0, 1], easeOut);
+  const drop = kf(t, [70.4, 71.0], [0, 1], easeInOut);
+  const inspZoom = kf(t, [71.5, 72.3], [1, 2.4], easeInOut);
+
+  return (
+    <AbsoluteFill>
+      <Checker style={{ opacity: purple }} />
+      <AbsoluteFill style={{ background: "#fff", opacity: 1 - purple }} />
+      <AbsoluteFill style={{ opacity: 1 - out }}>
+        <div
+          style={{
+            position: "absolute",
+            left: 120 * purple,
+            top: 94 * purple,
+            right: 120 * purple,
+            bottom: 96 * purple,
+            borderRadius: 26 * purple,
+            background: "#fff",
+            transform: `scale(${0.85 + 0.15 * winIn})`,
+            opacity: winIn,
+            overflow: "hidden",
+            boxShadow: "0 20px 60px rgba(40,20,90,0.25)",
+          }}
+        >
+          <div style={{ position: "absolute", inset: 30 * purple + 8, borderRadius: 18, background: "#FDF9EC", border: "2px solid #F5ECCB" }} />
+          <div style={{ position: "absolute", left: 0, top: 0, width: 1920, height: 1080, transformOrigin: "0 0", transform: `translate(${(960 - fx * s) - 120 * purple}px, ${(540 - fy * s) - 94 * purple}px) scale(${s})` }}>
+            <svg width={1920} height={1600} style={{ position: "absolute", left: 0, top: 0 }}>
+              <path d={`M980 470 V560 M580 560 H1360 M580 560 V620 M970 560 V620 M1360 560 V620`} stroke="#F3E3A1" strokeWidth={4} fill="none" opacity={mascot} />
+              <path d={`M580 672 V740 H1360 V672 M970 740 V820`} stroke="#F3E3A1" strokeWidth={4} fill="none" opacity={saving} />
+              <path d={`M970 880 V940`} stroke="#F3E3A1" strokeWidth={4} fill="none" opacity={codePanel} />
+            </svg>
+            <div style={{ position: "absolute", left: 980 - 90, top: 410 - 90, opacity: mascot, transform: `scale(${0.6 + 0.4 * mascot})` }}>
+              <MascotHead size={180} shadow={false} />
+            </div>
+            {[
+              ["Tiktok", 580, <span key="a" style={{ fontSize: 16 }}>♪</span>],
+              ["Youtube", 970, <span key="b" style={{ width: 22, height: 15, background: "#f00", borderRadius: 4, display: "inline-block" }} />],
+              ["Facebook", 1360, <span key="c" style={{ width: 14, height: 14, background: "#5546A8", borderRadius: 3, display: "inline-block" }} />],
+            ].map(([label, x, icon], i) => (
+              <Pill key={label as string} label={label as string} icon={icon as React.ReactNode} style={{ left: x as number, top: 646, opacity: pill(i), transform: `scale(${0.7 + 0.3 * pill(i)})` }} />
+            ))}
+            <div style={{ position: "absolute", left: 970 - 115, top: 820 - 32, width: 230, height: 64, borderRadius: 18, background: "#fff", boxShadow: "0 0 0 3px #F6E9B0", display: "flex", alignItems: "center", justifyContent: "center", gap: 14, fontFamily: INTER, fontSize: 22, opacity: saving, transform: `scale(${0.7 + 0.3 * saving})` }}>
+              <span style={{ width: 30, height: 30, borderRadius: 15, background: "#F2CF2C", color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 18 }}>✓</span>
+              Saving Videos
+            </div>
+            <div style={{ position: "absolute", left: 560, top: 940, width: 820, height: 560, borderRadius: 20, background: "#fff", boxShadow: "0 0 0 4px #F6E9B0", opacity: codePanel, transform: `translateY(${(1 - codePanel) * 40}px)`, fontFamily: "Menlo, monospace", fontSize: 15, padding: "26px 30px", boxSizing: "border-box" }}>
+              <div style={{ position: "absolute", right: 22, top: 18, background: "#FCF1C4", borderRadius: 20, padding: "8px 16px", fontFamily: INTER, fontSize: 18, display: "flex", gap: 10, alignItems: "center" }}>
+                Analyzing videos <MascotHead size={26} shadow={false} />
+              </div>
+              {CODE.slice(0, lines).map((l, i) => (
+                <div key={i} style={{ display: "flex", gap: 24, lineHeight: "27px", color: i === 4 ? "#e0a400" : "#b4b4bc" }}>
+                  <span style={{ width: 22, textAlign: "right", color: "#c8c8d0" }}>{i + 1}</span>
+                  <span style={{ whiteSpace: "pre" }}>{l}</span>
+                </div>
+              ))}
+            </div>
+            {/* área de vídeos encontrados */}
+            {[0, 1, 2, 3].map((i) => {
+              const p = tiles(i);
+              const isDragged = i === 1 && t > 68.1;
+              const x = 1430 + (i % 2) * 210;
+              const y = 840 + Math.floor(i / 2) * 330;
+              if (isDragged) return null;
+              return <TikTokCard key={i} i={i === 2 ? 4 : i === 3 ? 2 : i} w={190} style={{ left: x, top: y + (1 - p) * -60, opacity: p }} />;
+            })}
+          </div>
+        </div>
+      </AbsoluteFill>
+      {/* card arrastado (fica por cima de tudo) */}
+      {t > 68.1 && t < 71.0 && (
+        <div style={{ position: "absolute", left: dragX + (drop * (1240 - dragX)) * (t > 70.4 ? 1 : 0) - 95, top: dragY + (drop * (380 - dragY)) * (t > 70.4 ? 1 : 0) - 150, transform: `rotate(${-12 * drag * (1 - drop)}deg) scale(${1 - drop * 0.15})` }}>
+          <TikTokCard i={1} w={190} style={{ position: "relative" }} />
+          <Cursor size={46} hand style={{ left: 70, top: -10 }} />
+        </div>
+      )}
+      {insp > 0 && (
+        <AbsoluteFill style={{ alignItems: "center", justifyContent: "center" }}>
+          <div style={{ position: "absolute", left: 110, top: 40, transformOrigin: "1550px 920px", transform: `translateY(${(1 - insp) * 900}px) scale(${0.8 * inspZoom})` }}>
+            <InspirationWindow cards={4} cardIn={(i) => (i === 1 ? drop : 1)} recreate={t > 71.2} />
+          </div>
+        </AbsoluteFill>
+      )}
+    </AbsoluteFill>
+  );
+};
