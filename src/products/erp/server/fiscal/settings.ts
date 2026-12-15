@@ -6,6 +6,7 @@ import {credentialStatus,PROVEDORES_REAIS} from './credenciais'
 import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
 import {findIbsCbsClassification} from '../../shared/ibsCbs'
 import {lookupIbgeCode} from '../core/publicLookups'
+import {notaasContaConfigurada,prepararEmpresaNaNotaas} from './notaasConta'
 
 // Dados fiscais da empresa (prestador do DPS). Na simulação só o ambiente de homologação é usado.
 type Row=Record<string,unknown>
@@ -105,7 +106,9 @@ export async function getFiscalProviderSettings(company:number){
  const [config]=await runQuery<Row>(`SELECT id,provedor,ambiente FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1`,[company])
  const credenciais=config?Object.fromEntries(await Promise.all(PROVEDORES_REAIS.map(async provedor=>[provedor,await credentialStatus(company,config.id,provedor)]))):{}
  return {configurado:Boolean(config),provedor:config?.provedor??'simulador_local',ambiente:config?.ambiente??'homologacao',
-  provedores:[{id:'simulador_local',nome:'Simulador (sem validade fiscal)'},{id:'notaas',nome:'Notaas'}],credenciais}
+  provedores:[{id:'simulador_local',nome:'Simulador (sem validade fiscal)'},{id:'notaas',nome:'Notaas'}],credenciais,
+  // Com a conta do Otto na Notaas, a empresa não cola chave: o Otto cadastra a empresa e o certificado ao ligar.
+  conta_plataforma:notaasContaConfigurada()}
 }
 
 export async function setFiscalProvider(company:number,actor:number,input:unknown){
@@ -114,6 +117,8 @@ export async function setFiscalProvider(company:number,actor:number,input:unknow
  const data=fiscalProviderSchema.parse(input)
  if(data.provedor==='simulador_local'&&data.ambiente!=='homologacao')throw new ErpDomainError('VALIDATION_ERROR','O simulador só funciona em homologação.',422)
  if(data.ambiente==='producao'&&data.confirmar_producao!==true)throw new ErpDomainError('CONFIRMATION_REQUIRED','Emitir em produção gera notas com validade fiscal. Confirme para continuar.',409)
+ // Conta do Otto na Notaas: cadastra (ou atualiza) a empresa, o certificado e o ambiente lá antes de trocar aqui.
+ if(data.provedor==='notaas'&&notaasContaConfigurada())await prepararEmpresaNaNotaas(company,actor,data.ambiente)
  return withTransaction(async client=>{
   const config=(await client.query(SELECT+' FOR UPDATE',[company])).rows[0] as Row|undefined
   if(!config)throw new ErpDomainError('VALIDATION_ERROR','Cadastre os dados fiscais da empresa antes de escolher o provedor.',422)

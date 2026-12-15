@@ -53,17 +53,25 @@ export async function saveProviderCredential(company:number,actor:number,input:u
  if(!provider||provider.simulated||!provider.configureWebhook)throw new ErpDomainError('PROVIDER_UNAVAILABLE','Provedor fiscal indisponível.',503)
  const [config]=await runQuery<Row>('SELECT id FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1',[company])
  if(!config)throw new ErpDomainError('VALIDATION_ERROR','Cadastre os dados fiscais da empresa antes da chave do provedor.',422)
- const previous=await providerCredential(null,company,config.id,data.provedor).catch(()=>null)
+ return registerProviderCredential(company,actor,config.id,data.provedor,data.chave,deps)
+}
+
+/** Cadastra o aviso (webhook) no provedor com segredo novo e grava a chave cifrada, trocando a anterior. Também usado
+ * quando a chave vem da conta do Otto na Notaas (notaasConta.ts), em vez de ser colada pela empresa. */
+export async function registerProviderCredential(company:number,actor:number,configId:unknown,provedor:string,chave:string,deps:{webhookUrl?:string}={}){
+ const provider=findFiscalProvider(provedor)
+ if(!provider||provider.simulated||!provider.configureWebhook)throw new ErpDomainError('PROVIDER_UNAVAILABLE','Provedor fiscal indisponível.',503)
+ const previous=await providerCredential(null,company,configId,provedor).catch(()=>null)
  const segredo=randomBytes(32).toString('base64url')
  let webhook:{id:string}
- try{webhook=await provider.configureWebhook({credencial:data.chave,url:deps.webhookUrl??fiscalWebhookUrl(data.provedor,company),segredo,id_existente:previous?.chave===data.chave?previous.webhookId:null})}
+ try{webhook=await provider.configureWebhook({credencial:chave,url:deps.webhookUrl??fiscalWebhookUrl(provedor,company),segredo,id_existente:previous?.chave===chave?previous.webhookId:null})}
  catch(error){throw new ErpDomainError('PROVIDER_REJECTED',error instanceof Error?error.message:'O provedor recusou a chave.',422)}
  return withTransaction(async client=>{
   await client.query(`UPDATE erp.credenciais_fiscais SET ativo=false,substituido_em=now(),atualizado_por=$4
-   WHERE empresa_id=$1 AND configuracao_fiscal_id=$2 AND provedor=$3 AND ativo`,[company,config.id,data.provedor,actor])
+   WHERE empresa_id=$1 AND configuracao_fiscal_id=$2 AND provedor=$3 AND ativo`,[company,configId,provedor,actor])
   await client.query(`INSERT INTO erp.credenciais_fiscais(empresa_id,configuracao_fiscal_id,provedor,chave_cifrada,chave_final,webhook_id,webhook_segredo_cifrado,validada_em,criado_por,atualizado_por)
-   VALUES($1,$2,$3,$4,$5,$6,$7,now(),$8,$8)`,[company,config.id,data.provedor,encryptText(data.chave),data.chave.slice(-4).replace(/[^A-Za-z0-9_-]/g,'0'),webhook.id,encryptText(segredo),actor])
-  return {provedor:data.provedor,final:data.chave.slice(-4),aviso_cadastrado:true}
+   VALUES($1,$2,$3,$4,$5,$6,$7,now(),$8,$8)`,[company,configId,provedor,encryptText(chave),chave.slice(-4).replace(/[^A-Za-z0-9_-]/g,'0'),webhook.id,encryptText(segredo),actor])
+  return {provedor,final:chave.slice(-4),aviso_cadastrado:true}
  })
 }
 

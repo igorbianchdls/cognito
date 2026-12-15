@@ -1,5 +1,5 @@
 {
- "date": "2026-12-13T19:31:58.377Z",
+ "date": "2026-12-15T21:30:49.737Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -7292,6 +7292,34 @@
    "column_default": null,
    "numeric_precision": 5,
    "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "column_name": "notaas_projeto_id",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "column_name": "notaas_certificado_impressao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
    "is_identity": "NO",
    "is_generated": "NEVER",
    "generation_expression": null
@@ -35325,6 +35353,22 @@
   {
    "schema": "erp",
    "table_name": "configuracoes_fiscais",
+   "name": "configuracoes_fiscais_notaas_certificado_impressao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((notaas_certificado_impressao IS NULL) OR (notaas_certificado_impressao ~ '^[A-Fa-f0-9:]{20,200}$'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "name": "configuracoes_fiscais_notaas_projeto_id_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((notaas_projeto_id IS NULL) OR (notaas_projeto_id ~ '^[A-Za-z0-9_-]{1,100}$'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "configuracoes_fiscais",
    "name": "configuracoes_fiscais_percentual_tributos_aproximado_check",
    "type": "c",
    "validated": true,
@@ -62130,6 +62174,15 @@
   },
   {
    "version": "20261214100000"
+  },
+  {
+   "version": "20261215100000"
+  },
+  {
+   "version": "20261215110000"
+  },
+  {
+   "version": "20261215120000"
   },
   {
    "version": "m4b.sql"

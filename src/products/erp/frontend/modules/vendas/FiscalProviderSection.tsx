@@ -9,12 +9,14 @@ import {ErpChoice} from '../../components/ErpChoice'
 import {useErpConfirmation} from '../../components/ErpConfirmation'
 
 type Credential={configurada:boolean;final:string|null;aviso_cadastrado:boolean;validada_em:string|null;ultimo_teste:Record<string,unknown>}
-type Provider={configurado:boolean;provedor:string;ambiente:'homologacao'|'producao';provedores:{id:string;nome:string}[];credenciais:Record<string,Credential>}
+type Provider={configurado:boolean;provedor:string;ambiente:'homologacao'|'producao';provedores:{id:string;nome:string}[];credenciais:Record<string,Credential>;conta_plataforma?:boolean}
 const URL_PROVEDOR='/api/erp/notas-servico/configuracao/provedor'
 const send=async<T,>(method:string,body:unknown)=>parseErpResponse<T>(await fetch(URL_PROVEDOR,{method,cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}))
 
-/** Provedor de emissão da empresa, em Configurações › Fiscal e certificado: simulador ou Notaas, homologação ou produção, e a chave
- * da Notaas (guardada cifrada; a tela só mostra os 4 últimos caracteres). Notas já criadas ficam no provedor em que nasceram. */
+/** Provedor de emissão da empresa, em Configurações › Fiscal e certificado: simulador ou Notaas, homologação ou produção.
+ * Com a conta do Otto na Notaas (conta_plataforma), a empresa não cola chave: ao ligar, o Otto cadastra a empresa e o
+ * certificado lá. Sem ela, a tela pede a chave da Notaas (guardada cifrada; só os 4 últimos caracteres aparecem).
+ * Notas já criadas ficam no provedor em que nasceram. */
 export function FiscalProviderSection({enabled,onChanged}:{enabled:boolean;onChanged?:()=>void}){
  const confirmAction=useErpConfirmation()
  const [data,setData]=useState<Provider|null>(null),[unavailable,setUnavailable]=useState(false)
@@ -28,6 +30,7 @@ export function FiscalProviderSection({enabled,onChanged}:{enabled:boolean;onCha
  },[])
  useEffect(()=>{if(enabled)void load()},[enabled,load])
  const credential=data?.credenciais[provedor]
+ const plataforma=Boolean(data?.conta_plataforma)
  async function saveKey(){
   if(!chave.trim())return;setBusy(true);setError('');setMessage('')
   try{const result=await send<{final:string}>('POST',{provedor,chave:chave.trim()});setChave('');setMessage(`Chave salva (final ${result.final}) e aviso de retorno cadastrado no provedor. Agora clique em “Usar este provedor”.`);await load(true)}
@@ -56,7 +59,12 @@ export function FiscalProviderSection({enabled,onChanged}:{enabled:boolean;onCha
     <Label className="grid gap-1">Provedor<ErpChoice label="Provedor" value={provedor} onChange={setProvedor} disabled={busy} options={data.provedores.map(p=>[p.id,p.nome] as [string,string])}/></Label>
     {provedor!=='simulador_local'?<Label className="grid gap-1">Ambiente<ErpChoice label="Ambiente" value={ambiente} onChange={value=>setAmbiente(value as 'homologacao'|'producao')} disabled={busy} options={[['homologacao','Homologação (teste)'],['producao','Produção (validade fiscal)']]}/></Label>:null}
    </fieldset>
-   {provedor!=='simulador_local'?<div className="grid gap-2 rounded-lg bg-gray-50 p-3 text-sm">
+   {provedor!=='simulador_local'&&plataforma?<div className="grid gap-2 rounded-lg bg-gray-50 p-3 text-sm">
+    <p>A emissão usa a conta do Otto na Notaas: não precisa criar conta nem chave. Ao clicar em “Usar este provedor”, o Otto cadastra a empresa com os dados do passo 1 e o certificado do passo 2.</p>
+    {teste&&teste.pronta_para_emitir!==undefined?<p className="text-gray-700">Última validação: {teste.municipio?.nome?`${teste.municipio.nome}${teste.sistema?` (${teste.sistema})`:''} · `:''}
+     {teste.certificado_configurado===false?'falta o certificado A1 no provedor':teste.pronta_para_emitir?'pronta para emitir':'ainda não está pronta para emitir'}.</p>:null}
+   </div>:null}
+   {provedor!=='simulador_local'&&!plataforma?<div className="grid gap-2 rounded-lg bg-gray-50 p-3 text-sm">
     <p>{credential?.configurada?<>Chave configurada (final <b>{credential.final}</b>). {credential.aviso_cadastrado?'Aviso de retorno cadastrado no provedor.':'Aviso de retorno ainda não cadastrado.'}</>
      :'Nenhuma chave cadastrada. Gere a chave no painel do provedor e cole abaixo.'}</p>
     {teste&&teste.pronta_para_emitir!==undefined?<p className="text-gray-700">Última validação: {teste.municipio?.nome?`${teste.municipio.nome}${teste.sistema?` (${teste.sistema})`:''} · `:''}
@@ -67,7 +75,7 @@ export function FiscalProviderSection({enabled,onChanged}:{enabled:boolean;onCha
    </div>:null}
    {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
    {message&&<p className="text-sm text-emerald-800">{message}</p>}
-   <div className="flex justify-end"><Button disabled={busy||!changed||(provedor!=='simulador_local'&&!credential?.configurada)} onClick={()=>void apply()}>Usar este provedor</Button></div>
+   <div className="flex justify-end"><Button disabled={busy||!changed||(provedor!=='simulador_local'&&!plataforma&&!credential?.configurada)} onClick={()=>void apply()}>{busy?<Loader2 className="size-4 animate-spin"/>:null}Usar este provedor</Button></div>
   </>}
  </section>
 }

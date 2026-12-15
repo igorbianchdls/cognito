@@ -32,6 +32,7 @@ Há dois tipos de provedor. No simulador, o ERP monta, numera e "autoriza" o DPS
 | `readiness.ts` | Situação fiscal (`fiscalSituation`: dados, provedor sem segredos e modo simulado/real em homologação/real em produção) e pendências para emitir (`fiscalReadiness`: o que bloqueia e o que conferir em empresa, provedor, serviços, produtos, clientes e venda). Base de `consultar_dados_fiscais` e `conferir_pendencias_fiscais`. |
 | `accountantPackageLinks.ts` | Link assinado (15 min) do pacote do contador para o conector (`pacote_contador`), aberto em `/api/public/pacote-contador/<token>` sem sessão. |
 | `settings.ts` | Dados fiscais da empresa (prestador do DPS e emitente da NF-e: inscrição estadual, série da NF-e e natureza de operação padrão). |
+| `notaasConta.ts` | Notaas pela conta do Otto (`NOTAAS_ORG_TOKEN`, token de organização `ntaas_org_`): ao ligar a emissão real, cria o projeto da empresa (um CNPJ), envia o certificado A1 que ela subiu, gera a chave do projeto e cadastra o aviso. O cliente não cola chave. Muda o ambiente do projeto junto com o da empresa e reenvia o certificado quando ele muda. |
 | `credenciais.ts` | Chave da empresa no provedor e segredo do aviso, cifrados com `ERP_FISCAL_CERT_KEY`. Ao salvar, cadastra o aviso no provedor (só quem gerencia configurações). |
 | `documentosOficiais.ts` | XML e PDF oficiais da nota real: baixados do provedor, guardados no bucket `erp-fiscal` com caminho pelo hash e registrados por `erp.registrar_documento_oficial`. |
 | `certificados.ts` | Certificado digital A1: validação do .pfx, cifragem, storage e aviso de vencimento. |
@@ -58,6 +59,16 @@ No simulador, o número do DPS é sequencial por empresa e série, sem reinício
 ## Certificado digital
 
 O .pfx é validado no upload (senha, CNPJ igual ao da configuração fiscal e validade), cifrado com AES-256-GCM e guardado no bucket privado `erp-fiscal`. A senha também fica cifrada, no banco. A chave de cifragem vem de `ERP_FISCAL_CERT_KEY` (32 bytes em base64) e nunca vai para o banco. Sem essa variável, o upload responde que o armazenamento do certificado não está configurado.
+
+## Notaas pela conta do Otto
+
+Com `NOTAAS_ORG_TOKEN` configurado no servidor, a empresa não cria conta nem chave na Notaas. No passo 3 ela escolhe Notaas e o ambiente; o Otto:
+
+1. cria o projeto dela na organização do Otto (`POST /org/projects`: CNPJ, razão social, regime — MEI é `"2"` —, município IBGE, endereço e ambiente; 409 reaproveita o projeto do mesmo CNPJ) ou atualiza os dados e o ambiente (`PATCH`);
+2. envia o certificado A1 do passo 2 (`POST /org/projects/{id}/certificate`, multipart), só se a impressão digital mudou;
+3. gera a chave do projeto (`POST /org/projects/{id}/api-keys`) e guarda cifrada como qualquer chave, cadastrando o aviso.
+
+Na Notaas quem emite é o projeto da chave, por isso cada empresa tem a sua. Sem o token, a tela volta a pedir a chave da empresa. O plano Free da Notaas proíbe emitir para terceiros: use Developer, SaaS Pro ou Enterprise. Teste: `erp:fiscal-notaas-conta`.
 
 ## Retornos e consulta
 
