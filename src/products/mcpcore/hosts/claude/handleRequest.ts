@@ -9,10 +9,10 @@ import { corsHeaders, countsTowardLimit, readJsonBody, oauthChallenge, type Http
 import { getClaudePluginConfig } from './config'
 import { createClaudeServer } from './server'
 
-const production: HttpDependencies = { config:getClaudePluginConfig, resolve:resolvePluginPrincipal, limit:consumeRequestLimit, execution:executionDependencies }
+export const claudeHttpDependencies: HttpDependencies = { config:getClaudePluginConfig, resolve:resolvePluginPrincipal, limit:consumeRequestLimit, execution:executionDependencies }
 // Streamable HTTP sem sessão, nas versões estáveis do MCP negociadas pelo SDK. O Claude não usa
 // formulários MRTR nem extensões da OpenAI: quando faltam dados, a tool devolve os campos.
-export async function handleClaudeRequest(request: Request, deps: HttpDependencies = production): Promise<Response> {
+export async function handleClaudeRequest(request: Request, deps: HttpDependencies = claudeHttpDependencies): Promise<Response> {
   let config: PluginConfig | undefined
   let headers: Record<string,string> = { 'Cache-Control':'no-store' }
   let scope: string | undefined
