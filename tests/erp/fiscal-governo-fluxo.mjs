@@ -46,6 +46,7 @@ const server=createServer((req,res)=>{
   const url=new URL(req.url,'http://x'),path=url.pathname
   if(path===`/adn/parametrizacao/${MUNICIPIO}/convenio`){gov.consultasAdn++;return send(200,{parametrosConvenio:gov.adn})}
   let m=path.match(/^\/sefin\/dps\/(DPS\d{42})$/)
+  if(m&&gov.consulta400){gov.consulta400=false;return send(400,{erros:[{Codigo:'E9999',Descricao:'Consulta recusada'}]})}
   if(m){const chave=gov.dps.get(m[1]);return chave?send(200,{idDps:m[1],chaveAcesso:chave}):send(404,{erro:[{Codigo:'E404',Descricao:'DPS não encontrada'}]})}
   if(path==='/sefin/nfse'&&req.method==='POST'){
    const xml=gunzipSync(Buffer.from(JSON.parse(body).dpsXmlGZipB64,'base64')).toString('utf8')
@@ -258,8 +259,8 @@ async function main(){
   assert(!r.pendencias.some(p=>/chave/i.test(p.mensagem)&&p.nivel==='bloqueia'),JSON.stringify(r.pendencias))
   let n=await create()
   assert.deepEqual([n.provedor,n.rota_emissao.destino],['governo_nacional','governo']);assert.match(n.rota_emissao.motivo,/MEI/)
-  n=(await act(n,'emitir')).record
-  assert.equal(n.status,'emitida');assert.equal(gov.consultasAdn,consultas,'MEI não consulta o município')
+  gov.consulta400=true;n=(await act(n,'emitir')).record
+  assert.equal(n.status,'emitida','consulta da DPS recusada (400) não para o envio');assert.equal(gov.consultasAdn,consultas,'MEI não consulta o município')
   await db.query(`UPDATE erp.certificados_fiscais SET ativo=false,substituido_em=now() WHERE empresa_id=1`)
   await assert.rejects(create(),/certificado/i)
   await assert.rejects(as(()=>settings.setFiscalProvider(1,1,{provedor:'governo_nacional',ambiente:'homologacao'})),/certificado digital A1/)

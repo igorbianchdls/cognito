@@ -65,18 +65,21 @@ export const governoNacionalProvider:FiscalProviderAdapter={
     return emitida(chave,nfse.json?.nfseXmlGZipB64,{id_dps:montado.id,reenvio:true})
    }
    if(existente.status===401||existente.status===403)return falha('CERTIFICADO_RECUSADO','O governo recusou o certificado digital da empresa (nada foi enviado).',undefined,existente.status)
-   if(existente.status!==404)return desconhecido(`O governo não respondeu à consulta da DPS (HTTP ${existente.status}). A nota fica aguardando e é consultada de novo.`,{http_status:existente.status})
+   // 404: a DPS ainda não existe. 400: a Sefin recusou a consulta (visto na produção restrita com DPS nunca enviada);
+   // uma consulta não cria nota e o governo recusa DPS repetida no envio, então seguir não duplica.
+   const consultaRecusada=existente.status===400?{http_status:400,erros:errosGoverno(existente.json)}:null
+   if(existente.status!==404&&existente.status!==400)return desconhecido(`O governo não respondeu à consulta da DPS (HTTP ${existente.status}). A nota fica aguardando e é consultada de novo.`,{http_status:existente.status})
    // 2) Envio da DPS assinada (síncrono: volta autorizada ou recusada).
    const xml=assinarXml(montado.xml,'infDPS',certificado)
    const resposta=await chamarGoverno({ambiente,servico:'sefin',metodo:'POST',caminho:'/nfse',corpo:{dpsXmlGZipB64:compactar(xml)},certificado})
    const json=resposta.json
    if(resposta.status>=200&&resposta.status<300&&typeof json?.chaveAcesso==='string')
-    return emitida(json.chaveAcesso,json.nfseXmlGZipB64,{id_dps:montado.id,alertas:alertasGoverno(json)})
+    return emitida(json.chaveAcesso,json.nfseXmlGZipB64,{id_dps:montado.id,alertas:alertasGoverno(json),...(consultaRecusada?{consulta_dps:consultaRecusada}:{})})
    if(resposta.status>=500||resposta.status===0||resposta.status===429)return desconhecido(`O governo está instável (HTTP ${resposta.status}). A nota fica aguardando e é consultada de novo.`,{http_status:resposta.status})
    const erros=errosGoverno(json)
    if(!erros.length)return falha(resposta.status===401||resposta.status===403?'CERTIFICADO_RECUSADO':`HTTP_${resposta.status}`,
     resposta.status===401||resposta.status===403?'O governo recusou o certificado digital da empresa.':`O governo recusou o envio (HTTP ${resposta.status}).`,undefined,resposta.status)
-   return {status:'falha',codigo:erros[0].codigo,mensagem:erros.map(e=>`${e.codigo}: ${e.mensagem}`).join(' ').slice(0,1000),erros,http_status:resposta.status,resposta:{id_dps:montado.id,erros}}
+   return {status:'falha',codigo:erros[0].codigo,mensagem:erros.map(e=>`${e.codigo}: ${e.mensagem}`).join(' ').slice(0,1000),erros,http_status:resposta.status,resposta:{id_dps:montado.id,erros,...(consultaRecusada?{consulta_dps:consultaRecusada}:{})}}
   }catch(error){
    if(error instanceof FalhaRedeGoverno)return desconhecido(`Sem resposta do governo: ${error.message} A nota fica aguardando e é consultada de novo.`)
    throw error

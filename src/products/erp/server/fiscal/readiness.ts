@@ -65,7 +65,7 @@ export async function fiscalReadiness(company: number, input: z.infer<typeof fis
   const gov = situation.nfse_governo
   if (situation.provedor.real && gov) {
     if (gov.notas_novas === 'bloqueada') add('provedor', 'nfse', 'bloqueia', `NFS-e pelo governo: ${gov.motivo}`)
-    else if (gov.rota === 'provedor' && gov.automatica_daria === 'governo') add('provedor', 'nfse', 'conferir', 'A NFS-e pode sair de graça pela API do governo: ligue a rota automática em Dados fiscais.')
+    else if (situation.provedor.atual !== 'governo_nacional' && gov.rota === 'provedor' && gov.automatica_daria === 'governo') add('provedor', 'nfse', 'conferir', 'A NFS-e pode sair de graça pela API do governo: ligue a rota automática em Dados fiscais.')
     else if (gov.rota === 'automatico' && gov.notas_novas !== 'governo') add('provedor', 'nfse', 'conferir', `NFS-e sai pelo provedor, não pelo governo: ${gov.motivo}`)
   }
 
