@@ -45,26 +45,35 @@ Na criação da nota, a rota é lida das condições abaixo e gravada em `integr
 
 Uma nota que já foi aceita (tem `provedor_documento_id`), ou que tem envio incerto, nunca troca de rota. Ela fica no provedor em que nasceu para consultar, cancelar e baixar.
 
+Há dois jeitos de uma empresa chegar ao governo:
+
+- **Provedor "API do governo"** (`provedor = 'governo_nacional'`, escolhido no passo 3 da tela). É o padrão sugerido: a empresa não precisa de conta na Notaas. A NFS-e sai sempre pelo governo e nunca cai na Notaas. Quando algo impede (condições 3, 4, 6 a 10), a emissão fica **bloqueada** com o motivo. `nfse_rota` é ignorada. NF-e e NFC-e de produto não saem por aqui: pedem a Notaas.
+- **Provedor Notaas com `nfse_rota` automática**: a nota vai ao governo quando tudo está pronto e, senão, pela Notaas.
+
+MEI e ME/EPP do Simples (`mei`, `simples_nacional`, `simples_nacional_excesso`) emitem pelo Emissor Nacional em qualquer município, com ou sem sistema próprio da prefeitura (Resolução CGSN 169/2022 para o MEI; Resolução CGSN 191/2026 para o Simples, desde 1º/11/2026). Para esses regimes, as condições 6 a 8 não se aplicam e o município nem é consultado no ADN.
+
 A rota é avaliada nesta ordem. A primeira condição que valer decide:
 
 | # | Condição | Resultado |
 |---|---|---|
 | 1 | Empresa no simulador | simulada (nada muda) |
-| 2 | `nfse_rota = 'provedor'` | provedor |
+| 2 | `nfse_rota = 'provedor'` (não vale com o provedor "API do governo") | provedor |
 | 3 | `ERP_NFSE_GOVERNO_ATIVO=0` (chave geral) | provedor |
 | 4 | Sem certificado A1, certificado vencido ou de outro CNPJ | provedor |
-| 5 | `nfse_rota = 'governo'` (forçada) | governo |
-| 6 | Município não verificado | provedor |
-| 7 | Município fora do Emissor Nacional | provedor |
-| 8 | Regime fora de `regimes_permitidos` (ajuste manual) | provedor |
+| 5 | `nfse_rota = 'governo'` (forçada), com a Notaas como provedor | governo |
+| 6 | Município não verificado (não vale para MEI e Simples) | provedor |
+| 7 | Município fora do Emissor Nacional (não vale para MEI e Simples) | provedor |
+| 8 | Regime fora de `regimes_permitidos` (ajuste manual; não vale para MEI e Simples) | provedor |
 | 9 | Sem percentual aproximado de tributos (não vale para MEI) | provedor |
 | 10 | Em produção, sem nenhuma NFS-e autorizada pelo governo em homologação | provedor |
 | 11 | Senão | **governo** |
 
-Com a rota forçada no governo (`'governo'`), as condições 3 e 4 bloqueiam a emissão com o motivo, em vez de mandar para o provedor.
+Com a rota forçada no governo (`'governo'`), as condições 3 e 4 bloqueiam a emissão com o motivo, em vez de mandar para o provedor. Com o provedor "API do governo", todas as condições de 3 a 10 bloqueiam.
 
 Exemplos:
 
+- **MEI em Jaboatão dos Guararapes, provedor "API do governo", homologação:** governo, mesmo com sistema próprio na prefeitura.
+- **MEI com provedor "API do governo" e certificado vencido:** bloqueada, com o motivo e a sugestão de ligar a Notaas.
 - **Simples, Recife, certificado ok, já testou em homologação:** governo.
 - **Lucro presumido, São Paulo (sistema próprio):** provedor, com o motivo "O município da empresa não emite pelo Emissor Nacional (tem sistema próprio)".
 - **Certificado venceu ontem:** provedor, com o motivo "O certificado digital da empresa venceu".
@@ -316,4 +325,5 @@ Esses testes não substituem o teste real: a primeira nota de cada empresa em ho
 
 | Data | Mudança |
 |---|---|
+| 2026-12-15 | Provedor "API do governo" (`governo_nacional`), sugerido como padrão: emite só pelo governo, sem Notaas. MEI e Simples não dependem do município. |
 | 2026-12-14 | Primeira versão: leiaute 1.02, rota automática, cancelamento 101101, municípios pelo ADN, chave geral `ERP_NFSE_GOVERNO_ATIVO`. |

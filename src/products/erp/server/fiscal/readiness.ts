@@ -58,8 +58,10 @@ export async function fiscalReadiness(company: number, input: z.infer<typeof fis
     if (!d.ibscbs_classificacao_padrao) add('empresa', 'todas', 'conferir', 'Sem classificação padrão de IBS/CBS: o provedor usa o padrão dele. Preencha antes de 2027.')
   }
   if (!situation.provedor.real) add('provedor', 'todas', 'bloqueia', 'A empresa está no simulador: as notas não têm validade fiscal. Ligue a emissão real em Configurações › Fiscal e certificado, passo 3 (comece em homologação).')
-  else if (!situation.provedor.chave_salva) add('provedor', 'todas', 'bloqueia', 'Provedor real escolhido, mas sem a chave salva em Configurações › Fiscal e certificado.')
+  else if (situation.provedor.atual !== 'governo_nacional' && !situation.provedor.chave_salva) add('provedor', 'todas', 'bloqueia', 'Provedor real escolhido, mas sem a chave salva em Configurações › Fiscal e certificado.')
   else if (situation.provedor.ambiente === 'homologacao') add('provedor', 'todas', 'conferir', 'Provedor em homologação: as notas são de teste. Troque para produção quando os testes passarem.')
+  // A API do governo só emite NFS-e: NF-e e NFC-e de produto continuam precisando da Notaas.
+  if (situation.provedor.atual === 'governo_nacional') add('provedor', 'nfe', 'bloqueia', 'NF-e e NFC-e de produto não saem pela API do governo: para vender produtos com nota, ligue a Notaas no passo 3.')
   const gov = situation.nfse_governo
   if (situation.provedor.real && gov) {
     if (gov.notas_novas === 'bloqueada') add('provedor', 'nfse', 'bloqueia', `NFS-e pelo governo: ${gov.motivo}`)

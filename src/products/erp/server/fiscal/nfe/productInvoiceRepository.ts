@@ -48,7 +48,9 @@ async function fiscalConfig(client:SQLClient,company:number){
 }
 function adapterOf(provedor:unknown):FiscalProductInvoiceAdapter{
  const provider=provedor&&provedor!==SIMULATOR?getFiscalProvider(String(provedor)):null
- if(!provider?.productInvoices)throw new ErpDomainError('INVALID_STATE','Para emitir NF-e, ligue um provedor fiscal real (ex.: Notaas) em Configurações › Fiscal e certificado. O simulador não emite NF-e.',409)
+ if(!provider?.productInvoices)throw new ErpDomainError('INVALID_STATE',provedor==='governo_nacional'
+  ?'A API do governo emite só NFS-e. Para NF-e e NFC-e de produto, ligue a Notaas em Configurações › Fiscal e certificado, passo 3.'
+  :'Para emitir NF-e, ligue um provedor fiscal real (ex.: Notaas) em Configurações › Fiscal e certificado. O simulador não emite NF-e.',409)
  return provider.productInvoices
 }
 async function credentialFor(client:SQLClient|null,company:number,row:Row){

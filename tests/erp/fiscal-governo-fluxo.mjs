@@ -140,7 +140,7 @@ async function main(){
  const repo=load('@/products/erp/server/fiscal/nfse/serviceInvoiceRepository')
  const returns=load('@/products/erp/server/fiscal/nfse/providerReturns')
  const as=(fn,user=1)=>runWithErpDatabaseContext({tenantId:1,userId:user,timeZone:'America/Recife'},fn)
- const fiscal={cnpj:CNPJ,razao_social:'Empresa Fictícia Ltda',inscricao_municipal:'12345',regime_tributario:'simples_nacional',endereco_logradouro:'Av. B',endereco_numero:'1',
+ const fiscal={cnpj:CNPJ,razao_social:'Empresa Fictícia Ltda',inscricao_municipal:'12345',regime_tributario:'lucro_presumido',endereco_logradouro:'Av. B',endereco_numero:'1',
   endereco_bairro:'Centro',endereco_codigo_municipio:MUNICIPIO,endereco_municipio:'Recife',endereco_uf:'PE',endereco_cep:'50000000',serie_dps:'1',aliquota_iss_padrao:5}
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Recife'}).format(new Date())
  const input=(extra={})=>({cliente_id:101,data_competencia:today,codigo_municipio_prestacao:MUNICIPIO,modelo_emissao:'nfse_nacional',aliquota_iss:5,iss_retido:false,retencoes_federais:{},observacoes:'',
@@ -245,6 +245,24 @@ async function main(){
   await rota({nfse_rota:'provedor'})
   const r=await as(()=>readiness.fiscalReadiness(1,{}))
   assert(r.pendencias.some(p=>/de graça pela API do governo/.test(p.mensagem)),JSON.stringify(r.pendencias))
+ })
+
+ await check('provedor "API do governo" (MEI): sem chave da Notaas, nem município, a nota sai pelo governo; sem certificado, fica bloqueada',async()=>{
+  await as(()=>settings.saveFiscalSettings(1,1,{...fiscal,regime_tributario:'mei',inscricao_municipal:''}))
+  await db.query(`DELETE FROM erp.credenciais_fiscais WHERE empresa_id=1`)
+  await rota({nfse_rota:'provedor'})
+  const consultas=gov.consultasAdn
+  await as(()=>settings.setFiscalProvider(1,1,{provedor:'governo_nacional',ambiente:'homologacao'}))
+  const readiness=load('@/products/erp/server/fiscal/readiness')
+  const r=await as(()=>readiness.fiscalReadiness(1,{}))
+  assert(!r.pendencias.some(p=>/chave/i.test(p.mensagem)&&p.nivel==='bloqueia'),JSON.stringify(r.pendencias))
+  let n=await create()
+  assert.deepEqual([n.provedor,n.rota_emissao.destino],['governo_nacional','governo']);assert.match(n.rota_emissao.motivo,/MEI/)
+  n=(await act(n,'emitir')).record
+  assert.equal(n.status,'emitida');assert.equal(gov.consultasAdn,consultas,'MEI não consulta o município')
+  await db.query(`UPDATE erp.certificados_fiscais SET ativo=false,substituido_em=now() WHERE empresa_id=1`)
+  await assert.rejects(create(),/certificado/i)
+  await assert.rejects(as(()=>settings.setFiscalProvider(1,1,{provedor:'governo_nacional',ambiente:'homologacao'})),/certificado digital A1/)
  })
 
  server.close()

@@ -97,7 +97,8 @@ export async function saveFiscalSettings(company:number,actor:number,input:unkno
 // Provedor de emissão da empresa: simulador (sem validade fiscal) ou um provedor real (ex.: Notaas), em homologação ou
 // produção. Notas já criadas ficam no provedor em que nasceram; só as novas usam a troca.
 export const fiscalProviderSchema=z.object({
- provedor:z.enum(['simulador_local',...PROVEDORES_REAIS]),
+ // governo_nacional: NFS-e pela API do governo (Emissor Nacional), sem provedor pago; é o padrão recomendado.
+ provedor:z.enum(['simulador_local','governo_nacional',...PROVEDORES_REAIS]),
  ambiente:z.enum(['homologacao','producao']).default('homologacao'),
  confirmar_producao:z.boolean().optional(),
 }).strict()
@@ -106,7 +107,7 @@ export async function getFiscalProviderSettings(company:number){
  const [config]=await runQuery<Row>(`SELECT id,provedor,ambiente FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1`,[company])
  const credenciais=config?Object.fromEntries(await Promise.all(PROVEDORES_REAIS.map(async provedor=>[provedor,await credentialStatus(company,config.id,provedor)]))):{}
  return {configurado:Boolean(config),provedor:config?.provedor??'simulador_local',ambiente:config?.ambiente??'homologacao',
-  provedores:[{id:'simulador_local',nome:'Simulador (sem validade fiscal)'},{id:'notaas',nome:'Notaas'}],credenciais,
+  provedores:[{id:'governo_nacional',nome:'API do governo (NFS-e, sem custo)'},{id:'notaas',nome:'Notaas'},{id:'simulador_local',nome:'Simulador (sem validade fiscal)'}],credenciais,
   // Com a conta do Otto na Notaas, a empresa não cola chave: o Otto cadastra a empresa e o certificado ao ligar.
   conta_plataforma:notaasContaConfigurada()}
 }
@@ -122,7 +123,11 @@ export async function setFiscalProvider(company:number,actor:number,input:unknow
  return withTransaction(async client=>{
   const config=(await client.query(SELECT+' FOR UPDATE',[company])).rows[0] as Row|undefined
   if(!config)throw new ErpDomainError('VALIDATION_ERROR','Cadastre os dados fiscais da empresa antes de escolher o provedor.',422)
-  if(data.provedor!=='simulador_local'){
+  if(data.provedor==='governo_nacional'){
+   // A API do governo assina com o certificado A1 da empresa: sem ele não há como emitir.
+   const [cert]=(await client.query(`SELECT 1 FROM erp.certificados_fiscais WHERE empresa_id=$1 AND configuracao_fiscal_id=$2 AND ativo AND valido_ate>now()`,[company,config.id])).rows
+   if(!cert)throw new ErpDomainError('VALIDATION_ERROR','Envie um certificado digital A1 válido (passo 2) antes de ligar a emissão pela API do governo.',422)
+  }else if(data.provedor!=='simulador_local'){
    const [credential]=(await client.query(`SELECT 1 FROM erp.credenciais_fiscais WHERE empresa_id=$1 AND configuracao_fiscal_id=$2 AND provedor=$3 AND ativo`,[company,config.id,data.provedor])).rows
    if(!credential)throw new ErpDomainError('VALIDATION_ERROR','Cadastre a chave do provedor antes de ligá-lo.',422)
   }

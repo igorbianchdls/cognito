@@ -117,7 +117,7 @@ assert.deepEqual(lerNfse('<NFSe><infNFSe><nNFSe>42</nNFSe><dhProc>2026-12-13T12:
  {numero:'42',dataProcessamento:'2026-12-13T12:00:00-03:00',codigoStatus:null,idDps:'DPS1'})
 
 // 8. Rota: governo só quando tudo está pronto; o motivo diz por quê.
-const pronto={ativo:true,rota:'automatico' as const,provedorEmpresa:'notaas',ambiente:'producao' as const,regime:'simples_nacional',percentualTributos:6,homologadoEm:'2026-12-01T00:00:00Z',
+const pronto={ativo:true,rota:'automatico' as const,provedorEmpresa:'notaas',ambiente:'producao' as const,regime:'lucro_presumido',percentualTributos:6,homologadoEm:'2026-12-01T00:00:00Z',
  certificado:{situacao:'valido' as const,cnpj:CNPJ},cnpjEmpresa:CNPJ,municipio:{aderente_emissor_nacional:true,regimes_permitidos:null as string[]|null}}
 assert.equal(decidirRota(pronto).destino,'governo')
 const casos:Array<[Partial<typeof pronto>,RegExp]>=[
@@ -135,6 +135,20 @@ assert.equal(decidirRota({...pronto,regime:'mei',percentualTributos:null}).desti
 assert.equal(decidirRota({...pronto,rota:'governo',homologadoEm:null,municipio:null}).destino,'governo')
 assert.equal(decidirRota({...pronto,rota:'governo',certificado:{situacao:'ausente',cnpj:null}}).destino,'bloqueada')
 assert.equal(decidirRota({...pronto,rota:'governo',ativo:false}).destino,'bloqueada')
+// MEI e Simples emitem pelo Emissor Nacional em qualquer município: o município não é conferido.
+for(const regime of ['mei','simples_nacional']){
+ const r=decidirRota({...pronto,regime,municipio:{aderente_emissor_nacional:false,regimes_permitidos:null}})
+ assert.equal(r.destino,'governo',regime);assert.match(r.motivo,regime==='mei'?/MEI/:/Simples/)
+ assert.equal(decidirRota({...pronto,regime,municipio:null}).destino,'governo',regime)
+}
+// Provedor "API do governo": sempre pelo governo, ignora a rota "provedor" e nunca cai na Notaas.
+const soGov={...pronto,provedorEmpresa:'governo_nacional',regime:'mei',percentualTributos:null as number|null}
+assert.equal(decidirRota({...soGov,ambiente:'homologacao',homologadoEm:null}).destino,'governo')
+assert.equal(decidirRota({...soGov,rota:'provedor'}).destino,'governo')
+for(const over of [{ativo:false},{certificado:{situacao:'ausente' as const,cnpj:null}},{homologadoEm:null}] as Array<Partial<typeof soGov>>){
+ const r=decidirRota({...soGov,...over});assert.equal(r.destino,'bloqueada',JSON.stringify(over));assert.match(r.motivo,/ligue a Notaas/)
+}
+assert.equal(decidirRota({...soGov,regime:'lucro_presumido',percentualTributos:13,municipio:{aderente_emissor_nacional:false,regimes_permitidos:null}}).destino,'bloqueada')
 
 rmSync(pasta,{recursive:true,force:true})
 console.log(`NFS-e pelo governo: XML da DPS (${xmllint?'validado no XSD 1.02':'sem xmllint'}), assinatura, cancelamento e rota ok.`)

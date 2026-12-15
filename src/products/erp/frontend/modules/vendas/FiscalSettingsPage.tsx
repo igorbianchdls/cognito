@@ -117,7 +117,7 @@ export function FiscalSettingsPage(){
   fiscal?{state:'feito',status:'Preenchidos'}:{state:'pendente',status:'A preencher'},
   !certificate||certificate.situacao==='ausente'?{state:'pendente',status:'Nenhum certificado'}:certificate.situacao==='vencido'?{state:'atencao',status:'Vencido'}
    :certificate.situacao==='vencendo'?{state:'atencao',status:`Vence em ${certificate.dias_para_vencer} dia(s)`}:{state:'feito',status:'Válido'},
-  real?{state:'feito',status:provider!.ambiente==='producao'?'Emissão real em produção':'Emissão real em homologação'}:{state:'pendente',status:'Simulador (sem validade fiscal)'},
+  real?{state:'feito',status:`${provider!.provedor==='governo_nacional'?'API do governo':'Notaas'} em ${provider!.ambiente==='producao'?'produção':'homologação (teste)'}`}:{state:'pendente',status:'Simulador (sem validade fiscal)'},
  ]
  const missing=steps.filter(step=>step.state!=='feito').length
 
@@ -156,7 +156,7 @@ export function FiscalSettingsPage(){
    </Step>
 
    <Step id="passo-3" number={3} title="Emissão" state={steps[2].state} status={steps[2].status}>
-    <p className="-mt-2 text-sm text-gray-600">No simulador as notas não têm validade fiscal. Comece em homologação (teste) e só passe para produção depois de uma nota de teste autorizada.</p>
+    <p className="-mt-2 text-sm text-gray-600">No simulador as notas não têm validade fiscal. Para a NFS-e, use a API do governo: sem conta nem custo por nota. Comece em homologação (teste) e só passe para produção depois de uma nota de teste autorizada.</p>
     <FiscalProviderSection enabled={!!fiscal} onChanged={()=>void loadStatus()}/>
     <GovernmentRouteSection enabled={!!fiscal}/>
    </Step>
