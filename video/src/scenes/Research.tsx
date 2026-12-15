@@ -19,7 +19,8 @@ export const Briefs: React.FC = () => {
   const first = kf(t, [55.9, 56.4], [0, 1], easeOut);
   const zoomOut = kf(t, [56.7, 57.4], [0, 1], easeInOut);
   const pan = kf(t, [57.0, 59.05], [0, 1]);
-  const s = 2.3 - 1.3 * zoomOut;
+  // escala medida: o brief ocupa ~700 px; a parede fica em ~450 px por doc e segue recuando
+  const s = kf(t, [55.9, 56.7, 57.35, 59.05], [3.1, 3.0, 1.7, 1.38], easeInOut);
   return (
     <AbsoluteFill>
       <Fill color="#fff" />
@@ -189,10 +190,14 @@ const CODE = [
 export const Workflow: React.FC = () => {
   const t = useT(WORKFLOW[0]);
   // Câmera do quadro (posição do conteúdo do canvas)
-  const keys = [62.0, 62.5, 63.5, 64.0, 64.6, 65.3, 66.0, 66.5, 69.0, 69.5];
-  const s = kf(t, keys, [0.85, 1.0, 1.0, 1.55, 1.7, 1.7, 1.0, 0.95, 0.98, 1.0], easeInOut);
-  const fy = kf(t, keys, [540, 540, 540, 380, 640, 840, 760, 740, 740, 740], easeInOut);
-  const fx = kf(t, keys, [960, 960, 960, 960, 900, 880, 1100, 1180, 1180, 1180], easeInOut);
+  // no fim a câmera se aproxima dos cards encontrados (medido no original)
+  const keys = [62.0, 62.5, 63.5, 64.0, 64.6, 65.3, 66.0, 66.5, 67.6, 68.86, 69.5];
+  const cam = (tt: number) => ({
+    s: kf(tt, keys, [0.85, 1.0, 1.0, 1.55, 1.7, 1.7, 1.0, 0.95, 1.15, 1.4, 1.4], easeInOut),
+    fy: kf(tt, keys, [540, 540, 540, 380, 640, 840, 760, 740, 900, 950, 950], easeInOut),
+    fx: kf(tt, keys, [960, 960, 960, 960, 900, 880, 1100, 1180, 1350, 1500, 1500], easeInOut),
+  });
+  const { s, fx, fy } = cam(t);
   const winIn = kf(t, [62.0, 62.4], [0, 1], easeOut);
   const purple = kf(t, [63.45, 63.7], [1, 0]);
   const mascot = kf(t, [62.35, 62.7], [0, 1], easeOut);
@@ -202,20 +207,27 @@ export const Workflow: React.FC = () => {
   const lines = Math.floor(kf(t, [64.6, 66.2], [0, CODE.length], (x) => x));
   const tiles = (i: number) => kf(t, [66.4 + i * 0.25, 66.75 + i * 0.25], [0, 1], easeOut);
 
-  // Arrastar o card "Bad Breath part 8"
-  const drag = kf(t, [68.1, 69.0], [0, 1], easeInOut);
-  const out = kf(t, [69.2, 69.6], [0, 1], easeInOut);
-  const dragX = 1640 + drag * 120;
-  const dragY = 520 - drag * 120;
-  const insp = kf(t, [69.9, 70.6], [0, 1], easeOut);
-  const drop = kf(t, [70.4, 71.0], [0, 1], easeInOut);
-  const inspZoom = kf(t, [71.5, 72.3], [1, 2.4], easeInOut);
+  // Arrastar o card "Bad Breath part 8": parte da posição do tile na tela, cresce ao
+  // ser levantado, sobe enquanto o canvas sai, e cai na grade da janela de inspiração.
+  const c0 = cam(68.1);
+  const sx0 = 960 + (1640 + 95 - c0.fx) * c0.s;
+  const sy0 = 540 + (840 + 150 - c0.fy) * c0.s;
+  const DK = [68.1, 68.86, 69.41, 69.97, 70.53, 71.09, 71.5];
+  const dragX = kf(t, DK, [sx0, 1530, 1380, 1410, 1380, 1260, 1240], easeInOut);
+  const dragY = kf(t, DK, [sy0, 300, 520, 240, 210, 330, 380], easeInOut);
+  const dragS = kf(t, DK, [c0.s, 1.6, 1.9, 1.9, 1.85, 1.4, 0.85], easeInOut);
+  const dragR = kf(t, DK, [0, -8, -12, -10, -8, -4, 0], easeInOut);
+  // o canvas desliza para baixo/esquerda encolhendo e some
+  const out = kf(t, [69.1, 69.9], [0, 1], easeInOut);
+  const insp = kf(t, [70.25, 71.05], [0, 1], easeOut);
+  const drop = kf(t, [71.42, 71.52], [0, 1]);
+  const inspZoom = kf(t, [71.85, 72.3], [1, 2.4], easeInOut);
 
   return (
     <AbsoluteFill>
       <Checker style={{ opacity: purple }} />
       <AbsoluteFill style={{ background: "#fff", opacity: 1 - purple }} />
-      <AbsoluteFill style={{ opacity: 1 - out }}>
+      <AbsoluteFill style={{ opacity: 1 - kf(out, [0.55, 1], [0, 1]), transform: `translate(${-out * 520}px, ${out * 480}px) scale(${1 - 0.45 * out})` }}>
         <div
           style={{
             position: "absolute",
@@ -276,15 +288,15 @@ export const Workflow: React.FC = () => {
         </div>
       </AbsoluteFill>
       {/* card arrastado (fica por cima de tudo) */}
-      {t > 68.1 && t < 71.0 && (
-        <div style={{ position: "absolute", left: dragX + (drop * (1240 - dragX)) * (t > 70.4 ? 1 : 0) - 95, top: dragY + (drop * (380 - dragY)) * (t > 70.4 ? 1 : 0) - 150, transform: `rotate(${-12 * drag * (1 - drop)}deg) scale(${1 - drop * 0.15})` }}>
+      {t > 68.1 && t < 71.5 && (
+        <div style={{ position: "absolute", left: dragX - 95, top: dragY - 150, zIndex: 5, transform: `rotate(${dragR}deg) scale(${dragS})`, filter: `drop-shadow(0 ${20 * (dragS - 0.8)}px ${30 * (dragS - 0.8)}px rgba(0,0,0,0.18))` }}>
           <TikTokCard i={1} w={190} style={{ position: "relative" }} />
           <Cursor size={46} hand style={{ left: 70, top: -10 }} />
         </div>
       )}
       {insp > 0 && (
         <AbsoluteFill style={{ alignItems: "center", justifyContent: "center" }}>
-          <div style={{ position: "absolute", left: 110, top: 40, transformOrigin: "1550px 920px", transform: `translateY(${(1 - insp) * 900}px) scale(${0.8 * inspZoom})` }}>
+          <div style={{ position: "absolute", left: 110, top: 40, transformOrigin: "1550px 920px", transform: `translate(${(1 - insp) * -160}px, ${(1 - insp) * 760}px) scale(${0.8 * inspZoom * (0.88 + 0.12 * insp)})` }}>
             <InspirationWindow cards={4} cardIn={(i) => (i === 1 ? drop : 1)} recreate={t > 71.2} />
           </div>
         </AbsoluteFill>

@@ -63,15 +63,17 @@ export const Logos: React.FC = () => {
   const t = useT(LOGOS[0]);
 
   // Ícone: entra gigante e girado, assenta no centro.
-  const iconScale = kf(t, [7.9, 8.5, 9.1], [4.2, 1.45, 1], easeOut);
-  const iconRotZ = kf(t, [7.9, 8.5, 9.1], [-14, -6, 0], easeOut);
-  const iconRotY = kf(t, [7.9, 8.5, 9.1], [-35, -18, 0], easeOut);
-  const iconX = kf(t, [7.9, 8.5, 9.1], [420, 30, 0], easeOut);
-  const iconOut = kf(t, [11.2, 11.45], [1, 0], easeInOut);
+  // escala e posição medidas no original (o ícone recua devagar até ~9,2 s)
+  const IK = [7.9, 8.2, 8.45, 8.7, 8.95, 9.3];
+  const iconScale = kf(t, IK, [4.6, 3.0, 2.1, 1.5, 1.1, 1.0], easeOut);
+  const iconRotZ = kf(t, IK, [-16, -10, -7, -4, -1, 0], easeOut);
+  const iconRotY = kf(t, IK, [-38, -28, -20, -12, -4, 0], easeOut);
+  const iconX = kf(t, IK, [420, 180, 60, 20, 4, 0], easeOut);
+  const iconOut = kf(t, [11.4, 11.72], [1, 0], easeInOut);
 
-  const ringIn = (i: number) => kf(t, [8.75 + (i % 7) * 0.05, 9.35 + (i % 7) * 0.05], [0, 1], easeOut);
-  const ringOut = kf(t, [11.2, 11.5], [1, 0], easeInOut);
-  const settle = kf(t, [11.25, 12.05], [0, 1], easeOut);
+  const ringIn = (i: number) => kf(t, [8.82 + (i % 7) * 0.05, 9.45 + (i % 7) * 0.05], [0, 1], easeOut);
+  const ringOut = kf(t, [11.4, 11.7], [1, 0], easeInOut);
+  const settle = kf(t, [11.48, 12.6], [0, 1], easeOut);
   const zoom = kf(t, [9.0, 11.2], [1.04, 1.0]) * kf(t, [12.0, 15.8], [1, 1.05]);
 
   return (

@@ -1,5 +1,5 @@
 import React from "react";
-import { AbsoluteFill, Audio, OffthreadVideo, Sequence, Series, staticFile } from "remotion";
+import { AbsoluteFill, Audio, OffthreadVideo, Sequence, Series, staticFile, useCurrentFrame } from "remotion";
 import { MotionBlur } from "./components/MotionBlur";
 import { Captions } from "./components/Captions";
 import { KEEP_RANGES, f } from "./timeline";
@@ -47,13 +47,26 @@ const SCENES: Scene[] = [
   [END, End],
 ];
 
+/**
+ * Push-in lento e contínuo em toda cena: no original a câmera nunca fica parada
+ * (a energia de movimento quadro a quadro nunca chega a zero), o que dá vida às
+ * telas "estáticas".
+ */
+const Drift: React.FC<{ frames: number; children: React.ReactNode }> = ({ frames, children }) => {
+  const frame = useCurrentFrame();
+  const p = Math.min(1, Math.max(0, frame / frames));
+  return <AbsoluteFill style={{ transform: `scale(${1 + 0.025 * p})` }}>{children}</AbsoluteFill>;
+};
+
 /** Linha do tempo no tempo do vídeo original. */
 export const Full: React.FC<{ captions?: boolean }> = ({ captions = true }) => (
   <AbsoluteFill style={{ background: "#000" }}>
     {SCENES.map(([[a, b], S], i) => (
       <Sequence key={i} from={f(a)} durationInFrames={f(b) - f(a)} layout="absolute-fill" style={{ isolation: "isolate" }}>
         <MotionBlur samples={MB_SAMPLES}>
-          <S />
+          <Drift frames={f(b) - f(a)}>
+            <S />
+          </Drift>
         </MotionBlur>
       </Sequence>
     ))}

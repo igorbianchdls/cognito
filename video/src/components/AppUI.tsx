@@ -1,5 +1,6 @@
 import React from "react";
 import { INTER } from "../theme";
+import { BriefBody, PRODUCTION_NOTES, SCRIPT_META, SCRIPT_SECTIONS, SHOT_LIST } from "./DocContent";
 
 const gray = "#6b6b76";
 
@@ -150,19 +151,20 @@ export const ScriptDoc: React.FC<{ w: number; variant?: number; title?: string; 
       {v === 0 && (
         <>
           <div style={{ textAlign: "center", fontWeight: 700, fontSize: 19 * s, marginBottom: 14 * s }}>{title ?? "UGC Ad Script"}</div>
-          <div style={{ fontWeight: 700, fontStyle: "italic", fontSize: 10 * s, marginBottom: 8 * s }}>FlowState Focus | 30-Second Ad</div>
-          <div style={{ border: `${s}px solid #ccc`, margin: `0 ${30 * s}px ${18 * s}px` }}>
-            {["Product", "Format", "Platform", "Creator Type", "Date"].map((k, i) => (
-              <div key={k} style={{ display: "flex", borderTop: i ? `${s}px solid #ddd` : undefined, fontSize: 8 * s }}>
-                <div style={{ width: "34%", padding: 3 * s, fontWeight: 600, background: "#f6f6f6" }}>{k}:</div>
-                <div style={{ padding: 3 * s, color: "#555" }}>{["FlowState Focus", "30-second UGC vertical video (9:16)", "TikTok, Instagram Reels, YouTube Shorts", "Female, 25-35, wellness niche", "January 02, 2026"][i]}</div>
+          <div style={{ fontWeight: 700, fontStyle: "italic", fontSize: 9 * s, marginBottom: 8 * s }}>FlowState Focus | 30-Second Ad</div>
+          <div style={{ border: `${s}px solid #bbb`, margin: `0 ${30 * s}px ${18 * s}px` }}>
+            {SCRIPT_META.map(([k, val], i) => (
+              <div key={k} style={{ display: "flex", borderTop: i ? `${s}px solid #ccc` : undefined, fontSize: 7.5 * s }}>
+                <div style={{ width: "30%", padding: 3.5 * s, fontWeight: 700, background: "#f1f1f1", borderRight: `${s}px solid #ccc` }}>{k}:</div>
+                <div style={{ padding: 3.5 * s, color: "#333" }}>{val}</div>
               </div>
             ))}
           </div>
-          {["Concept Overview", "HOOK (0-3 seconds)", "PROBLEM (3-10 seconds)", "SOLUTION (10-18 seconds)"].map((h, i) => (
+          {SCRIPT_SECTIONS.map(([h, body, visual]) => (
             <div key={h} style={{ marginBottom: 10 * s }}>
               <div style={{ color: "#2f56a6", fontWeight: 700, fontSize: 10 * s, marginBottom: 4 * s }}>{h}</div>
-              <TextLines n={i === 0 ? 3 : 2} seed={i + 2} h={3.2 * s} gap={3 * s} color="#b9b9c2" />
+              <div style={{ fontSize: 7.3 * s, lineHeight: 1.35, color: "#222", paddingLeft: h === "Concept Overview" ? 0 : 10 * s, textAlign: h === "Concept Overview" ? "justify" : undefined }}>{body}</div>
+              {visual && <div style={{ fontSize: 5.6 * s, lineHeight: 1.3, color: "#888", paddingLeft: 10 * s, marginTop: 3 * s }}>{visual}</div>}
             </div>
           ))}
         </>
@@ -170,33 +172,31 @@ export const ScriptDoc: React.FC<{ w: number; variant?: number; title?: string; 
       {v === 1 && (
         <>
           <div style={{ color: "#2f56a6", fontWeight: 700, fontSize: 11 * s, marginBottom: 6 * s }}>Production Notes</div>
-          <TextLines n={8} seed={3} h={3 * s} gap={4 * s} color="#9a9aa5" />
-          <div style={{ color: "#2f56a6", fontWeight: 700, fontSize: 10 * s, margin: `${18 * s}px 0 ${6 * s}px` }}>Suggested Shot List</div>
-          <div style={{ border: `${s}px solid #ccc`, marginTop: 6 * s }}>
-            <div style={{ height: 12 * s, background: "#2f4f8f" }} />
-            {Array.from({ length: 9 }).map((_, i) => (
-              <div key={i} style={{ height: 11 * s, borderTop: `${s}px solid #ddd`, display: "flex", alignItems: "center", padding: `0 ${4 * s}px` }}>
-                <div style={{ height: 3 * s, width: `${50 + ((i * 17) % 30)}%`, background: "#c2c2ca", borderRadius: 2 }} />
+          {PRODUCTION_NOTES.map((x) => (
+            <div key={x} style={{ fontSize: 8 * s, color: "#222", marginBottom: 7 * s }}>• {x}</div>
+          ))}
+          <div style={{ color: "#2f56a6", fontWeight: 700, fontSize: 10.5 * s, margin: `${18 * s}px 0 ${6 * s}px` }}>Suggested Shot List</div>
+          <div style={{ border: `${s}px solid #aaa`, margin: `${6 * s}px ${36 * s}px 0`, fontSize: 7 * s }}>
+            <div style={{ display: "flex", background: "#2f56a6", color: "#fff", fontWeight: 700 }}>
+              <div style={{ width: "10%", padding: 4 * s }}>Shot</div>
+              <div style={{ flex: 1, padding: 4 * s, borderLeft: `${s}px solid #7f9bd0` }}>Description</div>
+              <div style={{ width: "18%", padding: 4 * s, borderLeft: `${s}px solid #7f9bd0` }}>Duration</div>
+            </div>
+            {SHOT_LIST.map(([d, dur], i) => (
+              <div key={i} style={{ display: "flex", borderTop: `${s}px solid #bbb` }}>
+                <div style={{ width: "10%", padding: 4 * s }}>{i + 1}</div>
+                <div style={{ flex: 1, padding: 4 * s, borderLeft: `${s}px solid #bbb` }}>{d}</div>
+                <div style={{ width: "18%", padding: 4 * s, borderLeft: `${s}px solid #bbb` }}>{dur}</div>
               </div>
             ))}
           </div>
-          <div style={{ color: "#2f56a6", fontWeight: 700, fontSize: 10 * s, marginTop: 14 * s }}>Key Messaging Points</div>
+          <div style={{ color: "#2f56a6", fontWeight: 700, fontSize: 10.5 * s, marginTop: 16 * s }}>Key Messaging Points</div>
         </>
       )}
       {v === 2 && (
         <>
-          <div style={{ fontWeight: 700, fontSize: 12 * s, marginBottom: 8 * s }}>{title ?? "Ad 2 NEW"}</div>
-          <TextLines n={5} seed={variant} h={3 * s} gap={4 * s} color="#8d8d97" />
-          <div style={{ height: 10 * s }} />
-          <TextLines n={6} seed={variant + 5} h={3 * s} gap={4 * s} color="#a8a8b2" />
-          <div style={{ color: "#2f56a6", fontSize: 8 * s, margin: `${10 * s}px 0` }}>https://app.foreplay.co/share/ads/…</div>
-          <div style={{ border: `${s}px solid #999`, display: "grid", gridTemplateColumns: "1fr 1fr 1fr" }}>
-            {Array.from({ length: 9 }).map((_, i) => (
-              <div key={i} style={{ height: i < 3 ? 10 * s : 34 * s, borderRight: `${s}px solid #bbb`, borderTop: i >= 3 ? `${s}px solid #bbb` : undefined, padding: 3 * s }}>
-                {i >= 3 && i % 3 === 0 && <TextLines n={4} seed={i} h={2.4 * s} gap={2.4 * s} color="#9a9aa5" />}
-              </div>
-            ))}
-          </div>
+          <div style={{ fontWeight: 600, fontSize: 13 * s, marginBottom: 8 * s }}>{title ?? "Ad 2 NEW"}</div>
+          <BriefBody n={Math.floor(variant / 3) + 1} fontSize={6.4 * s} />
         </>
       )}
     </div>

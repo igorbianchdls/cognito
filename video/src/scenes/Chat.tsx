@@ -19,14 +19,20 @@ export const Chat: React.FC = () => {
   const caretX = 372 + text.length * CHAR_W;
   const caretOn = Math.floor(t * 2.5) % 2 === 0 || (t > 36.4 && t < 39);
 
-  // Câmera: (escala, ponto da cena que fica no centro da tela)
-  const typingFocusX = Math.min(Math.max(585, caretX + 90), 1240);
+  // Câmera: (escala, ponto da cena que fica no centro da tela). Durante a digitação
+  // ela segue o cursor de texto pela posição contínua (sem saltos a cada letra).
+  const typedSmooth = interpolate(t, [36.45, 38.95], [0, PROMPT.length], clamp);
+  const focusFor = (n: number) => Math.min(Math.max(585, 372 + n * CHAR_W + 90), 1240);
+  const typingFocusX = focusFor(typedSmooth);
   const keys = [33.4, 34.0, 36.2, 36.5, 38.95, 39.5, 40.0, 40.55];
   const s = kf(t, keys, [1.0, 1.0, 1.05, 2.2, 2.3, 2.3, 2.8, 4.6], easeInOut);
-  const fx = kf(t, keys, [960, 960, 920, 585, 1150, 1261, 1344, 1538], easeInOut);
+  const fx = kf(t, keys, [960, 960, 920, 585, focusFor(PROMPT.length), 1261, 1344, 1538], easeInOut);
   const fxTyping = t > 36.5 && t < 38.95 ? typingFocusX : fx;
   const fy = kf(t, keys, [540, 540, 540, 587, 584, 584, 586, 604], easeInOut);
-  const headingIn = kf(t, [33.45, 34.1], [0, 1], easeOut);
+  // no original a tela branca chega com o degradê da cena anterior (33,5–33,8 s) e a
+  // interface aparece devagar, ainda fraca em 34,1 s
+  const sceneIn = kf(t, [33.74, 33.84], [0, 1]);
+  const headingIn = kf(t, [33.85, 34.7], [0, 1], easeInOut);
 
   // Cursor do mouse
   const cx = kf(t, [38.9, 39.5, 39.85], [1500, 1556, 1552], easeOut);
@@ -40,9 +46,9 @@ export const Chat: React.FC = () => {
   const ballsOut = kf(t, [41.95, 42.2], [1, 0], easeInOut);
 
   return (
-    <AbsoluteFill>
+    <AbsoluteFill style={{ opacity: sceneIn }}>
       <Fill color="#fff" />
-      <AbsoluteFill style={{ opacity: sceneOut }}>
+      <AbsoluteFill style={{ opacity: sceneOut * kf(headingIn, [0, 0.6], [0, 1]) }}>
         <div
           style={{
             position: "absolute",

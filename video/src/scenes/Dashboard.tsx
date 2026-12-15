@@ -8,7 +8,7 @@ import { easeOut, kf, easeInOut, pop } from "../util";
 import { useT } from "./common";
 
 export const DASHBOARD: [number, number] = [26.7, 29.1];
-export const INTEGRATIONS: [number, number] = [29.0, 33.5];
+export const INTEGRATIONS: [number, number] = [29.0, 33.9];
 
 const ROWS: [string, string][] = [
   ["Facebook Ads", "2,017 ads reviewed and ready for insights"],
@@ -62,22 +62,38 @@ export const DashboardWindow: React.FC = () => (
 /** 0:26 — painel do app gira em 3D até ficar de frente. */
 export const Dashboard: React.FC = () => {
   const t = useT(DASHBOARD[0]);
-  const scale = kf(t, [26.7, 27.3, 28.0, 28.5, 29.0], [2.6, 1.9, 1.1, 0.86, 0.8], easeOut);
-  const rotY = kf(t, [26.7, 27.3, 28.0, 28.5], [38, 22, 8, -6], easeOut);
-  const rotX = kf(t, [26.7, 27.3, 28.0, 28.5], [10, 16, 10, 4], easeOut);
-  const rotZ = kf(t, [26.7, 27.3, 28.0, 28.5], [14, 14, 4, -2], easeOut);
-  const tx = kf(t, [26.7, 27.3, 28.0, 28.5], [500, 280, 140, 0], easeOut);
-  const ty = kf(t, [26.7, 27.3, 28.0, 28.5], [500, 420, 180, 0], easeOut);
-  const blur = kf(t, [26.7, 27.2, 27.6], [14, 3, 0]) + kf(t, [28.0, 28.4], [0, 1.2]);
-  const out = kf(t, [28.85, 29.1], [1, 0], easeInOut);
+  // Câmera medida no original: começa colada no logo/menu (canto superior esquerdo),
+  // recua até a janela inteira em 28,5 s e a janela sai encolhendo para cima.
+  // Em cada keyframe, o ponto F da janela (px locais) fica no ponto P da tela; as
+  // rotações giram em torno de F, então não deslocam o enquadramento.
+  const K = [26.7, 27.16, 27.62, 28.08, 28.54, 29.0, 29.2];
+  const fX = kf(t, K, [40, 40, 80, 40, 850, 850, 850], easeInOut);
+  const fY = kf(t, K, [30, 30, 90, 30, 510, 510, 510], easeInOut);
+  const pX = kf(t, K, [100, 380, 360, 300, 975, 1005, 1010], easeInOut);
+  const pY = kf(t, K, [900, 60, 90, 60, 540, 372, 250], easeInOut);
+  const scale = kf(t, K, [3.6, 3.3, 2.6, 1.6, 0.93, 0.65, 0.55], easeInOut);
+  const rotZ = kf(t, K, [16, 12, 10, 6, 2, 4, 5], easeInOut);
+  const rotY = kf(t, K, [26, 20, 15, 9, 2, -6, -8], easeInOut);
+  const rotX = kf(t, K, [8, 12, 10, 7, 3, 10, 12], easeInOut);
+  const blur = kf(t, [26.7, 27.0, 27.16], [16, 2, 0]) + kf(t, [28.8, 29.1], [0, 2]);
+  const out = kf(t, [28.95, 29.15], [1, 0], easeInOut);
   return (
     <AbsoluteFill>
       <Checker />
-      <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", perspective: 2200, opacity: out }}>
-        <div style={{ transform: `translate(${tx}px, ${ty}px) scale(${scale}) rotateX(${rotX}deg) rotateY(${rotY}deg) rotateZ(${rotZ}deg)`, filter: `blur(${blur}px)` }}>
-          <div style={{ position: "relative", width: 1700, height: 1020 }}>
-            <DashboardWindow />
-          </div>
+      <AbsoluteFill style={{ perspective: 2200, opacity: out }}>
+        <div
+          style={{
+            position: "absolute",
+            left: pX - fX,
+            top: pY - fY,
+            width: 1700,
+            height: 1020,
+            transformOrigin: `${fX}px ${fY}px`,
+            transform: `scale(${scale}) rotateX(${rotX}deg) rotateY(${rotY}deg) rotateZ(${rotZ}deg)`,
+            filter: `blur(${blur}px)`,
+          }}
+        >
+          <DashboardWindow />
         </div>
       </AbsoluteFill>
     </AbsoluteFill>
@@ -103,15 +119,20 @@ const wire = (x1: number, y1: number, x2: number, y2: number) => {
 export const Integrations: React.FC = () => {
   const t = useT(INTEGRATIONS[0]);
   const mUp = kf(t, [29.0, 29.45], [0, 1], easeOut);
-  const mSize = kf(t, [29.0, 29.45, 29.9, 30.6], [380, 520, 440, 190], easeOut);
-  const mY = kf(t, [29.0, 29.45, 29.9, 30.6], [960, 450, 470, 510], easeOut);
+  const MK = [29.0, 29.45, 30.0, 30.5, 31.0, 31.5];
+  const mSize = kf(t, MK, [380, 520, 360, 240, 220, 200], easeOut);
+  const mY = kf(t, MK, [960, 450, 480, 510, 522, 522], easeOut);
   const mx = kf(t, [29.9, 30.6], [960, 960]);
   const spread = (i: number) => kf(t, [29.85 + i * 0.05, 30.65 + i * 0.05], [0, 1], easeOut);
   const draw = kf(t, [30.75, 31.6], [0, 1], easeInOut);
-  const wipe = kf(t, [33.25, 33.6], [0, 1], easeInOut);
+  const wipe = kf(t, [33.45, 33.82], [0, 1], easeInOut);
+  // o hub sobe enquanto o degradê branco cobre a tela
+  const hubUp = kf(t, [33.3, 33.85], [0, -420], easeInOut);
   return (
     <AbsoluteFill>
-      <Checker />
+      {/* o fundo só cobre o Dashboard depois que a janela dele sai */}
+      <Checker style={{ opacity: kf(t, [29.05, 29.18], [0, 1]) }} />
+      <AbsoluteFill style={{ transform: `translateY(${hubUp}px)` }}>
       <svg width={1920} height={1080} style={{ position: "absolute", inset: 0 }}>
         {NODES.map((n, i) => {
           const sx = mx + (n.x > mx ? 70 : n.x < mx ? -70 : 0);
@@ -128,9 +149,17 @@ export const Integrations: React.FC = () => {
       </svg>
       {NODES.map((n, i) => {
         const p = spread(i);
-        const x = mx + (n.x - mx) * p + n.from[0] * (1 - p) * 0.3;
-        const y = 510 + (n.y - 510) * p;
-        const s = 0.5 + 0.5 * pop(t, 29.85 + i * 0.05, 0.6, 0.45);
+        // no original os ícones entram orbitando o mascote no sentido horário, grandes,
+        // e assentam (ângulos medidos em 30,0 / 30,5 / 31,0 s)
+        const cyc = 522;
+        const ang = Math.atan2(n.y - cyc, n.x - mx);
+        const rad = Math.hypot(n.x - mx, n.y - cyc);
+        const lag = kf(t, [29.85 + i * 0.04, 30.5 + i * 0.04, 31.0 + i * 0.03, 31.5], [150, 32, 14, 0], easeOut);
+        const a2 = ang - (lag * Math.PI) / 180;
+        const r2 = rad * kf(t, [29.85, 30.5, 31.5], [1.0, 0.85, 1.0], easeInOut);
+        const x = mx + Math.cos(a2) * r2;
+        const y = cyc + Math.sin(a2) * r2;
+        const s = kf(t, [29.85, 30.5, 31.0, 31.5], [1.7, 1.55, 1.15, 1.0], easeOut);
         return (
           <div key={i} style={{ position: "absolute", left: x - 46, top: y - 46, opacity: kf(p, [0, 0.1], [0, 1]), transform: `scale(${s}) rotate(${(1 - p) * -20}deg)` }}>
             <n.Icon size={92} />
@@ -140,6 +169,7 @@ export const Integrations: React.FC = () => {
       <div style={{ position: "absolute", left: mx - mSize / 2, top: mY - mSize / 2, opacity: mUp, transform: `rotate(${(1 - mUp) * -25}deg)` }}>
         <MascotHead size={mSize} />
       </div>
+      </AbsoluteFill>
       <AbsoluteFill style={{ background: `linear-gradient(180deg, rgba(255,255,255,${wipe}) 0%, rgba(255,255,255,${Math.min(1, wipe * 1.6)}) 40%, #fff 100%)`, opacity: wipe }} />
     </AbsoluteFill>
   );

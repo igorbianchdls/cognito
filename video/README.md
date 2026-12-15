@@ -6,6 +6,7 @@ Recria em código as partes animadas do vídeo de lançamento do Parker (sem o t
 
 - Remotion 4 (React + TypeScript), 1920x1080 a 30 fps
 - Animação com keyframes em spline contínua e molas (`kf` e `pop` em `src/util.ts`), CSS 3D e SVG
+- Câmera sempre viva: cada cena tem um push-in de 2,5% (`Drift` em `src/Video.tsx`), como o original, que nunca fica parado
 - Motion blur por sub-quadros (`src/components/MotionBlur.tsx`, 16 amostras, obturador de 180°). Para prévias rápidas: `REMOTION_MB_SAMPLES=1`
 - Fontes locais em `public/fonts` (Inter, Caprasimo, Young Serif, Instrument Serif, todas OFL)
 
@@ -38,8 +39,13 @@ Se o Remotion não conseguir baixar o Chrome, aponte para um Chromium local:
 - `src/timeline.ts`: trechos mantidos (`KEEP_RANGES`) e legendas, em segundos do vídeo original.
 - `src/scenes/*`: uma cena por trecho. Cada uma exporta seu intervalo `[início, fim]` em segundos do original.
 - `src/components/*`: mascote, letreiro, bolhas de vidro, cards de vídeo, ícones e telas de app.
+- `src/components/DocContent.tsx`: texto real transcrito dos roteiros, notas de produção, shot list e briefs, usado nas telas de documento.
 - `src/assets/traced.ts`: mascote, busto, letreiro e bigode vetorizados dos quadros do original (fontes SVG em `assets-src/`).
 
 ## Mídia
 
-`public/media` (gerado por `scripts/extract-media.py`, fora do git) tem recortes tirados dos quadros do vídeo original: cards UGC (`ugc*.jpg`), rostos (`face*.jpg`) e a imagem do tweet. O componente `Media` (`src/components/Media.tsx`) escolhe um recorte pelo `seed` (`kind="ugc"` ou `"face"`). Com `kind="placeholder"` ele volta ao gradiente com silhueta. Para outra imagem, passe `src="media/arquivo.jpg"`. Esses recortes são do material original e servem só para o estudo interno.
+`public/media` (gerado por `scripts/extract-media.py`, fora do git) tem recortes tirados dos quadros do vídeo original: cards UGC (`ugc*.jpg`), rostos (`face*.jpg`) e a imagem do tweet, além de clipes curtos (`clips/grid0..grid5/NNN.jpg`, 33 quadros) dos cards da grade final, que tocam como vídeo. O componente `Media` (`src/components/Media.tsx`) escolhe um recorte pelo `seed` (`kind="ugc"` ou `"face"`). Com `kind="placeholder"` ele volta ao gradiente com silhueta. Para outra imagem, passe `src="media/arquivo.jpg"`; para um clipe, `clip="grid0"`. Esses recortes são do material original e servem só para o estudo interno.
+
+## Como os tempos foram medidos
+
+Os keyframes de cada cena vêm de medições no original, não de estimativa: posições e escalas lidas quadro a quadro e uma curva de "energia de movimento" (diferença média entre quadros em 160x90) comparada entre original e réplica (composição Full). Os tempos estão em segundos do vídeo original.

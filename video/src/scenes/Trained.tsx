@@ -7,19 +7,19 @@ import { C, INTER } from "../theme";
 import { easeInOut, easeOut, kf } from "../util";
 import { useT } from "./common";
 
-export const SHELVES: [number, number] = [47.6, 52.15];
-export const ADS_MANAGER: [number, number] = [52.1, 55.95];
+export const SHELVES: [number, number] = [47.7, 52.2];
+export const ADS_MANAGER: [number, number] = [52.18, 55.95];
 
 /** 0:47 — prateleiras amarelas cheias de anúncios vencedores; câmera passeia até o mascote. */
 export const Shelves: React.FC = () => {
   const t = useT(SHELVES[0]);
-  const keys = [47.6, 48.0, 49.5, 50.0, 50.5, 51.0, 51.6, 52.15];
+  const keys = [47.7, 48.0, 49.5, 50.0, 50.5, 51.0, 51.6, 52.2];
   const s = kf(t, keys, [0.75, 1.0, 1.05, 1.35, 1.75, 1.85, 1.9, 2.4], easeInOut);
   const fx = kf(t, keys, [1300, 1200, 1050, 900, 1100, 1350, 1750, 1950], easeInOut);
   const fy = kf(t, keys, [700, 560, 540, 600, 590, 580, 580, 560], easeInOut);
-  const enter = kf(t, [47.6, 47.95], [0, 1], easeOut);
-  const mx = kf(t, [47.6, 48.5, 49.5, 50.0, 50.6, 51.2, 51.8], [1700, 1395, 1500, 900, 760, 1520, 1990], easeInOut);
-  const my = kf(t, [47.6, 48.5, 49.5, 50.0, 50.6], [-40, 90, 60, 510, 555], easeInOut);
+  const enter = kf(t, [47.7, 47.95], [0, 1], easeOut);
+  const mx = kf(t, [47.7, 48.5, 49.5, 50.0, 50.6, 51.2, 51.8], [1700, 1395, 1500, 900, 760, 1520, 1990], easeInOut);
+  const my = kf(t, [47.7, 48.5, 49.5, 50.0, 50.6], [-40, 90, 60, 510, 555], easeInOut);
   const rows = [150, 540, 960];
   const shelvesY = [330, 765];
   return (
@@ -137,7 +137,7 @@ export const AdsTable: React.FC = () => (
 /** 0:52 — gerenciador de anúncios: a câmera inclina e passeia pela tabela com o mascote por cima. */
 export const AdsManager: React.FC = () => {
   const t = useT(ADS_MANAGER[0]);
-  const keys = [52.1, 52.5, 53.0, 53.5, 54.0, 54.5, 55.0, 55.95];
+  const keys = [52.18, 52.5, 53.0, 53.5, 54.0, 54.5, 55.0, 55.95];
   const tableIn = kf(t, [52.35, 52.6], [0, 1]);
   const s = kf(t, keys, [0.9, 0.95, 1.25, 1.85, 1.75, 1.25, 1.02, 1.0], easeInOut);
   const rz = kf(t, keys, [0, 0, -4, -6, -5, -2, 0, 0], easeInOut);
@@ -145,10 +145,12 @@ export const AdsManager: React.FC = () => {
   const rx = kf(t, keys, [0, 0, 8, 14, 12, 6, 0, 0], easeInOut);
   const tx = kf(t, keys, [0, 0, 120, 420, 380, 120, 0, 0], easeInOut);
   const ty = kf(t, keys, [0, 0, 60, 160, 120, 40, 0, 0], easeInOut);
-  const mS = kf(t, [52.1, 52.3, 52.6], [0.5, 1.05, 1], easeOut);
-  const mx = kf(t, [52.1, 52.6, 53.5, 55.0], [1230, 1275, 1200, 1320], easeInOut);
-  const my = kf(t, [52.1, 52.6, 53.5, 55.0], [400, 390, 330, 420], easeInOut);
-  const mSize = kf(t, [52.1, 52.6, 53.5, 54.5, 55.0], [490, 480, 520, 480, 420], easeInOut);
+  const mS = kf(t, [52.18, 52.3, 52.6], [0.5, 1.05, 1], easeOut);
+  // no fim o mascote desvia para a direita e voa em direção à câmera (medido no original)
+  const mx = kf(t, [52.18, 52.6, 53.5, 55.0, 55.42, 55.64, 55.86, 55.95], [1230, 1275, 1200, 1320, 1290, 1800, 1320, 1150], easeInOut);
+  const my = kf(t, [52.18, 52.6, 53.5, 55.0, 55.42, 55.64, 55.86, 55.95], [400, 390, 330, 420, 540, 560, 510, 480], easeInOut);
+  const mSize = kf(t, [52.18, 52.6, 53.5, 54.5, 55.0, 55.42, 55.64, 55.86, 55.95], [490, 480, 520, 480, 420, 430, 470, 900, 1400], easeInOut);
+  const mBlur = kf(t, [55.64, 55.86, 55.95], [0, 8, 16]);
   return (
     <AbsoluteFill>
       <Fill color={C.beige} />
@@ -158,7 +160,7 @@ export const AdsManager: React.FC = () => {
         </div>
       </AbsoluteFill>
       <div style={{ position: "absolute", left: mx - mSize / 2, top: my - mSize / 2, transform: `scale(${mS}) rotate(${Math.sin(t * 2.4) * 4}deg)` }}>
-        <MascotHead size={mSize} />
+        <MascotHead size={mSize} style={{ filter: `blur(${mBlur}px)` }} />
       </div>
     </AbsoluteFill>
   );

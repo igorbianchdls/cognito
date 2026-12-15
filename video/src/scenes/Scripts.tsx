@@ -13,21 +13,26 @@ export const SCRIPTS: [number, number] = [73.3, 78.3];
 /** 1:12 — zoom no botão "Recreate" e clique. */
 export const Recreate: React.FC = () => {
   const t = useT(RECREATE[0]);
-  const s = kf(t, [72.2, 72.6, 73.0], [1.5, 2.2, 2.6], easeInOut);
-  const cx = kf(t, [72.2, 72.6, 72.9], [1300, 1290, 1270], easeOut);
-  const cy = kf(t, [72.2, 72.6, 72.9], [900, 760, 660], easeOut);
-  const press = t > 72.85 && t < 73.05 ? 0.94 : 1;
-  const blur = kf(t, [72.95, 73.3], [0, 10]);
+  // medido no original: a câmera fecha no botão e, depois do clique, mergulha nele
+  // (o roxo do botão enche a tela) até a próxima cena
+  const RK = [72.2, 72.6, 73.0, 73.15, 73.42];
+  const s = kf(t, RK, [1.7, 2.54, 3.35, 3.6, 18], easeInOut);
+  const bx = kf(t, RK, [1300, 1240, 1050, 1010, 960], easeInOut);
+  const by = kf(t, RK, [760, 690, 576, 566, 540], easeInOut);
+  const cx = kf(t, [72.2, 72.6, 73.0], [1010, 780, 1020], easeOut);
+  const cy = kf(t, [72.2, 72.6, 73.0], [930, 780, 690], easeOut);
+  const press = t > 72.98 && t < 73.12 ? 0.94 : 1;
+  const blur = kf(t, [73.12, 73.4], [0, 14]);
   return (
     <AbsoluteFill>
       <Fill color="#f6f6f8" />
-      <AbsoluteFill style={{ filter: `blur(${blur}px)`, opacity: kf(t, [73.1, 73.4], [1, 0]) }}>
-        <div style={{ position: "absolute", left: 960 - 330 * s, top: 540 - 60 * s, width: 900 * s, height: 400 * s, background: "#fff", borderRadius: 16 * s, boxShadow: "0 20px 60px rgba(0,0,0,0.12)" }} />
+      <AbsoluteFill style={{ filter: `blur(${blur}px)` }}>
+        <div style={{ position: "absolute", left: bx - 330 * s, top: by - 60 * s, width: 900 * s, height: 400 * s, background: "#fff", borderRadius: 16 * s, boxShadow: "0 20px 60px rgba(0,0,0,0.12)" }} />
         <div
           style={{
             position: "absolute",
-            left: 960 - 175 * s,
-            top: 540 - 32 * s,
+            left: bx - 175 * s,
+            top: by - 32 * s,
             width: 350 * s,
             height: 64 * s,
             borderRadius: 8 * s,
@@ -43,7 +48,7 @@ export const Recreate: React.FC = () => {
         >
           Recreate
         </div>
-        <Cursor size={60 * s * 0.6} style={{ left: cx, top: cy, transform: `scale(${press})` }} />
+        {t < 73.15 && <Cursor size={64 * Math.min(s, 3.4) * 0.6} style={{ left: cx, top: cy, transform: `scale(${press})` }} />}
       </AbsoluteFill>
     </AbsoluteFill>
   );
@@ -141,7 +146,7 @@ const ChatSidebar = () => (
 /** 1:13 — chat com os roteiros prontos rolando. */
 export const Scripts: React.FC = () => {
   const t = useT(SCRIPTS[0]);
-  const grow = kf(t, [73.3, 74.0], [0.45, 0.62], easeOut);
+  const grow = kf(t, [73.35, 73.8, 74.1], [0.7, 0.86, 0.93], easeOut);
   const dive = kf(t, [74.1, 74.6], [0, 1], easeInOut);
   const s = grow + (1.75 - grow) * dive;
   const scroll = kf(t, [74.4, 78.3], [0, 1500], (x) => x);
@@ -151,7 +156,9 @@ export const Scripts: React.FC = () => {
     <AbsoluteFill>
       <Checker style={{ opacity: purple }} />
       <Fill color="#fff" style={{ opacity: 1 - purple }} />
-      <AbsoluteFill style={{ perspective: 2400 }}>
+      {/* sai do roxo do botão "Recreate": o mergulho termina e a janela aparece */}
+      <AbsoluteFill style={{ background: "#7E6FD0", opacity: kf(t, [73.3, 73.42, 73.62], [1, 1, 0]), filter: "blur(10px)" }} />
+      <AbsoluteFill style={{ perspective: 2400, opacity: kf(t, [73.42, 73.62], [0, 1]), filter: `blur(${kf(t, [73.42, 73.7], [10, 0])}px)` }}>
         <div style={{ position: "absolute", left: 960 - 900, top: 540 - 500, transformOrigin: `${900 + 300 * dive}px ${500 - 200 * dive}px`, transform: `translate(${-dive * 260}px, ${dive * 160}px) scale(${s}) rotateY(${rotY}deg)` }}>
           <Window w={1800} h={1000} radius={14}>
             <div style={{ width: 70, borderRight: "1px solid #ececf0", background: "#fafafb" }} />

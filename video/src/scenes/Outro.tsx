@@ -8,7 +8,7 @@ import { C, INTER } from "../theme";
 import { easeInOut, easeOut, kf } from "../util";
 import { useT } from "./common";
 
-export const TWEET: [number, number] = [96.4, 99.75];
+export const TWEET: [number, number] = [96.4, 99.95];
 export const END: [number, number] = [99.7, 101.376];
 
 const ICONS: Record<string, React.ReactNode> = {
@@ -103,12 +103,19 @@ export const Tweet: React.FC = () => {
 /** 1:39 — encerramento com o letreiro. */
 export const End: React.FC = () => {
   const t = useT(END[0]);
-  const p = kf(t, [99.7, 100.4], [0, 1], easeOut);
+  // medido no original: o tweet fica até ~99,9 s, corte seco para o roxo, e o logo
+  // entra grande (~930 px) em 100,0 s e encolhe rápido até ~600 px em 100,4 s
+  const cut = t >= 99.9 ? 1 : 0;
+  const p = kf(t, [100.0, 100.45, 101.376], [0, 0.93, 1], easeOut);
   return (
-    <AbsoluteFill>
+    <AbsoluteFill style={{ opacity: cut }}>
       <Fill color={C.purpleFlat} />
       <AbsoluteFill style={{ alignItems: "center", justifyContent: "center" }}>
-        <Wordmark text="Parker" size={196} style={{ transform: `scale(${1.25 - 0.25 * p})`, filter: `blur(${(1 - p) * 8}px)`, opacity: kf(t, [99.7, 99.9], [0, 1]) }} />
+        <Wordmark
+          text="Parker"
+          size={196}
+          style={{ transform: `scale(${1.58 - 0.6 * p})`, filter: `blur(${kf(t, [100.0, 100.2], [3, 0])}px)`, opacity: kf(t, [99.97, 100.05], [0, 1]) }}
+        />
       </AbsoluteFill>
     </AbsoluteFill>
   );

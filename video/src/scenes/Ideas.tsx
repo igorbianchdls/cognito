@@ -1,7 +1,8 @@
 import React from "react";
 import { AbsoluteFill } from "remotion";
 import { Fill } from "../components/Background";
-import { TextLines, Window } from "../components/AppUI";
+import { Window } from "../components/AppUI";
+import { BriefBody } from "../components/DocContent";
 import { easeInOut, easeOut, kf } from "../util";
 import { useT } from "./common";
 
@@ -24,8 +25,8 @@ const IdeaCard: React.FC<{ n: number; style?: React.CSSProperties }> = ({ n, sty
       <span>Ad {n} NEW</span>
       <span style={{ color: "#999" }}>↗</span>
     </div>
-    <div style={{ marginTop: 14 }}>
-      <TextLines n={11} seed={n} h={5} gap={6} color="#8d8d97" />
+    <div style={{ marginTop: 10, height: 226, overflow: "hidden" }}>
+      <BriefBody n={n} fontSize={7.4} />
     </div>
     <div style={{ marginTop: 22, display: "flex", gap: 10, fontSize: 11, color: "#888" }}>
       <span style={{ border: "1px solid #ddd", borderRadius: 6, padding: "2px 6px" }}>Chat</span>

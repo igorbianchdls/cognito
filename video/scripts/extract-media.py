@@ -93,3 +93,35 @@ for i, (_, c) in enumerate(faces[:12]):
 # Imagem do tweet (parte visível no topo do quadro em 97.5 s)
 cv2.imwrite(os.path.join(OUT, "tweet.jpg"), frame(97.5)[0:272, 146:1746], [cv2.IMWRITE_JPEG_QUALITY, 88])
 print(f"{len(ugc)} UGC, {min(12, len(faces))} rostos em {os.path.abspath(OUT)}")
+
+
+# Clipes curtos (os cards do original são vídeos tocando): recorta cada card quadro a
+# quadro, acompanhando a posição dele, e salva como sequência de JPGs em media/clips.
+def clips(t0, t1, cols, ref_names, minw=120, aspect=1.78, tol=0.25):
+    d = os.path.join(TMP, f"clip{t0}")
+    os.makedirs(d, exist_ok=True)
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", str(t0), "-t", str(t1 - t0), "-i", SRC, os.path.join(d, "%04d.png")], check=True)
+    frames = sorted(os.listdir(d))
+    first = cv2.imread(os.path.join(d, frames[0]))
+    refs = sorted(boxes(first, near(first, cols, 60), minw, aspect, tol), key=lambda b: (b[1] // 100, b[0]))
+    for k, (rx, ry, rw, rh) in enumerate(refs[: len(ref_names)]):
+        out = os.path.join(OUT, "clips", ref_names[k])
+        os.makedirs(out, exist_ok=True)
+        last = (rx, ry, rw, rh)
+        for n, fn in enumerate(frames):
+            img = cv2.imread(os.path.join(d, fn))
+            cand = boxes(img, near(img, cols, 60), minw, aspect, tol)
+            # o card mais próximo do quadro anterior
+            if cand:
+                b = min(cand, key=lambda c: abs(c[0] - last[0]) + abs(c[1] - last[1]))
+                if abs(b[0] - last[0]) + abs(b[1] - last[1]) < 60:
+                    last = b
+            x, y, w, h = last
+            c = img[y + int(h * 0.03): y + h - int(h * 0.03), x + int(w * 0.04): x + w - int(w * 0.04)]
+            save(os.path.join("clips", ref_names[k], f"{n:03d}.jpg"), c, (360, 640))
+    return len(frames)
+
+
+YELLOW = [(240, 208, 37), (232, 196, 24), (236, 200, 30)]
+n = clips(80.8, 81.9, YELLOW, [f"grid{i}" for i in range(10)])
+print(f"clipes da grade: {n} quadros")

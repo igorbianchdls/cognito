@@ -1,5 +1,5 @@
 import React from "react";
-import { Img, staticFile } from "remotion";
+import { Img, staticFile, useCurrentFrame } from "remotion";
 import { INTER } from "../theme";
 import { rng } from "../util";
 
@@ -21,6 +21,11 @@ const UGC = Array.from({ length: 11 }, (_, i) => `media/ugc${String(i).padStart(
 const FACES = Array.from({ length: 12 }, (_, i) => `media/face${String(i).padStart(2, "0")}.jpg`);
 
 export type MediaKind = "ugc" | "face" | "placeholder";
+
+/** Clipes curtos dos cards do original (sequências de JPG em media/clips/<nome>). */
+export const CLIP_FRAMES = 33;
+export const clipSrc = (name: string, frame: number) =>
+  `media/clips/${name}/${String(((Math.floor(frame) % CLIP_FRAMES) + CLIP_FRAMES) % CLIP_FRAMES).padStart(3, "0")}.jpg`;
 
 /** Escolhe uma imagem do acervo de forma estável pelo seed. */
 export const pickMedia = (seed: number, kind: MediaKind) => {
@@ -44,9 +49,12 @@ export const Media: React.FC<{
   person?: boolean;
   kind?: MediaKind;
   forceLabel?: boolean;
+  /** nome de um clipe em media/clips: o card "toca" em loop */
+  clip?: string;
   style?: React.CSSProperties;
-}> = ({ seed, src: srcProp, label: labelProp, labelColor = "#fff", person = true, kind = "ugc", forceLabel, style }) => {
-  const src = srcProp ?? pickMedia(seed, kind);
+}> = ({ seed, src: srcProp, label: labelProp, labelColor = "#fff", person = true, kind = "ugc", forceLabel, clip, style }) => {
+  const frame = useCurrentFrame();
+  const src = clip ? clipSrc(clip, frame) : srcProp ?? pickMedia(seed, kind);
   const label = src && !forceLabel ? undefined : labelProp;
   const r = rng(seed * 7919 + 13);
   const [light, dark] = PALETTES[Math.floor(r() * PALETTES.length)];
@@ -113,9 +121,10 @@ export const PhoneCard: React.FC<{
   tint?: number;
   src?: string;
   kind?: MediaKind;
+  clip?: string;
   style?: React.CSSProperties;
   children?: React.ReactNode;
-}> = ({ w, h, seed, label, labelColor, radius, tint = 0, src, kind, style, children }) => (
+}> = ({ w, h, seed, label, labelColor, radius, tint = 0, src, kind, clip, style, children }) => (
   <div
     style={{
       position: "absolute",
@@ -123,12 +132,13 @@ export const PhoneCard: React.FC<{
       height: h ?? w * 1.75,
       borderRadius: radius ?? w * 0.07,
       overflow: "hidden",
-      boxShadow: `0 ${w * 0.04}px ${w * 0.1}px rgba(0,0,0,0.22)`,
+      // sombra em duas camadas: contato curta + difusa longa
+      boxShadow: `0 ${w * 0.008}px ${w * 0.02}px rgba(20,10,40,0.14), 0 ${w * 0.06}px ${w * 0.16}px rgba(20,10,40,0.2)`,
       fontSize: w * 0.075,
       ...style,
     }}
   >
-    <Media seed={seed} label={label} labelColor={labelColor} src={src} kind={kind} />
+    <Media seed={seed} label={label} labelColor={labelColor} src={src} kind={kind} clip={clip} />
     {tint > 0 && (
       <div
         style={{
