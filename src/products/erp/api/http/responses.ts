@@ -20,6 +20,8 @@ function issueMessage(issue: ZodIssue) {
 function validationDetails(error: ZodError) {
   const seen = new Set<string>()
   const campos = error.issues.flatMap(issue => {
+    // Campo que o corpo não aceita (schema estrito): aponta o nome dele em vez de um erro sem campo.
+    if (issue.code === 'unrecognized_keys') return issue.keys.filter(key => !seen.has(key)).map(key => (seen.add(key), { campo: key, mensagem: 'Campo não aceito aqui; remova-o.' }))
     const campo = fieldOf(issue)
     if (!campo || seen.has(campo)) return []
     seen.add(campo)

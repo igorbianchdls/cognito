@@ -85,6 +85,15 @@ try{
   await d.getByText('Dados fiscais salvos').waitFor({timeout:15000})
   await page.getByText('Faltam 2 passo(s) para emitir notas reais').waitFor();await shot('fiscal-dados-salvos')
  })
+ await passo('dados fiscais: salvar de novo com dados já gravados, sem inscrição municipal',async()=>{
+  // O registro carregado traz id, ambiente e provedor; a tela não pode mandá-los (o servidor recusava sem dizer o campo).
+  await page.reload();await page.waitForLoadState('networkidle')
+  const d=page.locator('#passo-1');await d.getByLabel('Inscrição municipal',{exact:true}).fill('')
+  await d.getByRole('button',{name:'Salvar dados fiscais'}).click()
+  await d.getByText('Dados fiscais salvos. Eles valem para as próximas notas.').waitFor({timeout:15000})
+  await d.getByLabel('Inscrição municipal',{exact:true}).fill('12345');await d.getByRole('button',{name:'Salvar dados fiscais'}).click()
+  await d.getByText('Dados fiscais salvos. Eles valem para as próximas notas.').waitFor({timeout:15000})
+ })
  const passo3=()=>page.locator('#passo-3')
  await passo('provedor: seção aparece com o simulador',async()=>{
   await passo3().getByText('Provedor de emissão').waitFor();await passo3().getByText('Agora: simulador').waitFor()

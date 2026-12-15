@@ -696,6 +696,9 @@ try {
     assert.equal(invalida.status,422)
     assert.deepEqual(invalida.data.error.details.campos.map(item=>item.campo),['cnpj','razao_social'],JSON.stringify(invalida.data.error))
     assert.match(invalida.data.error.message,/Revise os campos informados: cnpj, razao social\./)
+    const estranho=await call('/api/erp/notas-servico/configuracao',{method:'PUT',body:{id:'9',cnpj:'11.222.333/0001-81'}})
+    assert.equal(estranho.status,422)
+    assert.ok(estranho.data.error.details.campos.some(item=>item.campo==='id'),JSON.stringify(estranho.data.error))
     const config=await call('/api/erp/notas-servico/configuracao',{method:'PUT',body:{cnpj:'11.222.333/0001-81',razao_social:'Empresa Fictícia Serviços LTDA',inscricao_municipal:'123.456-7',regime_tributario:'simples_nacional',
       endereco_logradouro:'Rua Teste',endereco_numero:'100',endereco_bairro:'Centro',endereco_codigo_municipio:'2304400',endereco_municipio:'Fortaleza',endereco_uf:'ce',endereco_cep:'60000-000',serie_dps:'1',aliquota_iss_padrao:5}})
     assert.equal(config.status,200,JSON.stringify(config.data));assert.equal(config.data.record.cnpj,'11222333000181');assert.equal(config.data.record.endereco_uf,'CE')

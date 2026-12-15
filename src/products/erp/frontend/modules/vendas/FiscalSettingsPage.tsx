@@ -89,8 +89,11 @@ export function FiscalSettingsPage(){
  async function save(from:number){
   setOrigin(from);setBusy(true);setError('');setIssues([]);setMessage('')
   try{const data=await json<{record:FiscalData}>(URL_CONFIGURACAO,{method:'PUT',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({...form,aliquota_iss_padrao:form.aliquota_iss_padrao?Number(form.aliquota_iss_padrao):null,
+   // Só os campos do formulário: o registro carregado traz id, ambiente, provedor e CST, que o servidor não aceita aqui.
+   body:JSON.stringify({...Object.fromEntries(Object.keys(blank()).map(key=>[key,form[key as keyof FiscalData]])),aliquota_iss_padrao:form.aliquota_iss_padrao?Number(form.aliquota_iss_padrao):null,
     serie_nfe:form.serie_nfe===''||form.serie_nfe==null?null:Number(form.serie_nfe),
+    // Vazios do banco viram '' no formulário; aqui voltam a ser booleanos.
+    ibscbs_regime_regular:form.ibscbs_regime_regular===true,emitir_nota_ao_confirmar:form.emitir_nota_ao_confirmar===true,
     ...Object.fromEntries(RATES.map(key=>[key,form[key]===''||form[key]==null?null:Number(String(form[key]).replace(',','.'))]))})})
    const first=!fiscal;setFiscal(data.record);setForm(toForm(data.record))
    setMessage(first?'Dados fiscais salvos. Agora envie o certificado digital (passo 2).':'Dados fiscais salvos. Eles valem para as próximas notas.')
