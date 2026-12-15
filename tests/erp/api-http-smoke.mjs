@@ -691,7 +691,11 @@ try {
     const noIssuer=await act('simular',{cenario:'sucesso'},'nfse-emitir-0')
     assert.equal(noIssuer.status,422,JSON.stringify(noIssuer.data));assert(noIssuer.data.error.details.campos.some(c=>c.campo==='prest'))
     assert.equal((await call('/api/erp/notas-servico/configuracao')).data.record,null)
-    assert.equal((await call('/api/erp/notas-servico/configuracao',{method:'PUT',body:{cnpj:'11.222.333/0001-00',razao_social:'X',inscricao_municipal:'1',regime_tributario:'mei',endereco_codigo_municipio:'2304400',endereco_municipio:'Fortaleza',endereco_uf:'CE',endereco_cep:''}})).status,422)
+    // Erro de validação diz o campo e o problema (a tela mostra embaixo de cada campo); inscrição municipal é opcional.
+    const invalida=await call('/api/erp/notas-servico/configuracao',{method:'PUT',body:{cnpj:'11.222.333/0001-00',razao_social:'X',inscricao_municipal:'',regime_tributario:'mei',endereco_codigo_municipio:'2304400',endereco_municipio:'Fortaleza',endereco_uf:'CE',endereco_cep:''}})
+    assert.equal(invalida.status,422)
+    assert.deepEqual(invalida.data.error.details.campos.map(item=>item.campo),['cnpj','razao_social'],JSON.stringify(invalida.data.error))
+    assert.match(invalida.data.error.message,/Revise os campos informados: cnpj, razao social\./)
     const config=await call('/api/erp/notas-servico/configuracao',{method:'PUT',body:{cnpj:'11.222.333/0001-81',razao_social:'Empresa Fictícia Serviços LTDA',inscricao_municipal:'123.456-7',regime_tributario:'simples_nacional',
       endereco_logradouro:'Rua Teste',endereco_numero:'100',endereco_bairro:'Centro',endereco_codigo_municipio:'2304400',endereco_municipio:'Fortaleza',endereco_uf:'ce',endereco_cep:'60000-000',serie_dps:'1',aliquota_iss_padrao:5}})
     assert.equal(config.status,200,JSON.stringify(config.data));assert.equal(config.data.record.cnpj,'11222333000181');assert.equal(config.data.record.endereco_uf,'CE')

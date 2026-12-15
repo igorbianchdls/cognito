@@ -117,6 +117,7 @@ async function storeEncrypted(path:string,bytes:Buffer,hash:string,configuration
 }
 
 const COLUMNS='id,configuracao_fiscal_id,cnpj,titular,emissor,numero_serie,impressao_digital,valido_de,valido_ate,criado_em'
+const cnpjMask=(cnpj:string)=>/^\d{14}$/.test(cnpj)?cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5'):cnpj
 const asDate=(value:unknown)=>value instanceof Date?value:new Date(String(value))
 function publicCertificate(row:Row|undefined){
  if(!row)return {record:null,...certificateSituation(null)}
@@ -153,7 +154,7 @@ export async function saveFiscalCertificate(company:number,actor:number,input:un
   const config=await activeConfig(company,true,client)
   if(!config)throw new ErpDomainError('VALIDATION_ERROR','Cadastre os dados fiscais da empresa antes de enviar o certificado.',422)
   if(!info.cnpj)throw new ErpDomainError('VALIDATION_ERROR','Não encontramos o CNPJ no certificado. Use um certificado e-CNPJ A1.',422,{campos:[{campo:'arquivo',mensagem:'Sem CNPJ.'}]})
-  if(info.cnpj!==String(config.cnpj))throw new ErpDomainError('VALIDATION_ERROR',`O certificado é do CNPJ ${info.cnpj}, diferente do CNPJ dos dados fiscais (${config.cnpj}).`,422,{campos:[{campo:'arquivo',mensagem:'CNPJ diferente.'}]})
+  if(info.cnpj!==String(config.cnpj))throw new ErpDomainError('VALIDATION_ERROR',`Este certificado é do CNPJ ${cnpjMask(info.cnpj)}, mas os dados da empresa (passo 1) estão com o CNPJ ${cnpjMask(String(config.cnpj))}. Corrija o CNPJ no passo 1, salve e envie o certificado de novo.`,422,{campos:[{campo:'arquivo',mensagem:'CNPJ do certificado diferente do passo 1.'}]})
   const current=(await client.query(`SELECT ${COLUMNS} FROM erp.certificados_fiscais WHERE empresa_id=$1 AND configuracao_fiscal_id=$2 AND ativo FOR UPDATE`,[company,config.id])).rows[0] as Row|undefined
   if(current?.impressao_digital===info.impressaoDigital)return {...publicCertificate(current),reused:true}
   await storeEncrypted(path,encrypted,hash,configuration)

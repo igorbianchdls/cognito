@@ -5,6 +5,7 @@ import {validCnpj} from './nfse/dps'
 import {credentialStatus,PROVEDORES_REAIS} from './credenciais'
 import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
 import {findIbsCbsClassification} from '../../shared/ibsCbs'
+import {lookupIbgeCode} from '../core/publicLookups'
 
 // Dados fiscais da empresa (prestador do DPS). Na simulação só o ambiente de homologação é usado.
 type Row=Record<string,unknown>
@@ -16,12 +17,14 @@ export const fiscalSettingsSchema=z.object({
  cnpj:z.string().trim().transform(digits).refine(validCnpj,'CNPJ inválido.'),
  razao_social:z.string().trim().min(2).max(150),
  nome_fantasia:z.string().trim().max(150).optional().default(''),
- inscricao_municipal:z.string().trim().transform(digits).pipe(z.string().min(1,'Informe a inscrição municipal.').max(20)),
+ // Opcional: MEI e muitas prefeituras não têm (a API do governo dispensa). Quem emite pelo provedor é cobrado na prontidão.
+ inscricao_municipal:z.string().trim().transform(digits).pipe(z.string().max(20,'Inscrição municipal: até 20 dígitos.')).optional().default(''),
  regime_tributario:z.enum(['simples_nacional','simples_nacional_excesso','lucro_presumido','lucro_real','mei']),
  endereco_logradouro:z.string().trim().max(150).optional().default(''),
  endereco_numero:z.string().trim().max(20).optional().default(''),
  endereco_bairro:z.string().trim().max(80).optional().default(''),
- endereco_codigo_municipio:z.string().trim().regex(/^\d{7}$/,'Código IBGE do município tem 7 dígitos.'),
+ // Em branco, o código é achado pelo município e UF ao salvar.
+ endereco_codigo_municipio:z.string().trim().regex(/^(\d{7})?$/,'Código IBGE do município tem 7 dígitos.').optional().default(''),
  endereco_municipio:z.string().trim().min(2).max(80),
  endereco_uf:z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/,'UF com 2 letras.'),
  endereco_cep:z.string().trim().transform(digits).pipe(z.string().regex(/^(\d{8})?$/,'CEP tem 8 dígitos.')),
@@ -51,11 +54,19 @@ export async function getFiscalSettings(company:number){
  return {record:publicSettings((await runQuery<Row>(SELECT,[company]))[0])}
 }
 
+async function ibgeCode(municipio:string,uf:string){
+ const code=await lookupIbgeCode(municipio,uf).catch(()=>'')
+ if(!code)throw new ErpDomainError('VALIDATION_ERROR',`Não achamos o código IBGE de ${municipio}/${uf}. Confira o município e a UF ou informe o código de 7 dígitos.`,422,
+  {campos:[{campo:'endereco_codigo_municipio',mensagem:'Não encontrado pelo município; informe os 7 dígitos.'}]})
+ return code
+}
+
 export async function saveFiscalSettings(company:number,actor:number,input:unknown){
  const data=fiscalSettingsSchema.parse(input)
+ if(!data.endereco_codigo_municipio)data.endereco_codigo_municipio=await ibgeCode(data.endereco_municipio,data.endereco_uf)
  return withTransaction(async client=>{
   const current=(await client.query(SELECT+' FOR UPDATE',[company])).rows[0] as Row|undefined
-  const values=[data.cnpj,data.razao_social,data.nome_fantasia||null,data.inscricao_municipal,data.regime_tributario,data.endereco_logradouro||null,data.endereco_numero||null,
+  const values=[data.cnpj,data.razao_social,data.nome_fantasia||null,data.inscricao_municipal||null,data.regime_tributario,data.endereco_logradouro||null,data.endereco_numero||null,
    data.endereco_bairro||null,data.endereco_codigo_municipio,data.endereco_municipio,data.endereco_uf,data.endereco_cep||null,data.serie_dps,data.aliquota_iss_padrao??null,actor,data.inscricao_estadual||null,data.serie_nfe??null,data.natureza_operacao_padrao||null]
   try{
    const row=current

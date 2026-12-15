@@ -42,16 +42,18 @@ export async function fiscalReadiness(company: number, input: z.infer<typeof fis
   const pend: FiscalPending[] = []
   const add = (area: FiscalPending['area'], nota: FiscalPending['nota'], gravidade: FiscalPending['gravidade'], mensagem: string) => pend.push({ area, nota, gravidade, mensagem })
   const d = (situation.dados ?? {}) as Row
-  if (!situation.dados) add('empresa', 'todas', 'bloqueia', 'Cadastre os dados fiscais da empresa (CNPJ, razão social, inscrição municipal, regime e endereço).')
+  if (!situation.dados) add('empresa', 'todas', 'bloqueia', 'Cadastre os dados fiscais da empresa (CNPJ, razão social, regime e endereço).')
   else {
     if (!validCnpj(String(d.cnpj ?? ''))) add('empresa', 'todas', 'bloqueia', 'CNPJ da empresa ausente ou inválido.')
     if (!String(d.razao_social ?? '').trim()) add('empresa', 'todas', 'bloqueia', 'Informe a razão social.')
-    if (!String(d.inscricao_municipal ?? '').replace(/\D/g, '')) add('empresa', 'nfse', 'bloqueia', 'Informe a inscrição municipal (NFS-e).')
+    // MEI não informa inscrição municipal na NFS-e; os demais podem precisar dela no provedor (a API do governo dispensa).
+    const mei = d.regime_tributario === 'mei'
+    if (!mei && !String(d.inscricao_municipal ?? '').replace(/\D/g, '')) add('empresa', 'nfse', 'conferir', 'Sem inscrição municipal: a API do governo dispensa, mas a prefeitura pode exigir pelo provedor.')
     if (!d.regime_tributario) add('empresa', 'todas', 'bloqueia', 'Informe o regime tributário.')
     if (!/^\d{7}$/.test(String(d.endereco_codigo_municipio ?? ''))) add('empresa', 'todas', 'bloqueia', 'Código IBGE do município da empresa (7 dígitos).')
     if (!String(d.inscricao_estadual ?? '').replace(/\D/g, '')) add('empresa', 'nfe', 'bloqueia', 'Informe a inscrição estadual (obrigatória na NF-e e NFC-e).')
     const iss = d.aliquota_iss_padrao == null ? null : Number(d.aliquota_iss_padrao)
-    if (iss == null) add('empresa', 'nfse', 'conferir', 'Sem alíquota de ISS padrão: cada nota precisará da alíquota.')
+    if (iss == null && !mei) add('empresa', 'nfse', 'conferir', 'Sem alíquota de ISS padrão: cada nota precisará da alíquota.')
     else if (String(d.regime_tributario ?? '').startsWith('simples') && iss === 5) add('empresa', 'nfse', 'conferir', 'Alíquota de ISS em 5% no Simples: confira com o contador a da sua faixa (costuma ser menor).')
     if (!d.ibscbs_classificacao_padrao) add('empresa', 'todas', 'conferir', 'Sem classificação padrão de IBS/CBS: o provedor usa o padrão dele. Preencha antes de 2027.')
   }

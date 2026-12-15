@@ -45,6 +45,8 @@ export async function lookupCnpj(raw: string) {
     bairro: str(data.bairro),
     cidade: str(data.municipio),
     uf: str(data.uf).toUpperCase(),
+    codigo_municipio_ibge: str(data.codigo_municipio_ibge).replace(/\D/g, ''),
+    mei: data.opcao_pelo_mei === true ? 'sim' : 'nao',
   }
 }
 
@@ -53,4 +55,16 @@ export async function lookupCep(raw: string) {
   if (!/^\d{8}$/.test(cep)) throw new ErpDomainError('VALIDATION_ERROR', 'CEP deve ter 8 dígitos.', 422)
   const data = await get(`/cep/v2/${cep}`, 'CEP não encontrado.')
   return { cep, logradouro: str(data.street), bairro: str(data.neighborhood), cidade: str(data.city), uf: str(data.state).toUpperCase() }
+}
+
+const plain = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/gi, ' ').trim().toUpperCase()
+
+/** Código IBGE (7 dígitos) do município pelo nome e UF, para quem não sabe o código. Devolve '' se não achar. */
+export async function lookupIbgeCode(municipio: string, uf: string) {
+  if (!/^[A-Z]{2}$/.test(uf) || !municipio.trim()) return ''
+  const list = await get(`/ibge/municipios/v1/${uf}?providers=dados-abertos-br,gov,wikipedia`, 'UF não encontrada.') as unknown as Array<{ nome?: string; codigo_ibge?: string | number }>
+  const wanted = plain(municipio)
+  const found = Array.isArray(list) ? list.find(item => plain(String(item.nome ?? '')) === wanted) : undefined
+  const code = String(found?.codigo_ibge ?? '').slice(0, 7)
+  return /^\d{7}$/.test(code) ? code : ''
 }

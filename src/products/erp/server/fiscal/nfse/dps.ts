@@ -98,7 +98,8 @@ export function buildDps(input: DpsInput) {
   if (input.config) {
     require(validCnpj(config.cnpj), 'prest.CNPJ', 'CNPJ da empresa ausente ou inválido.')
     require(Boolean(String(config.razao_social || '').trim()), 'prest.xNome', 'Informe a razão social da empresa.')
-    require(Boolean(digits(config.inscricao_municipal)), 'prest.IM', 'Informe a inscrição municipal da empresa.')
+    // MEI não informa inscrição municipal no DPS.
+    require(config.regime_tributario === 'mei' || Boolean(digits(config.inscricao_municipal)), 'prest.IM', 'Informe a inscrição municipal da empresa.')
     require(Boolean(config.regime_tributario) && config.regime_tributario !== 'outro', 'prest.regTrib', 'Informe o regime tributário da empresa.')
     require(/^\d{7}$/.test(String(config.endereco_codigo_municipio || '')), 'prest.end.cMun', 'Código IBGE do município da empresa deve ter 7 dígitos.')
   }
@@ -137,7 +138,7 @@ export function buildDps(input: DpsInput) {
       tpAmb: input.ambiente === 'producao' ? 1 : 2, dhEmi: input.emitidaEm, verAplic: 'cognito-erp', serie: input.serie, nDPS: input.numero,
       dCompet: input.competencia, tpEmit: 1, cLocEmi: String(config.endereco_codigo_municipio || ''),
       prest: {
-        CNPJ: digits(config.cnpj), IM: digits(config.inscricao_municipal), xNome: config.razao_social,
+        CNPJ: digits(config.cnpj), IM: digits(config.inscricao_municipal) || undefined, xNome: config.razao_social,
         end: { endNac: { cMun: config.endereco_codigo_municipio, CEP: digits(config.endereco_cep) }, xLgr: config.endereco_logradouro, nro: config.endereco_numero, xBairro: config.endereco_bairro },
         regTrib: { opSimpNac: simplesOption(config.regime_tributario), regEspTrib: 0 },
       },

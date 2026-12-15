@@ -27,6 +27,12 @@ type Provider={provedor:string;ambiente:'homologacao'|'producao'}
 
 const URL_CONFIGURACAO='/api/erp/notas-servico/configuracao'
 const RATES=['aliquota_cbs','aliquota_ibs_estadual','aliquota_ibs_municipal','aliquota_ibs_simples','aliquota_cbs_simples'] as const
+// Nomes dos campos como aparecem na tela, para a lista de erros.
+const LABELS:Record<string,string>={cnpj:'CNPJ',razao_social:'Razão social',nome_fantasia:'Nome fantasia',inscricao_municipal:'Inscrição municipal',inscricao_estadual:'Inscrição estadual',
+ regime_tributario:'Regime tributário',endereco_logradouro:'Logradouro',endereco_numero:'Número',endereco_bairro:'Bairro',endereco_cep:'CEP',endereco_municipio:'Município',endereco_uf:'UF',
+ endereco_codigo_municipio:'Código IBGE do município',serie_dps:'Série do DPS',aliquota_iss_padrao:'Alíquota de ISS padrão',serie_nfe:'Série da NF-e',natureza_operacao_padrao:'Natureza de operação padrão',
+ ibscbs_classificacao_padrao:'Classificação do IBS/CBS',codigo_atividade_simples_padrao:'Atividade no Simples'}
+type CnpjLookup={nome:string;nome_fantasia:string;situacao:string;optante_simples:string;mei:string;cep:string;logradouro:string;numero:string;bairro:string;cidade:string;uf:string;codigo_municipio_ibge:string}
 const REGIMES=[['simples_nacional','Simples Nacional'],['simples_nacional_excesso','Simples Nacional (excesso de sublimite)'],['mei','MEI'],['lucro_presumido','Lucro presumido'],['lucro_real','Lucro real']] as const
 const blank=():FiscalData=>({cnpj:'',razao_social:'',nome_fantasia:'',inscricao_municipal:'',regime_tributario:'simples_nacional',endereco_logradouro:'',endereco_numero:'',endereco_bairro:'',
  endereco_codigo_municipio:'',endereco_municipio:'',endereco_uf:'',endereco_cep:'',serie_dps:'1',aliquota_iss_padrao:null,inscricao_estadual:'',serie_nfe:'',natureza_operacao_padrao:'',
@@ -54,6 +60,7 @@ function Step({id,number,title,state,status,children}:{id:string;number:number;t
 export function FiscalSettingsPage(){
  const [fiscal,setFiscal]=useState<FiscalData|null>(null),[form,setForm]=useState<FiscalData>(blank),[loading,setLoading]=useState(true)
  const [certificate,setCertificate]=useState<Certificate|null>(null),[provider,setProvider]=useState<Provider|null>(null)
+ const [lookingUp,setLookingUp]=useState(false)
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[issues,setIssues]=useState<FieldIssue[]>([]),[message,setMessage]=useState(''),[origin,setOrigin]=useState(1)
  const loadStatus=useCallback(async()=>{
   const [cert,prov]=await Promise.all([json<Certificate>(URL_CONFIGURACAO+'/certificado').catch(()=>null),json<Provider>(URL_CONFIGURACAO+'/provedor').catch(()=>null)])
@@ -65,6 +72,20 @@ export function FiscalSettingsPage(){
    .catch(e=>{if(active)setError(e instanceof Error?e.message:'Não foi possível carregar os dados fiscais.')}).finally(()=>{if(active)setLoading(false)})
   return()=>{active=false}
  },[loadStatus])
+ // Preenche o passo 1 com os dados públicos da Receita (razão social, endereço, código IBGE e se é MEI).
+ async function fillFromCnpj(){
+  setOrigin(1);setLookingUp(true);setError('');setIssues([]);setMessage('')
+  try{
+   const data=await json<CnpjLookup>(`/api/erp/consultas?tipo=cnpj&numero=${encodeURIComponent(form.cnpj)}`)
+   setForm(current=>({...current,razao_social:data.nome||current.razao_social,nome_fantasia:data.nome_fantasia||current.nome_fantasia,
+    endereco_logradouro:data.logradouro||current.endereco_logradouro,endereco_numero:data.numero||current.endereco_numero,endereco_bairro:data.bairro||current.endereco_bairro,
+    endereco_cep:data.cep||current.endereco_cep,endereco_municipio:data.cidade||current.endereco_municipio,endereco_uf:data.uf||current.endereco_uf,
+    endereco_codigo_municipio:data.codigo_municipio_ibge||current.endereco_codigo_municipio,
+    regime_tributario:data.mei==='sim'?'mei':data.optante_simples==='sim'&&current.regime_tributario!=='simples_nacional_excesso'?'simples_nacional':current.regime_tributario}))
+   const inactive=data.situacao&&data.situacao.toUpperCase()!=='ATIVA'?` Atenção: situação na Receita "${data.situacao}".`:''
+   setMessage(`Dados da Receita preenchidos${data.mei==='sim'?' (MEI)':''}. Confira e clique em Salvar dados fiscais.${inactive}`)
+  }catch(e){setError(e instanceof Error?e.message:'Não foi possível consultar o CNPJ.')}finally{setLookingUp(false)}
+ }
  async function save(from:number){
   setOrigin(from);setBusy(true);setError('');setIssues([]);setMessage('')
   try{const data=await json<{record:FiscalData}>(URL_CONFIGURACAO,{method:'PUT',headers:{'Content-Type':'application/json'},
@@ -76,9 +97,15 @@ export function FiscalSettingsPage(){
    if(first)void loadStatus()
   }catch(e){setError(e instanceof Error?e.message:'Não foi possível salvar os dados fiscais.');setIssues(issuesOf(e))}finally{setBusy(false)}
  }
- const field=(key:keyof FiscalData,label:string,props:Record<string,unknown>={})=><Label key={key} className="grid gap-1.5">{label}<Input value={String(form[key]??'')} onChange={e=>setForm(current=>({...current,[key]:e.target.value}))} {...props}/></Label>
+ const issueOf=(key:string)=>issues.find(issue=>issue.campo===key)
+ const field=(key:keyof FiscalData,label:string,props:Record<string,unknown>={})=>{
+  const issue=issueOf(key)
+  return <Label key={key} className="grid content-start gap-1.5">{label}<Input value={String(form[key]??'')} aria-invalid={issue?true:undefined}
+   className={issue?'border-red-500':undefined} onChange={e=>setForm(current=>({...current,[key]:e.target.value}))} {...props}/>
+   {issue&&<span className="text-xs font-normal text-red-700">{issue.mensagem}</span>}</Label>
+ }
  const feedback=(n:number)=>origin!==n?null:<>{error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
-  {issues.length>0&&<ul className="list-disc pl-5 text-sm text-red-700">{issues.map((issue,i)=><li key={i}>{issue.campo}: {issue.mensagem}</li>)}</ul>}
+  {issues.length>0&&<ul className="list-disc pl-5 text-sm text-red-700">{issues.map((issue,i)=><li key={i}>{LABELS[issue.campo]??issue.campo}: {issue.mensagem}</li>)}</ul>}
   {message&&<p role="status" className="text-sm text-emerald-800">{message}</p>}</>
  const saveButton=(n:number)=><div className="flex justify-end"><Button disabled={busy} onClick={()=>void save(n)}>{busy?<Loader2 className="size-4 animate-spin"/>:null}Salvar dados fiscais</Button></div>
 
@@ -102,14 +129,20 @@ export function FiscalSettingsPage(){
     </nav>}
 
    <Step id="passo-1" number={1} title="Dados da empresa" state={steps[0].state} status={steps[0].status}>
-    <p className="-mt-2 text-sm text-gray-600">Entram como emitente em todas as notas. Confira com o cartão CNPJ e com o contador.</p>
+    <p className="-mt-2 text-sm text-gray-600">Entram como emitente em todas as notas. Digite o CNPJ e use “Buscar na Receita” para preencher o resto; depois confira com o contador.</p>
     <fieldset disabled={busy||loading} className="grid gap-4 sm:grid-cols-2">
-     {field('cnpj','CNPJ')}{field('razao_social','Razão social')}{field('nome_fantasia','Nome fantasia')}{field('inscricao_municipal','Inscrição municipal')}
+     <div className="grid content-start gap-1.5">
+      {field('cnpj','CNPJ',{placeholder:'00.000.000/0000-00'})}
+      <Button type="button" variant="outline" size="sm" className="justify-self-start" disabled={lookingUp||form.cnpj.replace(/\D/g,'').length!==14} onClick={()=>void fillFromCnpj()}>
+       {lookingUp?<Loader2 className="size-4 animate-spin"/>:null}Buscar na Receita</Button>
+     </div>
+     {field('razao_social','Razão social')}{field('nome_fantasia','Nome fantasia')}
+     {field('inscricao_municipal','Inscrição municipal',{placeholder:form.regime_tributario==='mei'?'MEI não precisa':'Se a prefeitura cadastrou'})}
      {field('inscricao_estadual','Inscrição estadual',{maxLength:14,placeholder:'Se vender produtos'})}
      <Label className="grid gap-1.5">Regime tributário<ErpChoice label="Regime tributário" value={form.regime_tributario} onChange={regime_tributario=>setForm(current=>({...current,regime_tributario}))} options={REGIMES.map(([value,label])=>[value,label] as [string,string])}/></Label>
      {field('endereco_logradouro','Logradouro')}{field('endereco_numero','Número')}{field('endereco_bairro','Bairro')}{field('endereco_cep','CEP')}
      {field('endereco_municipio','Município')}{field('endereco_uf','UF',{maxLength:2})}
-     {field('endereco_codigo_municipio','Código IBGE do município',{maxLength:7,placeholder:'7 dígitos'})}
+     {field('endereco_codigo_municipio','Código IBGE do município',{maxLength:7,placeholder:'Em branco: achamos pelo município'})}
     </fieldset>
     {feedback(1)}{saveButton(1)}
    </Step>
