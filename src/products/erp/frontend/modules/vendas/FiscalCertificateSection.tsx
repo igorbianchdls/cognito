@@ -25,8 +25,8 @@ async function toBase64(file:File){
  return btoa(binary)
 }
 
-/** Certificado digital A1 da empresa, dentro de "Dados fiscais". A senha só é enviada, nunca exibida de volta. */
-export function FiscalCertificateSection({enabled}:{enabled:boolean}){
+/** Certificado digital A1 da empresa, em Configurações › Fiscal e certificado. A senha só é enviada, nunca exibida de volta. */
+export function FiscalCertificateSection({enabled,onChanged}:{enabled:boolean;onChanged?:()=>void}){
  const [data,setData]=useState<Certificate|null>(null),[unavailable,setUnavailable]=useState(false)
  const [file,setFile]=useState<File|null>(null),[senha,setSenha]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('')
  const load=useCallback(async()=>{
@@ -38,7 +38,7 @@ export function FiscalCertificateSection({enabled}:{enabled:boolean}){
   try{
    const result=await parseErpResponse<Certificate&{reused:boolean}>(await fetch(URL_CERTIFICADO,{method:'PUT',cache:'no-store',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({arquivo_base64:await toBase64(file),senha})}))
-   setData(result);setFile(null);setSenha('')
+   setData(result);setFile(null);setSenha('');onChanged?.()
    setMessage(result.reused?'Este certificado já estava cadastrado.':'Certificado salvo. O arquivo e a senha ficam guardados de forma cifrada.')
   }catch(e){setError(e instanceof Error?e.message:'Não foi possível enviar o certificado.')}finally{setBusy(false)}
  }

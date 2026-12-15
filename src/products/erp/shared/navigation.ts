@@ -53,7 +53,8 @@ const navigation: ErpNavigationItem[] = [
       { id: 'ordens-servico', label: 'Ordens de serviço', href: '/erp/vendas/ordens-servico', description: 'Execução de serviços, equipamentos e histórico.' },
       { id: 'contratos', label: 'Contratos', href: '/erp/vendas/contratos', description: 'Vendas recorrentes e geracoes.' },
       { id: 'documentos-fiscais', label: 'Todas as notas', href: '/erp/vendas/documentos-fiscais', description: 'NFS-e, NF-e, NFC-e e notas de compra num lugar: arquivos, e-mail, NF-e em lote e pacote do contador.' },
-      {id:'notas-fiscais',label:'Notas de serviço',href:'/erp/vendas/notas-fiscais',description:'NFS-e simuladas, revisão, histórico e PDF demonstrativo.'},
+      {id:'notas-fiscais',label:'Notas de serviço',href:'/erp/vendas/notas-fiscais',description:'NFS-e: rascunho, revisão, emissão, cancelamento, histórico e PDF.'},
+      { id: 'dados-fiscais', label: 'Fiscal e certificado', href: '/erp/vendas/dados-fiscais', description: 'Dados fiscais da empresa, certificado digital A1, provedor de emissão e numeração das notas.' },
       { id: 'regras-fiscais', label: 'Regras fiscais', href: '/erp/vendas/regras-fiscais', description: 'Cenários da NF-e: CFOP, ICMS, ST, DIFAL, IPI, PIS/COFINS e IBS/CBS por operação e destino.' },
       { id: 'devolucoes', label: 'Devoluções', href: '/erp/vendas/devolucoes', description: 'Devoluções de venda, abatimentos, créditos e reembolsos.' },
       { id: 'tabelas-preco', label: 'Tabelas de preço', href: '/erp/vendas/tabelas-preco', description: 'Preços por cliente, faixa de quantidade, mínimo e desconto máximo.' },
@@ -183,6 +184,16 @@ export const ERP_TAB_GROUPS: { id: string; label: string; tabs: { id: string; la
     tabs: [
       { id: 'produtos', label: 'Produtos', section: 'cadastros', module: 'produtos', href: '/erp/cadastros/produtos' },
       { id: 'kits', label: 'Kits', section: 'estoque', module: 'kits', href: '/erp/estoque/kits' },
+      { id: 'unidades', label: 'Unidades de medida', section: 'cadastros', module: 'unidades-medida', href: '/erp/cadastros/unidades-medida' },
+      { id: 'marcas', label: 'Marcas', section: 'cadastros', module: 'marcas', href: '/erp/cadastros/marcas' },
+      { id: 'conversoes', label: 'Conversões', section: 'estoque', module: 'conversoes-unidades', href: '/erp/estoque/conversoes-unidades' },
+    ],
+  },
+  {
+    id: 'categorias-centros', label: 'Categorias e centros de custo',
+    tabs: [
+      { id: 'categorias', label: 'Categorias financeiras', section: 'cadastros', module: 'categorias', href: '/erp/cadastros/categorias' },
+      { id: 'centros-custo', label: 'Centros de custo', section: 'cadastros', module: 'centros-custo', href: '/erp/cadastros/centros-custo' },
     ],
   },
   {
@@ -190,14 +201,6 @@ export const ERP_TAB_GROUPS: { id: string; label: string; tabs: { id: string; la
     tabs: [
       { id: 'vendedores', label: 'Vendedores', section: 'cadastros', module: 'vendedores', href: '/erp/cadastros/vendedores' },
       { id: 'transportadoras', label: 'Transportadoras', section: 'cadastros', module: 'transportadoras', href: '/erp/cadastros/transportadoras' },
-    ],
-  },
-  {
-    id: 'unidades-marcas', label: 'Unidades, marcas e conversões',
-    tabs: [
-      { id: 'unidades', label: 'Unidades de medida', section: 'cadastros', module: 'unidades-medida', href: '/erp/cadastros/unidades-medida' },
-      { id: 'marcas', label: 'Marcas', section: 'cadastros', module: 'marcas', href: '/erp/cadastros/marcas' },
-      { id: 'conversoes', label: 'Conversões', section: 'estoque', module: 'conversoes-unidades', href: '/erp/estoque/conversoes-unidades' },
     ],
   },
   {

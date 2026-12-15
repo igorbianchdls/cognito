@@ -13,7 +13,7 @@ type Provider={configurado:boolean;provedor:string;ambiente:'homologacao'|'produ
 const URL_PROVEDOR='/api/erp/notas-servico/configuracao/provedor'
 const send=async<T,>(method:string,body:unknown)=>parseErpResponse<T>(await fetch(URL_PROVEDOR,{method,cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}))
 
-/** Provedor de emissão da empresa, dentro de "Dados fiscais": simulador ou Notaas, homologação ou produção, e a chave
+/** Provedor de emissão da empresa, em Configurações › Fiscal e certificado: simulador ou Notaas, homologação ou produção, e a chave
  * da Notaas (guardada cifrada; a tela só mostra os 4 últimos caracteres). Notas já criadas ficam no provedor em que nasceram. */
 export function FiscalProviderSection({enabled,onChanged}:{enabled:boolean;onChanged?:()=>void}){
  const confirmAction=useErpConfirmation()

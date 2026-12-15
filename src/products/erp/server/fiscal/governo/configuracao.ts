@@ -4,7 +4,7 @@ import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
 import {ErpDomainError} from '../../../shared/erpErrors'
 import {PROVEDOR_GOVERNO,governoAtivo,rotaDaEmpresa} from '../nfse/rotaEmissao'
 
-// "NFS-e pela API do governo" nos Dados fiscais: a escolha da rota (automática, sempre governo, sempre provedor), as
+// "NFS-e pela API do governo" em Configurações › Fiscal e certificado: a escolha da rota (automática, sempre governo, sempre provedor), as
 // séries, a inscrição municipal, o percentual de tributos, a situação (certificado, município, homologação) e quanto
 // saiu pelo governo no mês. README desta pasta, "Ligar para uma empresa".
 

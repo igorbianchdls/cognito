@@ -34,7 +34,7 @@ function context(company:number,actor?:number){
 async function provider(company:number){
  const [config]=await runQuery<Row>(`SELECT id,provedor FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1`,[company])
  const adapter=config?.provedor&&config.provedor!==SIMULATOR?getFiscalProvider(String(config.provedor))?.productInvoices:undefined
- if(!config||!adapter?.listReceived)throw new ErpDomainError('INVALID_STATE','Para ver as notas recebidas, ligue um provedor fiscal real (ex.: Notaas) em Notas de serviço › Dados fiscais.',409)
+ if(!config||!adapter?.listReceived)throw new ErpDomainError('INVALID_STATE','Para ver as notas recebidas, ligue um provedor fiscal real (ex.: Notaas) em Configurações › Fiscal e certificado.',409)
  const credential=await providerCredential(null,company,config.id,String(config.provedor))
  if(!credential)throw new ErpDomainError('VALIDATION_ERROR','Configure a chave do provedor fiscal nos dados fiscais da empresa.',422)
  return {adapter:adapter as Required<Pick<FiscalProductInvoiceAdapter,'listReceived'|'receivedXml'|'manifestReceived'>>,credencial:credential.chave,provedor:String(config.provedor)}

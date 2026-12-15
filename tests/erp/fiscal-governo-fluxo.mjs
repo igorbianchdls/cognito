@@ -155,7 +155,7 @@ async function main(){
   await as(()=>settings.setFiscalProvider(1,1,{provedor:'notaas',ambiente:'homologacao'}))
   let cfg=await as(()=>governo.getGovernoConfig(1))
   assert.equal(cfg.nfse_rota,'automatico')
-  assert.deepEqual([cfg.decisao.destino,cfg.decisao.motivo],['provedor','Sem certificado digital A1 nos Dados fiscais.'])
+  assert.deepEqual([cfg.decisao.destino,cfg.decisao.motivo],['provedor','Sem certificado digital A1 em Configurações › Fiscal e certificado.'])
   await as(()=>certificados.saveFiscalCertificate(1,1,{arquivo_base64:certificado.bytes.toString('base64'),senha:'senha-teste'}))
   cfg=await as(()=>governo.getGovernoConfig(1))
   assert.equal(gov.consultasAdn,1,'município consultado no ADN com o certificado');assert.equal(cfg.municipio.aderente_emissor_nacional,true)

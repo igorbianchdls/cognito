@@ -48,7 +48,7 @@ async function fiscalConfig(client:SQLClient,company:number){
 }
 function adapterOf(provedor:unknown):FiscalProductInvoiceAdapter{
  const provider=provedor&&provedor!==SIMULATOR?getFiscalProvider(String(provedor)):null
- if(!provider?.productInvoices)throw new ErpDomainError('INVALID_STATE','Para emitir NF-e, ligue um provedor fiscal real (ex.: Notaas) em Notas de serviço › Dados fiscais. O simulador não emite NF-e.',409)
+ if(!provider?.productInvoices)throw new ErpDomainError('INVALID_STATE','Para emitir NF-e, ligue um provedor fiscal real (ex.: Notaas) em Configurações › Fiscal e certificado. O simulador não emite NF-e.',409)
  return provider.productInvoices
 }
 async function credentialFor(client:SQLClient|null,company:number,row:Row){
@@ -171,7 +171,7 @@ export async function previewProductInvoice(company:number,saleId:number,modelo:
   const issues=[...built.issues]
   if(data.sale.tipo_documento!=='venda'||data.sale.status!=='confirmada')issues.unshift({campo:'venda',gravidade:'erro',mensagem:data.sale.status==='cancelada'?'A venda está cancelada.':'Confirme a venda antes de emitir a nota.'})
   const real=Boolean(config?.provedor&&config.provedor!==SIMULATOR)
-  if(!real)issues.unshift({campo:'provedor',gravidade:'erro',mensagem:'Ligue um provedor fiscal real (ex.: Notaas) em Notas de serviço › Dados fiscais. O simulador não emite NF-e.'})
+  if(!real)issues.unshift({campo:'provedor',gravidade:'erro',mensagem:'Ligue um provedor fiscal real (ex.: Notaas) em Configurações › Fiscal e certificado. O simulador não emite NF-e.'})
   const notes=(await query(client,`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND venda_id=$2 AND tipo IN ('nfe','nfce') AND finalidade='normal' AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL ORDER BY id DESC`,[company,saleId])).map(publicRecord)
   return {pronta:!blocking(issues).length,issues,totais:built.totais,interestadual:built.interestadual,provedor:config?.provedor??SIMULATOR,ambiente:config?.ambiente??'homologacao',
    natureza_operacao:String((built.payload as Row).naturezaOperacao),itens:((built.payload as Row).items as Row[]).map((item,index)=>({descricao:item.descricao,quantidade:item.quantidade,
@@ -545,7 +545,7 @@ export async function previewReturnInvoice(company:number,origemInput:unknown){
  return withTransaction(async client=>{
   const config=await fiscalConfig(client,company),data=await returnData(client,company,origem,false)
   const built=buildReturn(data,config,'previa'),issues=[...built.issues]
-  if(!config?.provedor||config.provedor===SIMULATOR)issues.unshift({campo:'provedor',gravidade:'erro',mensagem:'Ligue um provedor fiscal real (ex.: Notaas) em Notas de serviço › Dados fiscais. O simulador não emite NF-e.'})
+  if(!config?.provedor||config.provedor===SIMULATOR)issues.unshift({campo:'provedor',gravidade:'erro',mensagem:'Ligue um provedor fiscal real (ex.: Notaas) em Configurações › Fiscal e certificado. O simulador não emite NF-e.'})
   if(!data.lines.length)issues.unshift({campo:'itens',gravidade:'erro',mensagem:'A devolução não tem produtos para a nota.'})
   const payload=built.payload as Row
   return {pronta:!blocking(issues).length,issues,totais:built.totais,interestadual:built.interestadual,provedor:config?.provedor??SIMULATOR,ambiente:config?.ambiente??'homologacao',

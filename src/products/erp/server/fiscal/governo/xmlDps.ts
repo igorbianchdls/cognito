@@ -111,7 +111,7 @@ export function montarXmlDps(dps:{infDPS:Row},opcoes:OpcoesGoverno){
  const percentual=opcoes.percentualTributos
  if(mei)total=[['indTotTrib',0]]
  else if(percentual===null||!Number.isFinite(percentual)){
-  problemas.push({campo:'valores.trib.totTrib',mensagem:'Informe nos Dados fiscais o percentual aproximado de tributos (Lei 12.741); o governo exige esse dado.'})
+  problemas.push({campo:'valores.trib.totTrib',mensagem:'Informe em Configurações › Fiscal e certificado o percentual aproximado de tributos (Lei 12.741); o governo exige esse dado.'})
   total=[['indTotTrib',0]]
  }else if(meEpp)total=[['pTotTribSN',dec(percentual)]]
  else total=[['pTotTrib',[['pTotTribFed',dec(percentual)],['pTotTribEst','0.00'],['pTotTribMun',dec(tribMun.pAliq)]]]]

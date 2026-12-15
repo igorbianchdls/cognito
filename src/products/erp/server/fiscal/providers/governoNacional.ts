@@ -18,7 +18,7 @@ const desconhecido=(mensagem:string,resposta:Row={}):FiscalProviderResult=>({sta
 const falha=(codigo:string,mensagem:string,erros=[{codigo,campo:'',mensagem}],http_status?:number):FiscalProviderResult=>({status:'falha',codigo,mensagem,erros,resposta:{codigo,mensagem},...(http_status?{http_status}:{})})
 
 function certificadoDe(request:Pick<FiscalProviderRequest,'certificado'>):CertificadoAberto|FiscalProviderResult{
- if(!request.certificado)return falha('CERTIFICADO_AUSENTE','Envie o certificado digital A1 da empresa nos Dados fiscais.')
+ if(!request.certificado)return falha('CERTIFICADO_AUSENTE','Envie o certificado digital A1 da empresa em Configurações › Fiscal e certificado.')
  try{return abrirCertificado(request.certificado.pfx,request.certificado.senha)}
  catch(error){return falha('CERTIFICADO_INVALIDO',error instanceof Error?error.message:'Certificado digital inválido.')}
 }

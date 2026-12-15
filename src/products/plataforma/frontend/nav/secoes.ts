@@ -1,6 +1,6 @@
 // The sections of the Otto menu and the shortcuts of "Novo". Each ERP item shows only to profiles with its capability.
 import {
-  IconActivity, IconAdjustments, IconArrowBackUp, IconBuildingWarehouse, IconChartPie, IconHome, IconReportAnalytics, IconTags, IconTarget, IconApi, IconAppWindow, IconArchive, IconArrowsExchange, IconArticle, IconBasket, IconBrandInstagram, IconBrandWhatsapp, IconForms, IconMail, IconMessage2, IconPhoto, IconBellRinging, IconBolt, IconBook, IconBriefcase, IconBriefcase2, IconBug, IconBuildingSkyscraper, IconBulb, IconCalendar, IconCalendarDollar, IconCashBanknote, IconCategory, IconChartArea, IconChartAreaLine, IconClipboardCheck, IconClipboardList, IconCoin, IconCompass, IconCreditCard, IconDatabase, IconFileAnalytics, IconFileImport, IconFileInvoice, IconFileText, IconFilter, IconFlag, IconFlame, IconHeadphones, IconLayoutDashboard, IconMessageCircle, IconMessageQuestion, IconPlayerPlay, IconReceipt, IconRuler, IconShoppingCart, IconSparkles2, IconSpeakerphone, IconTag, IconTransfer, IconTruck, IconUser, IconUsers, IconUsersGroup, IconVideo, IconWorld,
+  IconActivity, IconAdjustments, IconCertificate, IconArrowBackUp, IconBuildingWarehouse, IconChartPie, IconHome, IconReportAnalytics, IconTags, IconTarget, IconApi, IconAppWindow, IconArchive, IconArrowsExchange, IconArticle, IconBasket, IconBrandInstagram, IconBrandWhatsapp, IconForms, IconMail, IconMessage2, IconPhoto, IconBellRinging, IconBolt, IconBook, IconBriefcase, IconBriefcase2, IconBug, IconBuildingSkyscraper, IconBulb, IconCalendar, IconCalendarDollar, IconCashBanknote, IconCategory, IconChartArea, IconChartAreaLine, IconClipboardCheck, IconClipboardList, IconCoin, IconCompass, IconCreditCard, IconDatabase, IconFileAnalytics, IconFileImport, IconFileInvoice, IconFileText, IconFilter, IconFlag, IconFlame, IconHeadphones, IconLayoutDashboard, IconMessageCircle, IconMessageQuestion, IconPlayerPlay, IconReceipt,  IconShoppingCart, IconSparkles2, IconSpeakerphone, IconTag, IconTransfer, IconTruck, IconUser, IconUsers, IconUsersGroup, IconVideo, IconWorld,
 } from "@tabler/icons-react"
 
 import type { ErpCapability } from "@/products/erp/shared/professionalContracts"
@@ -94,6 +94,7 @@ export const sections: Section[] = [
       { title: "Contratos", url: "/erp/vendas/contratos", icon: IconArticle, capability: "erp.vendas.visualizar" },
       { title: "Notas de serviço", url: "/erp/vendas/notas-fiscais", icon: IconReceipt, capability: "erp.vendas.visualizar" },
       { title: "Devoluções", url: "/erp/vendas/devolucoes", icon: IconArrowBackUp, capability: "erp.vendas.visualizar" },
+      { title: "Tabelas de preço", url: "/erp/vendas/tabelas-preco", icon: IconTags, capability: "erp.vendas.visualizar" },
       {
         title: "Comissões e metas", url: "/erp/vendas/gestao-comissoes", icon: IconTarget, capability: "erp.vendas.visualizar",
         activePaths: ["/erp/vendas/gestao-comissoes", "/erp/vendas/metas-vendas"],
@@ -134,6 +135,7 @@ export const sections: Section[] = [
         tabs: [{ title: "Transferências de estoque", url: "/erp/estoque/transferencias" }],
       },
       { title: "Inventários", url: "/erp/estoque/inventarios", icon: IconClipboardCheck, capability: "erp.estoque.visualizar" },
+      { title: "Locais de estoque", url: "/erp/estoque/locais-estoque", icon: IconBuildingWarehouse, capability: "erp.estoque.visualizar" },
     ],
   },
   {
@@ -154,8 +156,11 @@ export const sections: Section[] = [
       { title: "Clientes", url: "/erp/cadastros/clientes", icon: IconUser, capability: "erp.cadastros.visualizar" },
       { title: "Fornecedores", url: "/erp/cadastros/fornecedores", icon: IconTruck, capability: "erp.cadastros.visualizar" },
       {
+        // Kits, unidades, marcas e conversões só existem para o produto: abas dele.
         title: "Produtos", url: "/erp/cadastros/produtos", icon: IconTag, capability: "erp.cadastros.visualizar",
-        activePaths: ["/erp/cadastros/produtos", "/erp/estoque/kits"], tabs: [{ title: "Kits", url: "/erp/estoque/kits" }],
+        activePaths: ["/erp/cadastros/produtos", "/erp/estoque/kits", "/erp/cadastros/unidades-medida", "/erp/cadastros/marcas", "/erp/estoque/conversoes-unidades"],
+        tabs: [{ title: "Kits", url: "/erp/estoque/kits" }, { title: "Unidades de medida", url: "/erp/cadastros/unidades-medida" },
+          { title: "Marcas", url: "/erp/cadastros/marcas" }, { title: "Conversões de unidade", url: "/erp/estoque/conversoes-unidades" }],
       },
       { title: "Serviços", url: "/erp/cadastros/servicos", icon: IconBriefcase2, capability: "erp.cadastros.visualizar" },
       {
@@ -163,23 +168,18 @@ export const sections: Section[] = [
         activePaths: ["/erp/cadastros/vendedores", "/erp/cadastros/transportadoras"],
         tabs: [{ title: "Vendedores", url: "/erp/cadastros/vendedores" }, { title: "Transportadoras", url: "/erp/cadastros/transportadoras" }],
       },
+      {
+        title: "Categorias e centros de custo", url: "/erp/cadastros/categorias", icon: IconCategory, capability: "erp.cadastros.visualizar",
+        activePaths: ["/erp/cadastros/categorias", "/erp/cadastros/centros-custo"], excludePaths: ["/erp/cadastros/categorias-cadastro"],
+        tabs: [{ title: "Categorias financeiras", url: "/erp/cadastros/categorias" }, { title: "Centros de custo", url: "/erp/cadastros/centros-custo" }],
+      },
+      { title: "Formas de pagamento", url: "/erp/financeiro/formas-pagamento", icon: IconCreditCard, capability: "erp.financeiro.visualizar" },
     ],
   },
   {
-    // Tabelas que se ajustam de vez em quando: fechado por padrão.
-    id: "ajustes", title: "Ajustes do ERP", collapsedByDefault: true, items: [
-      { title: "Categorias financeiras", url: "/erp/cadastros/categorias", icon: IconCategory, capability: "erp.cadastros.visualizar" },
-      { title: "Centros de custo", url: "/erp/cadastros/centros-custo", icon: IconFilter, capability: "erp.cadastros.visualizar" },
-      { title: "Formas de pagamento", url: "/erp/financeiro/formas-pagamento", icon: IconCreditCard, capability: "erp.financeiro.visualizar" },
-      { title: "Tabelas de preço", url: "/erp/vendas/tabelas-preco", icon: IconTags, capability: "erp.vendas.visualizar" },
-      {
-        title: "Unidades, marcas e conversões", url: "/erp/cadastros/unidades-medida", icon: IconRuler, capability: "erp.cadastros.visualizar",
-        activePaths: ["/erp/cadastros/unidades-medida", "/erp/cadastros/marcas", "/erp/estoque/conversoes-unidades"],
-        tabs: [{ title: "Marcas", url: "/erp/cadastros/marcas" }, { title: "Conversões de unidade", url: "/erp/estoque/conversoes-unidades" }],
-      },
-      { title: "Locais de estoque", url: "/erp/estoque/locais-estoque", icon: IconBuildingWarehouse, capability: "erp.estoque.visualizar" },
-      // As chaves valem para todos os produtos e ficam em Configurações; aqui é o atalho com o ERP já marcado.
-      { title: "API e chaves", url: "/configuracoes/api?produto=erp", icon: IconApi },
+    // Como a empresa funciona: ajusta-se uma vez e de vez em quando (o que se escolhe no dia a dia fica em Cadastros).
+    id: "ajustes", title: "Configurações", items: [
+      { title: "Fiscal e certificado", url: "/erp/vendas/dados-fiscais", icon: IconCertificate, capability: "erp.vendas.visualizar" },
       {
         title: "Contabilidade", url: "/erp/cadastros/contas-contabeis", icon: IconBook, capability: "erp.financeiro.visualizar",
         activePaths: ["/erp/cadastros/contas-contabeis", "/erp/financeiro/fechamentos"],
@@ -190,6 +190,8 @@ export const sections: Section[] = [
         activePaths: ["/erp/cadastros/importacoes", "/erp/cadastros/automacoes"],
         tabs: [{ title: "Rotinas e recorrências", url: "/erp/cadastros/automacoes" }],
       },
+      // As chaves valem para todos os produtos e ficam em Configurações; aqui é o atalho com o ERP já marcado.
+      { title: "API e chaves", url: "/configuracoes/api?produto=erp", icon: IconApi },
     ],
   },
   ...(RECURSOS.notas ? [{

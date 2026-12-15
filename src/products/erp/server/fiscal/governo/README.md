@@ -204,7 +204,7 @@ Se uma mudança do governo quebrar a emissão em produção antes da correção,
 
 ## Certificado
 
-O ERP usa o mesmo A1 que a empresa envia em Dados fiscais › Certificado digital:
+O ERP usa o mesmo A1 que a empresa envia em Configurações › Fiscal e certificado (passo 2):
 
 - Ele fica cifrado no bucket `erp-fiscal` e a senha cifrada no banco, com a chave `ERP_FISCAL_CERT_KEY`.
 - É aberto só em memória (`openFiscalCertificate` → `abrirCertificado`), nunca gravado nem registrado.
@@ -275,7 +275,7 @@ A tela mostra as notas do mês por rota. Com `ERP_NFSE_CUSTO_PROVEDOR` (reais po
 
 **E0120** (IM sem CNC): desmarque "Informar a inscrição municipal".
 
-**E0617/E0621/E0625** (alíquota): confira o regime nos Dados fiscais.
+**E0617/E0621/E0625** (alíquota): confira o regime em Configurações › Fiscal e certificado.
 
 Logs: escopo `erp.fiscal.governo.*` e `erp.fiscal.documentos`.
 

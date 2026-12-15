@@ -1,6 +1,6 @@
 // Uso: npm run erp:fiscal-notaas-tela (precisa do Chromium do Playwright).
 // Abre a tela de Notas de serviço de verdade (servidor do ERP em modo de teste, banco em memória) com uma Notaas falsa
-// local, e faz o caminho de hoje à noite: dados fiscais → chave → Notaas em homologação → nota → validar → emitir →
+// local, e faz o caminho: atalho → Configurações › Fiscal e certificado → dados fiscais → chave → Notaas em homologação → nota → validar → emitir →
 // retorno → cancelar. Capturas em scratchpad/telas-notaas/.
 import {createServer} from 'node:http'
 import {spawn,execFileSync} from 'node:child_process'
@@ -69,36 +69,45 @@ try{
   await page.goto(base+'/erp/vendas/notas-fiscais');await page.waitForLoadState('networkidle')
   await page.getByText('SIMULAÇÃO - SEM VALIDADE FISCAL').first().waitFor();await shot('lista-simulador')
  })
+ await passo('atalho: Ligar emissão real leva à página Fiscal e certificado',async()=>{
+  await page.getByRole('link',{name:'Ligar emissão real →'}).click()
+  await page.waitForURL(/\/erp\/vendas\/dados-fiscais/);await page.waitForLoadState('networkidle')
+  await page.getByText('Faltam 3 passo(s) para emitir notas reais').waitFor();await shot('fiscal-vazio')
+  await page.locator('#passo-2').getByText('Salve os dados fiscais para enviar o certificado digital.').waitFor()
+ })
  await passo('dados fiscais',async()=>{
-  await page.getByRole('button',{name:'Dados fiscais'}).click()
-  const d=dialog(),campo=async(rotulo,valor)=>d.getByLabel(rotulo,{exact:true}).fill(valor)
+  const d=page.locator('#passo-1'),campo=async(rotulo,valor)=>d.getByLabel(rotulo,{exact:true}).fill(valor)
   await campo('CNPJ','11444777000161');await campo('Razão social','Empresa Teste Ltda');await campo('Inscrição municipal','12345')
   await campo('Código IBGE do município','2607901');await campo('Município','Jaboatão dos Guararapes');await campo('UF','PE')
-  await campo('Logradouro','Av. B');await campo('Número','1');await campo('Bairro','Centro');await campo('CEP','54000000');await campo('Alíquota de ISS padrão (%)','5')
+  await campo('Logradouro','Av. B');await campo('Número','1');await campo('Bairro','Centro');await campo('CEP','54000000')
+  await page.locator('#passo-4').getByLabel('Alíquota de ISS padrão (%)',{exact:true}).fill('5')
   await d.getByRole('button',{name:'Salvar dados fiscais'}).click()
-  await page.getByText('Dados fiscais salvos').waitFor({timeout:15000}).catch(()=>{})
+  await d.getByText('Dados fiscais salvos').waitFor({timeout:15000})
+  await page.getByText('Faltam 2 passo(s) para emitir notas reais').waitFor();await shot('fiscal-dados-salvos')
  })
+ const passo3=()=>page.locator('#passo-3')
  await passo('provedor: seção aparece com o simulador',async()=>{
-  await page.getByRole('button',{name:'Dados fiscais'}).click()
-  await dialog().getByText('Provedor de emissão').waitFor();await dialog().getByText('Agora: simulador').waitFor()
-  await dialog().getByText('Provedor de emissão').scrollIntoViewIfNeeded();await shot('dados-fiscais-provedor-simulador')
+  await passo3().getByText('Provedor de emissão').waitFor();await passo3().getByText('Agora: simulador').waitFor()
+  await page.locator('#passo-2').getByText('Certificado digital A1').waitFor()
+  await passo3().scrollIntoViewIfNeeded();await shot('dados-fiscais-provedor-simulador')
  })
  await passo('escolher Notaas: chave errada é recusada',async()=>{
-  await dialog().getByRole('combobox',{name:'Provedor'}).click();await page.getByRole('option',{name:'Notaas'}).click()
-  await dialog().getByText('Nenhuma chave cadastrada').waitFor()
-  await dialog().getByLabel('Chave da API do provedor').fill('ntaas_chave_errada_999')
-  await dialog().getByRole('button',{name:'Salvar chave'}).click()
-  await dialog().getByRole('alert').waitFor();await shot('chave-recusada')
+  await passo3().getByRole('combobox',{name:'Provedor'}).click();await page.getByRole('option',{name:'Notaas'}).click()
+  await passo3().getByText('Nenhuma chave cadastrada').waitFor()
+  await passo3().getByLabel('Chave da API do provedor').fill('ntaas_chave_errada_999')
+  await passo3().getByRole('button',{name:'Salvar chave'}).click()
+  await passo3().getByRole('alert').waitFor();await shot('chave-recusada')
  })
  await passo('salvar chave válida e ligar Notaas em homologação',async()=>{
-  await dialog().getByLabel('Chave da API do provedor').fill('ntaas_chave_valida_123')
-  await dialog().getByRole('button',{name:'Salvar chave'}).click()
-  await dialog().getByText('Chave configurada').waitFor({timeout:15000})
-  await dialog().getByRole('button',{name:'Usar este provedor'}).click()
-  await dialog().getByText('Agora: Notaas em homologação').waitFor({timeout:15000})
-  await dialog().getByText('Provedor de emissão').scrollIntoViewIfNeeded();await shot('notaas-ligada')
+  await passo3().getByLabel('Chave da API do provedor').fill('ntaas_chave_valida_123')
+  await passo3().getByRole('button',{name:'Salvar chave'}).click()
+  await passo3().getByText('Chave configurada').waitFor({timeout:15000})
+  await passo3().getByRole('button',{name:'Usar este provedor'}).click()
+  await passo3().getByText('Agora: Notaas em homologação').waitFor({timeout:15000})
+  await page.getByText('Faltam 1 passo(s) para emitir notas reais').waitFor()
+  await passo3().scrollIntoViewIfNeeded();await shot('notaas-ligada')
   if(!notaas.endpoints.size)throw new Error('aviso não cadastrado na Notaas')
-  await page.keyboard.press('Escape')
+  await page.goto(base+'/erp/vendas/notas-fiscais')
  })
  await passo('lista mostra emissão real em homologação',async()=>{
   await page.reload();await page.waitForLoadState('networkidle')
@@ -153,7 +162,8 @@ try{
  })
  await passo('celular',async()=>{
   await page.keyboard.press('Escape');await page.setViewportSize({width:390,height:844});await page.reload();await page.waitForLoadState('networkidle')
-  await page.getByRole('button',{name:'Dados fiscais'}).click();await dialog().getByText('Provedor de emissão').scrollIntoViewIfNeeded();await shot('celular-provedor')
+  await page.getByRole('link',{name:'Dados fiscais'}).click();await page.waitForURL(/dados-fiscais/);await page.waitForLoadState('networkidle')
+  await passo3().getByText('Provedor de emissão').scrollIntoViewIfNeeded();await shot('celular-provedor')
   const w=await page.evaluate(()=>document.documentElement.scrollWidth);if(w>395)throw new Error('rolagem lateral '+w)
  })
 }catch{process.exitCode=1}

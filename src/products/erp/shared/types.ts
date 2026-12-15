@@ -22,6 +22,7 @@ export type ErpModuleId =
   | 'pedidos'
   | 'orcamentos'
   | 'notas-fiscais'
+  | 'dados-fiscais'
   | 'tabelas-preco'
   | 'gestao-comissoes'
   | 'devolucoes'

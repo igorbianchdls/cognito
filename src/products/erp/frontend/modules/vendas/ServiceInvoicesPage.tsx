@@ -3,6 +3,7 @@ import { ErpRowActions } from '@/products/erp/frontend/components/ErpListControl
 import { ErpMoneyInput } from '@/products/erp/frontend/components/ErpFullForm';
 import { listKpiCards, type KpiValues } from '@/products/erp/shared/listKpis'
 import {useCallback,useEffect,useRef,useState} from 'react'
+import Link from 'next/link'
 import {FileText,FileCode,Plus,Trash2,Loader2,Building2} from 'lucide-react'
 import {Button} from '@/components/ui/button'
 import {Input} from '@/components/ui/input'
@@ -12,13 +13,7 @@ import {Table,TableHeader,TableBody,TableHead,TableRow,TableCell} from '@/compon
 import {ErpWorkspaceHeader,ErpSearchToolbar,ErpKpiCards,ErpStatusBadge} from '../../components/ErpWorkspaceChrome'
 import {ErpRecordIdentity} from '../../components/ErpRecordIdentity'
 import {parseErpResponse,ErpRequestError} from '../../services/erpProfessionalClient'
-import {FiscalCertificateSection} from './FiscalCertificateSection'
-import {FiscalProviderSection} from './FiscalProviderSection'
-import {GovernmentRouteSection} from './GovernmentRouteSection'
-import {NfeNumberDisableSection} from './NfeNumberDisableSection'
 import {ErpChoice} from '../../components/ErpChoice'
-import {ErpTaxClassificationSelect} from '../../components/ErpTaxClassificationSelect'
-import {SIMPLES_ACTIVITY_CODES} from '../../../shared/ibsCbs'
 import {serviceInvoiceInputSchema,serviceInvoiceTotals,SIMULATION_NOTICE,type ServiceInvoiceInput} from '../../../shared/serviceInvoiceContracts'
 
 type Note={id:string;numero:string;cliente:string;status:string;versao:number;valor_total:number;data_competencia:string;erro_mensagem?:string;pdf_url:string|null
@@ -28,19 +23,11 @@ type Note={id:string;numero:string;cliente:string;status:string;versao:number;va
 type FieldIssue={campo:string;mensagem:string}
 // O número só identifica a nota depois de autorizada; antes disso é um código interno de rascunho.
 const noteLabel=(note:{numero:string;status:string})=>['emitida','cancelada'].includes(note.status)||/^\d+$/.test(String(note.numero))?note.numero:note.status==='aguardando_retorno'?'Aguardando retorno':'Rascunho'
-type Fiscal={cnpj:string;razao_social:string;nome_fantasia:string;inscricao_municipal:string;regime_tributario:string;endereco_logradouro:string;endereco_numero:string
- endereco_bairro:string;endereco_codigo_municipio:string;endereco_municipio:string;endereco_uf:string;endereco_cep:string;serie_dps:string;aliquota_iss_padrao:number|null
- inscricao_estadual:string;serie_nfe:number|string|null;natureza_operacao_padrao:string;emitir_nota_ao_confirmar?:boolean
- ibscbs_classificacao_padrao:string;codigo_atividade_simples_padrao:string;ibscbs_regime_regular:boolean
- aliquota_cbs:Rate;aliquota_ibs_estadual:Rate;aliquota_ibs_municipal:Rate;aliquota_ibs_simples:Rate;aliquota_cbs_simples:Rate}
-type Rate=number|string|null
-const RATES=['aliquota_cbs','aliquota_ibs_estadual','aliquota_ibs_municipal','aliquota_ibs_simples','aliquota_cbs_simples'] as const
+// Dados fiscais da empresa: aqui só o que a nota usa; o cadastro completo fica em Configurações › Fiscal e certificado.
+type Fiscal={endereco_codigo_municipio:string;aliquota_iss_padrao:number|null}
+const FISCAL_SETTINGS='/erp/vendas/dados-fiscais'
 const FEDERAL=[['irrf','IRRF'],['inss','INSS'],['pis','PIS'],['cofins','COFINS'],['csll','CSLL']] as const
 const REASONS=[['1','1 - Erro na emissão'],['2','2 - Serviço não prestado'],['9','9 - Outros']] as const
-const REGIMES=[['simples_nacional','Simples Nacional'],['simples_nacional_excesso','Simples Nacional (excesso de sublimite)'],['mei','MEI'],['lucro_presumido','Lucro presumido'],['lucro_real','Lucro real']] as const
-const blankFiscal=():Fiscal=>({cnpj:'',razao_social:'',nome_fantasia:'',inscricao_municipal:'',regime_tributario:'simples_nacional',endereco_logradouro:'',endereco_numero:'',endereco_bairro:'',
- endereco_codigo_municipio:'',endereco_municipio:'',endereco_uf:'',endereco_cep:'',serie_dps:'1',aliquota_iss_padrao:null,inscricao_estadual:'',serie_nfe:'',natureza_operacao_padrao:'',
- ibscbs_classificacao_padrao:'',codigo_atividade_simples_padrao:'',ibscbs_regime_regular:false,aliquota_cbs:'',aliquota_ibs_estadual:'',aliquota_ibs_municipal:'',aliquota_ibs_simples:'',aliquota_cbs_simples:''})
 // Erros por campo do leiaute (vêm do servidor como details.campos).
 const issuesOf=(error:unknown)=>error instanceof ErpRequestError&&Array.isArray((error.details as {campos?:unknown})?.campos)?(error.details as {campos:FieldIssue[]}).campos:[]
 type Details={record:Note;input:ServiceInvoiceInput;items:Record<string,unknown>[];totals:Record<string,unknown>;events:Record<string,unknown>[]}
@@ -58,7 +45,7 @@ export function ServiceInvoicesPage(){
  const [mode,setMode]=useState<{modo:'simulacao'|'real';ambiente:string}>({modo:'simulacao',ambiente:'homologacao'})
  const [validation,setValidation]=useState<{valida:boolean;pronta_para_emitir:boolean;certificado_configurado:boolean|null;municipio?:{nome:string}|null;sistema?:string|null;iss_estimado?:number|null;avisos:string[];erros:FieldIssue[];mensagem?:string}|null>(null)
  const [selectedService,setSelectedService]=useState(''),[action,setAction]=useState<{note:Note;name:'simular'|'emitir'|'consultar'|'cancelar'|'excluir'}|null>(null),[scenario,setScenario]=useState('sucesso'),[reason,setReason]=useState('')
- const [codeReason,setCodeReason]=useState('1'),[issues,setIssues]=useState<FieldIssue[]>([]),[fiscal,setFiscal]=useState<Fiscal|null>(null),[fiscalForm,setFiscalForm]=useState<Fiscal|null>(null)
+ const [codeReason,setCodeReason]=useState('1'),[issues,setIssues]=useState<FieldIssue[]>([]),[fiscal,setFiscal]=useState<Fiscal|null>(null)
  const pending=useRef<{payload:string;key:string}|null>(null)
  // Local da prestação sugerido pelo cadastro do cliente (ou da empresa); o código IBGE só aparece se a pessoa quiser trocar.
  const [place,setPlace]=useState<{codigo:string;nome:string;uf:string;origem:'cliente'|'empresa'}|null>(null),[placeEdit,setPlaceEdit]=useState(false),[hints,setHints]=useState<string[]>([])
@@ -73,14 +60,6 @@ export function ServiceInvoicesPage(){
  const fail=(e:unknown,fallback:string)=>{setError(e instanceof Error?e.message:fallback);setIssues(issuesOf(e))}
  const loadFiscal=useCallback(async()=>{const data=await json<{record:Fiscal|null}>('/api/erp/notas-servico/configuracao');setFiscal(data.record);return data.record},[])
  useEffect(()=>{void loadFiscal().catch(()=>undefined)},[loadFiscal])
- async function saveFiscal(){
-  if(!fiscalForm)return;setBusy(true);setError('');setIssues([])
-  try{const data=await json<{record:Fiscal}>('/api/erp/notas-servico/configuracao',{method:'PUT',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({...fiscalForm,aliquota_iss_padrao:fiscalForm.aliquota_iss_padrao?Number(fiscalForm.aliquota_iss_padrao):null,
-    serie_nfe:fiscalForm.serie_nfe===''||fiscalForm.serie_nfe==null?null:Number(fiscalForm.serie_nfe),
-    ...Object.fromEntries(RATES.map(key=>[key,fiscalForm[key]===''||fiscalForm[key]==null?null:Number(String(fiscalForm[key]).replace(',','.'))]))})})
-   setFiscal(data.record);setFiscalForm(null);setMessage('Dados fiscais salvos. Eles entram como prestador no DPS das próximas notas.')}catch(e){fail(e,'Não foi possível salvar os dados fiscais.')}finally{setBusy(false)}
- }
  const [kpi,setKpi]=useState('todos'),[kpis,setKpis]=useState<KpiValues|null>(null)
  const load=useCallback(async()=>{
   setLoading(true)
@@ -136,16 +115,15 @@ export function ServiceInvoicesPage(){
  }
  function prepare(note:Note,name:NonNullable<typeof action>['name']){pending.current=null;setAction({note,name});setScenario('sucesso');setReason('');setCodeReason('1');setError('');setIssues([])}
  const federal=(key:typeof FEDERAL[number][0],value:string)=>setForm(current=>({...current,retencoes_federais:{...(current.retencoes_federais||{}),[key]:value?Number(value):undefined}}))
- const fiscalField=(key:keyof Fiscal,label:string,props:Record<string,unknown>={})=><Label key={key}>{label}<Input value={String(fiscalForm?.[key]??'')} onChange={e=>setFiscalForm(current=>current&&{...current,[key]:e.target.value})} {...props}/></Label>
  const issueList=issues.length?<ul role="alert" className="list-disc rounded-lg border border-red-200 bg-red-50 py-2 pl-8 pr-3 text-sm text-red-800">{issues.map((issue,i)=><li key={i}><code className="text-xs">{issue.campo}</code> — {issue.mensagem}</li>)}</ul>:null
  let totals:ReturnType<typeof serviceInvoiceTotals>|null=null;try{totals=serviceInvoiceTotals(form)}catch{}
  const change=<K extends keyof ServiceInvoiceInput>(key:K,value:ServiceInvoiceInput[K])=>setForm(current=>({...current,[key]:value}))
  return <div className="flex min-h-full min-w-0 flex-col bg-white">
-  <ErpWorkspaceHeader section="Vendas" title="Notas de serviço" primaryAction={<div className="flex gap-2"><Button variant="outline" disabled={busy} onClick={()=>{setIssues([]);setError('');setFiscalForm(fiscal?{...blankFiscal(),...Object.fromEntries(Object.entries(fiscal).map(([k,v])=>[k,v??'']))} as Fiscal:blankFiscal())}}><Building2 className="size-4"/>Dados fiscais</Button><Button disabled={busy} onClick={()=>void openEditor()}><Plus className="size-4"/>{mode.modo==='real'?'Nova nota':'Nova nota simulada'}</Button></div>}/>
+  <ErpWorkspaceHeader section="Vendas" title="Notas de serviço" primaryAction={<div className="flex gap-2"><Button variant="outline" asChild><Link href={FISCAL_SETTINGS}><Building2 className="size-4"/>Dados fiscais</Link></Button><Button disabled={busy} onClick={()=>void openEditor()}><Plus className="size-4"/>{mode.modo==='real'?'Nova nota':'Nova nota simulada'}</Button></div>}/>
   {mode.modo==='real'?<div className={`border-y px-5 py-3 text-sm md:px-8 lg:px-10 ${mode.ambiente==='producao'?'border-emerald-200 bg-emerald-50 text-emerald-900':'border-sky-200 bg-sky-50 text-sky-900'}`}>{mode.ambiente==='producao'?'Emissão real em produção: as notas novas têm validade fiscal e vão à prefeitura.':'Emissão real em homologação: as notas novas vão ao ambiente de teste da prefeitura, sem validade fiscal.'} Notas criadas antes continuam no modo em que nasceram.</div>
-  :<div className="border-y border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900 md:px-8 lg:px-10">{SIMULATION_NOTICE}. O DPS é montado e validado como no padrão NFS-e Nacional (ambiente de homologação), sem transmissão externa.</div>}
-  {!fiscal&&!loading&&<p className="mx-5 mt-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">Cadastre os dados fiscais da empresa (CNPJ, inscrição municipal, regime e município) para emitir: eles entram como prestador no DPS.</p>}
-  {!editor&&!action&&!fiscalForm&&issueList}
+  :<div className="border-y border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900 md:px-8 lg:px-10">{SIMULATION_NOTICE}. O DPS é montado e validado como no padrão NFS-e Nacional (ambiente de homologação), sem transmissão externa. <Link href={FISCAL_SETTINGS} className="font-medium underline">Ligar emissão real →</Link></div>}
+  {!fiscal&&!loading&&<p className="mx-5 mt-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">Cadastre os dados fiscais da empresa (CNPJ, inscrição municipal, regime e município) para emitir: eles entram como prestador no DPS. <Link href={FISCAL_SETTINGS} className="font-medium underline">Abrir Fiscal e certificado →</Link></p>}
+  {!editor&&!action&&issueList}
   {error&&<p role="alert" className="m-5 rounded-lg border border-red-200 p-3 text-red-700">{error}</p>}
   {message&&<p role="status" className="px-5 py-3 text-sm">{message}</p>}
   <ErpSearchToolbar query={query} onQueryChange={v=>{setQuery(v);setPage(1)}} placeholder="Buscar por número ou cliente" resultLabel={`${total} ${mode.modo==='real'?'notas':'notas simuladas'}`}>
@@ -211,38 +189,6 @@ export function ServiceInvoicesPage(){
    {action&&['cancelar','excluir'].includes(action.name)&&<Label>{action.name==='cancelar'?'Justificativa (mínimo 15 caracteres)':'Motivo'}<Input value={reason} onChange={e=>setReason(e.target.value)}/></Label>}
    {action?.name==='cancelar'&&<p className="text-sm text-gray-600">{action.note.modo_operacao==='real'?'Quando a prefeitura confirmar, a retenção abatida no contas a receber da venda é estornada.':'Se houve retenção abatida no contas a receber da venda, o abatimento é estornado.'}</p>}
    {error&&<p role="alert" className="text-red-700">{error}</p>}{issueList}<Button disabled={busy} onClick={()=>void confirmAction()}>{action?.note.modo_operacao==='real'?'Confirmar':'Confirmar simulação'}</Button></DialogContent></Dialog>
-  <Dialog open={!!fiscalForm} onOpenChange={v=>{if(!v&&!busy)setFiscalForm(null)}}><DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto"><DialogHeader><DialogTitle>Dados fiscais da empresa</DialogTitle></DialogHeader>
-   <p className="text-sm text-gray-600">Prestador do DPS (NFS-e Nacional). No simulador as notas ficam sempre em homologação; com um provedor real, o ambiente é o escolhido abaixo.</p>
-   {fiscalForm&&<fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
-    {fiscalField('cnpj','CNPJ')}{fiscalField('razao_social','Razão social')}{fiscalField('nome_fantasia','Nome fantasia')}{fiscalField('inscricao_municipal','Inscrição municipal')}
-    <Label className="grid gap-2">Regime tributário<ErpChoice label="Regime tributário" value={fiscalForm.regime_tributario} onChange={regime_tributario=>setFiscalForm({...fiscalForm,regime_tributario})} options={REGIMES.map(([value,label])=>[value,label] as [string,string])}/></Label>
-    {fiscalField('endereco_codigo_municipio','Código IBGE do município',{maxLength:7})}{fiscalField('endereco_municipio','Município')}{fiscalField('endereco_uf','UF',{maxLength:2})}
-    {fiscalField('endereco_logradouro','Logradouro')}{fiscalField('endereco_numero','Número')}{fiscalField('endereco_bairro','Bairro')}{fiscalField('endereco_cep','CEP')}
-    {fiscalField('serie_dps','Série do DPS',{maxLength:5})}{fiscalField('aliquota_iss_padrao','Alíquota de ISS padrão (%)',{type:'number',min:2,max:5,step:'0.01'})}
-    <p className="text-sm font-medium text-gray-700 sm:col-span-2">NF-e e NFC-e de produtos</p>
-    {fiscalField('inscricao_estadual','Inscrição estadual',{maxLength:14})}{fiscalField('serie_nfe','Série da NF-e',{type:'number',min:0,max:889})}
-    {fiscalField('natureza_operacao_padrao','Natureza de operação padrão',{maxLength:60,placeholder:'Venda de mercadoria'})}
-    <label className="flex items-center gap-2 self-end pb-2 text-sm sm:col-span-2"><input type="checkbox" className="size-4" checked={!!fiscalForm.emitir_nota_ao_confirmar} onChange={e=>setFiscalForm({...fiscalForm,emitir_nota_ao_confirmar:e.target.checked})}/>Emitir a NF-e automaticamente ao confirmar uma venda com produtos</label>
-    <p className="text-sm font-medium text-gray-700 sm:col-span-2">Reforma tributária (IBS/CBS)</p>
-    <p className="-mt-2 text-xs text-gray-600 sm:col-span-2">A classificação padrão vale para produtos e serviços sem a sua. No Simples, o IBS e a CBS vão na NF-e a partir de 01/01/2027. Em 2026 as alíquotas de teste (CBS 0,9% e IBS 0,1%) já vêm sozinhas; a partir de 2027 informe a CBS do ano. Confira com o contador.</p>
-    <div className="grid gap-2 text-sm font-medium sm:col-span-2"><span id="ibscbs-padrao-label">Classificação padrão do IBS/CBS</span>
-     <ErpTaxClassificationSelect value={fiscalForm.ibscbs_classificacao_padrao||''} documento="ambos" emptyLabel="Sem classificação padrão" onChange={value=>setFiscalForm(current=>current&&{...current,ibscbs_classificacao_padrao:value})}/></div>
-    {fiscalForm.regime_tributario.startsWith('simples')&&<>
-     <Label className="grid gap-2">Atividade no Simples (padrão)<ErpChoice label="Atividade no Simples (padrão)" value={fiscalForm.codigo_atividade_simples_padrao||''} onChange={value=>setFiscalForm({...fiscalForm,codigo_atividade_simples_padrao:value})} emptyLabel="Sem padrão" options={SIMPLES_ACTIVITY_CODES.map(item=>[item.value,item.label] as [string,string])}/></Label>
-     <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" className="size-4" checked={!!fiscalForm.ibscbs_regime_regular} onChange={e=>setFiscalForm({...fiscalForm,ibscbs_regime_regular:e.target.checked})}/>Recolho IBS e CBS pelo regime regular</label>
-     {!fiscalForm.ibscbs_regime_regular&&<>{fiscalForm.regime_tributario==='simples_nacional'&&fiscalField('aliquota_ibs_simples','IBS dentro do Simples (%)',{inputMode:'decimal',placeholder:'Conforme a faixa do anexo'})}
-      {fiscalField('aliquota_cbs_simples','CBS dentro do Simples (%)',{inputMode:'decimal',placeholder:'Conforme a faixa do anexo'})}</>}
-    </>}
-    {fiscalField('aliquota_cbs','Alíquota da CBS (%)',{inputMode:'decimal',placeholder:'2026: 0,9'})}{fiscalField('aliquota_ibs_estadual','IBS estadual (%)',{inputMode:'decimal',placeholder:'2026: 0,1'})}
-    {fiscalField('aliquota_ibs_municipal','IBS municipal (%)',{inputMode:'decimal',placeholder:'2026: 0'})}
-   </fieldset>}
-   {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
-   <div className="flex justify-end gap-2"><Button variant="outline" disabled={busy} onClick={()=>setFiscalForm(null)}>Fechar</Button><Button disabled={busy} onClick={()=>void saveFiscal()}>Salvar dados fiscais</Button></div>
-   <FiscalCertificateSection enabled={!!fiscal}/>
-   <FiscalProviderSection enabled={!!fiscal} onChanged={()=>void load()}/>
-   <GovernmentRouteSection enabled={!!fiscal}/>
-   <NfeNumberDisableSection enabled={!!fiscal}/>
-  </DialogContent></Dialog>
  </div>
 }
 

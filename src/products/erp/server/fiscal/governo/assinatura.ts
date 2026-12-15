@@ -19,7 +19,7 @@ export type CertificadoAberto={chavePem:string;certificadoPem:string;cadeiaPem:s
 export function abrirCertificado(pfx:Buffer,senha:string):CertificadoAberto{
  let p12:forge.pkcs12.Pkcs12Pfx
  try{p12=forge.pkcs12.pkcs12FromAsn1(forge.asn1.fromDer(pfx.toString('binary')),false,senha)}
- catch{throw new ErpDomainError('VALIDATION_ERROR','Não foi possível abrir o certificado digital da empresa. Envie o certificado de novo nos Dados fiscais.',422)}
+ catch{throw new ErpDomainError('VALIDATION_ERROR','Não foi possível abrir o certificado digital da empresa. Envie o certificado de novo em Configurações › Fiscal e certificado.',422)}
  const keyBags=[...(p12.getBags({bagType:forge.pki.oids.pkcs8ShroudedKeyBag})[forge.pki.oids.pkcs8ShroudedKeyBag]||[]),...(p12.getBags({bagType:forge.pki.oids.keyBag})[forge.pki.oids.keyBag]||[])]
  const key=keyBags.find(bag=>bag.key)?.key as forge.pki.rsa.PrivateKey|undefined
  const certs=(p12.getBags({bagType:forge.pki.oids.certBag})[forge.pki.oids.certBag]||[]).map(bag=>bag.cert).filter((cert):cert is forge.pki.Certificate=>!!cert)

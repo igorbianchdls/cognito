@@ -52,15 +52,28 @@ const salvar = () => page.getByRole('button', { name: 'Salvar', exact: true }).c
 const novo = async opcao => { await menu.getByRole('button', { name: 'Novo' }).click(); await page.getByRole('menuitem', { name: opcao }).click() }
 
 try {
-  await check('Menu: grupos na ordem, Ajustes recolhido, abrir e lembrar, recolher um grupo', async () => {
+  await check('Menu: grupos na ordem, Configurações com o fiscal, recolher e lembrar, recolher um grupo', async () => {
     await abrir('/erp')
     const titulos = await menu.locator('[role=group]').evaluateAll(gs => gs.map(g => g.getAttribute('aria-label')).filter(Boolean))
-    assert.deepEqual(titulos, ['Vendas', 'Financeiro', 'Compras', 'Estoque', 'Relatórios', 'Cadastros', 'Ajustes do ERP'])
-    assert.equal(await itemMenu('Centros de custo').count(), 0, 'Ajustes do ERP começa recolhido')
-    await menu.getByRole('button', { name: 'Ajustes do ERP' }).click()
-    await itemMenu('Centros de custo').waitFor()
+    assert.deepEqual(titulos, ['Vendas', 'Financeiro', 'Compras', 'Estoque', 'Relatórios', 'Cadastros', 'Configurações'])
+    // Cadastros: o que se escolhe no dia a dia; Configurações: como a empresa funciona.
+    for (const item of ['Categorias e centros de custo', 'Formas de pagamento']) await itemMenu(item).waitFor()
+    await itemMenu('Tabelas de preço').waitFor(); await itemMenu('Locais de estoque').waitFor()
+    for (const item of ['Fiscal e certificado', 'Contabilidade', 'Importar e exportar', 'API e chaves']) await itemMenu(item).waitFor()
+    await menu.getByRole('button', { name: 'Configurações', exact: true }).click()
+    assert.equal(await itemMenu('Fiscal e certificado').count(), 0, 'Configurações recolhido')
     await page.reload(); await page.waitForLoadState('networkidle')
-    assert.equal(await itemMenu('Centros de custo').count(), 1, 'a escolha fica guardada')
+    assert.equal(await itemMenu('Fiscal e certificado').count(), 0, 'a escolha fica guardada')
+    await menu.getByRole('button', { name: 'Configurações', exact: true }).click()
+    await itemMenu('Fiscal e certificado').click(); await page.waitForURL(/dados-fiscais/); await page.waitForLoadState('networkidle')
+    await page.getByRole('heading', { name: 'Fiscal e certificado' }).first().waitFor()
+    await page.getByRole('heading', { name: /Certificado digital/ }).first().waitFor()
+    // Unidades e marcas viraram abas de Produtos; centros de custo, aba de Categorias.
+    await abrir('/erp/cadastros/marcas')
+    await page.getByRole('button', { name: 'Kits', exact: true }).first().waitFor()
+    assert.equal(await itemMenu('Produtos').getAttribute('aria-current'), 'page')
+    await abrir('/erp/cadastros/centros-custo')
+    await page.getByRole('button', { name: 'Categorias financeiras', exact: true }).first().waitFor()
     await menu.getByRole('button', { name: 'Vendas', exact: true }).click()
     assert.equal(await itemMenu('Contratos').count(), 0, 'Vendas recolhido')
     await menu.getByRole('button', { name: 'Vendas', exact: true }).click()
@@ -448,7 +461,7 @@ try {
     const { ctx, p, ir, nav, grupos, foto } = await comPerfil('consulta')
     try {
       await ir('/erp')
-      assert.deepEqual(await grupos(), ['Vendas', 'Financeiro', 'Compras', 'Estoque', 'Relatórios', 'Cadastros', 'Ajustes do ERP'])
+      assert.deepEqual(await grupos(), ['Vendas', 'Financeiro', 'Compras', 'Estoque', 'Relatórios', 'Cadastros', 'Configurações'])
       assert.equal(await nav.getByRole('button', { name: 'Novo' }).count(), 0, 'sem botão Novo')
       await ir('/erp/financeiro/contas-a-pagar')
       for (const botao of ['Nova despesa', 'Importar planilha']) assert.equal(await p.getByRole('button', { name: botao }).count(), 0, botao)
@@ -466,7 +479,7 @@ try {
     const { ctx, p, ir, nav, grupos, foto } = await comPerfil('vendas')
     try {
       await ir('/erp')
-      assert.deepEqual(await grupos(), ['Vendas', 'Cadastros', 'Ajustes do ERP'])
+      assert.deepEqual(await grupos(), ['Vendas', 'Cadastros', 'Configurações'])
       await nav.getByRole('button', { name: 'Novo' }).click()
       const novos = await p.getByRole('menuitem').allInnerTexts()
       assert.ok(novos.includes('Nova venda') && !novos.includes('Nova despesa') && !novos.includes('Nova compra'), JSON.stringify(novos))
@@ -484,7 +497,7 @@ try {
     const { ctx, p, ir, grupos } = await comPerfil('estoque')
     try {
       await ir('/erp')
-      assert.deepEqual(await grupos(), ['Estoque', 'Cadastros', 'Ajustes do ERP'])
+      assert.deepEqual(await grupos(), ['Estoque', 'Cadastros', 'Configurações'])
       await ir('/erp/estoque/movimentacoes')
       await p.getByRole('button', { name: 'Nova movimentação' }).waitFor()
       await ir('/erp/vendas/pedidos')
@@ -691,9 +704,9 @@ try {
   })
 
   for (const [perfil, gruposEsperados, novosEsperados, semAcesso] of [
-    ['financeiro', ['Vendas', 'Financeiro', 'Compras', 'Relatórios', 'Ajustes do ERP'], ['Nova receita', 'Nova despesa'], ['/erp/estoque/posicao-estoque', 'Estoque']],
-    ['compras', ['Compras', 'Estoque', 'Cadastros', 'Ajustes do ERP'], ['Nova compra', 'Novo cliente', 'Novo produto'], ['/erp/financeiro/contas-a-pagar', 'Financeiro']],
-    ['contador', ['Vendas', 'Financeiro', 'Compras', 'Relatórios', 'Cadastros', 'Ajustes do ERP'], [], ['/erp/estoque/posicao-estoque', 'Estoque']],
+    ['financeiro', ['Vendas', 'Financeiro', 'Compras', 'Relatórios', 'Cadastros', 'Configurações'], ['Nova receita', 'Nova despesa'], ['/erp/estoque/posicao-estoque', 'Estoque']],
+    ['compras', ['Compras', 'Estoque', 'Cadastros', 'Configurações'], ['Nova compra', 'Novo cliente', 'Novo produto'], ['/erp/financeiro/contas-a-pagar', 'Financeiro']],
+    ['contador', ['Vendas', 'Financeiro', 'Compras', 'Relatórios', 'Cadastros', 'Configurações'], [], ['/erp/estoque/posicao-estoque', 'Estoque']],
   ]) {
     await check(`Perfil "${perfil}": menu, botão Novo e área sem acesso conforme o perfil`, async () => {
       const { ctx, p, ir, nav, grupos } = await comPerfil(perfil)

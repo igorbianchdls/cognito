@@ -26,18 +26,18 @@ export type EntradaRota={
 /** Função pura: decide a rota e explica. "bloqueada" só acontece com a rota forçada no governo. */
 export function decidirRota(e:EntradaRota):DecisaoRota{
  const forcada=e.rota==='governo'
- const naoDa=(motivo:string):DecisaoRota=>forcada?{destino:'bloqueada',motivo:`${motivo} A empresa escolheu emitir sempre pelo governo: ajuste nos Dados fiscais.`}:{destino:'provedor',motivo}
+ const naoDa=(motivo:string):DecisaoRota=>forcada?{destino:'bloqueada',motivo:`${motivo} A empresa escolheu emitir sempre pelo governo: ajuste em Configurações › Fiscal e certificado.`}:{destino:'provedor',motivo}
  if(e.provedorEmpresa==='simulador_local')return {destino:'provedor',motivo:'Empresa no simulador: a nota é simulada.'}
  if(e.rota==='provedor')return {destino:'provedor',motivo:'A empresa escolheu emitir sempre pelo provedor.'}
  if(!e.ativo)return naoDa('A emissão pela API do governo está desligada no momento.')
- if(e.certificado.situacao==='ausente')return naoDa('Sem certificado digital A1 nos Dados fiscais.')
+ if(e.certificado.situacao==='ausente')return naoDa('Sem certificado digital A1 em Configurações › Fiscal e certificado.')
  if(e.certificado.situacao==='vencido')return naoDa('O certificado digital da empresa venceu.')
  if(e.certificado.cnpj!==e.cnpjEmpresa)return naoDa('O certificado digital é de outro CNPJ.')
  if(forcada)return {destino:'governo',motivo:'A empresa escolheu emitir sempre pelo governo.'}
  if(!e.municipio||e.municipio.aderente_emissor_nacional===null)return naoDa('O município da empresa ainda não foi verificado no Sistema Nacional NFS-e.')
  if(!e.municipio.aderente_emissor_nacional)return naoDa('O município da empresa não emite pelo Emissor Nacional (tem sistema próprio).')
  if(e.municipio.regimes_permitidos&&!e.municipio.regimes_permitidos.includes(e.regime))return naoDa('Neste município, o regime tributário da empresa não emite pelo governo.')
- if(e.regime!=='mei'&&e.percentualTributos===null)return naoDa('Falta o percentual aproximado de tributos nos Dados fiscais (exigido pelo governo).')
+ if(e.regime!=='mei'&&e.percentualTributos===null)return naoDa('Falta o percentual aproximado de tributos em Configurações › Fiscal e certificado (exigido pelo governo).')
  if(e.ambiente==='producao'&&!e.homologadoEm)return naoDa('Falta o primeiro teste em homologação pela API do governo (uma nota autorizada).')
  return {destino:'governo',motivo:'Município no Emissor Nacional e certificado válido: emitida pela API do governo, sem custo.'}
 }

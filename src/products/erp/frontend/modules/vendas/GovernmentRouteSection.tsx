@@ -16,7 +16,7 @@ type Config={configurado:false;ativo:boolean}|{configurado:true;ativo:boolean;pr
 const URL_GOVERNO='/api/erp/notas-servico/configuracao/governo'
 const money=(value:number)=>value.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
 
-/** NFS-e pela API do governo (gratuita), dentro de "Dados fiscais". Cada nota real escolhe a rota sozinha: governo
+/** NFS-e pela API do governo (gratuita), em Configurações › Fiscal e certificado. Cada nota real escolhe a rota sozinha: governo
  * quando o município aceita, o certificado está ok e o teste em homologação passou; senão, o provedor. */
 export function GovernmentRouteSection({enabled,canManage=true}:{enabled:boolean;canManage?:boolean}){
  const [data,setData]=useState<Config|null>(null),[unavailable,setUnavailable]=useState(false)
