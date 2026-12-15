@@ -69,3 +69,7 @@ export type UpdateMemberInput = {
   salesScope?: SalesScope;
   maxDiscountPercent?: number | null;
 };
+
+/** Seções da página /configuracoes (?secao=). */
+export type SettingsSection = "conta" | "empresa" | "membros";
+export const SETTINGS_SECTIONS: SettingsSection[] = ["conta", "empresa", "membros"];

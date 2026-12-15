@@ -22,7 +22,7 @@ export function CategoriaConfig() {
   }
 
   return (
-    <section className="mb-4 rounded-lg border border-slate-200 bg-white px-4 py-4">
+    <section className="rounded-xl border border-slate-200 bg-white px-6 py-5">
       <h2 className="text-base font-semibold text-slate-950">Categoria da empresa</h2>
       <p className="mt-1 text-sm text-slate-600">
         {ativa ? <>Define o que aparece no menu de <b>{ativa.nome}</b> e onde o Otto abre.</> : "Define o que aparece no menu e onde o Otto abre."}

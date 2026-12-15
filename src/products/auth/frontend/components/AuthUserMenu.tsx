@@ -162,22 +162,22 @@ export function AuthUserMenu({ subtitle, variant = 'sidebar' }: { subtitle?: str
 
             <Dialog open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
               <DialogContent className="max-h-[88vh] w-[calc(100vw-32px)] max-w-[880px] overflow-hidden border-0 bg-transparent p-0 shadow-2xl sm:rounded-lg">
-                <DialogTitle className="sr-only">Gerenciar conta</DialogTitle>
+                <DialogTitle className="sr-only">Configurações</DialogTitle>
                 <DialogDescription className="sr-only">
-                  Atualize perfil, seguranca, workspace e membros.
+                  Perfil, segurança, empresa e membros.
                 </DialogDescription>
                 {isSettingsLoading && !settingsState ? (
                   <div className="grid h-[min(704px,88vh)] place-items-center rounded-lg bg-white text-slate-700">
                     <div className="flex items-center gap-2 text-sm font-medium">
                       <Loader2 className="size-4 animate-spin" />
-                      Carregando configuracoes...
+                      Carregando configurações…
                     </div>
                   </div>
                 ) : null}
                 {settingsError && !settingsState ? (
                   <div className="grid h-[min(704px,88vh)] place-items-center rounded-lg bg-white px-8 text-center">
                     <div className="grid gap-2">
-                      <p className="text-sm font-semibold text-slate-950">Nao foi possivel abrir a conta.</p>
+                      <p className="text-sm font-semibold text-slate-950">Não foi possível abrir as configurações.</p>
                       <p className="text-sm text-slate-600">{settingsError}</p>
                     </div>
                   </div>
