@@ -147,8 +147,8 @@ export const AdsManager: React.FC = () => {
   const ty = kf(t, keys, [0, 0, 60, 160, 120, 40, 0, 0], easeInOut);
   const mS = kf(t, [52.1, 52.3, 52.6], [0.5, 1.05, 1], easeOut);
   const mx = kf(t, [52.1, 52.6, 53.5, 55.0], [1230, 1275, 1200, 1320], easeInOut);
-  const my = kf(t, [52.1, 52.6, 53.5, 55.0], [540, 555, 480, 570], easeInOut);
-  const mSize = kf(t, [52.1, 52.6, 53.5, 54.5, 55.0], [390, 380, 420, 380, 330], easeInOut);
+  const my = kf(t, [52.1, 52.6, 53.5, 55.0], [400, 390, 330, 420], easeInOut);
+  const mSize = kf(t, [52.1, 52.6, 53.5, 54.5, 55.0], [490, 480, 520, 480, 420], easeInOut);
   return (
     <AbsoluteFill>
       <Fill color={C.beige} />

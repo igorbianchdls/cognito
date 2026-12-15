@@ -1,5 +1,5 @@
 import React from "react";
-import { AbsoluteFill } from "remotion";
+import { AbsoluteFill, Img, staticFile } from "remotion";
 import { Fill } from "../components/Background";
 import { Cursor } from "../components/Icons";
 import { Media } from "../components/Media";
@@ -49,7 +49,8 @@ export const Tweet: React.FC = () => {
       <div style={{ position: "absolute", left: 0, top: 0, width: 1920, height: 1080, transform: `scale(${s})`, transformOrigin: "50% 40%", fontFamily: INTER, color: "#0f1419", opacity: enter }}>
         <div style={{ position: "absolute", left: 40, top: -20, width: 1810, bottom: -40, borderLeft: "1px solid #eff3f4", borderRight: "1px solid #eff3f4" }} />
         <div style={{ position: "absolute", left: 142, top: -300, width: 1608, height: 576, borderRadius: 32, overflow: "hidden" }}>
-          <Media seed={4242} />
+          <div style={{ position: "absolute", inset: 0, background: "#3b3a36" }} />
+          <Img src={staticFile("media/tweet.jpg")} style={{ position: "absolute", left: 0, bottom: 0, width: "100%", height: 272, objectFit: "cover" }} />
           <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(0,0,0,0.25))" }} />
         </div>
         <Stat icon="reply" value="340" x={150} />
@@ -61,7 +62,7 @@ export const Tweet: React.FC = () => {
         {!posted ? (
           <>
             <div style={{ position: "absolute", left: 140, top: 520, width: 124, height: 124, borderRadius: 62, overflow: "hidden" }}>
-              <Media seed={31} />
+              <Media seed={3} kind="face" />
             </div>
             <div style={{ position: "absolute", left: 300, top: 515, fontSize: 34 }}>
               Replying to <span style={{ color: "#1d9bf0" }}>@yourhandle</span>
@@ -79,7 +80,7 @@ export const Tweet: React.FC = () => {
         ) : (
           <div style={{ position: "absolute", left: 140, top: 470, right: 170, height: 230, background: "#f7f9f9", borderRadius: 8, opacity: kf(t, [98.85, 99.05], [0, 1]) }}>
             <div style={{ position: "absolute", left: 30, top: 34, width: 110, height: 110, borderRadius: 55, overflow: "hidden" }}>
-              <Media seed={31} />
+              <Media seed={3} kind="face" />
             </div>
             <div style={{ position: "absolute", left: 170, top: 30, fontSize: 34 }}>
               <b>Jane Doe</b> <span style={{ color: "#536471" }}>@janedoe · Now</span>
@@ -107,7 +108,7 @@ export const End: React.FC = () => {
     <AbsoluteFill>
       <Fill color={C.purpleFlat} />
       <AbsoluteFill style={{ alignItems: "center", justifyContent: "center" }}>
-        <Wordmark text="Parker" size={160} style={{ transform: `scale(${1.25 - 0.25 * p})`, filter: `blur(${(1 - p) * 8}px)`, opacity: kf(t, [99.7, 99.9], [0, 1]) }} />
+        <Wordmark text="Parker" size={196} style={{ transform: `scale(${1.25 - 0.25 * p})`, filter: `blur(${(1 - p) * 8}px)`, opacity: kf(t, [99.7, 99.9], [0, 1]) }} />
       </AbsoluteFill>
     </AbsoluteFill>
   );

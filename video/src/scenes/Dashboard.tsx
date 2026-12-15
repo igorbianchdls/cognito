@@ -4,7 +4,7 @@ import { Checker } from "../components/Background";
 import { Badge, ParkerSidebar, Window } from "../components/AppUI";
 import { MascotHead } from "../components/Mascot";
 import { FacebookIcon, MetaIcon, RedditIcon, TikTokIcon, YouTubeIcon } from "../components/Icons";
-import { easeOut, kf, easeInOut } from "../util";
+import { easeOut, kf, easeInOut, pop } from "../util";
 import { useT } from "./common";
 
 export const DASHBOARD: [number, number] = [26.7, 29.1];
@@ -103,7 +103,7 @@ const wire = (x1: number, y1: number, x2: number, y2: number) => {
 export const Integrations: React.FC = () => {
   const t = useT(INTEGRATIONS[0]);
   const mUp = kf(t, [29.0, 29.45], [0, 1], easeOut);
-  const mSize = kf(t, [29.0, 29.45, 29.9, 30.6], [260, 360, 300, 165], easeOut);
+  const mSize = kf(t, [29.0, 29.45, 29.9, 30.6], [380, 520, 440, 190], easeOut);
   const mY = kf(t, [29.0, 29.45, 29.9, 30.6], [960, 450, 470, 510], easeOut);
   const mx = kf(t, [29.9, 30.6], [960, 960]);
   const spread = (i: number) => kf(t, [29.85 + i * 0.05, 30.65 + i * 0.05], [0, 1], easeOut);
@@ -130,7 +130,7 @@ export const Integrations: React.FC = () => {
         const p = spread(i);
         const x = mx + (n.x - mx) * p + n.from[0] * (1 - p) * 0.3;
         const y = 510 + (n.y - 510) * p;
-        const s = 0.5 + 0.5 * p;
+        const s = 0.5 + 0.5 * pop(t, 29.85 + i * 0.05, 0.6, 0.45);
         return (
           <div key={i} style={{ position: "absolute", left: x - 46, top: y - 46, opacity: kf(p, [0, 0.1], [0, 1]), transform: `scale(${s}) rotate(${(1 - p) * -20}deg)` }}>
             <n.Icon size={92} />

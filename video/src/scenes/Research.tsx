@@ -6,7 +6,7 @@ import { MascotHead } from "../components/Mascot";
 import { PhoneCard } from "../components/Media";
 import { Cursor } from "../components/Icons";
 import { INTER } from "../theme";
-import { easeInOut, easeOut, kf } from "../util";
+import { easeInOut, easeOut, kf, pop } from "../util";
 import { useT } from "./common";
 
 export const BRIEFS: [number, number] = [55.9, 59.05];
@@ -238,7 +238,7 @@ export const Workflow: React.FC = () => {
               <path d={`M580 672 V740 H1360 V672 M970 740 V820`} stroke="#F3E3A1" strokeWidth={4} fill="none" opacity={saving} />
               <path d={`M970 880 V940`} stroke="#F3E3A1" strokeWidth={4} fill="none" opacity={codePanel} />
             </svg>
-            <div style={{ position: "absolute", left: 980 - 90, top: 410 - 90, opacity: mascot, transform: `scale(${0.6 + 0.4 * mascot})` }}>
+            <div style={{ position: "absolute", left: 980 - 90, top: 410 - 90, opacity: mascot, transform: `scale(${0.4 + 0.6 * pop(t, 62.35, 0.55, 0.5)})` }}>
               <MascotHead size={180} shadow={false} />
             </div>
             {[
@@ -246,7 +246,7 @@ export const Workflow: React.FC = () => {
               ["Youtube", 970, <span key="b" style={{ width: 22, height: 15, background: "#f00", borderRadius: 4, display: "inline-block" }} />],
               ["Facebook", 1360, <span key="c" style={{ width: 14, height: 14, background: "#5546A8", borderRadius: 3, display: "inline-block" }} />],
             ].map(([label, x, icon], i) => (
-              <Pill key={label as string} label={label as string} icon={icon as React.ReactNode} style={{ left: x as number, top: 646, opacity: pill(i), transform: `scale(${0.7 + 0.3 * pill(i)})` }} />
+              <Pill key={label as string} label={label as string} icon={icon as React.ReactNode} style={{ left: x as number, top: 646, opacity: pill(i), transform: `scale(${0.5 + 0.5 * pop(t, 62.75 + [1, 0, 2][i] * 0.2, 0.5, 0.45)})` }} />
             ))}
             <div style={{ position: "absolute", left: 970 - 115, top: 820 - 32, width: 230, height: 64, borderRadius: 18, background: "#fff", boxShadow: "0 0 0 3px #F6E9B0", display: "flex", alignItems: "center", justifyContent: "center", gap: 14, fontFamily: INTER, fontSize: 22, opacity: saving, transform: `scale(${0.7 + 0.3 * saving})` }}>
               <span style={{ width: 30, height: 30, borderRadius: 15, background: "#F2CF2C", color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 18 }}>✓</span>

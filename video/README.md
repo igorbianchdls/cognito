@@ -5,7 +5,8 @@ Recria em código as partes animadas do vídeo de lançamento do Parker (sem o t
 ## Stack
 
 - Remotion 4 (React + TypeScript), 1920x1080 a 30 fps
-- Animação com `interpolate`/keyframes (`src/util.ts`), CSS 3D e SVG
+- Animação com keyframes em spline contínua e molas (`kf` e `pop` em `src/util.ts`), CSS 3D e SVG
+- Motion blur por sub-quadros (`src/components/MotionBlur.tsx`, 16 amostras, obturador de 180°). Para prévias rápidas: `REMOTION_MB_SAMPLES=1`
 - Fontes locais em `public/fonts` (Inter, Caprasimo, Young Serif, Instrument Serif, todas OFL)
 
 ## Como usar
@@ -15,6 +16,8 @@ cd video
 npm install
 # Extrai o áudio dos trechos animados e copia o original para comparação
 scripts/extract-audio.sh /caminho/ParkerVideoLaunch.mp4
+# Recorta os cards UGC, rostos e imagem do tweet do original para public/media (fora do git)
+python3 scripts/extract-media.py /caminho/ParkerVideoLaunch.mp4
 npm run studio            # editor visual do Remotion
 npm run render            # gera out/video.mp4
 ```
@@ -35,7 +38,8 @@ Se o Remotion não conseguir baixar o Chrome, aponte para um Chromium local:
 - `src/timeline.ts`: trechos mantidos (`KEEP_RANGES`) e legendas, em segundos do vídeo original.
 - `src/scenes/*`: uma cena por trecho. Cada uma exporta seu intervalo `[início, fim]` em segundos do original.
 - `src/components/*`: mascote, letreiro, bolhas de vidro, cards de vídeo, ícones e telas de app.
+- `src/assets/traced.ts`: mascote, busto, letreiro e bigode vetorizados dos quadros do original (fontes SVG em `assets-src/`).
 
 ## Mídia
 
-Os vídeos UGC, rostos e logos do original não estão no projeto. No lugar deles há placeholders (gradiente com silhueta). Para usar mídia real, coloque os arquivos em `public/media` e passe `src="media/arquivo.jpg"` ao componente `Media` (`src/components/Media.tsx`).
+`public/media` (gerado por `scripts/extract-media.py`, fora do git) tem recortes tirados dos quadros do vídeo original: cards UGC (`ugc*.jpg`), rostos (`face*.jpg`) e a imagem do tweet. O componente `Media` (`src/components/Media.tsx`) escolhe um recorte pelo `seed` (`kind="ugc"` ou `"face"`). Com `kind="placeholder"` ele volta ao gradiente com silhueta. Para outra imagem, passe `src="media/arquivo.jpg"`. Esses recortes são do material original e servem só para o estudo interno.

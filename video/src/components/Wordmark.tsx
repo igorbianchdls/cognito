@@ -1,5 +1,7 @@
 import React from "react";
 import { C, DISPLAY } from "../theme";
+import { WORDMARK } from "../assets/traced";
+import { Traced } from "./Traced";
 
 const extrude = (depth: number, color: string, stroke: string) => {
   const parts: string[] = [];
@@ -19,6 +21,7 @@ export const Wordmark: React.FC<{
   letterStyle?: (i: number, n: number) => React.CSSProperties;
   style?: React.CSSProperties;
 }> = ({ text, size, italic, letterStyle, style }) => {
+  if (text === "Parker" && !italic) return <ParkerMark size={size} letterStyle={letterStyle} style={style} />;
   const depth = Math.max(3, Math.round(size * 0.07));
   const letters = [...text];
   return (
@@ -42,6 +45,51 @@ export const Wordmark: React.FC<{
           {ch}
         </span>
       ))}
+    </div>
+  );
+};
+
+// Cortes entre as letras do letreiro vetorizado, em unidades do viewBox (x de 108 a 3232).
+const VB_X = 108;
+const VB_W = 3124;
+const CUTS = [108, 756, 1271, 1660, 2232, 2728, 3232];
+
+/**
+ * Logo "Parker" vetorizado do original. Cada letra é uma cópia recortada (clip-path),
+ * então `letterStyle` anima as letras separadamente sem perder o desenho original.
+ */
+const ParkerMark: React.FC<{
+  size: number;
+  letterStyle?: (i: number, n: number) => React.CSSProperties;
+  style?: React.CSSProperties;
+}> = ({ size, letterStyle, style }) => {
+  const w = size * 3;
+  const h = (w * 948) / VB_W;
+  const pct = (x: number) => ((x - VB_X) / VB_W) * 100;
+  const n = CUTS.length - 1;
+  return (
+    <div style={{ position: "relative", width: w, height: h, ...style }}>
+      {Array.from({ length: n }, (_, i) => {
+        // sobreposição de ~0,4% evita frestas de antialias entre os recortes
+        const l = i === 0 ? -5 : pct(CUTS[i]) - 0.4;
+        const r = i === n - 1 ? -5 : 100 - pct(CUTS[i + 1]) - 0.4;
+        const cx = (pct(CUTS[i]) + pct(CUTS[i + 1])) / 2;
+        const ls = letterStyle?.(i, n) ?? {};
+        return (
+          <div
+            key={i}
+            style={{
+              position: "absolute",
+              inset: 0,
+              clipPath: `inset(-20% ${r}% -20% ${l}%)`,
+              transformOrigin: `${cx}% 70%`,
+              ...ls,
+            }}
+          >
+            <Traced svg={WORDMARK} width={w} height={h} />
+          </div>
+        );
+      })}
     </div>
   );
 };

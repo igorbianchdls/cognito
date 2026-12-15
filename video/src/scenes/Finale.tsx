@@ -5,7 +5,7 @@ import { MascotHead } from "../components/Mascot";
 import { Media, PhoneCard } from "../components/Media";
 import { Wordmark } from "../components/Wordmark";
 import { C, INTER, SERIF, THIN_SERIF } from "../theme";
-import { clamp, easeInOut, easeOut, kf, rng } from "../util";
+import { clamp, easeInOut, easeOut, kf, rng, pop } from "../util";
 import { useT } from "./common";
 
 export const GRID: [number, number] = [78.2, 85.6];
@@ -83,7 +83,7 @@ export const Grid: React.FC = () => {
           const rot = i < 3 ? (1 - appear) * 8 + (1 - toGrid) * [0, -3, 2][i] : 0;
           return <PhoneCard key={i} w={w} h={w * 1.78} seed={600 + i} label={LABELS[i]} labelColor={i === 0 ? "#e0283c" : "#fff"} radius={w * 0.06} style={{ left: x - w / 2, top: y - (w * 1.78) / 2, opacity: kf(appear, [0, 0.3], [0, 1]), filter: `blur(${(1 - appear) * 10}px)`, transform: `rotate(${rot}deg)` }} />;
         })}
-        <div style={{ position: "absolute", left: kf(t, [82.2, 82.8], [-16, 330], easeInOut), top: kf(t, [82.2, 82.8], [582, 560], easeInOut), opacity: mascot * (1 - camOut), transform: `scale(${mascot}) rotate(${Math.sin(t * 4) * 5}deg)` }}>
+        <div style={{ position: "absolute", left: kf(t, [82.2, 82.8], [-16, 330], easeInOut), top: kf(t, [82.2, 82.8], [582, 560], easeInOut), opacity: mascot * (1 - camOut), transform: `scale(${pop(t, 81.9, 0.55, 0.5)}) rotate(${Math.sin(t * 4) * 5}deg)` }}>
           <MascotHead size={248} />
         </div>
       </div>
@@ -106,7 +106,7 @@ export const Celebrate: React.FC = () => {
     <AbsoluteFill>
       <Checker />
       <AbsoluteFill style={{ filter: `blur(${out * 10}px)`, opacity: 1 - out * 0.8 }}>
-        <div style={{ position: "absolute", left: 960 - 130, top: 330 - 130 + (1 - m) * 120, transform: `scale(${0.5 + 0.5 * m})` }}>
+        <div style={{ position: "absolute", left: 960 - 130, top: 330 - 130 + (1 - m) * 120, transform: `scale(${0.4 + 0.6 * pop(t, 85.5, 0.6, 0.5)})` }}>
           <MascotHead size={260} />
         </div>
         <div style={{ position: "absolute", top: 555 + (1 - toIn) * 30, width: 1920, textAlign: "center", fontFamily: SERIF, fontSize: 70, color: "#FBF4E3", opacity: toIn }}>To celebrate</div>
@@ -130,8 +130,8 @@ export const Celebrate: React.FC = () => {
 export const Faces: React.FC = () => {
   const t = useT(FACES[0]);
   const r = rng(21);
-  const faces = Array.from({ length: 70 }).map((_, i) => ({ x: r() * 2200 - 140, y: r() * 1240 - 80, z: r(), seed: 900 + i, delay: r() * 0.6 }));
-  const n = Math.round(interpolate(t, [87.45, 88.45], [0, 100], { ...clamp, easing: easeOut }));
+  const faces = Array.from({ length: 42 }).map((_, i) => ({ x: r() * 2200 - 140, y: r() * 1240 - 80, z: r(), seed: 900 + i, delay: r() * 0.6 }));
+  const n = Math.round(interpolate(t, [87.45, 89.4], [0, 100], { ...clamp, easing: easeOut }));
   const counterIn = kf(t, [87.4, 87.7], [0, 1], easeOut);
   const flash = kf(t, [90.3, 90.9], [0, 1], easeInOut);
   return (
@@ -141,20 +141,20 @@ export const Faces: React.FC = () => {
         const p = kf(t, [87.3 + fc.delay, 88.3 + fc.delay], [0, 1], easeOut);
         const drift = (t - 87.3) * 0.08;
         const depth = 0.35 + fc.z * 0.9 + drift * fc.z;
-        const size = 120 * depth;
+        const size = 165 * depth;
         const cx = 960 + (fc.x - 960) * (0.8 + drift);
         const cy = 540 + (fc.y - 540) * (0.8 + drift);
         const blur = Math.abs(depth - 0.8) * 5 + (1 - p) * 8;
         return (
           <div key={i} style={{ position: "absolute", left: cx - size / 2, top: cy - size / 2, width: size, height: size, borderRadius: size * 0.22, overflow: "hidden", opacity: p, filter: `blur(${blur}px)`, boxShadow: "0 6px 16px rgba(40,20,90,0.25)", zIndex: Math.round(depth * 10) }}>
-            <Media seed={fc.seed} />
+            <Media seed={fc.seed} kind="face" />
           </div>
         );
       })}
-      <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", zIndex: 8 }}>
+      <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", zIndex: 50 }}>
         <div style={{ fontFamily: THIN_SERIF, fontSize: 380, color: "#fff", opacity: counterIn, transform: `scale(${0.8 + 0.2 * counterIn})`, textShadow: "0 10px 30px rgba(40,20,90,0.25)", filter: `blur(${flash * 6}px)` }}>{n}</div>
       </AbsoluteFill>
-      <AbsoluteFill style={{ background: C.cream, opacity: flash, zIndex: 20 }} />
+      <AbsoluteFill style={{ background: C.cream, opacity: flash, zIndex: 60 }} />
     </AbsoluteFill>
   );
 };
@@ -211,7 +211,7 @@ export const Carousel: React.FC = () => {
                 zIndex: Math.round(cz + 1000),
               }}
             >
-              <Media seed={950 + i} />
+              <Media seed={950 + i} kind="face" />
             </div>
           );
         })}

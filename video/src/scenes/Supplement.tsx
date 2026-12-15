@@ -5,7 +5,7 @@ import { MascotBust } from "../components/Mascot";
 import { PhoneCard } from "../components/Media";
 import { ScriptDoc } from "../components/AppUI";
 import { C } from "../theme";
-import { easeOut, kf, easeInOut, rng } from "../util";
+import { easeOut, kf, easeInOut, rng, pop } from "../util";
 import { useT } from "./common";
 
 export const MASCOT_IN: [number, number] = [16.4, 17.3];
@@ -15,15 +15,27 @@ export const DOCS: [number, number] = [21.5, 26.7];
 /** 0:16 — o mascote em busto "pula" na tela (no original, por cima do apresentador). */
 export const MascotIn: React.FC = () => {
   const t = useT(MASCOT_IN[0]);
-  const s = kf(t, [16.4, 16.62], [0.4, 1], easeOut);
+  const s = 0.4 + 0.6 * pop(t, 16.4, 0.45, 0.4);
   const y = kf(t, [16.4, 16.62, 17.3], [260, 0, -8], easeOut);
   return (
     <AbsoluteFill>
       <AbsoluteFill style={{ background: "radial-gradient(ellipse at 60% 40%, #e9e3d6 0%, #c9c0ad 60%, #8f8b74 100%)", filter: "blur(30px)" }} />
-      <AbsoluteFill style={{ alignItems: "center", justifyContent: "flex-end" }}>
-        <div style={{ transform: `translate(60px, ${y + 70}px) scale(${s})`, transformOrigin: "50% 100%" }}>
-          <MascotBust height={1180} />
-        </div>
+      {/* posição medida no original: busto de x 860 a 1394, topo em y 63 */}
+      <AbsoluteFill style={{ transform: `translateY(${y}px) scale(${s})`, transformOrigin: "1110px 1080px" }}>
+        {/* camiseta escura por trás do pescoço (no original é a roupa do apresentador) */}
+        <div
+          style={{
+            position: "absolute",
+            left: 1110 - 560,
+            top: 770,
+            width: 1120,
+            height: 520,
+            borderRadius: "48% 48% 0 0 / 60% 60% 0 0",
+            background: "linear-gradient(180deg, #34343a 0%, #232327 100%)",
+            filter: "blur(1.5px)",
+          }}
+        />
+        <MascotBust height={756} style={{ position: "absolute", left: 860, top: 63 }} />
       </AbsoluteFill>
     </AbsoluteFill>
   );
@@ -164,8 +176,8 @@ export const Docs: React.FC = () => {
       )}
       {phone > 0 && (
         <AbsoluteFill style={{ alignItems: "center", justifyContent: "center" }}>
-          <div style={{ position: "relative", width: 340, height: 600, transform: `translateY(${Math.sin(t * 1.5) * 6}px) scale(${0.3 + 0.7 * phone}) rotate(${2 - 2 * phone + 1.5}deg)`, opacity: kf(phone, [0, 0.2], [0, 1]) }}>
-            <PhoneCard w={340} h={600} seed={77} label="Going to see a West End show ✨Alone✨" labelColor="#fff" radius={22} style={{ border: "6px solid #2b2b2b" }} />
+          <div style={{ position: "relative", width: 340, height: 600, transform: `translateY(${Math.sin(t * 1.5) * 6}px) scale(${0.3 + 0.7 * pop(t, 24.8, 0.75, 0.35)}) rotate(${2 - 2 * phone + 1.5}deg)`, opacity: kf(phone, [0, 0.2], [0, 1]) }}>
+            <PhoneCard w={340} h={600} seed={77} src="media/ugc10.jpg" label="Going to see a West End show ✨Alone✨" labelColor="#fff" radius={22} style={{ border: "6px solid #2b2b2b" }} />
           </div>
         </AbsoluteFill>
       )}

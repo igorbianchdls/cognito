@@ -1,5 +1,6 @@
 import React from "react";
 import { AbsoluteFill, Audio, OffthreadVideo, Sequence, Series, staticFile } from "remotion";
+import { MotionBlur } from "./components/MotionBlur";
 import { Captions } from "./components/Captions";
 import { KEEP_RANGES, f } from "./timeline";
 import { INTRO, Intro } from "./scenes/Intro";
@@ -15,6 +16,10 @@ import { CAROUSEL, CELEBRATE, Carousel, Celebrate, FACES, Faces, GRID, Grid } fr
 import { END, End, TWEET, Tweet } from "./scenes/Outro";
 
 type Scene = [range: [number, number], C: React.FC];
+
+// Motion blur de câmera (como o "pixel motion blur" do After Effects): cada quadro
+// é a média de N sub-quadros dentro do obturador. 0 desliga (prévia rápida).
+const MB_SAMPLES = Number(process.env.REMOTION_MB_SAMPLES ?? 16);
 
 // Ordem importa: cenas posteriores ficam por cima nas sobreposições.
 const SCENES: Scene[] = [
@@ -47,7 +52,9 @@ export const Full: React.FC<{ captions?: boolean }> = ({ captions = true }) => (
   <AbsoluteFill style={{ background: "#000" }}>
     {SCENES.map(([[a, b], S], i) => (
       <Sequence key={i} from={f(a)} durationInFrames={f(b) - f(a)} layout="absolute-fill" style={{ isolation: "isolate" }}>
-        <S />
+        <MotionBlur samples={MB_SAMPLES}>
+          <S />
+        </MotionBlur>
       </Sequence>
     ))}
     {captions && <Captions />}

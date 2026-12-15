@@ -3,7 +3,7 @@ import { AbsoluteFill, interpolate } from "remotion";
 import { Fill } from "../components/Background";
 import { ArrowUp, Cursor } from "../components/Icons";
 import { INTER } from "../theme";
-import { clamp, easeInOut, easeOut, kf } from "../util";
+import { clamp, easeInOut, easeOut, kf, pop } from "../util";
 import { useT } from "./common";
 
 export const CHAT: [number, number] = [33.4, 42.2];
@@ -125,7 +125,7 @@ export const Chat: React.FC = () => {
                   borderRadius: "50%",
                   background: "radial-gradient(circle at 35% 30%, #5a5a5a 0%, #1a1a1a 45%, #050505 100%)",
                   boxShadow: "0 20px 40px rgba(0,0,0,0.25)",
-                  transform: `scale(${0.4 + 0.6 * ballsIn})`,
+                  transform: `scale(${0.4 + 0.6 * pop(t, 40.85, 0.4, 0.5)})`,
                 }}
               />
             );

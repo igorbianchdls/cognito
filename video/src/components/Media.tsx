@@ -16,10 +16,25 @@ const PALETTES = [
   ["#bfbfbf", "#404040"],
 ];
 
+// Recortes reais tirados dos quadros do vídeo original (public/media).
+const UGC = Array.from({ length: 11 }, (_, i) => `media/ugc${String(i).padStart(2, "0")}.jpg`);
+const FACES = Array.from({ length: 12 }, (_, i) => `media/face${String(i).padStart(2, "0")}.jpg`);
+
+export type MediaKind = "ugc" | "face" | "placeholder";
+
+/** Escolhe uma imagem do acervo de forma estável pelo seed. */
+export const pickMedia = (seed: number, kind: MediaKind) => {
+  if (kind === "placeholder") return undefined;
+  const pool = kind === "face" ? FACES : UGC;
+  const r = rng(seed * 104729 + 7);
+  r();
+  return pool[Math.floor(r() * pool.length)];
+};
+
 /**
- * Mídia de um anúncio/foto. Sem `src`, desenha um placeholder (gradiente + silhueta)
- * com cor estável por `seed`. Para usar mídia real, coloque o arquivo em public/media
- * e passe src="media/arquivo.jpg".
+ * Mídia de um anúncio/foto. Sem `src`, usa um recorte real do acervo (`kind`) escolhido
+ * pelo `seed`; os recortes UGC já trazem o texto do vídeo, então o `label` só é
+ * desenhado no modo placeholder ou com `forceLabel`.
  */
 export const Media: React.FC<{
   seed: number;
@@ -27,8 +42,12 @@ export const Media: React.FC<{
   label?: string;
   labelColor?: string;
   person?: boolean;
+  kind?: MediaKind;
+  forceLabel?: boolean;
   style?: React.CSSProperties;
-}> = ({ seed, src, label, labelColor = "#fff", person = true, style }) => {
+}> = ({ seed, src: srcProp, label: labelProp, labelColor = "#fff", person = true, kind = "ugc", forceLabel, style }) => {
+  const src = srcProp ?? pickMedia(seed, kind);
+  const label = src && !forceLabel ? undefined : labelProp;
   const r = rng(seed * 7919 + 13);
   const [light, dark] = PALETTES[Math.floor(r() * PALETTES.length)];
   const angle = Math.floor(r() * 360);
@@ -92,9 +111,11 @@ export const PhoneCard: React.FC<{
   labelColor?: string;
   radius?: number;
   tint?: number;
+  src?: string;
+  kind?: MediaKind;
   style?: React.CSSProperties;
   children?: React.ReactNode;
-}> = ({ w, h, seed, label, labelColor, radius, tint = 0, style, children }) => (
+}> = ({ w, h, seed, label, labelColor, radius, tint = 0, src, kind, style, children }) => (
   <div
     style={{
       position: "absolute",
@@ -107,7 +128,7 @@ export const PhoneCard: React.FC<{
       ...style,
     }}
   >
-    <Media seed={seed} label={label} labelColor={labelColor} />
+    <Media seed={seed} label={label} labelColor={labelColor} src={src} kind={kind} />
     {tint > 0 && (
       <div
         style={{
