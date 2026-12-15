@@ -51,7 +51,7 @@ curl -X POST -H "Authorization: Bearer $OTTO_API_KEY" -H "content-type: applicat
         </section>
         <section id="autenticação" className="grid gap-2 text-[14px] text-[#444]">
           <h2 className="text-[20px] font-semibold text-[#111]">Autenticação</h2>
-          <p>Crie uma chave em <b>Analytics → API e chaves</b> e envie no cabeçalho <code>Authorization: Bearer otto_sk_…</code>. A chave aparece uma vez; o Otto guarda só uma impressão dela.</p>
+          <p>Crie uma chave em <b>Configurações › Tokens</b> e envie no cabeçalho <code>Authorization: Bearer otto_sk_…</code>. A chave aparece uma vez; o Otto guarda só uma impressão dela.</p>
           <p>A chave age como a pessoa que a criou, só na empresa em que foi criada, com as mesmas regras de acesso das telas: se a pessoa sair da empresa ou passar a só visualizar, a chave perde o acesso junto.
             Escopos: <code>analytics:leitura</code> (consultas) e <code>analytics:escrita</code> (criar, alterar e apagar). Revogar para na hora.</p>
           <p>Dentro do Otto (navegador com login) as mesmas rotas funcionam sem chave.</p>

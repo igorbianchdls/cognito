@@ -78,7 +78,7 @@ export const sections: Section[] = [
       { title: "Relatório da semana", url: "/analytics/relatorio", icon: IconFileAnalytics },
       { title: "Eventos", url: "/analytics/eventos", icon: IconBolt },
       { title: "Sites e apps", url: "/analytics/sites", icon: IconWorld },
-      { title: "API e chaves", url: "/configuracoes/api?produto=analytics", icon: IconApi },
+      { title: "Tokens", url: "/configuracoes/api?produto=analytics", icon: IconApi },
     ],
   },
   {
@@ -191,7 +191,7 @@ export const sections: Section[] = [
         tabs: [{ title: "Rotinas e recorrências", url: "/erp/cadastros/automacoes" }],
       },
       // As chaves valem para todos os produtos e ficam em Configurações; aqui é o atalho com o ERP já marcado.
-      { title: "API e chaves", url: "/configuracoes/api?produto=erp", icon: IconApi },
+      { title: "Tokens", url: "/configuracoes/api?produto=erp", icon: IconApi },
     ],
   },
   ...(RECURSOS.notas ? [{

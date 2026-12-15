@@ -55,7 +55,7 @@ curl -X PATCH -H "Authorization: Bearer $OTTO_API_KEY" -H "content-type: applica
         </section>
         <section id="autenticacao" className="grid gap-2 text-[14px] text-[#444]">
           <h2 className="text-[20px] font-semibold text-[#111]">Autenticação</h2>
-          <p>Crie uma chave em <b>Analytics → API e chaves</b> com acesso ao CRM (só lê, ou lê e altera) e envie <code>Authorization: Bearer otto_sk_…</code>. A chave age como a pessoa que a criou, com o perfil dela na empresa
+          <p>Crie uma chave em <b>Configurações › Tokens</b> com acesso ao CRM (só lê, ou lê e altera) e envie <code>Authorization: Bearer otto_sk_…</code>. A chave age como a pessoa que a criou, com o perfil dela na empresa
             (quem só visualiza não altera nada). Até 120 pedidos por minuto por chave.</p>
         </section>
         <section id="gravar-com-seguranca" className="grid gap-2 text-[14px] text-[#444]">

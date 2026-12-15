@@ -9,7 +9,7 @@ export const maxDuration = 60
 function handler(request: Request) {
   const token = /^Bearer (\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1] ?? ''
   if (request.method !== 'OPTIONS' && !pareceChave(token)) return Response.json(
-    { error: 'UNAUTHENTICATED', message: 'Envie uma chave de API do Otto no cabeçalho Authorization: Bearer otto_sk_… (Configurações › API e chaves).' },
+    { error: 'UNAUTHENTICATED', message: 'Envie uma chave de API do Otto no cabeçalho Authorization: Bearer otto_sk_… (Configurações › Tokens).' },
     { status: 401, headers: { 'Cache-Control': 'no-store' } })
   return handleClaudeRequest(request)
 }

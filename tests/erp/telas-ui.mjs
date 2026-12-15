@@ -59,7 +59,7 @@ try {
     // Cadastros: o que se escolhe no dia a dia; Configurações: como a empresa funciona.
     for (const item of ['Categorias e centros de custo', 'Formas de pagamento']) await itemMenu(item).waitFor()
     await itemMenu('Tabelas de preço').waitFor(); await itemMenu('Locais de estoque').waitFor()
-    for (const item of ['Fiscal e certificado', 'Contabilidade', 'Importar e exportar', 'API e chaves']) await itemMenu(item).waitFor()
+    for (const item of ['Fiscal e certificado', 'Contabilidade', 'Importar e exportar', 'Tokens']) await itemMenu(item).waitFor()
     await menu.getByRole('button', { name: 'Configurações', exact: true }).click()
     assert.equal(await itemMenu('Fiscal e certificado').count(), 0, 'Configurações recolhido')
     await page.reload(); await page.waitForLoadState('networkidle')
@@ -106,6 +106,56 @@ try {
     const largura = await page.evaluate(() => document.documentElement.scrollWidth); assert.ok(largura <= 395, 'rolagem lateral ' + largura)
     await page.screenshot({ path: resolve(shots, 'configuracoes-celular.png'), fullPage: true })
     await page.setViewportSize({ width: 1440, height: 900 })
+  })
+
+  await check('Tokens: tabela com escopo e último uso, filtro, criar com validade e revogar', async () => {
+    // A API dos tokens é do Analytics (outro servidor): aqui respondida pela própria página do teste.
+    const agora = Date.now(), dia = 86400000, iso = t => new Date(t).toISOString()
+    const tokens = [
+      { id: 't1', nome: 'Planilha do financeiro', prefixo: 'otto_sk_ab12', criado_por: 'u1', escopos: ['erp:leitura'], ultimo_uso: iso(agora - 3600000), revogada_em: null, expira_em: iso(agora + 30 * dia), created_at: iso(agora - 10 * dia) },
+      { id: 't2', nome: 'Agente de vendas', prefixo: 'otto_sk_cd34', criado_por: 'u1', escopos: ['erp:leitura', 'erp:escrita', 'crm:leitura'], ultimo_uso: null, revogada_em: null, expira_em: null, created_at: iso(agora - 40 * dia) },
+      { id: 't3', nome: 'Script antigo', prefixo: 'otto_sk_ef56', criado_por: 'u1', escopos: ['analytics:leitura'], ultimo_uso: iso(agora - 20 * dia), revogada_em: null, expira_em: iso(agora - dia), created_at: iso(agora - 60 * dia) },
+    ]
+    let corpo = null
+    await page.route('**/api/analytics/chaves**', async route => {
+      const r = route.request(), m = r.url().match(/chaves\/(t\d+)$/)
+      if (r.method() === 'GET') return route.fulfill({ json: { chaves: tokens } })
+      if (r.method() === 'DELETE' && m) { tokens.find(t => t.id === m[1]).revogada_em = new Date().toISOString(); return route.fulfill({ json: { ok: true } }) }
+      corpo = r.postDataJSON()
+      tokens.unshift({ id: 't4', nome: corpo.nome, prefixo: 'otto_sk_9f9f', criado_por: 'u1', escopos: corpo.escopos, ultimo_uso: null, revogada_em: null, expira_em: corpo.validade_dias ? iso(Date.now() + corpo.validade_dias * dia) : null, created_at: new Date().toISOString() })
+      return route.fulfill({ json: { segredo: 'otto_sk_' + '9f'.repeat(20) } })
+    })
+    try {
+      await abrir('/configuracoes/api?produto=erp')
+      await page.getByRole('heading', { name: 'Tokens', level: 1 }).waitFor()
+      await page.locator('[data-chave]').filter({ hasText: 'Planilha do financeiro' }).getByText(/Expira/).waitFor()
+      await page.locator('[data-chave]').filter({ hasText: 'Agente de vendas' }).getByText('Não expira', { exact: false }).waitFor()
+      await page.locator('[data-chave]').filter({ hasText: 'Script antigo' }).getByText('expirado', { exact: true }).waitFor()
+      await page.screenshot({ path: resolve(shots, 'tokens-lista.png') })
+      await page.getByRole('button', { name: 'Adicionar filtro' }).click()
+      await page.getByRole('menuitemcheckbox', { name: 'Expirados' }).click(); await page.keyboard.press('Escape')
+      assert.equal(await page.locator('[data-chave]').count(), 1, 'filtro de expirados')
+      await page.getByRole('button', { name: 'Tirar o filtro Expirados' }).click()
+      assert.equal(await page.locator('[data-chave]').count(), 3)
+      await page.getByRole('button', { name: 'Criar token' }).click()
+      const janela = page.getByRole('dialog')
+      assert.equal(await janela.getByLabel('Acesso ao ERP').inputValue(), 'leitura', '?produto=erp marca o ERP')
+      await janela.getByLabel('Nome do token').fill('Teste de tela')
+      await janela.getByLabel('Acesso ao CRM').selectOption('escrita'); await janela.getByLabel('Validade').selectOption('30')
+      await page.screenshot({ path: resolve(shots, 'tokens-criar.png') })
+      await janela.getByRole('button', { name: 'Criar token' }).click()
+      assert.match(await janela.locator('[data-segredo]').textContent(), /^otto_sk_[0-9a-f]{40}$/)
+      assert.deepEqual(corpo, { nome: 'Teste de tela', escopos: ['erp:leitura', 'crm:leitura', 'crm:escrita'], validade_dias: 30 })
+      await janela.getByRole('button', { name: 'Pronto' }).click()
+      await page.locator('[data-chave]').filter({ hasText: 'Teste de tela' }).waitFor()
+      await page.getByRole('button', { name: 'Ações de Planilha do financeiro' }).click()
+      await page.getByRole('menuitem', { name: 'Revogar' }).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Revogar' }).click()
+      await page.locator('[data-chave]').filter({ hasText: 'Planilha do financeiro' }).getByText('revogado', { exact: true }).waitFor()
+      await page.setViewportSize({ width: 390, height: 844 }); await abrir('/configuracoes/api')
+      const largura = await page.evaluate(() => document.documentElement.scrollWidth); assert.ok(largura <= 395, 'rolagem lateral ' + largura)
+      await page.screenshot({ path: resolve(shots, 'tokens-celular.png'), fullPage: true })
+    } finally { await page.setViewportSize({ width: 1440, height: 900 }); await page.unroute('**/api/analytics/chaves**') }
   })
 
   await check('Busca do menu (Ctrl+K) acha uma aba e abre a tela certa', async () => {

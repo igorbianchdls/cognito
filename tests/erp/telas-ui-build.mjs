@@ -53,6 +53,8 @@ import {createRoot} from 'react-dom/client'
 import {usePathname} from 'next/navigation'
 import ErpPage from '@/products/erp/frontend/pages/ErpPage'
 import SettingsPage from '@/products/auth/frontend/pages/SettingsPage'
+import { ChavesView } from '@/products/analytics/frontend/ChavesView'
+import { AppShell } from '@/products/plataforma/frontend/shell/AppShell'
 import '@/products/erp/frontend/styles/workspace.css'
 import '@/products/erp/frontend/styles/dashboards.css'
 // /configuracoes com um estado fixo (as gravações vão à API de teste, que não tem essas rotas).
@@ -63,6 +65,7 @@ const settings={currentUserRole:'owner',sellers:[{id:1,name:'Vendedora Ana'}],
     {userId:2,email:'vendas@example.invalid',fullName:'Ana Vendas',role:'member',status:'active',profileId:'vendas',sellerId:1,salesScope:'proprias',maxDiscountPercent:10,portalAccess:false}]}
 function App(){
   const parts=usePathname().split('/').filter(Boolean)
+  if(parts[0]==='configuracoes'&&parts[1]==='api') return <AppShell insetClassName='bg-[#fafafa]'><ChavesView/></AppShell>
   if(parts[0]==='configuracoes') return <SettingsPage initialState={settings} initialSection={new URLSearchParams(location.search).get('secao')||undefined}/>
   if(parts.length<=1) return <ErpPage key='/erp'/>
   if(parts.length===2) return parts[1]==='relatorios'?<ErpPage key='rel' section='relatorios' reportsIndex/>:<ErpPage key={parts[1]} section={parts[1]}/>
@@ -86,8 +89,8 @@ const result = await build({
 })
 
 // CSS: Tailwind com as classes usadas nas telas do ERP, do menu e dos componentes, mais o CSS importado pelos módulos.
-function sourceFiles(path) { return readdirSync(path, { withFileTypes: true }).flatMap(e => e.isDirectory() ? sourceFiles(resolve(path, e.name)) : /\.(ts|tsx)$/.test(e.name) ? [resolve(path, e.name)] : []) }
-const text = ['src/products/erp/frontend', 'src/products/plataforma/frontend', 'src/products/auth/frontend', 'src/components'].flatMap(dir => sourceFiles(resolve(root, dir))).map(f => readFileSync(f, 'utf8')).join('\n')
+function sourceFiles(path) { if (/\.tsx?$/.test(path)) return [path]; return readdirSync(path, { withFileTypes: true }).flatMap(e => e.isDirectory() ? sourceFiles(resolve(path, e.name)) : /\.(ts|tsx)$/.test(e.name) ? [resolve(path, e.name)] : []) }
+const text = ['src/products/erp/frontend', 'src/products/plataforma/frontend', 'src/products/auth/frontend', 'src/products/analytics/frontend/ChavesView.tsx', 'src/components'].flatMap(dir => sourceFiles(resolve(root, dir))).map(f => readFileSync(f, 'utf8')).join('\n')
 const css = await compile(readFileSync('src/app/globals.css', 'utf8'), { base: resolve('src/app'), onDependency: () => {} })
 const tailwind = css.build([...new Set([...text.split(/[\s"'`{},;]+/), ...(text.match(/[\w-]+-\[[^\]\s]+\]/g) || [])])])
 const modules = existsSync(resolve(output, 'bundle.css')) ? readFileSync(resolve(output, 'bundle.css'), 'utf8') : ''

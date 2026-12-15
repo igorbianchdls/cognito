@@ -33,7 +33,7 @@ export async function especificacaoErp(origem = 'https://ottogestao.com.br') {
   return {
     openapi: '3.1.0',
     info: { title: 'Otto ERP API', version: VERSAO_ERP, description: 'Cadastros, vendas, orçamentos, ordens de serviço, contratos, compras, estoque, financeiro, conciliação, planejamento, NFS-e (simulada) e relatórios do ERP do Otto. '
-      + 'Autentique com uma chave (Analytics → API e chaves, escopos erp:leitura e erp:escrita) no cabeçalho Authorization: Bearer otto_sk_…. A chave age como quem a criou, com o perfil dessa pessoa (capacidades) e só na empresa em que foi criada. '
+      + 'Autentique com uma chave (Configurações › Tokens, escopos erp:leitura e erp:escrita) no cabeçalho Authorization: Bearer otto_sk_…. A chave age como quem a criou, com o perfil dessa pessoa (capacidades) e só na empresa em que foi criada. '
       + 'Gravações aceitam Idempotency-Key. Alterações usam a versão lida (expectedVersion) ou o ETag (If-Match) e respondem 409 VERSION_CONFLICT se alguém alterou antes. Períodos fechados respondem 409 PERIOD_CLOSED. '
       + 'Erros: { "error": { "code", "message", "details" } }. As mesmas operações existem no conector do Claude/ChatGPT (x-ferramenta-mcp) e no CLI (x-cli).' },
     servers: [{ url: origem + BASE_ERP }],

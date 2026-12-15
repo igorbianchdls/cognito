@@ -54,7 +54,7 @@ curl -X POST -H "Authorization: Bearer $OTTO_API_KEY" -H "content-type: applicat
         </section>
         <section id="autenticacao" className="grid gap-2 text-[14px] text-[#444]">
           <h2 className="text-[20px] font-semibold text-[#111]">Autenticação</h2>
-          <p>Crie uma chave em <b>Analytics → API e chaves</b> com acesso ao ERP (só lê, ou lê e altera) e envie <code>Authorization: Bearer otto_sk_…</code>. A chave age como a pessoa que a criou, só na empresa em que foi criada,
+          <p>Crie uma chave em <b>Configurações › Tokens</b> com acesso ao ERP (só lê, ou lê e altera) e envie <code>Authorization: Bearer otto_sk_…</code>. A chave age como a pessoa que a criou, só na empresa em que foi criada,
             com o perfil dela: quem não baixa títulos não baixa pela API; quem é vendedor restrito só vê as próprias vendas. Se a pessoa sair da empresa, a chave para.</p>
           <p>Escopos: <code>erp:leitura</code> (GET) e <code>erp:escrita</code> (o resto). Até 120 pedidos por minuto por chave (acima, 429). Consultas: até 10 s; gravações: até 30 s.</p>
         </section>

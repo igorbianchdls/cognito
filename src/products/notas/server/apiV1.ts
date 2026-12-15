@@ -65,7 +65,7 @@ export function especificacaoNotas(origem = 'https://ottogestao.com.br') {
   return {
     openapi: '3.1.0',
     info: { title: 'Otto Notas API', version: VERSAO_NOTAS, description: 'Páginas, bases de dados, comentários, histórico, compartilhamento e artefatos das Notas do Otto. '
-      + 'Autentique com uma chave (Analytics → API e chaves, escopos notas:leitura e notas:escrita) no cabeçalho Authorization: Bearer otto_sk_…: a chave age como quem a criou (Particular, acesso restrito e convites valem). '
+      + 'Autentique com uma chave (Configurações › Tokens, escopos notas:leitura e notas:escrita) no cabeçalho Authorization: Bearer otto_sk_…: a chave age como quem a criou (Particular, acesso restrito e convites valem). '
       + 'Conteúdo em Markdown na entrada e na saída; as gravações entram no documento colaborativo, sem derrubar quem está editando. Gravações aceitam Idempotency-Key. Erros: { "erro": "mensagem" }.' },
     servers: [{ url: origem + BASE_NOTAS }],
     components: {

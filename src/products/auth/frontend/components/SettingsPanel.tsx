@@ -496,7 +496,7 @@ export default function SettingsPanel({
                   <ShortcutRow
                     href="/configuracoes/api"
                     icon={KeyRound}
-                    title="API e chaves"
+                    title="Tokens"
                     description="Acesso para agentes de IA e outros sistemas."
                   />
                 </div>

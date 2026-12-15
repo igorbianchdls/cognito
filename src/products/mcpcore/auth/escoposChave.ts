@@ -27,5 +27,5 @@ export function exigirEscopoDaChave(principal: PluginPrincipal, name: string, wr
   if (ferramentaPermitida(principal, name, write)) return
   const produto = produtoDaFerramenta(name)
   throw new PluginError('INSUFFICIENT_SCOPE', produto === 'indisponivel' ? 'Esta ferramenta não está disponível com chave de API.'
-    : `Esta chave não tem o escopo ${produto}:${write ? 'escrita' : 'leitura'}. Crie uma chave com esse escopo em Configurações › API e chaves.`, 403)
+    : `Esta chave não tem o escopo ${produto}:${write ? 'escrita' : 'leitura'}. Crie uma chave com esse escopo em Configurações › Tokens.`, 403)
 }

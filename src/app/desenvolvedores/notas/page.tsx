@@ -55,7 +55,7 @@ curl -X POST -H "Authorization: Bearer $OTTO_API_KEY" -H "content-type: applicat
         </section>
         <section id="autenticacao" className="grid gap-2 text-[14px] text-[#444]">
           <h2 className="text-[20px] font-semibold text-[#111]">Autenticação</h2>
-          <p>Crie uma chave em <b>Analytics → API e chaves</b> com acesso às Notas (só lê, ou lê e altera) e envie <code>Authorization: Bearer otto_sk_…</code>. A chave age como a pessoa que a criou:
+          <p>Crie uma chave em <b>Configurações › Tokens</b> com acesso às Notas (só lê, ou lê e altera) e envie <code>Authorization: Bearer otto_sk_…</code>. A chave age como a pessoa que a criou:
             vê o espaço Equipe, o Particular dela e as páginas restritas em que ela é convidada — nada mais. Até 120 pedidos por minuto por chave.</p>
         </section>
         <section id="gravar-com-seguranca" className="grid gap-2 text-[14px] text-[#444]">

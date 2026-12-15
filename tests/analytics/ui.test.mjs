@@ -339,11 +339,13 @@ describe('Analytics na tela', () => {
     await cel.foto('11-celular'); assert.deepEqual([...erros, ...cel.erros], []); await cel.ctx.close(); void foto
   })
 
-  test('API e chaves: criar a chave, usar na API e no CLI, revogar; documentação pública', async () => {
+  test('Tokens: criar o token, usar na API e no CLI, revogar; documentação pública', async () => {
     const { p, ctx, erros, foto } = await tela('/configuracoes/api?produto=analytics')
-    await p.getByLabel('Nome da chave').fill('Teste de tela')
-    await p.getByRole('button', { name: 'Criar chave' }).click()
+    await p.getByRole('button', { name: 'Criar token' }).click()
+    await p.getByRole('dialog').getByLabel('Nome do token').fill('Teste de tela')
+    await p.getByRole('dialog').getByRole('button', { name: 'Criar token' }).click()
     const segredo = (await p.locator('[data-segredo]').textContent()).trim()
+    await p.getByRole('dialog').getByRole('button', { name: 'Pronto' }).click()
     assert.match(segredo, /^otto_sk_[0-9a-f]{40}$/)
     await foto('12-chaves')
     const r = await fetch(`${URL_APP}/api/analytics/v1/sites/${site.id}/relatorios/totais`, { headers: { authorization: `Bearer ${segredo}` } })
@@ -355,9 +357,10 @@ describe('Analytics na tela', () => {
     const saida = execFileSync(process.execPath, ['public/sdk/otto-cli.mjs', 'relatorio', '--site', site.id, '--nome', 'canais'], { env: { ...process.env, OTTO_API_KEY: segredo, OTTO_API_URL: URL_APP }, encoding: 'utf8' })
     assert.ok(Array.isArray(JSON.parse(saida).linhas))
     assert.match(execFileSync(process.execPath, ['public/sdk/otto-cli.mjs', 'ajuda'], { env: { ...process.env, OTTO_API_URL: URL_APP }, encoding: 'utf8' }), /listar-sites/)
-    p.once('dialog', d => void d.accept())
-    await p.locator('[data-chave]').filter({ hasText: 'Teste de tela' }).getByRole('button', { name: 'Revogar' }).click()
-    await p.locator('[data-chave]').filter({ hasText: 'Teste de tela' }).getByText('revogada').waitFor()
+    await p.getByRole('button', { name: 'Ações de Teste de tela' }).click()
+    await p.getByRole('menuitem', { name: 'Revogar' }).click()
+    await p.getByRole('dialog').getByRole('button', { name: 'Revogar' }).click()
+    await p.locator('[data-chave]').filter({ hasText: 'Teste de tela' }).getByText('revogado', { exact: true }).waitFor()
     assert.equal((await fetch(`${URL_APP}/api/analytics/v1/sites`, { headers: { authorization: `Bearer ${segredo}` } })).status, 401)
     await p.goto(`${URL_APP}/desenvolvedores/analytics`, { waitUntil: 'domcontentloaded' })
     await p.getByRole('heading', { name: /API do Analytics/ }).waitFor()

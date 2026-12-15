@@ -57,7 +57,7 @@ export function especificacaoCrm(origem = 'https://ottogestao.com.br') {
   return {
     openapi: '3.1.0',
     info: { title: 'Otto CRM API', version: VERSAO_CRM, description: 'Atendimento (WhatsApp, Instagram, Messenger), contatos, empresas, negócios, atividades, campos personalizados, pontuação, segmentos, ligação com o ERP e webhooks do CRM do Otto. '
-      + 'Autentique com uma chave (Analytics → API e chaves, escopos crm:leitura e crm:escrita) no cabeçalho Authorization: Bearer otto_sk_…: a chave age como quem a criou, com o perfil dela na empresa. '
+      + 'Autentique com uma chave (Configurações › Tokens, escopos crm:leitura e crm:escrita) no cabeçalho Authorization: Bearer otto_sk_…: a chave age como quem a criou, com o perfil dela na empresa. '
       + `Gravações aceitam Idempotency-Key. Erros: { "erro": "mensagem", "codigo": "…" }. Webhooks de saída: ${EVENTOS_CRM.join(', ')}.` },
     servers: [{ url: origem + BASE_CRM }],
     components: {
