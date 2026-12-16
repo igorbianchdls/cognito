@@ -102,6 +102,11 @@ async function fiscalConfig(client:SQLClient,company:number){
   nfse_rota,serie_dps_governo,serie_dps_governo_teste,governo_informar_im,percentual_tributos_aproximado
   FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1`,[company]))[0]||null
 }
+// MEI recolhe o ISS no DAS mensal: a nota não destaca alíquota nem valor de ISS, e não há ISS retido
+// (o XML do governo também não leva pAliq para MEI). Vale na criação e na edição, venha da tela ou do conector.
+function issDoRegime(config:Row|null,data:ReturnType<typeof serviceInvoiceInputSchema.parse>){
+ return config?.regime_tributario==='mei'?{...data,aliquota_iss:0,iss_retido:false}:data
+}
 function issuerSnapshot(config:Row|null,company:number,sim=true){
  const markers=sim?markersOf({}):{}
  return config?{nome:config.razao_social,razao_social:config.razao_social,nome_fantasia:config.nome_fantasia,cnpj:config.cnpj,inscricao_municipal:config.inscricao_municipal,
@@ -154,9 +159,10 @@ async function children(client:SQLClient,company:number,actor:number,row:Row,ref
   totals.retencoes_federais.irrf,totals.retencoes_federais.inss,totals.retencoes_federais.pis,totals.retencoes_federais.cofins,totals.retencoes_federais.csll,totals.valor_liquido,JSON.stringify(markersOf(row)),actor])
 }
 export async function createServiceInvoice(company:number,actor:number,input:ServiceInvoiceInput,key:string){
- context(company,actor);invoiceKeySchema.parse(key);const data=serviceInvoiceInputSchema.parse(input),total=serviceInvoiceTotals(data)
+ context(company,actor);invoiceKeySchema.parse(key);const parsed=serviceInvoiceInputSchema.parse(input)
  return withTransaction(async client=>{
   const config=await fiscalConfig(client,company)
+  const data=issDoRegime(config,parsed),total=serviceInvoiceTotals(data)
   // A nota nasce no provedor da configuração fiscal da empresa; sem configuração (ou no simulador), é simulada.
   const real=Boolean(config&&config.provedor&&config.provedor!==SIMULATOR)
   const external=(real?'nfse-':'sim-nfse-')+fingerprint({company,key})
@@ -189,8 +195,9 @@ export async function createServiceInvoice(company:number,actor:number,input:Ser
  })
 }
 export async function editServiceInvoice(company:number,actor:number,id:number,input:ServiceInvoiceInput,key:string,expected:number){
- context(company,actor);invoiceKeySchema.parse(key);const data=serviceInvoiceInputSchema.parse(input),payload={dados:data,versao:expected}
+ context(company,actor);invoiceKeySchema.parse(key);const parsed=serviceInvoiceInputSchema.parse(input)
  return withTransaction(async client=>{
+  const data=issDoRegime(await fiscalConfig(client,company),parsed),payload={dados:data,versao:expected}
   const row=await noteRow(client,company,id,true)
   if(await replay(client,company,actor,row,'editar',key,payload))return {record:publicRecord(row),reused:true}
   version(row,expected)
@@ -599,7 +606,8 @@ export async function suggestServiceInvoiceFields(company:number,clienteId:numbe
   const municipio=doCliente?{codigo:String(customer.codigo_municipio),nome:String(customer.cidade||''),uf:String(customer.uf||''),origem:'cliente' as const}
    :/^\d{7}$/.test(String(config?.endereco_codigo_municipio||''))?{codigo:String(config!.endereco_codigo_municipio),nome:String(config!.endereco_municipio||''),uf:String(config!.endereco_uf||''),origem:'empresa' as const}:null
   if(!municipio)avisos.push('Cadastre o município da empresa nos dados fiscais.')
-  return {municipio,aliquota_iss:config?.aliquota_iss_padrao==null?null:Number(config.aliquota_iss_padrao),avisos}
+  // MEI: sem alíquota (o ISS vai no DAS).
+  return {municipio,aliquota_iss:config?.regime_tributario==='mei'||config?.aliquota_iss_padrao==null?null:Number(config.aliquota_iss_padrao),avisos}
  })
 }
 export async function listServiceInvoices(company:number,input:{busca?:string;status?:string;inicio?:string;fim?:string;pagina?:number;por_pagina?:number;kpi?:string}={}){

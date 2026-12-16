@@ -117,8 +117,9 @@ export function buildDps(input: DpsInput) {
     `Informe o código de tributação nacional (6 dígitos, item da LC 116) no serviço "${service.nome}".`)
   require(/^\d{7}$/.test(input.municipioPrestacao), 'serv.locPrest.cLocPrestacao', 'Código IBGE do local da prestação deve ter 7 dígitos.')
   require(input.totals.total > 0, 'valores.vServPrest.vServ', 'O valor dos serviços deve ser maior que zero.')
-  // ISS: 2% a 5% (LC 116, art. 8º-A); no Simples/MEI a alíquota vem da faixa do Simples, ainda nesse intervalo.
-  require(input.aliquotaIss >= 2 && input.aliquotaIss <= 5, 'valores.trib.tribMun.pAliq', 'Alíquota de ISS deve estar entre 2% e 5%.')
+  // ISS: 2% a 5% (LC 116, art. 8º-A); no Simples a alíquota vem da faixa do Simples, ainda nesse intervalo.
+  // MEI não destaca alíquota: o ISS é recolhido no DAS mensal.
+  if (config.regime_tributario !== 'mei') require(input.aliquotaIss >= 2 && input.aliquotaIss <= 5, 'valores.trib.tribMun.pAliq', 'Alíquota de ISS deve estar entre 2% e 5%.')
   // NS-15 (regras/notas-servico.ts): "hoje" é o da empresa (GE-01), recebido em input.hoje.
   const competencia = validarCompetencia({ competencia: input.competencia, hoje: input.hoje ?? input.emitidaEm.slice(0, 10) })
   require(competencia.ok, 'infDPS.dCompet', competencia.ok ? '' : competencia.mensagem)

@@ -293,6 +293,9 @@ async function main(){
   assert(!r.pendencias.some(p=>/chave/i.test(p.mensagem)&&p.nivel==='bloqueia'),JSON.stringify(r.pendencias))
   let n=await create()
   assert.deepEqual([n.provedor,n.rota_emissao.destino],['governo_nacional','governo']);assert.match(n.rota_emissao.motivo,/MEI/)
+  // MEI recolhe o ISS no DAS: a alíquota enviada (5%) é ignorada e a nota não destaca ISS.
+  const salva=await as(()=>repo.getServiceInvoice(1,Number(n.id)))
+  assert.deepEqual([salva.input.aliquota_iss,Number(salva.totals.valor_iss),Number(salva.totals.valor_liquido)],[0,0,Number(salva.record.valor_total)],'MEI sem ISS destacado')
   gov.consulta400=true;n=(await act(n,'emitir')).record
   assert.equal(n.status,'emitida','consulta da DPS recusada (400) não para o envio');assert.equal(gov.consultasAdn,consultas,'MEI não consulta o município')
   // Sem o DANFSe guardado (nota antiga) e sem certificado: o PDF sai do XML já guardado, sem chamar o governo.
@@ -302,6 +305,12 @@ async function main(){
   await db.query(`UPDATE erp.certificados_fiscais SET ativo=false,substituido_em=now() WHERE empresa_id=1`)
   // Consulta só de leitura (link público, conector): sai na hora do XML guardado, sem gravar; a leitura com escrita guarda.
   const contar=async()=>(await db.query(`SELECT count(*)::int n FROM erp.notas_fiscais_arquivos WHERE nota_fiscal_id=$1 AND finalidade='documento_auxiliar'`,[n.id])).rows[0].n
+  // E-mail ao cliente: leva o DANFSe montado do XML mesmo sem o PDF guardado.
+  let mail=null
+  const docsRepo=load('@/products/erp/server/fiscal/fiscalDocumentsRepository')
+  const enviado=await as(()=>docsRepo.emailFiscalDocument(1,1,Number(n.id),{para:'cliente@example.invalid'},{send:async(url,init)=>{mail=JSON.parse(init.body);return Response.json({MessageId:'m1'})},
+   ses:{region:'us-east-1',accessKeyId:'AKIATEST',secretAccessKey:'segredo',endpoint:'https://ses.test'},from:'notas@empresa.test'}))
+  assert.deepEqual(enviado.anexos,[`NFSe-${n.numero}.pdf`,`NFSe-${n.numero}.xml`]);assert.match(Buffer.from(mail.Content.Raw.Data,'base64').toString(),/application\/pdf/)
   const leitura=await runWithErpDatabaseContext({tenantId:1,userId:1,timeZone:'America/Recife',readOnly:true},()=>repo.getServiceInvoicePdf(1,Number(n.id)))
   assert.equal(leitura.name,`NFSe-${n.numero}.pdf`);assert.match(leitura.bytes.toString('latin1'),/\(DANFSe v2\.0\)/);assert.equal(await contar(),0,'só leitura: não grava')
   const regerado=await as(()=>repo.getServiceInvoicePdf(1,Number(n.id)))

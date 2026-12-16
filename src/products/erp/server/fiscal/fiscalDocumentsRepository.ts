@@ -6,7 +6,7 @@ import {runQuery} from '@/lib/postgres'
 import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
 import {ErpDomainError} from '../../shared/erpErrors'
 import {sesConfig,signAws,type SesConfig} from '@/products/automacoes/server/email'
-import {listOfficialFiles,readOfficialDocument,readOfficialFile} from './documentosOficiais'
+import {danfseName,listOfficialFiles,readOfficialDocument,readOfficialFile,renderStoredDanfse} from './documentosOficiais'
 import {getProductInvoiceFile} from './nfe/productInvoiceRepository'
 
 type Row=Record<string,unknown>
@@ -121,7 +121,11 @@ export async function emailFiscalDocument(company:number,actor:number,id:number,
  if(!ses||!from)throw new ErpDomainError('INVALID_STATE','O envio de e-mail das notas ainda não foi ligado no servidor (Amazon SES e o remetente em ERP_FISCAL_EMAIL_FROM).',409)
  const attachments:Array<{name:string;contentType:string;bytes:Buffer}>=[]
  if(note.tipo==='nfse'){
-  for(const kind of ['pdf','xml'] as const){const file=await readOfficialDocument(company,id,kind);if(file)attachments.push({name:file.name,contentType:file.contentType,bytes:file.bytes})}
+  let pdf:{name:string;contentType:string;bytes:Buffer}|null=await readOfficialDocument(company,id,'pdf')
+  // NFS-e do governo: o DANFSe é do ERP. Se a versão atual (ex.: a cancelada) ainda não foi guardada, monta do XML autorizado.
+  if(note.provedor==='governo_nacional'&&(!pdf||pdf.name!==danfseName(note)))pdf=await renderStoredDanfse(company,note)??pdf
+  const xml=await readOfficialDocument(company,id,'xml')
+  for(const file of [pdf,xml])if(file)attachments.push({name:file.name,contentType:file.contentType,bytes:file.bytes})
  }else{
   for(const kind of ['danfe','xml'] as const){const file=await getProductInvoiceFile(company,id,kind);attachments.push({name:file.name,contentType:file.contentType,bytes:file.bytes})}
  }

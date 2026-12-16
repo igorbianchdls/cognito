@@ -78,7 +78,7 @@ const fields:Record<string,string>={
  cenario:'sucesso -> emitida; rejeicao -> falha; demora/timeout -> aguardando_retorno. Padrão sucesso. Nunca refaça emissão pendente; use consultar_nota_servico após revisão.',
  modelo_emissao:'nfse_nacional (padrão) ou nfse_municipal. O envio segue o provedor dos dados fiscais da empresa (simulador ou real); este campo não troca o provedor.',
  codigo_municipio_prestacao:'Código IBGE de 7 dígitos do município onde o serviço foi prestado. Não é CEP nem nome da cidade; não invente.',
- aliquota_iss:'Percentual: 5 significa 5%, não 0.05. A emissão aceita 2 a 5; omitir resulta em 0 no rascunho, não infere alíquota fiscal.',
+ aliquota_iss:'Percentual: 5 significa 5%, não 0.05. A emissão aceita 2 a 5; omitir resulta em 0 no rascunho, não infere alíquota fiscal. Empresa MEI: ignorada e gravada como 0 (o ISS vai no DAS).',
  iss_retido:'Retenção de ISS pelo cliente; exige tomador pessoa jurídica quando true. Não presumir retenção.',
  retencoes_federais:'Percentuais de IRRF/INSS/PIS/COFINS/CSLL sobre o total dos serviços; 1.5 significa 1,5%. Apenas para tomador pessoa jurídica; não inferir taxas.',
  irrf:'Percentual de IRRF: 1.5 significa 1,5%, não valor em reais.',inss:'Percentual de INSS, não valor em reais.',pis:'Percentual de PIS, não valor em reais.',cofins:'Percentual de COFINS, não valor em reais.',csll:'Percentual de CSLL, não valor em reais.',
