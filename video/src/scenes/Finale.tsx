@@ -7,96 +7,126 @@ import { Wordmark } from "../components/Wordmark";
 import { C, INTER, SERIF, THIN_SERIF } from "../theme";
 import { clamp, easeInOut, easeOut, kf, rng, pop } from "../util";
 import { useT } from "./common";
+import { Plate, Track, Tracked } from "../components/Tracked";
+import SHEET_TRACK from "../track/sheet.json";
 
 export const GRID: [number, number] = [78.2, 85.6];
 export const CELEBRATE: [number, number] = [85.5, 87.6];
 export const FACES: [number, number] = [87.3, 90.9];
 export const CAROUSEL: [number, number] = [90.8, 96.45];
 
-const LABELS = ["Stitch incoming!", undefined, "Paw Licking and Ear Scratching? Change their diet now!", "Here are 3 reasons you need Creative Fabrica", undefined, "The best workout hack for busy moms!", undefined, "POV: You write on paper and it's searchable in seconds", undefined, undefined];
+/**
+ * 1:18 — antes: 10 anúncios por semana; com Parker: 100.
+ * Geometria medida no original (scratchpad rects*.py): de 80,8 s em diante tudo é uma
+ * grade única de 9 colunas (passo 1,22 w, linhas a 2,07 w) e a câmera só recua; antes
+ * disso os 5 primeiros cards têm caminhos próprios.
+ */
+// câmera da grade: largura do card na tela e centro da coluna 0 / linha 0
+const CAM_T = [80.8, 81.1, 81.5, 81.9, 82.3, 82.5, 82.7, 83.0, 83.3, 83.6, 84.0, 84.5, 85.0, 85.6];
+const CAM_W = [277, 262, 257, 248, 220, 182, 149.5, 126, 110, 98, 92, 87, 86, 85];
+const CAM_X = [325, 323, 327, 336, 346, 349, 360, 396, 445, 483, 514, 534, 542, 546];
+const CAM_Y = [291, 275, 274, 275, 275, 280, 276, 256, 219, 207, 188, 186, 187, 187];
+const PX = 1.22;
+const PY = 2.07;
+const cam = (t: number) => ({ w: kf(t, CAM_T, CAM_W, easeInOut), x: kf(t, CAM_T, CAM_X, easeInOut), y: kf(t, CAM_T, CAM_Y, easeInOut) });
+const cell = (t: number, c: number, r: number) => {
+  const k = cam(t);
+  return { x: k.x + c * PX * k.w, y: k.y + r * PY * k.w, w: k.w };
+};
+// caminhos medidos dos cards grandes (centro x, centro y, largura), até entrarem na grade
+const BIG: { t: number[]; x: number[]; y: number[]; w: number[] }[] = [
+  { t: [78.2, 78.4, 78.6, 79.0, 79.3, 79.6, 79.9, 80.2, 80.5], x: [980, 988, 992, 949, 498, 419, 417, 412, 348], y: [700, 560, 544, 525, 549, 555, 553, 530, 365], w: [500, 520, 520, 538, 564, 526, 511, 488, 343] },
+  { t: [79.15, 79.35, 79.6, 79.9, 80.2, 80.5], x: [1750, 1250, 997, 994, 966, 759], y: [600, 580, 564, 536, 530, 365], w: [520, 530, 514, 509, 488, 342] },
+  { t: [79.75, 79.95, 80.2, 80.5], x: [1950, 1650, 1520, 1163], y: [580, 570, 560, 367], w: [500, 500, 488, 342] },
+  { t: [80.35, 80.5], x: [1850, 1606], y: [420, 384], w: [343, 343] },
+  { t: [80.62, 80.8], x: [1900, 1690], y: [300, 294], w: [276, 276] },
+];
+// mascote: entra à esquerda, atravessa a grade e vira o selo da estante (medido)
+const M_T = [81.9, 82.3, 82.5, 82.7, 82.9, 83.1, 83.3, 83.6, 84.0];
+const M_X = [274, 274, 300, 520, 1440, 1560, 1540, 1500, 1460];
+const M_Y = [765, 765, 740, 760, 420, 160, 160, 100, 62];
+const M_S = [364, 364, 330, 310, 330, 250, 210, 180, 92];
 
-/** 1:18 — antes: 10 anúncios por semana; com Parker: 100. */
 // passagem do mascote do Grid para o Celebrate (o Celebrate continua do último ponto)
 const HANDOFF_T = [85.15, 85.3, 85.4, 85.5];
 const HANDOFF_X = [2150, 1900, 1500, 1300];
 const HANDOFF_Y = [900, 820, 810, 760];
 
+const GridCard: React.FC<{ x: number; y: number; w: number; op: number; src?: string; clip?: string; rot?: number; blur?: number }> = ({ x, y, w, op, src, clip, rot = 0, blur = 0 }) => (
+  <PhoneCard w={w} h={w * 1.77} seed={0} src={src} clip={clip} clipStart={Math.round((80.8 - GRID[0]) * 30)} radius={w * 0.06} style={{ left: x - w / 2, top: y - (w * 1.77) / 2, opacity: op, transform: rot ? `rotate(${rot}deg)` : undefined, filter: blur > 0.2 ? `blur(${blur}px)` : undefined }} />
+);
+
 export const Grid: React.FC = () => {
   const t = useT(GRID[0]);
-  // Fase A: cards grandes entram (1, 2, 3)
-  // medido no original: o 1º card fica sozinho no centro; o 2º entra em 79,15 s e o 3º em 79,75 s
-  const BIG_AT = [78.2, 79.15, 79.75];
-  const big = (i: number) => kf(t, [BIG_AT[i], BIG_AT[i] + 0.4], [0, 1], easeOut);
-  const toGrid = kf(t, [80.3, 80.8], [0, 1], easeInOut);
-  // Fase B: 10 cards em 2 linhas → câmera recua e a estante roxa enche com 100.
-  const camOut = kf(t, [82.15, 83.45], [0, 1], easeInOut);
-  const rack = kf(t, [82.3, 82.8], [0, 1], easeOut);
-  const fill = kf(t, [82.6, 84.4], [0, 1]);
-  const mascot = kf(t, [81.9, 82.2], [0, 1], easeOut);
-  const exit = kf(t, [85.1, 85.6], [0, 1], easeInOut);
-
-  // geometria da grade final de 10 (em px da tela, antes do zoom-out)
-  const g = (i: number) => {
-    const c = i % 5;
-    const r = Math.floor(i / 5);
-    return { x: 190 + c * 192, y: 380 + r * 342, w: 170 };
-  };
-  // posições dos 3 cards grandes já convertidas para o espaço da cena (zoom inicial 1.45)
-  const bigPos = [
-    { x: 191, y: 551, w: 331 },
-    { x: 574, y: 551, w: 331 },
-    { x: 946, y: 551, w: 331 },
-  ];
-  // a câmera acompanha os cards grandes conforme entram, depois assenta na grade
-  const s0 = kf(t, [78.2, 79.6, 80.2, 80.8], [1.45, 1.45, 1.54, 1.45], easeInOut);
-  const fx0 = kf(t, [78.2, 79.15, 79.56, 80.19, 80.8], [191, 191, 547, 564, 574], easeInOut);
-  const s = s0 + (0.48 - s0) * camOut;
-  const fx = fx0 + (960 - fx0) * camOut;
-  const fy = 551 + (1122 - 551) * camOut;
-  const r = rng(9);
+  const k = cam(t);
+  // estante roxa: sobe de baixo entre 82,4 e 82,95 s
+  // a estante de cima entra pela direita; a de baixo sobe depois (medido)
+  const rackTop = kf(t, [82.35, 82.75], [0, 1], easeOut);
+  const rack = kf(t, [82.75, 83.15], [0, 1], easeOut);
+  const head = kf(t, [83.45, 83.9], [0, 1], easeOut);
+  const pad = 0.4 * k.w;
+  const half = k.w / 2;
+  const hh = (k.w * 1.77) / 2;
+  const c0 = cell(t, 0, 0);
+  const c5 = cell(t, 5, 0);
+  const c8 = cell(t, 8, 1);
+  const r2 = cell(t, 0, 2);
+  const rackDy = (1 - rack) * 1100;
+  const rackDx = (1 - rackTop) * 1300;
+  // cards da estante: 8 no canto superior direito + linhas 2..6 inteiras
+  const cells: [number, number][] = [...Array.from({ length: 8 }, (_, i) => [5 + (i % 4), Math.floor(i / 4)] as [number, number]), ...Array.from({ length: 45 }, (_, i) => [i % 9, 2 + Math.floor(i / 9)] as [number, number])];
+  const ms = kf(t, M_T, M_S, easeInOut);
   return (
     <AbsoluteFill>
       <Checker a={C.yellow} b={C.yellowDark} cell={70} />
-      <div style={{ position: "absolute", left: 0, top: 0, width: 1920, height: 1080, transformOrigin: "0 0", transform: `translate(${960 - fx * s}px, ${540 - fy * s}px) scale(${s})` }}>
-        {/* bloco "antes" destacado */}
-        <div style={{ position: "absolute", left: 80, top: 190, width: 980, height: 700, borderRadius: 18, background: C.yellowDark, opacity: camOut }} />
-        {/* estante roxa "with Parker": canto superior direito + faixa inferior inteira */}
-        <div style={{ position: "absolute", left: 1060, top: 190 - (1 - rack) * 40, width: 780, height: 760, background: "#7B6BC4", borderRadius: 18, opacity: rack }} />
-        <div style={{ position: "absolute", left: 80, top: 890 + (1 - rack) * 60, width: 1760, height: 1500, background: "#7B6BC4", borderRadius: 18, opacity: rack }} />
-        <div style={{ position: "absolute", top: 60, left: 1160, fontFamily: INTER, fontWeight: 900, fontSize: 76, color: "#fff", letterSpacing: "0.02em", opacity: camOut }}>WITH PARKER</div>
-        <div style={{ position: "absolute", top: 30, left: 1740, width: 170, height: 170, borderRadius: 85, background: "#7B6BC4", display: "flex", alignItems: "center", justifyContent: "center", opacity: camOut }}>
-          <MascotHead size={140} shadow={false} />
+      {/* estante: parte de cima à direita + parte de baixo inteira */}
+      <div style={{ position: "absolute", left: c5.x - half - 0.1 * k.w + rackDx, top: c0.y - hh - 0.6 * k.w, width: c8.x - c5.x + k.w + 0.1 * k.w + pad, height: c8.y - c0.y + 2 * hh + 0.6 * k.w, background: "#7B6BC4", borderRadius: 0.2 * k.w, opacity: rackTop > 0 ? 1 : 0 }} />
+      <div style={{ position: "absolute", left: c0.x - half - pad, top: r2.y - hh - 0.15 * k.w + rackDy, width: c8.x - c0.x + k.w + 2 * pad, height: 1400, background: "#7B6BC4", borderRadius: 0.2 * k.w, opacity: rack > 0 ? 1 : 0 }} />
+      <div style={{ position: "absolute", left: c5.x - half, top: c0.y - 1.47 * k.w - 0.37 * k.w - (1 - head) * 40, fontFamily: INTER, fontWeight: 900, fontSize: 0.62 * k.w, lineHeight: 1, color: "#fff", letterSpacing: "0.02em", opacity: head }}>WITH PARKER</div>
+      {cells.map(([c, r], i) => {
+        const p = cell(t, c, r);
+        const at = r < 2 ? 82.5 + (c - 5) * 0.07 + r * 0.12 : 83.05 + (r - 2) * 0.3 + c * 0.04;
+        const a = kf(t, [at, at + 0.25], [0, 1], easeOut);
+        const shown = r < 2 ? rackTop : rack;
+        // furo quadrado na estante enquanto o card ainda não chegou
+        const hole = 0.42 * k.w * (1 - a);
+        return a <= 0 ? (shown > 0 ? <div key={`h${i}`} style={{ position: "absolute", left: p.x - hole / 2 + (r < 2 ? rackDx : 0), top: p.y - hole / 2 + (r < 2 ? 0 : rackDy), width: hole, height: hole, background: C.yellow }} /> : null) : <GridCard key={`p${i}`} x={p.x} y={p.y + (1 - a) * (r < 2 ? -0.3 : 0.3) * k.w} w={p.w * (0.85 + 0.15 * a)} op={a} src={`media/grid/p${String(i % 35).padStart(2, "0")}.jpg`} />;
+      })}
+      {/* os 10 cards "antes" */}
+      {Array.from({ length: 10 }).map((_, i) => {
+        const g = cell(t, i % 5, Math.floor(i / 5));
+        let x = g.x;
+        let y = g.y;
+        let w = g.w;
+        let op = 1;
+        let blur = 0;
+        const B = BIG[i];
+        if (B && t < 80.8) {
+          // segue o caminho medido e emenda na posição da grade em 80,8 s
+          const g8 = cell(80.8, i % 5, 0);
+          const T = [...B.t, 80.8];
+          x = kf(t, T, [...B.x, g8.x], easeInOut);
+          y = kf(t, T, [...B.y, g8.y], easeInOut);
+          w = kf(t, T, [...B.w, g8.w], easeInOut);
+          op = kf(t, [B.t[0], B.t[0] + 0.18], [0, 1]);
+          blur = i === 0 ? kf(t, [78.2, 78.45], [12, 0]) : 0;
+        } else if (!B) {
+          // segunda linha sobe de baixo, coluna a coluna
+          const a = kf(t, [80.62 + (i - 5) * 0.04, 80.95 + (i - 5) * 0.04], [0, 1], easeOut);
+          y += (1 - a) * 320;
+          op = a;
+        }
+        if (op <= 0) return null;
+        const clip = i < 6 ? `grid${i}` : undefined;
+        return <GridCard key={i} x={x} y={y} w={w} op={op} blur={blur} clip={clip} src={clip ? undefined : `media/grid/b${i}.jpg`} />;
+      })}
+      {/* selo do mascote na estante */}
+      <div style={{ position: "absolute", left: 1452 - 0.6 * k.w, top: c0.y - 1.37 * k.w - 0.6 * k.w, width: 1.2 * k.w, height: 1.2 * k.w, borderRadius: "50%", background: "#7B6BC4", opacity: head }} />
+      {t > 81.9 && t < 85.12 && (
+        <div style={{ position: "absolute", left: kf(t, M_T, M_X, easeInOut) - ms / 2, top: kf(t, M_T, M_Y, easeInOut) - ms / 2, transform: `scale(${pop(t, 81.9, 0.45, 0.5)}) rotate(${kf(t, M_T, [-6, -4, 4, 8, 10, 6, 2, 0, 0], easeInOut)}deg)` }}>
+          <MascotHead size={ms} shadow={t < 83.5} />
         </div>
-        {/* 90 cards extras enchendo a estante */}
-        {Array.from({ length: 8 + 9 * 4 + 9 }).map((_, i) => {
-          let cx: number;
-          let cy: number;
-          if (i < 8) {
-            cx = 1150 + (i % 4) * 192;
-            cy = 380 + Math.floor(i / 4) * 342;
-          } else {
-            const k = i - 8;
-            cx = 190 + (k % 9) * 192;
-            cy = 1064 + Math.floor(k / 9) * 342;
-          }
-          const appear = kf(fill, [i / 53, i / 53 + 0.1], [0, 1], easeOut);
-          return <PhoneCard key={i} w={170} h={300} seed={700 + i} radius={8} label={r() > 0.75 ? "Did you know?" : undefined} style={{ left: cx - 85, top: cy - 150, opacity: appear, transform: `scale(${0.6 + 0.4 * appear})` }} />;
-        })}
-        {/* 10 cards "antes" */}
-        {Array.from({ length: 10 }).map((_, i) => {
-          const gp = g(i);
-          const bp = bigPos[i] ?? gp;
-          const appear = i < 3 ? big(i) : kf(t, [80.4 + (i - 3) * 0.08, 80.8 + (i - 3) * 0.08], [0, 1], easeOut);
-          const x = bp.x + (gp.x - bp.x) * toGrid;
-          const y = bp.y + (gp.y - bp.y) * toGrid;
-          const w = bp.w + (gp.w - bp.w) * toGrid;
-          const rot = i < 3 ? (1 - appear) * 8 + (1 - toGrid) * [0, -3, 2][i] : 0;
-          return <PhoneCard key={i} w={w} h={w * 1.78} seed={600 + i} clip={i < 6 ? `grid${i}` : undefined} label={LABELS[i]} labelColor={i === 0 ? "#e0283c" : "#fff"} radius={w * 0.06} style={{ left: x - w / 2, top: y - (w * 1.78) / 2, opacity: kf(appear, [0, 0.3], [0, 1]), filter: `blur(${(1 - appear) * 10}px)`, transform: `rotate(${rot}deg)` }} />;
-        })}
-        <div style={{ position: "absolute", left: kf(t, [82.2, 82.8], [-16, 330], easeInOut), top: kf(t, [82.2, 82.8], [582, 560], easeInOut), opacity: mascot * (1 - camOut), transform: `scale(${pop(t, 81.9, 0.55, 0.5)}) rotate(${Math.sin(t * 4) * 5}deg)` }}>
-          <MascotHead size={248} />
-        </div>
-      </div>
+      )}
       {/* o fundo amarelo vira roxo enquanto o mascote entra pela direita (medido no original) */}
       <AbsoluteFill style={{ background: C.purple, opacity: kf(t, [85.3, 85.6], [0, 0.55]) }} />
       {t > 85.12 && (
@@ -154,7 +184,7 @@ export const Faces: React.FC = () => {
   // o número entra grande (~540 px de altura) e assenta em ~400 px
   const counterScale = kf(t, [87.4, 87.73, 88.1, 88.6], [1.5, 1.35, 1.05, 1.0], easeOut);
   const counterIn = kf(t, [87.4, 87.7], [0, 1], easeOut);
-  const flash = kf(t, [90.3, 90.9], [0, 1], easeInOut);
+  const flash = kf(t, [90.5, 90.9], [0, 0.6], easeInOut);
   return (
     <AbsoluteFill>
       <Checker />
@@ -186,49 +216,58 @@ export const Faces: React.FC = () => {
 export const Carousel: React.FC = () => {
   const t = useT(CAROUSEL[0]);
   const spin = (t - 90.8) * 55;
-  const scatter = kf(t, [92.6, 93.3], [0, 1], easeInOut);
-  const sheet = kf(t, [93.3, 94.0], [0, 1], easeOut);
-  const cardsOut = kf(t, [94.2, 94.8], [0, 1], easeInOut);
-  const sheetFocus = kf(t, [94.6, 95.3], [0, 1], easeInOut);
+  const scatter = kf(t, [92.4, 92.95], [0, 1], easeInOut);
+  const sheet = kf(t, [93.6, 94.0], [0, 1], easeOut);
+  const cardsOut = kf(t, [94.5, 94.8], [0, 1], easeInOut);
+  // o anel sobe de baixo enquanto os rostos somem (medido: centro em y 920 → 700 → 620 → 520)
+  const ringY = kf(t, [90.8, 91.4, 91.8, 92.6], [920, 700, 620, 520], easeOut);
   const N = 14;
   const scatterPos = [
-    [-620, -330, 260],
-    [-230, -380, 300],
-    [330, -300, 260],
-    [-460, 120, 400],
-    [380, 110, 420],
+    // posições medidas no original em 93,4 s (dx, dy a partir do centro, largura)
+    [-400, -272, 240],
+    [0, -340, 390],
+    [600, -260, 360],
+    [-360, 160, 400],
+    [100, 80, 500],
   ];
   return (
     <AbsoluteFill>
-      <Fill color={C.cream} />
+      <Fill color={C.cream} style={{ opacity: kf(t, [90.8, 91.15], [0.6, 1]) }} />
       {sheet > 0 && (
-        <div style={{ position: "absolute", left: 0, top: 0, width: 1920, height: 1080, transformOrigin: "50% 50%", transform: `translate(${(1 - sheetFocus) * -300}px, ${(1 - sheetFocus) * 380}px) scale(${1.15 - 0.15 * sheetFocus}) rotate(${(1 - sheetFocus) * -2}deg)`, opacity: sheet, filter: `blur(${(1 - sheetFocus) * 2}px)` }}>
-          <Spreadsheet />
-        </div>
+        // a planilha é o screenshot do original (placa) com a câmera rastreada a partir de 94,77 s;
+        // antes disso ela sobe por trás dos retratos. As colunas se preenchem da esquerda para a direita.
+        <AbsoluteFill style={{ transform: `translateY(${(1 - sheet) * 500}px)`, opacity: sheet }}>
+          <Tracked track={SHEET_TRACK as Track} t={Math.max(t, 94.77)}>
+            <Plate name="sheet" track={SHEET_TRACK as Track} />
+            <div style={{ position: "absolute", left: kf(t, [94.8, 95.7], [605, 1950], easeInOut), top: 566, width: 1400, height: 1000, background: "#fefefe" }} />
+          </Tracked>
+        </AbsoluteFill>
       )}
       <AbsoluteFill style={{ perspective: 1600 }}>
         {Array.from({ length: N }).map((_, i) => {
           const a = (i / N) * 360 + spin;
           const rad = (a * Math.PI) / 180;
-          const cx = 960 + Math.sin(rad) * 700;
+          const cx = 960 + Math.sin(rad) * 790;
           const cz = Math.cos(rad) * 500;
           const sp = scatterPos[i % 5];
           const visible = i < 5 ? 1 : 1 - scatter;
           const x = cx + ((960 + sp[0]) - cx) * scatter;
-          const w = 300 + ((sp[2] ?? 300) - 300) * scatter;
-          const y = 540 + sp[1] * scatter + cardsOut * (i % 2 ? 900 : -900);
+          const w = 230 + ((sp[2] ?? 230) - 230) * scatter;
+          // no carrossel os retratos são altos (~1,75); espalhados viram quase quadrados
+          const hr = 1.65 - 0.62 * scatter;
+          const y = ringY + (540 + sp[1] - ringY) * scatter + cardsOut * (i % 2 ? 900 : -900);
           return (
             <div
               key={i}
               style={{
                 position: "absolute",
                 left: x - w / 2,
-                top: y - w * 0.6,
+                top: y - (w * hr) / 2,
                 width: w,
-                height: w * 1.2,
+                height: w * hr,
                 borderRadius: 22,
                 overflow: "hidden",
-                transform: `translateZ(${cz * (1 - scatter)}px) rotateY(${a * (1 - scatter) + (i % 2 ? 6 : -6) * scatter}deg)`,
+                transform: `translateZ(${cz * (1 - scatter)}px) rotateY(${a * (1 - scatter) + (i % 2 ? 6 : -6) * scatter}deg) rotateZ(${[-5, 3, 5, -8, -6][i % 5] * scatter}deg)`,
                 opacity: visible * (1 - cardsOut),
                 boxShadow: "0 14px 30px rgba(0,0,0,0.2)",
                 zIndex: Math.round(cz + 1000),
@@ -243,37 +282,3 @@ export const Carousel: React.FC = () => {
   );
 };
 
-const Spreadsheet: React.FC = () => {
-  const cols = [160, 90, 170, 170, 520, 120, 260];
-  const colColors = [null, null, null, null, "#4a7bd8", "#e0b53a", "#4a7bd8"];
-  return (
-    <div style={{ position: "absolute", left: 140, top: 60, width: 1640, height: 980, background: "#fff", borderRadius: 10, boxShadow: "0 20px 60px rgba(0,0,0,0.15)", fontFamily: INTER, overflow: "hidden" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 18px" }}>
-        <div style={{ width: 24, height: 30, background: "#1fa463", borderRadius: 3 }} />
-        <div style={{ fontSize: 18 }}>Untitled Google Sheet</div>
-      </div>
-      <div style={{ display: "flex", gap: 16, padding: "0 18px 10px 54px", fontSize: 13, color: "#444" }}>
-        {["File", "Edit", "View", "Insert", "Format", "Data", "Tools", "Extensions", "Help"].map((x) => (
-          <span key={x}>{x}</span>
-        ))}
-      </div>
-      <div style={{ height: 36, background: "#eef2f8", margin: "0 12px", borderRadius: 18 }} />
-      <div style={{ display: "flex", marginTop: 14, background: "#b7dfb2", height: 48 }}>
-        {cols.map((w, i) => (
-          <div key={i} style={{ width: w, borderRight: "1px solid #9cc797", padding: 6 }}>
-            <div style={{ height: 6, width: "60%", background: "#5e8a59", borderRadius: 3 }} />
-          </div>
-        ))}
-      </div>
-      {Array.from({ length: 34 }).map((_, r) => (
-        <div key={r} style={{ display: "flex", height: 25, borderBottom: "1px solid #eee" }}>
-          {cols.map((w, i) => (
-            <div key={i} style={{ width: w, borderRight: "1px solid #eee", display: "flex", alignItems: "center", padding: "0 6px" }}>
-              <div style={{ height: 6, width: `${40 + ((r * 7 + i * 13) % 50)}%`, background: colColors[i] ?? "#9a9aa2", opacity: colColors[i] ? 0.8 : 0.6, borderRadius: 3 }} />
-            </div>
-          ))}
-        </div>
-      ))}
-    </div>
-  );
-};

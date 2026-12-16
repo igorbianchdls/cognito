@@ -1,5 +1,5 @@
 import React from "react";
-import { AbsoluteFill } from "remotion";
+import { AbsoluteFill, Img, staticFile } from "remotion";
 import { Fill } from "../components/Background";
 import { MascotBust } from "../components/Mascot";
 import { PhoneCard } from "../components/Media";
@@ -13,33 +13,14 @@ export const PILL: [number, number] = [17.3, 21.5];
 export const DOCS: [number, number] = [21.5, 26.7];
 
 /** 0:16 — o mascote em busto "pula" na tela (no original, por cima do apresentador). */
-export const MascotIn: React.FC = () => {
-  const t = useT(MASCOT_IN[0]);
-  const s = 0.4 + 0.6 * pop(t, 16.4, 0.45, 0.4);
-  const y = kf(t, [16.4, 16.62, 17.3], [260, 0, -8], easeOut);
-  return (
-    <AbsoluteFill>
-      <AbsoluteFill style={{ background: "radial-gradient(ellipse at 60% 40%, #e9e3d6 0%, #c9c0ad 60%, #8f8b74 100%)", filter: "blur(30px)" }} />
-      {/* posição medida no original: busto de x 860 a 1394, topo em y 63 */}
-      <AbsoluteFill style={{ transform: `translateY(${y}px) scale(${s})`, transformOrigin: "1110px 1080px" }}>
-        {/* camiseta escura por trás do pescoço (no original é a roupa do apresentador) */}
-        <div
-          style={{
-            position: "absolute",
-            left: 1110 - 560,
-            top: 770,
-            width: 1120,
-            height: 520,
-            borderRadius: "48% 48% 0 0 / 60% 60% 0 0",
-            background: "linear-gradient(180deg, #34343a 0%, #232327 100%)",
-            filter: "blur(1.5px)",
-          }}
-        />
-        <MascotBust height={756} style={{ position: "absolute", left: 860, top: 63 }} />
-      </AbsoluteFill>
-    </AbsoluteFill>
-  );
-};
+export const MascotIn: React.FC = () => (
+  <AbsoluteFill>
+    {/* fundo: a sala do original, com a cabeça do mascote removida (placa extraída) */}
+    <Img src={staticFile("media/plates/mascot_room.jpg")} style={{ position: "absolute", width: 1920, height: 1080 }} />
+    {/* no original o mascote já está inteiro em 16,47 s (entra por uma cortina vinda da direita) */}
+    <MascotBust height={756} style={{ position: "absolute", left: 860, top: 63 }} />
+  </AbsoluteFill>
+);
 
 /** Pílula 3D "scentless": discos empilhados em Z dão a espessura. */
 const Pill: React.FC<{ w: number; h: number; ry: number; rx: number; rz: number }> = ({ w, h, ry, rx, rz }) => {

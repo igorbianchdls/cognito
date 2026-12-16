@@ -51,10 +51,12 @@ export const Media: React.FC<{
   forceLabel?: boolean;
   /** nome de um clipe em media/clips: o card "toca" em loop */
   clip?: string;
+  /** quadro da cena em que o clipe começa; fora dele segura o primeiro/último quadro */
+  clipStart?: number;
   style?: React.CSSProperties;
-}> = ({ seed, src: srcProp, label: labelProp, labelColor = "#fff", person = true, kind = "ugc", forceLabel, clip, style }) => {
+}> = ({ seed, src: srcProp, label: labelProp, labelColor = "#fff", person = true, kind = "ugc", forceLabel, clip, clipStart, style }) => {
   const frame = useCurrentFrame();
-  const src = clip ? clipSrc(clip, frame) : srcProp ?? pickMedia(seed, kind);
+  const src = clip ? clipSrc(clip, clipStart === undefined ? frame : Math.min(CLIP_FRAMES - 1, Math.max(0, frame - clipStart))) : srcProp ?? pickMedia(seed, kind);
   const label = src && !forceLabel ? undefined : labelProp;
   const r = rng(seed * 7919 + 13);
   const [light, dark] = PALETTES[Math.floor(r() * PALETTES.length)];
@@ -122,9 +124,11 @@ export const PhoneCard: React.FC<{
   src?: string;
   kind?: MediaKind;
   clip?: string;
+  /** quadro da cena em que o clipe começa; fora dele segura o primeiro/último quadro */
+  clipStart?: number;
   style?: React.CSSProperties;
   children?: React.ReactNode;
-}> = ({ w, h, seed, label, labelColor, radius, tint = 0, src, kind, clip, style, children }) => (
+}> = ({ w, h, seed, label, labelColor, radius, tint = 0, src, kind, clip, clipStart, style, children }) => (
   <div
     style={{
       position: "absolute",
@@ -138,7 +142,7 @@ export const PhoneCard: React.FC<{
       ...style,
     }}
   >
-    <Media seed={seed} label={label} labelColor={labelColor} src={src} kind={kind} clip={clip} />
+    <Media seed={seed} label={label} labelColor={labelColor} src={src} kind={kind} clip={clip} clipStart={clipStart} />
     {tint > 0 && (
       <div
         style={{

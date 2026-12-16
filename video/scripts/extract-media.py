@@ -125,3 +125,20 @@ def clips(t0, t1, cols, ref_names, minw=120, aspect=1.78, tol=0.25):
 YELLOW = [(240, 208, 37), (232, 196, 24), (236, 200, 30)]
 n = clips(80.8, 81.9, YELLOW, [f"grid{i}" for i in range(10)])
 print(f"clipes da grade: {n} quadros")
+
+
+# Cards da estante "with Parker" (grade final medida em 85.0 s: 9 colunas, passo 104.25 px,
+# linhas a cada 175.75 px, cards de 86x150). Os 8 do canto superior direito e as linhas de baixo.
+f = frame(85.0)
+os.makedirs(os.path.join(OUT, "grid"), exist_ok=True)
+cells = [(5 + k % 4, k // 4) for k in range(8)] + [(c, r) for r in range(2, 5) for c in range(9)]
+for k, (c, r) in enumerate(cells):
+    cx, cy = 542 + c * 104.25, 187 + r * 175.75
+    x0, y0 = int(round(cx - 40)), int(round(cy - 72))
+    save(os.path.join("grid", f"p{k:02d}.jpg"), f[y0:y0 + 144, x0:x0 + 80], (180, 324))
+print(f"cards da estante: {len(cells)}")
+# os 10 cards "antes" parados (81.5 s), para os que não têm clipe
+f = frame(81.5)
+for i in range(10):
+    x, y = [198, 516, 832, 1148, 1464][i % 5], [46, 588][i // 5]
+    save(os.path.join("grid", f"b{i}.jpg"), f[y + 4:y + 452, x + 4:x + 253], (360, 640))

@@ -1,4 +1,6 @@
 import React from "react";
+import { Plate, PlatePart, Track, Tracked } from "../components/Tracked";
+import INSP_TRACK from "../track/insp.json";
 import { AbsoluteFill } from "remotion";
 import { Checker, Fill } from "../components/Background";
 import { ParkerSidebar, ScriptDoc, Window } from "../components/AppUI";
@@ -137,23 +139,47 @@ export const InspirationWindow: React.FC<{ cards: number; cardIn?: (i: number) =
   </Window>
 );
 
-/** 0:59 — modo de pesquisa autônoma: lupa, depois os TikToks recomendados aparecem. */
+/**
+ * 0:59 — modo de pesquisa autônoma: lupa, hashtags e depois os TikToks recomendados.
+ * A tela é o screenshot do app extraído do original (placa) e a câmera é rastreada
+ * quadro a quadro (src/track/insp.json); as partes que entram são animadas por cima.
+ */
+const INSP_CARDS = [540, 870, 1202, 1534, 1868];
 export const Inspiration: React.FC = () => {
   const t = useT(INSPIRATION[0]);
-  const search = kf(t, [59.0, 59.35], [0, 1], easeOut) * kf(t, [59.75, 59.95], [1, 0]);
-  const cards = t > 59.9 ? 5 : 0;
-  const cardIn = (i: number) => kf(t, [59.95 + i * 0.18, 60.3 + i * 0.18], [0, 1], easeOut);
-  const s = kf(t, [59.0, 59.5, 59.9, 61.4], [0.62, 0.86, 1.4, 1.46], easeInOut);
-  const fx = kf(t, [59.0, 59.5, 59.9, 61.4], [960, 1040, 1080, 1110], easeInOut);
-  const fy = kf(t, [59.0, 59.5, 59.9], [540, 500, 520], easeInOut);
-  const blur = kf(t, [61.4, 62.0], [0, 12]);
-  const fade = kf(t, [61.6, 62.05], [1, 0]);
+  const tr = INSP_TRACK as Track;
+  const search = kf(t, [58.98, 59.1], [0, 1], easeOut) * kf(t, [59.7, 59.9], [1, 0]);
+  const tags = kf(t, [59.1, 59.85], [0, 1]);
+  const blur = kf(t, [61.7, 61.85], [0, 10]);
+  const flash = kf(t, [61.72, 61.86], [0, 1]);
   return (
     <AbsoluteFill>
       <Fill color="#fff" />
-      <div style={{ position: "absolute", width: 1700, height: 1000, left: 110, top: 40, transformOrigin: `${fx - 110}px ${fy - 40}px`, transform: `translate(${960 - fx}px, ${540 - fy}px) scale(${s})`, filter: `blur(${blur}px)`, opacity: fade }}>
-        <InspirationWindow cards={cards} cardIn={cardIn} showSearch={search} />
-      </div>
+      <AbsoluteFill style={{ filter: `blur(${blur}px)` }}>
+        <Tracked track={tr} t={t}>
+          <Plate name="insp" track={tr} />
+          {/* hashtags aparecem da esquerda para a direita: cobre o que ainda não entrou */}
+          <div style={{ position: "absolute", left: 630 + 1650 * tags, top: 462, width: 1700, height: 56, background: "#fff" }} />
+          {INSP_CARDS.map((x, i) => {
+            const p = kf(t, [59.88 + i * 0.2, 60.1 + i * 0.2], [0, 1], easeOut);
+            return (
+              <React.Fragment key={i}>
+                <div style={{ position: "absolute", left: x - 6, top: 560, width: 316, height: 610, background: "#fff" }} />
+                <PlatePart name="insp" track={tr} x={x - 6} y={560} w={316} h={610} style={{ opacity: p, transform: `translateY(${(1 - p) * 40}px) scale(${0.92 + 0.08 * p})` }} />
+              </React.Fragment>
+            );
+          })}
+          {search > 0 && (
+            <div style={{ position: "absolute", left: kf(t, [59.1, 59.4], [1420, 1468], easeOut) - 160, top: kf(t, [59.1, 59.4, 59.6], [945, 822, 852], easeOut) - 160, width: 320, height: 320, opacity: search }}>
+              <svg viewBox="0 0 100 100" width={320} style={{ transform: `scale(${0.6 + 0.4 * search}) rotate(${(1 - search) * -30}deg)` }}>
+                <circle cx={42} cy={42} r={30} fill="#FBF6E6" stroke="#111" strokeWidth={8} />
+                <path d="M64 64 L88 88" stroke="#111" strokeWidth={12} strokeLinecap="round" />
+              </svg>
+            </div>
+          )}
+        </Tracked>
+      </AbsoluteFill>
+      <Fill color="#fff" style={{ opacity: flash }} />
     </AbsoluteFill>
   );
 };

@@ -1,4 +1,6 @@
 import React from "react";
+import { Track, toCss, trackRelative } from "../components/Tracked";
+import DASH_TRACK from "../track/dash.json";
 import { AbsoluteFill } from "remotion";
 import { Checker } from "../components/Background";
 import { Badge, ParkerSidebar, Window } from "../components/AppUI";
@@ -75,21 +77,26 @@ export const Dashboard: React.FC = () => {
   const rotZ = kf(t, K, [16, 12, 10, 6, 2, 4, 5], easeInOut);
   const rotY = kf(t, K, [26, 20, 15, 9, 2, -6, -8], easeInOut);
   const rotX = kf(t, K, [8, 12, 10, 7, 3, 10, 12], easeInOut);
+  // câmera rastreada do original (src/track/dash.json) de 26,9 a 28,95 s; a janela foi
+  // alinhada à do original em 28,54 s (cantos medidos). Depois a janela sobe encolhendo.
+  const cam = toCss(trackRelative(DASH_TRACK as Track, Math.min(28.95, Math.max(27.0, t)), 28.54, [0.9053, -0.0451, 210, -0.01294, 0.9049, 120, 0, 0, 1]));
+  const exitS = kf(t, [28.95, 29.05, 29.2], [1, 0.8, 0.5], easeInOut);
+  const exitY = kf(t, [28.95, 29.05, 29.2], [0, -120, -450], easeInOut);
   const blur = kf(t, [26.7, 27.0, 27.16], [16, 2, 0]) + kf(t, [28.8, 29.1], [0, 2]);
-  const out = kf(t, [28.95, 29.15], [1, 0], easeInOut);
+  const out = kf(t, [29.08, 29.2], [1, 0], easeInOut);
   return (
     <AbsoluteFill>
       <Checker />
-      <AbsoluteFill style={{ perspective: 2200, opacity: out }}>
+      <AbsoluteFill style={{ opacity: out, transformOrigin: "975px 540px", transform: `translateY(${exitY}px) scale(${exitS})` }}>
         <div
           style={{
             position: "absolute",
-            left: pX - fX,
-            top: pY - fY,
+            left: 0,
+            top: 0,
             width: 1700,
             height: 1020,
-            transformOrigin: `${fX}px ${fY}px`,
-            transform: `scale(${scale}) rotateX(${rotX}deg) rotateY(${rotY}deg) rotateZ(${rotZ}deg)`,
+            transformOrigin: "0 0",
+            transform: cam,
             filter: `blur(${blur}px)`,
           }}
         >

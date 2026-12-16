@@ -1,4 +1,6 @@
 import React from "react";
+import { Track, toCss, trackRelative } from "../components/Tracked";
+import ADS_TRACK from "../track/ads.json";
 import { AbsoluteFill } from "remotion";
 import { Checker, Fill } from "../components/Background";
 import { MascotHead } from "../components/Mascot";
@@ -11,17 +13,28 @@ export const SHELVES: [number, number] = [47.7, 52.2];
 export const ADS_MANAGER: [number, number] = [52.18, 55.95];
 
 /** 0:47 — prateleiras amarelas cheias de anúncios vencedores; câmera passeia até o mascote. */
+// recortes dos cards das estantes extraídos do original (scratchpad shelf.py)
+const SHELF_CROPS = ["r0c2", "r0c3", "r0c4", "r0c5", "r1c2", "r1c3", "r1c6", "r1c7"];
+
 export const Shelves: React.FC = () => {
   const t = useT(SHELVES[0]);
-  const keys = [47.7, 48.0, 49.5, 50.0, 50.5, 51.0, 51.6, 52.2];
-  const s = kf(t, keys, [0.75, 1.0, 1.05, 1.35, 1.75, 1.85, 1.9, 2.4], easeInOut);
-  const fx = kf(t, keys, [1300, 1200, 1050, 900, 1100, 1350, 1750, 1950], easeInOut);
-  const fy = kf(t, keys, [700, 560, 540, 600, 590, 580, 580, 560], easeInOut);
-  const enter = kf(t, [47.7, 47.95], [0, 1], easeOut);
-  const mx = kf(t, [47.7, 48.5, 49.5, 50.0, 50.6, 51.2, 51.8], [1700, 1395, 1500, 900, 760, 1520, 1990], easeInOut);
-  const my = kf(t, [47.7, 48.5, 49.5, 50.0, 50.6], [-40, 90, 60, 510, 555], easeInOut);
-  const rows = [150, 540, 960];
-  const shelvesY = [330, 765];
+  // câmera medida no original pelos cards (passo de 372 px no mundo, card 120x213):
+  // quase sem zoom até 50,2 s, só passeio horizontal; depois mergulha num card da linha do meio
+  const K = [47.7, 47.8, 48.2, 48.7, 49.2, 49.7, 50.2, 50.5, 51.2, 51.7, 52.2];
+  const s = kf(t, K, [1.12, 1.08, 0.98, 0.968, 0.978, 0.993, 1.024, 1.07, 1.93, 3.43, 3.55], easeInOut);
+  const fx = kf(t, K, [150, 246, 631, 609, 525, 473, 457, 465, 590, 729, 690], easeInOut);
+  const fy = kf(t, K, [540, 540, 540, 540, 540, 540, 540, 542, 541, 504, 450], easeInOut);
+  // no original as estantes e os outros cards somem durante o mergulho; só o card focado fica
+  const others = kf(t, [50.55, 50.85], [1, 0]);
+  const focus = kf(t, [51.55, 51.8], [1, 0]);
+  const enter = kf(t, [47.7, 47.85], [0, 1], easeOut);
+  // mascote em coordenadas de tela (medido)
+  const MT = [47.7, 47.8, 48.2, 48.7, 49.2, 49.7, 50.2, 50.5, 51.2, 51.7, 52.2];
+  const mx = kf(t, MT, [1800, 1660, 1430, 1010, 610, 244, 200, 340, 720, 1250, 1220], easeInOut);
+  const my = kf(t, MT, [60, 100, 115, 126, 125, 123, 484, 540, 540, 620, 545], easeInOut);
+  const ms = kf(t, MT, [260, 260, 230, 220, 240, 245, 260, 280, 380, 400, 400], easeInOut);
+  const ROWS = [11, 445, 872];
+  const shelvesY = [312, 760];
   return (
     <AbsoluteFill>
       <Checker a={C.yellow} b={C.yellowDark} cell={70} offsetX={-fx * 0.3} />
@@ -30,28 +43,31 @@ export const Shelves: React.FC = () => {
           position: "absolute",
           width: 3000,
           height: 1300,
+          left: 0,
+          top: 0,
           transformOrigin: "0 0",
           transform: `translate(${960 - fx * s}px, ${540 - fy * s + (1 - enter) * 300}px) scale(${s})`,
         }}
       >
         {shelvesY.map((y, i) => (
-          <div key={i} style={{ position: "absolute", left: i === 0 ? 300 : -200, top: y, width: 2700, height: 14, borderRadius: 7, background: "#FFF6D6", boxShadow: "0 6px 10px rgba(150,110,0,0.25)" }} />
+          <div key={i} style={{ position: "absolute", opacity: others, left: i === 0 ? -200 : -1400, top: y, width: 2700, height: 24, borderRadius: 12, background: "#FFF6D6", boxShadow: "0 6px 10px rgba(150,110,0,0.25)" }} />
         ))}
-        {rows.map((y, r) =>
-          Array.from({ length: 8 }).map((_, c) => {
-            const x = -60 + c * 375 + (r === 1 ? 0 : 0);
-            const seed = r * 10 + c + 100;
-            return <PhoneCard key={`${r}-${c}`} w={120} seed={seed} label={seed % 3 === 0 ? "I have bad and good news" : undefined} radius={4} style={{ left: x, top: y - 105 }} />;
+        {ROWS.map((y, r) =>
+          Array.from({ length: 11 }).map((_, k) => {
+            const c = k - 4;
+            const crop = SHELF_CROPS.includes(`r${r}c${c + 3}`) ? `media/shelf/r${r}c${c + 3}.jpg` : undefined;
+            const seed = r * 10 + k + 100;
+            return <PhoneCard key={`${r}-${c}`} w={120} h={213} seed={seed} src={crop} radius={4} style={{ left: 372 * c, top: y, opacity: r === 1 && c === 2 ? focus : others }} />;
           }),
         )}
-        <div style={{ position: "absolute", left: mx - 110, top: my - 110, transform: `rotate(${Math.sin(t * 3) * 6}deg)` }}>
-          <MascotHead size={220} />
-        </div>
       </div>
-      <AbsoluteFill style={{ background: "radial-gradient(circle at 70% 30%, rgba(255,255,230,0.25), rgba(255,255,230,0) 40%)" }} />
+      <div style={{ position: "absolute", left: mx - ms / 2, top: my - ms / 2, transform: `rotate(${Math.sin(t * 3) * 6}deg)` }}>
+        <MascotHead size={ms} />
+      </div>
     </AbsoluteFill>
   );
 };
+
 
 const ADS: [string, string, string, string, string, string][] = [
   ["TOF_UGC_Black_Model_01", "3.50", "$2,03", "$187,09", "$32,130.00", "1"],
@@ -139,24 +155,25 @@ export const AdsManager: React.FC = () => {
   const t = useT(ADS_MANAGER[0]);
   const keys = [52.18, 52.5, 53.0, 53.5, 54.0, 54.5, 55.0, 55.95];
   const tableIn = kf(t, [52.35, 52.6], [0, 1]);
-  const s = kf(t, keys, [0.9, 0.95, 1.25, 1.85, 1.75, 1.25, 1.02, 1.0], easeInOut);
-  const rz = kf(t, keys, [0, 0, -4, -6, -5, -2, 0, 0], easeInOut);
-  const ry = kf(t, keys, [0, 0, 12, 18, 14, 6, 0, 0], easeInOut);
-  const rx = kf(t, keys, [0, 0, 8, 14, 12, 6, 0, 0], easeInOut);
-  const tx = kf(t, keys, [0, 0, 120, 420, 380, 120, 0, 0], easeInOut);
-  const ty = kf(t, keys, [0, 0, 60, 160, 120, 40, 0, 0], easeInOut);
+  // câmera do original rastreada (src/track/ads.json); o layout da tabela foi alinhado à tela
+  // do original em 55,6 s (escala 1,166 e deslocamento medidos nos cabeçalhos e linhas)
+  const cam = toCss(trackRelative(ADS_TRACK as Track, t, 55.6, [1.166, 0, 86, 0, 1.166, 121, 0, 0, 1]));
   const mS = kf(t, [52.18, 52.3, 52.6], [0.5, 1.05, 1], easeOut);
   // no fim o mascote desvia para a direita e voa em direção à câmera (medido no original)
-  const mx = kf(t, [52.18, 52.6, 53.5, 55.0, 55.42, 55.64, 55.86, 55.95], [1230, 1275, 1200, 1320, 1290, 1800, 1320, 1150], easeInOut);
-  const my = kf(t, [52.18, 52.6, 53.5, 55.0, 55.42, 55.64, 55.86, 55.95], [400, 390, 330, 420, 540, 560, 510, 480], easeInOut);
-  const mSize = kf(t, [52.18, 52.6, 53.5, 54.5, 55.0, 55.42, 55.64, 55.86, 55.95], [490, 480, 520, 480, 420, 430, 470, 900, 1400], easeInOut);
+  // mascote medido no original; no fim desvia para a direita e voa em direção à câmera
+  const MT = [52.18, 52.7, 53.5, 54.0, 54.6, 55.2, 55.6, 55.75, 55.86, 55.95];
+  const mx = kf(t, MT, [1220, 1240, 1380, 1380, 1360, 1400, 1580, 1800, 1320, 1150], easeInOut);
+  const my = kf(t, MT, [545, 560, 440, 440, 600, 640, 660, 640, 510, 480], easeInOut);
+  const mSize = kf(t, MT, [400, 400, 410, 410, 420, 430, 440, 470, 900, 1400], easeInOut);
   const mBlur = kf(t, [55.64, 55.86, 55.95], [0, 8, 16]);
   return (
     <AbsoluteFill>
       <Fill color={C.beige} />
-      <AbsoluteFill style={{ perspective: 2400, opacity: tableIn }}>
-        <div style={{ position: "absolute", left: 10, top: 10, transform: `translate(${tx}px, ${ty}px) scale(${s}) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg)`, transformOrigin: "40% 30%" }}>
-          <AdsTable />
+      <AbsoluteFill style={{ opacity: tableIn }}>
+        <div style={{ position: "absolute", left: 0, top: 0, transformOrigin: "0 0", transform: cam }}>
+          <div style={{ position: "absolute", left: 10, top: 10 }}>
+            <AdsTable />
+          </div>
         </div>
       </AbsoluteFill>
       <div style={{ position: "absolute", left: mx - mSize / 2, top: my - mSize / 2, transform: `scale(${mS}) rotate(${Math.sin(t * 2.4) * 4}deg)` }}>
