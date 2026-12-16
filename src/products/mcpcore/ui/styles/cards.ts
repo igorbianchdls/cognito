@@ -267,4 +267,23 @@ tr.overdue td:first-child{box-shadow:inset 3px 0 0 var(--danger)}.due{color:var(
  .fields{grid-template-columns:1fr}.fields dt{margin-top:6px}.bar{grid-template-columns:56px 1fr 90px}
  th,td{padding:7px 4px}.actions button{flex:1}.hide-sm{display:none}
  .hero{flex-direction:column;gap:8px}.hero-side{flex-direction:row;align-items:center;justify-content:space-between;width:100%;text-align:left}}
+/* Respiro único para todos os cards (antes só criação, edição e exclusão tinham; os demais encostavam na borda).
+   Painel e fluxos em lote já são cartões com borda própria e ficam como estão. */
+#app{padding:16px 16px 18px}
+#app:has(.dashboard-card),#app:has(.workflow-card){padding:0}
+.creation-card,.edit-card,.deletion-card{padding:0}
+.hero+.notice,.hero+.notice.slim{margin-top:14px}
+.actions{margin-top:16px}
+.done-head{text-align:center;padding:4px 0 18px}
+.done-head .done-icon{display:grid;place-items:center;color:var(--success);margin:0 auto 10px}
+.done-head .done-icon svg{width:30px;height:30px}
+.done-head.warn .done-icon{color:var(--warning,#b54708)}
+.done-head h1{font-size:20px;line-height:1.3;letter-spacing:-.02em;font-weight:var(--w-semi);margin:0}
+.done-head p{font-size:13px;color:var(--muted);margin:6px 0 0;overflow-wrap:anywhere}
+.done-actions{display:flex;justify-content:center;gap:8px;margin-top:14px}
+.done-actions button{flex:1}
+.direct-note{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;color:var(--muted);margin:-8px 0 16px}
+.direct-note svg{width:13px;height:13px;flex:none}
+.hero~.direct-note{justify-content:flex-start;margin:10px 0 0}
+@media(max-width:560px){#app{padding:12px 12px 14px}}
 `

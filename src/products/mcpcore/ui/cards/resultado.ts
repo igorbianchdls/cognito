@@ -37,12 +37,28 @@ function renderNoteResult(target,data){const proposal=data.proposta||{},tipo=pro
       :r.status==='emitida'?[pdf&&{...pdf,primary:true},view]:[view];
     slot.append(actionsBar(next));notify('ui/notifications/size-changed',{height:contentHeight()})})
   .catch(()=>{if(slot.isConnected)slot.replaceChildren(actionsBar(nextSteps(tipo,id,proposal.dados||{})))})}
+// Resultado concluído: mesmo topo do card de criação (ícone, título no passado, registro) e resumo em bloco.
+const doneTitles={confirmar_venda:'Venda confirmada',atender_venda:'Venda atendida',cancelar_venda:'Venda cancelada',converter_orcamento:'Orçamento convertido em venda',devolucao_venda:'Devolução registrada',
+  confirmar_compra:'Compra confirmada',cancelar_compra:'Compra cancelada',receber_compra:'Compra recebida',devolver_compra:'Compra devolvida',
+  pagar_parcela:'Pagamento registrado',receber_parcela:'Recebimento registrado',estornar_pagamento:'Pagamento estornado',transferencia_financeira:'Transferência registrada',
+  efetivar_conta_pagar:'Previsão efetivada',efetivar_conta_receber:'Previsão efetivada',movimento_estoque:'Estoque atualizado',
+  contrato:'Contrato criado',suspender_contrato:'Contrato suspenso',retomar_contrato:'Contrato retomado',encerrar_contrato:'Contrato encerrado',
+  enviar_orcamento:'Orçamento enviado',aprovar_orcamento:'Orçamento aprovado',recusar_orcamento:'Orçamento recusado',cancelar_orcamento:'Orçamento cancelado',
+  aprovar_ordem_servico:'Ordem de serviço aprovada',iniciar_ordem_servico:'Ordem de serviço iniciada',concluir_ordem_servico:'Ordem de serviço concluída',cancelar_ordem_servico:'Ordem de serviço cancelada',
+  gerar_orcamento_os:'Orçamento gerado',gerar_venda_os:'Venda gerada',arquivar_pdf_orcamento:'PDF arquivado',arquivar_pdf_ordem_servico:'PDF arquivado'};
+function doneHead(target,{title,sub,warn}){const head=element('header',undefined,'done-head'+(warn?' warn':'')),icon=element('span',undefined,'done-icon');
+  icon.append(creationIcon(warn?'warning':'success'));head.append(icon,element('h1',title));if(sub)head.append(element('p',sub));target.append(head);return head}
+function doneSummary(entries){const list=element('dl',undefined,'creation-summary');for(const [name,value] of entries){if(value===undefined||value===null||value==='')continue;const row=element('div');row.append(element('dt',name),element('dd',String(value)));list.append(row)}return list.children.length?list:null}
 function renderResult(target,data){if(editSpec(data))return renderEditResult(target,data);if(deletionSpec(data))return renderDeletionResult(target,data);if(creationSpec(data))return renderCreationResult(target,data);if(/nota_servico$/.test((data.proposta||{}).tipo||''))return renderNoteResult(target,data);const proposal=data.proposta||{},dados=proposal.dados||{},saved=data.status==='saved',alvo=data.alvo;
   const subject=alvo&&alvo.nome||((data.referencias||{}).cliente||(data.referencias||{}).fornecedor||{}).nome||dados.nome||dados.descricao||'';
-  hero(target,{eyebrow:saved?'Concluído':'Situação',title:(operationLabels[proposal.tipo]||'Operação')+(subject?' · '+subject:''),amount:proposal.total});
-  target.append(notice(saved?(/^excluir_/.test(proposal.tipo||'')?'Excluído no ERP.':'Salvo no ERP.'):'Situação: '+(states[data.status]||data.status),saved?'success':'info'));contextNotice(target);
-  const fields=section(null,kv(['valor','data_pagamento','data_venda','data_compra','data_vencimento'].filter(key=>dados[key]!==undefined).map(key=>[key,dados[key]])));if(fields)target.append(fields);
-  const id=Number(data.registro_id);if(saved&&id)target.append(actionsBar(nextSteps(proposal.tipo||'',id,dados)))}
+  const op=operationLabels[proposal.tipo]||'Operação',id=Number(data.registro_id);
+  if(!saved){doneHead(target,{title:op+(subject?' · '+subject:''),sub:'Situação: '+(states[data.status]||data.status),warn:true});contextNotice(target);return}
+  doneHead(target,{title:doneTitles[proposal.tipo]||(/^excluir_/.test(proposal.tipo||'')?'Excluído no ERP':'Concluído: '+op),sub:[subject,id?'Registro #'+id:'',/^excluir_/.test(proposal.tipo||'')?'':'Salvo no ERP'].filter(Boolean).join(' · ')});
+  const amount=proposal.total!==undefined?proposal.total:alvo&&alvo.valor!=null&&alvo.valor!==''?Number(alvo.valor):undefined;
+  const summary=doneSummary([['Valor',dados.valor!==undefined?money(dados.valor):amount!==undefined?money(amount):undefined],
+    ...['data_pagamento','data_venda','data_compra','data_vencimento'].filter(key=>dados[key]!==undefined).map(key=>[label(key).charAt(0).toUpperCase()+label(key).slice(1),formatted('data',dados[key])])]);
+  if(summary)target.append(summary);contextNotice(target);
+  if(id){const bar=actionsBar(nextSteps(proposal.tipo||'',id,dados));bar.classList.add('done-actions');if(bar.children.length)target.append(bar)}}
 // Operações da API v1 (tabela de preço, comissões, inventário, fechamento…): prévia com os dados enviados e resultado.
 function apiValue(value){if(Array.isArray(value))return value.length===1?'1 item':value.length+' itens';if(value&&typeof value==='object')return Object.keys(value).length+' campos';return value}
 function apiFields(dados){return section(null,kv(Object.entries(dados||{}).slice(0,8).map(([key,value])=>{const name=label(key);return [key,apiValue(value),{label:name.charAt(0).toUpperCase()+name.slice(1)}]})))}
@@ -52,9 +68,12 @@ async function confirmApiOperation(data){const result=await callTool(data.confir
   tellModel('O usuário confirmou no card: '+data.operacao+'.'+(saved?' Já foi salvo no ERP'+(result.data.registro_id?' (registro_id '+result.data.registro_id+')':'')+'; não repita a operação.':' A execução ainda não tem confirmação válida; verifique antes de repetir.'),
     {confirmado_no_card:true,execucao_confirmada:saved,operacao:data.operacao,status:result.data.status,registro_id:result.data.registro_id||null})
     .then(ok=>{if(!ok&&state.data&&state.data.status===result.data.status){state.contextWarning=true;render()}})}
-function renderApiOperation(target,data){const pending=data.status==='preview',saved=data.status==='saved';
-  hero(target,{eyebrow:pending?'Prévia':'Concluído',title:data.operacao,meta:saved&&data.registro_id?'Registro #'+data.registro_id:''});
-  const banner=notice(pending?'Prévia — nada foi salvo ainda.':data.repetido?'Já estava salvo no ERP; nada foi gravado de novo.':'Salvo no ERP.',pending?'info':'success');banner.classList.add('slim');target.append(banner);contextNotice(target);
+function renderApiOperation(target,data){const pending=data.status==='preview';
+  if(!pending){doneHead(target,{title:data.operacao,sub:[data.registro_id?'Registro #'+data.registro_id:'',data.repetido?'Já estava salvo; nada foi gravado de novo':'Salvo no ERP'].filter(Boolean).join(' · ')});
+    const fields=doneSummary(Object.entries(data.dados||{}).slice(0,8).map(([key,value])=>{const name=label(key);return [name.charAt(0).toUpperCase()+name.slice(1),typeof value==='object'&&value!==null?apiValue(value):formatted(key,value)]}));
+    if(fields)target.append(fields);contextNotice(target);return}
+  hero(target,{eyebrow:'Prévia',title:data.operacao});
+  const banner=notice('Prévia — nada foi salvo ainda.','info');banner.classList.add('slim');target.append(banner);contextNotice(target);
   const fields=apiFields(data.dados);if(fields)target.append(fields);
-  if(pending&&data.confirmar)target.append(actionsBar([{label:'Confirmar',primary:true,run:()=>confirmApiOperation(data)},{label:'Ajustar',run:()=>say('Quero ajustar esta operação antes de confirmar: '+data.operacao+'.')}]))}
+  if(data.confirmar)target.append(actionsBar([{label:'Confirmar',primary:true,run:()=>confirmApiOperation(data)},{label:'Ajustar',run:()=>say('Quero ajustar esta operação antes de confirmar: '+data.operacao+'.')}]))}
 `

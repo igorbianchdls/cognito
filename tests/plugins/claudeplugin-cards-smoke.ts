@@ -131,7 +131,7 @@ async function main(){
     const apiPreview={ok:true,empresa_id:2,data:{status:'preview',operacao:'Criar tabela de preço',dados:{nome:'Atacado',ajuste_percentual:-10},rascunho_id:'r1',expira_em_minutos:30,confirmar:{tool:'criar_tabela_preco',argumentos:{empresa_id:2,rascunho_id:'r1'}}}}
     await page.evaluate(([a,r])=>(window as unknown as Win).deliver(a,r),[{},{structuredContent:apiPreview,content:[],_meta:{'cognito/tool':'criar_tabela_preco'}}] as const)
     await f.getByRole('heading',{name:'Criar tabela de preço'}).waitFor();await f.getByText('Atacado').waitFor();await inlineRules(page)
-    await f.getByRole('button',{name:'Confirmar'}).click();await f.getByText('Salvo no ERP.').waitFor()
+    await f.getByRole('button',{name:'Confirmar'}).click();await f.locator('.done-head').getByText(/Salvo no ERP/).waitFor()
     assert.deepEqual((await win(page)).calls,[{name:'criar_tabela_preco',arguments:{empresa_id:2,rascunho_id:'r1'}}]);await done(page,'api-v1-confirmada')
     console.log(JSON.stringify({status:'passed',checks,screenshots:'.cache/claudeplugin-cards',realClaude:false,realDatabase:false}))
   } finally {await browser.close();await new Promise<void>(r=>server.close(()=>r()))}
