@@ -14,6 +14,7 @@ import { sessaoErpDaPessoa } from '@/products/erp/server/core/sessaoDaPessoa'
 import { doServidor } from '@/products/analytics/server/pg'
 import type { ErpCapability } from '@/products/erp/shared/professionalContracts'
 import type { ToolDefinition } from './catalog'
+import { gravacaoPrecisaPrevia } from '@/products/mcpcore/application/confirmacoes'
 import { DUAS_ETAPAS_DESCRICAO, EMPRESA_ID_DESCRICAO } from '@/products/mcpcore/shared/textos'
 
 const empresa = z.number().int().positive().optional().describe(EMPRESA_ID_DESCRICAO)
@@ -33,7 +34,8 @@ function ferramenta(op: OperacaoErp): ToolDefinition {
     ? z.object({ empresa_id: empresa,
         chave_operacao: z.string().uuid().optional().describe('UUID novo para cada pedido, obrigatório na prévia; reenviar o mesmo pedido preserva a chave e não grava duas vezes.'),
         dados: z.object(campos).strict().optional().describe('Os dados da operação, obrigatórios na prévia.'),
-        rascunho_id: z.string().uuid().optional().describe('Somente depois da confirmação explícita da pessoa: o rascunho_id da prévia, sem repetir os dados.') }).strict()
+        rascunho_id: z.string().uuid().optional().describe('Somente depois da confirmação explícita da pessoa: o rascunho_id da prévia, sem repetir os dados.'),
+        somente_previa: z.boolean().optional().describe('true para mostrar a prévia mesmo quando as configurações da pessoa permitem gravar direto.') }).strict()
     : z.object({ empresa_id: empresa, ...campos }).strict())
   const separar = (entrada: Record<string, unknown>) => {
     const caminho: Record<string, string> = {}, query = new URLSearchParams(), dados: Record<string, unknown> = {}
@@ -53,7 +55,7 @@ function ferramenta(op: OperacaoErp): ToolDefinition {
     execute: async (_q, companyId, input, ctx) => {
       if (!ctx.principal) throw new ErpDomainError('AUTH_REQUIRED', 'Conexão sem pessoa identificada.', 401)
       const dono = [String(companyId), String(ctx.principal.userId), op.ferramenta!.nome]
-      let entrada: Record<string, unknown>, chave: string | undefined
+      let entrada: Record<string, unknown> = {}, chave: string | undefined, semPrevia = false
       if (escrita) {
         if (input.rascunho_id) {
           const [r] = await doServidor(db => db.query<{ dados: Record<string, unknown>; chave_operacao: string }>(`UPDATE chaves.rascunhos SET usado_em = now()
@@ -62,10 +64,13 @@ function ferramenta(op: OperacaoErp): ToolDefinition {
           entrada = r.dados; chave = r.chave_operacao
         } else {
           if (!input.chave_operacao || !input.dados) throw new ErpDomainError('VALIDATION_ERROR', 'Na prévia, envie chave_operacao (UUID) e dados.', 422)
-          const [r] = await doServidor(db => db.query<{ id: string }>('INSERT INTO chaves.rascunhos (empresa, usuario, ferramenta, chave_operacao, dados) VALUES ($1, $2, $3, $4, $5::jsonb) RETURNING id',
+          // Configurações › IA e chat: quem escolheu assim grava direto; a chave_operacao segue como Idempotency-Key.
+          const direto = !input.somente_previa && !(await gravacaoPrecisaPrevia(companyId, ctx.principal.userId, op.ferramenta!.nome))
+          const [r] = await doServidor(db => db.query<{ id: string }>(`INSERT INTO chaves.rascunhos (empresa, usuario, ferramenta, chave_operacao, dados${direto ? ', usado_em' : ''}) VALUES ($1, $2, $3, $4, $5::jsonb${direto ? ', now()' : ''}) RETURNING id`,
             [...dono, input.chave_operacao, JSON.stringify(input.dados)]))
           if (Math.random() < 0.05) await doServidor(db => db.query("DELETE FROM chaves.rascunhos WHERE criado_em < now() - interval '2 days'")).catch(() => undefined)
-          return { status: 'preview', operacao: op.titulo, resumo: `${op.titulo}: ${op.descricao}`, dados: input.dados, rascunho_id: r.id, expira_em_minutos: 30,
+          if (direto) { entrada = input.dados as Record<string, unknown>; chave = String(input.chave_operacao); semPrevia = true }
+          else return { status: 'preview', operacao: op.titulo, resumo: `${op.titulo}: ${op.descricao}`, dados: input.dados, rascunho_id: r.id, expira_em_minutos: 30,
             confirmar: { tool: op.ferramenta!.nome, argumentos: { empresa_id: companyId, rascunho_id: r.id } } }
         }
       } else { const { empresa_id: _e, ...resto } = input; entrada = resto }
@@ -76,7 +81,7 @@ function ferramenta(op: OperacaoErp): ToolDefinition {
       if (!r.ok) throw new ErpDomainError(json.error?.code ?? 'VALIDATION_ERROR', json.error?.message ?? 'Não foi possível concluir no ERP.', r.status, json.error?.details)
       if (!escrita) return json
       const registro = json.record?.id ?? json.id
-      return { status: 'saved', ...(registro !== undefined ? { registro_id: String(registro) } : {}), ...(r.headers.get('idempotent-replayed') ? { repetido: true } : {}), resultado: json }
+      return { status: 'saved', ...(semPrevia ? { etapa: 'executado', sem_previa: true } : {}), ...(registro !== undefined ? { registro_id: String(registro) } : {}), ...(r.headers.get('idempotent-replayed') ? { repetido: true } : {}), resultado: json }
     },
     requiredCapabilities: () => (op.capacidade ? [op.capacidade] : []) as ErpCapability[],
   }

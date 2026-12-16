@@ -18,7 +18,7 @@ Produto `claudeplugin`, versão **1.1.0**. Servidor MCP remoto que leva o Cognit
 
 São 20 consultas, 34 escritas e `meu_acesso`, com os mesmos nomes do núcleo usado pelo ChatGPT. Incluem o ciclo de ordens de serviço, envio/aprovação/recusa de propostas e PDFs comerciais. Diferenças:
 
-- **Anotações:** consultas com `readOnlyHint: true`; **todas** as escritas com `destructiveHint: true` (exigência do Claude para qualquer tool que altera dados — o Claude pede permissão a cada chamada), `idempotentHint: true`, `openWorldHint: false`.
+- **Anotações:** consultas com `readOnlyHint: true`; **todas** as escritas com `destructiveHint: true` (exigência do Claude para qualquer tool que altera dados — o Claude pede permissão a cada chamada), `idempotentHint: true`, `openWorldHint: false`. Essa permissão é do Claude (a pessoa pode marcar “Permitir sempre” por ferramenta no Claude); a prévia do ERP é outra coisa e segue Configurações › IA e chat.
 - **Sem** `abrir_painel`, `ler_configuracoes`, `atualizar_configuracoes`, `search_mentions`, `openai/profile`, `securitySchemes` e formulário nativo MRTR. Quando faltam dados, a tool devolve `campos` e o Claude pergunta na conversa.
 
 ## Cards

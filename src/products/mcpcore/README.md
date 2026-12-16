@@ -18,6 +18,12 @@ Cada operação tem prévia de 30 minutos, escopo de usuário/empresa/cliente OA
 
 Listas mostram 5 por página, localmente abaixo de 40 resultados e por novas consultas a partir de 40. Seleção/categorias são preservadas entre páginas e limitadas a 50 itens. Resultado parcial tem aviso, quantidade concluída, totais separados, motivo e revisão individual, sem sucesso verde global. Claude inline é compacto e os controles completos ficam em tela cheia. `pnpm chatgptplugin:workflows-smoke` usa banco em memória e navegador local; não altera dados reais.
 
+## Quando a IA confirma (Configurações › IA e chat)
+
+Cada pessoa escolhe, por empresa, quanto o chat pede confirmação antes de gravar (`plugin.confirmacoes_usuario`): **Cuidadoso** (prévia em tudo), **Equilibrado** (padrão: rascunhos e cadastros vão direto) ou **Direto** (prévia só no sensível: emitir/cancelar nota, pagar, receber, transferir, excluir, cancelar, estornar, enviar e-mail ou cobrança, fechar período, aprovações). Pode trocar o nível por área (cadastros, vendas e compras, estoque, financeiro, notas fiscais, exclusões). Dono ou administrador define o mínimo da empresa (`plugin.confirmacoes_empresa`): áreas marcadas sempre têm prévia, para todos.
+
+`shared/confirmacoes.ts` classifica cada gravação (área e peso: rascunho, efeito ou sensível) e decide; `application/confirmacoes.ts` lê e grava. Quando não precisa de prévia, a primeira chamada prepara o rascunho e já executa (`etapa: 'executado'`, `sem_previa: true`), com a mesma chave idempotente e a mesma auditoria. Volta para a prévia se ela trouxer avisos, se o modelo mandar `somente_previa: true` (a pessoa pediu para ver antes) ou se o banco das preferências falhar. Fluxos em lote (conciliação, classificação, notas em lote) e ferramentas fora da lista sempre pedem prévia. Afrouxar só pela tela; o chat não tem ferramenta para isso. `plugins:confirmacoes-smoke` confere que toda gravação do ERP está classificada.
+
 ## Dashboard interativo
 
 `consultar_dashboard` é uma consulta somente leitura da Visão geral do ERP, compartilhada por ChatGPT e Claude. Sem `detalhes`, retorna um snapshot em transação `REPEATABLE READ READ ONLY`: os mesmos indicadores do ERP mais as seções financeiro/resultados já consultadas nessa composição, sem repetir consultas por aba. Não altera `resumo_erp`. Áreas sem permissão são omitidas; não são convertidas em zero.

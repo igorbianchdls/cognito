@@ -6,6 +6,7 @@ import { PortalInvitations } from "@/products/portaldocontador/frontend/PortalIn
 import { UserProfile } from "@clerk/nextjs";
 import {
   ArrowRight,
+  Bot,
   Building2,
   KeyRound,
   Loader2,
@@ -42,6 +43,7 @@ import type {
   WorkspaceMemberStatus,
 } from "@/products/auth/shared/settingsContracts";
 import { CategoriaConfig } from "@/products/plataforma/frontend/empresa/CategoriaConfig";
+import { ConfirmacoesIa } from "@/products/auth/frontend/components/ConfirmacoesIa";
 
 type SettingsPanelProps = {
   initialState: SettingsState;
@@ -83,6 +85,7 @@ const NAV_ITEMS: Array<{
   { icon: User, label: "Minha conta", hint: "Perfil, senha e login", value: "conta" },
   { icon: Building2, label: "Empresa", hint: "Dados, categoria e integrações", value: "empresa" },
   { icon: Users, label: "Membros e acessos", hint: "Quem entra e o que pode fazer", value: "membros" },
+  { icon: Bot, label: "IA e chat", hint: "Quando a IA confirma antes de gravar", value: "ia" },
 ];
 
 function getInitials(name: string | null | undefined, email: string) {
@@ -625,6 +628,8 @@ export default function SettingsPanel({
               ) : null}
             </>
           ) : null}
+
+          {activeSection === "ia" ? <ConfirmacoesIa /> : null}
         </div>
       </div>
     </div>

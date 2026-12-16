@@ -5,6 +5,7 @@ import { prepareDraft,getDraft } from './draftRepository'
 import { proposalReferences } from './references'
 import { estimateReturn, fillSalePrices } from './pricing'
 import { decideDraft } from './approvalRepository'
+import { gravacaoPrecisaPrevia } from '../../../application/confirmacoes'
 
 type DraftView = Awaited<ReturnType<typeof getDraft>>
 // No chat a confirmação acontece na própria tool; o link da página do ERP não é oferecido.
@@ -22,5 +23,8 @@ export const actionDependencies = {
     await decideDraft(id,{integration:config.integration,tenantId,userId:principal.userId,clerkUserId:principal.clerkUserId,timeZone,oauthClientId:principal.clientId,kinds,tool},'save')
     return chatView(await getDraft(principal,tenantId,id,config))
   },
+  // Configurações › IA e chat: se esta pessoa, nesta empresa, quer prévia antes desta gravação.
+  precisaPrevia:(principal:PluginPrincipal,tenantId:number,tool:string,tipo:string|null)=>gravacaoPrecisaPrevia(tenantId,principal.userId,tool,tipo),
 }
-export type ActionDependencies = typeof actionDependencies
+// Sem precisaPrevia (testes e fluxos antigos) toda gravação mostra a prévia.
+export type ActionDependencies = Omit<typeof actionDependencies,'precisaPrevia'> & {precisaPrevia?:typeof actionDependencies.precisaPrevia}

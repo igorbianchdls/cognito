@@ -115,6 +115,7 @@ function definition(spec:Spec):ActionDefinition {
     chave_operacao:z.string().uuid().optional().describe('UUID gerado por você para a prévia. Repita o mesmo valor ao reenviar os mesmos dados; dados diferentes exigem nova chave.'),
     dados:dadosSchema(kinds).optional().describe('Dados da operação. Use IDs retornados pelas consultas desta empresa; não invente IDs, preços ou datas.'),
     rascunho_id:z.string().uuid().optional().describe('Somente para executar: ID da prévia aprovada pelo usuário. Envie sozinho, sem tipo, chave_operacao ou dados.'),
+    somente_previa:z.boolean().optional().describe('true para mostrar a prévia mesmo quando as configurações da pessoa permitem gravar direto (ex.: ela pediu para ver antes).'),
   }).strict(),spec.name)
   return {name:spec.name,title:spec.title,write:true,destructive:spec.destructive,kinds,schema,
     kindFor:input=>spec.kind || spec.types?.[String(input.tipo)],
@@ -126,7 +127,7 @@ function definition(spec:Spec):ActionDefinition {
     },
     execute:async(deps,principal,companyId,input,config)=>{
       if(input.rascunho_id!==undefined){
-        if(input.tipo!==undefined||input.chave_operacao!==undefined||input.dados!==undefined)
+        if(input.tipo!==undefined||input.chave_operacao!==undefined||input.dados!==undefined||input.somente_previa!==undefined)
           throw new PluginError('INVALID_INPUT','Para executar, envie somente empresa_id e rascunho_id.')
         const view=await deps.execute(principal,companyId,String(input.rascunho_id),kinds,spec.name,config)
         return {...view,etapa:'executado'}
@@ -136,6 +137,13 @@ function definition(spec:Spec):ActionDefinition {
       const view=await runWithErpDatabaseContext({tenantId:companyId,userId:principal.userId,readOnly:true,statementTimeoutMs:10000,
         timeZone:principal.companies.find(item=>item.id===companyId)?.timeZone},
         ()=>deps.prepare(principal,companyId,String(input.chave_operacao),proposal,config))
+      // Grava direto quando a pessoa escolheu assim (Configurações › IA e chat) e a prévia não trouxe avisos;
+      // a chave_operacao continua valendo: repetir o pedido não grava duas vezes.
+      if(view.status==='pending'&&!input.somente_previa&&!view.avisos?.length&&deps.precisaPrevia
+        &&!(await deps.precisaPrevia(principal,companyId,spec.name,proposal.tipo))){
+        const done=await deps.execute(principal,companyId,view.rascunho_id,kinds,spec.name,config)
+        return {...done,etapa:'executado',sem_previa:true}
+      }
       return {...view,etapa:'previa',confirmar:{tool:spec.name,argumentos:{empresa_id:companyId,rascunho_id:view.rascunho_id}}}
     }}
 }
