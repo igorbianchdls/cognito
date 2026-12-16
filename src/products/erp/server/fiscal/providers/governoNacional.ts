@@ -40,6 +40,29 @@ async function cancelamentoRegistrado(ambiente:AmbienteGoverno,certificado:Certi
  const resposta=await chamarGoverno({ambiente,servico:'sefin',metodo:'GET',caminho:`/nfse/${chave}/eventos/${EVENTO_CANCELAMENTO}/1`,certificado})
  return resposta.status>=200&&resposta.status<300
 }
+// O GET /dps/{id} quer só os 42 dígitos do id (sem o prefixo "DPS"; com ele o governo responde 400, E2400).
+const idConsulta=(id:string)=>id.replace(/^DPS/,'')
+/** Resumo de uma DPS para saber se a nota achada pelo número é esta (e não outra que usou o mesmo número fora do ERP). */
+function resumoDps(xml:string){
+ const dps=/<infDPS[\s\S]*?<\/infDPS>/.exec(xml)?.[0]??xml,campo=(tag:string,trecho=dps)=>new RegExp(`<${tag}>([^<]*)</${tag}>`).exec(trecho)?.[1]?.trim()??''
+ const toma=/<toma>[\s\S]*?<\/toma>/.exec(dps)?.[0]??''
+ return [campo('dCompet'),Number(campo('vServ')||0).toFixed(2),campo('cTribNac'),campo('CNPJ',toma)||campo('CPF',toma)||campo('NIF',toma)].join('|')
+}
+/** A DPS (série e número) já virou nota? null: não; a chave quando é esta mesma DPS; 'alheia' quando o número foi
+ * usado por outra nota (outro sistema ou o emissor web); ou o resultado a devolver (governo fora do ar, certificado). */
+async function dpsExistente(ambiente:AmbienteGoverno,certificado:CertificadoAberto,montado:{id:string;xml:string}):Promise<null|{chave:string;xml:unknown}|'alheia'|FiscalProviderResult>{
+ const existente=await chamarGoverno({ambiente,servico:'sefin',metodo:'GET',caminho:`/dps/${idConsulta(montado.id)}`,certificado})
+ if(existente.status===401||existente.status===403)return falha('CERTIFICADO_RECUSADO','O governo recusou o certificado digital da empresa (nada foi enviado).',undefined,existente.status)
+ // 404: a DPS não virou nota. 400: consulta recusada; seguir não duplica, porque o governo recusa DPS repetida (E0014).
+ if(existente.status===404||existente.status===400)return null
+ if(existente.status!==200||typeof existente.json?.chaveAcesso!=='string')
+  return desconhecido(`O governo não respondeu à consulta da DPS (HTTP ${existente.status}). A nota fica aguardando e é consultada de novo.`,{http_status:existente.status,erros:errosGoverno(existente.json)})
+ const chave=existente.json.chaveAcesso,nfse=await buscarNfse(ambiente,certificado,chave)
+ const xml=nfse.json?.nfseXmlGZipB64
+ if(nfse.status!==200||typeof xml!=='string')return desconhecido(`O governo não devolveu a nota da DPS (HTTP ${nfse.status}). A nota fica aguardando e é consultada de novo.`,{http_status:nfse.status})
+ return resumoDps(descompactar(xml))===resumoDps(montado.xml)?{chave,xml}:'alheia'
+}
+const numeroEmUso=(montado:{id:string})=>falha('DPS_NUMERO_EM_USO',`O número ${Number(montado.id.slice(-15))} da série ${Number(montado.id.slice(-20,-15))} da DPS já foi usado em outra NFS-e, fora do ERP. Emita de novo: o ERP passa para o próximo número.`)
 const opcoesDe=(payload:Row):OpcoesGoverno=>{
  const g=(payload.governo||{}) as Row
  return {regime:String(g.regime||''),informarIm:g.informarIm===true,percentualTributos:g.percentualTributos==null?null:Number(g.percentualTributos)}
@@ -58,28 +81,29 @@ export const governoNacionalProvider:FiscalProviderAdapter={
    erros:montado.problemas.map(p=>({codigo:'VALIDACAO',campo:p.campo,mensagem:p.mensagem})),resposta:{codigo:'VALIDACAO'}}
   const ambiente=request.ambiente
   try{
-   // 1) A DPS já virou nota? (reenvio depois de rede caída ou de governo fora do ar).
-   const existente=await chamarGoverno({ambiente,servico:'sefin',metodo:'GET',caminho:`/dps/${montado.id}`,certificado})
-   if(existente.status===200&&typeof existente.json?.chaveAcesso==='string'){
-    const chave=existente.json.chaveAcesso,nfse=await buscarNfse(ambiente,certificado,chave)
-    return emitida(chave,nfse.json?.nfseXmlGZipB64,{id_dps:montado.id,reenvio:true})
-   }
-   if(existente.status===401||existente.status===403)return falha('CERTIFICADO_RECUSADO','O governo recusou o certificado digital da empresa (nada foi enviado).',undefined,existente.status)
-   // 404: a DPS ainda não existe. 400: a Sefin recusou a consulta (visto na produção restrita com DPS nunca enviada);
-   // uma consulta não cria nota e o governo recusa DPS repetida no envio, então seguir não duplica.
-   const consultaRecusada=existente.status===400?{http_status:400,erros:errosGoverno(existente.json)}:null
-   if(existente.status!==404&&existente.status!==400)return desconhecido(`O governo não respondeu à consulta da DPS (HTTP ${existente.status}). A nota fica aguardando e é consultada de novo.`,{http_status:existente.status})
+   // 1) A DPS já virou nota? (reenvio depois de rede caída ou de governo fora do ar). Se o número foi usado por outra
+   // nota fora do ERP, nada é enviado e a nota falha com DPS_NUMERO_EM_USO: a próxima emissão usa outro número.
+   const existente=await dpsExistente(ambiente,certificado,montado)
+   if(existente==='alheia')return numeroEmUso(montado)
+   if(existente&&'chave' in existente)return emitida(existente.chave,existente.xml,{id_dps:montado.id,reenvio:true})
+   if(existente)return existente
    // 2) Envio da DPS assinada (síncrono: volta autorizada ou recusada).
    const xml=assinarXml(montado.xml,'infDPS',certificado)
    const resposta=await chamarGoverno({ambiente,servico:'sefin',metodo:'POST',caminho:'/nfse',corpo:{dpsXmlGZipB64:compactar(xml)},certificado})
    const json=resposta.json
    if(resposta.status>=200&&resposta.status<300&&typeof json?.chaveAcesso==='string')
-    return emitida(json.chaveAcesso,json.nfseXmlGZipB64,{id_dps:montado.id,alertas:alertasGoverno(json),...(consultaRecusada?{consulta_dps:consultaRecusada}:{})})
+    return emitida(json.chaveAcesso,json.nfseXmlGZipB64,{id_dps:montado.id,alertas:alertasGoverno(json)})
    if(resposta.status>=500||resposta.status===0||resposta.status===429)return desconhecido(`O governo está instável (HTTP ${resposta.status}). A nota fica aguardando e é consultada de novo.`,{http_status:resposta.status})
    const erros=errosGoverno(json)
+   // E0014: série e número já usados (corrida com outro envio). Confere de novo: a nota é esta ou de outro sistema.
+   if(erros.some(e=>e.codigo==='E0014')){
+    const achada=await dpsExistente(ambiente,certificado,montado)
+    if(achada&&achada!=='alheia'&&'chave' in achada)return emitida(achada.chave,achada.xml,{id_dps:montado.id,reenvio:true})
+    if(achada==='alheia')return numeroEmUso(montado)
+   }
    if(!erros.length)return falha(resposta.status===401||resposta.status===403?'CERTIFICADO_RECUSADO':`HTTP_${resposta.status}`,
     resposta.status===401||resposta.status===403?'O governo recusou o certificado digital da empresa.':`O governo recusou o envio (HTTP ${resposta.status}).`,undefined,resposta.status)
-   return {status:'falha',codigo:erros[0].codigo,mensagem:erros.map(e=>`${e.codigo}: ${e.mensagem}`).join(' ').slice(0,1000),erros,http_status:resposta.status,resposta:{id_dps:montado.id,erros,...(consultaRecusada?{consulta_dps:consultaRecusada}:{})}}
+   return {status:'falha',codigo:erros[0].codigo,mensagem:erros.map(e=>`${e.codigo}: ${e.mensagem}`).join(' ').slice(0,1000),erros,http_status:resposta.status,resposta:{id_dps:montado.id,erros}}
   }catch(error){
    if(error instanceof FalhaRedeGoverno)return desconhecido(`Sem resposta do governo: ${error.message} A nota fica aguardando e é consultada de novo.`)
    throw error

@@ -228,7 +228,10 @@ async function prepareDps(client:SQLClient,company:number,row:Row,detail:Awaited
  const serie=governo?String((ambienteOf(row)==='producao'?config?.serie_dps_governo:config?.serie_dps_governo_teste)||(ambienteOf(row)==='producao'?'900':'901')):String(config?.serie_dps||'1')
  // Provedor que numera (ex.: Notaas): o número vem na autorização; o DPS vai sem número próprio do ERP.
  const providerNumbers=!isSim(row)&&(row.integracao_snapshot as Row)?.numeracao==='provedor'
- let numero=/^\d+$/.test(String(row.numero_dps||''))&&row.serie_dps===serie?Number(row.numero_dps):0
+ // O número fica com a nota (reenvio nunca duplica). Exceção: o governo disse que ele já foi usado por outra NFS-e fora
+ // do ERP (DPS_NUMERO_EM_USO, conferido pela consulta da DPS); aí a nota recebe o próximo número livre da série.
+ const numeroEmUso=row.status==='falha'&&row.erro_codigo==='DPS_NUMERO_EM_USO'
+ let numero=/^\d+$/.test(String(row.numero_dps||''))&&row.serie_dps===serie&&!numeroEmUso?Number(row.numero_dps):0
  if(!numero&&!providerNumbers){
   await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`erp:dps:${company}:${serie}`])
   numero=Number((await query(client,`SELECT coalesce(max(numero_dps::bigint),0)+1 AS n FROM erp.notas_fiscais WHERE empresa_id=$1 AND tipo='nfse' AND serie_dps=$2 AND numero_dps ~ '^[0-9]+$'`,[company,serie]))[0].n)

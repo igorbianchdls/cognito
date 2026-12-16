@@ -94,7 +94,7 @@ Ativação gradual:
    - `prepareDps`: série do governo, número sequencial com trava e as regras do governo via `montarXmlDps`. O que o governo recusaria vira erro 422 antes do envio.
    - `credentialFor` abre o certificado em memória, na mesma transação.
 3. **No adapter** (`emit`):
-   - `GET /dps/{id}`: se a DPS já virou nota, devolve a nota sem reenviar.
+   - `GET /dps/{id}` (o id só com os 42 dígitos, sem o prefixo "DPS"): se a DPS já virou nota, devolve a nota sem reenviar. A nota achada é conferida (competência, valor, código de tributação e tomador): se for de outro sistema que usou o mesmo número, nada é enviado e a nota falha com `DPS_NUMERO_EM_USO`; a próxima emissão dessa nota usa o próximo número livre da série.
    - `POST /nfse` com a DPS assinada, em gzip+base64.
    - Resultado `emitida`: grava número e chave (`provedor_documento_id` = chave de 50 dígitos).
    - Resultado `falha`: grava os erros do governo.
@@ -156,7 +156,7 @@ O Swagger fica atrás do mTLS e responde 403 sem certificado.
 | Chamada | Corpo / resposta |
 |---|---|
 | `POST /nfse` (Sefin) | `{dpsXmlGZipB64}` → 201 `{chaveAcesso, idDps, nfseXmlGZipB64, alertas[]}`; 400 `{erros:[{Codigo,Descricao,Complemento}]}` |
-| `GET /dps/{idDps}` (Sefin) | 200 `{chaveAcesso}`; 404 se a DPS não virou nota |
+| `GET /dps/{id}` (Sefin) | id com os 42 dígitos, sem "DPS" (com o prefixo: 400, E2400). 200 `{chaveAcesso}`; 404 se a DPS não virou nota |
 | `GET /nfse/{chave}` (Sefin) | 200 `{nfseXmlGZipB64}` |
 | `POST /nfse/{chave}/eventos` (Sefin) | `{pedidoRegistroEventoXmlGZipB64}` → 201 `{eventoXmlGZipB64}` |
 | `GET /nfse/{chave}/eventos/{tipo}/{seq}` (Sefin) | 200 se o evento existe |
@@ -341,6 +341,7 @@ Esses testes não substituem o teste real: a primeira nota de cada empresa em ho
 
 | Data | Mudança |
 |---|---|
+| 2026-12-16 | Consulta da DPS com o id de 42 dígitos (com o prefixo "DPS" o governo respondia E2400 e a checagem de reenvio não funcionava). Número de DPS já usado fora do ERP: a nota falha com `DPS_NUMERO_EM_USO` e a próxima emissão usa o número seguinte; E0014 no envio confere de novo a DPS. |
 | 2026-12-16 | DANFSe gerado pelo ERP a partir do XML autorizado, no leiaute da NT 008 (a API do DANFSe no ADN foi suspensa). Notas antigas ganham o DANFSe ao abrir o PDF; numa consulta só de leitura (link público, conector) ele é montado na hora do XML guardado, sem gravar. |
 | 2026-12-15 | Provedor "API do governo" (`governo_nacional`), sugerido como padrão: emite só pelo governo, sem Notaas. MEI e Simples não dependem do município. |
 | 2026-12-14 | Primeira versão: leiaute 1.02, rota automática, cancelamento 101101, municípios pelo ADN, chave geral `ERP_NFSE_GOVERNO_ATIVO`. |

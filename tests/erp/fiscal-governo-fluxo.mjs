@@ -45,14 +45,17 @@ const server=createServer((req,res)=>{
   const send=(status,json,type='application/json')=>{res.writeHead(status,{'content-type':type});res.end(type==='application/json'?JSON.stringify(json):json)}
   const url=new URL(req.url,'http://x'),path=url.pathname
   if(path===`/adn/parametrizacao/${MUNICIPIO}/convenio`){gov.consultasAdn++;return send(200,{parametrosConvenio:gov.adn})}
-  let m=path.match(/^\/sefin\/dps\/(DPS\d{42})$/)
+  // Como o governo real: o id da consulta tem só os 42 dígitos; com o prefixo "DPS" a resposta é 400 (E2400).
+  let m=path.match(/^\/sefin\/dps\/(DPS)?(\d{42})$/)
+  if(m&&m[1])return send(400,{erros:[{Codigo:'E2400',Descricao:'Identificador mal formado. O ID da DPS deve conter 42 números.'}]})
   if(m&&gov.consulta400){gov.consulta400=false;return send(400,{erros:[{Codigo:'E9999',Descricao:'Consulta recusada'}]})}
-  if(m){const chave=gov.dps.get(m[1]);return chave?send(200,{idDps:m[1],chaveAcesso:chave}):send(404,{erro:[{Codigo:'E404',Descricao:'DPS não encontrada'}]})}
+  if(m){const chave=gov.dps.get('DPS'+m[2]);return chave?send(200,{idDps:'DPS'+m[2],chaveAcesso:chave}):send(404,{erro:[{Codigo:'E404',Descricao:'DPS não encontrada'}]})}
   if(path==='/sefin/nfse'&&req.method==='POST'){
    const xml=gunzipSync(Buffer.from(JSON.parse(body).dpsXmlGZipB64,'base64')).toString('utf8')
    gov.posts.push(xml)
    assert.equal(conferirAssinatura(xml,certificado.pem),true,'o governo recebe a DPS assinada pelo certificado da empresa')
    const id=/<infDPS Id="([^"]+)"/.exec(xml)[1],next=gov.next;gov.next=null
+   if(gov.dps.has(id))return send(400,{idDPS:id,erros:[{Codigo:'E0014',Descricao:'Conjunto de Série, Número, Código do Município Emissor e CNPJ/CPF informado nesta DPS já existe em uma NFS-e gerada a partir de uma DPS enviada anteriormente.'}]})
    if(next==='E0312')return send(400,{idDPS:id,erros:[{Codigo:'E0312',Descricao:'Código de tributação nacional não administrado pelo município.',Complemento:'cTribNac'}]})
    const numero=++gov.numero,chave=MUNICIPIO+'2'+'2'+CNPJ+String(numero).padStart(13,'0')+'2612'+'000000001'+'5'
    const nfse=`<?xml version="1.0" encoding="UTF-8"?><NFSe xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.02"><infNFSe Id="NFS${chave}"><nNFSe>${numero}</nNFSe><dhProc>2026-12-13T12:00:00-03:00</dhProc>${xml.replace(/^<\?xml[^>]*>/,'')}</infNFSe></NFSe>`
@@ -208,6 +211,20 @@ async function main(){
   const dps=n.numero_dps
   n=(await act(n,'emitir')).record
   assert.deepEqual([n.status,n.numero_dps],['emitida',dps])
+ })
+
+ await check('número da DPS usado fora do ERP (outro sistema ou o emissor web): nada é enviado, a nota falha e a próxima emissão usa o número seguinte',async()=>{
+  const proximo=Number((await one(`SELECT max(numero_dps::bigint)+1 AS n FROM erp.notas_fiscais WHERE serie_dps='901'`)).n)
+  const idAlheio=`DPS${MUNICIPIO}2${CNPJ}${'901'.padStart(5,'0')}${String(proximo).padStart(15,'0')}`,chaveAlheia=MUNICIPIO+'22'+CNPJ+'9'.repeat(13)+'2612000000001'+'5'
+  gov.dps.set(idAlheio,chaveAlheia)
+  gov.nfse.set(chaveAlheia,`<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse"><infNFSe Id="NFS${chaveAlheia}"><nNFSe>99</nNFSe><DPS><infDPS Id="${idAlheio}"><dCompet>2026-11-01</dCompet>`+
+   `<toma><CPF>12345678909</CPF></toma><serv><cServ><cTribNac>010101</cTribNac></cServ></serv><valores><vServPrest><vServ>10.00</vServ></vServPrest></valores></infDPS></DPS></infNFSe></NFSe>`)
+  let n=await create();const posts=gov.posts.length
+  n=(await act(n,'emitir')).record
+  assert.deepEqual([n.status,n.erro_codigo,Number(n.numero_dps)],['falha','DPS_NUMERO_EM_USO',proximo]);assert.equal(gov.posts.length,posts,'nada foi enviado')
+  assert.match(n.erro_mensagem,new RegExp(`número ${proximo} da série 901`))
+  n=(await act(n,'emitir')).record
+  assert.deepEqual([n.status,Number(n.numero_dps)],['emitida',proximo+1]);assert.notEqual(n.chave_acesso,chaveAlheia)
  })
 
  await check('cancelar pelo governo: evento 101101 assinado, cancelada na hora',async()=>{
