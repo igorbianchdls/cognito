@@ -20,6 +20,9 @@ type Scene = [range: [number, number], C: React.FC];
 // Motion blur de câmera (como o "pixel motion blur" do After Effects): cada quadro
 // é a média de N sub-quadros dentro do obturador. 0 desliga (prévia rápida).
 const MB_SAMPLES = Number(process.env.REMOTION_MB_SAMPLES ?? 16);
+// Cenas com plates grandes em matrix3d (uma camada por amostra) estouram a memória
+// do Chrome com 16 amostras; nelas o blur usa menos sub-quadros.
+const MB_CAP = new Map<React.FC, number>([[Inspiration, 6]]);
 
 // Ordem importa: cenas posteriores ficam por cima nas sobreposições.
 const SCENES: Scene[] = [
@@ -63,7 +66,7 @@ export const Full: React.FC<{ captions?: boolean }> = ({ captions = true }) => (
   <AbsoluteFill style={{ background: "#000" }}>
     {SCENES.map(([[a, b], S], i) => (
       <Sequence key={i} from={f(a)} durationInFrames={f(b) - f(a)} layout="absolute-fill" style={{ isolation: "isolate" }}>
-        <MotionBlur samples={MB_SAMPLES}>
+        <MotionBlur samples={Math.min(MB_SAMPLES, MB_CAP.get(S) ?? MB_SAMPLES)}>
           <Drift frames={f(b) - f(a)}>
             <S />
           </Drift>
