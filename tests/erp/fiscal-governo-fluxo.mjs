@@ -72,6 +72,7 @@ const server=createServer((req,res)=>{
   m=path.match(/^\/sefin\/nfse\/(\d{50})$/)
   if(m){const nfse=gov.nfse.get(m[1]);return nfse?send(200,{chaveAcesso:m[1],nfseXmlGZipB64:gzipSync(nfse).toString('base64')}):send(404,{})}
   m=path.match(/^\/adn\/danfse\/(\d{50})$/)
+  if(m&&gov.semDanfse)return send(404,{erros:[{Codigo:'E404',Descricao:'DANFSe não encontrado'}]})
   if(m)return gov.nfse.has(m[1])?send(200,`%PDF-1.7 DANFSe ${m[1]}`.padEnd(400,'.'),'application/pdf'):send(404,{})
   send(404,{erro:'rota desconhecida'})
  })
@@ -261,6 +262,15 @@ async function main(){
   assert.deepEqual([n.provedor,n.rota_emissao.destino],['governo_nacional','governo']);assert.match(n.rota_emissao.motivo,/MEI/)
   gov.consulta400=true;n=(await act(n,'emitir')).record
   assert.equal(n.status,'emitida','consulta da DPS recusada (400) não para o envio');assert.equal(gov.consultasAdn,consultas,'MEI não consulta o município')
+  // DANFSe que o governo não entrega: com o XML oficial guardado, o PDF é um espelho gerado pelo ERP (sem marca de simulação).
+  gov.semDanfse=true
+  const n2=(await act(await create(),'emitir')).record;assert.equal(n2.status,'emitida')
+  const espelho=await as(()=>repo.getServiceInvoicePdf(1,Number(n2.id)))
+  const texto=espelho.bytes.toString('latin1')
+  assert.match(espelho.name,/espelho\.pdf$/);assert.match(texto,/^%PDF/);assert.match(texto,/Espelho da NFS-e/);assert.match(texto,/HOMOLOGA/);assert.doesNotMatch(texto,/SIMULA/)
+  gov.semDanfse=false
+  const oficial=await as(()=>repo.getServiceInvoicePdf(1,Number(n2.id)))
+  assert.match(oficial.bytes.toString('latin1'),/DANFSe/,'quando o governo entrega, o oficial substitui o espelho');assert.doesNotMatch(oficial.name,/espelho/)
   await db.query(`UPDATE erp.certificados_fiscais SET ativo=false,substituido_em=now() WHERE empresa_id=1`)
   await assert.rejects(create(),/certificado/i)
   await assert.rejects(as(()=>settings.setFiscalProvider(1,1,{provedor:'governo_nacional',ambiente:'homologacao'})),/certificado digital A1/)

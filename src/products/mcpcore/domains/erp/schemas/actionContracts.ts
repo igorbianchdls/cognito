@@ -113,7 +113,7 @@ export function proposalPreview(proposal: Proposal) {
   if(proposal.tipo==='nota_servico'||proposal.tipo==='editar_nota_servico'){
     const {registro_id:_id,...raw}=proposal.dados as Record<string,unknown>
     const totals=serviceInvoiceTotals(serviceInvoiceInputSchema.parse(raw))
-    return {tipo:proposal.tipo,dados:{...proposal.dados,itens:totals.items},total:totals.total,modo_operacao:'simulacao',valor_iss:totals.valor_iss,valor_liquido:totals.valor_liquido}
+    return {tipo:proposal.tipo,dados:{...proposal.dados,itens:totals.items},total:totals.total,valor_iss:totals.valor_iss,valor_liquido:totals.valor_liquido}
   }
   if(proposal.tipo==='devolucao_venda')return {tipo:proposal.tipo,dados:proposal.dados,...(proposal.dados.valor_estimado!==undefined?{total:proposal.dados.valor_estimado}:{})}
   if(proposal.tipo==='transferencia_financeira')return {tipo:proposal.tipo,dados:proposal.dados,total:proposal.dados.valor}

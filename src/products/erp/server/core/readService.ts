@@ -55,7 +55,8 @@ export const erpReadService = {
   serviceInvoices:listServiceInvoices,
   serviceInvoice:getServiceInvoice,
   serviceInvoiceValidation:validateServiceInvoice,
-  async serviceInvoicePdf(tenantId:number,id:number){const file=await getServiceInvoicePdf(tenantId,id);return {nome:file.name,versao:file.version,pdf_path:`/api/erp/notas-servico/${id}/pdf`,modo_operacao:'simulacao',aviso:'SIMULAÇÃO - SEM VALIDADE FISCAL'}},
+  async serviceInvoicePdf(tenantId:number,id:number){const file=await getServiceInvoicePdf(tenantId,id),{record}=await getServiceInvoice(tenantId,id),real=record.modo_operacao==='real'
+   return {nome:file.name,versao:file.version,pdf_path:`/api/erp/notas-servico/${id}/pdf`,modo_operacao:real?'real':'simulacao',aviso:!real?'SIMULAÇÃO - SEM VALIDADE FISCAL':file.name.endsWith('-espelho.pdf')?'Espelho gerado pelo ERP: o DANFSe oficial do governo ainda não chegou.':null}},
   installment: installmentDetails,
   financialTitle,
   registration: registrationDetails,
