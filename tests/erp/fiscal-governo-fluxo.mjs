@@ -214,11 +214,11 @@ async function main(){
   await assert.rejects(act(note,'cancelar',{codigo_motivo:'1',motivo:'curto'}),/15 caracteres/)
   note=(await act(note,'cancelar',{codigo_motivo:'1',motivo:'Erro no valor do serviço informado'})).record
   assert.equal(note.status,'cancelada');assert.equal(gov.eventos.size,1)
-  // DANFSe da nota cancelada: outro arquivo, com a marca CANCELADA; o primeiro continua guardado.
+  // DANFSe da nota cancelada: gerado no cancelamento, outro arquivo com a marca CANCELADA; o primeiro continua guardado.
+  const contar=async()=>(await db.query(`SELECT count(*)::int n FROM erp.notas_fiscais_arquivos WHERE nota_fiscal_id=$1 AND finalidade='documento_auxiliar'`,[note.id])).rows[0].n
+  assert.equal(await contar(),2)
   const pdf=await as(()=>repo.getServiceInvoicePdf(1,Number(note.id)))
   assert.equal(pdf.name,'NFSe-1-cancelada.pdf');assert.match(pdf.bytes.toString('latin1'),/\(CANCELADA\) Tj/)
-  const pdfs=(await db.query(`SELECT count(*)::int n FROM erp.notas_fiscais_arquivos WHERE nota_fiscal_id=$1 AND finalidade='documento_auxiliar'`,[note.id])).rows[0].n
-  assert.equal(pdfs,2)
  })
 
  await check('chave geral desligada (ERP_NFSE_GOVERNO_ATIVO=0): a nota nova vai pela Notaas e diz o motivo',async()=>{
@@ -275,7 +275,12 @@ async function main(){
   await db.query(`DELETE FROM erp.notas_fiscais_arquivos WHERE nota_fiscal_id=$1 AND finalidade='documento_auxiliar'`,[n.id])
   await db.exec('ALTER TABLE erp.notas_fiscais_arquivos ENABLE TRIGGER preservar_arquivo_fiscal')
   await db.query(`UPDATE erp.certificados_fiscais SET ativo=false,substituido_em=now() WHERE empresa_id=1`)
+  // Consulta só de leitura (link público, conector): sai na hora do XML guardado, sem gravar; a leitura com escrita guarda.
+  const contar=async()=>(await db.query(`SELECT count(*)::int n FROM erp.notas_fiscais_arquivos WHERE nota_fiscal_id=$1 AND finalidade='documento_auxiliar'`,[n.id])).rows[0].n
+  const leitura=await runWithErpDatabaseContext({tenantId:1,userId:1,timeZone:'America/Recife',readOnly:true},()=>repo.getServiceInvoicePdf(1,Number(n.id)))
+  assert.equal(leitura.name,`NFSe-${n.numero}.pdf`);assert.match(leitura.bytes.toString('latin1'),/\(DANFSe v2\.0\)/);assert.equal(await contar(),0,'só leitura: não grava')
   const regerado=await as(()=>repo.getServiceInvoicePdf(1,Number(n.id)))
+  assert.equal(await contar(),1,'a leitura com escrita guarda');assert.equal(regerado.hash,leitura.hash,'o mesmo XML dá o mesmo DANFSe')
   assert.equal(regerado.name,`NFSe-${n.numero}.pdf`);assert.match(regerado.bytes.toString('latin1'),/\(DANFSe v2\.0\)/);assert.equal(gov.chamadasDanfse,0)
   await assert.rejects(create(),/certificado/i)
   await assert.rejects(as(()=>settings.setFiscalProvider(1,1,{provedor:'governo_nacional',ambiente:'homologacao'})),/certificado digital A1/)

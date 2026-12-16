@@ -33,6 +33,15 @@ async function readObject(path:string,size:number,hash:string,configuration:Conf
 /** Nome do DANFSe gerado pelo ERP: o da nota cancelada é outro arquivo (com a marca), guardado ao lado do primeiro. */
 export const danfseName=(note:Row)=>`NFSe-${String(note.numero||note.id).replace(/[^A-Za-z0-9-]/g,'')}${note.status==='cancelada'?'-cancelada':''}.pdf`
 
+/** DANFSe montado na hora a partir do XML autorizado já guardado, para quando não dá para gravar (leitura só de
+ * consulta, como o link público). O mesmo XML gera o mesmo DANFSe, então é igual ao que seria guardado. */
+export async function renderStoredDanfse(company:number,note:Row,configuration:Configuration={}){
+ const xml=await readOfficialFile(company,Number(note.id),'xml_autorizado',undefined,configuration)
+ if(!xml)return null
+ const bytes=renderDanfsePdf(lerNfseXml(xml.bytes.toString('utf8')),{situacao:note.status==='cancelada'?'cancelada':'valida'})
+ return {name:danfseName(note),bytes,hash:createHash('sha256').update(bytes).digest('hex'),contentType:'application/pdf'}
+}
+
 /** Baixa do provedor e guarda os arquivos que ainda faltam. Idempotente; falha de um arquivo não impede o outro. */
 export async function storeOfficialDocuments(input:{company:number;note:Row;provider:FiscalProviderAdapter;credencial:string;certificado?:{pfx:Buffer;senha:string}},configuration:Configuration={}){
  const {company,note,provider}=input

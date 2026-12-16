@@ -12,7 +12,7 @@ import {renderServiceInvoicePdf,SERVICE_INVOICE_PDF_LAYOUT_VERSION} from '../pdf
 import {getFiscalProvider} from '../providers/registry'
 import type {FiscalProviderResult} from '../../../shared/fiscalContracts'
 import {providerCredential,recordCredentialTest} from '../credenciais'
-import {danfseName,readOfficialDocument,storeOfficialDocuments} from '../documentosOficiais'
+import {danfseName,readOfficialDocument,renderStoredDanfse,storeOfficialDocuments} from '../documentosOficiais'
 import {buildDps,nfseAccessKey,simulatedNfseXml} from './dps'
 import {PROVEDOR_GOVERNO,rotaDaEmpresa} from './rotaEmissao'
 import {openFiscalCertificate} from '../certificados'
@@ -635,8 +635,10 @@ export async function getServiceInvoicePdf(company:number,id:number,requestedVer
   if(!['emitida','cancelada'].includes(String(detail.record.status)))throw new ErpDomainError('NOT_FOUND','O PDF da nota fica disponível depois da autorização.',404)
   // API do governo: o DANFSe é gerado pelo ERP a partir do XML (NT 008); a nota cancelada ganha o da marca CANCELADA.
   const atual=(name:string)=>detail.record.provedor!==PROVEDOR_GOVERNO||name===danfseName(detail.record as Row)
-  let file=await readOfficialDocument(company,id,'pdf')
+  let file:{name:string;bytes:Buffer;hash:string}|null=await readOfficialDocument(company,id,'pdf')
   if(!file||!atual(file.name)){await fetchOfficialDocuments(company,id).catch(()=>undefined);file=await readOfficialDocument(company,id,'pdf')??file}
+  // Sem gravar (consulta só de leitura) o DANFSe sai na hora do XML guardado; é guardado na próxima ação que grava.
+  if((!file||!atual(file.name))&&detail.record.provedor===PROVEDOR_GOVERNO)file=await renderStoredDanfse(company,detail.record as Row)??file
   if(!file)throw new ErpDomainError('FILE_UNAVAILABLE',detail.record.provedor===PROVEDOR_GOVERNO?'O XML autorizado ainda não chegou do governo. Tente de novo em instantes.'
    :'O PDF oficial ainda não chegou do provedor. Tente de novo em instantes.',503)
   return {name:file.name,bytes:file.bytes,hash:file.hash,version:Number(detail.record.versao),layoutVersion:1,source:'storage' as const}

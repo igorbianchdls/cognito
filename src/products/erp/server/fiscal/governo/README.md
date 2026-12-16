@@ -101,7 +101,7 @@ Ativação gradual:
    - Sem resposta: `resultado_desconhecido`, que deixa a nota aguardando com envio incerto.
 4. **Arquivos oficiais** (`fetchOfficialDocuments`):
    - XML por `GET /nfse/{chave}`.
-   - PDF (DANFSe) gerado pelo ERP a partir do XML guardado (`../pdf/danfse.ts`). Não chama o governo nem precisa do certificado.
+   - PDF (DANFSe) gerado pelo ERP a partir do XML guardado (`../pdf/danfse.ts`). Não chama o governo nem precisa do certificado. Onde não dá para gravar (consulta só de leitura), o PDF é montado na hora do XML guardado: o mesmo XML dá o mesmo DANFSe.
    - Os dois ficam guardados no bucket `erp-fiscal`, como os da Notaas. Depois do cancelamento, sai outro DANFSe (`NFSe-<n>-cancelada.pdf`) com a marca CANCELADA; o primeiro continua guardado.
 5. **Consultar** (botão ou consulta automática a cada minuto para notas paradas há mais de 10 min):
    - Envio incerto: refaz o `emit`, e o passo 3 acha a nota pela DPS.
@@ -341,6 +341,6 @@ Esses testes não substituem o teste real: a primeira nota de cada empresa em ho
 
 | Data | Mudança |
 |---|---|
-| 2026-12-16 | DANFSe gerado pelo ERP a partir do XML autorizado, no leiaute da NT 008 (a API do DANFSe no ADN foi suspensa). Notas antigas ganham o DANFSe na primeira vez que o PDF é aberto. |
+| 2026-12-16 | DANFSe gerado pelo ERP a partir do XML autorizado, no leiaute da NT 008 (a API do DANFSe no ADN foi suspensa). Notas antigas ganham o DANFSe ao abrir o PDF; numa consulta só de leitura (link público, conector) ele é montado na hora do XML guardado, sem gravar. |
 | 2026-12-15 | Provedor "API do governo" (`governo_nacional`), sugerido como padrão: emite só pelo governo, sem Notaas. MEI e Simples não dependem do município. |
 | 2026-12-14 | Primeira versão: leiaute 1.02, rota automática, cancelamento 101101, municípios pelo ADN, chave geral `ERP_NFSE_GOVERNO_ATIVO`. |
