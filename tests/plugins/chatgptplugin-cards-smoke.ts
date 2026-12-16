@@ -122,7 +122,7 @@ async function main(){
     // C: venda em rascunho → Confirmar venda gera a prévia.
     page=await open('obter_venda',{empresa_id:2,venda_id:1});f=frame(page);await f.getByRole('heading',{name:'Venda #1',exact:true}).waitFor()
     assert.equal(await f.locator('table').count(),0);await f.getByText('2 × R$ 75,00',{exact:true}).waitFor()
-    await f.getByRole('button',{name:'Confirmar venda'}).click();await f.getByText('Prévia — nada foi salvo ainda.').waitFor()
+    await f.getByRole('button',{name:'Confirmar venda'}).click();await f.getByText('Prévia — nada foi salvo ainda.').waitFor();await f.locator('.operation-outcome').getByText('O que acontece').waitFor()
     assert.equal((await lastCall(page)).name,'confirmar_venda');assert.deepEqual((await lastCall(page)).arguments.dados,{registro_id:1});await done(page,'detalhes-venda')
     page=await open('obter_venda',{empresa_id:2,venda_id:2});f=frame(page);await f.getByRole('heading',{name:'Orçamento #2',exact:true}).waitFor()
     await f.locator('.document-heading .commercial-status').getByText('Enviada',{exact:true}).waitFor()

@@ -329,4 +329,19 @@ tr.overdue td:first-child{box-shadow:inset 3px 0 0 var(--danger)}.due{color:var(
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12px;color:var(--muted)}
 .legend span{display:inline-flex;align-items:center;gap:6px}.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
 .flow{padding:12px 0}
+
+/* Card de operação (confirmar venda, baixa, transferência, estoque…): mesmo visual da criação. */
+.operation-card .creation-header .commercial-status{margin-top:8px}
+.operation-card>.creation-fields{margin-top:16px}
+.operation-card>table{margin-top:16px}
+.operation-items{margin-top:12px}
+.operation-outcome{margin-top:16px;padding:12px 14px;border-radius:12px;border:1px solid var(--line-soft)}
+.operation-outcome strong{display:block;font-size:13px;font-weight:var(--w-semi);margin-bottom:4px}
+.operation-outcome p{margin:0;font-size:14px;line-height:1.45;color:var(--muted)}
+.operation-outcome.risky{border-color:color-mix(in srgb,var(--danger) 35%,transparent);background:color-mix(in srgb,var(--danger) 7%,transparent)}
+.operation-outcome.risky strong,.operation-outcome.risky p{color:var(--danger)}
+.creation-actions button.primary.danger{background:var(--danger);border-color:var(--danger);color:#fff}
+.creation-card>.notice{margin-top:12px}
+.operation-card .creation-block>.creation-fields{margin-top:12px}
+.note-card .creation-items{margin-top:16px}
 `

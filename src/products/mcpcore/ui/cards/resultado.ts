@@ -50,13 +50,17 @@ function doneHead(target,{title,sub,warn}){const head=element('header',undefined
   icon.append(creationIcon(warn?'warning':'success'));head.append(icon,element('h1',title));if(sub)head.append(element('p',sub));target.append(head);return head}
 function doneSummary(entries){const list=element('dl',undefined,'creation-summary');for(const [name,value] of entries){if(value===undefined||value===null||value==='')continue;const row=element('div');row.append(element('dt',name),element('dd',String(value)));list.append(row)}return list.children.length?list:null}
 function renderResult(target,data){if(editSpec(data))return renderEditResult(target,data);if(deletionSpec(data))return renderDeletionResult(target,data);if(creationSpec(data))return renderCreationResult(target,data);if(/nota_servico$/.test((data.proposta||{}).tipo||''))return renderNoteResult(target,data);const proposal=data.proposta||{},dados=proposal.dados||{},saved=data.status==='saved',alvo=data.alvo;
-  const subject=alvo&&alvo.nome||((data.referencias||{}).cliente||(data.referencias||{}).fornecedor||{}).nome||dados.nome||dados.descricao||'';
+  const doc=(data.referencias||{}).documento,subject=doc?[doc.rotulo+(doc.numero?' '+doc.numero:''),doc.participante].filter(Boolean).join(' · '):alvo&&alvo.nome||((data.referencias||{}).cliente||(data.referencias||{}).fornecedor||{}).nome||dados.nome||dados.descricao||'';
   const op=operationLabels[proposal.tipo]||'Operação',id=Number(data.registro_id);
   if(!saved){doneHead(target,{title:op+(subject?' · '+subject:''),sub:'Situação: '+(states[data.status]||data.status),warn:true});contextNotice(target);return}
   doneHead(target,{title:doneTitles[proposal.tipo]||(/^excluir_/.test(proposal.tipo||'')?'Excluído no ERP':'Concluído: '+op),sub:[subject,id?'Registro #'+id:'',/^excluir_/.test(proposal.tipo||'')?'':'Salvo no ERP'].filter(Boolean).join(' · ')});
   const amount=proposal.total!==undefined?proposal.total:alvo&&alvo.valor!=null&&alvo.valor!==''?Number(alvo.valor):undefined;
   const summary=doneSummary([['Valor',dados.valor!==undefined?money(dados.valor):amount!==undefined?money(amount):undefined],
-    ...['data_pagamento','data_venda','data_compra','data_vencimento'].filter(key=>dados[key]!==undefined).map(key=>[label(key).charAt(0).toUpperCase()+label(key).slice(1),formatted('data',dados[key])])]);
+    ...['data_pagamento','data_venda','data_compra','data_vencimento','data'].filter(key=>dados[key]!==undefined).map(key=>[label(key),formatted('data',dados[key])]),
+    // Contas, produtos e locais com o nome; situação atual do documento depois da operação.
+    ...Object.keys(dados).filter(key=>/_id$/.test(key)&&key!=='registro_id'&&((data.referencias||{}).nomes||{})[key]).slice(0,3).map(key=>[operationLabel(key),operationValue(data,key,dados[key])]),
+    ...(dados.movimento?[[operationLabel('movimento'),operationValue(data,'movimento',dados.movimento)],['Quantidade',formatted('quantidade',dados.quantidade)]]:[]),
+    ...(doc&&doc.status?[['Situação do documento',formatted('status',doc.status)]]:[])]);
   if(summary)target.append(summary);contextNotice(target);
   if(id){const bar=actionsBar(nextSteps(proposal.tipo||'',id,dados));bar.classList.add('done-actions');if(bar.children.length)target.append(bar)}}
 // Operações da API v1 (tabela de preço, comissões, inventário, fechamento…): prévia com os dados enviados e resultado.
