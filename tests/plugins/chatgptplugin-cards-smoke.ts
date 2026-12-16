@@ -90,15 +90,18 @@ async function main(){
     // A1/A2: colunas de contas, vencidas em destaque, contexto e até duas ações inline.
     let page=await open('consultar_financeiro',{empresa_id:2,tipo:'pagar'});let f=frame(page)
     await f.getByRole('heading',{name:'Contas a pagar'}).waitFor();await f.getByText('7 contas · vencimento mais próximo').waitFor()
-    assert.deepEqual(await f.locator('table.wide thead th').allInnerTexts(),['Vencimento','Descrição','Fornecedor','Saldo','Situação'])
-    assert.equal(await f.locator('table.wide tbody tr').count(),5);assert.equal(await f.locator('table.wide tr.overdue').count(),2)
-    await f.locator('table.wide').getByText('venceu há 6 dias').waitFor();await f.getByText('Vence em 7 dias',{exact:true}).waitFor();await f.locator('table.wide small.soon').first().waitFor()
+    // Inline: itens no desenho das listas de vendas (ícone, nome, fornecedor, vencimento; valor e situação à direita).
+    assert.equal(await f.locator('table.wide').isVisible(),false);assert.equal(await f.locator('.narrow .item').count(),5);assert.equal(await f.locator('.narrow .item.overdue').count(),2)
+    await f.locator('.narrow').getByText('venceu há 6 dias').waitFor();await f.getByText('Vence em 7 dias',{exact:true}).waitFor();await f.locator('.narrow .item-meta .soon').first().waitFor()
+    assert.deepEqual(await f.locator('.narrow .item').first().locator('.item-sub').innerText(),'Fornecedor 1');await f.locator('.narrow .commercial-status').first().waitFor()
     assert.deepEqual(await f.locator('.actions button').allInnerTexts(),['Ver vencidas','Ver tudo']);assert.equal(await f.locator('img').count(),0)
     await shot(page,'lista-inline')
     await f.getByRole('button',{name:'Ver vencidas'}).click();await page.waitForFunction(()=>(window as unknown as Win).modes.length===1)
     assert.deepEqual((await lastCall(page)).arguments,{empresa_id:2,tipo:'pagar',status:'vencido',pagina:1})
     // A3: tela cheia com filtros, ordenação no servidor e clique na linha.
-    await f.getByLabel('Ordenar por').selectOption('-saldo');await f.getByRole('button',{name:'Aplicar'}).click()
+    // Filtros atrás de "Filtrar"; o filtro ativo aparece como etiqueta.
+    await f.getByRole('button',{name:'Remover filtro Vencidas'}).waitFor();assert.equal(await f.getByLabel('Ordenar por').count(),0)
+    await f.getByRole('button',{name:'Filtrar (1)'}).click();await f.getByLabel('Ordenar por').selectOption('-saldo');await f.getByRole('button',{name:'Aplicar'}).click()
     await page.waitForFunction(()=>(window as unknown as Win).calls.at(-1)?.arguments.ordenar==='-saldo')
     assert.equal((await lastCall(page)).arguments.status,'vencido');await f.getByText(/maior saldo/).first().waitFor();await shot(page,'lista-tela-cheia')
     // C: detalhes da parcela → Registrar pagamento (prévia já preenchida) → Confirmar → próximo passo.
@@ -127,12 +130,12 @@ async function main(){
     assert.equal((await lastCall(page)).name,'converter_orcamento');await f.getByRole('button',{name:'Confirmar',exact:true}).click()
     await f.locator('.done-head').getByText(/Salvo no ERP/).waitFor();await f.getByRole('button',{name:'Confirmar venda'}).waitFor();await done(page,'converter-orcamento')
     page=await open('listar_vendas',{empresa_id:2,tipo_documento:'orcamento'});f=frame(page);await f.getByRole('heading',{name:'Orçamentos',exact:true}).waitFor()
-    await f.locator('table.wide .chip').getByText('Enviada',{exact:true}).waitFor();await f.getByRole('button',{name:'Ver tudo',exact:true}).click()
-    await f.getByLabel('Situação').selectOption('aprovado');await f.getByRole('button',{name:'Aplicar',exact:true}).click()
+    await f.locator('.narrow .commercial-status').getByText('Enviada',{exact:true}).waitFor();await f.getByRole('button',{name:'Ver tudo',exact:true}).click()
+    await f.getByRole('button',{name:'Filtrar'}).click();await f.getByLabel('Situação').selectOption('aprovado');await f.getByRole('button',{name:'Aplicar',exact:true}).click()
     await page.waitForFunction(()=>(window as unknown as Win).calls.at(-1)?.arguments.situacao==='aprovado');assert.equal((await lastCall(page)).name,'listar_vendas');await done(page,'orcamentos-situacao')
     // OS: lista navegável, ação com revisão e abertura do PDF pelo host.
     page=await open('listar_ordens_servico',{empresa_id:2});f=frame(page);await f.getByRole('heading',{name:'Ordens de serviço'}).waitFor()
-    await f.getByRole('button',{name:'Ver tudo',exact:true}).click();await f.getByLabel('Situação').waitFor()
+    await f.getByRole('button',{name:'Ver tudo',exact:true}).click();await f.getByRole('button',{name:'Filtrar'}).waitFor()
     await f.locator('table.wide tbody tr').first().click();await f.getByText('Ordem de serviço OS-041').waitFor()
     assert.deepEqual(await lastCall(page),{name:'obter_ordem_servico',arguments:{empresa_id:2,registro_id:41}})
     await f.getByRole('button',{name:'Ver PDF',exact:true}).click();await f.getByRole('button',{name:'Abrir PDF',exact:true}).waitFor()
@@ -144,7 +147,7 @@ async function main(){
     await f.getByRole('button',{name:'Aprovar',exact:true}).click();await f.getByText('Prévia — nada foi salvo ainda.').waitFor()
     assert.equal((await lastCall(page)).name,'alterar_ordem_servico');assert.equal((await lastCall(page)).arguments.tipo,'aprovar')
     assert.deepEqual((await lastCall(page)).arguments.dados,{registro_id:41});await f.getByRole('button',{name:'Confirmar',exact:true}).waitFor();await done(page,'os-aprovacao')
-    page=await open('obter_ordem_servico',{empresa_id:2,registro_id:42});f=frame(page);await f.locator('.hero .chip').getByText('Em execução',{exact:true}).waitFor()
+    page=await open('obter_ordem_servico',{empresa_id:2,registro_id:42});f=frame(page);await f.locator('.document-heading .commercial-status').getByText('Em execução',{exact:true}).waitFor()
     await f.getByRole('button',{name:'Concluir',exact:true}).click();await f.getByText('Prévia — nada foi salvo ainda.').waitFor()
     assert.equal((await lastCall(page)).arguments.tipo,'concluir');await done(page,'os-conclusao')
     // B: escolha entre clientes parecidos.
@@ -158,7 +161,7 @@ async function main(){
     await f.getByText('out/2026',{exact:true}).waitFor();await f.getByText('O saldo previsto fica negativo em out/2026.').waitFor();await done(page,'fluxo-de-caixa')
     page=await open('consultar_relatorio',{empresa_id:2,tipo:'aging-receber',inicio:'2026-01-01',fim:'2026-10-07'});f=frame(page)
     await f.getByText('Padaria Central').waitFor();assert.equal(await f.locator('.track.stack i').count(),3);await done(page,'aging')
-    page=await open('analisar_periodo',{empresa_id:2,tipo:'vendas',inicio:'2026-08-01',fim:'2026-09-30'});f=frame(page);await f.getByText('set/2026').waitFor();await f.getByText(/\(\+250%\)/).waitFor();await done(page,'analise')
+    page=await open('analisar_periodo',{empresa_id:2,tipo:'vendas',inicio:'2026-08-01',fim:'2026-09-30'});f=frame(page);await f.getByText('set/2026').waitFor();await f.locator('.delta.up').getByText('+250%').waitFor();await done(page,'analise')
     // D: risco com o nome do alvo; ajuste de itens; resultado com próximo passo.
     page=await open('excluir_cadastro',{empresa_id:2,tipo:'cliente',chave_operacao:randomUUID(),dados:{registro_id:5,motivo:'Cadastro duplicado'}});f=frame(page)
     await f.getByRole('heading',{name:'Excluir cliente?',exact:true}).waitFor();await f.getByText('Padaria Central',{exact:true}).waitFor();await f.getByRole('button',{name:'Excluir cliente',exact:true}).waitFor();await f.getByRole('button',{name:'Manter registro',exact:true}).waitFor();await done(page,'risco')

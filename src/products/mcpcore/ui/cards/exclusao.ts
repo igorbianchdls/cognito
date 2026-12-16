@@ -30,7 +30,9 @@ function deletionSummary(data,result=false){const spec=deletionSpec(data),target
   if(target.valor!==null&&target.valor!==undefined&&target.valor!==''&&Number.isFinite(Number(target.valor)))append(spec.amount||'Valor',money(target.valor));
   if(!result&&details.data)append(details.data_label||'Data',formatted('data',details.data));
   if(!result&&party)append(label(party.tipo),party.nome||label(party.tipo)+' #'+party.id);
-  if(result){append('Situação',spec.done.endsWith('excluído')?'Excluído':'Excluída','deletion-status');const reason=element('div',undefined,'deletion-summary-reason');reason.append(element('dt','Motivo'),element('dd',data.proposta.dados.motivo));summary.append(reason)}return summary}
+  if(result){append('Situação',spec.done.endsWith('excluído')?'Excluído':'Excluída','deletion-status');const reason=element('div',undefined,'deletion-summary-reason');reason.append(element('dt','Motivo'),element('dd',data.proposta.dados.motivo));summary.append(reason)}
+  // Cadastros sem valor, data ou participante não têm resumo: sem bloco cinza vazio.
+  return summary.children.length?summary:document.createDocumentFragment()}
 function deletionListCall(data){const spec=deletionSpec(data);return {tool:spec.module?'buscar_cadastros':spec.tool,args:{empresa_id:Number(data.empresa_id),...(spec.module?{tipo:spec.module}:{}),...(spec.args||{}),...(['listar_vendas','listar_compras'].includes(spec.tool)?{por_pagina:5}:{})}}}
 function deletionListButton(data){const call=deletionListCall(data);return button(deletionSpec(data).tool==='listar_vendas'?'Consultar vendas':'Consultar registros',()=>open(call.tool,call.args))}
 function keepDeletion(data){const view=deletionView(data);view.kept=true;state.error=null;state.stack=[];render();tellModel('O usuário escolheu manter o registro. A revisão de exclusão foi encerrada apenas neste card, sem solicitar a exclusão ao ERP.',{exclusao_executada:false,revisao_encerrada_localmente:true,empresa_id:data.empresa_id,rascunho_id:data.rascunho_id})}

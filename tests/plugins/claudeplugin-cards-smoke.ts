@@ -88,6 +88,7 @@ async function main(){
     // Tela cheia: situação e ordem como botões de escolha; linha abre detalhes.
     await f.getByRole('button',{name:'Ver tudo'}).click();await page.waitForFunction(()=>(window as unknown as Win).modes.length===1)
     assert.equal(await f.locator('select').count(),0)
+    await f.getByRole('button',{name:'Filtrar'}).click()
     await f.getByRole('group',{name:'Situação'}).getByRole('button',{name:'Vencidas'}).click()
     await f.getByRole('group',{name:'Ordenar por'}).getByRole('button',{name:'Maior saldo'}).click()
     assert.equal(await f.getByRole('button',{name:'Maior saldo'}).getAttribute('aria-pressed'),'true')
@@ -98,7 +99,7 @@ async function main(){
     await done(page,'lista-filtros')
     // Detalhes inline: até 5 campos, sem tabelas, ação principal + "Ver detalhes".
     page=await open('obter_venda',{empresa_id:2,venda_id:1});f=frame(page);await f.getByRole('heading',{name:'Venda #1',exact:true}).waitFor()
-    assert(await f.locator('.kv dt').count()<=5);assert.equal(await f.locator('table').count(),0)
+    assert(await f.locator('.document-fields dt').count()<=5);assert.equal(await f.locator('table').count(),0)
     assert.deepEqual(await f.locator('.actions button').allInnerTexts(),['Confirmar venda','Ver detalhes']);await inlineRules(page)
     // Ação inline abre a prévia em tela cheia (sem navegação dentro do card inline).
     await f.getByRole('button',{name:'Confirmar venda'}).click();await f.getByText('Prévia — nada foi salvo ainda.').waitFor()

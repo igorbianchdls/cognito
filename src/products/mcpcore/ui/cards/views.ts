@@ -8,7 +8,7 @@ const registrationTitles={clientes:'Clientes',fornecedores:'Fornecedores',vended
 function directNote(render,data){if(!data||!data.sem_previa)return render;return (target,value)=>{render(target,value);
   const note=element('p',undefined,'direct-note'),icon=creationIcon('bolt');note.append(icon,document.createTextNode('Feito direto, sem prévia · Configurações › IA e chat'));
   const head=target.querySelector('.done-head,.creation-success,.edit-card header,.deletion-card header,.hero');if(head)head.after(note);else target.append(note)}}
-function heading(target,title,subtitle){target.append(element('h1',title));if(subtitle)target.append(element('p',subtitle,'sub'))}
+function heading(target,title,subtitle){const header=element('header',undefined,'commercial-header'),intro=element('div');intro.append(element('h1',title));if(subtitle)intro.append(element('p',subtitle,'sub'));header.append(intro);target.append(header)}
 function viewFor(tool,data){if(data?.workflow&&data.tela)return renderWorkflows;
   // Ferramentas que nascem da API v1: prévia (status preview) e resultado trazem operacao, sem proposta.
   if(data&&data.operacao&&!data.proposta&&(data.status==='preview'||data.status==='saved'))return directNote(renderApiOperation,data);

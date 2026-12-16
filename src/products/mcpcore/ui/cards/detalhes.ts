@@ -138,21 +138,26 @@ function renderCommercialDetails(target,data){const args=state.args||{},record=d
   const observations=documentSection(card,'Observações');observations.append(element('p',record.observacoes||'Nenhuma observação informada.','document-observations'));if(record.observacoes_pagamento){observations.append(element('h3','Observações de pagamento'),element('p',record.observacoes_pagamento,'document-observations'))}
   if(Array.isArray(data.history)&&data.history.length||data.historyTruncated)documentCollection(card,data,'history','Histórico','eventos',(entry,row)=>documentFields(entry,columns([row],6).map(key=>[label(key),formatted(key,row[key])])));
   if(actions.length){const section=documentSection(card,'Ações disponíveis');section.classList.add('document-actions');section.append(actionsBar(actions))}footer();target.append(card)}
+// Detalhe no desenho do detalhe da venda: título e situação, valor em destaque num bloco e seções com título.
+function documentHead(target,head){const heading=element('header',undefined,'document-heading'),intro=element('div'),hasAmount=head.amount!==undefined&&head.amount!==null&&head.amount!=='';
+  if(head.eyebrow)intro.append(element('p',head.eyebrow,'document-eyebrow'));intro.append(element('h1',head.title||'—'));if(head.meta&&!hasAmount)intro.append(element('p',head.meta));
+  heading.append(intro);if(head.status)heading.append(commercialBadge(head.status));target.append(heading);
+  if(hasAmount){const box=element('section',undefined,'document-total');box.append(element('span',head.amountLabel||'Valor'),element('strong',money(head.amount)));if(head.meta)box.append(element('p',head.meta));target.append(box)}}
 function renderDetails(target,data){if(state.tool==='obter_nota_servico')return renderNote(target,data);if(isCommercialDetail(state.tool))return renderCommercialDetails(target,data);const full=state.displayMode==='fullscreen',args=state.args||{};
   const record=data.record||data.sale||data.purchase||{},head=heroFor(state.tool,record,args);
-  hero(target,head);if(record.aviso)target.append(element('p',record.aviso,'notice notice-warning slim'));
+  documentHead(target,head);if(record.aviso)target.append(element('p',record.aviso,'notice notice-warning slim'));
   const preferred=(detailFields[state.tool]||(()=>[]))(record).filter(k=>!head.keys.includes(k));
   const hiddenKeys=['id','status','nome','numero','tipo_documento','atendimento_status','aviso','modo_operacao','pdf_url','xml_url','lado',...head.keys];
   const keys=[...preferred.filter(k=>record[k]!==undefined&&record[k]!==null&&record[k]!==''),...Object.keys(record).filter(k=>!preferred.includes(k)&&record[k]!==null&&record[k]!==''&&typeof record[k]!=='object'&&!/(_id|versao)$/.test(k)&&!hiddenKeys.includes(k))];
   const inlineFields=strict?4:6,shown=full?keys:keys.slice(0,inlineFields);
   if(record.atendimento_status&&state.tool==='obter_venda')shown.unshift('atendimento_status');
-  target.append(section(full?'Resumo':null,kv(shown.map(k=>[k,record[k]]))));
+  if(shown.length){const info=element('section',undefined,'document-section');info.append(element('h2','Informações'));documentFields(info,shown.map(k=>{const name=label(k);return [name.charAt(0).toUpperCase()+name.slice(1),k==='status'||k==='atendimento_status'?commercialBadge(record[k]):formatted(k,record[k])]}));target.append(info)}
   const account=record.conta_financeira_sugerida;if(account&&full)target.append(element('p','Conta sugerida para a baixa: '+account.nome,'muted'));
   const lists=[['items','Itens'],['installments','Parcelas'],['history','Histórico']].filter(([k])=>Array.isArray(data[k])&&data[k].length);
   for(const [key,caption] of full?lists:lists.slice(0,strict?0:1)){const rows=data[key],keysFor=key==='items'?(itemColumns[state.tool]||columns(rows,5)).filter(k=>rows.some(r=>r[k]!==undefined)):key==='installments'?['parcela','vencimento','data_vencimento','valor','saldo','status'].filter(k=>rows.some(r=>r[k]!==undefined)):columns(rows,full?6:4);
     const t=element('table'),headRow=element('tr');for(const k of keysFor){const th=element('th',label(k));if(moneyKeys.has(k)||/quantidade/.test(k))th.className='num';headRow.append(th)}
     const thead=element('thead');thead.append(headRow);const body=element('tbody');for(const row of full?rows:rows.slice(0,5)){const tr=element('tr',undefined,row.status==='vencido'?'overdue':'');for(const k of keysFor)tr.append(cell(k==='vencimento'?'vencimento':k,row));body.append(tr)}
-    t.append(thead,body);target.append(section(caption,t))}
+    t.append(thead,body);const block=element('section',undefined,'document-section');block.append(element('h2',caption),t);target.append(block)}
   if(data.itemsTruncated||data.installmentsTruncated||data.historyTruncated)target.append(notice('A lista foi limitada; consulte o ERP para ver todos os registros.'));
   const actions=detailActions(state.tool,args,data,record).filter(Boolean);
   const hidden=!full&&(keys.length>inlineFields||lists.length>(strict?0:1)||lists.some(([k])=>data[k].length>5));

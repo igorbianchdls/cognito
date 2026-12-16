@@ -35,6 +35,9 @@ const listSpecs={
     primary:'nome',secondary:(args,row)=>['documento','sku','cidade','email'].find(k=>row&&row[k]),amount:'preco',noun:args=>registrationNouns[args.tipo]||['cadastro','cadastros'],
     detail:(row,args)=>({tool:'obter_cadastro',args:{tipo:args.tipo||'clientes',registro_id:Number(row.id)}})},
 };
+function listIconKind(tool,args){if(tool==='consultar_financeiro'||tool==='listar_pagamentos')return 'money';if(tool==='consultar_estoque')return 'box';
+  if(tool==='buscar_cadastros')return ['produtos','servicos'].includes(args.tipo)?'box':['categorias','contas-financeiras'].includes(args.tipo)?'money':'person';return 'receipt'}
+function listHeader(target,subject,text,kind){const header=element('header',undefined,'commercial-header'),intro=element('div');intro.append(element('h1',subject));if(text)intro.append(element('p',text));header.append(intro,commercialIcon(kind));target.append(header)}
 function specFor(tool){return listSpecs[tool]||{columns:(args,rows)=>columns(rows,5),primary:null,noun:['registro','registros']}}
 function nounOf(spec,args,count){const noun=typeof spec.noun==='function'?spec.noun(args):spec.noun;return count===1?noun[0]:noun[1]}
 function subtitle(spec,args,data,count){
@@ -48,18 +51,21 @@ function cell(key,row){const td=element('td');if(key==='status'||key==='situacao
   if(key==='vencimento'){const due=dueText(row.vencimento,row.status);if(due)td.append(element('small',' · '+due,due.startsWith('venceu')?'due':'soon'))}return td}
 function listView(spec,args,rows,clickable){
   // No Claude o card inline usa sempre a lista de duas linhas (nome, valor, data e situação).
-  const keys=spec.columns(args,rows),wrap=element('div',undefined,'list'+(strict&&!clickable?' compact':''));
+  const keys=spec.columns(args,rows),wrap=element('div',undefined,'list'+(!clickable?' compact':''));
   const t=element('table',undefined,'wide'),head=element('tr');for(const key of keys){const th=element('th',label(key));if(moneyKeys.has(key)||/quantidade/.test(key))th.className='num';head.append(th)}
   const thead=element('thead');thead.append(head);const body=element('tbody');
   const stack=element('ul',undefined,'narrow');
   for(const row of rows){const tone=rowTone(spec,row),tr=element('tr',undefined,tone);for(const key of keys)tr.append(cell(key,row));
-    const li=element('li',undefined,'item '+tone),top=element('div',undefined,'item-top'),bottom=element('div',undefined,'item-bottom');
+    // Mesmo desenho dos cards de vendas e compras: ícone, nome, quem/onde e data; à direita valor e situação.
+    const li=element('li',undefined,'item '+tone),icon=element('span',undefined,'commercial-icon item-icon'),main=element('span',undefined,'item-main'),side=element('span',undefined,'item-side');
     const title=spec.title?spec.title(row):spec.primary?formatted(spec.primary,row[spec.primary]):formatted(keys[0],row[keys[0]]);
-    top.append(element('span',title,'item-title'));if(spec.amount&&row[spec.amount]!==undefined)top.append(element('strong',formatted(spec.amount,row[spec.amount]),'item-amount'));
-    const meta=[];const second=spec.secondary&&spec.secondary(args,row);if(second&&row[second])meta.push(formatted(second,row[second]));
-    if(spec.date&&row[spec.date])meta.push((spec.due?'vence ':'')+formatted('data',row[spec.date]));const due=spec.due?dueText(row.vencimento,row.status):'';if(due)meta.push(due);
-    const status=state.tool==='listar_vendas'&&args.tipo_documento==='orcamento'?(row.situacao||row.status):row.status;
-    bottom.append(element('span',meta.join(' · '),'muted'));if(status)bottom.append(chip(status));li.append(top,bottom);
+    icon.append(commercialIcon(listIconKind(state.tool,args)));main.append(element('strong',title,'item-title'));
+    const second=spec.secondary&&spec.secondary(args,row);if(second&&row[second])main.append(element('span',formatted(second,row[second]),'item-sub'));
+    const meta=[];if(spec.date&&row[spec.date])meta.push((spec.due?'vence ':'')+formatted('data',row[spec.date]));const due=spec.due?dueText(row.vencimento,row.status):'';
+    const when=element('span',meta.join(' · '),'item-meta');if(due)when.append(element('span',(meta.length?' · ':'')+due,due.startsWith('venceu')?'due':'soon'));if(meta.length||due)main.append(when);
+    if(spec.amount&&row[spec.amount]!==undefined)side.append(element('strong',formatted(spec.amount,row[spec.amount]),'item-amount'));
+    const status=state.tool==='listar_vendas'&&args.tipo_documento==='orcamento'?(row.situacao||row.status):row.status;if(status)side.append(commercialBadge(status));
+    li.append(icon,main,side);if(clickable&&spec.detail){const arrow=element('span',undefined,'commercial-chevron');arrow.append(commercialIcon('next'));li.append(arrow)}
     if(clickable&&spec.detail){const go=()=>run(()=>{const d=spec.detail(row,args);return open(d.tool,withCompany(d.args))});
       for(const node of [tr,li]){node.classList.add('clickable');node.tabIndex=0;node.setAttribute('role','button');node.setAttribute('aria-label','Abrir '+title);node.onclick=go;node.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}}}}
     body.append(tr);stack.append(li)}
@@ -70,11 +76,11 @@ function choiceView(args,rows){const box=element('div',undefined,'choices');for(
   item.append(text,button('Usar este',()=>say('Usar '+(registrationNouns[args.tipo]||['cadastro'])[0]+': '+(row.nome||'')+' (ID '+row.id+').')));box.append(item)}return box}
 function renderList(target,data){const full=state.displayMode==='fullscreen',rows=data.records||[],args=state.args||{},spec=specFor(state.tool),selected=Boolean(data.selecao);
   const subject=(state.tool==='buscar_cadastros'||state.tool==='consultar_financeiro')&&registrationTitles[args.tipo]?registrationTitles[args.tipo]:state.tool==='listar_vendas'&&args.tipo_documento==='orcamento'?'Orçamentos':titles[state.tool]||'Resultados';
-  if(data.paginacao){if(full&&!selected)target.append(filtersView(spec,args));return renderCommercialPage(target,data,spec,args,subject)}
-  heading(target,subject,subtitle(spec,args,data,rows.length));
+  if(data.paginacao){if(full&&!selected)target.append(filtersBar(spec,args));return renderCommercialPage(target,data,spec,args,subject)}
+  listHeader(target,subject,subtitle(spec,args,data,rows.length),listIconKind(state.tool,args));
   if(data.summary){const keys=(spec.metrics||Object.keys(data.summary)).filter(k=>!['referencia','quantidade'].includes(k)&&data.summary[k]!==undefined&&data.summary[k]!==null&&typeof data.summary[k]!=='object');
     const items=keys.slice(0,full?8:strict?2:3).map(k=>({label:label(k),value:formatted(k,data.summary[k])}));if(items.length)target.append(metrics(items))}
-  if(full&&!selected)target.append(filtersView(spec,args));
+  if(full&&!selected)target.append(filtersBar(spec,args));
   if(!rows.length){target.append(notice(args.status||args.situacao?'Nada encontrado com esse filtro.':'Nenhum registro encontrado.'));
     if(args.status||args.situacao||args.busca)target.append(actionsBar([{label:'Limpar filtros',run:()=>load({...args,status:undefined,situacao:undefined,busca:undefined,pagina:1})}]));return}
   if(!full&&state.tool==='buscar_cadastros'&&args.busca&&rows.length>=2&&rows.length<=8&&!data.hasMore){target.append(choiceView(args,rows));return}
@@ -94,7 +100,7 @@ function renderList(target,data){const full=state.displayMode==='fullscreen',row
   pager.append(prev,element('span','Página '+page,'muted'),next);target.append(pager)}
 function commercialIcon(kind){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS(svg.namespaceURI,'path');
   for(const [key,value] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.7','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true',focusable:'false'}))svg.setAttribute(key,value);
-  path.setAttribute('d',kind==='previous'?'m14 6-6 6 6 6':kind==='next'?'m10 6 6 6-6 6':kind==='back'?'M19 12H5 m6-6-6 6 6 6':kind==='calendar'?'M8 2v4 M16 2v4 M3 10h18 M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2 M7 14h2 M13 14h2 M7 18h2 M13 18h2':kind==='person'?'M20 21v-2a7 7 0 0 0-14 0v2 M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0':kind==='box'?'m12 3 9 5v9l-9 5-9-5V8l9-5Z M3 8l9 5 9-5 M12 13v9 M7 6l9 5':'M6 3h12a2 2 0 0 1 2 2v16l-4-2-4 2-4-2-4 2V5a2 2 0 0 1 2-2Z M9 8h6 M9 12h4');svg.append(path);return svg}
+  path.setAttribute('d',kind==='previous'?'m14 6-6 6 6 6':kind==='next'?'m10 6 6 6-6 6':kind==='back'?'M19 12H5 m6-6-6 6 6 6':kind==='calendar'?'M8 2v4 M16 2v4 M3 10h18 M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2 M7 14h2 M13 14h2 M7 18h2 M13 18h2':kind==='person'?'M20 21v-2a7 7 0 0 0-14 0v2 M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0':kind==='money'?'M3 6h18v12H3z M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5 M6.5 9v6 M17.5 9v6':kind==='box'?'m12 3 9 5v9l-9 5-9-5V8l9-5Z M3 8l9 5 9-5 M12 13v9 M7 6l9 5':'M6 3h12a2 2 0 0 1 2 2v16l-4-2-4 2-4-2-4 2V5a2 2 0 0 1 2-2Z M9 8h6 M9 12h4');svg.append(path);return svg}
 function commercialBadge(status){const tone=['cancelada','cancelado','cancelled'].includes(status)?'danger':toneOf[status]||'muted';return element('span',status?formatted('status',status):'Não informada','commercial-status commercial-status-'+tone)}
 function renderCommercialPage(target,data,spec,args,subject){
   const rows=data.records||[],total=Number(data.total||0),remote=data.paginacao.modo==='servidor',pages=Math.max(1,Math.ceil(total/5));
@@ -118,6 +124,16 @@ function renderCommercialPage(target,data,spec,args,subject){
   prev.setAttribute('aria-label','Anterior');next.setAttribute('aria-label','Próxima');prev.append(commercialIcon('previous'));next.append(commercialIcon('next'));
   prev.disabled=page<=1;next.disabled=page>=pages;pager.append(prev,position,next);
   footer.append(element('span',start+'–'+end+' de '+total.toLocaleString('pt-BR')+' '+nounOf(spec,args,total),'commercial-range'),pager);card.append(footer);target.append(card)}
+function activeFilters(spec,args){const quote=state.tool==='listar_vendas'&&args.tipo_documento==='orcamento',statusKey=quote?'situacao':'status',out=[];
+  const status=(spec.statuses||[]).find(([v])=>v===args[statusKey]);if(status||args[statusKey])out.push([[statusKey],status?status[1]:formatted('status',args[statusKey])]);
+  if(spec.period&&(args[spec.period[0]]||args[spec.period[1]]))out.push([spec.period,(args[spec.period[0]]?formatted('data',args[spec.period[0]]):'…')+' – '+(args[spec.period[1]]?formatted('data',args[spec.period[1]]):'…')]);
+  if(args.busca)out.push([['busca'],'“'+args.busca+'”']);const sort=(spec.sorts||[]).find(([v])=>v===args.ordenar);if(sort&&args.ordenar!==(spec.sorts||[])[0]?.[0])out.push([['ordenar'],sort[1]]);return out}
+// Tela cheia: os filtros ficam atrás de "Filtrar"; os ativos aparecem como etiquetas que se removem com um clique.
+function filtersBar(spec,args){const box=element('div',undefined,'filters'),row=element('div',undefined,'filters-row'),active=activeFilters(spec,args);
+  const toggle=button(state.filtersOpen?'Fechar filtros':'Filtrar'+(active.length?' ('+active.length+')':''),()=>{state.filtersOpen=!state.filtersOpen;render()});toggle.classList.add('filters-toggle');toggle.setAttribute('aria-expanded',String(Boolean(state.filtersOpen)));row.append(toggle);
+  for(const [keys,text] of active){const tag=element('button',undefined,'filter-tag');tag.type='button';tag.setAttribute('aria-label','Remover filtro '+text);tag.append(element('span',text),element('span','×','filter-x'));
+    tag.onclick=()=>run(()=>load({...args,...Object.fromEntries(keys.map(k=>[k,undefined])),pagina:1}));row.append(tag)}
+  box.append(row);if(state.filtersOpen)box.append(filtersView(spec,args));return box}
 function filtersView(spec,args){const bar=element('div',undefined,'toolbar');const values={};let apply;
   const field=(text,node)=>{const wrap=element('label',text);wrap.append(node);bar.append(wrap);return node};
   {const search=field('Buscar',element('input'));search.type='search';search.value=args.busca||'';search.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();apply.click()}};values.busca=()=>search.value.trim()||undefined}
@@ -127,7 +143,7 @@ function filtersView(spec,args){const bar=element('div',undefined,'toolbar');con
   if(statuses){if(strict)values[statusKey]=segmented(field,'Situação',[['','Todas'],...statuses],args[statusKey]||'');else{const select=field('Situação',element('select'));select.append(new Option('Todas',''));for(const [value,text] of statuses)select.append(new Option(text,value));select.value=args[statusKey]||'';values[statusKey]=()=>select.value||undefined}}
   if(spec.period){for(const [index,text] of [[0,'De'],[1,'Até']]){const input=field(text,element('input'));input.type='date';input.value=args[spec.period[index]]||'';values[spec.period[index]]=()=>input.value||undefined}}
   if(spec.sorts){if(strict)values.ordenar=segmented(field,'Ordenar por',spec.sorts,args.ordenar||spec.sorts[0][0]);else{const select=field('Ordenar por',element('select'));for(const [value,text] of spec.sorts)select.append(new Option(text,value));select.value=args.ordenar||spec.sorts[0][0];values.ordenar=()=>select.value}}
-  apply=button('Aplicar',()=>load({...args,...Object.fromEntries(Object.entries(values).map(([k,f])=>[k,f()])),pagina:1}),true);bar.append(apply);return bar}
+  apply=button('Aplicar',()=>(state.filtersOpen=false,load({...args,...Object.fromEntries(Object.entries(values).map(([k,f])=>[k,f()])),pagina:1})),true);bar.append(apply);return bar}
 // Grupo de botões com uma opção marcada (aria-pressed); devolve o leitor do valor escolhido.
 function segmented(field,text,options,current){let value=current;const group=element('div',undefined,'segmented');group.setAttribute('role','group');group.setAttribute('aria-label',text);
   for(const [option,caption] of options){const b=element('button',caption);b.type='button';b.setAttribute('aria-pressed',String(option===value));
