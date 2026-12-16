@@ -11,15 +11,15 @@ Há dois tipos de provedor. No simulador, o ERP monta, numera e "autoriza" o DPS
 | `providers/registry.ts` | Provedores disponíveis, pelo valor da coluna `provedor`. `getFiscalProvider(id)` devolve o adapter. |
 | `providers/notaas.ts` | Notaas (real): converte o DPS no JSON da Notaas, emite com `Idempotency-Key`, consulta, cancela, valida sem emitir (`dryRun`), baixa XML/PDF, confere o aviso (`X-Notaas-Signature`) e cadastra o aviso na conta. |
 | `providers/notaasNfe.ts` | NF-e e NFC-e na Notaas (`productInvoices` do adapter): emite (`/nfe/emitir` com `Idempotency-Key`), valida sem emitir, consulta, cancela, carta de correção, baixa DANFE e XML (autorizado, cancelamento e carta) e traduz os avisos `nfe.*`/`nfce.*`. |
-| `providers/governoNacional.ts` | NFS-e direto na API do governo (Sefin Nacional), sem custo por nota: DPS assinada com o A1 da empresa, mTLS, emissão síncrona, cancelamento por evento e DANFSe do ADN. Ver [governo/README.md](governo/README.md). |
-| `governo/` | Leiaute, assinatura, cliente HTTP, eventos, municípios e configuração da rota do governo. Tudo documentado em [governo/README.md](governo/README.md). |
+| `providers/governoNacional.ts` | NFS-e direto na API do governo (Sefin Nacional), sem custo por nota: DPS assinada com o A1 da empresa, mTLS, emissão síncrona, cancelamento por evento. O governo só entrega o XML: o DANFSe é gerado pelo ERP (`rendersDanfseFromXml`). Ver [governo/README.md](governo/README.md). |
+| `governo/` | Leiaute, assinatura, cliente HTTP, eventos, municípios, leitor do XML autorizado (`nfseXml.ts`, com a tabela de municípios do IBGE em `municipiosIbge.ts`) e configuração da rota do governo. Tudo documentado em [governo/README.md](governo/README.md). |
 | `nfse/rotaEmissao.ts` | Rota de cada NFS-e (governo ou provedor), com o motivo, e a chave geral `ERP_NFSE_GOVERNO_ATIVO`. |
 | `providers/simuladorLocal.ts` | Provedor simulado (`simulador_local`): mesmo contrato de um provedor real, sem rede e sem validade fiscal. |
 | `nfse/serviceInvoiceRepository.ts` | Ciclo da NFS-e: rascunho, edição, emissão, consulta, cancelamento, retenções, XML e PDF. Fala com o provedor só pelo adapter. |
 | `nfse/dps.ts` | Montagem e validação do DPS no padrão NFS-e Nacional (com o grupo IBS/CBS da reforma tributária quando o serviço tem CST e classificação) e chave de acesso. |
 | `nfse/serviceInvoiceLinks.ts` | Links públicos da nota. |
 | `nfse/providerReturns.ts` | Retornos de provedores reais (webhook ou consulta), de NFS-e, NF-e e NFC-e: grava uma vez, aplica na nota que aguarda (cada tipo com a sua regra) e consulta as notas paradas há mais de 10 minutos. Nunca reemite. |
-| `pdf/` | Layout do PDF da NFS-e e storage privado dos PDFs (bucket `erp-fiscal`). |
+| `pdf/` | PDF demonstrativo da NFS-e simulada (`serviceInvoicePdf.ts`), DANFSe oficial da NFS-e Nacional no leiaute da NT 008 (`danfse.ts`, com o logotipo em `logoNfse.ts`) e storage privado dos PDFs (bucket `erp-fiscal`). |
 | `nfe/nfeParser.ts` | Leitura de XML de NF-e (notas de compra). |
 | `nfe/nfePayload.ts` | Montagem pura do pedido da NF-e/NFC-e a partir da venda e dos cadastros (emitente, destinatário, itens com NCM/CFOP/CST ou CSOSN, IBS/CBS no regime normal, frete, cobrança e pagamento), com a lista do que falta. |
 | `nfe/productInvoiceRepository.ts` | Ciclo da NF-e de venda e da NF-e de devolução: prévia, rascunho (um por venda e modelo), emissão, consulta, cancelamento, carta de correção, exclusão do rascunho, `vendas.fiscal_status` e arquivos oficiais. |
@@ -34,7 +34,7 @@ Há dois tipos de provedor. No simulador, o ERP monta, numera e "autoriza" o DPS
 | `settings.ts` | Dados fiscais da empresa (prestador do DPS e emitente da NF-e: inscrição estadual, série da NF-e e natureza de operação padrão). |
 | `notaasConta.ts` | Notaas pela conta do Otto (`NOTAAS_ORG_TOKEN`, token de organização `ntaas_org_`): ao ligar a emissão real, cria o projeto da empresa (um CNPJ), envia o certificado A1 que ela subiu, gera a chave do projeto e cadastra o aviso. O cliente não cola chave. Muda o ambiente do projeto junto com o da empresa e reenvia o certificado quando ele muda. |
 | `credenciais.ts` | Chave da empresa no provedor e segredo do aviso, cifrados com `ERP_FISCAL_CERT_KEY`. Ao salvar, cadastra o aviso no provedor (só quem gerencia configurações). |
-| `documentosOficiais.ts` | XML e PDF oficiais da nota real: baixados do provedor, guardados no bucket `erp-fiscal` com caminho pelo hash e registrados por `erp.registrar_documento_oficial`. |
+| `documentosOficiais.ts` | XML e PDF oficiais da nota real: baixados do provedor (ou, na API do governo, o DANFSe gerado do XML autorizado, outro com a marca CANCELADA depois do cancelamento), guardados no bucket `erp-fiscal` com caminho pelo hash e registrados por `erp.registrar_documento_oficial`. |
 | `certificados.ts` | Certificado digital A1: validação do .pfx, cifragem, storage e aviso de vencimento. |
 | `integrationRepository.ts` | Registro de tentativas enviadas e de retornos recebidos dos provedores, com idempotência e deduplicação. |
 | `webhooks.ts` | Notificações dos provedores em `POST /api/public/fiscal/webhooks/<provedor>/<empresa>`: o adapter confere a assinatura; só então o retorno é gravado e aplicado. |

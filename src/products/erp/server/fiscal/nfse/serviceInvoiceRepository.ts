@@ -12,7 +12,7 @@ import {renderServiceInvoicePdf,SERVICE_INVOICE_PDF_LAYOUT_VERSION} from '../pdf
 import {getFiscalProvider} from '../providers/registry'
 import type {FiscalProviderResult} from '../../../shared/fiscalContracts'
 import {providerCredential,recordCredentialTest} from '../credenciais'
-import {readOfficialDocument,storeOfficialDocuments} from '../documentosOficiais'
+import {danfseName,readOfficialDocument,storeOfficialDocuments} from '../documentosOficiais'
 import {buildDps,nfseAccessKey,simulatedNfseXml} from './dps'
 import {PROVEDOR_GOVERNO,rotaDaEmpresa} from './rotaEmissao'
 import {openFiscalCertificate} from '../certificados'
@@ -553,9 +553,9 @@ export async function fetchOfficialDocuments(company:number,id:number){
  const [row]=await runQuery<Row>(`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND id=$2 AND tipo='nfse' AND direcao='saida'`,[company,id])
  if(!row||isSim(row)||!['emitida','cancelada'].includes(String(row.status)))return {guardados:[],falhas:[]}
  if(row.provedor===PROVEDOR_GOVERNO){
+  // O certificado só é preciso para baixar o XML; o DANFSe sai do XML já guardado mesmo sem ele.
   const certificado=await openFiscalCertificate(company).catch(()=>null)
-  if(!certificado)return {guardados:[],falhas:['certificado']}
-  return storeOfficialDocuments({company,note:row,provider:providerOf(row),credencial:'',certificado})
+  return storeOfficialDocuments({company,note:row,provider:providerOf(row),credencial:'',...(certificado?{certificado}:{})})
  }
  const credential=await providerCredential(null,company,row.configuracao_fiscal_id,String(row.provedor))
  if(!credential)return {guardados:[],falhas:['credencial']}
@@ -628,32 +628,17 @@ export async function getServiceInvoice(company:number,id:number){
  const events=await runQuery<Row>('SELECT evento,status_anterior,status_novo,criado_em FROM erp.notas_fiscais_eventos WHERE empresa_id=$1 AND nota_fiscal_id=$2 ORDER BY id DESC LIMIT 100',[company,id])
  return {record:publicRecord(row),items,totals,events,input:{cliente_id:Number(row.entidade_id),venda_id:row.venda_id?Number(row.venda_id):undefined,data_competencia:row.data_competencia instanceof Date?row.data_competencia.toISOString().slice(0,10):String(row.data_competencia),codigo_municipio_prestacao:row.codigo_municipio_prestacao,modelo_emissao:row.modelo_emissao,aliquota_iss:Number(items[0]?.aliquota_iss||0),iss_retido:Boolean(totals.iss_retido),observacoes:String((row.metadata as Row)?.observacoes||''),retencoes_federais:((row.metadata as Row)?.retencoes_federais||{}) as Record<string,number>,itens:items.map(i=>({tipo:'servico',item_id:Number(i.servico_id),descricao:i.descricao,quantidade:Number(i.quantidade),valor_unitario:Number(i.valor_unitario),desconto:Number(i.desconto)}))}}
 }
-async function espelhoDaNota(company:number,id:number,detail:Awaited<ReturnType<typeof getServiceInvoice>>){
- if(!detail.record.chave_acesso||!await readOfficialDocument(company,id,'xml'))return null
- const [row]=await runQuery<Row>(`SELECT integracao_snapshot,metadata FROM erp.notas_fiscais WHERE empresa_id=$1 AND id=$2`,[company,id])
- const r=detail.record as Row
- const bytes=renderServiceInvoicePdf({numero:r.numero,status:r.status,data_competencia:r.data_competencia,emitente_snapshot:r.emitente_snapshot,destinatario_snapshot:r.destinatario_snapshot,
-  valor_total:r.valor_total,items:detail.items,totals:detail.totals as Row,observacoes:(row?.metadata as Row)?.observacoes,numero_dps:r.numero_dps,serie_dps:r.serie_dps,chave_acesso:r.chave_acesso,
-  codigo_verificacao:r.codigo_verificacao,autorizada_em:r.autorizada_em,emitida_em:r.emitida_em,codigo_municipio_prestacao:r.codigo_municipio_prestacao,
-  dps:((row?.integracao_snapshot as Row)?.dps||null) as Row|null,espelho:{ambiente:r.ambiente==='producao'?'producao':'homologacao'},
-  consulta_url:new URL(`/erp/vendas/notas-fiscais?nota_id=${id}`,process.env.NEXT_PUBLIC_SITE_URL||process.env.CHATGPT_PLUGIN_RESOURCE||'https://cognito-seven.vercel.app').toString()})
- const nome=`NFSe-${String(r.numero||id).replace(/[^A-Za-z0-9-]/g,'')}-espelho.pdf`
- return {name:nome,bytes,hash:createHash('sha256').update(bytes).digest('hex'),version:Number(r.versao),layoutVersion:SERVICE_INVOICE_PDF_LAYOUT_VERSION,source:'storage' as const}
-}
 export async function getServiceInvoicePdf(company:number,id:number,requestedVersion?:number,requestedLayout?:number){
  const detail=await getServiceInvoice(company,id)
  // Nota real: o PDF oficial do provedor (guardado no nosso armazenamento depois da autorização).
  if(detail.record.modo_operacao==='real'){
   if(!['emitida','cancelada'].includes(String(detail.record.status)))throw new ErpDomainError('NOT_FOUND','O PDF da nota fica disponível depois da autorização.',404)
+  // API do governo: o DANFSe é gerado pelo ERP a partir do XML (NT 008); a nota cancelada ganha o da marca CANCELADA.
+  const atual=(name:string)=>detail.record.provedor!==PROVEDOR_GOVERNO||name===danfseName(detail.record as Row)
   let file=await readOfficialDocument(company,id,'pdf')
-  if(!file){await fetchOfficialDocuments(company,id).catch(()=>undefined);file=await readOfficialDocument(company,id,'pdf')}
-  if(!file){
-   // O DANFSe do governo (ADN) às vezes demora ou não sai, sobretudo na produção restrita. Com o XML autorizado já
-   // guardado, o ERP mostra um espelho da nota (não é guardado: o oficial substitui assim que chegar).
-   const espelho=detail.record.provedor===PROVEDOR_GOVERNO?await espelhoDaNota(company,id,detail).catch(()=>null):null
-   if(espelho)return espelho
-   throw new ErpDomainError('FILE_UNAVAILABLE','O PDF oficial ainda não chegou do provedor. Tente de novo em instantes.',503)
-  }
+  if(!file||!atual(file.name)){await fetchOfficialDocuments(company,id).catch(()=>undefined);file=await readOfficialDocument(company,id,'pdf')??file}
+  if(!file)throw new ErpDomainError('FILE_UNAVAILABLE',detail.record.provedor===PROVEDOR_GOVERNO?'O XML autorizado ainda não chegou do governo. Tente de novo em instantes.'
+   :'O PDF oficial ainda não chegou do provedor. Tente de novo em instantes.',503)
   return {name:file.name,bytes:file.bytes,hash:file.hash,version:Number(detail.record.versao),layoutVersion:1,source:'storage' as const}
  }
  const rows=await runQuery<Row>(`SELECT p.*,a.bucket,a.caminho,a.tamanho_bytes,a.hash_sha256 AS arquivo_hash FROM erp.notas_fiscais_pdfs p

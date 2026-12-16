@@ -3,11 +3,14 @@ import {isDryRun} from '@/lib/dryRun'
 import {runQuery,withTransaction} from '@/lib/postgres'
 import {ErpDomainError} from '../../shared/erpErrors'
 import type {FiscalProviderAdapter} from '../../shared/fiscalContracts'
+import {lerNfseXml} from './governo/nfseXml'
+import {renderDanfsePdf} from './pdf/danfse'
 import {FISCAL_PDF_BUCKET,fiscalStorageConfiguration} from './pdf/fiscalPdfStorage'
 
 // Arquivos oficiais da nota real (XML autorizado e PDF/DANFSe), baixados do provedor e guardados no bucket privado
 // erp-fiscal com caminho determinístico pelo hash. Servidos sempre a partir do nosso armazenamento: o ERP não depende
-// do provedor para mostrar uma nota já emitida.
+// do provedor para mostrar uma nota já emitida. Quando o provedor só entrega o XML (API do governo, NT 008), o DANFSe é
+// gerado aqui a partir do XML autorizado e guardado do mesmo jeito; a nota cancelada ganha outro, com a marca CANCELADA.
 
 type Row=Record<string,unknown>
 export type Finalidade='xml_autorizado'|'documento_auxiliar'|'xml_evento'
@@ -27,18 +30,28 @@ async function readObject(path:string,size:number,hash:string,configuration:Conf
  return bytes
 }
 
+/** Nome do DANFSe gerado pelo ERP: o da nota cancelada é outro arquivo (com a marca), guardado ao lado do primeiro. */
+export const danfseName=(note:Row)=>`NFSe-${String(note.numero||note.id).replace(/[^A-Za-z0-9-]/g,'')}${note.status==='cancelada'?'-cancelada':''}.pdf`
+
 /** Baixa do provedor e guarda os arquivos que ainda faltam. Idempotente; falha de um arquivo não impede o outro. */
 export async function storeOfficialDocuments(input:{company:number;note:Row;provider:FiscalProviderAdapter;credencial:string;certificado?:{pfx:Buffer;senha:string}},configuration:Configuration={}){
  const {company,note,provider}=input
  if(!provider.download||!note.provedor_documento_id||isDryRun())return {guardados:[] as string[],falhas:[] as string[]}
- const existing=new Set((await runQuery<Row>(`SELECT finalidade FROM erp.notas_fiscais_arquivos WHERE empresa_id=$1 AND nota_fiscal_id=$2`,[company,note.id])).map(row=>String(row.finalidade)))
+ const stored=await listOfficialFiles(company,Number(note.id))
+ const has=(finalidade:Finalidade)=>stored.some(file=>file.finalidade===finalidade&&(finalidade!=='documento_auxiliar'||!provider.rendersDanfseFromXml||file.nome===danfseName(note)))
  const guardados:string[]=[],falhas:string[]=[]
+ let xml:Buffer|null=null
  for(const [finalidade,tipo] of [['xml_autorizado','xml'],['documento_auxiliar','pdf']] as const){
-  if(existing.has(finalidade))continue
+  if(has(finalidade))continue
   try{
-   const file=await provider.download({ambiente:note.ambiente==='producao'?'producao':'homologacao',referencia_externa:String(note.referencia_externa),token_secret_ref:'',
-    credencial:input.credencial,...(input.certificado?{certificado:input.certificado}:{}),documento_provedor:String(note.provedor_documento_id)},tipo)
-   const name=`NFSe-${String(note.numero||note.id).replace(/[^A-Za-z0-9-]/g,'')}.${tipo}`
+   const local=tipo==='pdf'&&provider.rendersDanfseFromXml
+   if(local)xml??=(await readOfficialFile(company,Number(note.id),'xml_autorizado',undefined,configuration))?.bytes??null
+   if(local&&!xml)throw new Error('XML autorizado ainda não guardado.')
+   const file:{bytes:Buffer}=local?{bytes:renderDanfsePdf(lerNfseXml(xml!.toString('utf8')),{situacao:note.status==='cancelada'?'cancelada':'valida'})}
+    :await provider.download({ambiente:note.ambiente==='producao'?'producao':'homologacao',referencia_externa:String(note.referencia_externa),token_secret_ref:'',
+     credencial:input.credencial,...(input.certificado?{certificado:input.certificado}:{}),documento_provedor:String(note.provedor_documento_id)},tipo)
+   if(tipo==='xml')xml=file.bytes
+   const name=local?danfseName(note):`NFSe-${String(note.numero||note.id).replace(/[^A-Za-z0-9-]/g,'')}.${tipo}`
    await storeOfficialFile({company,noteId:Number(note.id),finalidade,nome:name,bytes:file.bytes,
     link:tipo==='xml'?{coluna:'xml_url',url:`/api/erp/notas-servico/${note.id}/xml`}:{coluna:'pdf_url',url:`/api/erp/notas-servico/${note.id}/pdf`}},configuration)
    guardados.push(finalidade)

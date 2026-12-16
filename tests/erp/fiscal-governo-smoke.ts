@@ -11,6 +11,9 @@ import {montarXmlDps,idDps,dataHoraBrasilia,tipoRetencaoPisCofins} from '../../s
 import {montarXmlCancelamento,cnpjDaChave,lerNfse} from '../../src/products/erp/server/fiscal/governo/eventos'
 import {abrirCertificado,assinarXml,conferirAssinatura} from '../../src/products/erp/server/fiscal/governo/assinatura'
 import {decidirRota} from '../../src/products/erp/server/fiscal/nfse/rotaEmissao'
+import {lerNfseXml,NfseXmlInvalido} from '../../src/products/erp/server/fiscal/governo/nfseXml'
+import {municipioIbge} from '../../src/products/erp/server/fiscal/governo/municipiosIbge'
+import {renderDanfsePdf} from '../../src/products/erp/server/fiscal/pdf/danfse'
 
 const CNPJ='11222333000181'
 export function pfxDeTeste(cnpj=CNPJ,senha='segredo'){
@@ -151,4 +154,52 @@ for(const over of [{ativo:false},{certificado:{situacao:'ausente' as const,cnpj:
 assert.equal(decidirRota({...soGov,regime:'lucro_presumido',percentualTributos:13,municipio:{aderente_emissor_nacional:false,regimes_permitidos:null}}).destino,'bloqueada')
 
 rmSync(pasta,{recursive:true,force:true})
-console.log(`NFS-e pelo governo: XML da DPS (${xmllint?'validado no XSD 1.02':'sem xmllint'}), assinatura, cancelamento e rota ok.`)
+// ---------------- DANFSe (NT 008): leitor do XML autorizado e PDF de uma página
+{
+ const CHAVE='26116062211222333000181000000000004226120000000019'
+ const nfse=(over:{dps?:string;inf?:string;desc?:string;compl?:string;tpAmb?:string}={})=>`<?xml version="1.0" encoding="utf-8"?><NFSe versao="1.02" xmlns="http://www.sped.fazenda.gov.br/nfse"><infNFSe Id="NFS${CHAVE}">`+
+  `<xLocEmi>Recife</xLocEmi><xLocPrestacao>Recife</xLocPrestacao><nNFSe>42</nNFSe><cLocIncid>2611606</cLocIncid><xLocIncid>Recife</xLocIncid><xTribNac>Manutenção de máquinas.</xTribNac>`+
+  `<ambGer>2</ambGer><cStat>100</cStat><dhProc>2026-12-15T20:49:00-03:00</dhProc><emit><CNPJ>11222333000181</CNPJ><IM>123456</IM><xNome>Empresa Teste Ltda</xNome><enderNac><xLgr>Rua A</xLgr><nro>10</nro>`+
+  `<xBairro>Centro</xBairro><cMun>2611606</cMun><UF>PE</UF><CEP>50000000</CEP></enderNac><fone>8132221111</fone></emit>`+
+  `<valores><vBC>1000.00</vBC><pAliqAplic>5.00</pAliqAplic><vISSQN>50.00</vISSQN><vTotalRet>155.50</vTotalRet><vLiq>844.50</vLiq></valores>${over.inf??''}`+
+  `<DPS versao="1.02"><infDPS Id="DPS261160621122233300018100901000000000000007"><tpAmb>${over.tpAmb??'2'}</tpAmb><dhEmi>2026-12-15T20:38:21-03:00</dhEmi><serie>901</serie><nDPS>7</nDPS>`+
+  `<dCompet>2026-12-15</dCompet><tpEmit>1</tpEmit><cLocEmi>2611606</cLocEmi><prest><CNPJ>11222333000181</CNPJ><regTrib><opSimpNac>3</opSimpNac><regApTribSN>1</regApTribSN><regEspTrib>0</regEspTrib></regTrib></prest>`+
+  `<toma><CNPJ>11444777000161</CNPJ><xNome>Cliente &amp; Filhos</xNome><end><endNac><cMun>3550308</cMun><CEP>01001000</CEP></endNac><xLgr>Praça da Sé</xLgr><nro>1</nro><xBairro>Sé</xBairro></end></toma>${over.dps??'<indDest>0</indDest>'}`+
+  `<serv><locPrest><cLocPrestacao>2611606</cLocPrestacao></locPrest><cServ><cTribNac>140101</cTribNac><cNBS>120012000</cNBS><xDescServ>${over.desc??'Manutenção preventiva'}</xDescServ></cServ>${over.compl??''}</serv>`+
+  `<valores><vServPrest><vServ>1000.00</vServ></vServPrest><trib><tribMun><tribISSQN>1</tribISSQN><tpRetISSQN>2</tpRetISSQN></tribMun><tribFed><piscofins><CST>01</CST><vPis>6.50</vPis><vCofins>30.00</vCofins>`+
+  `<tpRetPisCofins>1</tpRetPisCofins></piscofins><vRetCP>44.00</vRetCP><vRetIRRF>15.00</vRetIRRF><vRetCSLL>10.00</vRetCSLL></tribFed><totTrib><vTotTrib><vTotTribFed>80.00</vTotTribFed><vTotTribEst>0.00</vTotTribEst>`+
+  `<vTotTribMun>50.00</vTotTribMun></vTotTrib></totTrib></trib></valores></infDPS></DPS></infNFSe></NFSe>`
+
+ assert.deepEqual(municipioIbge('2611606'),{nome:'Recife',uf:'PE'});assert.equal(municipioIbge('9999999'),null)
+ const n=lerNfseXml(nfse())
+ assert.deepEqual([n.chave,n.numero,n.competencia,n.ambiente,n.situacao,n.emitente],[CHAVE,'42','15/12/2026','homologacao','NFS-e Gerada','Prestador'])
+ assert.deepEqual([n.dps.numero,n.dps.serie],['7','901'])
+ assert.deepEqual([n.prestador.documento,n.prestador.telefone,n.prestador.simplesNacional,n.prestador.endereco.municipio],['11.222.333/0001-81','(81) 3222-1111','Optante - ME/EPP','Recife / PE'])
+ assert.deepEqual([n.tomador?.nome,n.tomador?.endereco.municipio,n.tomador?.endereco.cep,n.destinatario,n.intermediario],['Cliente & Filhos','São Paulo / SP','01.001-000','tomador',null])
+ assert.deepEqual([n.servico.codigoTributacao,n.servico.localPrestacao,n.servico.descricaoCodigo],['14.01.01','Recife / PE / BR','Manutenção de máquinas.'])
+ assert.deepEqual([n.issqn?.baseCalculo,n.issqn?.aliquota,n.issqn?.retencao,n.issqn?.apurado],['R$ 1.000,00','5,00%','Retido pelo Tomador','R$ 50,00'])
+ assert.deepEqual([n.federal.irrf,n.federal.previdenciaria,n.federal.sociais,n.federal.pis],['R$ 15,00','R$ 44,00','R$ 46,50','R$ 0,00'],'PIS/COFINS retidos entram nas contribuições retidas')
+ assert.deepEqual([n.totais.servico,n.totais.retencoes,n.totais.liquido,n.ibsCbs],['R$ 1.000,00','R$ 155,50','R$ 844,50',null])
+ assert.equal(n.informacoes,'Totais Aproximados dos Tributos cfe. Lei nº 12.741/2012: Federais: R$ 80,00 ; Estaduais: R$ 0,00 ; Municipais: R$ 50,00')
+ assert.throws(()=>lerNfseXml('<NFSe><infNFSe/></NFSe>'),NfseXmlInvalido)
+
+ const cheia=lerNfseXml(nfse({tpAmb:'1',desc:'Serviço '.repeat(300),compl:`<infoCompl><xInfComp>${'Contrato 1/2026. '.repeat(150)}</xInfComp><xPed>PED-7</xPed></infoCompl>`,
+  dps:'<indDest>1</indDest><dest><CPF>12345678909</CPF><xNome>Destinatário</xNome></dest><interm><CNPJ>11444777000161</CNPJ><xNome>Intermediária</xNome></interm>',
+  inf:'<IBSCBS><cLocalidadeIncid>2611606</cLocalidadeIncid><xLocalidadeIncid>Recife</xLocalidadeIncid><valores><vBC>913.50</vBC><uf><pIBSUF>0.10</pIBSUF></uf><fed><pCBS>0.90</pCBS></fed></valores>'+
+   '<totCIBS><vTotNF>853.64</vTotNF><gIBS><vIBSTot>0.91</vIBSTot></gIBS><gCBS><vCBS>8.22</vCBS></gCBS></totCIBS></IBSCBS>'}))
+ assert.deepEqual([cheia.ambiente,typeof cheia.destinatario==='object'&&cheia.destinatario?.documento,cheia.intermediario?.nome],['producao','123.456.789-09','Intermediária'])
+ assert.deepEqual([cheia.ibsCbs?.baseCalculo,cheia.ibsCbs?.totalIbs,cheia.ibsCbs?.totalCbs,cheia.totais.ibsCbs,cheia.totais.liquidoComIbsCbs],['R$ 913,50','R$ 0,91','R$ 8,22','R$ 9,13','R$ 853,64'])
+ assert.match(cheia.informacoes,/^Inf\. Cont\.: Contrato .* \| Núm\. Ped\.: PED-7 \| Totais Aproximados/)
+
+ const texto=(pdf:Buffer)=>pdf.toString('latin1'),paginas=(pdf:Buffer)=>(texto(pdf).match(/\/Type \/Page\b/g)||[]).length
+ const simples=renderDanfsePdf(n)
+ assert.equal(paginas(simples),1);assert.match(texto(simples),/^%PDF-1\.4/);assert.match(texto(simples),/\(DANFSe v2\.0\) Tj/);assert.match(texto(simples),/\(NFS-e SEM VALIDADE JUR.DICA\) Tj/)
+ assert.match(texto(simples),new RegExp(`\\(${CHAVE}\\) Tj`));assert.match(texto(simples),/\(O DESTINAT.RIO . O PR.PRIO TOMADOR\/ADQUIRENTE DA OPERA..O\) Tj/)
+ assert.match(texto(simples),/\(INTERMEDI.RIO DA OPERA..O N.O IDENTIFICADO NA NFS-e\) Tj/);assert.match(texto(simples),/\/Im1 Do/,'logo da NFS-e');assert.doesNotMatch(texto(simples),/CANCELADA/)
+ const grande=renderDanfsePdf(cheia,{situacao:'cancelada'})
+ assert.equal(paginas(grande),1,'descrição e informações longas cabem numa página (cortadas)');assert.doesNotMatch(texto(grande),/SEM VALIDADE/,'produção');assert.match(texto(grande),/\(CANCELADA\) Tj/)
+ assert.match(texto(grande),/\(DESTINAT.RIO DA OPERA..O\) Tj/);assert.match(texto(grande),/Totais Aproximados dos Tributos/,'a linha dos totais aproximados nunca é cortada')
+ assert.match(texto(renderDanfsePdf(cheia,{situacao:'substituida'})),/\(SUBSTITU.DA\) Tj/)
+}
+
+console.log(`NFS-e pelo governo: XML da DPS (${xmllint?'validado no XSD 1.02':'sem xmllint'}), assinatura, cancelamento, rota e DANFSe ok.`)

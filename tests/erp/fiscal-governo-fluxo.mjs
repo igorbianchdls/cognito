@@ -1,7 +1,7 @@
 // NFS-e pela API do governo, ponta a ponta, sobre a estrutura da produção (tests/base/erp-catalogo.json) num Postgres em
 // memória com as migrações novas por cima. O governo (Sefin e ADN) é um servidor HTTP falso e local; a Notaas e o
 // armazenamento são falsos; nada sai da máquina. Cobre: rota automática (e por que não vai ao governo), certificado,
-// município pelo ADN, emissão síncrona com DPS assinada (série de teste, número do ERP), XML/PDF oficiais, governo fora do
+// município pelo ADN, emissão síncrona com DPS assinada (série de teste, número do ERP), XML oficial e DANFSe gerado do XML, governo fora do
 // ar (fica aguardando e a consulta acha a nota sem reenviar), recusa e reenvio, cancelamento, chave geral desligada,
 // rota "sempre provedor", troca de rota antes do envio e as pendências do conector.
 import assert from 'node:assert/strict'
@@ -38,7 +38,7 @@ function pfx(senha){
 const certificado=pfx('senha-teste')
 
 // ---------------- governo falso (Sefin em /sefin, ADN em /adn)
-const gov={dps:new Map(),nfse:new Map(),eventos:new Map(),posts:[],next:null,adn:{aderenteAmbienteNacional:1,aderenteEmissorNacional:1},consultasAdn:0,numero:0}
+const gov={dps:new Map(),nfse:new Map(),eventos:new Map(),posts:[],next:null,adn:{aderenteAmbienteNacional:1,aderenteEmissorNacional:1},consultasAdn:0,numero:0,chamadasDanfse:0}
 let conferirAssinatura
 const server=createServer((req,res)=>{
  let body='';req.on('data',c=>{body+=c});req.on('end',()=>{
@@ -71,9 +71,8 @@ const server=createServer((req,res)=>{
   }
   m=path.match(/^\/sefin\/nfse\/(\d{50})$/)
   if(m){const nfse=gov.nfse.get(m[1]);return nfse?send(200,{chaveAcesso:m[1],nfseXmlGZipB64:gzipSync(nfse).toString('base64')}):send(404,{})}
-  m=path.match(/^\/adn\/danfse\/(\d{50})$/)
-  if(m&&gov.semDanfse)return send(404,{erros:[{Codigo:'E404',Descricao:'DANFSe não encontrado'}]})
-  if(m)return gov.nfse.has(m[1])?send(200,`%PDF-1.7 DANFSe ${m[1]}`.padEnd(400,'.'),'application/pdf'):send(404,{})
+  // API do DANFSe no ADN suspensa (NT 008): o ERP não pode mais chamá-la.
+  if(/^\/adn\/danfse\//.test(path)){gov.chamadasDanfse++;return send(404,{erros:[{Codigo:'E404',Descricao:'API suspensa'}]})}
   send(404,{erro:'rota desconhecida'})
  })
 })
@@ -182,7 +181,11 @@ async function main(){
   const files=(await db.query(`SELECT f.finalidade FROM erp.notas_fiscais_arquivos f WHERE f.nota_fiscal_id=$1 ORDER BY 1`,[note.id])).rows
   assert.deepEqual(files.map(f=>f.finalidade),['documento_auxiliar','xml_autorizado'])
   const xml=await as(()=>repo.getServiceInvoiceXml(1,Number(note.id)));assert.match(xml.content,/<nNFSe>1<\/nNFSe>/)
-  const pdf=await as(()=>repo.getServiceInvoicePdf(1,Number(note.id)));assert.equal(pdf.bytes.subarray(0,4).toString(),'%PDF')
+  // DANFSe gerado pelo ERP a partir do XML autorizado (NT 008), sem chamar o ADN.
+  const pdf=await as(()=>repo.getServiceInvoicePdf(1,Number(note.id))),texto=pdf.bytes.toString('latin1')
+  assert.equal(pdf.name,'NFSe-1.pdf');assert.match(texto,/^%PDF/);assert.match(texto,/\(DANFSe v2\.0\)/);assert.match(texto,new RegExp(`\\(${note.chave_acesso}\\)`))
+  assert.match(texto,/\(NFS-e SEM VALIDADE JUR.DICA\)/,'homologação');assert.equal((texto.match(/\/Type \/Page\b/g)||[]).length,1,'uma página')
+  assert.equal(gov.chamadasDanfse,0,'o ADN não é chamado')
   assert.equal(notaas.emitidas.length,0,'nada foi para a Notaas')
   const cfg=await as(()=>governo.getGovernoConfig(1));assert(cfg.homologado_em,'a primeira nota em homologação libera a produção')
  })
@@ -211,6 +214,11 @@ async function main(){
   await assert.rejects(act(note,'cancelar',{codigo_motivo:'1',motivo:'curto'}),/15 caracteres/)
   note=(await act(note,'cancelar',{codigo_motivo:'1',motivo:'Erro no valor do serviço informado'})).record
   assert.equal(note.status,'cancelada');assert.equal(gov.eventos.size,1)
+  // DANFSe da nota cancelada: outro arquivo, com a marca CANCELADA; o primeiro continua guardado.
+  const pdf=await as(()=>repo.getServiceInvoicePdf(1,Number(note.id)))
+  assert.equal(pdf.name,'NFSe-1-cancelada.pdf');assert.match(pdf.bytes.toString('latin1'),/\(CANCELADA\) Tj/)
+  const pdfs=(await db.query(`SELECT count(*)::int n FROM erp.notas_fiscais_arquivos WHERE nota_fiscal_id=$1 AND finalidade='documento_auxiliar'`,[note.id])).rows[0].n
+  assert.equal(pdfs,2)
  })
 
  await check('chave geral desligada (ERP_NFSE_GOVERNO_ATIVO=0): a nota nova vai pela Notaas e diz o motivo',async()=>{
@@ -262,16 +270,13 @@ async function main(){
   assert.deepEqual([n.provedor,n.rota_emissao.destino],['governo_nacional','governo']);assert.match(n.rota_emissao.motivo,/MEI/)
   gov.consulta400=true;n=(await act(n,'emitir')).record
   assert.equal(n.status,'emitida','consulta da DPS recusada (400) não para o envio');assert.equal(gov.consultasAdn,consultas,'MEI não consulta o município')
-  // DANFSe que o governo não entrega: com o XML oficial guardado, o PDF é um espelho gerado pelo ERP (sem marca de simulação).
-  gov.semDanfse=true
-  const n2=(await act(await create(),'emitir')).record;assert.equal(n2.status,'emitida')
-  const espelho=await as(()=>repo.getServiceInvoicePdf(1,Number(n2.id)))
-  const texto=espelho.bytes.toString('latin1')
-  assert.match(espelho.name,/espelho\.pdf$/);assert.match(texto,/^%PDF/);assert.match(texto,/Espelho da NFS-e/);assert.match(texto,/HOMOLOGA/);assert.doesNotMatch(texto,/SIMULA/)
-  gov.semDanfse=false
-  const oficial=await as(()=>repo.getServiceInvoicePdf(1,Number(n2.id)))
-  assert.match(oficial.bytes.toString('latin1'),/DANFSe/,'quando o governo entrega, o oficial substitui o espelho');assert.doesNotMatch(oficial.name,/espelho/)
+  // Sem o DANFSe guardado (nota antiga) e sem certificado: o PDF sai do XML já guardado, sem chamar o governo.
+  await db.exec('ALTER TABLE erp.notas_fiscais_arquivos DISABLE TRIGGER preservar_arquivo_fiscal')
+  await db.query(`DELETE FROM erp.notas_fiscais_arquivos WHERE nota_fiscal_id=$1 AND finalidade='documento_auxiliar'`,[n.id])
+  await db.exec('ALTER TABLE erp.notas_fiscais_arquivos ENABLE TRIGGER preservar_arquivo_fiscal')
   await db.query(`UPDATE erp.certificados_fiscais SET ativo=false,substituido_em=now() WHERE empresa_id=1`)
+  const regerado=await as(()=>repo.getServiceInvoicePdf(1,Number(n.id)))
+  assert.equal(regerado.name,`NFSe-${n.numero}.pdf`);assert.match(regerado.bytes.toString('latin1'),/\(DANFSe v2\.0\)/);assert.equal(gov.chamadasDanfse,0)
   await assert.rejects(create(),/certificado/i)
   await assert.rejects(as(()=>settings.setFiscalProvider(1,1,{provedor:'governo_nacional',ambiente:'homologacao'})),/certificado digital A1/)
  })

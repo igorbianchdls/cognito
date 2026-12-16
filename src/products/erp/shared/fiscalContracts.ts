@@ -39,6 +39,8 @@ export interface FiscalProviderAdapter {
   verifyWebhook?(request:FiscalWebhookRequest):Promise<FiscalWebhookEvent|null>
   /** True when the provider numbers the DPS/RPS itself (the ERP stores the number it returns). */
   readonly numbersDocuments?:boolean
+  /** True when the provider delivers only the XML: the ERP renders the auxiliary PDF (DANFSe) from it (NFS-e NT 008). */
+  readonly rendersDanfseFromXml?:boolean
   /** Downloads the official XML or PDF of an authorized (or cancelled) note. */
   download?(request:Omit<FiscalProviderRequest,'payload'>,tipo:'xml'|'pdf'):Promise<FiscalProviderFile>
   /** Validates the note at the provider without issuing it (no certificate needed, no credits used). */

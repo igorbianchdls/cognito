@@ -46,7 +46,7 @@ const opcoesDe=(payload:Row):OpcoesGoverno=>{
 }
 
 export const governoNacionalProvider:FiscalProviderAdapter={
- id:ID,models:['nfse_nacional'],simulated:false,numbersDocuments:false,
+ id:ID,models:['nfse_nacional'],simulated:false,numbersDocuments:false,rendersDanfseFromXml:true,
 
  async emit(request){
   const certificado=certificadoDe(request)
@@ -140,10 +140,9 @@ export const governoNacionalProvider:FiscalProviderAdapter={
    if(nfse.status!==200||typeof nfse.json?.nfseXmlGZipB64!=='string')throw new Error(`XML da NFS-e indisponível no governo (HTTP ${nfse.status}).`)
    return {bytes:Buffer.from(descompactar(nfse.json.nfseXmlGZipB64),'utf8'),content_type:'application/xml'}
   }
-  // DANFSe (PDF oficial) é gerado pelo ADN.
-  const pdf=await chamarGoverno({ambiente:request.ambiente,servico:'adn',metodo:'GET',caminho:`/danfse/${chave}`,certificado,aceita:'application/pdf'})
-  if(pdf.status!==200||pdf.bytes.subarray(0,4).toString()!=='%PDF')throw new Error(`DANFSe indisponível no governo (HTTP ${pdf.status}).`)
-  return {bytes:pdf.bytes,content_type:'application/pdf'}
+  // O governo não entrega mais o PDF: a API do DANFSe no ADN foi suspensa em 03/08/2026 (NT 008, item 1). O ERP
+  // monta o DANFSe a partir do XML autorizado (documentosOficiais.ts → pdf/danfse.ts).
+  throw new Error('O governo não entrega o DANFSe: ele é gerado pelo ERP a partir do XML autorizado.')
  },
 
  // O governo não tem "validar sem emitir": conferimos o leiaute e as regras localmente e o certificado ao abrir.

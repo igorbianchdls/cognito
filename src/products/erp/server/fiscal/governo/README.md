@@ -27,7 +27,7 @@ Este README é o mapa para mudar qualquer coisa aqui. Leia a seção da parte qu
 O Sistema Nacional NFS-e tem dois serviços, os dois com autenticação mútua (mTLS) pelo certificado A1 da empresa:
 
 - A **Sefin Nacional** recebe a DPS assinada e devolve a NFS-e na hora (síncrono). Também registra eventos, como o cancelamento.
-- O **ADN** (Ambiente de Dados Nacional) devolve o DANFSe em PDF e a parametrização dos municípios.
+- O **ADN** (Ambiente de Dados Nacional) devolve a parametrização dos municípios. A API do DANFSe no ADN foi suspensa em 03/08/2026 (NT 008): o PDF é gerado pelo ERP (veja "DANFSe").
 
 Só emite pela Sefin quem é de município que **usa o Emissor Nacional**. Município com sistema próprio, como São Paulo, só compartilha as notas com o ADN. Para essas empresas a nota vai pela Notaas. A Notaas, nos municípios do Emissor Nacional, usa essa mesma API por trás.
 
@@ -101,8 +101,8 @@ Ativação gradual:
    - Sem resposta: `resultado_desconhecido`, que deixa a nota aguardando com envio incerto.
 4. **Arquivos oficiais** (`fetchOfficialDocuments`):
    - XML por `GET /nfse/{chave}`.
-   - PDF (DANFSe) por `GET /danfse/{chave}` no ADN.
-   - Os dois ficam guardados no bucket `erp-fiscal`, como os da Notaas.
+   - PDF (DANFSe) gerado pelo ERP a partir do XML guardado (`../pdf/danfse.ts`). Não chama o governo nem precisa do certificado.
+   - Os dois ficam guardados no bucket `erp-fiscal`, como os da Notaas. Depois do cancelamento, sai outro DANFSe (`NFSe-<n>-cancelada.pdf`) com a marca CANCELADA; o primeiro continua guardado.
 5. **Consultar** (botão ou consulta automática a cada minuto para notas paradas há mais de 10 min):
    - Envio incerto: refaz o `emit`, e o passo 3 acha a nota pela DPS.
    - Pedido de cancelamento pendente: confere `GET /nfse/{chave}/eventos/101101/1`.
@@ -116,6 +116,9 @@ Ativação gradual:
 | `assinatura.ts` | Abre o .pfx (node-forge), assina XMLDSig (xml-crypto) e confere assinatura. |
 | `cliente.ts` | HTTP com mTLS, endereços por ambiente, gzip/base64, leitura de erros e alertas. |
 | `eventos.ts` | Pedido de cancelamento (101101), CNPJ da chave, leitura do XML da NFS-e. |
+| `nfseXml.ts` | Leitor do XML autorizado para o DANFSe: devolve os campos já formatados (documentos, datas, valores, descrições das opções do XSD). Lê só o XML, nada do cadastro. |
+| `municipiosIbge.ts` | Código IBGE → nome e UF dos 5.571 municípios (lista do IBGE, gerada), para o DANFSe mostrar o nome que o XML às vezes não traz. |
+| `../pdf/danfse.ts` | DANFSe v2.0 no leiaute da NT 008, uma página A4, com logotipo (`../pdf/logoNfse.ts`) e QR Code da consulta pública. |
 | `municipios.ts` | Adesão do município (ADN, cache de 24 h em `erp.nfse_municipios`). |
 | `configuracao.ts` | Tela "NFS-e pela API do governo": ler e salvar rota, séries, IM, percentual; situação e notas do mês. |
 | `esquemas/` | XSD oficiais 1.02. São usados pelos testes (xmllint), não em produção. |
@@ -157,10 +160,23 @@ O Swagger fica atrás do mTLS e responde 403 sem certificado.
 | `GET /nfse/{chave}` (Sefin) | 200 `{nfseXmlGZipB64}` |
 | `POST /nfse/{chave}/eventos` (Sefin) | `{pedidoRegistroEventoXmlGZipB64}` → 201 `{eventoXmlGZipB64}` |
 | `GET /nfse/{chave}/eventos/{tipo}/{seq}` (Sefin) | 200 se o evento existe |
-| `GET /danfse/{chave}` (ADN) | PDF |
+| `GET /danfse/{chave}` (ADN) | Suspensa desde 03/08/2026 (NT 008). Não é chamada. |
 | `GET /parametrizacao/{cMun}/convenio` (ADN) | `{parametrosConvenio:{aderenteAmbienteNacional, aderenteEmissorNacional, ...}}`; 404 sem convênio |
 
 Erros e alertas podem vir com chaves em maiúscula ou minúscula. `errosGoverno` aceita as duas.
+
+## DANFSe (NT 008/2026)
+
+Desde 03/08/2026 o governo não gera o DANFSe para quem emite pela API: cada emissor monta o seu a partir do XML autorizado, no modelo do Anexo I da NT 008 v1.02 (SE/CGNFS-e). O nosso segue estas regras:
+
+- Uma página A4 em retrato. Cabeçalho com o logotipo da NFS-e, "DANFSe v2.0 / Documento Auxiliar da NFS-e", município emissor, ambiente gerador e tipo de ambiente.
+- Homologação (`tpAmb` 2): "NFS-e SEM VALIDADE JURÍDICA" em vermelho no cabeçalho.
+- Só imprime o que está no XML. Campo vazio sai como "-". Os nomes dos municípios vêm do XML ou da tabela do IBGE pelo código do XML.
+- QR Code para `https://www.nfse.gov.br/ConsultaPublica/?tpc=1&chave=<chave>`.
+- Blocos e mensagens fixas da NT: destinatário igual ao tomador, intermediário não identificado, operação não sujeita ao ISSQN; linhas opcionais do ISSQN só com dado; PIS/COFINS próprios só para competência até 2026.
+- Descrição do serviço e informações complementares ocupam o espaço que sobra e são cortadas com "..." se não couberem. A linha dos totais aproximados (Lei 12.741/2012) nunca é cortada.
+- Sem canhoto (opcional na NT).
+- Nota cancelada ou substituída: marca d'água diagonal CANCELADA / SUBSTITUÍDA.
 
 ## Regras do leiaute
 
@@ -325,5 +341,6 @@ Esses testes não substituem o teste real: a primeira nota de cada empresa em ho
 
 | Data | Mudança |
 |---|---|
+| 2026-12-16 | DANFSe gerado pelo ERP a partir do XML autorizado, no leiaute da NT 008 (a API do DANFSe no ADN foi suspensa). Notas antigas ganham o DANFSe na primeira vez que o PDF é aberto. |
 | 2026-12-15 | Provedor "API do governo" (`governo_nacional`), sugerido como padrão: emite só pelo governo, sem Notaas. MEI e Simples não dependem do município. |
 | 2026-12-14 | Primeira versão: leiaute 1.02, rota automática, cancelamento 101101, municípios pelo ADN, chave geral `ERP_NFSE_GOVERNO_ATIVO`. |
