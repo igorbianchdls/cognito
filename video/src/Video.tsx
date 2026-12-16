@@ -22,7 +22,7 @@ type Scene = [range: [number, number], C: React.FC];
 const MB_SAMPLES = Number(process.env.REMOTION_MB_SAMPLES ?? 16);
 // Cenas com plates grandes em matrix3d (uma camada por amostra) estouram a memória
 // do Chrome com 16 amostras; nelas o blur usa menos sub-quadros.
-const MB_CAP = new Map<React.FC, number>([[Inspiration, 6]]);
+const MB_CAP = new Map<React.FC, number>([[Inspiration, 6], [Carousel, 6]]);
 
 // Ordem importa: cenas posteriores ficam por cima nas sobreposições.
 const SCENES: Scene[] = [
