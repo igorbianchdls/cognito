@@ -1,7 +1,7 @@
 import type {FiscalProviderAdapter,FiscalProviderRequest,FiscalProviderResult,FiscalValidation} from '../../../shared/fiscalContracts'
 import {abrirCertificado,assinarXml,type CertificadoAberto} from '../governo/assinatura'
 import {alertasGoverno,chamarGoverno,compactar,descompactar,errosGoverno,FalhaRedeGoverno,type AmbienteGoverno} from '../governo/cliente'
-import {EVENTO_CANCELAMENTO,cnpjDaChave,lerNfse,montarXmlCancelamento,type MotivoCancelamento} from '../governo/eventos'
+import {CHAVE_NFSE,EVENTO_CANCELAMENTO,cnpjDaChave,lerNfse,montarXmlCancelamento,type MotivoCancelamento} from '../governo/eventos'
 import {montarXmlDps,type OpcoesGoverno} from '../governo/xmlDps'
 
 // Adapter da NFS-e pela API do governo (Sefin Nacional). Fino de propósito: o leiaute está em ../governo/xmlDps.ts, a
@@ -135,7 +135,7 @@ export const governoNacionalProvider:FiscalProviderAdapter={
   const certificado=certificadoDe(request)
   if(ehResultado(certificado))return certificado
   const chave=request.documento_provedor
-  if(!chave||!/^\d{50}$/.test(chave))return falha('CHAVE_AUSENTE','Nota sem chave de acesso do governo.')
+  if(!chave||!CHAVE_NFSE.test(chave))return falha('CHAVE_AUSENTE','Nota sem chave de acesso do governo.')
   const codigo=Number(request.payload.codigo_motivo),motivo=String(request.payload.motivo||'')
   if(![1,2,9].includes(codigo))return falha('MOTIVO_INVALIDO','Código do motivo: 1 erro na emissão, 2 serviço não prestado, 9 outros.')
   const pedido=montarXmlCancelamento({chave,cnpj:cnpjDaChave(chave),ambiente:request.ambiente,codigoMotivo:codigo as MotivoCancelamento,motivo})

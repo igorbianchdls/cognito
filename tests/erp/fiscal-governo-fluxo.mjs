@@ -57,22 +57,24 @@ const server=createServer((req,res)=>{
    const id=/<infDPS Id="([^"]+)"/.exec(xml)[1],next=gov.next;gov.next=null
    if(gov.dps.has(id))return send(400,{idDPS:id,erros:[{Codigo:'E0014',Descricao:'Conjunto de Série, Número, Código do Município Emissor e CNPJ/CPF informado nesta DPS já existe em uma NFS-e gerada a partir de uma DPS enviada anteriormente.'}]})
    if(next==='E0312')return send(400,{idDPS:id,erros:[{Codigo:'E0312',Descricao:'Código de tributação nacional não administrado pelo município.',Complemento:'cTribNac'}]})
-   const numero=++gov.numero,chave=MUNICIPIO+'2'+'2'+CNPJ+String(numero).padStart(13,'0')+'2612'+'000000001'+'5'
+   const numero=++gov.numero,chave=MUNICIPIO+'2'+'2'+CNPJ+String(numero).padStart(13,'0')+'2612'+'00000'+'G6W0'+'4'
    const nfse=`<?xml version="1.0" encoding="UTF-8"?><NFSe xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.02"><infNFSe Id="NFS${chave}"><nNFSe>${numero}</nNFSe><dhProc>2026-12-13T12:00:00-03:00</dhProc>${xml.replace(/^<\?xml[^>]*>/,'')}</infNFSe></NFSe>`
    gov.dps.set(id,chave);gov.nfse.set(chave,nfse)
+   // Governo autorizou, mas respondeu E0014 (visto na produção restrita em 15/12/2026).
+   if(next==='autorizada_e0014')return send(400,{idDPS:id,erros:[{Codigo:'E0014',Descricao:'Conjunto de Série, Número, Código do Município Emissor e CNPJ/CPF informado nesta DPS já existe em uma NFS-e gerada a partir de uma DPS enviada anteriormente.'}]})
    // Governo processou, mas a resposta não chegou (conexão cortada).
    if(next==='queda')return req.socket.destroy()
    return send(201,{tipoAmbiente:2,idDps:id,chaveAcesso:chave,nfseXmlGZipB64:gzipSync(nfse).toString('base64'),alertas:[]})
   }
-  m=path.match(/^\/sefin\/nfse\/(\d{50})\/eventos\/101101\/1$/)
+  m=path.match(/^\/sefin\/nfse\/([0-9A-Z]{50})\/eventos\/101101\/1$/)
   if(m)return gov.eventos.has(m[1])?send(200,{eventoXmlGZipB64:gzipSync('<evento/>').toString('base64')}):send(404,{erros:[{Codigo:'E404',Descricao:'Evento não encontrado'}]})
-  m=path.match(/^\/sefin\/nfse\/(\d{50})\/eventos$/)
+  m=path.match(/^\/sefin\/nfse\/([0-9A-Z]{50})\/eventos$/)
   if(m&&req.method==='POST'){
    const xml=gunzipSync(Buffer.from(JSON.parse(body).pedidoRegistroEventoXmlGZipB64,'base64')).toString('utf8')
    assert.match(xml,new RegExp(`<infPedReg Id="PRE${m[1]}101101">`));assert.match(xml,/<CNPJAutor>11444777000161<\/CNPJAutor>/);assert.equal(conferirAssinatura(xml,certificado.pem),true)
    gov.eventos.set(m[1],xml);return send(201,{eventoXmlGZipB64:gzipSync('<evento/>').toString('base64')})
   }
-  m=path.match(/^\/sefin\/nfse\/(\d{50})$/)
+  m=path.match(/^\/sefin\/nfse\/([0-9A-Z]{50})$/)
   if(m){const nfse=gov.nfse.get(m[1]);return nfse?send(200,{chaveAcesso:m[1],nfseXmlGZipB64:gzipSync(nfse).toString('base64')}):send(404,{})}
   // API do DANFSe no ADN suspensa (NT 008): o ERP não pode mais chamá-la.
   if(/^\/adn\/danfse\//.test(path)){gov.chamadasDanfse++;return send(404,{erros:[{Codigo:'E404',Descricao:'API suspensa'}]})}
@@ -178,7 +180,7 @@ async function main(){
   assert.deepEqual([note.provedor,note.pelo_governo,note.rota_emissao.destino],['governo_nacional',true,'governo'])
   note=(await act(note,'emitir')).record
   assert.deepEqual([note.status,note.numero,note.serie_dps,note.numero_dps],['emitida','1','901','1'])
-  assert.match(note.chave_acesso,/^\d{50}$/)
+  assert.match(note.chave_acesso,/^[0-9]{9}[0-9A-Z]{14}[0-9]{22}[0-9A-Z]{4}[0-9]$/,'chave no formato real, com letras')
   assert.equal(gov.posts.length,1);assert.match(gov.posts[0],/<serie>901<\/serie><nDPS>1<\/nDPS>/);assert.match(gov.posts[0],/<tpAmb>2<\/tpAmb>/)
   assert.doesNotMatch(gov.posts[0],/<xNome>Empresa Fictícia/,'sem nome do prestador (E0121)')
   const files=(await db.query(`SELECT f.finalidade FROM erp.notas_fiscais_arquivos f WHERE f.nota_fiscal_id=$1 ORDER BY 1`,[note.id])).rows
@@ -211,6 +213,12 @@ async function main(){
   const dps=n.numero_dps
   n=(await act(n,'emitir')).record
   assert.deepEqual([n.status,n.numero_dps],['emitida',dps])
+ })
+
+ await check('E0014 de uma DPS que o governo autorizou: o ERP confere a DPS e fica com a nota autorizada (sem falha, sem outro número)',async()=>{
+  let n=await create();gov.next='autorizada_e0014'
+  n=(await act(n,'emitir')).record
+  assert.equal(n.status,'emitida');assert.equal(n.chave_acesso,gov.dps.get(`DPS${MUNICIPIO}2${CNPJ}${'901'.padStart(5,'0')}${String(n.numero_dps).padStart(15,'0')}`))
  })
 
  await check('número da DPS usado fora do ERP (outro sistema ou o emissor web): nada é enviado, a nota falha e a próxima emissão usa o número seguinte',async()=>{

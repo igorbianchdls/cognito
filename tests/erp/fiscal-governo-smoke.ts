@@ -8,7 +8,7 @@ import {join,resolve} from 'node:path'
 import forge from 'node-forge'
 import {buildDps,type DpsInput} from '../../src/products/erp/server/fiscal/nfse/dps'
 import {montarXmlDps,idDps,dataHoraBrasilia,tipoRetencaoPisCofins} from '../../src/products/erp/server/fiscal/governo/xmlDps'
-import {montarXmlCancelamento,cnpjDaChave,lerNfse} from '../../src/products/erp/server/fiscal/governo/eventos'
+import {CHAVE_NFSE,montarXmlCancelamento,cnpjDaChave,lerNfse} from '../../src/products/erp/server/fiscal/governo/eventos'
 import {abrirCertificado,assinarXml,conferirAssinatura} from '../../src/products/erp/server/fiscal/governo/assinatura'
 import {decidirRota} from '../../src/products/erp/server/fiscal/nfse/rotaEmissao'
 import {lerNfseXml,NfseXmlInvalido} from '../../src/products/erp/server/fiscal/governo/nfseXml'
@@ -102,8 +102,9 @@ assert.match(pf.xml,/<tpAmb>1<\/tpAmb>/);assert.match(pf.xml,/<toma><CPF>5299822
 validarXsd(pf.xml,'DPS_v1.02.xsd')
 
 // 6. Cancelamento (evento 101101) assinado e válido no XSD.
-const chave='2611606'+'2'+'2'+CNPJ+'0000000000007'+'2612'+'000000001'+'1'
-assert.equal(chave.length,50)
+// Chave no formato real do governo, com letras no fim (TSChaveNFSe), como 260790122594415810001400000000000002261200901G6W04.
+const chave='2611606'+'2'+'2'+CNPJ+'0000000000007'+'2612'+'00000'+'TZ5Y'+'6'
+assert.equal(chave.length,50);assert.match(chave,CHAVE_NFSE);assert.match('260790122594415810001400000000000002261200901G6W04',CHAVE_NFSE);assert.doesNotMatch('2607901225944158100014',CHAVE_NFSE)
 const cancelamento=montarXmlCancelamento({chave,cnpj:CNPJ,ambiente:'homologacao',codigoMotivo:1,motivo:'Erro no valor do serviço informado',agora:'2026-12-13T15:00:00.000Z'})
 assert.equal(cancelamento.id,'PRE'+chave+'101101')
 const cancelamentoAssinado=assinarXml(cancelamento.xml,'infPedReg',cert)

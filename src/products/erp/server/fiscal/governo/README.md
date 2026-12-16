@@ -341,6 +341,7 @@ Esses testes não substituem o teste real: a primeira nota de cada empresa em ho
 
 | Data | Mudança |
 |---|---|
+| 2026-12-16 | Cancelamento aceita a chave de acesso real, que tem letras (`TSChaveNFSe`: `[0-9]{9}[0-9A-Z]{14}[0-9]{22}[0-9A-Z]{4}[0-9]`); antes exigia só dígitos e recusava toda nota real. E0014 de uma DPS que o governo autorizou (visto na produção restrita) resolve como emitida. |
 | 2026-12-16 | Consulta da DPS com o id de 42 dígitos (com o prefixo "DPS" o governo respondia E2400 e a checagem de reenvio não funcionava). Número de DPS já usado fora do ERP: a nota falha com `DPS_NUMERO_EM_USO` e a próxima emissão usa o número seguinte; E0014 no envio confere de novo a DPS. |
 | 2026-12-16 | DANFSe gerado pelo ERP a partir do XML autorizado, no leiaute da NT 008 (a API do DANFSe no ADN foi suspensa). Notas antigas ganham o DANFSe ao abrir o PDF; numa consulta só de leitura (link público, conector) ele é montado na hora do XML guardado, sem gravar. |
 | 2026-12-15 | Provedor "API do governo" (`governo_nacional`), sugerido como padrão: emite só pelo governo, sem Notaas. MEI e Simples não dependem do município. |

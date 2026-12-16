@@ -6,6 +6,9 @@ import {NAMESPACE_NFSE,VERSAO_APLICATIVO,VERSAO_LEIAUTE,dataHoraBrasilia,xml,typ
 export const EVENTO_CANCELAMENTO='101101'
 export type MotivoCancelamento=1|2|9
 
+/** Chave de acesso da NFS-e (TSChaveNFSe do XSD 1.02): 50 caracteres, com letras no meio e no fim (ex.: ...0901G6W04). */
+export const CHAVE_NFSE=/^[0-9]{9}[0-9A-Z]{14}[0-9]{22}[0-9A-Z]{4}[0-9]$/
+
 /** Pedido de cancelamento. Id = "PRE" + chave de acesso (50) + código do evento (6). */
 export function montarXmlCancelamento(input:{chave:string;cnpj:string;ambiente:'homologacao'|'producao';codigoMotivo:MotivoCancelamento;motivo:string;agora?:string}){
  const id='PRE'+input.chave+EVENTO_CANCELAMENTO
