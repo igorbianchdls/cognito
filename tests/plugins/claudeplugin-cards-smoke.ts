@@ -20,6 +20,8 @@ const rows=Array.from({length:7},(_,i)=>({id:String(i+1),descricao:'Conta '+(i+1
   vencimento:i<2?'2026-10-0'+(i+1):'2026-10-1'+i,valor:100*(i+1),saldo:100*(i+1),status:i<2?'vencido':'aberto'}))
 const summary={referencia:'2026-10-07',quantidade:7,em_aberto:2800,vencidas:300,vence_em_7_dias:500,valor_total:2800}
 const items=Array.from({length:5},(_,i)=>({tipo:'produto',item_id:9,quantidade:i+1,valor_unitario:10}))
+// Configurações › IA e chat: true = mostra prévia; false = grava direto.
+let politica=true
 const drafts=new Map<string,{tipo:string;dados:Record<string,unknown>}>()
 function draft(tipo:string,dados:Record<string,unknown>){const id=randomUUID();drafts.set(id,{tipo,dados})
   return {rascunho_id:id,empresa_id:2,status:'pending',registro_id:null,criado_em:new Date().toISOString(),expira_em:new Date(Date.now()+86400000).toISOString(),alvo:null,
@@ -32,6 +34,7 @@ const deps:ExecutionDependencies={reserve:async()=>randomUUID(),finish:async()=>
     items:[{descricao:'Farinha',quantidade:2,valor_unitario:75,total:150}],totalItems:1,itemsTruncated:false,installments:[{data_vencimento:'2026-10-31',valor:150}],installmentsTruncated:false}),
 } as Partial<ExecutionDependencies['queries']>) as ExecutionDependencies['queries'],actions:{
   prepare:async(_p,_c,_k,proposal)=>draft(proposal.tipo,proposal.dados as Record<string,unknown>) as never,
+  precisaPrevia:async()=>politica,
   execute:async(_p,_c,id)=>{const d=drafts.get(id)!;return {...draft(d.tipo,d.dados),rascunho_id:id,status:'saved',registro_id:'321',referencias:undefined} as never}}}
 const encoded=JSON.stringify(renderCardsHtml({name:'claudeplugin-cards',version:CLAUDEPLUGIN_VERSION,host:'claude'})).replaceAll('<','\\u003c')
 function host(tool:string){return `<!doctype html><html><body style="margin:0"><iframe id="app" title="ERP" style="width:100%;height:1400px;border:0"></iframe><script>
@@ -49,6 +52,8 @@ async function main(){
   let currentHost=''
   const server=createServer(async(req,res)=>{
     if(req.url==='/call'){const chunks:Buffer[]=[];for await(const chunk of req)chunks.push(Buffer.from(chunk));const call=JSON.parse(Buffer.concat(chunks).toString())
+      // Ferramenta da API v1 sem banco: a confirmação devolve o resultado salvo.
+      if(call.name==='criar_tabela_preco'){const sc={ok:true,empresa_id:2,data:{status:'saved',operacao:'Criar tabela de preço',registro_id:'45',resultado:{}}};res.setHeader('Content-Type','application/json');res.end(JSON.stringify({structuredContent:sc,content:[{type:'text',text:JSON.stringify(sc)}]}));return}
       res.setHeader('Content-Type','application/json');res.end(JSON.stringify(await executeTool(principal,call.name,call.arguments,settings,deps)));return}
     res.setHeader('Content-Type','text/html; charset=utf-8');res.end(currentHost)})
   await new Promise<void>(r=>server.listen(0,'127.0.0.1',r))
@@ -112,6 +117,22 @@ async function main(){
     await f.getByRole('heading',{name:'Nova venda',exact:true}).waitFor();assert.deepEqual(await f.locator('.creation-actions button').allInnerTexts(),['Confirmar registro','Ajustar']);await inlineRules(page)
     await f.getByRole('button',{name:'Ajustar'}).click();await f.getByLabel('Quantidade de Farinha 25kg').waitFor()
     assert.deepEqual((await win(page)).modes,['fullscreen']);await done(page,'ajustar-tela-cheia')
+    // Gravação direta (Configurações › IA e chat): resultado com o aviso, e o botão do card que grava direto avisa o modelo.
+    politica=false
+    page=await open('criar_venda',{...sale,chave_operacao:randomUUID()});f=frame(page)
+    await f.getByText('Feito direto, sem prévia').waitFor();assert.equal(await f.getByText('Prévia — nada foi salvo').count(),0);await done(page,'venda-direta')
+    page=await open('obter_venda',{empresa_id:2,venda_id:321});f=frame(page)
+    await f.getByRole('button',{name:'Confirmar venda'}).click();await f.getByText('Feito direto, sem prévia').waitFor()
+    assert.deepEqual((await win(page)).calls.map(c=>c.name),['confirmar_venda']);assert.equal(await f.getByText('null',{exact:true}).count(),0);await done(page,'botao-direto')
+    politica=true
+    // Ferramentas da API v1: prévia com os dados e Confirmar com rascunho_id.
+    currentHost=host('criar_tabela_preco');page=await browser.newPage({viewport:{width:900,height:1100}});(page as Page&{errors:string[]}).errors=[];page.on('pageerror',e=>(page as Page&{errors:string[]}).errors.push(e.message))
+    await page.goto(url);await page.waitForFunction(()=>(window as unknown as Win).ready);f=frame(page)
+    const apiPreview={ok:true,empresa_id:2,data:{status:'preview',operacao:'Criar tabela de preço',dados:{nome:'Atacado',ajuste_percentual:-10},rascunho_id:'r1',expira_em_minutos:30,confirmar:{tool:'criar_tabela_preco',argumentos:{empresa_id:2,rascunho_id:'r1'}}}}
+    await page.evaluate(([a,r])=>(window as unknown as Win).deliver(a,r),[{},{structuredContent:apiPreview,content:[],_meta:{'cognito/tool':'criar_tabela_preco'}}] as const)
+    await f.getByRole('heading',{name:'Criar tabela de preço'}).waitFor();await f.getByText('Atacado').waitFor();await inlineRules(page)
+    await f.getByRole('button',{name:'Confirmar'}).click();await f.getByText('Salvo no ERP.').waitFor()
+    assert.deepEqual((await win(page)).calls,[{name:'criar_tabela_preco',arguments:{empresa_id:2,rascunho_id:'r1'}}]);await done(page,'api-v1-confirmada')
     console.log(JSON.stringify({status:'passed',checks,screenshots:'.cache/claudeplugin-cards',realClaude:false,realDatabase:false}))
   } finally {await browser.close();await new Promise<void>(r=>server.close(()=>r()))}
 }

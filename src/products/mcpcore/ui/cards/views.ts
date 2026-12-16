@@ -4,8 +4,13 @@ const titles={listar_contratos:'Contratos',obter_contrato:'Contrato',listar_orde
   consultar_financeiro:'Contas',obter_titulo_financeiro:'Título financeiro',obter_parcela_financeira:'Parcela',listar_pagamentos:'Pagamentos',
   consultar_estoque:'Estoque',analisar_periodo:'Indicadores por mês',consultar_relatorio:'Relatório',resumo_erp:'Resumo da empresa',meu_acesso:'Suas empresas'};
 const registrationTitles={clientes:'Clientes',fornecedores:'Fornecedores',vendedores:'Vendedores',produtos:'Produtos',servicos:'Serviços',categorias:'Categorias','contas-financeiras':'Contas financeiras',pagar:'Contas a pagar',receber:'Contas a receber'};
+// Gravado sem prévia porque a pessoa escolheu assim (Configurações › IA e chat): o card diz isso no fim.
+function directNote(render,data){if(!data||!data.sem_previa)return render;return (target,value)=>{render(target,value);target.append(element('p','Feito direto, sem prévia, como definido em Configurações › IA e chat.','muted direct-note'))}}
 function heading(target,title,subtitle){target.append(element('h1',title));if(subtitle)target.append(element('p',subtitle,'sub'))}
-function viewFor(tool,data){if(data?.workflow&&data.tela)return renderWorkflows;if(data&&typeof data.etapa==='string')return data.etapa==='executado'?renderResult:renderReview;
+function viewFor(tool,data){if(data?.workflow&&data.tela)return renderWorkflows;
+  // Ferramentas que nascem da API v1: prévia (status preview) e resultado trazem operacao, sem proposta.
+  if(data&&data.operacao&&!data.proposta&&(data.status==='preview'||data.status==='saved'))return directNote(renderApiOperation,data);
+  if(data&&typeof data.etapa==='string')return data.etapa==='executado'?directNote(renderResult,data):renderReview;
   if(tool==='consultar_dashboard')return renderDashboard;
   if(tool==='meu_acesso'||Array.isArray(data.empresas))return renderAccess;if(tool==='resumo_erp')return renderOverview;
   if(tool==='analisar_periodo'||tool==='consultar_relatorio')return renderAnalysis;if(Array.isArray(data.records))return renderList;return renderDetails}

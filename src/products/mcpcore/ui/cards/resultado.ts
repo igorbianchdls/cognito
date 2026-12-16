@@ -41,6 +41,20 @@ function renderResult(target,data){if(editSpec(data))return renderEditResult(tar
   const subject=alvo&&alvo.nome||((data.referencias||{}).cliente||(data.referencias||{}).fornecedor||{}).nome||dados.nome||dados.descricao||'';
   hero(target,{eyebrow:saved?'Concluído':'Situação',title:(operationLabels[proposal.tipo]||'Operação')+(subject?' · '+subject:''),amount:proposal.total});
   target.append(notice(saved?(/^excluir_/.test(proposal.tipo||'')?'Excluído no ERP.':'Salvo no ERP.'):'Situação: '+(states[data.status]||data.status),saved?'success':'info'));contextNotice(target);
-  target.append(section(null,kv(['valor','data_pagamento','data_venda','data_compra','data_vencimento'].filter(key=>dados[key]!==undefined).map(key=>[key,dados[key]]))));
+  const fields=section(null,kv(['valor','data_pagamento','data_venda','data_compra','data_vencimento'].filter(key=>dados[key]!==undefined).map(key=>[key,dados[key]])));if(fields)target.append(fields);
   const id=Number(data.registro_id);if(saved&&id)target.append(actionsBar(nextSteps(proposal.tipo||'',id,dados)))}
+// Operações da API v1 (tabela de preço, comissões, inventário, fechamento…): prévia com os dados enviados e resultado.
+function apiValue(value){if(Array.isArray(value))return value.length===1?'1 item':value.length+' itens';if(value&&typeof value==='object')return Object.keys(value).length+' campos';return value}
+function apiFields(dados){return section(null,kv(Object.entries(dados||{}).slice(0,8).map(([key,value])=>{const name=label(key);return [key,apiValue(value),{label:name.charAt(0).toUpperCase()+name.slice(1)}]})))}
+async function confirmApiOperation(data){const result=await callTool(data.confirmar.tool,data.confirmar.argumentos);if(!result.data||typeof result.data!=='object')throw new Error('O ERP não retornou a confirmação.');
+  state.error=null;state.stack=[];state.tool=data.confirmar.tool;state.data={operacao:data.operacao,dados:data.dados,...result.data};state.contextWarning=false;absorb(result);render();
+  const saved=result.data.status==='saved';
+  tellModel('O usuário confirmou no card: '+data.operacao+'.'+(saved?' Já foi salvo no ERP'+(result.data.registro_id?' (registro_id '+result.data.registro_id+')':'')+'; não repita a operação.':' A execução ainda não tem confirmação válida; verifique antes de repetir.'),
+    {confirmado_no_card:true,execucao_confirmada:saved,operacao:data.operacao,status:result.data.status,registro_id:result.data.registro_id||null})
+    .then(ok=>{if(!ok&&state.data&&state.data.status===result.data.status){state.contextWarning=true;render()}})}
+function renderApiOperation(target,data){const pending=data.status==='preview',saved=data.status==='saved';
+  hero(target,{eyebrow:pending?'Prévia':'Concluído',title:data.operacao,meta:saved&&data.registro_id?'Registro #'+data.registro_id:''});
+  const banner=notice(pending?'Prévia — nada foi salvo ainda.':data.repetido?'Já estava salvo no ERP; nada foi gravado de novo.':'Salvo no ERP.',pending?'info':'success');banner.classList.add('slim');target.append(banner);contextNotice(target);
+  const fields=apiFields(data.dados);if(fields)target.append(fields);
+  if(pending&&data.confirmar)target.append(actionsBar([{label:'Confirmar',primary:true,run:()=>confirmApiOperation(data)},{label:'Ajustar',run:()=>say('Quero ajustar esta operação antes de confirmar: '+data.operacao+'.')}]))}
 `

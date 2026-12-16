@@ -81,7 +81,7 @@ function ferramenta(op: OperacaoErp): ToolDefinition {
       if (!r.ok) throw new ErpDomainError(json.error?.code ?? 'VALIDATION_ERROR', json.error?.message ?? 'Não foi possível concluir no ERP.', r.status, json.error?.details)
       if (!escrita) return json
       const registro = json.record?.id ?? json.id
-      return { status: 'saved', ...(semPrevia ? { etapa: 'executado', sem_previa: true } : {}), ...(registro !== undefined ? { registro_id: String(registro) } : {}), ...(r.headers.get('idempotent-replayed') ? { repetido: true } : {}), resultado: json }
+      return { status: 'saved', operacao: op.titulo, ...(semPrevia ? { etapa: 'executado', sem_previa: true, dados: entrada } : {}), ...(registro !== undefined ? { registro_id: String(registro) } : {}), ...(r.headers.get('idempotent-replayed') ? { repetido: true } : {}), resultado: json }
     },
     requiredCapabilities: () => (op.capacidade ? [op.capacidade] : []) as ErpCapability[],
   }

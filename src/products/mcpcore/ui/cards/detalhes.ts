@@ -14,7 +14,13 @@ const itemColumns={obter_ordem_servico:['descricao','quantidade','valor_unitario
 const openStatuses=['aberto','pendente','vencido','parcial'];
 // Prévia direta: a tool de escrita valida e devolve o card de revisão com Confirmar/Ajustar.
 // Chamadas a partir de botões: button() já serializa o clique em run().
-function preview(tool,extra){return open(tool,withCompany({chave_operacao:crypto.randomUUID(),...extra}))}
+// Botões de ação do card: em geral abrem a prévia; se as configurações da pessoa permitem gravar direto, a tool já
+// executa e o card mostra o resultado. Nesse caso o modelo precisa saber, porque ninguém confirmou na conversa.
+function preview(tool,extra){return open(tool,withCompany({chave_operacao:crypto.randomUUID(),...extra})).then(()=>{const data=state.data;if(!data||data.etapa!=='executado')return;
+  const tipo=(data.proposta||{}).tipo,op=operationLabels[tipo]||tipo||tool,saved=data.status==='saved';
+  return tellModel('O usuário executou pelo card, sem prévia (como definido nas configurações dele): '+op+'.'+(saved?' Já foi salvo no ERP'+(data.registro_id?' (registro_id '+data.registro_id+')':'')+'; não repita a operação.':' Situação: '+(states[data.status]||data.status)+'; verifique antes de repetir.'),
+    {executado_no_card:true,sem_previa:true,execucao_confirmada:saved,tipo,status:data.status,registro_id:data.registro_id||null})
+    .then(ok=>{if(!ok&&state.data===data){state.contextWarning=true;render()}})})}
 function ask(text){return say(text)}
 // Links do ERP (PDF/XML) abrem pelo host; sem suporte a ui/open-link, o link vai para a conversa.
 function openLink(url,caption){return request('ui/open-link',{url}).catch(()=>say(caption+': '+url))}
