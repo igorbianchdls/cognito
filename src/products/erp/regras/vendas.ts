@@ -185,22 +185,18 @@ export function validarConfirmacaoFinanceira(dados: { tipoDocumento: string }): 
   return ok()
 }
 
-// ---------------------------------------------------------------- venda de um tipo só (como no Conta Azul)
+// ---------------------------------------------------------------- tipo da venda (como no Conta Azul)
 
 export type TipoItemVenda = 'produto' | 'servico'
-const MENSAGEM_MISTA = 'A venda é só de produtos ou só de serviços. Para vender peças e serviços juntos, use uma ordem de serviço: ela gera uma venda de cada tipo.'
 
 /**
- * VD-26: venda, orçamento e contrato têm itens de um tipo só (produto ou serviço). O tipo informado, se houver,
- * precisa bater com os itens; sem itens, vale o informado. Devolve o tipo do documento.
+ * VD-26: a venda pode ter produtos e serviços juntos (como no Conta Azul). O tipo gravado (`tipo_item`) só resume os
+ * itens: 'servico' quando todos são serviços, 'produto' quando há algum produto. Sem itens, vale o informado.
+ * As listas de vendas de produtos e de serviços filtram pelos itens, então a venda mista aparece nas duas.
  */
 export function tipoDaVenda(dados: { itens: TipoItemVenda[]; informado?: unknown }): { ok: true; tipo: TipoItemVenda } | Recusa {
   const informado = dados.informado === 'produto' || dados.informado === 'servico' ? dados.informado : undefined
   if (dados.informado != null && dados.informado !== '' && !informado) return recusa('VD-26', 'Tipo da venda inválido: use produto ou servico.')
-  const tipos = [...new Set(dados.itens)]
-  if (tipos.length > 1) return recusa('VD-26', MENSAGEM_MISTA)
-  if (informado && tipos.length === 1 && tipos[0] !== informado) {
-    return recusa('VD-26', informado === 'produto' ? 'Esta é uma venda de produtos: os itens precisam ser produtos.' : 'Esta é uma venda de serviços: os itens precisam ser serviços.')
-  }
-  return { ok: true, tipo: tipos[0] ?? informado ?? 'produto' }
+  if (!dados.itens.length) return { ok: true, tipo: informado ?? 'produto' }
+  return { ok: true, tipo: dados.itens.includes('produto') ? 'produto' : 'servico' }
 }

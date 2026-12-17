@@ -263,28 +263,17 @@ export async function createServiceOrder(
 export async function lockCommercialConversion(client: SQLClient, tenantId: number) {
   await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`erp:commercial-conversion:${tenantId}`]);
 }
-// A OS aceita peças e serviços; a venda e o orçamento têm um tipo só (VD-26). Por isso a OS gera um documento por
-// tipo: o de serviços (ou o único, se a OS tem um tipo só) fica em orcamento_id/venda_id; o de produtos, quando a OS
-// mistura, em orcamento_produtos_id/venda_produtos_id. O desconto da OS é dividido na proporção de cada um.
+// A OS aceita peças e serviços, e a venda também (VD-26): a OS gera um documento só, em orcamento_id/venda_id.
+// As colunas orcamento_produtos_id/venda_produtos_id ficam para OS antigas que geraram dois documentos.
 type OsDocumentGroup = { kind: 'produto' | 'servico'; items: Record<string, unknown>[]; subtotal: number; discount: number; column: string; key: string }
 function serviceOrderGroups(order: Record<string, unknown>, items: Record<string, unknown>[], documentType: 'orcamento' | 'venda'): OsDocumentGroup[] {
-  const kinds = (['servico', 'produto'] as const).map(kind => ({ kind, items: items.filter(item => kind === 'produto' ? item.produto_id != null : item.produto_id == null) }))
-    .filter(group => group.items.length > 0)
+  if (!items.length) return []
   const totalCents = (value: unknown) => Math.round(Number(value ?? 0) * 100)
-  const subtotals = kinds.map(group => group.items.reduce((sum, item) => sum + totalCents(item.total), 0))
-  const allCents = subtotals.reduce((a, b) => a + b, 0)
-  const discountCents = totalCents(order.desconto)
-  let left = discountCents
-  return kinds.map((group, index) => {
-    const share = index === kinds.length - 1 ? left : Math.round(allCents > 0 ? discountCents * subtotals[index] / allCents : 0)
-    left -= share
-    const second = index > 0
-    return {
-      ...group, subtotal: subtotals[index] / 100, discount: share / 100,
-      column: second ? (documentType === 'orcamento' ? 'orcamento_produtos_id' : 'venda_produtos_id') : (documentType === 'orcamento' ? 'orcamento_id' : 'venda_id'),
-      key: `os:${String(order.id)}:${documentType}${second ? ':produtos' : ''}`,
-    }
-  })
+  return [{
+    kind: items.some(item => item.produto_id != null) ? 'produto' : 'servico', items,
+    subtotal: items.reduce((sum, item) => sum + totalCents(item.total), 0) / 100, discount: totalCents(order.desconto) / 100,
+    column: documentType === 'orcamento' ? 'orcamento_id' : 'venda_id', key: `os:${String(order.id)}:${documentType}`,
+  }]
 }
 
 async function convertServiceOrder(input: ActorInput & {orderId:number;documentType:'orcamento'|'venda';expectedVersion:number}) {
@@ -319,7 +308,7 @@ async function convertServiceOrder(input: ActorInput & {orderId:number;documentT
         // Prazo de entrega e validade comercial são conceitos independentes.
         previsao_entrega:order.previsao_entrega?date(order.previsao_entrega):null,
         observacoes:order.observacoes_publicas,desconto:group.discount,
-        itens:group.items.map(item=>({tipo:group.kind,item_id:item.produto_id||item.servico_id,descricao:item.descricao,quantidade:item.quantidade,valor_unitario:item.valor_unitario,desconto:item.desconto})),
+        itens:group.items.map(item=>({tipo:item.produto_id!=null?'produto':'servico',item_id:item.produto_id||item.servico_id,descricao:item.descricao,quantidade:item.quantidade,valor_unitario:item.valor_unitario,desconto:item.desconto})),
         parcelas:[{numero_parcela:1,data_vencimento:date(order.previsao_entrega||order.data_inicio),valor:total}]
       }});
       await client.query(`UPDATE erp.ordens_servico SET ${group.column}=$3,versao=versao+1,atualizado_por=$4 WHERE empresa_id=$1 AND id=$2`,[input.tenantId,input.orderId,Number(record.id),input.actorId]);

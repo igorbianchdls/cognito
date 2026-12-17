@@ -191,8 +191,10 @@ export async function listSaleRecords(input: ListInput): Promise<ErpEntityRecord
   const saleKinds = text(f.tipo_venda).split(',').filter(kind => kind === 'avulsa' || kind === 'recorrente')
   const kindClause = saleKinds.length === 1 ? (saleKinds[0] === 'recorrente' ? ` AND vendas.origem = 'contrato'` : ` AND vendas.origem IS DISTINCT FROM 'contrato'`) : ''
   const itemKinds = text(f.tipo_item).split(',').filter(kind => kind === 'produto' || kind === 'servico')
-  // Vendas de produtos ou de serviços (VD-26): o tipo fica gravado na venda.
-  const itemClause = itemKinds.length === 1 ? ` AND vendas.tipo_item = $${params.push(itemKinds[0])}` : ''
+  // Vendas de produtos ou de serviços (VD-26): a venda que tem algum item do tipo (a mista aparece nas duas listas).
+  const itemClause = itemKinds.length === 1
+    ? ` AND EXISTS (SELECT 1 FROM erp.vendas_itens AS vi WHERE vi.empresa_id = vendas.empresa_id AND vi.venda_id = vendas.id AND vi.excluido_em IS NULL AND vi.${itemKinds[0] === 'servico' ? 'servico_id' : 'produto_id'} IS NOT NULL)`
+    : ''
   const sellerId = optionalNumericId(f.vendedor_id)
   const sellerClause = sellerId ? ` AND vendas.vendedor_id = $${params.push(sellerId)}` : ''
   // Mais filtros por cadastro (vários ids separados por vírgula) e origem.
@@ -752,7 +754,7 @@ export async function createSaleRecord(client: SQLClient, input: CreateInput) {
     })
   }
 
-  // VD-26: venda e orçamento de um tipo só; o caso misto passa pela ordem de serviço.
+  // VD-26: produtos e serviços podem ir juntos; o tipo gravado só resume os itens.
   const saleKind = tipoDaVenda({ itens: items.map(item => item.tipo), informado: input.values.tipo_item })
   exigirRegra(saleKind)
   const itemKind = saleKind.ok ? saleKind.tipo : 'produto'
@@ -940,8 +942,7 @@ export async function updateErpSaleDraft(input: {
 
     const staged = await createSaleRecord(client, {
       tenantId: input.tenantId, actorId: input.actorId, entityId: 'pedidos', temporary: true,
-      // A edição não troca o tipo da venda (VD-26): os itens novos precisam ser do mesmo tipo.
-      values: { ...input.values, tipo_item: current.tipo_item, numero: `TMP-VEN-${id}-${Date.now()}` },
+      values: { ...input.values, numero: `TMP-VEN-${id}-${Date.now()}` },
     })
     const stagedId = numericId(staged.id, 'Venda temporaria')
     await client.query(`DELETE FROM erp.vendas_itens WHERE empresa_id = $1 AND venda_id = $2`, [input.tenantId, id])
@@ -952,7 +953,7 @@ export async function updateErpSaleDraft(input: {
       `UPDATE erp.vendas AS target SET
          cliente_id = source.cliente_id, numero = $4, data_venda = source.data_venda,
          data_competencia = source.data_competencia, vendedor_id = source.vendedor_id,
-         tipo_documento = source.tipo_documento, validade_em = source.validade_em,
+         tipo_documento = source.tipo_documento, tipo_item = source.tipo_item, validade_em = source.validade_em,
          situacao = CASE WHEN target.tipo_documento='orcamento' THEN 'em_andamento' ELSE target.situacao END,
          aprovada_em = CASE WHEN target.tipo_documento='orcamento' THEN NULL ELSE target.aprovada_em END,
          aprovada_por = CASE WHEN target.tipo_documento='orcamento' THEN NULL ELSE target.aprovada_por END,

@@ -24,7 +24,7 @@ export async function cenariosNegocio({ check, call, db, assert }) {
   await check('Cenário 1 — venda à vista com desconto e frete: total, parcela única, entrega, recebimento e saldo da conta', async () => {
     await db.exec(`INSERT INTO erp.entidades(id,empresa_id,nome,eh_cliente) VALUES(2101,1,'Cliente Cenário 1',true);
       INSERT INTO erp.produtos(id,empresa_id,nome,sku,preco_venda,custo,controla_estoque,permite_estoque_negativo) VALUES(2101,1,'Produto Cenário 1','C1-P',50,20,true,false);
-      INSERT INTO erp.produtos(id,empresa_id,nome,sku,preco_venda,custo,controla_estoque,permite_estoque_negativo) VALUES(2102,1,'Suporte Cenário 1','C1-S',100,40,false,true);
+      INSERT INTO erp.servicos(id,empresa_id,nome,preco) VALUES(2101,1,'Instalação Cenário 1',100);
       INSERT INTO erp.contas_financeiras(id,empresa_id,nome,tipo,saldo_inicial,data_saldo_inicial) VALUES(2101,1,'Caixa Cenário 1','caixa',500,'2026-10-01');`)
     const entrada = await call('/api/erp/operacoes/movimentacoes', { method: 'POST', headers: { 'Idempotency-Key': 'c1-entrada' },
       body: { values: { local_estoque_id: 101, produto_id: 2101, tipo: 'entrada', quantidade: 10, custo_unitario: 20 } } })
@@ -33,12 +33,11 @@ export async function cenariosNegocio({ check, call, db, assert }) {
     const saldoInicial = await saldoConta(2101)
     assert.equal(saldoInicial, 500, 'saldo inicial da conta')
 
-    // 3 × R$ 50 − R$ 5 de desconto no item = 145; suporte (outro produto, sem estoque) R$ 100 → subtotal 245.
-    // Venda de um tipo só (VD-26): os dois itens são produtos.
+    // 3 × R$ 50 − R$ 5 de desconto no item = 145; instalação R$ 100 → subtotal 245.
     // Desconto geral de 10% (24,50) e frete de R$ 15 → total 245 − 24,50 + 15 = 235,50.
     const valores = (parcelas) => ({ cliente_id: 2101, data_venda: '2026-10-20', categoria_id: 102, conta_financeira_id: 2101, local_estoque_id: 101,
       desconto: 10, tipo_desconto: 'percentual', frete: 15,
-      itens: [{ tipo: 'produto', item_id: 2101, quantidade: 3, valor_unitario: 50, desconto: 5 }, { tipo: 'produto', item_id: 2102, quantidade: 1, valor_unitario: 100 }],
+      itens: [{ tipo: 'produto', item_id: 2101, quantidade: 3, valor_unitario: 50, desconto: 5 }, { tipo: 'servico', item_id: 2101, quantidade: 1, valor_unitario: 100 }],
       parcelas })
     // Parcela que não fecha com o total é recusada (nada é gravado).
     const errada = await call('/api/erp/vendas', { method: 'POST', headers: { 'Idempotency-Key': 'c1-venda-errada' }, body: { values: valores([{ data_vencimento: '2026-10-20', valor: 235 }]) } })

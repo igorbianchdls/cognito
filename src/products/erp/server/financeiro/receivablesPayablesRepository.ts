@@ -200,7 +200,7 @@ export async function listReceivables(input: ListInput): Promise<ErpEntityRecord
   const refClause = titleRefFilters(params, input.filters)
   // Parcelas a receber das vendas de produtos ou de serviços (abas dos menus Produtos e Serviços).
   const saleKind = ['produto', 'servico'].includes(text(input.filters?.tipo_item)) ? text(input.filters?.tipo_item) : ''
-  const saleKindClause = saleKind ? ` AND EXISTS (SELECT 1 FROM erp.vendas AS v WHERE v.empresa_id = contas.empresa_id AND v.id = contas.venda_id AND v.tipo_item = $${params.push(saleKind)})` : ''
+  const saleKindClause = saleKind ? ` AND EXISTS (SELECT 1 FROM erp.vendas AS v WHERE v.empresa_id = contas.empresa_id AND v.id = contas.venda_id AND EXISTS (SELECT 1 FROM erp.vendas_itens AS vi WHERE vi.empresa_id = v.empresa_id AND vi.venda_id = v.id AND vi.excluido_em IS NULL AND vi.${saleKind === 'servico' ? 'servico_id' : 'produto_id'} IS NOT NULL))` : ''
   const rows = await runQuery<Record<string, unknown>>(
     `WITH rows AS (
        SELECT

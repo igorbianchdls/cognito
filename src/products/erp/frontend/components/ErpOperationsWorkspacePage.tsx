@@ -441,7 +441,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
           <DialogFooter><Button variant="outline" onClick={() => setOfxOpen(false)} disabled={saving}>Cancelar</Button><Button onClick={() => void importOfx()} disabled={saving}>{saving ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}Importar</Button></DialogFooter>
         </DialogContent>
       </Dialog>
-    {contractOpen ? <ContractForm tipo={config.fixedFilters?.tipo_item === 'produto' ? 'produto' : 'servico'} open onOpenChange={setContractOpen} onSaved={async () => { setSuccess('Contrato salvo.'); await load() }} /> : null}
+    {contractOpen ? <ContractForm tipo={config.moduleId === 'contratos-produtos' ? 'produto' : 'servico'} open onOpenChange={setContractOpen} onSaved={async () => { setSuccess('Contrato salvo.'); await load() }} /> : null}
   </div>
   )
 }

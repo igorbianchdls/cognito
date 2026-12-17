@@ -69,7 +69,7 @@ export function ContractForm({ tipo = 'servico', open, onOpenChange, onSaved }: 
     setSaving(true); setError(null)
     try {
       await mutation.submit('/api/erp/operacoes/contratos', { values: {
-        tipo_item: tipo, cliente_id: Number(form.clienteId), numero: form.numero.trim(), descricao: (form.descricao.trim() || `Contrato ${form.clienteNome}`).slice(0, 500),
+        cliente_id: Number(form.clienteId), numero: form.numero.trim(), descricao: (form.descricao.trim() || `Contrato ${form.clienteNome}`).slice(0, 500),
         data_inicio: form.inicio, data_fim: form.termino === 'data' ? form.fim : null, data_primeira_venda: form.primeiraVenda || null,
         periodicidade: form.periodicidade, dia_vencimento: Number(form.diaVencimento) || 1,
         categoria_id: form.categoriaId || null, centro_custo_id: form.centroCustoId || null, vendedor_id: form.vendedorId || null,
@@ -117,10 +117,11 @@ export function ContractForm({ tipo = 'servico', open, onOpenChange, onSaved }: 
 
     <ErpFormSection title="Itens">
       <div className="overflow-x-auto"><table className="erp-items-table min-w-[900px]">
-        <thead><tr><th>{tipo === 'produto' ? 'Produto' : 'Serviço'} <span className="text-rose-600">*</span></th><th>Detalhes do item</th><th className="w-[110px]">Quantidade</th><th className="w-[140px]">Valor unitário</th><th className="w-[120px]">Desconto</th><th className="w-[120px] text-right">Total</th><th className="w-10" /></tr></thead>
+        <thead><tr><th className="w-[110px]">Tipo</th><th>Produtos/Serviços <span className="text-rose-600">*</span></th><th>Detalhes do item</th><th className="w-[110px]">Quantidade</th><th className="w-[140px]">Valor unitário</th><th className="w-[120px]">Desconto</th><th className="w-[120px] text-right">Total</th><th className="w-10" /></tr></thead>
         <tbody>{lines.map(line => {
           let total = 0; try { total = num(line.quantidade) > 0 ? lineTotal(line.quantidade, line.valor, line.desconto || 0) : 0 } catch { /* validado ao salvar */ }
           return <tr key={line.rowId}>
+            <td><select className="erp-field" value={line.tipo} onChange={event => updateLine(line.rowId, { ...newLine(event.target.value as Line['tipo']), rowId: line.rowId })}><option value="servico">Serviço</option><option value="produto">Produto</option></select></td>
             <td><ErpAsyncCatalogSelect type={line.tipo} creatable value={line.itemId} selectedLabel={line.nome} placeholder="Selecione ou crie um novo item" onChange={(id, record) => updateLine(line.rowId, { itemId: id, nome: record.nome, valor: String(record.valor_padrao || 0) })} /></td>
             <td><input className="erp-field" maxLength={300} placeholder="Opcional" value={line.detalhes} onChange={event => updateLine(line.rowId, { detalhes: event.target.value })} /></td>
             <td><ErpMoneyInput aria-label="Quantidade" className="erp-field text-right" value={line.quantidade} onValue={value => updateLine(line.rowId, { quantidade: value })} /></td>
@@ -131,7 +132,7 @@ export function ContractForm({ tipo = 'servico', open, onOpenChange, onSaved }: 
           </tr>
         })}</tbody>
       </table></div>
-      <button type="button" className="mt-3 inline-flex items-center gap-1 text-[14px] font-medium text-[#1f6feb]" onClick={() => setLines(current => [...current, newLine(tipo)])}><Plus className="size-4" />Adicionar item</button>
+      <button type="button" className="mt-3 inline-flex items-center gap-1 text-[14px] font-medium text-[#1f6feb]" onClick={() => setLines(current => [...current, newLine(current[current.length - 1]?.tipo ?? tipo)])}><Plus className="size-4" />Adicionar item</button>
       <div className="mt-4"><ErpFormTotals title="Total de cada venda" items={[{ label: 'Descontos (R$)', value: brl(totals.discounts), tone: 'danger' }, { label: 'Total líquido (R$)', value: brl(totals.items), tone: 'strong' }]} /></div>
     </ErpFormSection>
 

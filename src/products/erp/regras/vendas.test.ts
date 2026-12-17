@@ -73,14 +73,11 @@ test('VD-16: desconto do vendedor até o máximo dele', () => {
   assert.equal(!acima.ok && acima.mensagem, 'Desconto de 10.50% acima do máximo permitido para você (10.00%).')
 })
 
-test('VD-26: venda de um tipo só; a mista é recusada apontando para a ordem de serviço', () => {
+test('VD-26: a venda aceita produtos e serviços juntos; o tipo gravado resume os itens', () => {
   assert.deepEqual(tipoDaVenda({ itens: ['produto', 'produto'] }), { ok: true, tipo: 'produto' })
   assert.deepEqual(tipoDaVenda({ itens: ['servico'] }), { ok: true, tipo: 'servico' })
+  assert.deepEqual(tipoDaVenda({ itens: ['servico', 'produto'] }), { ok: true, tipo: 'produto' })
   assert.deepEqual(tipoDaVenda({ itens: [], informado: 'servico' }), { ok: true, tipo: 'servico' })
-  const mista = tipoDaVenda({ itens: ['produto', 'servico'] })
-  assert.equal(!mista.ok && mista.regra, 'VD-26')
-  assert.match(!mista.ok ? mista.mensagem : '', /ordem de serviço/)
-  const trocada = tipoDaVenda({ itens: ['produto'], informado: 'servico' })
-  assert.equal(!trocada.ok && trocada.mensagem, 'Esta é uma venda de serviços: os itens precisam ser serviços.')
+  assert.deepEqual(tipoDaVenda({ itens: ['servico'], informado: 'produto' }), { ok: true, tipo: 'servico' })
   assert.equal(tipoDaVenda({ itens: ['produto'], informado: 'outro' }).ok, false)
 })

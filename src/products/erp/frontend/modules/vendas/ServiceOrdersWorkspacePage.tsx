@@ -657,8 +657,6 @@ export function ServiceOrdersWorkspacePage() {
                   ) : null,
                 )}
               </dl>
-              {!details.order.venda_id && !details.order.orcamento_id && new Set(details.items.map(item => item.tipo)).size > 1 ? <p className="rounded-md border border-[#e7e7e4] bg-[#fbfbfa] px-3 py-2 text-sm text-[#5f6670]">
-                Esta ordem tem peças e serviços: ao gerar o orçamento ou a venda, saem dois documentos, um de serviços e outro de produtos.</p> : null}
               {details.order.venda_id || details.order.orcamento_id ? <div className="flex flex-wrap gap-2">
                 {details.order.venda_id ? <Button variant="outline" onClick={() => void openLinkedDocument(String(details.order.venda_id))}>{details.order.venda_produtos_id ? 'Abrir venda de serviços' : 'Abrir venda vinculada'}</Button> : null}
                 {details.order.orcamento_id ? <Button variant="outline" onClick={() => void openLinkedDocument(String(details.order.orcamento_id))}>{details.order.orcamento_produtos_id ? 'Abrir orçamento de serviços' : 'Abrir orçamento vinculado'}</Button> : null}

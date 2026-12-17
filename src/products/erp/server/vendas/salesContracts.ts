@@ -108,7 +108,7 @@ export async function createSalesContract(
     items.push({ produto_id: line.produto_id ? Number(line.produto_id) : null, servico_id: line.servico_id ? Number(line.servico_id) : null,
       descricao: (line.descricao || String(found.rows[0].nome)).slice(0, 500), quantidade: Number(line.quantidade), valor_unitario: Number(line.valor_unitario), desconto, total });
   }
-  // VD-26: o contrato (e cada venda que ele gera) é de produtos ou de serviços, nunca os dois.
+  // VD-26: o contrato aceita produtos e serviços; o tipo gravado só resume os itens.
   const contractKind = tipoDaVenda({ itens: items.map(item => item.servico_id ? 'servico' : 'produto'), informado: (v as { tipo_item?: unknown }).tipo_item })
   exigirRegra(contractKind)
   // Classificação e cobrança: só referências ativas desta empresa.

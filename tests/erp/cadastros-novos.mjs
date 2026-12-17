@@ -59,9 +59,7 @@ export async function cadastrosNovos({ check, call, db, assert }) {
       return (await db.query('SELECT valor_unitario::float8 AS unitario, preco_tabela::float8 AS tabela FROM erp.vendas_itens WHERE venda_id = $1 ORDER BY id', [r.data.record.id])).rows
     }
     const esperado = Math.round(produto.preco * 0.9 * 100) / 100
-    // Venda de um tipo só (VD-26): uma de produto e outra de serviço.
-    const [p] = await venda('tabela-auto-1', [{ tipo: 'produto', item_id: Number(produto.id), quantidade: 1 }])
-    const [s] = await venda('tabela-auto-1s', [{ tipo: 'servico', item_id: Number(servico.id), quantidade: 1 }])
+    const [p, s] = await venda('tabela-auto-1', [{ tipo: 'produto', item_id: Number(produto.id), quantidade: 1 }, { tipo: 'servico', item_id: Number(servico.id), quantidade: 1 }])
     assert.equal(centavos(p.unitario), centavos(esperado), 'produto: cadastro −10%')
     assert.equal(centavos(p.tabela), centavos(esperado), 'preço de tabela gravado no item')
     assert.equal(centavos(s.unitario), centavos(servico.preco), 'serviço: tabela só de produtos não se aplica')

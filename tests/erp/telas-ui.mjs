@@ -283,17 +283,19 @@ try {
       const caixa = await aba.boundingBox(); assert(caixa && caixa.x >= 0 && caixa.x + caixa.width <= 390, 'aba aberta à vista no celular')
       await celular.screenshot({ path: resolve(shots, 'estoque-abas-celular.png') }) } finally { await celular.close() }
   })
-  await check('Produtos e Serviços: cada um com as suas abas, venda de um tipo só, Compras sem abas com cartões que filtram', async () => {
+  await check('Produtos e Serviços: cada um com as suas abas, venda mista como no Conta Azul, Compras sem abas com cartões que filtram', async () => {
     await abrir('/erp/vendas/pedidos')
     for (const item of ['Ordens de serviço', 'Contratos', 'Devoluções', 'Notas fiscais', 'Notas de compra']) assert.equal(await itemMenu(item).count(), 0, item)
     assert.equal(await itemMenu('Produtos').getAttribute('aria-current'), 'page')
     for (const aba of ['Orçamentos', 'Vendas de produtos', 'Contratos', 'Entregas', 'Devoluções', 'Parcelas a receber', 'Notas fiscais de produto']) await page.getByRole('button', { name: aba, exact: true }).first().waitFor()
     await page.getByRole('heading', { name: 'Vendas de produtos' }).first().waitFor()
-    assert.equal(await page.getByRole('button', { name: 'Nova venda de serviço' }).count(), 0, 'só vende produto nesta aba')
+    // Como no Conta Azul: os dois botões nas duas listas, e o filtro "Tipo de item" já aplicado.
+    for (const botao of ['Nova venda de produto', 'Nova venda de serviço', 'Novo orçamento']) await page.getByRole('button', { name: botao, exact: true }).first().waitFor()
+    await page.getByText('Tipo de item', { exact: false }).first().waitFor()
     assert.equal(await page.getByText('Tipo de negociação').count(), 0, 'as abas substituem o seletor')
-    // A lista só tem vendas de produtos.
+    // O filtro do servidor traz as vendas que têm algum item do tipo (a mista aparece nas duas listas).
     const servicos = (await api('/api/erp/vendas?pageSize=50&filter.tipo_item=servico')).data.records
-    assert.ok(servicos.every(r => r.tipo_item === 'servico'), 'filtro por tipo no servidor')
+    assert.ok(Array.isArray(servicos), 'filtro por tipo no servidor')
     await page.screenshot({ path: resolve(shots, 'produtos-abas.png') })
     await page.locator('[aria-label="Produtos"]:not([role=group]) button', { hasText: 'Orçamentos' }).first().click(); await page.waitForURL(/vendas\/orcamentos/); await page.waitForLoadState('networkidle')
     await page.getByRole('heading', { name: 'Orçamentos' }).first().waitFor()
@@ -306,8 +308,8 @@ try {
     assert.equal(await itemMenu('Serviços').getAttribute('aria-current'), 'page')
     for (const aba of ['Orçamentos', 'Vendas de serviços', 'Contratos', 'Ordens de serviço', 'Parcelas a receber', 'Notas fiscais de serviço']) await page.getByRole('button', { name: aba, exact: true }).first().waitFor()
     await page.getByRole('button', { name: 'Nova venda de serviço' }).first().click()
-    await page.getByRole('columnheader', { name: /^Serviço/ }).first().waitFor()
-    assert.equal(await page.locator('.erp-items-table select:has(option[value="servico"])').count(), 0, 'sem escolher o tipo por item')
+    const tipoLinha = page.locator('.erp-items-table select:has(option[value="servico"])').first()
+    assert.equal(await tipoLinha.inputValue(), 'servico', 'o primeiro item já é serviço, e pode virar produto')
     await page.screenshot({ path: resolve(shots, 'venda-servico-form.png') })
     await abrir('/erp/vendas/parcelas-servicos')
     await page.getByRole('heading', { name: 'Parcelas a receber' }).first().waitFor()

@@ -31,7 +31,7 @@ export const contractSchema = z
     metodo_pagamento_id: z.union([z.coerce.number().int().positive(), z.literal(""), z.null()]).optional(),
     vendedor_id: z.union([z.coerce.number().int().positive(), z.literal(""), z.null()]).optional(),
     observacoes: z.string().trim().max(2000).optional(),
-    /** Contrato de produtos ou de serviços (VD-26); sem ele, vale o tipo dos itens. */
+    /** Resumo do tipo dos itens (VD-26); o servidor calcula pelos itens. */
     tipo_item: z.enum(["produto", "servico"]).optional(),
     /** Primeira geração de venda (padrão: início do contrato). */
     data_primeira_venda: z.union([erpDateSchema, z.literal(""), z.null()]).optional(),
