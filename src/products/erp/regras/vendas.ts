@@ -1,5 +1,5 @@
 // Regras de vendas (catálogo: vendas.md). Funções puras.
-import { ok, recusa, type Resultado } from './resultado'
+import { ok, recusa, type Recusa, type Resultado } from './resultado'
 
 /**
  * VD-30: só se entrega (atende) venda confirmada com entrega pendente ou parcial.
@@ -183,4 +183,24 @@ export function validarConfirmacaoFinanceira(dados: { tipoDocumento: string }): 
   if (dados.tipoDocumento === 'orcamento') return recusa('VD-08', 'Converta o orçamento em venda antes de confirmar o financeiro.')
   if (dados.tipoDocumento !== 'venda') return recusa('VD-08', 'Converta o pedido em venda antes de confirmar o financeiro.')
   return ok()
+}
+
+// ---------------------------------------------------------------- venda de um tipo só (como no Conta Azul)
+
+export type TipoItemVenda = 'produto' | 'servico'
+const MENSAGEM_MISTA = 'A venda é só de produtos ou só de serviços. Para vender peças e serviços juntos, use uma ordem de serviço: ela gera uma venda de cada tipo.'
+
+/**
+ * VD-26: venda, orçamento e contrato têm itens de um tipo só (produto ou serviço). O tipo informado, se houver,
+ * precisa bater com os itens; sem itens, vale o informado. Devolve o tipo do documento.
+ */
+export function tipoDaVenda(dados: { itens: TipoItemVenda[]; informado?: unknown }): { ok: true; tipo: TipoItemVenda } | Recusa {
+  const informado = dados.informado === 'produto' || dados.informado === 'servico' ? dados.informado : undefined
+  if (dados.informado != null && dados.informado !== '' && !informado) return recusa('VD-26', 'Tipo da venda inválido: use produto ou servico.')
+  const tipos = [...new Set(dados.itens)]
+  if (tipos.length > 1) return recusa('VD-26', MENSAGEM_MISTA)
+  if (informado && tipos.length === 1 && tipos[0] !== informado) {
+    return recusa('VD-26', informado === 'produto' ? 'Esta é uma venda de produtos: os itens precisam ser produtos.' : 'Esta é uma venda de serviços: os itens precisam ser serviços.')
+  }
+  return { ok: true, tipo: tipos[0] ?? informado ?? 'produto' }
 }

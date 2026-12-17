@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { excessoDeCredito, validarClienteLiberado, validarCredito, validarDescontoVendedor, validarEntrega, validarPrecoTabela } from './vendas'
+import { excessoDeCredito, validarClienteLiberado, validarCredito, validarDescontoVendedor, validarEntrega, validarPrecoTabela, tipoDaVenda } from './vendas'
 
 test('VD-30: venda confirmada com entrega pendente ou parcial pode ser atendida', () => {
   assert.equal(validarEntrega({ situacao: 'confirmada', entrega: 'pendente' }).ok, true)
@@ -71,4 +71,16 @@ test('VD-16: desconto do vendedor até o máximo dele', () => {
   const acima = validarDescontoVendedor({ descontoMaximo: 10, bruto: 100, desconto: 10.5 })
   assert.equal(!acima.ok && acima.codigo, 'DISCOUNT_LIMIT_EXCEEDED')
   assert.equal(!acima.ok && acima.mensagem, 'Desconto de 10.50% acima do máximo permitido para você (10.00%).')
+})
+
+test('VD-26: venda de um tipo só; a mista é recusada apontando para a ordem de serviço', () => {
+  assert.deepEqual(tipoDaVenda({ itens: ['produto', 'produto'] }), { ok: true, tipo: 'produto' })
+  assert.deepEqual(tipoDaVenda({ itens: ['servico'] }), { ok: true, tipo: 'servico' })
+  assert.deepEqual(tipoDaVenda({ itens: [], informado: 'servico' }), { ok: true, tipo: 'servico' })
+  const mista = tipoDaVenda({ itens: ['produto', 'servico'] })
+  assert.equal(!mista.ok && mista.regra, 'VD-26')
+  assert.match(!mista.ok ? mista.mensagem : '', /ordem de serviço/)
+  const trocada = tipoDaVenda({ itens: ['produto'], informado: 'servico' })
+  assert.equal(!trocada.ok && trocada.mensagem, 'Esta é uma venda de serviços: os itens precisam ser serviços.')
+  assert.equal(tipoDaVenda({ itens: ['produto'], informado: 'outro' }).ok, false)
 })
