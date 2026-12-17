@@ -1,6 +1,6 @@
 // The sections of the Otto menu and the shortcuts of "Novo". Each ERP item shows only to profiles with its capability.
 import {
-  IconActivity, IconAdjustments, IconCertificate, IconArrowBackUp, IconBuildingWarehouse, IconChartPie, IconHome, IconReportAnalytics, IconTags, IconTarget, IconApi, IconAppWindow, IconArchive, IconArrowsExchange, IconArticle, IconBasket, IconBrandInstagram, IconBrandWhatsapp, IconForms, IconMail, IconMessage2, IconPhoto, IconBellRinging, IconBolt, IconBook, IconBriefcase, IconBriefcase2, IconBug, IconBuildingSkyscraper, IconBulb, IconCalendar, IconCalendarDollar, IconCashBanknote, IconCategory, IconChartArea, IconChartAreaLine, IconClipboardCheck, IconClipboardList, IconCoin, IconCompass, IconCreditCard, IconDatabase, IconFileAnalytics, IconFileImport, IconFileInvoice, IconFileText, IconFilter, IconFlag, IconFlame, IconHeadphones, IconLayoutDashboard, IconMessageCircle, IconMessageQuestion, IconPlayerPlay, IconReceipt,  IconShoppingCart, IconSparkles2, IconSpeakerphone, IconTag, IconTransfer, IconTruck, IconUser, IconUsers, IconUsersGroup, IconVideo, IconWorld,
+  IconActivity, IconAdjustments, IconCertificate, IconArrowBackUp, IconChartPie, IconHome, IconReportAnalytics, IconTags, IconTarget, IconApi, IconAppWindow, IconArchive, IconArrowsExchange, IconArticle, IconBasket, IconBrandInstagram, IconBrandWhatsapp, IconForms, IconMail, IconMessage2, IconPhoto, IconBellRinging, IconBolt, IconBook, IconBriefcase, IconBriefcase2, IconBug, IconBuildingSkyscraper, IconBulb, IconCalendar, IconCalendarDollar, IconCashBanknote, IconCategory, IconChartArea, IconChartAreaLine, IconClipboardList, IconCoin, IconCompass, IconCreditCard, IconDatabase, IconFileAnalytics, IconFileImport, IconFileInvoice, IconFileText, IconFilter, IconFlag, IconFlame, IconHeadphones, IconLayoutDashboard, IconMessageCircle, IconMessageQuestion, IconPlayerPlay, IconReceipt,  IconShoppingCart, IconSparkles2, IconSpeakerphone, IconTag, IconTransfer, IconTruck, IconUser, IconUsers, IconUsersGroup, IconVideo, IconWorld,
 } from "@tabler/icons-react"
 
 import type { ErpCapability } from "@/products/erp/shared/professionalContracts"
@@ -127,15 +127,16 @@ export const sections: Section[] = [
     ],
   },
   {
+    // Um item só: situação, movimentos, inventários, lotes, séries, curva ABC e locais são abas da página de Estoque.
     id: "estoque", title: "Estoque", items: [
-      { title: "Situação do estoque", url: "/erp/estoque/posicao-estoque", icon: IconArchive, capability: "erp.estoque.visualizar" },
       {
-        title: "Movimentações", url: "/erp/estoque/movimentacoes", icon: IconArrowsExchange, capability: "erp.estoque.visualizar",
-        activePaths: ["/erp/estoque/movimentacoes", "/erp/estoque/transferencias"],
-        tabs: [{ title: "Transferências de estoque", url: "/erp/estoque/transferencias" }],
+        title: "Estoque", url: "/erp/estoque/posicao-estoque", icon: IconArchive, capability: "erp.estoque.visualizar",
+        activePaths: ["/erp/estoque"], excludePaths: ["/erp/estoque/kits", "/erp/estoque/conversoes-unidades"],
+        tabs: [{ title: "Situação do estoque", url: "/erp/estoque/posicao-estoque" }, { title: "Movimentações de estoque", url: "/erp/estoque/movimentacoes" },
+          { title: "Transferências de estoque", url: "/erp/estoque/transferencias" }, { title: "Inventários", url: "/erp/estoque/inventarios" },
+          { title: "Lotes e validade", url: "/erp/estoque/lotes" }, { title: "Números de série", url: "/erp/estoque/numeros-serie" },
+          { title: "Curva ABC e giro", url: "/erp/estoque/analise-estoque" }, { title: "Locais de estoque", url: "/erp/estoque/locais-estoque" }],
       },
-      { title: "Inventários", url: "/erp/estoque/inventarios", icon: IconClipboardCheck, capability: "erp.estoque.visualizar" },
-      { title: "Locais de estoque", url: "/erp/estoque/locais-estoque", icon: IconBuildingWarehouse, capability: "erp.estoque.visualizar" },
     ],
   },
   {

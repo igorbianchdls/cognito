@@ -173,10 +173,17 @@ export const ERP_TAB_GROUPS: { id: string; label: string; tabs: { id: string; la
     ],
   },
   {
-    id: 'movimentacoes-estoque', label: 'Movimentações',
+    // O Estoque é um item só no menu; cada página dele é uma aba (kits e conversões ficam em Produtos).
+    id: 'estoque', label: 'Estoque',
     tabs: [
+      { id: 'situacao', label: 'Situação', section: 'estoque', module: 'posicao-estoque', href: '/erp/estoque/posicao-estoque' },
       { id: 'movimentacoes', label: 'Movimentações', section: 'estoque', module: 'movimentacoes', href: '/erp/estoque/movimentacoes' },
       { id: 'transferencias', label: 'Transferências', section: 'estoque', module: 'transferencias', href: '/erp/estoque/transferencias' },
+      { id: 'inventarios', label: 'Inventários', section: 'estoque', module: 'inventarios', href: '/erp/estoque/inventarios' },
+      { id: 'lotes', label: 'Lotes e validade', section: 'estoque', module: 'lotes', href: '/erp/estoque/lotes' },
+      { id: 'numeros-serie', label: 'Números de série', section: 'estoque', module: 'numeros-serie', href: '/erp/estoque/numeros-serie' },
+      { id: 'analise', label: 'Curva ABC e giro', section: 'estoque', module: 'analise-estoque', href: '/erp/estoque/analise-estoque' },
+      { id: 'locais', label: 'Locais', section: 'estoque', module: 'locais-estoque', href: '/erp/estoque/locais-estoque' },
     ],
   },
   {

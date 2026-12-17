@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -14,15 +15,18 @@ export function ErpSectionTabs({
   moduleId?: ErpModuleId
 }) {
   const router = useRouter()
+  const bar = useRef<HTMLDivElement>(null)
+  // Com muitas abas (Estoque) a barra rola para o lado; a aba aberta fica sempre à vista.
+  useEffect(() => { bar.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [sectionId, moduleId])
   // Pages grouped under one menu item (Contas bancárias, Contabilidade) show only the tabs of their group.
   const group = getErpTabGroup(sectionId, moduleId)
   if (group) {
     const current = group.tabs.find(tab => tab.section === sectionId && tab.module === moduleId)!
-    return <Tabs value={current.id} onValueChange={(value) => { const tab = group.tabs.find(t => t.id === value); if (tab) router.push(tab.href) }}>
-      <TabsList variant="underline" className="h-11 gap-6" aria-label={group.label}>
-        {group.tabs.map(tab => <TabsTrigger key={tab.id} value={tab.id} variant="underline" className="h-11 text-sm">{tab.label}</TabsTrigger>)}
+    return <div ref={bar} className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"><Tabs value={current.id} onValueChange={(value) => { const tab = group.tabs.find(t => t.id === value); if (tab) router.push(tab.href) }}>
+      <TabsList variant="underline" className="h-11 w-max gap-6" aria-label={group.label}>
+        {group.tabs.map(tab => <TabsTrigger key={tab.id} value={tab.id} variant="underline" className="h-11 shrink-0 whitespace-nowrap text-sm" aria-current={tab.id === current.id ? 'page' : undefined}>{tab.label}</TabsTrigger>)}
       </TabsList>
-    </Tabs>
+    </Tabs></div>
   }
   const section = getErpSection(sectionId)
   // The overview and the reports share one tab bar: Resumo first, then each report.

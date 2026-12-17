@@ -183,10 +183,12 @@ export function AppSidebar({ className, style, ...props }: React.ComponentProps<
               ? <p className={x.aviso} role="status">Carregando menu…</p>
               : grupos(aberta.secoes).map(({ section, items }, _i, todos) => {
                 const temAtual = items.some((item) => isActive(item, pathname))
-                const recolhivel = todos.length > 1 && Boolean(section.title) && !section.alwaysOpen
+                // Grupo de um item só com o mesmo nome (Estoque): o título repetiria o item, então não aparece.
+                const titulo = items.length === 1 && items[0].title === section.title ? "" : section.title
+                const recolhivel = todos.length > 1 && Boolean(titulo) && !section.alwaysOpen
                 const aberto = !recolhivel || temAtual || !estaFechado(section)
                 return <div key={section.id} className={x.grupo} role="group" aria-label={section.title || undefined}>
-                  {todos.length > 1 && section.title ? (recolhivel
+                  {todos.length > 1 && titulo ? (recolhivel
                     ? <button type="button" className={cn(x.titulo, x.tituloBotao)} aria-expanded={aberto} disabled={temAtual} onClick={() => alternar(section)}>
                         <span>{section.title}</span><ChevronRight className={cn(x.seta, aberto && x.setaAberta)} size={14} />
                       </button>

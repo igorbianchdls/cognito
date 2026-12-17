@@ -58,7 +58,7 @@ try {
     assert.deepEqual(titulos, ['Vendas', 'Financeiro', 'Compras', 'Estoque', 'Relatórios', 'Cadastros', 'Configurações'])
     // Cadastros: o que se escolhe no dia a dia; Configurações: como a empresa funciona.
     for (const item of ['Categorias e centros de custo', 'Formas de pagamento']) await itemMenu(item).waitFor()
-    await itemMenu('Tabelas de preço').waitFor(); await itemMenu('Locais de estoque').waitFor()
+    await itemMenu('Tabelas de preço').waitFor(); await itemMenu('Estoque').waitFor()
     for (const item of ['Fiscal e certificado', 'Contabilidade', 'Importar e exportar', 'Tokens']) await itemMenu(item).waitFor()
     await menu.getByRole('button', { name: 'Configurações', exact: true }).click()
     assert.equal(await itemMenu('Fiscal e certificado').count(), 0, 'Configurações recolhido')
@@ -258,6 +258,28 @@ try {
     assert.ok(contatos.filter(c => c.finalidades?.includes('financeiro')).length === 2, JSON.stringify(contatos))
   })
 
+  await check('Estoque: um item no menu e as páginas dele como abas', async () => {
+    await abrir('/erp/estoque/posicao-estoque')
+    // Um item só, sem título de grupo; as outras páginas não aparecem no menu.
+    assert.equal(await itemMenu('Locais de estoque').count(), 0); assert.equal(await itemMenu('Inventários').count(), 0)
+    assert.equal(await itemMenu('Estoque').getAttribute('aria-current'), 'page')
+    const abas = ['Situação', 'Movimentações', 'Transferências', 'Inventários', 'Lotes e validade', 'Números de série', 'Curva ABC e giro', 'Locais']
+    for (const aba of abas) await page.getByRole('button', { name: aba, exact: true }).first().waitFor()
+    await page.screenshot({ path: resolve(shots, 'estoque-abas.png') })
+    await page.getByRole('button', { name: 'Lotes e validade', exact: true }).first().click(); await page.waitForURL(/estoque\/lotes/); await page.waitForLoadState('networkidle')
+    assert.equal(await itemMenu('Estoque').getAttribute('aria-current'), 'page')
+    assert.equal(await page.locator('[aria-current="page"]', { hasText: 'Lotes e validade' }).count(), 1)
+    await page.getByRole('button', { name: 'Curva ABC e giro', exact: true }).first().click(); await page.waitForURL(/analise-estoque/)
+    // Kits e conversões continuam como abas de Produtos.
+    await abrir('/erp/estoque/kits')
+    assert.equal(await itemMenu('Produtos').getAttribute('aria-current'), 'page'); assert.notEqual(await itemMenu('Estoque').getAttribute('aria-current'), 'page')
+    // No celular a barra de abas rola para o lado e a aba aberta fica à vista.
+    const celular = await context.newPage(); await celular.setViewportSize({ width: 390, height: 800 })
+    try { await celular.goto(base + '/erp/estoque/locais-estoque'); await celular.waitForLoadState('networkidle')
+      const aba = celular.locator('[aria-current="page"]', { hasText: 'Locais' }); await aba.waitFor()
+      const caixa = await aba.boundingBox(); assert(caixa && caixa.x >= 0 && caixa.x + caixa.width <= 390, 'aba aberta à vista no celular')
+      await celular.screenshot({ path: resolve(shots, 'estoque-abas-celular.png') }) } finally { await celular.close() }
+  })
   await check('Movimentação de estoque em 2 etapas: entrada de 5 a R$ 8 no Local A', async () => {
     const saldo = async () => (await api('/api/erp/operacoes/posicao-estoque?query=Produto A')).data.records.find(r => String(r.id) === '101')
     const antes = Number((await saldo()).quantidade_fisica ?? (await saldo()).fisico)
