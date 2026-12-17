@@ -198,6 +198,9 @@ export async function listReceivables(input: ListInput): Promise<ErpEntityRecord
   const launchType = ['previsao', 'efetivo'].includes(text(input.filters?.tipo_lancamento)) ? text(input.filters?.tipo_lancamento) : ''
   const launchTypeClause = launchType ? ` AND contas.tipo_lancamento = $${params.push(launchType)}` : ''
   const refClause = titleRefFilters(params, input.filters)
+  // Parcelas a receber das vendas de produtos ou de serviços (abas dos menus Produtos e Serviços).
+  const saleKind = ['produto', 'servico'].includes(text(input.filters?.tipo_item)) ? text(input.filters?.tipo_item) : ''
+  const saleKindClause = saleKind ? ` AND EXISTS (SELECT 1 FROM erp.vendas AS v WHERE v.empresa_id = contas.empresa_id AND v.id = contas.venda_id AND v.tipo_item = $${params.push(saleKind)})` : ''
   const rows = await runQuery<Record<string, unknown>>(
     `WITH rows AS (
        SELECT
@@ -249,7 +252,7 @@ export async function listReceivables(input: ListInput): Promise<ErpEntityRecord
          AND contas.excluido_em IS NULL
          ${dueStartClause}
          ${dueEndClause}
-         ${launchTypeClause}${refClause}
+         ${launchTypeClause}${refClause}${saleKindClause}
      ), base AS (
        SELECT * FROM rows WHERE true${appendSearch(params, input.query)}
      ), kpis AS (

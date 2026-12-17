@@ -1,5 +1,6 @@
 import { validarAcaoContrato, validarAtivacaoContrato, validarCicloContrato, validarEfetivacaoVersao, validarVigenciaRetomada, situacaoAposAcaoContrato } from '../../regras/contratos';
 import { exigirRegra } from '../core/exigirRegra';
+import { tipoDaVenda } from '../../regras/vendas';
 import { erpToday } from '@/products/erp/server/core/businessDate'
 import { nextDocumentNumber } from '@/products/erp/server/core/documentNumbers'
 import { runQuery, withTransaction, type SQLClient } from "@/lib/postgres";
@@ -107,6 +108,9 @@ export async function createSalesContract(
     items.push({ produto_id: line.produto_id ? Number(line.produto_id) : null, servico_id: line.servico_id ? Number(line.servico_id) : null,
       descricao: (line.descricao || String(found.rows[0].nome)).slice(0, 500), quantidade: Number(line.quantidade), valor_unitario: Number(line.valor_unitario), desconto, total });
   }
+  // VD-26: o contrato (e cada venda que ele gera) é de produtos ou de serviços, nunca os dois.
+  const contractKind = tipoDaVenda({ itens: items.map(item => item.servico_id ? 'servico' : 'produto'), informado: (v as { tipo_item?: unknown }).tipo_item })
+  exigirRegra(contractKind)
   // Classificação e cobrança: só referências ativas desta empresa.
   for (const [field, table, label] of [['categoria_id', 'categorias', 'Categoria'], ['centro_custo_id', 'centros_custo', 'Centro de custo'], ['conta_financeira_id', 'contas_financeiras', 'Conta'], ['metodo_pagamento_id', 'metodos_pagamento', 'Forma de pagamento']] as const) {
     if (!v[field]) continue
@@ -120,8 +124,8 @@ export async function createSalesContract(
   const ref = (value: unknown) => value ? Number(value) : null
   const result = await client.query(
     `INSERT INTO erp.contratos_vendas (empresa_id,cliente_id,numero,descricao,data_inicio,data_fim,periodicidade,dia_vencimento,proxima_geracao_em,status,chave_idempotencia,metadata,criado_por,atualizado_por,
-       categoria_id,centro_custo_id,conta_financeira_id,metodo_pagamento_id,observacoes,vendedor_id)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,coalesce($12::date,$5),'rascunho',$9,$10::jsonb,$11,$11,$13,$14,$15,$16,$17,$18) RETURNING id`,
+       categoria_id,centro_custo_id,conta_financeira_id,metodo_pagamento_id,observacoes,vendedor_id,tipo_item)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,coalesce($12::date,$5),'rascunho',$9,$10::jsonb,$11,$11,$13,$14,$15,$16,$17,$18,$19) RETURNING id`,
     [
       input.tenantId,
       v.cliente_id,
@@ -136,6 +140,7 @@ export async function createSalesContract(
       input.actorId,
       v.data_primeira_venda || null,
       ref(v.categoria_id), ref(v.centro_custo_id), ref(v.conta_financeira_id), ref(v.metodo_pagamento_id), v.observacoes || null, ref(v.vendedor_id),
+      contractKind.ok ? contractKind.tipo : 'servico',
     ],
   );
   const id = result.rows[0].id;
@@ -412,8 +417,8 @@ export async function generateContractSales(input: Actor & { until?: string }) {
       const due = contractDueDate(start, end, v);
       await assertErpPeriodOpen(client,{tenantId:input.tenantId,module:'vendas',date:start});
       const sale = await client.query(
-        `INSERT INTO erp.vendas(empresa_id,cliente_id,numero,data_venda,data_competencia,status,situacao,origem,categoria_id,centro_custo_id,conta_financeira_id,metodo_pagamento_id,subtotal,total,condicao_pagamento,chave_idempotencia,criado_por,atualizado_por,vendedor_id)
-        VALUES($1,$2,$3,$4,$4,'rascunho','em_aberto','contrato',$5,$6,$7,$8,$9,$9,$10::jsonb,$11,$12,$12,$13) RETURNING id`,
+        `INSERT INTO erp.vendas(empresa_id,cliente_id,numero,data_venda,data_competencia,status,situacao,origem,categoria_id,centro_custo_id,conta_financeira_id,metodo_pagamento_id,subtotal,total,condicao_pagamento,chave_idempotencia,criado_por,atualizado_por,vendedor_id,tipo_item)
+        VALUES($1,$2,$3,$4,$4,'rascunho','em_aberto','contrato',$5,$6,$7,$8,$9,$9,$10::jsonb,$11,$12,$12,$13,$14) RETURNING id`,
         [
           input.tenantId,
           c.cliente_id,
@@ -432,6 +437,7 @@ export async function generateContractSales(input: Actor & { until?: string }) {
           key,
           input.actorId,
           c.vendedor_id ?? null,
+          c.tipo_item === 'produto' ? 'produto' : 'servico',
         ],
       );
       const saleId = sale.rows[0].id;

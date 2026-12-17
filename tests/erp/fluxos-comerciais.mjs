@@ -12,7 +12,7 @@ export async function fluxosComerciais({ check, call, db, assert }) {
     INSERT INTO erp.servicos(id,empresa_id,nome,preco) VALUES(951,1,'Manutenção',150);
     INSERT INTO erp.produtos(id,empresa_id,nome,sku,preco_venda,custo,controla_estoque,permite_estoque_negativo) VALUES(951,1,'Peça OS','OS-P',80,30,false,true);`)
 
-  await check('Ordem de serviço: aprova, executa e conclui; versão antiga e ação fora de ordem são recusadas; gera orçamento e depois a venda a partir dele, sem duplicar', async () => {
+  await check('Ordem de serviço: aprova, executa e conclui; versão antiga e ação fora de ordem são recusadas; com peças e serviços gera um orçamento de cada tipo e depois uma venda de cada, sem duplicar', async () => {
     const criada = await call('/api/erp/ordens-servico', { method: 'POST', headers: { 'Idempotency-Key': 'os-fluxo-1' }, body: {
       cliente_id: '951', data_inicio: hoje, previsao_entrega: hoje, equipamento: 'Notebook', problema_informado: 'Não liga',
       itens: [{ tipo: 'servico', item_id: '951', descricao: 'Diagnóstico e reparo', quantidade: 1, valor_unitario: 150 },
@@ -38,10 +38,13 @@ export async function fluxosComerciais({ check, call, db, assert }) {
 
     const orcamento = await acao('gerar_orcamento')
     assert.equal(orcamento.status, 200, JSON.stringify(orcamento.data))
-    const [orc] = await q("SELECT o.orcamento_id::text AS id, v.tipo_documento, v.total::text FROM erp.ordens_servico o JOIN erp.vendas v ON v.id=o.orcamento_id WHERE o.id=$1", [id])
-    assert.equal(orc.tipo_documento, 'orcamento'); assert.equal(orc.total, '300.00')
+    // VD-26: a OS mista gera um orçamento de serviços (150) e um de produtos (2 × 80 − 10 = 150).
+    const [orc] = await q("SELECT o.orcamento_id::text AS id, v.tipo_documento, v.tipo_item, v.total::text FROM erp.ordens_servico o JOIN erp.vendas v ON v.id=o.orcamento_id WHERE o.id=$1", [id])
+    assert.deepEqual([orc.tipo_documento, orc.tipo_item, orc.total], ['orcamento', 'servico', '150.00'])
+    const [orcProdutos] = await q("SELECT o.orcamento_produtos_id::text AS id, v.tipo_documento, v.tipo_item, v.total::text FROM erp.ordens_servico o JOIN erp.vendas v ON v.id=o.orcamento_produtos_id WHERE o.id=$1", [id])
+    assert.deepEqual([orcProdutos.tipo_documento, orcProdutos.tipo_item, orcProdutos.total], ['orcamento', 'produto', '150.00'])
     assert.equal((await acao('gerar_orcamento')).status, 200)
-    assert.equal(Number((await q('SELECT count(*)::int n FROM erp.vendas WHERE id IN (SELECT orcamento_id FROM erp.ordens_servico WHERE id=$1)', [id]))[0].n), 1, 'repetir não cria outro orçamento')
+    assert.equal(Number((await q("SELECT count(*)::int n FROM erp.vendas WHERE tipo_documento='orcamento' AND cliente_id=951 AND id IN (SELECT orcamento_id FROM erp.ordens_servico WHERE id=$1 UNION SELECT orcamento_produtos_id FROM erp.ordens_servico WHERE id=$1)", [id]))[0].n), 2, 'repetir não cria outro orçamento')
 
     assert.equal((await acao('concluir')).status, 200)
     const venda = await acao('gerar_venda')
@@ -50,8 +53,12 @@ export async function fluxosComerciais({ check, call, db, assert }) {
         (SELECT count(*)::int FROM erp.vendas_itens i WHERE i.venda_id=v.id AND i.excluido_em IS NULL) AS itens,
         (SELECT situacao FROM erp.vendas WHERE id=o.orcamento_id) AS situacao_orcamento
       FROM erp.ordens_servico o JOIN erp.vendas v ON v.id=o.venda_id WHERE o.id=$1`, [id])
-    assert.deepEqual(final, { status: 'concluida', tipo_documento: 'venda', origem: orc.id, total: '300.00', itens: 2, situacao_orcamento: 'convertido' },
-      'a venda sai do orçamento da OS, com os mesmos itens e total')
+    assert.deepEqual(final, { status: 'concluida', tipo_documento: 'venda', origem: orc.id, total: '150.00', itens: 1, situacao_orcamento: 'convertido' },
+      'a venda de serviços sai do orçamento de serviços da OS')
+    const [produtos] = await q(`SELECT v.tipo_item, v.venda_origem_id::text AS origem, v.total::text,
+        (SELECT count(*)::int FROM erp.vendas_itens i WHERE i.venda_id=v.id AND i.excluido_em IS NULL) AS itens
+      FROM erp.ordens_servico o JOIN erp.vendas v ON v.id=o.venda_produtos_id WHERE o.id=$1`, [id])
+    assert.deepEqual(produtos, { tipo_item: 'produto', origem: orcProdutos.id, total: '150.00', itens: 1 }, 'e a de produtos, do orçamento de produtos')
     assert.equal((await acao('cancelar')).status, 409, 'concluída não é cancelada')
     const eventos = (await q('SELECT evento FROM erp.ordens_servico_eventos WHERE ordem_servico_id=$1 ORDER BY id', [id])).map(e => e.evento)
     for (const e of ['aprovar', 'iniciar', 'gerou_orcamento', 'concluir', 'gerou_venda']) assert.ok(eventos.includes(e), `histórico tem ${e}`)

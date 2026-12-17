@@ -1,5 +1,5 @@
 {
- "date": "2026-12-15T21:30:49.737Z",
+ "date": "2026-12-17T15:25:00.421Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -10456,6 +10456,20 @@
    "column_default": null,
    "numeric_precision": 64,
    "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "contratos_vendas",
+   "column_name": "tipo_item",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'servico'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
    "is_identity": "NO",
    "is_generated": "NEVER",
    "generation_expression": null
@@ -23482,6 +23496,34 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "ordens_servico",
+   "column_name": "orcamento_produtos_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "ordens_servico",
+   "column_name": "venda_produtos_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
    "table_name": "ordens_servico_arquivos",
    "column_name": "id",
    "data_type": "bigint",
@@ -30286,6 +30328,20 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "vendas",
+   "column_name": "tipo_item",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'produto'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
    "table_name": "vendas_arquivos",
    "column_name": "id",
    "data_type": "bigint",
@@ -36601,6 +36657,14 @@
   {
    "schema": "erp",
    "table_name": "contratos_vendas",
+   "name": "contratos_vendas_tipo_item_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((tipo_item = ANY (ARRAY['produto'::text, 'servico'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "contratos_vendas",
    "name": "contratos_vendas_vencimento_chk",
    "type": "c",
    "validated": true,
@@ -41529,6 +41593,14 @@
   {
    "schema": "erp",
    "table_name": "ordens_servico",
+   "name": "ordens_servico_orcamento_produtos_fk",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, orcamento_produtos_id) REFERENCES erp.vendas(empresa_id, id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "ordens_servico",
    "name": "ordens_servico_pkey",
    "type": "p",
    "validated": true,
@@ -41581,6 +41653,14 @@
    "type": "f",
    "validated": true,
    "definition": "FOREIGN KEY (empresa_id, venda_id) REFERENCES erp.vendas(empresa_id, id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "ordens_servico",
+   "name": "ordens_servico_venda_produtos_fk",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, venda_produtos_id) REFERENCES erp.vendas(empresa_id, id) ON DELETE RESTRICT"
   },
   {
    "schema": "erp",
@@ -44341,6 +44421,14 @@
    "type": "c",
    "validated": true,
    "definition": "CHECK ((tipo_documento = ANY (ARRAY['orcamento'::text, 'pedido'::text, 'venda'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "vendas",
+   "name": "vendas_tipo_item_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((tipo_item = ANY (ARRAY['produto'::text, 'servico'::text])))"
   },
   {
    "schema": "erp",
@@ -48249,9 +48337,23 @@
   {
    "schemaname": "erp",
    "tablename": "ordens_servico",
+   "indexname": "os_orcamento_produtos_unico",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX os_orcamento_produtos_unico ON erp.ordens_servico USING btree (empresa_id, orcamento_produtos_id) WHERE ((orcamento_produtos_id IS NOT NULL) AND (excluido_em IS NULL))"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "ordens_servico",
    "indexname": "os_venda_origem_unica",
    "tablespace": null,
    "indexdef": "CREATE UNIQUE INDEX os_venda_origem_unica ON erp.ordens_servico USING btree (empresa_id, venda_id) WHERE ((venda_id IS NOT NULL) AND (excluido_em IS NULL))"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "ordens_servico",
+   "indexname": "os_venda_produtos_unica",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX os_venda_produtos_unica ON erp.ordens_servico USING btree (empresa_id, venda_produtos_id) WHERE ((venda_produtos_id IS NOT NULL) AND (excluido_em IS NULL))"
   },
   {
    "schemaname": "erp",
@@ -49099,6 +49201,13 @@
    "indexname": "vendas_tipo_documento_idx",
    "tablespace": null,
    "indexdef": "CREATE INDEX vendas_tipo_documento_idx ON erp.vendas USING btree (empresa_id, tipo_documento, status, data_venda DESC) WHERE (excluido_em IS NULL)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "vendas",
+   "indexname": "vendas_tipo_item_data_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX vendas_tipo_item_data_idx ON erp.vendas USING btree (empresa_id, tipo_item, data_venda DESC) WHERE (excluido_em IS NULL)"
   },
   {
    "schemaname": "erp",
@@ -57863,7 +57972,7 @@
    "proconfig": [
     "search_path=pg_catalog"
    ],
-   "definition": "CREATE OR REPLACE FUNCTION erp.validar_origem_comercial()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE v erp.vendas; compra erp.compras; j jsonb; ligado bigint; chave text;\nBEGIN\n PERFORM erp.travar_evolucao(NEW.empresa_id);\n j:=to_jsonb(NEW);\n IF TG_OP='UPDATE' THEN\n  IF OLD.id<>NEW.id OR OLD.empresa_id<>NEW.empresa_id THEN RAISE EXCEPTION 'A identificação do documento não pode mudar.' USING ERRCODE='23514'; END IF;\n  IF TG_TABLE_NAME='compras' AND (to_jsonb(OLD)->'fornecedor_id') IS DISTINCT FROM (j->'fornecedor_id') THEN RAISE EXCEPTION 'O fornecedor da compra não pode mudar.' USING ERRCODE='23514'; END IF;\n  IF TG_TABLE_NAME='vendas' AND (to_jsonb(OLD)->'tipo_documento') IS DISTINCT FROM (j->'tipo_documento') THEN RAISE EXCEPTION 'Para converter, gere um novo documento ligado a este.' USING ERRCODE='23514'; END IF;\n  IF TG_TABLE_NAME IN ('contas_receber','contas_pagar') AND (\n   (to_jsonb(OLD)->>'venda_id' IS NOT NULL AND to_jsonb(OLD)->'venda_id' IS DISTINCT FROM j->'venda_id') OR\n   (to_jsonb(OLD)->>'compra_id' IS NOT NULL AND to_jsonb(OLD)->'compra_id' IS DISTINCT FROM j->'compra_id')) THEN RAISE EXCEPTION 'A venda ou compra de origem do título não pode mudar.' USING ERRCODE='23514'; END IF;\n END IF;\n IF TG_TABLE_NAME='ordens_servico' THEN\n  FOREACH chave IN ARRAY ARRAY['venda_id','orcamento_id'] LOOP\n   ligado:=(j->>chave)::bigint;\n   IF ligado IS NOT NULL THEN\n    SELECT * INTO v FROM erp.vendas WHERE empresa_id=NEW.empresa_id AND id=ligado;\n    IF v.id IS NULL OR v.cliente_id<>NEW.cliente_id OR v.tipo_documento<>(CASE WHEN chave='venda_id' THEN 'venda' ELSE 'orcamento' END) THEN\n     RAISE EXCEPTION 'A venda ou o orçamento da OS precisa ser do mesmo cliente.' USING ERRCODE='23514'; END IF;\n   END IF;\n  END LOOP;\n ELSIF TG_TABLE_NAME IN ('vendas','contas_receber') THEN\n  ligado:=(j->>CASE WHEN TG_TABLE_NAME='vendas' THEN 'venda_origem_id' ELSE 'venda_id' END)::bigint;\n  IF ligado IS NOT NULL THEN\n   SELECT * INTO v FROM erp.vendas WHERE empresa_id=NEW.empresa_id AND id=ligado;\n   IF v.id IS NULL OR v.cliente_id<>NEW.cliente_id THEN RAISE EXCEPTION 'O documento precisa ser do mesmo cliente do documento de origem.' USING ERRCODE='23514'; END IF;\n  END IF;\n ELSIF TG_TABLE_NAME='contas_pagar' AND j->>'compra_id' IS NOT NULL THEN\n  SELECT * INTO compra FROM erp.compras WHERE empresa_id=NEW.empresa_id AND id=NEW.compra_id;\n  IF compra.id IS NULL OR compra.fornecedor_id<>NEW.fornecedor_id THEN\n   RAISE EXCEPTION 'O fornecedor do título precisa ser o da compra de origem.' USING ERRCODE='23514'; END IF;\n END IF;\n RETURN NEW;\nEND $function$\n"
+   "definition": "CREATE OR REPLACE FUNCTION erp.validar_origem_comercial()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE v erp.vendas; compra erp.compras; j jsonb; ligado bigint; chave text;\nBEGIN\n PERFORM erp.travar_evolucao(NEW.empresa_id);\n j:=to_jsonb(NEW);\n IF TG_OP='UPDATE' THEN\n  IF OLD.id<>NEW.id OR OLD.empresa_id<>NEW.empresa_id THEN RAISE EXCEPTION 'A identificação do documento não pode mudar.' USING ERRCODE='23514'; END IF;\n  IF TG_TABLE_NAME='compras' AND (to_jsonb(OLD)->'fornecedor_id') IS DISTINCT FROM (j->'fornecedor_id') THEN RAISE EXCEPTION 'O fornecedor da compra não pode mudar.' USING ERRCODE='23514'; END IF;\n  IF TG_TABLE_NAME='vendas' AND (to_jsonb(OLD)->'tipo_documento') IS DISTINCT FROM (j->'tipo_documento') THEN RAISE EXCEPTION 'Para converter, gere um novo documento ligado a este.' USING ERRCODE='23514'; END IF;\n  IF TG_TABLE_NAME IN ('contas_receber','contas_pagar') AND (\n   (to_jsonb(OLD)->>'venda_id' IS NOT NULL AND to_jsonb(OLD)->'venda_id' IS DISTINCT FROM j->'venda_id') OR\n   (to_jsonb(OLD)->>'compra_id' IS NOT NULL AND to_jsonb(OLD)->'compra_id' IS DISTINCT FROM j->'compra_id')) THEN RAISE EXCEPTION 'A venda ou compra de origem do título não pode mudar.' USING ERRCODE='23514'; END IF;\n END IF;\n IF TG_TABLE_NAME='ordens_servico' THEN\n  FOREACH chave IN ARRAY ARRAY['venda_id','orcamento_id','venda_produtos_id','orcamento_produtos_id'] LOOP\n   ligado:=(j->>chave)::bigint;\n   IF ligado IS NOT NULL THEN\n    SELECT * INTO v FROM erp.vendas WHERE empresa_id=NEW.empresa_id AND id=ligado;\n    IF v.id IS NULL OR v.cliente_id<>NEW.cliente_id OR v.tipo_documento<>(CASE WHEN chave LIKE 'venda%' THEN 'venda' ELSE 'orcamento' END) THEN\n     RAISE EXCEPTION 'A venda ou o orçamento da OS precisa ser do mesmo cliente.' USING ERRCODE='23514'; END IF;\n   END IF;\n  END LOOP;\n ELSIF TG_TABLE_NAME IN ('vendas','contas_receber') THEN\n  ligado:=(j->>CASE WHEN TG_TABLE_NAME='vendas' THEN 'venda_origem_id' ELSE 'venda_id' END)::bigint;\n  IF ligado IS NOT NULL THEN\n   SELECT * INTO v FROM erp.vendas WHERE empresa_id=NEW.empresa_id AND id=ligado;\n   IF v.id IS NULL OR v.cliente_id<>NEW.cliente_id THEN RAISE EXCEPTION 'O documento precisa ser do mesmo cliente do documento de origem.' USING ERRCODE='23514'; END IF;\n  END IF;\n ELSIF TG_TABLE_NAME='contas_pagar' AND j->>'compra_id' IS NOT NULL THEN\n  SELECT * INTO compra FROM erp.compras WHERE empresa_id=NEW.empresa_id AND id=NEW.compra_id;\n  IF compra.id IS NULL OR compra.fornecedor_id<>NEW.fornecedor_id THEN\n   RAISE EXCEPTION 'O fornecedor do título precisa ser o da compra de origem.' USING ERRCODE='23514'; END IF;\n END IF;\n RETURN NEW;\nEND $function$\n"
   },
   {
    "schema": "erp",
@@ -62183,6 +62292,12 @@
   },
   {
    "version": "20261215120000"
+  },
+  {
+   "version": "20261216100000"
+  },
+  {
+   "version": "20261217100000"
   },
   {
    "version": "m4b.sql"

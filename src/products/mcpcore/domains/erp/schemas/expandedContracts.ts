@@ -15,6 +15,8 @@ const account=z.object({nome:name,tipo:z.enum(['caixa','banco','carteira','carta
 export const commercialItems=z.array(z.object({tipo:z.enum(['produto','servico']),item_id:id,quantidade:z.number().finite().positive().max(100000).multipleOf(0.0001),valor_unitario:money.refine(v=>v>0),desconto:money.default(0)}).strict()).min(1).max(50)
 // Venda e orçamento: sem valor_unitario, o ERP usa a tabela de preço do cliente (ou a padrão) ou o preço do cadastro.
 export const saleItems=z.array(z.object({tipo:z.enum(['produto','servico']),item_id:id,descricao:z.string().trim().min(1).max(500).optional(),quantidade:z.number().finite().positive().max(100000).multipleOf(0.0001),valor_unitario:money.refine(v=>v>0).optional(),desconto:money.default(0)}).strict()).min(1).max(50)
+  // VD-26: venda e orçamento de um tipo só; peças e serviços juntos vão por ordem de serviço.
+  .refine(items=>new Set(items.map(item=>item.tipo)).size===1,'A venda é só de produtos ou só de serviços. Para vender peças e serviços juntos, use uma ordem de serviço: ela gera uma venda de cada tipo.')
 export const saleCommercialFields={vendedor_id:id.optional(),tabela_preco_id:id.optional(),transportadora_id:id.optional(),
   modalidade_frete:z.enum(['emitente','destinatario','terceiros','proprio_remetente','proprio_destinatario','sem_frete']).optional(),
   volumes:z.number().int().min(0).max(100000).optional(),peso_bruto:z.number().min(0).max(1e7).optional(),peso_liquido:z.number().min(0).max(1e7).optional()}

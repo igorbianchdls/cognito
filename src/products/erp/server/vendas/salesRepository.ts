@@ -2,7 +2,7 @@ import { SALE_STAGE_SQL, saleKpiAggregates, saleKpiClause } from './saleKpis'
 import { createdRangeClause, valueRangeClause } from '../../shared/listRangeFilters'
 import { kpiColumns } from '../financeiro/financeKpis'
 // Part of the ERP repository, split by area from erpRepository.ts. erpRepository.ts re-exports the public names.
-import { validarCancelamentoVenda, validarConfirmacaoFinanceira, validarConversaoOrcamento, validarOrigemDocumento } from '../../regras/vendas'
+import { tipoDaVenda, validarCancelamentoVenda, validarConfirmacaoFinanceira, validarConversaoOrcamento, validarOrigemDocumento } from '../../regras/vendas'
 import { conferirVersao, versaoMudou } from '../../regras/geral'
 import { validarParcelas } from '../../regras/geral'
 import { exigirRegra } from '../core/exigirRegra'
@@ -191,7 +191,8 @@ export async function listSaleRecords(input: ListInput): Promise<ErpEntityRecord
   const saleKinds = text(f.tipo_venda).split(',').filter(kind => kind === 'avulsa' || kind === 'recorrente')
   const kindClause = saleKinds.length === 1 ? (saleKinds[0] === 'recorrente' ? ` AND vendas.origem = 'contrato'` : ` AND vendas.origem IS DISTINCT FROM 'contrato'`) : ''
   const itemKinds = text(f.tipo_item).split(',').filter(kind => kind === 'produto' || kind === 'servico')
-  const itemClause = itemKinds.length === 1 ? ` AND EXISTS (SELECT 1 FROM erp.vendas_itens AS i WHERE i.empresa_id = vendas.empresa_id AND i.venda_id = vendas.id AND i.excluido_em IS NULL AND i.${itemKinds[0] === 'produto' ? 'produto_id' : 'servico_id'} IS NOT NULL)` : ''
+  // Vendas de produtos ou de serviços (VD-26): o tipo fica gravado na venda.
+  const itemClause = itemKinds.length === 1 ? ` AND vendas.tipo_item = $${params.push(itemKinds[0])}` : ''
   const sellerId = optionalNumericId(f.vendedor_id)
   const sellerClause = sellerId ? ` AND vendas.vendedor_id = $${params.push(sellerId)}` : ''
   // Mais filtros por cadastro (vários ids separados por vírgula) e origem.
@@ -216,6 +217,7 @@ export async function listSaleRecords(input: ListInput): Promise<ErpEntityRecord
          vendas.versao,
          vendas.total,
          vendas.origem,
+         vendas.tipo_item,
          ${SALE_STAGE_SQL} AS etapa,
          entidades.nome AS cliente,
          entidades.id::text AS entidade_id,
@@ -240,7 +242,7 @@ export async function listSaleRecords(input: ListInput): Promise<ErpEntityRecord
        SELECT ${saleKpiAggregates()} FROM base
      ), pagina AS (
        SELECT id, numero, data_venda, status, atendimento_status, fiscal_status, situacao, tipo_documento, validade_em, versao,
-         total, origem, etapa, cliente, entidade_id, descricao, categoria, count(*) OVER ()::int AS __total
+         total, origem, tipo_item, etapa, cliente, entidade_id, descricao, categoria, count(*) OVER ()::int AS __total
        FROM base
        WHERE true${appendRecordStatusFilter(params, input.filters)}${saleKpiClause(input.filters)}
        ORDER BY data_venda DESC, id DESC${appendPagination(params, input)}
@@ -265,6 +267,7 @@ export async function listSaleRecords(input: ListInput): Promise<ErpEntityRecord
     situacao: String(row.situacao ?? ''),
     tipo_documento: String(row.tipo_documento ?? 'venda'),
     tipo_venda: row.origem === 'contrato' ? 'recorrente' : 'avulsa',
+    tipo_item: row.tipo_item === 'servico' ? 'servico' : 'produto',
     etapa: String(row.etapa ?? ''),
     validade: dateText(row.validade_em) || '',
     versao: Number(row.versao ?? 1),
@@ -749,6 +752,10 @@ export async function createSaleRecord(client: SQLClient, input: CreateInput) {
     })
   }
 
+  // VD-26: venda e orçamento de um tipo só; o caso misto passa pela ordem de serviço.
+  const saleKind = tipoDaVenda({ itens: items.map(item => item.tipo), informado: input.values.tipo_item })
+  exigirRegra(saleKind)
+  const itemKind = saleKind.ok ? saleKind.tipo : 'produto'
   const subtotal = sumMoney(items.map(item => item.total))
   const discount = money(input.values.desconto)
   const freight = money(input.values.frete)
@@ -826,10 +833,10 @@ export async function createSaleRecord(client: SQLClient, input: CreateInput) {
        venda_origem_id,
        chave_idempotencia,
        criado_por,
-       atualizado_por, tipo_desconto
+       atualizado_por, tipo_desconto, tipo_item
      )
      VALUES ($1, $2, $3, $4, $5, $6, 'rascunho', 'em_andamento', $7, $8, $9, $10, $11,
-       $12, $13, $14, $15, $16::jsonb, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $26, $27)
+       $12, $13, $14, $15, $16::jsonb, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $26, $27, $28)
      RETURNING id`,
     [
       input.tenantId,
@@ -866,6 +873,7 @@ export async function createSaleRecord(client: SQLClient, input: CreateInput) {
       idempotencyKey,
       input.actorId,
       discountType,
+      itemKind,
     ],
   )
   const saleId = Number(saleResult.rows[0]?.id)
@@ -921,7 +929,7 @@ export async function updateErpSaleDraft(input: {
   const id = numericId(input.id, 'Venda')
   await withTransaction(async (client) => {
     const currentResult = await client.query(
-      `SELECT id, numero, status, situacao, tipo_documento, versao, aprovada_em, aprovada_por FROM erp.vendas
+      `SELECT id, numero, status, situacao, tipo_documento, tipo_item, versao, aprovada_em, aprovada_por FROM erp.vendas
        WHERE empresa_id = $1 AND id = $2 AND excluido_em IS NULL FOR UPDATE`, [input.tenantId, id],
     )
     const current = currentResult.rows[0]
@@ -932,7 +940,8 @@ export async function updateErpSaleDraft(input: {
 
     const staged = await createSaleRecord(client, {
       tenantId: input.tenantId, actorId: input.actorId, entityId: 'pedidos', temporary: true,
-      values: { ...input.values, numero: `TMP-VEN-${id}-${Date.now()}` },
+      // A edição não troca o tipo da venda (VD-26): os itens novos precisam ser do mesmo tipo.
+      values: { ...input.values, tipo_item: current.tipo_item, numero: `TMP-VEN-${id}-${Date.now()}` },
     })
     const stagedId = numericId(staged.id, 'Venda temporaria')
     await client.query(`DELETE FROM erp.vendas_itens WHERE empresa_id = $1 AND venda_id = $2`, [input.tenantId, id])

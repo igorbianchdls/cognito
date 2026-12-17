@@ -263,6 +263,30 @@ export async function createServiceOrder(
 export async function lockCommercialConversion(client: SQLClient, tenantId: number) {
   await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`erp:commercial-conversion:${tenantId}`]);
 }
+// A OS aceita peças e serviços; a venda e o orçamento têm um tipo só (VD-26). Por isso a OS gera um documento por
+// tipo: o de serviços (ou o único, se a OS tem um tipo só) fica em orcamento_id/venda_id; o de produtos, quando a OS
+// mistura, em orcamento_produtos_id/venda_produtos_id. O desconto da OS é dividido na proporção de cada um.
+type OsDocumentGroup = { kind: 'produto' | 'servico'; items: Record<string, unknown>[]; subtotal: number; discount: number; column: string; key: string }
+function serviceOrderGroups(order: Record<string, unknown>, items: Record<string, unknown>[], documentType: 'orcamento' | 'venda'): OsDocumentGroup[] {
+  const kinds = (['servico', 'produto'] as const).map(kind => ({ kind, items: items.filter(item => kind === 'produto' ? item.produto_id != null : item.produto_id == null) }))
+    .filter(group => group.items.length > 0)
+  const totalCents = (value: unknown) => Math.round(Number(value ?? 0) * 100)
+  const subtotals = kinds.map(group => group.items.reduce((sum, item) => sum + totalCents(item.total), 0))
+  const allCents = subtotals.reduce((a, b) => a + b, 0)
+  const discountCents = totalCents(order.desconto)
+  let left = discountCents
+  return kinds.map((group, index) => {
+    const share = index === kinds.length - 1 ? left : Math.round(allCents > 0 ? discountCents * subtotals[index] / allCents : 0)
+    left -= share
+    const second = index > 0
+    return {
+      ...group, subtotal: subtotals[index] / 100, discount: share / 100,
+      column: second ? (documentType === 'orcamento' ? 'orcamento_produtos_id' : 'venda_produtos_id') : (documentType === 'orcamento' ? 'orcamento_id' : 'venda_id'),
+      key: `os:${String(order.id)}:${documentType}${second ? ':produtos' : ''}`,
+    }
+  })
+}
+
 async function convertServiceOrder(input: ActorInput & {orderId:number;documentType:'orcamento'|'venda';expectedVersion:number}) {
   return withTransaction(async client => {
     await lockCommercialConversion(client,input.tenantId);
@@ -271,29 +295,38 @@ async function convertServiceOrder(input: ActorInput & {orderId:number;documentT
     if(Number(order.versao)!==input.expectedVersion)throw new ErpDomainError('VERSION_CONFLICT','A ordem foi alterada por outra pessoa.',409);
     if(order.status==='cancelada')throw new ErpDomainError('INVALID_STATE','Ordem cancelada não pode ser convertida.',409);
     const existingId=input.documentType==='orcamento'?order.orcamento_id:order.venda_id;
-    if(existingId)return {id:String(existingId),reused:true};
+    const existingSecond=input.documentType==='orcamento'?order.orcamento_produtos_id:order.venda_produtos_id;
+    if(existingId)return {id:String(existingId),documentos:[String(existingId),...(existingSecond?[String(existingSecond)]:[])],reused:true};
     if(input.documentType==='orcamento'&&order.venda_id)throw new ErpDomainError('INVALID_STATE','Esta ordem já originou uma venda.',409);
-    // A venda de uma OS que já tem proposta deve ter a proposta como origem.
+    // A venda de uma OS que já tem proposta sai das propostas: cada orçamento (de serviços e de produtos) vira a sua venda.
     if(input.documentType==='venda'&&order.orcamento_id){
-      const quote=(await client.query('SELECT versao FROM erp.vendas WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL',[input.tenantId,order.orcamento_id])).rows[0];
-      if(!quote)throw new ErpDomainError('INVALID_STATE','Orçamento vinculado indisponível.',409);
-      const converted=await convertQuoteWithClient(client,{...input,quoteId:Number(order.orcamento_id),expectedVersion:Number(quote.versao)});
-      return {id:String(converted.sale.id),reused:converted.reused};
+      const ids:string[]=[];let reused=true;
+      for(const quoteId of [order.orcamento_id,order.orcamento_produtos_id].filter(Boolean)){
+        const quote=(await client.query('SELECT versao FROM erp.vendas WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL',[input.tenantId,quoteId])).rows[0];
+        if(!quote)throw new ErpDomainError('INVALID_STATE','Orçamento vinculado indisponível.',409);
+        const converted=await convertQuoteWithClient(client,{...input,quoteId:Number(quoteId),expectedVersion:Number(quote.versao)});
+        ids.push(String(converted.sale.id));reused=reused&&converted.reused;
+      }
+      return {id:ids[0],documentos:ids,reused};
     }
     const items=(await client.query('SELECT * FROM erp.ordens_servico_itens WHERE empresa_id=$1 AND ordem_servico_id=$2 AND excluido_em IS NULL ORDER BY id',[input.tenantId,input.orderId])).rows;
     if(!items.length)throw new ErpDomainError('INVALID_STATE','A ordem precisa de pelo menos um item ativo.',409);
-    const record=await createSaleRecord(client,{tenantId:input.tenantId,actorId:input.actorId,entityId:'pedidos',idempotencyKey:`os:${input.orderId}:${input.documentType}`,values:{
-      cliente_id:order.cliente_id,tipo_documento:input.documentType,data_venda:erpToday(),
-      // Prazo de entrega e validade comercial são conceitos independentes.
-      previsao_entrega:order.previsao_entrega?date(order.previsao_entrega):null,
-      observacoes:order.observacoes_publicas,desconto:order.desconto,
-      itens:items.map(item=>({tipo:item.produto_id?'produto':'servico',item_id:item.produto_id||item.servico_id,descricao:item.descricao,quantidade:item.quantidade,valor_unitario:item.valor_unitario,desconto:item.desconto})),
-      parcelas:[{numero_parcela:1,data_vencimento:date(order.previsao_entrega||order.data_inicio),valor:order.total}]
-    }});
-    const column=input.documentType==='orcamento'?'orcamento_id':'venda_id';
-    await client.query(`UPDATE erp.ordens_servico SET ${column}=$3,versao=versao+1,atualizado_por=$4 WHERE empresa_id=$1 AND id=$2`,[input.tenantId,input.orderId,Number(record.id),input.actorId]);
-    await client.query(`INSERT INTO erp.ordens_servico_eventos (empresa_id,ordem_servico_id,evento,dados,criado_por) VALUES ($1,$2,$3,$4::jsonb,$5)`,[input.tenantId,input.orderId,`gerou_${input.documentType}`,json({documento_id:record.id}),input.actorId]);
-    return {id:String(record.id),reused:false};
+    const ids:string[]=[];
+    for(const group of serviceOrderGroups(order,items,input.documentType)){
+      const total=sumMoney([group.subtotal,-group.discount]);
+      const record=await createSaleRecord(client,{tenantId:input.tenantId,actorId:input.actorId,entityId:'pedidos',idempotencyKey:group.key,values:{
+        cliente_id:order.cliente_id,tipo_documento:input.documentType,tipo_item:group.kind,data_venda:erpToday(),
+        // Prazo de entrega e validade comercial são conceitos independentes.
+        previsao_entrega:order.previsao_entrega?date(order.previsao_entrega):null,
+        observacoes:order.observacoes_publicas,desconto:group.discount,
+        itens:group.items.map(item=>({tipo:group.kind,item_id:item.produto_id||item.servico_id,descricao:item.descricao,quantidade:item.quantidade,valor_unitario:item.valor_unitario,desconto:item.desconto})),
+        parcelas:[{numero_parcela:1,data_vencimento:date(order.previsao_entrega||order.data_inicio),valor:total}]
+      }});
+      await client.query(`UPDATE erp.ordens_servico SET ${group.column}=$3,versao=versao+1,atualizado_por=$4 WHERE empresa_id=$1 AND id=$2`,[input.tenantId,input.orderId,Number(record.id),input.actorId]);
+      await client.query(`INSERT INTO erp.ordens_servico_eventos (empresa_id,ordem_servico_id,evento,dados,criado_por) VALUES ($1,$2,$3,$4::jsonb,$5)`,[input.tenantId,input.orderId,`gerou_${input.documentType}`,json({documento_id:record.id,tipo_item:group.kind}),input.actorId]);
+      ids.push(String(record.id));
+    }
+    return {id:ids[0],documentos:ids,reused:false};
   });
 }
 
@@ -360,7 +393,7 @@ export async function runServiceOrderAction(
 
 async function convertQuoteWithClient(client:SQLClient,input:ActorInput&{quoteId:number;expectedVersion:number}) {
   // Lock OS before quote, also when conversion starts from the quote/API.
-  const orders=(await client.query('SELECT * FROM erp.ordens_servico WHERE empresa_id=$1 AND orcamento_id=$2 AND excluido_em IS NULL ORDER BY id FOR UPDATE',[input.tenantId,input.quoteId])).rows;
+  const orders=(await client.query('SELECT * FROM erp.ordens_servico WHERE empresa_id=$1 AND (orcamento_id=$2 OR orcamento_produtos_id=$2) AND excluido_em IS NULL ORDER BY id FOR UPDATE',[input.tenantId,input.quoteId])).rows;
   const quote=(await client.query('SELECT * FROM erp.vendas WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL FOR UPDATE',[input.tenantId,input.quoteId])).rows[0];
   if(!quote||quote.tipo_documento!=='orcamento')throw new ErpDomainError('QUOTE_NOT_FOUND','Orçamento não encontrado.',404);
   if(Number(quote.versao)!==input.expectedVersion)throw new ErpDomainError('VERSION_CONFLICT','O orçamento foi alterado por outra pessoa.',409);
@@ -382,12 +415,14 @@ async function convertQuoteWithClient(client:SQLClient,input:ActorInput&{quoteId
   await linkOrdersToSale(client,input,orders,String(record.id));
   return {sale:{id:String(record.id)},reused:false};
 }
-async function linkOrdersToSale(client:SQLClient,input:ActorInput,orders:Record<string,unknown>[],saleId:string){
+async function linkOrdersToSale(client:SQLClient,input:ActorInput&{quoteId?:number},orders:Record<string,unknown>[],saleId:string){
   for(const order of orders){
-    if(order.venda_id&&String(order.venda_id)!==saleId)throw new ErpDomainError('INVALID_STATE','A ordem já está vinculada a outra venda.',409);
-    if(order.venda_id)continue;
-    await client.query('UPDATE erp.ordens_servico SET venda_id=$3,versao=versao+1,atualizado_por=$4 WHERE empresa_id=$1 AND id=$2',[input.tenantId,order.id,Number(saleId),input.actorId]);
-    await client.query(`INSERT INTO erp.ordens_servico_eventos (empresa_id,ordem_servico_id,evento,dados,criado_por) VALUES ($1,$2,'gerou_venda',$3::jsonb,$4)`,[input.tenantId,order.id,json({documento_id:saleId,orcamento_id:order.orcamento_id}),input.actorId]);
+    // O orçamento de produtos da OS mista vira a venda de produtos dela.
+    const column=input.quoteId!=null&&String(order.orcamento_produtos_id)===String(input.quoteId)?'venda_produtos_id':'venda_id';
+    if(order[column]&&String(order[column])!==saleId)throw new ErpDomainError('INVALID_STATE','A ordem já está vinculada a outra venda.',409);
+    if(order[column])continue;
+    await client.query(`UPDATE erp.ordens_servico SET ${column}=$3,versao=versao+1,atualizado_por=$4 WHERE empresa_id=$1 AND id=$2`,[input.tenantId,order.id,Number(saleId),input.actorId]);
+    await client.query(`INSERT INTO erp.ordens_servico_eventos (empresa_id,ordem_servico_id,evento,dados,criado_por) VALUES ($1,$2,'gerou_venda',$3::jsonb,$4)`,[input.tenantId,order.id,json({documento_id:saleId,orcamento_id:input.quoteId??order.orcamento_id}),input.actorId]);
   }
 }
 export async function convertQuoteToSale(input:ActorInput&{quoteId:number;expectedVersion:number}){

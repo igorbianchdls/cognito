@@ -144,7 +144,7 @@ export async function listManagementOperation(tenantId: number, resource: string
     return listOperationPage(tenantId,
       `SELECT contratos.id::text, contratos.numero, entidades.nome AS cliente, contratos.descricao,
          contratos.data_inicio, contratos.data_fim, contratos.periodicidade,
-         contratos.proxima_geracao_em, contratos.status,
+         contratos.proxima_geracao_em, contratos.status, contratos.tipo_item,
          COALESCE(sum(itens.total), 0) AS valor,
          round(COALESCE(sum(itens.total), 0) / CASE contratos.periodicidade WHEN 'trimestral' THEN 3 WHEN 'semestral' THEN 6 WHEN 'anual' THEN 12 ELSE 1 END, 2) AS valor_mensal
        FROM erp.contratos_vendas AS contratos
@@ -154,7 +154,8 @@ export async function listManagementOperation(tenantId: number, resource: string
        GROUP BY contratos.id, entidades.nome`,
       'data_inicio DESC, id DESC', input,
       { kind: 'contratos',
-        above: (f, push) => (f.periodicidade ? ` AND periodicidade = ${push(f.periodicidade)}` : ''),
+        above: (f, push) => (f.periodicidade ? ` AND periodicidade = ${push(f.periodicidade)}` : '')
+          + (['produto', 'servico'].includes(f.tipo_item) ? ` AND tipo_item = ${push(f.tipo_item)}` : ''),
         rowFilter: (f, push) => (f.status ? ` AND status = ${push(f.status)}` : '') },
     )
   }
