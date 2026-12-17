@@ -76,7 +76,7 @@ export function FiscalDocumentsPage() {
   const cards: Array<[string, string, string]> = summary ? [['Emitidas no mês', String(summary.emitidas), 'emitida'], ['Total emitido', currency(summary.total_emitido), ''],
     ['Em andamento', String(summary.em_andamento), 'aguardando_retorno'], ['Com erro', String(summary.com_erro), 'falha'], ['Rascunhos', String(summary.rascunhos), 'rascunho']] : []
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
-    <ErpWorkspaceHeader section="Vendas" title="Todas as notas" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
+    <ErpWorkspaceHeader section="Notas fiscais" title="Todas as notas" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
     <ErpActionBar actions={[
       { label: 'Emitir NF-e em lote', primary: true, icon: <Send className="size-4" />, onClick: () => setBatch(true) },
       { label: 'Pacote do contador', icon: <Download className="size-4" />, onClick: () => download(`/api/erp/documentos-fiscais/pacote-contador?mes=${month}`) },

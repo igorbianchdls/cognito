@@ -15,7 +15,7 @@ import {
 
 import { ErpDocumentDetailsDialog } from "@/products/erp/frontend/components/ErpDocumentDetailsDialog";
 import { ErpKpiCards, ErpWorkspaceHeader } from "@/products/erp/frontend/components/ErpWorkspaceChrome";
-import { ErpActionBar, ErpFilterBar, ErpSelectionBar, ErpSelectionAction, ErpTotalsFooter, ErpMonthField, ErpSearchField, ErpSegmentedField, appendFilterParams, monthBounds, type ErpFilterValues, type ErpMoreFilter } from "@/products/erp/frontend/components/ErpListControls";
+import { ErpActionBar, ErpFilterBar, ErpSelectionBar, ErpSelectionAction, ErpTotalsFooter, ErpMonthField, ErpSearchField, appendFilterParams, monthBounds, type ErpFilterValues, type ErpMoreFilter } from "@/products/erp/frontend/components/ErpListControls";
 import { erpClientMonthStart } from "@/products/erp/frontend/services/erpTimeZone";
 import { saleKpiCards, type SaleDocumentFilter, type SaleKpi, type SaleKpiValues } from "@/products/erp/shared/salesKpis";
 import { useErpAccess } from "@/products/erp/frontend/hooks/useErpAccess";
@@ -29,8 +29,8 @@ import { Catalogs, FulfillItem, SaleRecord, currency, emptyCatalogs, emptySaleEx
 import { useSaleForm } from './useSaleForm';
 
 /**
- * Vendas e orçamentos na mesma tela, como uma lista só: o "Tipo de negociação" (Todos | Vendas | Orçamentos) filtra a
- * tabela, não troca de tela. Os endereços antigos (pedidos, orçamentos) abrem esta tela já filtrada.
+ * A mesma tela serve as abas Vendas (/erp/vendas/pedidos) e Orçamentos (/erp/vendas/orcamentos): cada aba abre a
+ * lista de um tipo só. O endereço antigo ?tipo=orcamento leva para a aba Orçamentos.
  */
 type ConfirmResponse = { nota_automatica?: { status: string; mensagem: string; nota_id: string | null } };
 
@@ -41,10 +41,13 @@ export function SalesWorkspacePage({
 }) {
   const router = useRouter();
   const tipo = useSearchParams().get("tipo");
-  const startType: SaleDocumentFilter = initialDocumentType ?? (tipo === "orcamento" ? "orcamento" : tipo === "todos" ? "" : "venda");
+  const documentFilter: "venda" | "orcamento" = initialDocumentType === "orcamento" ? "orcamento" : "venda";
+  const isQuotesTab = documentFilter === "orcamento";
+  useEffect(() => {
+    if (!initialDocumentType && tipo === "orcamento") router.replace("/erp/vendas/orcamentos");
+  }, [initialDocumentType, tipo, router]);
   const confirmAction = useErpConfirmation()
 
-  const [documentFilter, setDocumentFilter] = useState<SaleDocumentFilter>(startType);
   // Tipo do documento aberto no editor (nova venda, novo orçamento ou o que está sendo editado).
   // ?novo=venda|orcamento (vindo do formulário de contrato) abre o formulário já no tipo escolhido.
   const novo = useSearchParams().get("novo");
@@ -543,20 +546,19 @@ export function SalesWorkspacePage({
 
   return (
     <div className="flex min-h-full min-w-0 flex-col bg-white">
-      <ErpWorkspaceHeader section="Vendas" title="Vendas" menuItems={[{ label: "Atualizar dados", onSelect: () => void loadData() }]} />
+      <ErpWorkspaceHeader section="Vendas" title={isQuotesTab ? "Orçamentos" : "Vendas"} menuItems={[{ label: "Atualizar dados", onSelect: () => void loadData() }]} />
       <ErpActionBar actions={[
-        ...(canManage ? [
+        ...(canManage ? isQuotesTab ? [
+          { label: "Novo orçamento", primary: true, icon: <Plus className="size-4" />, onClick: () => openCreate("orcamento", "produto") },
+        ] : [
           { label: "Nova venda de produto", primary: true, icon: <Plus className="size-4" />, onClick: () => openCreate("venda", "produto") },
           { label: "Nova venda de serviço", onClick: () => openCreate("venda", "servico") },
-          { label: "Novo orçamento", onClick: () => openCreate("orcamento", "produto") },
         ] : []),
         { label: "Imprimir", icon: <Printer className="size-4" />, onClick: () => window.print() },
       ]} />
       <ErpFilterBar more={{ filters: saleFilters, values: moreFilters, onChange: values => { setMoreFilters(values); setPage(1); } }}>
         <ErpMonthField month={period} onChange={month => { setPeriod(month); setPage(1); }} />
         <ErpSearchField value={query} onChange={value => { setQuery(value); setPage(1); }} />
-        <ErpSegmentedField label="Tipo de negociação" value={documentFilter} options={[["", "Todos"], ["venda", "Vendas"], ["orcamento", "Orçamentos"]]}
-          onChange={value => { setDocumentFilter(value); setPage(1); }} />
       </ErpFilterBar>
       <ErpKpiCards loading={!kpis} activeId={kpi} noun={["documento", "documentos"]} onSelect={id => { setKpi(id as SaleKpi); setPage(1); }}
         cards={saleKpiCards(kpis, documentFilter).map(card => ({ ...card, value: currency(card.amount) }))} />

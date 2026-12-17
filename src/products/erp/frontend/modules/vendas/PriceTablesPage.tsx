@@ -71,7 +71,7 @@ export function PriceTablesPage() {
   const visible = records
 
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
-    <ErpWorkspaceHeader section="Vendas" title="Tabelas de preço" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
+    <ErpWorkspaceHeader section="Cadastros" title="Tabelas de preço" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
     <ErpActionBar actions={[{ label: 'Nova tabela de preços', primary: true, icon: <Plus className="size-4" />, onClick: () => setDraft(emptyDraft()) }]} />
     <ErpFilterBar><ErpSearchField label="Pesquisar" value={query} onChange={value => { setQuery(value); setPage(1) }} placeholder="Nome da tabela" /></ErpFilterBar>
     <div className="erp-tablebar"><span>{visible.length} de {total} tabelas</span></div>

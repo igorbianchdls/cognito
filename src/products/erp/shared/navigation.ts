@@ -159,10 +159,31 @@ export const ERP_TAB_GROUPS: { id: string; label: string; tabs: { id: string; la
     ],
   },
   {
-    id: 'comissoes-metas', label: 'Comissões e metas',
+    // Vendas é um item só no menu; cada página dele é uma aba (vendas e orçamentos em abas separadas).
+    id: 'vendas', label: 'Vendas',
     tabs: [
+      { id: 'vendas', label: 'Vendas', section: 'vendas', module: 'pedidos', href: '/erp/vendas/pedidos' },
+      { id: 'orcamentos', label: 'Orçamentos', section: 'vendas', module: 'orcamentos', href: '/erp/vendas/orcamentos' },
+      { id: 'ordens-servico', label: 'Ordens de serviço', section: 'vendas', module: 'ordens-servico', href: '/erp/vendas/ordens-servico' },
+      { id: 'contratos', label: 'Contratos', section: 'vendas', module: 'contratos', href: '/erp/vendas/contratos' },
+      { id: 'entregas', label: 'Entregas', section: 'vendas', module: 'entregas', href: '/erp/vendas/entregas' },
+      { id: 'devolucoes', label: 'Devoluções', section: 'vendas', module: 'devolucoes', href: '/erp/vendas/devolucoes' },
       { id: 'comissoes', label: 'Comissões', section: 'vendas', module: 'gestao-comissoes', href: '/erp/vendas/gestao-comissoes' },
       { id: 'metas', label: 'Metas', section: 'vendas', module: 'metas-vendas', href: '/erp/vendas/metas-vendas' },
+    ],
+  },
+  {
+    id: 'notas-fiscais', label: 'Notas fiscais',
+    tabs: [
+      { id: 'notas-servico', label: 'Notas de serviço', section: 'vendas', module: 'notas-fiscais', href: '/erp/vendas/notas-fiscais' },
+      { id: 'todas', label: 'Todas as notas', section: 'vendas', module: 'documentos-fiscais', href: '/erp/vendas/documentos-fiscais' },
+    ],
+  },
+  {
+    id: 'fiscal', label: 'Fiscal e certificado',
+    tabs: [
+      { id: 'dados-fiscais', label: 'Fiscal e certificado', section: 'vendas', module: 'dados-fiscais', href: '/erp/vendas/dados-fiscais' },
+      { id: 'regras-fiscais', label: 'Regras fiscais', section: 'vendas', module: 'regras-fiscais', href: '/erp/vendas/regras-fiscais' },
     ],
   },
   {
@@ -190,6 +211,7 @@ export const ERP_TAB_GROUPS: { id: string; label: string; tabs: { id: string; la
     id: 'produtos-kits', label: 'Produtos',
     tabs: [
       { id: 'produtos', label: 'Produtos', section: 'cadastros', module: 'produtos', href: '/erp/cadastros/produtos' },
+      { id: 'tabelas-preco', label: 'Tabelas de preço', section: 'vendas', module: 'tabelas-preco', href: '/erp/vendas/tabelas-preco' },
       { id: 'kits', label: 'Kits', section: 'estoque', module: 'kits', href: '/erp/estoque/kits' },
       { id: 'unidades', label: 'Unidades de medida', section: 'cadastros', module: 'unidades-medida', href: '/erp/cadastros/unidades-medida' },
       { id: 'marcas', label: 'Marcas', section: 'cadastros', module: 'marcas', href: '/erp/cadastros/marcas' },

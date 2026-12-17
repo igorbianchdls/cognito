@@ -58,7 +58,7 @@ try {
     assert.deepEqual(titulos, ['Vendas', 'Financeiro', 'Compras', 'Estoque', 'Relatórios', 'Cadastros', 'Configurações'])
     // Cadastros: o que se escolhe no dia a dia; Configurações: como a empresa funciona.
     for (const item of ['Categorias e centros de custo', 'Formas de pagamento']) await itemMenu(item).waitFor()
-    await itemMenu('Tabelas de preço').waitFor(); await itemMenu('Estoque').waitFor()
+    await itemMenu('Estoque').waitFor(); assert.equal(await itemMenu('Tabelas de preço').count(), 0, 'tabelas de preço viraram aba de Produtos')
     for (const item of ['Fiscal e certificado', 'Contabilidade', 'Importar e exportar', 'Tokens']) await itemMenu(item).waitFor()
     await menu.getByRole('button', { name: 'Configurações', exact: true }).click()
     assert.equal(await itemMenu('Fiscal e certificado').count(), 0, 'Configurações recolhido')
@@ -74,14 +74,14 @@ try {
     assert.equal(await itemMenu('Produtos').getAttribute('aria-current'), 'page')
     await abrir('/erp/cadastros/centros-custo')
     await page.getByRole('button', { name: 'Categorias financeiras', exact: true }).first().waitFor()
-    await menu.getByRole('button', { name: 'Vendas', exact: true }).click()
-    assert.equal(await itemMenu('Contratos').count(), 0, 'Vendas recolhido')
-    await menu.getByRole('button', { name: 'Vendas', exact: true }).click()
-    await itemMenu('Contratos').waitFor()
+    await menu.locator('button[aria-expanded]', { hasText: /^Vendas$/ }).click()
+    assert.equal(await itemMenu('Notas fiscais').count(), 0, 'Vendas recolhido')
+    await menu.locator('button[aria-expanded]', { hasText: /^Vendas$/ }).click()
+    await itemMenu('Notas fiscais').waitFor()
     // O grupo da página atual não recolhe.
-    await itemMenu('Contratos').click(); await page.waitForLoadState('networkidle')
-    assert.equal(await menu.getByRole('button', { name: 'Vendas', exact: true }).isDisabled(), true)
-    assert.equal(await itemMenu('Contratos').getAttribute('aria-current'), 'page')
+    await itemMenu('Notas fiscais').click(); await page.waitForLoadState('networkidle')
+    assert.equal(await menu.locator('button[aria-expanded]', { hasText: /^Vendas$/ }).isDisabled(), true)
+    assert.equal(await itemMenu('Notas fiscais').getAttribute('aria-current'), 'page')
   })
 
   await check('Configurações da conta: em português, três seções e atalhos para o fiscal e os canais', async () => {
@@ -279,6 +279,37 @@ try {
       const aba = celular.locator('[aria-current="page"]', { hasText: 'Locais' }); await aba.waitFor()
       const caixa = await aba.boundingBox(); assert(caixa && caixa.x >= 0 && caixa.x + caixa.width <= 390, 'aba aberta à vista no celular')
       await celular.screenshot({ path: resolve(shots, 'estoque-abas-celular.png') }) } finally { await celular.close() }
+  })
+  await check('Vendas e Compras: Vendas com abas, Orçamentos separado, Compras sem abas com cartões que filtram', async () => {
+    await abrir('/erp/vendas/pedidos')
+    for (const item of ['Ordens de serviço', 'Contratos', 'Devoluções', 'Comissões e metas', 'Notas de compra']) assert.equal(await itemMenu(item).count(), 0, item)
+    assert.equal(await itemMenu('Vendas').getAttribute('aria-current'), 'page')
+    for (const aba of ['Vendas', 'Orçamentos', 'Ordens de serviço', 'Contratos', 'Entregas', 'Devoluções', 'Comissões', 'Metas']) await page.getByRole('button', { name: aba, exact: true }).first().waitFor()
+    assert.equal(await page.getByText('Tipo de negociação').count(), 0, 'as abas substituem o seletor')
+    await page.screenshot({ path: resolve(shots, 'vendas-abas.png') })
+    await page.locator('[aria-label="Vendas"]:not([role=group]) button', { hasText: 'Orçamentos' }).first().click(); await page.waitForURL(/vendas\/orcamentos/); await page.waitForLoadState('networkidle')
+    await page.getByRole('heading', { name: 'Orçamentos' }).first().waitFor()
+    await page.getByRole('button', { name: 'Novo orçamento' }).first().waitFor()
+    assert.equal(await itemMenu('Vendas').getAttribute('aria-current'), 'page')
+    await page.screenshot({ path: resolve(shots, 'orcamentos-aba.png') })
+    // O endereço antigo leva para a aba.
+    await abrir('/erp/vendas/pedidos?tipo=orcamento'); await page.waitForURL(/vendas\/orcamentos/)
+    // Tabelas de preço em Produtos; regras fiscais em Fiscal e certificado.
+    await abrir('/erp/vendas/tabelas-preco')
+    assert.equal(await itemMenu('Produtos').getAttribute('aria-current'), 'page')
+    await page.getByRole('button', { name: 'Kits', exact: true }).first().waitFor()
+    await abrir('/erp/vendas/regras-fiscais')
+    assert.equal(await itemMenu('Fiscal e certificado').getAttribute('aria-current'), 'page')
+    await abrir('/erp/vendas/documentos-fiscais')
+    assert.equal(await itemMenu('Notas fiscais').getAttribute('aria-current'), 'page')
+    await page.getByRole('button', { name: 'Notas de serviço', exact: true }).first().waitFor()
+    // Compras: um item, sem abas; os cartões filtram e as notas abrem pelos botões.
+    await abrir('/erp/compras/pedidos-compra')
+    assert.equal(await page.locator('main [aria-current="page"]').count(), 0, 'Compras sem abas')
+    for (const cartao of ['Cotação de compra', 'Pedido de compra', 'Compra', 'Cancelada', 'Todos']) await page.getByText(cartao, { exact: true }).first().waitFor()
+    await page.screenshot({ path: resolve(shots, 'compras-cartoes.png') })
+    await page.getByRole('button', { name: 'Notas recebidas' }).first().click(); await page.waitForURL(/notas-recebidas/)
+    assert.equal(await itemMenu('Compras').getAttribute('aria-current'), 'page')
   })
   await check('Movimentação de estoque em 2 etapas: entrada de 5 a R$ 8 no Local A', async () => {
     const saldo = async () => (await api('/api/erp/operacoes/posicao-estoque?query=Produto A')).data.records.find(r => String(r.id) === '101')

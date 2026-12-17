@@ -35,7 +35,7 @@ export function SalesTable({ records, loading, showSaleColumns, canManage, page,
         <TableHeader>
           <TableRow className="bg-[#fbfbfa] hover:bg-[#fbfbfa]">
             <TableHead className="w-12 px-4"><Checkbox checked={allSelected} onCheckedChange={checked => setSelectedIds(checked ? new Set(records.map(record => record.id)) : new Set())} aria-label="Selecionar todos desta página" /></TableHead>
-            <TableHead>Data da venda</TableHead>
+            <TableHead>{showSaleColumns ? "Data da venda" : "Data"}</TableHead>
             <TableHead>Número</TableHead>
             <TableHead className="erp-table-identity-heading">Descrição</TableHead>
             <TableHead>Cliente</TableHead>

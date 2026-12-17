@@ -1,6 +1,6 @@
 // The sections of the Otto menu and the shortcuts of "Novo". Each ERP item shows only to profiles with its capability.
 import {
-  IconActivity, IconAdjustments, IconCertificate, IconArrowBackUp, IconChartPie, IconHome, IconReportAnalytics, IconTags, IconTarget, IconApi, IconAppWindow, IconArchive, IconArrowsExchange, IconArticle, IconBasket, IconBrandInstagram, IconBrandWhatsapp, IconForms, IconMail, IconMessage2, IconPhoto, IconBellRinging, IconBolt, IconBook, IconBriefcase, IconBriefcase2, IconBug, IconBuildingSkyscraper, IconBulb, IconCalendar, IconCalendarDollar, IconCashBanknote, IconCategory, IconChartArea, IconChartAreaLine, IconClipboardList, IconCoin, IconCompass, IconCreditCard, IconDatabase, IconFileAnalytics, IconFileImport, IconFileInvoice, IconFileText, IconFilter, IconFlag, IconFlame, IconHeadphones, IconLayoutDashboard, IconMessageCircle, IconMessageQuestion, IconPlayerPlay, IconReceipt,  IconShoppingCart, IconSparkles2, IconSpeakerphone, IconTag, IconTransfer, IconTruck, IconUser, IconUsers, IconUsersGroup, IconVideo, IconWorld,
+  IconActivity, IconAdjustments, IconCertificate, IconChartPie, IconHome, IconReportAnalytics, IconTarget, IconApi, IconAppWindow, IconArchive, IconArrowsExchange, IconBasket, IconBrandInstagram, IconBrandWhatsapp, IconForms, IconMail, IconMessage2, IconPhoto, IconBellRinging, IconBolt, IconBook, IconBriefcase, IconBriefcase2, IconBug, IconBuildingSkyscraper, IconBulb, IconCalendar, IconCalendarDollar, IconCashBanknote, IconCategory, IconChartArea, IconChartAreaLine, IconCoin, IconCompass, IconCreditCard, IconDatabase, IconFileAnalytics, IconFileImport, IconFileText, IconFilter, IconFlag, IconFlame, IconHeadphones, IconLayoutDashboard, IconMessageCircle, IconMessageQuestion, IconPlayerPlay, IconReceipt,  IconShoppingCart, IconSparkles2, IconSpeakerphone, IconTag, IconTransfer, IconTruck, IconUser, IconUsers, IconUsersGroup, IconVideo, IconWorld,
 } from "@tabler/icons-react"
 
 import type { ErpCapability } from "@/products/erp/shared/professionalContracts"
@@ -89,16 +89,20 @@ export const sections: Section[] = [
   },
   {
     id: "vendas", title: "Vendas", items: [
-      { title: "Vendas e orçamentos", url: "/erp/vendas/pedidos", icon: IconShoppingCart, capability: "erp.vendas.visualizar" },
-      { title: "Ordens de serviço", url: "/erp/vendas/ordens-servico", icon: IconClipboardList, capability: "erp.vendas.visualizar" },
-      { title: "Contratos", url: "/erp/vendas/contratos", icon: IconArticle, capability: "erp.vendas.visualizar" },
-      { title: "Notas de serviço", url: "/erp/vendas/notas-fiscais", icon: IconReceipt, capability: "erp.vendas.visualizar" },
-      { title: "Devoluções", url: "/erp/vendas/devolucoes", icon: IconArrowBackUp, capability: "erp.vendas.visualizar" },
-      { title: "Tabelas de preço", url: "/erp/vendas/tabelas-preco", icon: IconTags, capability: "erp.vendas.visualizar" },
       {
-        title: "Comissões e metas", url: "/erp/vendas/gestao-comissoes", icon: IconTarget, capability: "erp.vendas.visualizar",
-        activePaths: ["/erp/vendas/gestao-comissoes", "/erp/vendas/metas-vendas"],
-        tabs: [{ title: "Comissões", url: "/erp/vendas/gestao-comissoes" }, { title: "Metas de venda", url: "/erp/vendas/metas-vendas" }],
+        // Um item só: vendas, orçamentos, OS, contratos, entregas, devoluções, comissões e metas são abas da página.
+        title: "Vendas", url: "/erp/vendas/pedidos", icon: IconShoppingCart, capability: "erp.vendas.visualizar",
+        activePaths: ["/erp/vendas/pedidos", "/erp/vendas/orcamentos", "/erp/vendas/ordens-servico", "/erp/vendas/contratos", "/erp/vendas/entregas",
+          "/erp/vendas/devolucoes", "/erp/vendas/gestao-comissoes", "/erp/vendas/metas-vendas"],
+        tabs: [{ title: "Orçamentos", url: "/erp/vendas/orcamentos" }, { title: "Ordens de serviço", url: "/erp/vendas/ordens-servico" },
+          { title: "Contratos", url: "/erp/vendas/contratos" }, { title: "Separação e entrega", url: "/erp/vendas/entregas" },
+          { title: "Devoluções", url: "/erp/vendas/devolucoes" }, { title: "Comissões", url: "/erp/vendas/gestao-comissoes" },
+          { title: "Metas de venda", url: "/erp/vendas/metas-vendas" }],
+      },
+      {
+        title: "Notas fiscais", url: "/erp/vendas/notas-fiscais", icon: IconReceipt, capability: "erp.vendas.visualizar",
+        activePaths: ["/erp/vendas/notas-fiscais", "/erp/vendas/documentos-fiscais"],
+        tabs: [{ title: "Notas de serviço", url: "/erp/vendas/notas-fiscais" }, { title: "Todas as notas", url: "/erp/vendas/documentos-fiscais" }],
       },
     ],
   },
@@ -122,8 +126,13 @@ export const sections: Section[] = [
   },
   {
     id: "compras", title: "Compras", items: [
-      { title: "Compras", url: "/erp/compras/pedidos-compra", icon: IconBasket, capability: "erp.compras.visualizar" },
-      { title: "Notas de compra", url: "/erp/compras/notas-compra", icon: IconFileInvoice, capability: "erp.compras.visualizar" },
+      {
+        // Um item só, sem abas: os cartões da página filtram cotação, pedido, compra e cancelada; notas e sugestão são botões dela.
+        title: "Compras", url: "/erp/compras/pedidos-compra", icon: IconBasket, capability: "erp.compras.visualizar",
+        activePaths: ["/erp/compras/pedidos-compra", "/erp/compras/notas-compra", "/erp/compras/notas-recebidas", "/erp/compras/sugestao-compra"],
+        tabs: [{ title: "Notas de compra", url: "/erp/compras/notas-compra" }, { title: "Notas recebidas", url: "/erp/compras/notas-recebidas" },
+          { title: "Sugestão de compra", url: "/erp/compras/sugestao-compra" }],
+      },
     ],
   },
   {
@@ -157,10 +166,10 @@ export const sections: Section[] = [
       { title: "Clientes", url: "/erp/cadastros/clientes", icon: IconUser, capability: "erp.cadastros.visualizar" },
       { title: "Fornecedores", url: "/erp/cadastros/fornecedores", icon: IconTruck, capability: "erp.cadastros.visualizar" },
       {
-        // Kits, unidades, marcas e conversões só existem para o produto: abas dele.
+        // Tabelas de preço, kits, unidades, marcas e conversões só existem para o produto: abas dele.
         title: "Produtos", url: "/erp/cadastros/produtos", icon: IconTag, capability: "erp.cadastros.visualizar",
-        activePaths: ["/erp/cadastros/produtos", "/erp/estoque/kits", "/erp/cadastros/unidades-medida", "/erp/cadastros/marcas", "/erp/estoque/conversoes-unidades"],
-        tabs: [{ title: "Kits", url: "/erp/estoque/kits" }, { title: "Unidades de medida", url: "/erp/cadastros/unidades-medida" },
+        activePaths: ["/erp/cadastros/produtos", "/erp/estoque/kits", "/erp/cadastros/unidades-medida", "/erp/cadastros/marcas", "/erp/estoque/conversoes-unidades", "/erp/vendas/tabelas-preco"],
+        tabs: [{ title: "Tabelas de preço", url: "/erp/vendas/tabelas-preco" }, { title: "Kits", url: "/erp/estoque/kits" }, { title: "Unidades de medida", url: "/erp/cadastros/unidades-medida" },
           { title: "Marcas", url: "/erp/cadastros/marcas" }, { title: "Conversões de unidade", url: "/erp/estoque/conversoes-unidades" }],
       },
       { title: "Serviços", url: "/erp/cadastros/servicos", icon: IconBriefcase2, capability: "erp.cadastros.visualizar" },
@@ -180,7 +189,11 @@ export const sections: Section[] = [
   {
     // Como a empresa funciona: ajusta-se uma vez e de vez em quando (o que se escolhe no dia a dia fica em Cadastros).
     id: "ajustes", title: "Configurações", items: [
-      { title: "Fiscal e certificado", url: "/erp/vendas/dados-fiscais", icon: IconCertificate, capability: "erp.vendas.visualizar" },
+      {
+        title: "Fiscal e certificado", url: "/erp/vendas/dados-fiscais", icon: IconCertificate, capability: "erp.vendas.visualizar",
+        activePaths: ["/erp/vendas/dados-fiscais", "/erp/vendas/regras-fiscais"],
+        tabs: [{ title: "Regras fiscais", url: "/erp/vendas/regras-fiscais" }],
+      },
       {
         title: "Contabilidade", url: "/erp/cadastros/contas-contabeis", icon: IconBook, capability: "erp.financeiro.visualizar",
         activePaths: ["/erp/cadastros/contas-contabeis", "/erp/financeiro/fechamentos"],
@@ -226,7 +239,7 @@ export const sections: Section[] = [
 /** "Novo" in the header: the most common records, for the categories that have them. */
 export const createActions: { title: string; url: string; capability?: ErpCapability; categorias: Categoria[] }[] = [
   { title: "Nova venda", url: "/erp/vendas/pedidos?novo=venda", capability: "erp.vendas.gerenciar", categorias: ["gestao", "completo"] },
-  { title: "Novo orçamento", url: "/erp/vendas/pedidos?novo=orcamento", capability: "erp.vendas.gerenciar", categorias: ["gestao", "completo"] },
+  { title: "Novo orçamento", url: "/erp/vendas/orcamentos?novo=orcamento", capability: "erp.vendas.gerenciar", categorias: ["gestao", "completo"] },
   { title: "Nova receita", url: "/erp/financeiro/contas-a-receber?novo=1", capability: "erp.financeiro.gerenciar", categorias: ["gestao", "completo"] },
   { title: "Nova despesa", url: "/erp/financeiro/contas-a-pagar?novo=1", capability: "erp.financeiro.gerenciar", categorias: ["gestao", "completo"] },
   { title: "Nova compra", url: "/erp/compras/pedidos-compra?novo=1", capability: "erp.compras.gerenciar", categorias: ["gestao", "completo"] },

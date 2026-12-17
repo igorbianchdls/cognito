@@ -77,7 +77,7 @@ export function FiscalRulesPage() {
   }
 
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
-    <ErpWorkspaceHeader section="Vendas" title="Regras fiscais" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
+    <ErpWorkspaceHeader section="Configurações" title="Regras fiscais" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
     <ErpActionBar actions={[
       { label: 'Nova regra', primary: true, icon: <Plus className="size-4" />, onClick: () => setDraft(toDraft({})) },
       { label: 'Usar um modelo', onClick: () => setChoosing(true) },

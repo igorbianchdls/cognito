@@ -472,14 +472,16 @@ export function PurchaseWorkspacePage() {
 
   return (
     <div className="flex min-h-full min-w-0 flex-col bg-white">
-      <ErpWorkspaceHeader section="Compras" title="Compras" menuItems={[{ label: 'Atualizar dados', onSelect: () => void loadData() }]} />
+      <ErpWorkspaceHeader section="Compras" title="Compras" menuItems={[{ label: 'Atualizar dados', onSelect: () => void loadData() }, { label: 'Imprimir', onSelect: () => window.print() }]} />
       <ErpActionBar actions={[
         ...(canManage ? [
           { label: "Nova compra", primary: true, icon: <Plus className="size-4" />, onClick: () => { openEditor(); setTipoMovimento("compra"); } },
           { label: "Nova cotação", onClick: () => { openEditor(); setTipoMovimento("cotacao"); } },
         ] : []),
+        // Sem abas: as notas e a sugestão de compra abrem por aqui (os cartões abaixo filtram a lista).
         { label: "Importar XML", onClick: () => router.push("/erp/compras/notas-compra") },
-        { label: "Imprimir", onClick: () => window.print() },
+        { label: "Notas recebidas", onClick: () => router.push("/erp/compras/notas-recebidas") },
+        { label: "Sugestão de compra", onClick: () => router.push("/erp/compras/sugestao-compra") },
       ]} />
       <ErpFilterBar more={{ filters: PURCHASE_FILTERS, values: moreFilters, onChange: values => { setMoreFilters(values); setPage(1); } }}>
         <ErpMonthField month={period} onChange={month => { setPeriod(month); setPage(1); }} />
