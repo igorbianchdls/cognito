@@ -37,11 +37,13 @@ function tablePriceFor(item: SaleItem, table: PriceTable): number | null {
   return row ? Number(row.preco) : null;
 }
 
-export function SaleEditorDialog({ editorOpen, setEditorOpen, isQuote, editingSale, catalogs, setCatalogs, saving, saveSale, releaseAvailable, form, onChangeType, error }: {
+export function SaleEditorDialog({ editorOpen, setEditorOpen, isQuote, editingSale, catalogs, setCatalogs, saving, saveSale, releaseAvailable, form, onChangeType, error, itemType = 'produto' }: {
   editorOpen: boolean; setEditorOpen: Dispatch<SetStateAction<boolean>>; isQuote: boolean; editingSale: { id: string; version: number } | null;
   catalogs: Catalogs; setCatalogs: Dispatch<SetStateAction<Catalogs>>; saving: boolean; saveSale: (again?: boolean, requestRelease?: boolean) => Promise<void>; releaseAvailable?: boolean; form: SaleForm;
   /** Troca entre orçamento e venda avulsa; "recorrente" leva ao cadastro de contrato. */
   onChangeType: (type: 'orcamento' | 'venda' | 'recorrente') => void; error?: string | null;
+  /** A venda é só de produtos ou só de serviços (misturar é pela ordem de serviço). */
+  itemType?: 'produto' | 'servico';
 }) {
   const { extras, setExtras, customerId, sellerId, setSellerId, number, setNumber, saleDate, setSaleDate, competence, setCompetence, validity, setValidity, deliveryForecast, setDeliveryForecast, categoryId, setCategoryId, costCenterId, setCostCenterId, items, setItems, discountType, setDiscountType, discount, setDiscount, freight, setFreight, installments, setInstallments, billingEmails, setBillingEmails, billingWhatsapp, setBillingWhatsapp, notes, setNotes, subtotal, appliedDiscount, discountError, total, selectCustomer, selectCatalogItem, changeInstallmentCount } = form;
   const [tables, setTables] = useState<Array<{ id: string; nome: string }>>([]);
@@ -82,7 +84,8 @@ export function SaleEditorDialog({ editorOpen, setEditorOpen, isQuote, editingSa
 
   const updateItem = (rowId: string, patch: Partial<SaleItem>) => setItems(current => current.map(row => row.rowId === rowId ? { ...row, ...patch } : row));
   const typeValue = isQuote ? 'orcamento' : 'venda';
-  const title = editingSale ? (isQuote ? 'Editar orçamento' : 'Editar venda') : (isQuote ? 'Novo orçamento' : 'Nova venda');
+  const kind = itemType === 'servico' ? 'de serviço' : 'de produto';
+  const title = `${editingSale ? (isQuote ? 'Editar orçamento' : 'Editar venda') : (isQuote ? 'Novo orçamento' : 'Nova venda')} ${kind}`;
   const situations: Array<[string, string]> = isQuote ? [['em_andamento', 'Em andamento']] : [['aprovado', 'Aprovado'], ['em_andamento', 'Em andamento']];
 
   return <ErpFullForm open={editorOpen} onOpenChange={setEditorOpen} title={title} number={number || (editingSale ? '' : null)} saving={saving}
@@ -129,14 +132,13 @@ export function SaleEditorDialog({ editorOpen, setEditorOpen, isQuote, editingSa
         : <button type="button" className="inline-flex items-center gap-1.5 rounded-md bg-[#1f6feb] px-3 py-1.5 font-medium text-white" onClick={() => setPickingTable(true)}><Tag className="size-4" />{extras.tabelaPrecoId ? 'Trocar tabela de preços' : 'Aplicar tabela de preços à venda'}</button>}
     </div>}>
       <div className="overflow-x-auto"><table className="erp-items-table min-w-[960px]">
-        <thead><tr><th className="w-[130px]">Tipo</th><th>Produtos/Serviços <span className="text-rose-600">*</span></th><th>Detalhes do item</th><th className="w-[110px]">Quantidade <span className="text-rose-600">*</span></th>
+        <thead><tr><th>{itemType === 'servico' ? 'Serviço' : 'Produto'} <span className="text-rose-600">*</span></th><th>Detalhes do item</th><th className="w-[110px]">Quantidade <span className="text-rose-600">*</span></th>
           <th className="w-[150px]">Valor unitário <span className="text-rose-600">*</span></th><th className="w-[120px]">Desconto</th><th className="w-[130px] text-right">Total</th><th className="w-10" /></tr></thead>
         <tbody>{items.map(item => {
           const catalog = item.tipo === 'produto' ? catalogs.products : catalogs.services;
           let itemTotal = 0;
           try { if (money(item.quantidade) > 0) itemTotal = lineTotal(item.quantidade, item.valorUnitario, item.desconto || 0) } catch { /* validado ao salvar */ }
           return <tr key={item.rowId}>
-            <td><select className="erp-field" value={item.tipo} onChange={event => updateItem(item.rowId, { ...newItem(), rowId: item.rowId, tipo: event.target.value as 'produto' | 'servico' })}><option value="produto">Produto</option><option value="servico">Serviço</option></select></td>
             <td><ErpAsyncCatalogSelect type={item.tipo} creatable value={item.itemId} placeholder="Selecione ou crie um novo item" selectedLabel={item.nome || catalog.find(option => option.id === item.itemId)?.nome || item.descricao}
               onChange={(value, record) => {
                 setCatalogs(current => { const key = item.tipo === 'produto' ? 'products' : 'services'; return { ...current, [key]: [record as Option, ...current[key].filter(option => option.id !== record.id)] } });
@@ -156,7 +158,7 @@ export function SaleEditorDialog({ editorOpen, setEditorOpen, isQuote, editingSa
           </tr>
         })}</tbody>
       </table></div>
-      <button type="button" className="mt-3 inline-flex items-center gap-1 text-[14px] font-medium text-[#1f6feb]" onClick={() => setItems(current => [...current, { ...newItem(), tipo: current[current.length - 1]?.tipo || 'produto' }])}><Plus className="size-4" />Adicionar item</button>
+      <button type="button" className="mt-3 inline-flex items-center gap-1 text-[14px] font-medium text-[#1f6feb]" onClick={() => setItems(current => [...current, { ...newItem(), tipo: itemType }])}><Plus className="size-4" />Adicionar item</button>
     </ErpFormSection>
 
     <ErpFormSection title="Valor">

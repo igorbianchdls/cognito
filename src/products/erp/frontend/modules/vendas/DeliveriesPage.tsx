@@ -60,7 +60,7 @@ export function DeliveriesPage() {
   }
 
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
-    <ErpWorkspaceHeader section="Vendas" title="Separação e entrega" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
+    <ErpWorkspaceHeader section="Produtos" title="Entregas" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
     <ErpKpiCards countOnly activeId={status} onSelect={setStatus} loading={loading && !data} cards={[
       { id: 'pendente', label: 'A separar', value: '', count: totals.pendente ?? 0 },
       { id: 'separado', label: 'Separados', value: '', count: totals.separado ?? 0, tone: 'warning' },

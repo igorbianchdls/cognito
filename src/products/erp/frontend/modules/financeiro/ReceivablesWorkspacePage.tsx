@@ -48,7 +48,8 @@ async function parseResponse<T>(response: Response): Promise<T> {
   return parseErpResponse<T>(response)
 }
 
-export function ReceivablesWorkspacePage() {
+/** `saleType`: a aba Parcelas a receber dos menus Produtos e Serviços mostra só as parcelas das vendas daquele tipo. */
+export function ReceivablesWorkspacePage({ saleType }: { saleType?: 'produto' | 'servico' } = {}) {
   const confirmAction = useErpConfirmation()
 
   const access = useErpAccess()
@@ -115,6 +116,7 @@ export function ReceivablesWorkspacePage() {
       appendFilterParams(params, moreFilters)
       if (account) params.set('filter.conta_financeira_id', account)
       if (kpi !== 'todos') params.set('filter.kpi', kpi)
+      if (saleType) params.set('filter.tipo_item', saleType)
       const range = monthRange(period)
       params.set('filter.vencimento_inicio', range.start)
       params.set('filter.vencimento_fim', range.end)
@@ -128,7 +130,7 @@ export function ReceivablesWorkspacePage() {
       setCatalogs(await parseResponse<Catalogs>(catalogsResponse))
     } catch (loadError) { setError(loadError instanceof Error ? loadError.message : 'Não foi possível carregar contas a receber.') }
     finally { setLoading(false) }
-  }, [deferredQuery, page, period, moreFilters, kpi, account])
+  }, [deferredQuery, page, period, moreFilters, kpi, account, saleType])
 
   useEffect(() => { void loadData() }, [loadData])
 
@@ -194,10 +196,10 @@ export function ReceivablesWorkspacePage() {
   const cashIn = Math.max(0, Number(paymentAmount || 0) + Number(interest || 0) + Number(fine || 0) - Number(discount || 0) - Number(fee || 0))
 
   return <div className="flex min-h-full flex-col bg-white">
-    <ErpWorkspaceHeader section="Financeiro" title="Contas a receber" menuItems={[{ label: 'Atualizar dados', onSelect: () => void loadData() }]} />
+    <ErpWorkspaceHeader section={saleType === 'produto' ? 'Produtos' : saleType === 'servico' ? 'Serviços' : 'Financeiro'} title={saleType ? 'Parcelas a receber' : 'Contas a receber'} menuItems={[{ label: 'Atualizar dados', onSelect: () => void loadData() }]} />
     <ErpActionBar actions={[
-      ...(access.can('erp.financeiro.gerenciar') ? [{ label: 'Nova receita', primary: true, icon: <Plus className="size-4" />, onClick: () => { setError(null); setIncomeOpen(true) } }] : []),
-      ...(access.can('erp.financeiro.gerenciar') ? [{ label: 'Importar planilha', icon: <FileSpreadsheet className="size-4" />, onClick: () => router.push('/erp/cadastros/importacoes') }] : []),
+      ...(!saleType && access.can('erp.financeiro.gerenciar') ? [{ label: 'Nova receita', primary: true, icon: <Plus className="size-4" />, onClick: () => { setError(null); setIncomeOpen(true) } }] : []),
+      ...(!saleType && access.can('erp.financeiro.gerenciar') ? [{ label: 'Importar planilha', icon: <FileSpreadsheet className="size-4" />, onClick: () => router.push('/erp/cadastros/importacoes') }] : []),
     ]} />
     <ErpFilterBar more={{ filters: [...RECEIVABLE_FILTERS, ...catalogFilters(catalogs)], values: moreFilters, onChange: values => { setMoreFilters(values); setPage(1) } }}>
       <ErpMonthField month={period} onChange={month => { setPeriod(month); setPage(1); setSelectedIds(new Set()) }} />

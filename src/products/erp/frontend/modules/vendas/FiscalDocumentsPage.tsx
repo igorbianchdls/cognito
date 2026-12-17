@@ -38,9 +38,10 @@ const screenOf = (doc: Doc) => doc.tipo === 'nfse' ? '/erp/vendas/notas-fiscais'
 
 // Todas as notas fiscais num lugar: NFS-e, NF-e, NFC-e (inclusive devoluções) e notas de compra, com filtros, arquivos,
 // envio por e-mail, emissão de NF-e em lote e o pacote do mês para o contador.
-export function FiscalDocumentsPage() {
+/** `productOnly`: a aba Notas fiscais de produto (menu Produtos) mostra só NF-e e NFC-e emitidas pela empresa. */
+export function FiscalDocumentsPage({ productOnly = false }: { productOnly?: boolean } = {}) {
   const [month, setMonth] = useState(erpClientToday().slice(0, 7))
-  const [filters, setFilters] = useState({ tipo: '', direcao: '', status: '', busca: '' })
+  const [filters, setFilters] = useState({ tipo: productOnly ? 'produto' : '', direcao: productOnly ? 'saida' : '', status: '', busca: '' })
   const [page, setPage] = useState(1)
   const [records, setRecords] = useState<Doc[]>([])
   const [summary, setSummary] = useState<Summary | null>(null)
@@ -76,10 +77,10 @@ export function FiscalDocumentsPage() {
   const cards: Array<[string, string, string]> = summary ? [['Emitidas no mês', String(summary.emitidas), 'emitida'], ['Total emitido', currency(summary.total_emitido), ''],
     ['Em andamento', String(summary.em_andamento), 'aguardando_retorno'], ['Com erro', String(summary.com_erro), 'falha'], ['Rascunhos', String(summary.rascunhos), 'rascunho']] : []
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
-    <ErpWorkspaceHeader section="Notas fiscais" title="Todas as notas" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
+    <ErpWorkspaceHeader section={productOnly ? 'Produtos' : 'Configurações'} title={productOnly ? 'Notas fiscais de produto' : 'Todas as notas'} menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
     <ErpActionBar actions={[
       { label: 'Emitir NF-e em lote', primary: true, icon: <Send className="size-4" />, onClick: () => setBatch(true) },
-      { label: 'Pacote do contador', icon: <Download className="size-4" />, onClick: () => download(`/api/erp/documentos-fiscais/pacote-contador?mes=${month}`) },
+      ...(productOnly ? [] : [{ label: 'Pacote do contador', icon: <Download className="size-4" />, onClick: () => download(`/api/erp/documentos-fiscais/pacote-contador?mes=${month}`) }]),
     ]} />
     <ErpFilterBar>
       <ErpFilterField label="Mês"><div className="erp-period">
@@ -87,8 +88,10 @@ export function FiscalDocumentsPage() {
         <span className="erp-period-month">{month.slice(5)}/{month.slice(0, 4)}</span>
         <button type="button" className="erp-period-arrow" aria-label="Próximo mês" onClick={() => { setMonth(monthShift(month, 1)); setPage(1) }}><ChevronRight className="size-4" /></button>
       </div></ErpFilterField>
-      <ErpSelectField label="Tipo" value={filters.tipo} options={TYPES} onChange={setFilter('tipo')} allLabel="Todos" />
-      <ErpSelectField label="Direção" value={filters.direcao} options={DIRECTIONS} onChange={setFilter('direcao')} allLabel="Todas" />
+      {productOnly ? <ErpSelectField label="Tipo" value={filters.tipo === 'produto' ? '' : filters.tipo} options={TYPES.filter(([id]) => id !== 'nfse')} onChange={value => setFilter('tipo')(value || 'produto')} allLabel="NF-e e NFC-e" /> : <>
+        <ErpSelectField label="Tipo" value={filters.tipo} options={TYPES} onChange={setFilter('tipo')} allLabel="Todos" />
+        <ErpSelectField label="Direção" value={filters.direcao} options={DIRECTIONS} onChange={setFilter('direcao')} allLabel="Todas" />
+      </>}
       <ErpSelectField label="Situação" value={filters.status} options={STATUSES} onChange={setFilter('status')} allLabel="Todas" />
       <ErpSearchField value={filters.busca} onChange={setFilter('busca')} label="Pesquisar notas" placeholder="Número, chave ou cliente" />
     </ErpFilterBar>

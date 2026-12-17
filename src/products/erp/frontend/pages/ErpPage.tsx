@@ -124,7 +124,7 @@ function ErpPageContent({
   const usesWorkspaceChrome =
     (sectionConfig.id === 'financeiro' && ['contas-a-pagar', 'contas-a-receber', 'extrato', 'formas-pagamento', 'orcamento', 'fechamentos', 'aprovacoes', 'fluxo-projetado', 'lembretes-cobranca', 'cartoes-corporativos', 'emprestimos'].includes(moduleConfig?.id ?? '')) ||
     (sectionConfig.id === 'cadastros' && ['centros-custo', 'unidades-medida', 'marcas'].includes(moduleConfig?.id ?? '')) ||
-    (sectionConfig.id === 'vendas' && ['orcamentos', 'pedidos', 'ordens-servico', 'contratos','notas-fiscais', 'dados-fiscais', 'documentos-fiscais', 'regras-fiscais', 'devolucoes', 'tabelas-preco', 'gestao-comissoes', 'metas-vendas', 'entregas'].includes(moduleConfig?.id ?? '')) ||
+    (sectionConfig.id === 'vendas' && ['orcamentos', 'pedidos', 'orcamentos-servicos', 'vendas-servicos', 'contratos-produtos', 'parcelas-produtos', 'parcelas-servicos', 'notas-produto', 'ordens-servico', 'contratos','notas-fiscais', 'dados-fiscais', 'documentos-fiscais', 'regras-fiscais', 'devolucoes', 'tabelas-preco', 'gestao-comissoes', 'metas-vendas', 'entregas'].includes(moduleConfig?.id ?? '')) ||
     ['compras', 'estoque'].includes(sectionConfig.id) || Boolean(entityConfig)
 
   return (
@@ -182,6 +182,16 @@ function ErpPageContent({
               <SalesWorkspacePage />
             ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'orcamentos' ? (
               <SalesWorkspacePage initialDocumentType="orcamento" />
+            ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'vendas-servicos' ? (
+              <SalesWorkspacePage itemType="servico" />
+            ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'orcamentos-servicos' ? (
+              <SalesWorkspacePage initialDocumentType="orcamento" itemType="servico" />
+            ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'parcelas-produtos' ? (
+              <ReceivablesWorkspacePage saleType="produto" />
+            ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'parcelas-servicos' ? (
+              <ReceivablesWorkspacePage saleType="servico" />
+            ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'notas-produto' ? (
+              <FiscalDocumentsPage productOnly />
             ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'ordens-servico' ? (
               <ServiceOrdersWorkspacePage />
             ) : sectionConfig.id === 'compras' && moduleConfig?.id === 'pedidos-compra' ? (

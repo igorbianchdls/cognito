@@ -21,6 +21,7 @@ import { saleKpiCards, type SaleDocumentFilter, type SaleKpi, type SaleKpiValues
 import { useErpAccess } from "@/products/erp/frontend/hooks/useErpAccess";
 
 import { SaleEditorDialog } from './SaleEditorDialog';
+import { saleRoute, type SaleItemType } from './salesRoutes';
 import { SaleFiscalDialog } from './SaleFiscalDialog';
 import { SaleProductInvoiceDialog } from './SaleProductInvoiceDialog';
 import { SaleFulfillDialog } from './SaleFulfillDialog';
@@ -29,23 +30,26 @@ import { Catalogs, FulfillItem, SaleRecord, currency, emptyCatalogs, emptySaleEx
 import { useSaleForm } from './useSaleForm';
 
 /**
- * A mesma tela serve as abas Vendas (/erp/vendas/pedidos) e Orçamentos (/erp/vendas/orcamentos): cada aba abre a
- * lista de um tipo só. O endereço antigo ?tipo=orcamento leva para a aba Orçamentos.
+ * A mesma tela serve as abas de vendas e de orçamentos dos menus Produtos e Serviços: cada aba abre a lista de um
+ * documento e de um tipo de item só (como no Conta Azul, a venda é de produtos ou de serviços). O endereço antigo
+ * ?tipo=orcamento leva para a aba de orçamentos.
  */
 type ConfirmResponse = { nota_automatica?: { status: string; mensagem: string; nota_id: string | null } };
 
 export function SalesWorkspacePage({
   initialDocumentType,
+  itemType = "produto",
 }: {
   initialDocumentType?: SaleDocumentFilter;
+  itemType?: SaleItemType;
 }) {
   const router = useRouter();
   const tipo = useSearchParams().get("tipo");
   const documentFilter: "venda" | "orcamento" = initialDocumentType === "orcamento" ? "orcamento" : "venda";
   const isQuotesTab = documentFilter === "orcamento";
   useEffect(() => {
-    if (!initialDocumentType && tipo === "orcamento") router.replace("/erp/vendas/orcamentos");
-  }, [initialDocumentType, tipo, router]);
+    if (!initialDocumentType && tipo === "orcamento") router.replace(saleRoute(itemType, "orcamento"));
+  }, [initialDocumentType, tipo, router, itemType]);
   const confirmAction = useErpConfirmation()
 
   // Tipo do documento aberto no editor (nova venda, novo orçamento ou o que está sendo editado).
@@ -92,6 +96,10 @@ export function SalesWorkspacePage({
 
   const form = useSaleForm({ catalogs, setCatalogs });
   const { customerId, setCustomerId, sellerId, setSellerId, number, setNumber, saleDate, setSaleDate, competence, setCompetence, validity, setValidity, deliveryForecast, setDeliveryForecast, categoryId, setCategoryId, costCenterId, setCostCenterId, items, setItems, discountType, setDiscountType, discount, setDiscount, freight, setFreight, installments, setInstallments, billingEmails, setBillingEmails, billingWhatsapp, setBillingWhatsapp, notes, setNotes, discountError } = form;
+  // Aberto direto pelo endereço (?novo=venda|orcamento): o primeiro item já é do tipo da aba.
+  useEffect(() => {
+    if (novo && itemType === "servico") setItems([{ ...newItem(), tipo: "servico" }]);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -102,6 +110,7 @@ export function SalesWorkspacePage({
       params.set("pageSize", "50");
       if (deferredQuery.trim()) params.set("query", deferredQuery.trim());
       if (documentFilter) params.set("filter.tipo_documento", documentFilter);
+      params.set("filter.tipo_item", itemType);
       const range = monthBounds(period);
       params.set("filter.data_inicio", range.start);
       params.set("filter.data_fim", range.end);
@@ -132,7 +141,7 @@ export function SalesWorkspacePage({
     } finally {
       setLoading(false);
     }
-  }, [deferredQuery, documentFilter, kpi, moreFilters, page, period]);
+  }, [deferredQuery, documentFilter, kpi, moreFilters, page, period, itemType]);
 
   useEffect(() => {
     void loadData();
@@ -150,7 +159,7 @@ export function SalesWorkspacePage({
     setDeliveryForecast("");
     setCategoryId("");
     setCostCenterId("");
-    setItems([newItem()]);
+    setItems([{ ...newItem(), tipo: itemType }]);
     setDiscount("0");
     setDiscountType("valor");
     setFreight("0");
@@ -190,6 +199,7 @@ export function SalesWorkspacePage({
                 data_venda: saleDate,
                 data_competencia: competence,
                 tipo_documento: editorType,
+                tipo_item: itemType,
                 validade_em: validity || null,
                 previsao_entrega: deliveryForecast || null,
                 categoria_id: categoryId,
@@ -526,16 +536,14 @@ export function SalesWorkspacePage({
     }
   }
 
-  function openCreate(type: "venda" | "orcamento", itemType: "produto" | "servico") {
+  function openCreate(type: "venda" | "orcamento") {
     resetForm();
     setEditorType(type);
-    if (itemType === "servico") setItems([{ ...newItem(), tipo: "servico" }]);
     setEditorOpen(true);
   }
 
   const saleFilters: ErpMoreFilter[] = [
     { id: "tipo_venda", label: "Tipo de venda", multiple: true, options: [["avulsa", "Venda avulsa"], ["recorrente", "Venda recorrente"]] },
-    { id: "tipo_item", label: "Tipo de item", options: [["produto", "Produto"], ["servico", "Serviço"]] },
     ...(catalogs.responsibles.length ? [{ id: "vendedor_id", label: "Vendedor", options: catalogs.responsibles.map(option => [option.id, option.nome] as [string, string]) }] : []),
     ...(catalogs.customers.length ? [{ id: "cliente_id", label: "Cliente", multiple: true, options: catalogs.customers.map(option => [option.id, option.nome] as [string, string]) }] : []),
     ...(catalogs.categories.length ? [{ id: "categoria_id", label: "Categoria financeira", multiple: true, options: catalogs.categories.map(option => [option.id, option.nome] as [string, string]) }] : []),
@@ -546,13 +554,12 @@ export function SalesWorkspacePage({
 
   return (
     <div className="flex min-h-full min-w-0 flex-col bg-white">
-      <ErpWorkspaceHeader section="Vendas" title={isQuotesTab ? "Orçamentos" : "Vendas"} menuItems={[{ label: "Atualizar dados", onSelect: () => void loadData() }]} />
+      <ErpWorkspaceHeader section={itemType === "servico" ? "Serviços" : "Produtos"} title={isQuotesTab ? "Orçamentos" : itemType === "servico" ? "Vendas de serviços" : "Vendas de produtos"} menuItems={[{ label: "Atualizar dados", onSelect: () => void loadData() }]} />
       <ErpActionBar actions={[
         ...(canManage ? isQuotesTab ? [
-          { label: "Novo orçamento", primary: true, icon: <Plus className="size-4" />, onClick: () => openCreate("orcamento", "produto") },
+          { label: "Novo orçamento", primary: true, icon: <Plus className="size-4" />, onClick: () => openCreate("orcamento") },
         ] : [
-          { label: "Nova venda de produto", primary: true, icon: <Plus className="size-4" />, onClick: () => openCreate("venda", "produto") },
-          { label: "Nova venda de serviço", onClick: () => openCreate("venda", "servico") },
+          { label: itemType === "servico" ? "Nova venda de serviço" : "Nova venda de produto", primary: true, icon: <Plus className="size-4" />, onClick: () => openCreate("venda") },
         ] : []),
         { label: "Imprimir", icon: <Printer className="size-4" />, onClick: () => window.print() },
       ]} />
@@ -576,7 +583,7 @@ export function SalesWorkspacePage({
       {kpis ? <ErpTotalsFooter title={documentFilter === "orcamento" ? "Total dos orçamentos" : "Total das vendas"} items={[{ label: "Total (R$)", value: currency(kpis.todos.valor) }]} /> : null}
 
       <SaleEditorDialog editorOpen={editorOpen} setEditorOpen={setEditorOpen} isQuote={isQuote} editingSale={editingSale} catalogs={catalogs} setCatalogs={setCatalogs} saving={saving} saveSale={saveSale} releaseAvailable={releaseAvailable} form={form} error={editorOpen ? error : null}
-        onChangeType={type => { if (type === 'recorrente') { setEditorOpen(false); router.push('/erp/vendas/contratos?novo=1'); return; } setEditorType(type); }} />
+        onChangeType={type => { if (type === 'recorrente') { setEditorOpen(false); router.push(`${saleRoute(itemType, 'contrato')}?novo=1`); return; } setEditorType(type); }} itemType={itemType} />
       <SaleFulfillDialog fulfillOpen={fulfillOpen} setFulfillOpen={setFulfillOpen} fulfillSale={fulfillSale} fulfillItems={fulfillItems} setFulfillItems={setFulfillItems} saving={saving} fulfill={fulfill} />
       <SaleProductInvoiceDialog sale={productInvoiceSale} canManage={canManage} onClose={() => setProductInvoiceSale(null)} onChanged={() => void loadData()} />
       <SaleFiscalDialog fiscalOpen={fiscalOpen} setFiscalOpen={setFiscalOpen} fiscalLoading={fiscalLoading} fiscalResult={fiscalResult} />

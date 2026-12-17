@@ -214,6 +214,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
     try {
       const params = new URLSearchParams({ page: String(page), pageSize: '50', query: deferredQuery })
       appendFilterParams(params, moreFilters)
+      for (const [key, value] of Object.entries(config.fixedFilters ?? {})) params.set(`filter.${key}`, value)
       if (kpiKind && kpi !== 'todos') params.set('filter.kpi', kpi)
       if (hasPeriod) { const range = monthBounds(period); params.set('filter.data_inicio', range.start); params.set('filter.data_fim', range.end) }
       const recordsResponse = await fetch(`/api/erp/operacoes/${encodeURIComponent(config.resource)}?${params}`, { cache: 'no-store' })
@@ -228,7 +229,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
     } finally {
       if(revision===loadRevision.current) setLoading(false)
     }
-  }, [config.resource, deferredQuery, page, moreFilters, kpi, kpiKind, hasPeriod, period])
+  }, [config.resource, config.fixedFilters, deferredQuery, page, moreFilters, kpi, kpiKind, hasPeriod, period])
 
   useEffect(() => { void load(); const revision = loadRevision; return()=>{++revision.current} }, [load, refreshRevision])
 
@@ -333,7 +334,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
     } finally { setSaving(false) }
   }
 
-  const exportUrl = `/api/erp/operacoes/${encodeURIComponent(config.resource)}?format=csv&query=${encodeURIComponent(deferredQuery)}`
+  const exportUrl = `/api/erp/operacoes/${encodeURIComponent(config.resource)}?format=csv&query=${encodeURIComponent(deferredQuery)}${Object.entries(config.fixedFilters ?? {}).map(([key, value]) => `&filter.${key}=${encodeURIComponent(value)}`).join('')}`
   const workspaceActions: ErpAction[] = [
     ...(config.primaryAction && canCreate ? [{ label: config.primaryAction, primary: true, icon: <Plus className="size-4" />, onClick: openCreate }] : []),
     ...(config.resource === 'posicao-estoque' ? [
@@ -357,7 +358,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
     <div className="flex min-h-full min-w-0 flex-col bg-white">
       {contractId && <ErpContractDetails id={contractId} onClose={()=>setContractId(null)} onSaved={()=>void load()} />}
       <>
-        <ErpWorkspaceHeader section={ownerSection?.label ?? (isStockWorkspace ? 'Estoque' : 'Vendas')} title={isSalesWorkspace ? 'Contratos' : workspaceTitles[config.moduleId] ?? config.title} menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
+        <ErpWorkspaceHeader section={config.menuLabel ?? ownerSection?.label ?? (isStockWorkspace ? 'Estoque' : 'Vendas')} title={isSalesWorkspace ? 'Contratos' : workspaceTitles[config.moduleId] ?? config.title} menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
         <ErpActionBar actions={workspaceActions} />
         <ErpFilterBar more={{ filters: workspaceFilters, values: moreFilters, onChange: values => { setMoreFilters(values); setPage(1) } }}>
           {hasPeriod ? <ErpMonthField label={config.resource === 'inventarios' ? 'Período de criação' : 'Período'} month={period} onChange={month => { setPeriod(month); setPage(1) }} /> : null}
@@ -440,7 +441,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
           <DialogFooter><Button variant="outline" onClick={() => setOfxOpen(false)} disabled={saving}>Cancelar</Button><Button onClick={() => void importOfx()} disabled={saving}>{saving ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}Importar</Button></DialogFooter>
         </DialogContent>
       </Dialog>
-    {contractOpen ? <ContractForm open onOpenChange={setContractOpen} onSaved={async () => { setSuccess('Contrato salvo.'); await load() }} /> : null}
+    {contractOpen ? <ContractForm tipo={config.fixedFilters?.tipo_item === 'produto' ? 'produto' : 'servico'} open onOpenChange={setContractOpen} onSaved={async () => { setSuccess('Contrato salvo.'); await load() }} /> : null}
   </div>
   )
 }

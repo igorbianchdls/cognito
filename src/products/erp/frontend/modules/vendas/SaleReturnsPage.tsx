@@ -61,7 +61,7 @@ export function SaleReturnsPage() {
   useEffect(() => { const sale = new URLSearchParams(window.location.search).get('venda'); if (sale) setCreating({ saleId: sale }) }, [])
 
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
-    <ErpWorkspaceHeader section="Vendas" title="Devoluções" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
+    <ErpWorkspaceHeader section="Produtos" title="Devoluções" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
     <ErpActionBar actions={[{ label: 'Registrar devolução', primary: true, icon: <Undo2 className="size-4" />, onClick: () => setCreating({}) }]} />
     <ErpFilterBar>
       <ErpSearchField label="Pesquisar" value={query} onChange={value => { setQuery(value); setPage(1) }} placeholder="Devolução, venda ou cliente" />

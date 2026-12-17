@@ -11,8 +11,10 @@ import {getProductInvoiceFile} from './nfe/productInvoiceRepository'
 
 type Row=Record<string,unknown>
 const TYPES=['nfse','nfe','nfce'] as const
+// 'produto' junta NF-e e NFC-e (a aba Notas fiscais de produto).
+const typeFilter=(param:string)=>`(${param}::text IS NULL OR n.tipo=${param} OR (${param}='produto' AND n.tipo IN ('nfe','nfce')))`
 export const fiscalDocumentFiltersSchema=z.object({
- tipo:z.enum(TYPES).optional(),direcao:z.enum(['saida','entrada']).optional(),status:z.string().trim().max(40).optional(),
+ tipo:z.enum([...TYPES,'produto']).optional(),direcao:z.enum(['saida','entrada']).optional(),status:z.string().trim().max(40).optional(),
  inicio:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),fim:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
  busca:z.string().trim().max(200).optional(),modo:z.enum(['real','simulacao']).optional(),
  pagina:z.coerce.number().int().min(1).max(10000).optional(),por_pagina:z.coerce.number().int().min(1).max(100).optional(),
@@ -34,7 +36,7 @@ export async function listFiscalDocuments(company:number,input:FiscalDocumentFil
    ${date} AS data,n.erro_mensagem,COALESCE(e.nome,n.destinatario_snapshot->>'nome',n.emitente_snapshot->>'razao_social') AS contraparte,
    COALESCE(n.destinatario_snapshot->>'email',e.email) AS email,count(*) OVER()::int AS __total
   FROM erp.notas_fiscais n LEFT JOIN erp.entidades e ON e.empresa_id=n.empresa_id AND e.id=n.entidade_id
-  WHERE n.empresa_id=$1 AND n.excluido_em IS NULL AND ($2::text IS NULL OR n.tipo=$2) AND ($3::text IS NULL OR n.direcao=$3) AND ($4::text IS NULL OR n.status=$4)
+  WHERE n.empresa_id=$1 AND n.excluido_em IS NULL AND ${typeFilter('$2')} AND ($3::text IS NULL OR n.direcao=$3) AND ($4::text IS NULL OR n.status=$4)
    AND ($5::date IS NULL OR ${date}>=$5::date) AND ($6::date IS NULL OR ${date}<$6::date+1) AND ($7::text IS NULL OR n.modo_operacao=$7)
    AND ($8::text IS NULL OR n.numero ILIKE '%'||$8||'%' OR n.chave_acesso LIKE '%'||$8||'%' OR COALESCE(e.nome,n.destinatario_snapshot->>'nome','') ILIKE '%'||$8||'%')
   ORDER BY ${date} DESC,n.id DESC LIMIT $9 OFFSET $10`,
@@ -43,7 +45,8 @@ export async function listFiscalDocuments(company:number,input:FiscalDocumentFil
  const [summary]=await runQuery<Row>(`SELECT count(*) FILTER(WHERE status='emitida')::int AS emitidas,count(*) FILTER(WHERE status IN ('falha','rejeitada'))::int AS com_erro,
    count(*) FILTER(WHERE status IN ('aguardando_retorno','processando','enviando'))::int AS em_andamento,count(*) FILTER(WHERE status='rascunho')::int AS rascunhos,
    COALESCE(sum(valor_total) FILTER(WHERE status='emitida' AND direcao='saida'),0)::numeric AS total_emitido
-  FROM erp.notas_fiscais n WHERE n.empresa_id=$1 AND n.excluido_em IS NULL AND ($2::date IS NULL OR ${date}>=$2::date) AND ($3::date IS NULL OR ${date}<$3::date+1)`,[company,filters.inicio??null,filters.fim??null])
+  FROM erp.notas_fiscais n WHERE n.empresa_id=$1 AND n.excluido_em IS NULL AND ($2::date IS NULL OR ${date}>=$2::date) AND ($3::date IS NULL OR ${date}<$3::date+1)
+   AND ${typeFilter('$4')} AND ($5::text IS NULL OR n.direcao=$5)`,[company,filters.inicio??null,filters.fim??null,filters.tipo??null,filters.direcao??null])
  return {records:rows.map(({__total,...row})=>({...row,valor_total:row.valor_total==null?null:Number(row.valor_total)})),total,page,pageSize:size,hasMore:page*size<total,
   summary:{...summary,total_emitido:Number(summary?.total_emitido??0)}}
 }

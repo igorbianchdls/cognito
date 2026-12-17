@@ -1,6 +1,6 @@
 // The sections of the Otto menu and the shortcuts of "Novo". Each ERP item shows only to profiles with its capability.
 import {
-  IconActivity, IconAdjustments, IconCertificate, IconChartPie, IconHome, IconReportAnalytics, IconTarget, IconApi, IconAppWindow, IconArchive, IconArrowsExchange, IconBasket, IconBrandInstagram, IconBrandWhatsapp, IconForms, IconMail, IconMessage2, IconPhoto, IconBellRinging, IconBolt, IconBook, IconBriefcase, IconBriefcase2, IconBug, IconBuildingSkyscraper, IconBulb, IconCalendar, IconCalendarDollar, IconCashBanknote, IconCategory, IconChartArea, IconChartAreaLine, IconCoin, IconCompass, IconCreditCard, IconDatabase, IconFileAnalytics, IconFileImport, IconFileText, IconFilter, IconFlag, IconFlame, IconHeadphones, IconLayoutDashboard, IconMessageCircle, IconMessageQuestion, IconPlayerPlay, IconReceipt,  IconShoppingCart, IconSparkles2, IconSpeakerphone, IconTag, IconTransfer, IconTruck, IconUser, IconUsers, IconUsersGroup, IconVideo, IconWorld,
+  IconActivity, IconAdjustments, IconCertificate, IconChartPie, IconHome, IconReportAnalytics, IconTarget, IconApi, IconAppWindow, IconArchive, IconArrowsExchange, IconBasket, IconBrandInstagram, IconBrandWhatsapp, IconForms, IconMail, IconMessage2, IconPhoto, IconBellRinging, IconBolt, IconBook, IconBriefcase, IconBriefcase2, IconBug, IconBuildingSkyscraper, IconBulb, IconCalendar, IconCalendarDollar, IconCashBanknote, IconCategory, IconChartArea, IconChartAreaLine, IconCoin, IconCompass, IconCreditCard, IconDatabase, IconFileAnalytics, IconFileImport, IconFileText, IconFilter, IconFlag, IconFlame, IconHeadphones, IconLayoutDashboard, IconMessageCircle, IconMessageQuestion, IconPlayerPlay, IconShoppingCart, IconSparkles2, IconSpeakerphone, IconTag, IconTransfer, IconTruck, IconUser, IconUsers, IconUsersGroup, IconVideo, IconWorld,
 } from "@tabler/icons-react"
 
 import type { ErpCapability } from "@/products/erp/shared/professionalContracts"
@@ -88,21 +88,24 @@ export const sections: Section[] = [
     ],
   },
   {
-    id: "vendas", title: "Vendas", items: [
+    // Como no Conta Azul, não há "Vendas" no menu: a venda é de produtos ou de serviços, e cada um tem as suas abas.
+    id: "vendas", title: "", items: [
       {
-        // Um item só: vendas, orçamentos, OS, contratos, entregas, devoluções, comissões e metas são abas da página.
-        title: "Vendas", url: "/erp/vendas/pedidos", icon: IconShoppingCart, capability: "erp.vendas.visualizar",
-        activePaths: ["/erp/vendas/pedidos", "/erp/vendas/orcamentos", "/erp/vendas/ordens-servico", "/erp/vendas/contratos", "/erp/vendas/entregas",
-          "/erp/vendas/devolucoes", "/erp/vendas/gestao-comissoes", "/erp/vendas/metas-vendas"],
-        tabs: [{ title: "Orçamentos", url: "/erp/vendas/orcamentos" }, { title: "Ordens de serviço", url: "/erp/vendas/ordens-servico" },
-          { title: "Contratos", url: "/erp/vendas/contratos" }, { title: "Separação e entrega", url: "/erp/vendas/entregas" },
-          { title: "Devoluções", url: "/erp/vendas/devolucoes" }, { title: "Comissões", url: "/erp/vendas/gestao-comissoes" },
-          { title: "Metas de venda", url: "/erp/vendas/metas-vendas" }],
+        // Orçamentos, vendas, contratos, entregas, devoluções, parcelas e NF-e de produtos.
+        title: "Produtos", url: "/erp/vendas/pedidos", icon: IconShoppingCart, capability: "erp.vendas.visualizar",
+        activePaths: ["/erp/vendas/orcamentos", "/erp/vendas/pedidos", "/erp/vendas/contratos-produtos", "/erp/vendas/entregas", "/erp/vendas/devolucoes", "/erp/vendas/parcelas-produtos", "/erp/vendas/notas-produto"],
+        tabs: [{ title: "Orçamentos", url: "/erp/vendas/orcamentos" }, { title: "Vendas de produtos", url: "/erp/vendas/pedidos" }, { title: "Contratos", url: "/erp/vendas/contratos-produtos" }, { title: "Entregas", url: "/erp/vendas/entregas" }, { title: "Devoluções", url: "/erp/vendas/devolucoes" }, { title: "Parcelas a receber", url: "/erp/vendas/parcelas-produtos" }, { title: "Notas fiscais de produto", url: "/erp/vendas/notas-produto" }],
       },
       {
-        title: "Notas fiscais", url: "/erp/vendas/notas-fiscais", icon: IconReceipt, capability: "erp.vendas.visualizar",
-        activePaths: ["/erp/vendas/notas-fiscais", "/erp/vendas/documentos-fiscais"],
-        tabs: [{ title: "Notas de serviço", url: "/erp/vendas/notas-fiscais" }, { title: "Todas as notas", url: "/erp/vendas/documentos-fiscais" }],
+        // Orçamentos, vendas, contratos, OS, parcelas e NFS-e de serviços.
+        title: "Serviços", url: "/erp/vendas/vendas-servicos", icon: IconBriefcase, capability: "erp.vendas.visualizar",
+        activePaths: ["/erp/vendas/orcamentos-servicos", "/erp/vendas/vendas-servicos", "/erp/vendas/contratos", "/erp/vendas/ordens-servico", "/erp/vendas/parcelas-servicos", "/erp/vendas/notas-fiscais"],
+        tabs: [{ title: "Orçamentos", url: "/erp/vendas/orcamentos-servicos" }, { title: "Vendas de serviços", url: "/erp/vendas/vendas-servicos" }, { title: "Contratos", url: "/erp/vendas/contratos" }, { title: "Ordens de serviço", url: "/erp/vendas/ordens-servico" }, { title: "Parcelas a receber", url: "/erp/vendas/parcelas-servicos" }, { title: "Notas fiscais de serviço", url: "/erp/vendas/notas-fiscais" }],
+      },
+      {
+        title: "Comissões e metas", url: "/erp/vendas/gestao-comissoes", icon: IconTarget, capability: "erp.vendas.visualizar",
+        activePaths: ["/erp/vendas/gestao-comissoes", "/erp/vendas/metas-vendas"],
+        tabs: [{ title: "Comissões", url: "/erp/vendas/gestao-comissoes" }, { title: "Metas de venda", url: "/erp/vendas/metas-vendas" }],
       },
     ],
   },
@@ -167,12 +170,12 @@ export const sections: Section[] = [
       { title: "Fornecedores", url: "/erp/cadastros/fornecedores", icon: IconTruck, capability: "erp.cadastros.visualizar" },
       {
         // Tabelas de preço, kits, unidades, marcas e conversões só existem para o produto: abas dele.
-        title: "Produtos", url: "/erp/cadastros/produtos", icon: IconTag, capability: "erp.cadastros.visualizar",
+        title: "Catálogo de produtos", url: "/erp/cadastros/produtos", icon: IconTag, capability: "erp.cadastros.visualizar",
         activePaths: ["/erp/cadastros/produtos", "/erp/estoque/kits", "/erp/cadastros/unidades-medida", "/erp/cadastros/marcas", "/erp/estoque/conversoes-unidades", "/erp/vendas/tabelas-preco"],
         tabs: [{ title: "Tabelas de preço", url: "/erp/vendas/tabelas-preco" }, { title: "Kits", url: "/erp/estoque/kits" }, { title: "Unidades de medida", url: "/erp/cadastros/unidades-medida" },
           { title: "Marcas", url: "/erp/cadastros/marcas" }, { title: "Conversões de unidade", url: "/erp/estoque/conversoes-unidades" }],
       },
-      { title: "Serviços", url: "/erp/cadastros/servicos", icon: IconBriefcase2, capability: "erp.cadastros.visualizar" },
+      { title: "Catálogo de serviços", url: "/erp/cadastros/servicos", icon: IconBriefcase2, capability: "erp.cadastros.visualizar" },
       {
         title: "Vendedores e transportadoras", url: "/erp/cadastros/vendedores", icon: IconUsersGroup, capability: "erp.cadastros.visualizar",
         activePaths: ["/erp/cadastros/vendedores", "/erp/cadastros/transportadoras"],
@@ -196,8 +199,8 @@ export const sections: Section[] = [
       },
       {
         title: "Contabilidade", url: "/erp/cadastros/contas-contabeis", icon: IconBook, capability: "erp.financeiro.visualizar",
-        activePaths: ["/erp/cadastros/contas-contabeis", "/erp/financeiro/fechamentos"],
-        tabs: [{ title: "Plano de contas", url: "/erp/cadastros/contas-contabeis" }, { title: "Fechamentos", url: "/erp/financeiro/fechamentos" }],
+        activePaths: ["/erp/cadastros/contas-contabeis", "/erp/financeiro/fechamentos", "/erp/vendas/documentos-fiscais"],
+        tabs: [{ title: "Plano de contas", url: "/erp/cadastros/contas-contabeis" }, { title: "Fechamentos", url: "/erp/financeiro/fechamentos" }, { title: "Todas as notas", url: "/erp/vendas/documentos-fiscais" }],
       },
       {
         title: "Importar e exportar", url: "/erp/cadastros/importacoes", icon: IconFileImport, capability: "erp.cadastros.visualizar",
@@ -238,7 +241,8 @@ export const sections: Section[] = [
 
 /** "Novo" in the header: the most common records, for the categories that have them. */
 export const createActions: { title: string; url: string; capability?: ErpCapability; categorias: Categoria[] }[] = [
-  { title: "Nova venda", url: "/erp/vendas/pedidos?novo=venda", capability: "erp.vendas.gerenciar", categorias: ["gestao", "completo"] },
+  { title: "Nova venda de produto", url: "/erp/vendas/pedidos?novo=venda", capability: "erp.vendas.gerenciar", categorias: ["gestao", "completo"] },
+  { title: "Nova venda de serviço", url: "/erp/vendas/vendas-servicos?novo=venda", capability: "erp.vendas.gerenciar", categorias: ["gestao", "completo"] },
   { title: "Novo orçamento", url: "/erp/vendas/orcamentos?novo=orcamento", capability: "erp.vendas.gerenciar", categorias: ["gestao", "completo"] },
   { title: "Nova receita", url: "/erp/financeiro/contas-a-receber?novo=1", capability: "erp.financeiro.gerenciar", categorias: ["gestao", "completo"] },
   { title: "Nova despesa", url: "/erp/financeiro/contas-a-pagar?novo=1", capability: "erp.financeiro.gerenciar", categorias: ["gestao", "completo"] },

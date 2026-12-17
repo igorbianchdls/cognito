@@ -11,6 +11,7 @@ import { ErpAsyncCatalogSelect } from '@/products/erp/frontend/components/ErpAsy
 import { ErpFormField, ErpFormGrid, ErpFormSection, ErpFormSegmented, ErpFormTotals, ErpFullForm, ErpMoneyInput } from '@/products/erp/frontend/components/ErpFullForm'
 import { ErpMutation } from '@/products/erp/frontend/services/erpMutation'
 import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone'
+import { saleRoute } from './salesRoutes'
 
 type Option = { id: string; nome: string; padrao?: boolean }
 type Catalogs = { categories: Option[]; costCenters: Option[]; financialAccounts: Option[]; paymentMethods: Option[]; responsibles: Option[] }
@@ -27,7 +28,7 @@ function monthsBetween(start: string, end: string) {
   return (ye - ys) * 12 + (me - ms) + (de >= ds - 1 ? 1 : 0)
 }
 
-export function ContractForm({ open, onOpenChange, onSaved }: { open: boolean; onOpenChange: (open: boolean) => void; onSaved: () => Promise<void> | void }) {
+export function ContractForm({ tipo = 'servico', open, onOpenChange, onSaved }: { tipo?: 'produto' | 'servico'; open: boolean; onOpenChange: (open: boolean) => void; onSaved: () => Promise<void> | void }) {
   const router = useRouter()
   const [catalogs, setCatalogs] = useState<Catalogs>({ categories: [], costCenters: [], financialAccounts: [], paymentMethods: [], responsibles: [] })
   const today = erpClientToday()
@@ -35,7 +36,7 @@ export function ContractForm({ open, onOpenChange, onSaved }: { open: boolean; o
     numero: '', clienteId: '', clienteNome: '', descricao: '', inicio: today, primeiraVenda: today, periodicidade: 'mensal', termino: 'data' as 'data' | 'indeterminado',
     fim: '', categoriaId: '', vendedorId: '', centroCustoId: '', metodoId: '', contaId: '', diaVencimento: '5', observacoes: '',
   })
-  const [lines, setLines] = useState<Line[]>([newLine()])
+  const [lines, setLines] = useState<Line[]>([newLine(tipo)])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [mutation] = useState(() => new ErpMutation(undefined, true))
@@ -68,7 +69,7 @@ export function ContractForm({ open, onOpenChange, onSaved }: { open: boolean; o
     setSaving(true); setError(null)
     try {
       await mutation.submit('/api/erp/operacoes/contratos', { values: {
-        cliente_id: Number(form.clienteId), numero: form.numero.trim(), descricao: (form.descricao.trim() || `Contrato ${form.clienteNome}`).slice(0, 500),
+        tipo_item: tipo, cliente_id: Number(form.clienteId), numero: form.numero.trim(), descricao: (form.descricao.trim() || `Contrato ${form.clienteNome}`).slice(0, 500),
         data_inicio: form.inicio, data_fim: form.termino === 'data' ? form.fim : null, data_primeira_venda: form.primeiraVenda || null,
         periodicidade: form.periodicidade, dia_vencimento: Number(form.diaVencimento) || 1,
         categoria_id: form.categoriaId || null, centro_custo_id: form.centroCustoId || null, vendedor_id: form.vendedorId || null,
@@ -87,7 +88,7 @@ export function ContractForm({ open, onOpenChange, onSaved }: { open: boolean; o
     subtitle="As vendas são geradas automaticamente a cada período">
     <ErpFormSection title="Informações">
       <div className="mb-4"><ErpFormField label="Tipo da venda"><ErpFormSegmented ariaLabel="Tipo da venda" value="recorrente" options={[['orcamento', 'Orçamento'], ['venda', 'Venda avulsa'], ['recorrente', 'Venda recorrente (contrato)']]}
-        onChange={value => { if (value !== 'recorrente') { onOpenChange(false); router.push(`/erp/vendas/pedidos?novo=${value}`) } }} /></ErpFormField></div>
+        onChange={value => { if (value !== 'recorrente') { onOpenChange(false); router.push(`${saleRoute(tipo, value === 'orcamento' ? 'orcamento' : 'venda')}?novo=${value}`) } }} /></ErpFormField></div>
       <ErpFormGrid cols={4}>
         <ErpFormField label="Número do contrato" help="Deixe em branco para numerar automaticamente."><input className="erp-field" placeholder="Automático" value={form.numero} onChange={event => set('numero', event.target.value)} /></ErpFormField>
         <ErpFormField label="Cliente" required span={2}><ErpAsyncCatalogSelect type="cliente" creatable value={form.clienteId} selectedLabel={form.clienteNome} onChange={(id, record) => setForm(current => ({ ...current, clienteId: id, clienteNome: record.nome }))} /></ErpFormField>
@@ -116,11 +117,10 @@ export function ContractForm({ open, onOpenChange, onSaved }: { open: boolean; o
 
     <ErpFormSection title="Itens">
       <div className="overflow-x-auto"><table className="erp-items-table min-w-[900px]">
-        <thead><tr><th className="w-[110px]">Tipo</th><th>Produtos/Serviços <span className="text-rose-600">*</span></th><th>Detalhes do item</th><th className="w-[110px]">Quantidade</th><th className="w-[140px]">Valor unitário</th><th className="w-[120px]">Desconto</th><th className="w-[120px] text-right">Total</th><th className="w-10" /></tr></thead>
+        <thead><tr><th>{tipo === 'produto' ? 'Produto' : 'Serviço'} <span className="text-rose-600">*</span></th><th>Detalhes do item</th><th className="w-[110px]">Quantidade</th><th className="w-[140px]">Valor unitário</th><th className="w-[120px]">Desconto</th><th className="w-[120px] text-right">Total</th><th className="w-10" /></tr></thead>
         <tbody>{lines.map(line => {
           let total = 0; try { total = num(line.quantidade) > 0 ? lineTotal(line.quantidade, line.valor, line.desconto || 0) : 0 } catch { /* validado ao salvar */ }
           return <tr key={line.rowId}>
-            <td><select className="erp-field" value={line.tipo} onChange={event => updateLine(line.rowId, { ...newLine(event.target.value as Line['tipo']), rowId: line.rowId })}><option value="servico">Serviço</option><option value="produto">Produto</option></select></td>
             <td><ErpAsyncCatalogSelect type={line.tipo} creatable value={line.itemId} selectedLabel={line.nome} placeholder="Selecione ou crie um novo item" onChange={(id, record) => updateLine(line.rowId, { itemId: id, nome: record.nome, valor: String(record.valor_padrao || 0) })} /></td>
             <td><input className="erp-field" maxLength={300} placeholder="Opcional" value={line.detalhes} onChange={event => updateLine(line.rowId, { detalhes: event.target.value })} /></td>
             <td><ErpMoneyInput aria-label="Quantidade" className="erp-field text-right" value={line.quantidade} onValue={value => updateLine(line.rowId, { quantidade: value })} /></td>
@@ -131,7 +131,7 @@ export function ContractForm({ open, onOpenChange, onSaved }: { open: boolean; o
           </tr>
         })}</tbody>
       </table></div>
-      <button type="button" className="mt-3 inline-flex items-center gap-1 text-[14px] font-medium text-[#1f6feb]" onClick={() => setLines(current => [...current, newLine(current[current.length - 1]?.tipo)])}><Plus className="size-4" />Adicionar item</button>
+      <button type="button" className="mt-3 inline-flex items-center gap-1 text-[14px] font-medium text-[#1f6feb]" onClick={() => setLines(current => [...current, newLine(tipo)])}><Plus className="size-4" />Adicionar item</button>
       <div className="mt-4"><ErpFormTotals title="Total de cada venda" items={[{ label: 'Descontos (R$)', value: brl(totals.discounts), tone: 'danger' }, { label: 'Total líquido (R$)', value: brl(totals.items), tone: 'strong' }]} /></div>
     </ErpFormSection>
 

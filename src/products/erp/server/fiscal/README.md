@@ -94,7 +94,7 @@ Saem de uma venda confirmada, sempre por um provedor real (o simulador não emit
 
 ## Regras fiscais (cenários)
 
-Tela em Vendas › Regras fiscais (`/api/erp/regras-fiscais`). Cada regra diz quando vale (operação: venda, devolução de venda
+Tela em Configurações › Fiscal e certificado › Regras fiscais (`/api/erp/regras-fiscais`). Cada regra diz quando vale (operação: venda, devolução de venda
 ou de compra; destino; UF; contribuinte; início do NCM; produto) e o que a NF-e leva (natureza, CFOP, CST/CSOSN, alíquota do
 ICMS, ICMS-ST por MVA, DIFAL, IPI, PIS/COFINS, classificação do IBS/CBS, observação). Campo vazio = vem do cadastro do produto.
 
@@ -115,7 +115,7 @@ realizada (210240, com justificativa) bloqueiam a importação. Manifestação s
 
 ## Todas as notas, lote, e-mail e contador
 
-Tela Vendas › Todas as notas (`/api/erp/documentos-fiscais`): NFS-e, NF-e, NFC-e, devoluções e notas de compra do mês,
+Tela Configurações › Contabilidade › Todas as notas (e Produtos › Notas fiscais de produto, só NF-e e NFC-e emitidas) (`/api/erp/documentos-fiscais`): NFS-e, NF-e, NFC-e, devoluções e notas de compra do mês,
 com filtros, resumo, arquivos e envio por e-mail. "Emitir NF-e em lote" (`/api/erp/notas-produto/lote`) cria e emite as
 notas das vendas escolhidas; repetir o lote com a mesma chave não emite duas vezes. Uma venda cuja nota foi recusada
 volta para a lista e é reenviada (a mesma nota, com os cadastros atuais) no lote repetido ou num lote novo. "Pacote do contador"

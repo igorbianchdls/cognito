@@ -71,6 +71,8 @@ type ServiceOrder = {
   versao: number;
   venda_id?: string | null;
   orcamento_id?: string | null;
+  venda_produtos_id?: string | null;
+  orcamento_produtos_id?: string | null;
 };
 type OrderItem = {
   rowId: string;
@@ -339,7 +341,7 @@ export function ServiceOrdersWorkspacePage() {
 
   return (
     <div className="flex min-h-full min-w-0 flex-col bg-white">
-      <ErpWorkspaceHeader section="Vendas" title="Ordens de serviço" menuItems={[{ label: "Atualizar dados", onSelect: () => void load() }]} />
+      <ErpWorkspaceHeader section="Serviços" title="Ordens de serviço" menuItems={[{ label: "Atualizar dados", onSelect: () => void load() }]} />
       <ErpActionBar actions={[
         ...(canManage ? [{ label: "Nova ordem de serviço", primary: true, icon: <Plus className="size-4" />, onClick: () => { reset(); setEditorOpen(true); } }] : []),
         { label: "Imprimir", onClick: () => window.print() },
@@ -655,9 +657,13 @@ export function ServiceOrdersWorkspacePage() {
                   ) : null,
                 )}
               </dl>
+              {!details.order.venda_id && !details.order.orcamento_id && new Set(details.items.map(item => item.tipo)).size > 1 ? <p className="rounded-md border border-[#e7e7e4] bg-[#fbfbfa] px-3 py-2 text-sm text-[#5f6670]">
+                Esta ordem tem peças e serviços: ao gerar o orçamento ou a venda, saem dois documentos, um de serviços e outro de produtos.</p> : null}
               {details.order.venda_id || details.order.orcamento_id ? <div className="flex flex-wrap gap-2">
-                {details.order.venda_id ? <Button variant="outline" onClick={() => void openLinkedDocument(String(details.order.venda_id))}>Abrir venda vinculada</Button> : null}
-                {details.order.orcamento_id ? <Button variant="outline" onClick={() => void openLinkedDocument(String(details.order.orcamento_id))}>Abrir orçamento vinculado</Button> : null}
+                {details.order.venda_id ? <Button variant="outline" onClick={() => void openLinkedDocument(String(details.order.venda_id))}>{details.order.venda_produtos_id ? 'Abrir venda de serviços' : 'Abrir venda vinculada'}</Button> : null}
+                {details.order.orcamento_id ? <Button variant="outline" onClick={() => void openLinkedDocument(String(details.order.orcamento_id))}>{details.order.orcamento_produtos_id ? 'Abrir orçamento de serviços' : 'Abrir orçamento vinculado'}</Button> : null}
+                {details.order.venda_produtos_id ? <Button variant="outline" onClick={() => void openLinkedDocument(String(details.order.venda_produtos_id))}>Abrir venda de produtos</Button> : null}
+                {details.order.orcamento_produtos_id ? <Button variant="outline" onClick={() => void openLinkedDocument(String(details.order.orcamento_produtos_id))}>Abrir orçamento de produtos</Button> : null}
               </div> : null}
               <SimpleTable title="Itens" rows={details.items} />
               <ErpHistoryPanel kind="ordens-servico" id={String(details.order.id)}/>

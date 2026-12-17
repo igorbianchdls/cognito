@@ -24,6 +24,10 @@ export type ErpOperationConfig = {
   fields?: ErpOperationField[]
   rowAction?: { label: string; resource: string; fields: ErpOperationField[] }
   processAction?: { label: string; endpoint: string }
+  /** Filtros fixos da página (`filter.<nome>`), como o tipo dos contratos (produtos ou serviços). */
+  fixedFilters?: Record<string, string>
+  /** Item do menu dono da página, quando não é a seção (ex.: Produtos, Serviços). */
+  menuLabel?: string
 }
 
 export const ERP_OPERATION_CONFIGS: Record<string, ErpOperationConfig> = {
@@ -132,7 +136,7 @@ export const ERP_OPERATION_CONFIGS: Record<string, ErpOperationConfig> = {
     ],
   },
   contratos: {
-    moduleId: 'contratos', resource: 'contratos', title: 'Contratos e vendas recorrentes',
+    moduleId: 'contratos', resource: 'contratos', title: 'Contratos e vendas recorrentes', fixedFilters: { tipo_item: 'servico' }, menuLabel: 'Serviços',
     description: 'Contratos ativos geram vendas em rascunho de forma idempotente na competência prevista.',
     primaryAction: 'Novo contrato', processAction: { label: 'Gerar vendas vencidas', endpoint: '/api/erp/contratos/processar' },
     columns: [
@@ -204,3 +208,6 @@ export const ERP_OPERATION_CONFIGS: Record<string, ErpOperationConfig> = {
     ],
   },
 }
+
+// Contratos de produtos: a mesma tela dos contratos, filtrada pelo tipo (no menu Produtos).
+ERP_OPERATION_CONFIGS['contratos-produtos'] = { ...ERP_OPERATION_CONFIGS.contratos, moduleId: 'contratos-produtos', fixedFilters: { tipo_item: 'produto' }, menuLabel: 'Produtos' }

@@ -69,7 +69,7 @@ export async function serviceOrderPage(input:{tenantId:number;query?:string;stat
   // Situação e cartão escolhido valem só para a tabela.
   const rowFilter=(status?` AND status=$${params.push(status)}`:'')+serviceOrderKpiClause(input.kpi);
   const base=`WITH base AS (SELECT ordens.id::text,ordens.numero,ordens.status,ordens.data_inicio,ordens.previsao_entrega,
-      ordens.equipamento,ordens.marca,ordens.modelo,ordens.total,ordens.versao,ordens.venda_id::text,ordens.orcamento_id::text,clientes.nome AS cliente,responsaveis.nome AS responsavel,
+      ordens.equipamento,ordens.marca,ordens.modelo,ordens.total,ordens.versao,ordens.venda_id::text,ordens.orcamento_id::text,ordens.venda_produtos_id::text,ordens.orcamento_produtos_id::text,clientes.nome AS cliente,responsaveis.nome AS responsavel,
       (SELECT count(*)::int FROM erp.ordens_servico_itens i WHERE i.empresa_id=ordens.empresa_id AND i.ordem_servico_id=ordens.id AND i.excluido_em IS NULL) AS itens
     FROM erp.ordens_servico ordens JOIN erp.entidades clientes ON clientes.empresa_id=ordens.empresa_id AND clientes.id=ordens.cliente_id
     LEFT JOIN erp.entidades responsaveis ON responsaveis.empresa_id=ordens.empresa_id AND responsaveis.id=ordens.responsavel_id

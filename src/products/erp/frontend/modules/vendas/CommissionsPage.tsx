@@ -73,7 +73,7 @@ export function CommissionsPage() {
   const total = (key: 'valor' | 'liberado' | 'pago' | 'a_pagar') => currency(sumMoney(summary.map(row => Number(row[key]))))
 
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
-    <ErpWorkspaceHeader section="Vendas" title="Comissões" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
+    <ErpWorkspaceHeader section="Comissões e metas" title="Comissões" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
     <ErpActionBar actions={tab === 'regras' ? [{ label: 'Nova regra', primary: true, icon: <Plus className="size-4" />, onClick: () => editRule() }] : []} />
     <ErpFilterBar>
       <ErpSegmentedField label="Ver" value={tab} options={[['apagar', 'Comissões a pagar'], ['regras', 'Regras']]} onChange={setTab} />
