@@ -72,6 +72,18 @@ function CamposAnuncio({ f, set, pastas }: { f: Formulario; set: (f: Formulario)
   </div>
 }
 
+const linkOk = (v: string) => { if (!v.trim()) return true; try { return ['http:', 'https:'].includes(new URL(v.trim()).protocol) } catch { return false } }
+const ACEITOS = ['video/mp4', 'video/quicktime', 'video/webm', 'image/jpeg', 'image/png', 'image/webp', 'image/gif']
+/** As mesmas regras do servidor, conferidas antes de enviar os arquivos. */
+function conferir(f: Formulario, arquivos: File[]) {
+  if (arquivos.some(a => !ACEITOS.includes(a.type))) return 'Envie um vídeo (MP4, MOV, WEBM) ou uma imagem (JPG, PNG, WEBP, GIF).'
+  if (arquivos.some(a => a.size > 500 * 1024 * 1024)) return 'Cada arquivo precisa ter até 500 MB.'
+  if (arquivos.length > 1 && arquivos.some(a => a.type.startsWith('video/'))) return 'Carrossel aceita só imagens. Envie o vídeo sozinho.'
+  if (!linkOk(f.link_destino) || !linkOk(f.link_origem)) return 'Link inválido: use um endereço que comece com http.'
+  if (f.iniciado_em && f.encerrado_em && f.encerrado_em < f.iniciado_em) return 'A data de fim não pode ser antes do início.'
+  return ''
+}
+
 /** Salvar anúncio: escolhe os arquivos (1 = vídeo ou imagem; vários = carrossel), envia direto ao armazenamento e grava. */
 function SalvarAnuncio({ pastas, pastaAtual, onClose, onSaved }: { pastas: Pasta[]; pastaAtual: string | null; onClose: () => void; onSaved: () => void }) {
   const [arquivos, setArquivos] = useState<File[]>([])
@@ -80,6 +92,8 @@ function SalvarAnuncio({ pastas, pastaAtual, onClose, onSaved }: { pastas: Pasta
   async function salvar(event: FormEvent) {
     event.preventDefault()
     if (!arquivos.length) { setErro('Escolha o vídeo ou as imagens do anúncio.'); return }
+    const problema = conferir(f, arquivos)
+    if (problema) { setErro(problema); return }
     setSalvando(true); setErro('')
     try {
       const enviados = []
@@ -219,7 +233,7 @@ export function SwipeFileView() {
         <button type="button" onClick={() => { setPasta(p.id); setPagina(1) }} aria-current={pasta === p.id ? 'page' : undefined}
           className={`flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm ${pasta === p.id ? 'bg-[#f2f2ef] font-medium' : 'hover:bg-[#f7f7f5]'}`}>
           <Folder className="size-4 shrink-0" /><span className="truncate">{p.nome}</span><span className="ml-auto text-xs text-[#8e867b]">{p.total}</span></button>
-        {podeEditar ? <span className="hidden gap-0.5 group-hover:flex">
+        {podeEditar ? <span className="flex gap-0.5 opacity-60 group-hover:opacity-100 focus-within:opacity-100">
           <button type="button" aria-label={`Renomear ${p.nome}`} onClick={() => void pastaAcao('renomear', p)} className="rounded p-1 hover:bg-[#f2f2ef]"><Pencil className="size-3.5" /></button>
           <button type="button" aria-label={`Excluir ${p.nome}`} onClick={() => void pastaAcao('excluir', p)} className="rounded p-1 hover:bg-[#f2f2ef]"><X className="size-3.5" /></button>
         </span> : null}
@@ -244,6 +258,9 @@ export function SwipeFileView() {
         </div>
         <label className="relative min-w-[220px] flex-1"><Search className="absolute left-2.5 top-2.5 size-4 text-[#8e867b]" />
           <input aria-label="Buscar" className={`${input} pl-8`} placeholder="Buscar por marca, texto, etiqueta ou anotação" value={busca} onChange={e => { setBusca(e.target.value); setPagina(1) }} /></label>
+        <select aria-label="Pasta" className={`${select} md:hidden`} value={pasta ?? ''} onChange={e => { if (e.target.value === '__nova') { void pastaAcao('criar'); return } setPasta(e.target.value || null); setPagina(1) }}>
+          <option value="">Todas as pastas</option>{pastas.map(p => <option key={p.id} value={p.id}>{p.nome} ({p.total})</option>)}{podeEditar ? <option value="__nova">+ Nova pasta</option> : null}
+        </select>
         <select aria-label="Formato" className={select} value={formato} onChange={e => { setFormato(e.target.value); setPagina(1) }}><option value="">Todos os formatos</option>{Object.entries(FORMATOS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         <select aria-label="Plataforma" className={select} value={plataforma} onChange={e => { setPlataforma(e.target.value); setPagina(1) }}><option value="">Todas as plataformas</option>{Object.entries(PLATAFORMAS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         {dados?.marcas.length ? <select aria-label="Marca" className={select} value={marca} onChange={e => { setMarca(e.target.value); setPagina(1) }}><option value="">Todas as marcas</option>{dados.marcas.map(m => <option key={m} value={m}>{m}</option>)}</select> : null}
@@ -262,7 +279,7 @@ export function SwipeFileView() {
 
       {dados?.anuncios.length ? <>
         <p className="mt-3 text-sm text-[#8e867b]">{dados.total} anúncio{dados.total === 1 ? '' : 's'}</p>
-        <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] sm:gap-4">
           {dados.anuncios.map(a => <button key={a.id} type="button" onClick={() => setAberto(a.id)} className="overflow-hidden rounded-lg border border-[#e4e4e7] bg-white text-left transition hover:shadow-md" aria-label={`Abrir anúncio ${a.marca || 'sem marca'}`}>
             <div className="relative"><Previa midia={a.midias[0]} />
               {a.formato === 'carrossel' ? <span className="absolute right-2 top-2 rounded bg-black/60 px-1.5 py-0.5 text-[11px] text-white">{a.qtd_midias} imagens</span> : null}</div>

@@ -1,6 +1,6 @@
 // Swipe File (Marketing › Swipe): anúncios guardados pela equipe, em pastas. Tudo por empresa (workspace_id = organização
 // do Clerk). As tabelas ficam no schema swipe e são lidas pelo servidor; quem pode ver ou mudar é conferido aqui com
-// acesso.can_read / acesso.can_write (papel). Os arquivos vão do navegador direto ao bucket privado "swipe" por um link
+// acesso.can_read / acesso.can_write (papel). Tirar um anúncio apaga o registro e os arquivos. Os arquivos vão do navegador direto ao bucket privado "swipe" por um link
 // de envio assinado (vídeos passam do limite de corpo das funções) e voltam por URL assinada de 1 hora.
 import { randomUUID } from 'node:crypto'
 import type { Person, Query } from '@/products/crm/server/core/db'
@@ -133,6 +133,7 @@ export async function salvarAnuncio(quem: Person, body: Record<string, unknown>,
     if (!caminho.startsWith(quem.orgId + '/') || caminho.includes('..') || !MIMES[mime]) throw new MarketingError('Arquivo inválido.')
     return { caminho, mime, tipo: MIMES[mime], ordem, tamanho: Number(a.tamanho) > 0 ? Math.round(Number(a.tamanho)) : null }
   })
+  if (midias.length > 1 && midias.some(m => m.tipo === 'video')) throw new MarketingError('Carrossel aceita só imagens. Envie o vídeo sozinho.')
   const send = deps.send ?? fetch
   for (const m of midias) if (!(await arquivoExiste(m.caminho, send))) throw new MarketingError('O envio do arquivo não terminou. Envie de novo.', 409, 'ARQUIVO_AUSENTE')
   const c = campos(body)
@@ -237,11 +238,21 @@ export async function atualizarAnuncio(quem: Person, id: string, body: Record<st
   return obterAnuncio(quem, anuncio, deps)
 }
 
-/** Tira o anúncio do Swipe File (os arquivos ficam no bucket; a exclusão é lógica). */
+/** Tira o anúncio do Swipe File: apaga os arquivos do armazenamento e o registro (com as mídias e as pastas). */
 export async function excluirAnuncio(quem: Person, id: string, deps: AdsDeps) {
   await acesso(quem, deps, true)
-  const rows = await deps.db.service('UPDATE swipe.anuncios SET excluido_em = now() WHERE workspace_id = $1 AND id = $2 AND excluido_em IS NULL RETURNING id', [quem.orgId, uuid(id, 'Anúncio')])
+  const q = deps.db.service, anuncio = uuid(id, 'Anúncio')
+  const arquivos = (await q<{ caminho: string }>(
+    'SELECT m.caminho FROM swipe.midias m JOIN swipe.anuncios a ON a.id = m.anuncio_id WHERE a.workspace_id = $1 AND a.id = $2', [quem.orgId, anuncio])).map(r => r.caminho)
+  const rows = await q('DELETE FROM swipe.anuncios WHERE workspace_id = $1 AND id = $2 RETURNING id', [quem.orgId, anuncio])
   if (!rows.length) throw new MarketingError('Anúncio não encontrado.', 404)
+  if (arquivos.length) {
+    // Falha ao apagar o arquivo não desfaz a exclusão: o registro já saiu e o arquivo fica sem uso no bucket.
+    const s = storage()
+    await (deps.send ?? fetch)(`${s.base}/storage/v1/object/${SWIPE_BUCKET}`, {
+      method: 'DELETE', headers: { ...s.headers, 'content-type': 'application/json' }, body: JSON.stringify({ prefixes: arquivos }), cache: 'no-store',
+    }).catch(() => null)
+  }
   return { ok: true }
 }
 
