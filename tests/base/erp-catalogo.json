@@ -1,5 +1,5 @@
 {
- "date": "2026-12-18T04:58:38.789Z",
+ "date": "2026-12-18T18:41:21.122Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -62560,6 +62560,9 @@
   },
   {
    "version": "20261218121000"
+  },
+  {
+   "version": "20261218130000"
   },
   {
    "version": "m4b.sql"

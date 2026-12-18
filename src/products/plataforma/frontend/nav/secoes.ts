@@ -38,6 +38,12 @@ export const sections: Section[] = [
     ],
   },
   {
+    // Swipe (dezembro de 2026): anúncios guardados pela equipe para se inspirar. Concorrentes e Biblioteca entram aqui depois.
+    id: "swipe", title: "Swipe", items: [
+      { title: "Swipe File", url: "/marketing/swipe", icon: IconPhoto },
+    ],
+  },
+  {
     id: "automacoes", title: "Automações", items: [
       { title: "Jornadas", url: "/automacoes/jornadas", icon: IconBolt },
       { title: "E-mail", url: "/automacoes/email", icon: IconMail },
@@ -257,7 +263,7 @@ export type ProdutoId = "erp" | "marketing" | "automacoes" | "atendimento" | "cr
 export type Produto = { id: ProdutoId; nome: string; inicio: string; secoes: SecaoId[]; caminhos: string[] }
 export const produtos: Produto[] = [
   { id: "erp", nome: "ERP", inicio: "/erp", secoes: ["inicio", "vendas", "financeiro", "compras", "estoque", "relatorios", "cadastros", "ajustes"], caminhos: ["/erp"] },
-  { id: "marketing", nome: "Marketing", inicio: "/marketing/editor", secoes: ["marketing", "anuncios"], caminhos: ["/marketing", "/drive"] },
+  { id: "marketing", nome: "Marketing", inicio: "/marketing/editor", secoes: ["marketing", "swipe", "anuncios"], caminhos: ["/marketing", "/drive"] },
   { id: "automacoes", nome: "Automações", inicio: "/automacoes/jornadas", secoes: ["automacoes"], caminhos: ["/automacoes"] },
   { id: "atendimento", nome: "Atendimento", inicio: "/atendimento", secoes: ["atendimento"], caminhos: ["/atendimento"] },
   { id: "crm", nome: "CRM", inicio: "/crm/contatos", secoes: ["crm"], caminhos: ["/crm"] },

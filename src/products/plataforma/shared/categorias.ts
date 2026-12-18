@@ -13,14 +13,14 @@ export const categoriaInfo: Record<Categoria, { nome: string; descricao: string 
 }
 
 /** Sections of the menu (their ids in nav/secoes.ts). */
-export type SecaoId = 'inicio' | 'vendas' | 'compras' | 'estoque' | 'financeiro' | 'relatorios' | 'cadastros' | 'ajustes' | 'marketing' | 'notas' | 'analytics' | 'atendimento' | 'crm' | 'automacoes' | 'anuncios'
+export type SecaoId = 'inicio' | 'vendas' | 'compras' | 'estoque' | 'financeiro' | 'relatorios' | 'cadastros' | 'ajustes' | 'marketing' | 'notas' | 'analytics' | 'atendimento' | 'crm' | 'automacoes' | 'anuncios' | 'swipe'
 
 /** The sections each category shows, in the order they appear. */
 export const secoesPorCategoria: Record<Categoria, SecaoId[]> = {
-  marketing: ['marketing', 'automacoes', 'anuncios', 'notas', 'analytics', 'atendimento', 'crm'],
+  marketing: ['marketing', 'swipe', 'automacoes', 'anuncios', 'notas', 'analytics', 'atendimento', 'crm'],
   gestao: ['inicio', 'vendas', 'financeiro', 'compras', 'estoque', 'relatorios', 'cadastros', 'ajustes'],
   atendimento: ['atendimento', 'crm', 'automacoes'],
-  completo: ['marketing', 'automacoes', 'anuncios', 'notas', 'analytics', 'inicio', 'vendas', 'financeiro', 'compras', 'estoque', 'relatorios', 'cadastros', 'ajustes', 'atendimento', 'crm'],
+  completo: ['marketing', 'swipe', 'automacoes', 'anuncios', 'notas', 'analytics', 'inicio', 'vendas', 'financeiro', 'compras', 'estoque', 'relatorios', 'cadastros', 'ajustes', 'atendimento', 'crm'],
 }
 
 /** Where the app opens (the "/" address) for each category. */
