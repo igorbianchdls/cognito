@@ -7,7 +7,12 @@ import { UserProfile } from "@clerk/nextjs";
 import {
   ArrowRight,
   Bot,
+  BookOpen,
+  Boxes,
   Building2,
+  FileUp,
+  Landmark,
+  ShoppingCart,
   KeyRound,
   Loader2,
   MessageCircle,
@@ -44,6 +49,7 @@ import type {
 } from "@/products/auth/shared/settingsContracts";
 import { CategoriaConfig } from "@/products/plataforma/frontend/empresa/CategoriaConfig";
 import { ConfirmacoesIa } from "@/products/auth/frontend/components/ConfirmacoesIa";
+import { ErpSettingsSection, type ErpSettingsSectionId } from "@/products/erp/frontend/modules/configuracoes/ErpSettingsSections";
 
 type SettingsPanelProps = {
   initialState: SettingsState;
@@ -76,17 +82,33 @@ const ERP_PROFILES: Array<[ErpAccessProfile, string]> = [
   ["contador", "Contador"],
 ];
 
-const NAV_ITEMS: Array<{
-  icon: LucideIcon;
-  label: string;
-  hint: string;
-  value: SettingsSection;
-}> = [
-  { icon: User, label: "Minha conta", hint: "Perfil, senha e login", value: "conta" },
-  { icon: Building2, label: "Empresa", hint: "Dados, categoria e integrações", value: "empresa" },
-  { icon: Users, label: "Membros e acessos", hint: "Quem entra e o que pode fazer", value: "membros" },
-  { icon: Bot, label: "IA e chat", hint: "Quando a IA confirma antes de gravar", value: "ia" },
+type NavItem = { icon: LucideIcon; label: string; hint: string; value: SettingsSection };
+
+// Uma página só, como no Conta Azul: o geral da conta e da empresa e, abaixo, as configurações do ERP.
+const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
+  {
+    title: "Geral",
+    items: [
+      { icon: User, label: "Minha conta", hint: "Perfil, senha e login", value: "conta" },
+      { icon: Building2, label: "Empresa", hint: "Dados, categoria e integrações", value: "empresa" },
+      { icon: Users, label: "Membros e acessos", hint: "Quem entra e o que pode fazer", value: "membros" },
+      { icon: Bot, label: "IA e chat", hint: "Quando a IA confirma antes de gravar", value: "ia" },
+      { icon: KeyRound, label: "Tokens", hint: "Acesso para agentes e sistemas", value: "tokens" },
+    ],
+  },
+  {
+    title: "ERP",
+    items: [
+      { icon: ReceiptText, label: "Notas fiscais", hint: "Dados fiscais, certificado e regras", value: "notas" },
+      { icon: ShoppingCart, label: "Vendas", hint: "E-mail de venda e orçamento", value: "vendas" },
+      { icon: Boxes, label: "Estoque", hint: "Verificar estoque na venda", value: "estoque" },
+      { icon: Landmark, label: "Financeiro", hint: "Aprovações, cobrança e pagamentos", value: "financeiro" },
+      { icon: BookOpen, label: "Contabilidade", hint: "Plano de contas e fechamentos", value: "contabilidade" },
+      { icon: FileUp, label: "Importar e exportar", hint: "Planilhas e rotinas", value: "importar" },
+    ],
+  },
 ];
+const ERP_SECTIONS: SettingsSection[] = ["notas", "vendas", "estoque", "financeiro", "contabilidade", "importar"];
 
 function getInitials(name: string | null | undefined, email: string) {
   const source = name || email;
@@ -352,28 +374,33 @@ export default function SettingsPanel({
             <p className="mt-0.5 truncate text-sm text-slate-600">{state.workspace.name}</p>
           </div>
         ) : null}
-        <nav aria-label="Seções das configurações" className="grid gap-1">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeSection === item.value;
-            return (
-              <button
-                aria-current={isActive ? "page" : undefined}
-                className={`flex items-start gap-3 rounded-lg px-3 py-2.5 text-left transition ${
-                  isActive ? "bg-white text-slate-950 shadow-sm ring-1 ring-slate-200" : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
-                }`}
-                key={item.value}
-                onClick={() => choose(item.value)}
-                type="button"
-              >
-                <Icon className="mt-0.5 size-4 shrink-0" />
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium">{item.label}</span>
-                  <span className="hidden text-xs text-slate-500 md:block">{item.hint}</span>
-                </span>
-              </button>
-            );
-          })}
+        <nav aria-label="Seções das configurações" className="grid gap-4">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.title} className="grid gap-1">
+              <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{group.title}</p>
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeSection === item.value;
+                return (
+                  <button
+                    aria-current={isActive ? "page" : undefined}
+                    className={`flex items-start gap-3 rounded-lg px-3 py-2 text-left transition ${
+                      isActive ? "bg-white text-slate-950 shadow-sm ring-1 ring-slate-200" : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
+                    }`}
+                    key={item.value}
+                    onClick={() => choose(item.value)}
+                    type="button"
+                  >
+                    <Icon className="mt-0.5 size-4 shrink-0" />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium">{item.label}</span>
+                      <span className="hidden text-xs text-slate-500 md:block">{item.hint}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </nav>
       </aside>
 
@@ -482,14 +509,8 @@ export default function SettingsPanel({
                 </Card>
               </form>
               <CategoriaConfig />
-              <Card title="Integrações e ajustes" description="Configurações que ficam em cada produto.">
+              <Card title="Integrações e ajustes" description="Configurações que ficam em cada produto. As do ERP estão no menu ao lado.">
                 <div className="divide-y divide-slate-100">
-                  <ShortcutRow
-                    href="/erp/vendas/dados-fiscais"
-                    icon={ReceiptText}
-                    title="Fiscal e certificado"
-                    description="Dados fiscais, certificado digital A1 e emissão de notas (ERP)."
-                  />
                   <ShortcutRow
                     href="/atendimento/canais"
                     icon={MessageCircle}
@@ -497,10 +518,10 @@ export default function SettingsPanel({
                     description="Conectar os canais da caixa de entrada."
                   />
                   <ShortcutRow
-                    href="/configuracoes/api"
-                    icon={KeyRound}
-                    title="Tokens"
-                    description="Acesso para agentes de IA e outros sistemas."
+                    href="/crm/configuracoes"
+                    icon={Users}
+                    title="CRM e Atendimento"
+                    description="Etiquetas, respostas rápidas, horário, equipes e IA da caixa de entrada."
                   />
                 </div>
               </Card>
@@ -630,6 +651,27 @@ export default function SettingsPanel({
           ) : null}
 
           {activeSection === "ia" ? <ConfirmacoesIa /> : null}
+
+          {activeSection === "tokens" ? (
+            <>
+              <div>
+                <h2 className="text-xl font-semibold tracking-tight text-slate-950">Tokens</h2>
+                <p className="mt-1 text-sm text-slate-600">Chaves para agentes de IA e outros sistemas usarem o ERP, o CRM e os outros produtos.</p>
+              </div>
+              <Card title="Tokens de acesso">
+                <ShortcutRow
+                  href="/configuracoes/api"
+                  icon={KeyRound}
+                  title="Gerenciar tokens"
+                  description="Criar, ver o uso e revogar as chaves da empresa."
+                />
+              </Card>
+            </>
+          ) : null}
+
+          {ERP_SECTIONS.includes(activeSection) ? (
+            <ErpSettingsSection key={activeSection} section={activeSection as ErpSettingsSectionId} />
+          ) : null}
         </div>
       </div>
     </div>

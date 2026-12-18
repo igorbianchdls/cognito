@@ -84,7 +84,7 @@ export type ErpModuleId =
   | 'orcamento'
   | 'metas-vendas' | 'regras-fiscais' | 'documentos-fiscais'
   | 'aprovacoes' | 'fluxo-projetado' | 'cartoes-corporativos' | 'lembretes-cobranca' | 'sugestao-compra'
-  | 'lotes' | 'numeros-serie' | 'analise-estoque' | 'entregas'
+  | 'lotes' | 'numeros-serie' | 'analise-estoque'
 
 export type ErpEntityFieldType = 'text' | 'email' | 'tel' | 'number' | 'date' | 'select' | 'textarea' | 'checkboxes'
 

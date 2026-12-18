@@ -20,7 +20,6 @@ import { financialTitleDeleteBody } from '../contracts/financialTitles'
 import { approvalConfigSchema, approvalDecisionSchema } from '../../server/core/approvalsRepository'
 import { cardEntrySchema, cardImportSchema, cardInvoiceCloseSchema, cardSchema } from '../../server/financeiro/corporateCardsRepository'
 import { reminderConfigSchema, reminderSendSchema } from '../../server/financeiro/collectionReminders'
-import { deliveryUpdateSchema, DELIVERY_STATUSES } from '../../server/vendas/deliveriesRepository'
 import { purchaseSuggestionOrderSchema } from '../../server/compras/purchaseSuggestionsRepository'
 
 import { fiscalSettingsSchema as fiscal_fiscalSettings_fiscalSettingsSchema } from '../../server/fiscal/settings'
@@ -614,15 +613,7 @@ function gestao(): OperacaoErp[] {
       descricao: 'Envia o lembrete de uma parcela agora. E-mail sai pelo ERP (precisa estar ligado); WhatsApp devolve o link wa.me com a mensagem para a pessoa abrir e enviar.',
       corpo: () => descrito(reminderSendSchema, { parcela_id: 'Parcela a receber (consultar_lembretes_cobranca ou consultar_financeiro).', canal: 'email ou whatsapp.' }),
       destino: { modulo: h('lembretes-cobranca/send'), params: sem }, ferramenta: { nome: 'enviar_lembrete_cobranca', nova: true } },
-    // Entregas e vendedor
-    { id: 'entregas.listar', grupo: 'Vendas', titulo: 'Separação e entrega', metodo: 'GET', caminho: '/vendas/entregas', escopo: 'leitura', capacidade: 'erp.vendas.visualizar',
-      descricao: 'Vendas confirmadas com produtos e a situação da entrega (pendente, separado, despachado, entregue, retirado), rastreio, previsão e atrasos.',
-      parametros: () => z.object({ status: z.enum([...DELIVERY_STATUSES, 'abertas', 'todas']).optional().describe('Situação (padrão: abertas = ainda não entregues).'), busca: z.string().max(100).optional().describe('Cliente ou número da venda.') }).strict(),
-      destino: { modulo: h('entregas/index'), params: sem }, ferramenta: { nome: 'listar_entregas', nova: true } },
-    { id: 'entregas.atualizar', grupo: 'Vendas', titulo: 'Atualizar entrega', metodo: 'POST', caminho: '/vendas/entregas', escopo: 'escrita', capacidade: 'erp.vendas.gerenciar',
-      descricao: 'Avança a entrega de uma ou mais vendas (separado → despachado → entregue, ou retirado), com rastreio e previsão. Passo fora da ordem é recusado.',
-      corpo: () => descrito(deliveryUpdateSchema, { venda_ids: 'Vendas (até 100).', status: 'Nova situação.', codigo_rastreio: 'Código de rastreio.', url_rastreio: 'Link https de rastreio.', previsao_entrega: 'Data prevista (AAAA-MM-DD).', observacao: 'Observação.' }),
-      destino: { modulo: h('entregas/index'), params: sem }, ferramenta: { nome: 'atualizar_entregas', nova: true } },
+    // Vendedor
     { id: 'vendas.painel_vendedor', grupo: 'Vendas', titulo: 'Painel do vendedor', metodo: 'GET', caminho: '/vendas/painel-vendedor', escopo: 'leitura', capacidade: 'erp.vendas.visualizar',
       descricao: 'Do vendedor (o da pessoa conectada, pelo e-mail, ou o escolhido): vendido no mês, meta, quanto falta, previsão do mês, comissão prevista, orçamentos abertos e o ranking da equipe.',
       parametros: () => z.object({ mes: mes('Mês (AAAA-MM); padrão: o atual.').optional(), vendedor_id: z.number().int().positive().optional().describe('Vendedor (buscar_cadastros tipo vendedores).') }).strict(),

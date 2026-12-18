@@ -23,6 +23,11 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      // ERP mais enxuto, como no Conta Azul (dezembro de 2026): Devoluções virou filtro e ação da venda; Separação e
+      // entrega e Empréstimos saíram; o cartão de crédito abre pela conta em Contas bancárias.
+      { source: '/erp/vendas/devolucoes', destination: '/erp/vendas/pedidos?devolucao=com', permanent: false },
+      { source: '/erp/vendas/entregas', destination: '/erp/vendas/pedidos', permanent: false },
+      { source: '/erp/financeiro/emprestimos', destination: '/erp/financeiro/contas-a-pagar', permanent: false },
       // Atendimento, Automação e CRM viraram um produto só, o CRM (novembro de 2026): links antigos continuam funcionando.
       { source: '/inbox', destination: '/atendimento', permanent: true },
       // A caixa de entrada virou o produto Atendimento (dezembro de 2026), em /atendimento; /crm?c=… continua abrindo a conversa.

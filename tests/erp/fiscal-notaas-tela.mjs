@@ -171,7 +171,7 @@ try{
  })
  await passo('celular',async()=>{
   await page.keyboard.press('Escape');await page.setViewportSize({width:390,height:844});await page.reload();await page.waitForLoadState('networkidle')
-  await page.getByRole('link',{name:'Dados fiscais'}).click();await page.waitForURL(/dados-fiscais/);await page.waitForLoadState('networkidle')
+  await page.getByRole('link',{name:'Configurar notas fiscais'}).click();await page.waitForURL(/secao=notas/);await page.getByRole('link',{name:/Dados fiscais e certificado/}).click();await page.waitForURL(/dados-fiscais/);await page.waitForLoadState('networkidle')
   await passo3().getByText('Provedor de emissão').scrollIntoViewIfNeeded();await shot('celular-provedor')
   const w=await page.evaluate(()=>document.documentElement.scrollWidth);if(w>395)throw new Error('rolagem lateral '+w)
  })

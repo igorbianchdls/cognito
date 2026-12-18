@@ -1,6 +1,6 @@
 // The sections of the Otto menu and the shortcuts of "Novo". Each ERP item shows only to profiles with its capability.
 import {
-  IconActivity, IconAdjustments, IconCertificate, IconChartPie, IconHome, IconReportAnalytics, IconTarget, IconApi, IconAppWindow, IconArchive, IconArrowsExchange, IconBasket, IconBrandInstagram, IconBrandWhatsapp, IconForms, IconMail, IconMessage2, IconPhoto, IconBellRinging, IconBolt, IconBook, IconBriefcase, IconBriefcase2, IconBug, IconBuildingSkyscraper, IconBulb, IconCalendar, IconCalendarDollar, IconCashBanknote, IconCategory, IconChartArea, IconChartAreaLine, IconCoin, IconCompass, IconCreditCard, IconDatabase, IconFileAnalytics, IconFileImport, IconFileText, IconFilter, IconFlag, IconFlame, IconHeadphones, IconLayoutDashboard, IconMessageCircle, IconMessageQuestion, IconPlayerPlay, IconShoppingCart, IconSparkles2, IconSpeakerphone, IconTag, IconTransfer, IconTruck, IconUser, IconUsers, IconUsersGroup, IconVideo, IconWorld,
+  IconActivity, IconAdjustments, IconChartPie, IconHome, IconReportAnalytics, IconTarget, IconApi, IconAppWindow, IconArchive, IconArrowsExchange, IconBasket, IconBrandInstagram, IconBrandWhatsapp, IconForms, IconMail, IconMessage2, IconPhoto, IconBellRinging, IconBolt, IconBriefcase, IconBriefcase2, IconBug, IconBuildingSkyscraper, IconBulb, IconCalendar, IconCalendarDollar, IconCashBanknote, IconCategory, IconChartArea, IconChartAreaLine, IconCoin, IconCompass, IconCreditCard, IconDatabase, IconFileAnalytics, IconFileText, IconFilter, IconFlag, IconFlame, IconHeadphones, IconLayoutDashboard, IconMessageCircle, IconMessageQuestion, IconPlayerPlay, IconShoppingCart, IconSparkles2, IconSpeakerphone, IconTag, IconTransfer, IconTruck, IconUser, IconUsers, IconUsersGroup, IconVideo, IconWorld,
 } from "@tabler/icons-react"
 
 import type { ErpCapability } from "@/products/erp/shared/professionalContracts"
@@ -91,10 +91,10 @@ export const sections: Section[] = [
     // Como no Conta Azul, não há "Vendas" no menu: a venda é de produtos ou de serviços, e cada um tem as suas abas.
     id: "vendas", title: "", items: [
       {
-        // Orçamentos, vendas, contratos, entregas, devoluções, parcelas e NF-e de produtos.
+        // Orçamentos, vendas, contratos, parcelas e NF-e de produtos (a devolução se registra pela venda).
         title: "Produtos", url: "/erp/vendas/pedidos", icon: IconShoppingCart, capability: "erp.vendas.visualizar",
-        activePaths: ["/erp/vendas/orcamentos", "/erp/vendas/pedidos", "/erp/vendas/contratos-produtos", "/erp/vendas/entregas", "/erp/vendas/devolucoes", "/erp/vendas/parcelas-produtos", "/erp/vendas/notas-produto"],
-        tabs: [{ title: "Orçamentos", url: "/erp/vendas/orcamentos" }, { title: "Vendas de produtos", url: "/erp/vendas/pedidos" }, { title: "Contratos", url: "/erp/vendas/contratos-produtos" }, { title: "Entregas", url: "/erp/vendas/entregas" }, { title: "Devoluções", url: "/erp/vendas/devolucoes" }, { title: "Parcelas a receber", url: "/erp/vendas/parcelas-produtos" }, { title: "Notas fiscais de produto", url: "/erp/vendas/notas-produto" }],
+        activePaths: ["/erp/vendas/orcamentos", "/erp/vendas/pedidos", "/erp/vendas/contratos-produtos", "/erp/vendas/parcelas-produtos", "/erp/vendas/notas-produto"],
+        tabs: [{ title: "Orçamentos", url: "/erp/vendas/orcamentos" }, { title: "Vendas de produtos", url: "/erp/vendas/pedidos" }, { title: "Contratos", url: "/erp/vendas/contratos-produtos" }, { title: "Parcelas a receber", url: "/erp/vendas/parcelas-produtos" }, { title: "Notas fiscais de produto", url: "/erp/vendas/notas-produto" }],
       },
       {
         // Orçamentos, vendas, contratos, OS, parcelas e NFS-e de serviços.
@@ -190,25 +190,18 @@ export const sections: Section[] = [
     ],
   },
   {
-    // Como a empresa funciona: ajusta-se uma vez e de vez em quando (o que se escolhe no dia a dia fica em Cadastros).
+    // Uma página só de Configurações (como no Conta Azul), a mesma da engrenagem; as telas do ERP que ela abre
+    // (fiscal, contabilidade, importação) acendem este item.
     id: "ajustes", title: "Configurações", items: [
       {
-        title: "Fiscal e certificado", url: "/erp/vendas/dados-fiscais", icon: IconCertificate, capability: "erp.vendas.visualizar",
-        activePaths: ["/erp/vendas/dados-fiscais", "/erp/vendas/regras-fiscais"],
-        tabs: [{ title: "Regras fiscais", url: "/erp/vendas/regras-fiscais" }],
+        title: "Configurações", url: "/configuracoes?secao=notas", icon: IconAdjustments,
+        activePaths: ["/configuracoes", "/erp/vendas/dados-fiscais", "/erp/vendas/regras-fiscais", "/erp/cadastros/contas-contabeis", "/erp/financeiro/fechamentos",
+          "/erp/vendas/documentos-fiscais", "/erp/cadastros/importacoes", "/erp/cadastros/automacoes"],
+        tabs: [{ title: "Notas fiscais e certificado", url: "/configuracoes?secao=notas" }, { title: "E-mail de venda", url: "/configuracoes?secao=vendas" },
+          { title: "Verificar estoque ao criar venda", url: "/configuracoes?secao=estoque" }, { title: "Aprovações e lembretes", url: "/configuracoes?secao=financeiro" },
+          { title: "Plano de contas e fechamentos", url: "/configuracoes?secao=contabilidade" }, { title: "Importar e exportar", url: "/configuracoes?secao=importar" },
+          { title: "Tokens", url: "/configuracoes/api?produto=erp" }],
       },
-      {
-        title: "Contabilidade", url: "/erp/cadastros/contas-contabeis", icon: IconBook, capability: "erp.financeiro.visualizar",
-        activePaths: ["/erp/cadastros/contas-contabeis", "/erp/financeiro/fechamentos", "/erp/vendas/documentos-fiscais"],
-        tabs: [{ title: "Plano de contas", url: "/erp/cadastros/contas-contabeis" }, { title: "Fechamentos", url: "/erp/financeiro/fechamentos" }, { title: "Todas as notas", url: "/erp/vendas/documentos-fiscais" }],
-      },
-      {
-        title: "Importar e exportar", url: "/erp/cadastros/importacoes", icon: IconFileImport, capability: "erp.cadastros.visualizar",
-        activePaths: ["/erp/cadastros/importacoes", "/erp/cadastros/automacoes"],
-        tabs: [{ title: "Rotinas e recorrências", url: "/erp/cadastros/automacoes" }],
-      },
-      // As chaves valem para todos os produtos e ficam em Configurações; aqui é o atalho com o ERP já marcado.
-      { title: "Tokens", url: "/configuracoes/api?produto=erp", icon: IconApi },
     ],
   },
   ...(RECURSOS.notas ? [{

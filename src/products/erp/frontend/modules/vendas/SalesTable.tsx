@@ -1,7 +1,6 @@
 "use client";
 
 import { FileCheck2, Loader2 } from "lucide-react";
-import { useRouter } from "next/navigation";
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -16,17 +15,18 @@ import { SaleRecord, currency } from './salesWorkspaceModel';
 const NOTE_STATUS: Record<string, string> = { nao_emitida: 'Não emitida', pronta_emissao: 'Pronta para emitir', processando: 'Emitindo', emitida: 'Emitida', falha: 'Com falha', cancelada: 'Cancelada' };
 
 // Vendas e orçamentos na mesma tabela; as ações de cada linha ("Ações ▾") dependem do tipo do documento.
-export function SalesTable({ records, loading, showSaleColumns, canManage, page, totalRecords, setPage, selectedIds, setSelectedIds, openDetails, openFiscalPreflight, openProductInvoice, openEdit, runQuoteAction, runAction, openFulfill }: {
+export function SalesTable({ records, loading, showSaleColumns, canManage, page, totalRecords, setPage, selectedIds, setSelectedIds, openDetails, openFiscalPreflight, openProductInvoice, openEdit, openReturns, openEmail, runQuoteAction, runAction, openFulfill }: {
   records: SaleRecord[]; loading: boolean; showSaleColumns: boolean; canManage: boolean; page: number; totalRecords: number;
   setPage: (page: number) => void;
   selectedIds: Set<string>; setSelectedIds: (ids: Set<string>) => void;
   openDetails: (record: SaleRecord) => Promise<void>; openFiscalPreflight: (record: SaleRecord) => Promise<void>;
   openProductInvoice: (record: SaleRecord) => void;
+  openReturns: (record: SaleRecord, register: boolean) => void;
+  openEmail: (record: SaleRecord) => void;
   openEdit: (record: SaleRecord) => Promise<void>; openFulfill: (record: SaleRecord) => Promise<void>;
   runQuoteAction: (record: SaleRecord, action: "enviar" | "aprovar" | "recusar" | "cancelar" | "converter") => Promise<void>;
   runAction: (record: SaleRecord, action: "confirmar" | "cancelar") => Promise<void>;
 }) {
-  const router = useRouter();
   const columns = showSaleColumns ? 10 : 8;
   const allSelected = records.length > 0 && records.every(record => selectedIds.has(record.id));
   return (
@@ -74,6 +74,7 @@ export function SalesTable({ records, loading, showSaleColumns, canManage, page,
                   <ErpRowActions items={[
                     { label: 'Ver detalhes', onClick: () => void openDetails(record) },
                     canManage && draft && { label: isQuote ? 'Editar orçamento' : 'Editar venda', onClick: () => void openEdit(record) },
+                    canManage && record.status !== 'cancelada' && { label: 'Enviar por e-mail', onClick: () => openEmail(record) },
                     canManage && isQuote && openQuote && { label: 'Registrar envio', onClick: () => void runQuoteAction(record, 'enviar') },
                     canManage && isQuote && openQuote && { label: 'Aprovar', onClick: () => void runQuoteAction(record, 'aprovar') },
                     canManage && isQuote && record.situacao === 'aprovado' && { label: 'Converter em venda', onClick: () => void runQuoteAction(record, 'converter') },
@@ -82,7 +83,8 @@ export function SalesTable({ records, loading, showSaleColumns, canManage, page,
                     canManage && !isQuote && record.status === 'confirmada' && ['pendente', 'parcial'].includes(record.atendimento_status) && { label: 'Registrar atendimento', onClick: () => void openFulfill(record) },
                     !isQuote && { label: 'Pré-validação fiscal', onClick: () => void openFiscalPreflight(record) },
                     !isQuote && record.status === 'confirmada' && { label: 'Nota fiscal (NF-e)', onClick: () => openProductInvoice(record) },
-                    canManage && !isQuote && !["rascunho", "cancelada", "cancelado"].includes(record.status) && { label: 'Registrar devolução', onClick: () => router.push(`/erp/vendas/devolucoes?venda=${record.id}`) },
+                    canManage && !isQuote && !["rascunho", "cancelada", "cancelado"].includes(record.status) && { label: 'Registrar devolução', onClick: () => openReturns(record, true) },
+                    !isQuote && record.tem_devolucao && { label: 'Ver devoluções', onClick: () => openReturns(record, false) },
                     canManage && !isQuote && record.status !== 'cancelada' && { label: 'Cancelar venda', destructive: true, onClick: () => void runAction(record, 'cancelar') },
                   ]} />
                 </TableCell>

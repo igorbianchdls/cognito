@@ -1,5 +1,5 @@
 {
- "date": "2026-12-18T02:26:29.011Z",
+ "date": "2026-12-18T04:21:14.682Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -6634,6 +6634,104 @@
    "column_default": null,
    "numeric_precision": 64,
    "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_empresa",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_empresa",
+   "column_name": "verificar_estoque_venda",
+   "data_type": "boolean",
+   "udt_name": "bool",
+   "is_nullable": "NO",
+   "column_default": "false",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_empresa",
+   "column_name": "email_venda_assunto",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'{documento} {numero} - {empresa}'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_empresa",
+   "column_name": "email_venda_mensagem",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'Olá, {cliente}.\n\nSegue o resumo da {documento} {numero}, no valor de {valor}.\n\n{itens}\n\n{link}\n\nQualquer dúvida, é só responder este e-mail.\n\n{empresa}'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_empresa",
+   "column_name": "email_venda_responder_para",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_empresa",
+   "column_name": "atualizado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_empresa",
+   "column_name": "atualizado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
    "is_identity": "NO",
    "is_generated": "NEVER",
    "generation_expression": null
@@ -35302,6 +35400,38 @@
   },
   {
    "schema": "erp",
+   "table_name": "configuracoes_empresa",
+   "name": "configuracoes_email_assunto_tamanho",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((length(email_venda_assunto) >= 3) AND (length(email_venda_assunto) <= 200)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "configuracoes_empresa",
+   "name": "configuracoes_email_mensagem_tamanho",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((length(email_venda_mensagem) >= 10) AND (length(email_venda_mensagem) <= 4000)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "configuracoes_empresa",
+   "name": "configuracoes_empresa_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE CASCADE"
+  },
+  {
+   "schema": "erp",
+   "table_name": "configuracoes_empresa",
+   "name": "configuracoes_empresa_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (empresa_id)"
+  },
+  {
+   "schema": "erp",
    "table_name": "configuracoes_fiscais",
    "name": "configuracoes_fiscais_aliquota_cbs_check",
    "type": "c",
@@ -46230,6 +46360,13 @@
   },
   {
    "schemaname": "erp",
+   "tablename": "configuracoes_empresa",
+   "indexname": "configuracoes_empresa_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX configuracoes_empresa_pkey ON erp.configuracoes_empresa USING btree (empresa_id)"
+  },
+  {
+   "schemaname": "erp",
    "tablename": "configuracoes_fiscais",
    "indexname": "configuracoes_fiscais_empresa_ambiente_provedor_idx",
    "tablespace": null,
@@ -50645,6 +50782,26 @@
   },
   {
    "schemaname": "erp",
+   "tablename": "configuracoes_empresa",
+   "policyname": "configuracoes_empresa_select",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "SELECT",
+   "qual": "(shared.has_erp_capability(empresa_id, 'erp.vendas.visualizar'::text) OR shared.has_erp_capability(empresa_id, 'erp.estoque.visualizar'::text) OR shared.has_erp_capability(empresa_id, 'erp.configuracoes.gerenciar'::text))",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "configuracoes_empresa",
+   "policyname": "configuracoes_empresa_write",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "ALL",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.configuracoes.gerenciar'::text)",
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.configuracoes.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
    "tablename": "configuracoes_fiscais",
    "policyname": "configuracoes_fiscais_delete_policy",
    "permissive": "PERMISSIVE",
@@ -54142,6 +54299,14 @@
   {
    "schema": "erp",
    "relname": "conciliacoes_bancarias_itens",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "configuracoes_empresa",
    "relrowsecurity": true,
    "relforcerowsecurity": false,
    "relkind": "r",
@@ -58923,6 +59088,30 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "configuracoes_empresa",
+   "grantee": "erp_runtime",
+   "privilege_type": "DELETE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_empresa",
+   "grantee": "erp_runtime",
+   "privilege_type": "INSERT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_empresa",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_empresa",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
    "table_name": "configuracoes_fiscais",
    "grantee": "erp_runtime",
    "privilege_type": "DELETE"
@@ -62330,6 +62519,9 @@
   },
   {
    "version": "20261218100000"
+  },
+  {
+   "version": "20261218110000"
   },
   {
    "version": "m4b.sql"

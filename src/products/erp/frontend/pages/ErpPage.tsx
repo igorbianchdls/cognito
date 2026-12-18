@@ -19,7 +19,6 @@ import { PurchaseWorkspacePage } from '@/products/erp/frontend/modules/compras/P
 import { PurchaseInvoicesPage } from '@/products/erp/frontend/modules/compras/PurchaseInvoicesPage'
 import { CommissionsPage } from '@/products/erp/frontend/modules/vendas/CommissionsPage'
 import { PriceTablesPage } from '@/products/erp/frontend/modules/vendas/PriceTablesPage'
-import { SaleReturnsPage } from '@/products/erp/frontend/modules/vendas/SaleReturnsPage'
 import {ServiceInvoicesPage} from '@/products/erp/frontend/modules/vendas/ServiceInvoicesPage'
 import { FiscalSettingsPage } from '@/products/erp/frontend/modules/vendas/FiscalSettingsPage'
 import { PayablesWorkspacePage } from '@/products/erp/frontend/modules/financeiro/PayablesWorkspacePage'
@@ -39,7 +38,6 @@ import { PurchaseSuggestionsPage } from '@/products/erp/frontend/modules/compras
 import { StockAnalysisPage } from '@/products/erp/frontend/modules/estoque/StockAnalysisPage'
 import { LotsPage } from '@/products/erp/frontend/modules/estoque/LotsPage'
 import { SerialNumbersPage } from '@/products/erp/frontend/modules/estoque/SerialNumbersPage'
-import { DeliveriesPage } from '@/products/erp/frontend/modules/vendas/DeliveriesPage'
 import { ReceivedInvoicesPage } from '@/products/erp/frontend/modules/compras/ReceivedInvoicesPage'
 import { SalesWorkspacePage } from '@/products/erp/frontend/modules/vendas/SalesWorkspacePage'
 import { StatementPage } from '@/products/erp/frontend/modules/financeiro/StatementPage'
@@ -123,7 +121,7 @@ function ErpPageContent({
   const usesWorkspaceChrome =
     (sectionConfig.id === 'financeiro' && ['contas-a-pagar', 'contas-a-receber', 'extrato', 'formas-pagamento', 'orcamento', 'fechamentos', 'aprovacoes', 'fluxo-projetado', 'lembretes-cobranca', 'cartoes-corporativos'].includes(moduleConfig?.id ?? '')) ||
     (sectionConfig.id === 'cadastros' && ['centros-custo', 'unidades-medida', 'marcas'].includes(moduleConfig?.id ?? '')) ||
-    (sectionConfig.id === 'vendas' && ['orcamentos', 'pedidos', 'orcamentos-servicos', 'vendas-servicos', 'contratos-produtos', 'parcelas-produtos', 'parcelas-servicos', 'notas-produto', 'ordens-servico', 'contratos','notas-fiscais', 'dados-fiscais', 'documentos-fiscais', 'regras-fiscais', 'devolucoes', 'tabelas-preco', 'gestao-comissoes', 'metas-vendas', 'entregas'].includes(moduleConfig?.id ?? '')) ||
+    (sectionConfig.id === 'vendas' && ['orcamentos', 'pedidos', 'orcamentos-servicos', 'vendas-servicos', 'contratos-produtos', 'parcelas-produtos', 'parcelas-servicos', 'notas-produto', 'ordens-servico', 'contratos','notas-fiscais', 'dados-fiscais', 'documentos-fiscais', 'regras-fiscais', 'tabelas-preco', 'gestao-comissoes', 'metas-vendas'].includes(moduleConfig?.id ?? '')) ||
     ['compras', 'estoque'].includes(sectionConfig.id) || Boolean(entityConfig)
 
   return (
@@ -159,8 +157,6 @@ function ErpPageContent({
               <LotsPage />
             ) : sectionConfig.id === 'estoque' && moduleConfig?.id === 'numeros-serie' ? (
               <SerialNumbersPage />
-            ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'entregas' ? (
-              <DeliveriesPage />
             ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'dados-fiscais' ? (
               <FiscalSettingsPage />
             ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'notas-fiscais' ? (
@@ -169,8 +165,6 @@ function ErpPageContent({
               <FiscalDocumentsPage />
             ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'regras-fiscais' ? (
               <FiscalRulesPage />
-            ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'devolucoes' ? (
-              <SaleReturnsPage />
             ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'tabelas-preco' ? (
               <PriceTablesPage />
             ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'gestao-comissoes' ? (

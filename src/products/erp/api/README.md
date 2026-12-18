@@ -204,6 +204,7 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/conciliacao/sugestoes` | GET | session | 1 MiB | `erp.financeiro.visualizar` |
 | `/api/erp/conciliacao/transacoes/[id]/desfazer` | POST | session | 1 MiB | `erp.financeiro.gerenciar` |
 | `/api/erp/conciliacao/transacoes/[id]/ignorar` | POST | session | 1 MiB | `erp.financeiro.gerenciar` |
+| `/api/erp/configuracoes` | GET, PUT | session | 0.0625 MiB | `erp.configuracoes.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/consultas` | GET | session | 1 MiB | `erp.cadastros.visualizar` |
 | `/api/erp/contas-pagar-parcelas/[id]/baixar` | POST | session | 1 MiB | `erp.financeiro.baixar` |
 | `/api/erp/contas-receber-parcelas/[id]/baixar` | POST | session | 1 MiB | `erp.financeiro.baixar` |
@@ -290,12 +291,12 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/vendas/[id]/cancelar` | POST | session | 1 MiB | `erp.vendas.gerenciar` |
 | `/api/erp/vendas/[id]/confirmar` | POST | session | 1 MiB | `erp.vendas.gerenciar` |
 | `/api/erp/vendas/[id]/devolucoes` | GET, POST | session | 1 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
+| `/api/erp/vendas/[id]/email` | GET, POST | session | 0.0625 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/vendas/[id]/faturar-parcial` | POST | none | 1 MiB | Sessão / regra dinâmica |
 | `/api/erp/vendas/[id]/faturar` | POST | none | 1 MiB | Sessão / regra dinâmica |
 | `/api/erp/vendas/[id]/pre-validacao-fiscal` | GET | session | 1 MiB | `erp.vendas.visualizar` |
 | `/api/erp/vendas/[id]` | GET, PATCH, DELETE | session | 1 MiB | `erp.estoque.visualizar`, `erp.financeiro.visualizar`, `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/vendas/catalogos` | GET | session | 1 MiB | `erp.vendas.visualizar` |
-| `/api/erp/vendas/entregas` | GET, POST | session | 0.0625 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/vendas/painel-vendedor` | GET | session | 0.0625 MiB | `erp.vendas.visualizar` |
 | `/api/erp/vendas` | GET, POST | session | 1 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
 <!-- API-CATALOG:END -->

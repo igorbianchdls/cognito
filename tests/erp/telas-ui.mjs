@@ -52,7 +52,7 @@ const salvar = () => page.getByRole('button', { name: 'Salvar', exact: true }).c
 const novo = async opcao => { await menu.getByRole('button', { name: 'Novo' }).click(); await page.getByRole('menuitem', { name: opcao }).click() }
 
 try {
-  await check('Menu: grupos na ordem, Configurações com o fiscal, recolher e lembrar, recolher um grupo', async () => {
+  await check('Menu: grupos na ordem, Configurações num item só, recolher e lembrar um grupo', async () => {
     await abrir('/erp')
     const titulos = await menu.locator('[role=group]').evaluateAll(gs => gs.map(g => g.getAttribute('aria-label')).filter(Boolean))
     assert.deepEqual(titulos, ['Financeiro', 'Compras', 'Estoque', 'Relatórios', 'Cadastros', 'Configurações'])
@@ -62,13 +62,12 @@ try {
     // Cadastros: o que se escolhe no dia a dia; Configurações: como a empresa funciona.
     for (const item of ['Categorias e centros de custo', 'Formas de pagamento']) await itemMenu(item).waitFor()
     await itemMenu('Estoque').waitFor(); assert.equal(await itemMenu('Tabelas de preço').count(), 0, 'tabelas de preço viraram aba de Produtos')
-    for (const item of ['Fiscal e certificado', 'Contabilidade', 'Importar e exportar', 'Tokens']) await itemMenu(item).waitFor()
-    await menu.getByRole('button', { name: 'Configurações', exact: true }).click()
-    assert.equal(await itemMenu('Fiscal e certificado').count(), 0, 'Configurações recolhido')
-    await page.reload(); await page.waitForLoadState('networkidle')
-    assert.equal(await itemMenu('Fiscal e certificado').count(), 0, 'a escolha fica guardada')
-    await menu.getByRole('button', { name: 'Configurações', exact: true }).click()
-    await itemMenu('Fiscal e certificado').click(); await page.waitForURL(/dados-fiscais/); await page.waitForLoadState('networkidle')
+    // Configurações é um item só (como no Conta Azul): abre a página de Configurações nas seções do ERP.
+    for (const item of ['Fiscal e certificado', 'Contabilidade', 'Importar e exportar', 'Tokens']) assert.equal(await itemMenu(item).count(), 0, item + ' foi para a página de Configurações')
+    await itemMenu('Configurações').click(); await page.waitForURL(/\/configuracoes\?secao=notas/); await page.waitForLoadState('networkidle')
+    await page.getByRole('heading', { name: 'Notas fiscais', level: 2 }).waitFor()
+    await page.getByRole('link', { name: /Dados fiscais e certificado/ }).click(); await page.waitForURL(/dados-fiscais/); await page.waitForLoadState('networkidle')
+    assert.equal(await itemMenu('Configurações').getAttribute('aria-current'), 'page', 'as telas do ERP que a página abre acendem o item')
     await page.getByRole('heading', { name: 'Fiscal e certificado' }).first().waitFor()
     await page.getByRole('heading', { name: /Certificado digital/ }).first().waitFor()
     // Unidades e marcas viraram abas de Produtos; centros de custo, aba de Categorias.
@@ -87,7 +86,7 @@ try {
     assert.equal(await itemMenu('Contas a pagar').getAttribute('aria-current'), 'page')
   })
 
-  await check('Configurações da conta: em português, três seções e atalhos para o fiscal e os canais', async () => {
+  await check('Configurações: em português, seções da conta e do ERP e atalhos para os canais', async () => {
     await abrir('/configuracoes')
     await page.getByRole('heading', { name: 'Configurações', level: 1 }).waitFor()
     const secoes = page.getByRole('navigation', { name: 'Seções das configurações' })
@@ -96,7 +95,9 @@ try {
     await page.getByLabel('Nome completo').waitFor(); await page.getByRole('heading', { name: 'Segurança e login' }).waitFor()
     await secoes.getByRole('button', { name: /^Empresa/ }).click()
     await page.getByLabel('Nome da empresa').waitFor(); await page.getByText('Categoria da empresa').waitFor()
-    assert.equal(await page.getByRole('link', { name: /Fiscal e certificado/ }).getAttribute('href'), '/erp/vendas/dados-fiscais')
+    assert.equal(await page.getByRole('link', { name: /CRM e Atendimento/ }).getAttribute('href'), '/crm/configuracoes')
+    // As configurações do ERP ficam na mesma página, como no Conta Azul.
+    for (const nome of ['Tokens', 'Notas fiscais', 'Vendas', 'Estoque', 'Financeiro', 'Contabilidade', 'Importar e exportar']) await secoes.getByRole('button', { name: new RegExp('^' + nome) }).waitFor()
     await page.getByRole('link', { name: /WhatsApp, Instagram e Messenger/ }).waitFor()
     assert.match(page.url(), /secao=empresa/)
     await page.screenshot({ path: resolve(shots, 'configuracoes-empresa.png'), fullPage: true })
@@ -285,9 +286,9 @@ try {
   })
   await check('Produtos e Serviços: cada um com as suas abas, venda mista como no Conta Azul, Compras sem abas com cartões que filtram', async () => {
     await abrir('/erp/vendas/pedidos')
-    for (const item of ['Ordens de serviço', 'Contratos', 'Devoluções', 'Notas fiscais', 'Notas de compra']) assert.equal(await itemMenu(item).count(), 0, item)
+    for (const item of ['Ordens de serviço', 'Contratos', 'Devoluções', 'Entregas', 'Notas fiscais', 'Notas de compra']) assert.equal(await itemMenu(item).count(), 0, item)
     assert.equal(await itemMenu('Produtos').getAttribute('aria-current'), 'page')
-    for (const aba of ['Orçamentos', 'Vendas de produtos', 'Contratos', 'Entregas', 'Devoluções', 'Parcelas a receber', 'Notas fiscais de produto']) await page.getByRole('button', { name: aba, exact: true }).first().waitFor()
+    for (const aba of ['Orçamentos', 'Vendas de produtos', 'Contratos', 'Parcelas a receber', 'Notas fiscais de produto']) await page.getByRole('button', { name: aba, exact: true }).first().waitFor()
     await page.getByRole('heading', { name: 'Vendas de produtos' }).first().waitFor()
     // Como no Conta Azul: os dois botões nas duas listas, e o filtro "Tipo de item" já aplicado.
     for (const botao of ['Nova venda de produto', 'Nova venda de serviço', 'Novo orçamento']) await page.getByRole('button', { name: botao, exact: true }).first().waitFor()
@@ -321,14 +322,14 @@ try {
     await abrir('/erp/vendas/metas-vendas')
     assert.equal(await itemMenu('Comissões e metas').getAttribute('aria-current'), 'page')
     await page.getByRole('button', { name: 'Comissões', exact: true }).first().waitFor()
-    // Tabelas de preço em Produtos; regras fiscais em Fiscal e certificado.
+    // Tabelas de preço em Produtos; regras fiscais e todas as notas acendem Configurações.
     await abrir('/erp/vendas/tabelas-preco')
     assert.equal(await itemMenu('Catálogo de produtos').getAttribute('aria-current'), 'page')
     await page.getByRole('button', { name: 'Kits', exact: true }).first().waitFor()
     await abrir('/erp/vendas/regras-fiscais')
-    assert.equal(await itemMenu('Fiscal e certificado').getAttribute('aria-current'), 'page')
+    assert.equal(await itemMenu('Configurações').getAttribute('aria-current'), 'page')
     await abrir('/erp/vendas/documentos-fiscais')
-    assert.equal(await itemMenu('Contabilidade').getAttribute('aria-current'), 'page')
+    assert.equal(await itemMenu('Configurações').getAttribute('aria-current'), 'page')
     await page.getByRole('button', { name: 'Plano de contas', exact: true }).first().waitFor()
     // Compras: um item, sem abas; os cartões filtram e as notas abrem pelos botões.
     await abrir('/erp/compras/pedidos-compra')
@@ -736,7 +737,7 @@ try {
     assert.ok(notas.some(n => Number(n.valor_total) === 250 && n.status === 'rascunho'), JSON.stringify(notas).slice(0, 300))
   })
 
-  await check('Devolução pela tela: escolhe a venda entregue, devolve 1 unidade e gera crédito ao cliente', async () => {
+  await check('Devolução pela venda: Ações › Registrar devolução devolve 1 unidade e gera crédito; Ver devoluções e o filtro Com devolução mostram', async () => {
     const criada = (await postApi('/api/erp/vendas', { values: { cliente_id: 101, data_venda: hojeISO, categoria_id: 102, conta_financeira_id: 101, local_estoque_id: 101,
       itens: [{ tipo: 'produto', item_id: 101, quantidade: 2, valor_unitario: 20 }] } }, 'telas-devolucao')).data.record
     for (const acaoVenda of ['confirmar', 'atender']) {
@@ -744,17 +745,58 @@ try {
       assert.equal((await postApi(`/api/erp/vendas/${criada.id}/${acaoVenda}`, { values: { expectedVersion: Number(atual.versao) } })).status, 200, acaoVenda)
     }
     const venda = (await api('/api/erp/vendas?pageSize=50')).data.records.find(v => String(v.id) === String(criada.id))
-    await abrir('/erp/vendas/devolucoes')
-    await page.getByRole('button', { name: 'Registrar devolução' }).first().click()
-    await dialogo().getByLabel('Pesquisar venda').fill(venda.numero)
-    await dialogo().getByLabel('Venda', { exact: true }).selectOption({ index: 1 })
+    // Sem aba própria (como no Conta Azul): a devolução sai da linha da venda.
+    await abrir('/erp/vendas/pedidos')
+    assert.equal(await page.getByRole('button', { name: 'Devoluções', exact: true }).count(), 0, 'sem aba Devoluções')
+    const linhaVenda = page.getByRole('row').filter({ hasText: venda.numero }).first()
+    await linhaVenda.getByRole('button', { name: /Ações/ }).click()
+    await page.getByRole('menuitem', { name: 'Registrar devolução' }).click()
     await dialogo().getByRole('spinbutton').first().fill('1').catch(async () => dialogo().locator('input[type=number], input[inputmode=decimal]').first().fill('1'))
     await dialogo().getByText('Gerar crédito para o cliente').click()
     await dialogo().getByLabel('Motivo').fill('Produto com defeito')
     await dialogo().getByRole('button', { name: 'Registrar devolução' }).click()
-    await dialogo().waitFor({ state: 'detached' })
+    // Salva e abre as devoluções da venda, com o crédito.
+    await page.getByRole('heading', { name: `Devoluções da venda ${venda.numero}` }).waitFor()
+    await dialogo().getByText('Crédito').first().waitFor()
+    await page.screenshot({ path: resolve(shots, 'venda-devolucoes.png') })
+    await page.keyboard.press('Escape')
+    await abrir('/erp/vendas/devolucoes'); await page.waitForURL(/devolucao=com/)
+    await page.getByRole('row').filter({ hasText: venda.numero }).first().waitFor()
     const devolucoes = (await api('/api/erp/devolucoes?pageSize=10')).data.records
     assert.ok(devolucoes.some(d => (d.tratamento ?? '').includes('credito') || Number(d.credito_disponivel) > 0), JSON.stringify(devolucoes).slice(0, 300))
+  })
+
+  await check('Configurações do ERP: modelo do e-mail, verificar estoque ao criar venda e Enviar por e-mail na venda', async () => {
+    // Vendas: o modelo do e-mail fica em Configurações (como no Conta Azul).
+    await abrir('/configuracoes?secao=vendas')
+    await page.getByRole('heading', { name: 'Vendas', level: 2 }).waitFor()
+    await page.getByLabel('Assunto').fill('Pedido {numero} da {empresa}')
+    await page.getByRole('button', { name: 'Salvar modelo' }).click(); await page.getByRole('status').filter({ hasText: 'Salvo.' }).waitFor()
+    await page.screenshot({ path: resolve(shots, 'configuracoes-vendas.png'), fullPage: true })
+    // Estoque: ligado, a venda não passa do disponível; o orçamento não verifica.
+    await abrir('/configuracoes?secao=estoque')
+    await page.getByRole('switch', { name: 'Verificar estoque ao criar venda' }).click(); await page.getByRole('status').filter({ hasText: 'Salvo.' }).waitFor()
+    assert.equal(await page.getByRole('switch', { name: 'Verificar estoque ao criar venda' }).getAttribute('aria-checked'), 'true')
+    await page.screenshot({ path: resolve(shots, 'configuracoes-estoque.png'), fullPage: true })
+    const muito = { cliente_id: 101, data_venda: hojeISO, categoria_id: 102, conta_financeira_id: 101, local_estoque_id: 101, itens: [{ tipo: 'produto', item_id: 101, quantidade: 99999, valor_unitario: 20 }] }
+    const recusada = await postApi('/api/erp/vendas', { values: muito }, 'telas-estoque-venda')
+    assert.equal(recusada.status, 409, JSON.stringify(recusada.data).slice(0, 300)); assert.equal(recusada.data.error.code, 'INSUFFICIENT_STOCK')
+    assert.match(recusada.data.error.message, /estoque insuficiente/)
+    assert.ok([200, 201].includes((await postApi('/api/erp/vendas', { values: { ...muito, tipo_documento: 'orcamento' } }, 'telas-estoque-orcamento')).status), 'orçamento não verifica')
+    const atual = (await api('/api/erp/configuracoes')).data.config
+    assert.equal((await api('/api/erp/configuracoes', { method: 'PUT', body: JSON.stringify({ ...atual, verificar_estoque_venda: false }) })).status, 200)
+    // Enviar por e-mail: abre com o modelo; sem SES no servidor, diz que o envio não foi ligado.
+    const venda = (await api('/api/erp/vendas?pageSize=50')).data.records.find(v => v.status === 'confirmada')
+    await abrir('/erp/vendas/pedidos')
+    await page.getByRole('row').filter({ hasText: venda.numero }).first().getByRole('button', { name: /Ações/ }).click()
+    await page.getByRole('menuitem', { name: 'Enviar por e-mail' }).click()
+    await page.getByRole('heading', { name: new RegExp('Enviar venda ' + venda.numero) }).waitFor()
+    assert.match(await dialogo().getByLabel('Assunto').inputValue(), new RegExp('^Pedido ' + venda.numero))
+    await dialogo().getByLabel('Para').fill('cliente@exemplo.com.br')
+    await page.screenshot({ path: resolve(shots, 'venda-enviar-email.png') })
+    await dialogo().getByRole('button', { name: 'Enviar e-mail' }).click()
+    await dialogo().getByRole('alert').filter({ hasText: /ainda não foi ligado/ }).waitFor()
+    await page.keyboard.press('Escape')
   })
 
   await check('Transferência entre contas pela tela: sai de uma conta e entra na outra', async () => {

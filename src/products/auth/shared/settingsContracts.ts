@@ -71,5 +71,10 @@ export type UpdateMemberInput = {
 };
 
 /** Seções da página /configuracoes (?secao=). */
-export type SettingsSection = "conta" | "empresa" | "membros" | "ia";
-export const SETTINGS_SECTIONS: SettingsSection[] = ["conta", "empresa", "membros", "ia"];
+export type SettingsSection =
+  | "conta" | "empresa" | "membros" | "ia" | "tokens"
+  | "notas" | "vendas" | "estoque" | "financeiro" | "contabilidade" | "importar";
+export const SETTINGS_SECTIONS: SettingsSection[] = [
+  "conta", "empresa", "membros", "ia", "tokens",
+  "notas", "vendas", "estoque", "financeiro", "contabilidade", "importar",
+];

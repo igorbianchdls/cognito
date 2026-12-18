@@ -700,6 +700,24 @@ export const ERP_API_ROUTES = [
     "transportOnlyFiscal": false
   },
   {
+    "path": "/api/erp/configuracoes",
+    "route": "src/app/api/erp/configuracoes/route.ts",
+    "handler": "src/products/erp/api/handlers/configuracoes/index.ts",
+    "methods": [
+      "GET",
+      "PUT"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.configuracoes.gerenciar",
+      "erp.vendas.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
     "path": "/api/erp/consultas",
     "route": "src/app/api/erp/consultas/route.ts",
     "handler": "src/products/erp/api/handlers/consultas/index.ts",
@@ -2151,6 +2169,24 @@ export const ERP_API_ROUTES = [
     "transportOnlyFiscal": false
   },
   {
+    "path": "/api/erp/vendas/[id]/email",
+    "route": "src/app/api/erp/vendas/[id]/email/route.ts",
+    "handler": "src/products/erp/api/handlers/vendas/email.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.vendas.gerenciar",
+      "erp.vendas.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
     "path": "/api/erp/vendas/[id]/faturar-parcial",
     "route": "src/app/api/erp/vendas/[id]/faturar-parcial/route.ts",
     "handler": "src/products/erp/api/handlers/vendas/faturar-parcial.ts",
@@ -2225,24 +2261,6 @@ export const ERP_API_ROUTES = [
     "authentication": "session",
     "maxBodyBytes": 1048576,
     "capabilities": [
-      "erp.vendas.visualizar"
-    ],
-    "permissionRule": "Capabilities vary by method; see handler.",
-    "idempotency": "Business-operation rules; see handler.",
-    "transportOnlyFiscal": false
-  },
-  {
-    "path": "/api/erp/vendas/entregas",
-    "route": "src/app/api/erp/vendas/entregas/route.ts",
-    "handler": "src/products/erp/api/handlers/entregas/index.ts",
-    "methods": [
-      "GET",
-      "POST"
-    ],
-    "authentication": "session",
-    "maxBodyBytes": 65536,
-    "capabilities": [
-      "erp.vendas.gerenciar",
       "erp.vendas.visualizar"
     ],
     "permissionRule": "Capabilities vary by method; see handler.",

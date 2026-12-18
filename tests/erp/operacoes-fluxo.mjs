@@ -1,5 +1,5 @@
 // Aprovações, sugestão de compra, lote/validade (FEFO), número de série, curva ABC, cartão corporativo,
-// fluxo de caixa projetado, lembretes de cobrança, separação/entrega, nota automática e painel do vendedor, ponta a
+// fluxo de caixa projetado, lembretes de cobrança, nota automática e painel do vendedor, ponta a
 // ponta sobre a estrutura da produção (tests/base/erp-catalogo.json) num Postgres em memória. Nada sai da máquina:
 // o e-mail (Amazon SES) é falso e local.
 import assert from 'node:assert/strict'
@@ -66,7 +66,6 @@ async function main(){
  const cards=load('@/products/erp/server/financeiro/corporateCardsRepository')
  const projection=load('@/products/erp/server/financeiro/projectedCashFlow')
  const reminders=load('@/products/erp/server/financeiro/collectionReminders')
- const deliveries=load('@/products/erp/server/vendas/deliveriesRepository')
  const seller=load('@/products/erp/server/vendas/sellerDashboard')
  const autoInvoice=load('@/products/erp/server/vendas/autoInvoice')
  const hoje=(await one('SELECT erp.hoje()::text AS d')).d
@@ -241,23 +240,14 @@ async function main(){
   await assert.rejects(as(()=>reminders.saveReminderConfig(1,3,{...queue.config,ativo:false}),3),'leitura não altera')
  })
 
- // ---------------- separação e entrega, painel do vendedor
- await check('entrega: venda confirmada nasce a separar; separa, despacha com rastreio e entrega; passo inválido é recusado',async()=>{
+ // ---------------- painel do vendedor
+ await check('venda confirmada de teste (V-1) para o painel do vendedor e a nota automática',async()=>{
   await db.query('BEGIN')
   const sale=await one(`INSERT INTO erp.vendas(empresa_id,cliente_id,vendedor_id,numero,data_venda,status,tipo_documento,subtotal,total,frete,modalidade_frete) VALUES(1,101,501,'V-1',erp.hoje(),'rascunho','venda',600,600,0,'sem_frete') RETURNING id`)
   await db.query(`INSERT INTO erp.vendas_itens(empresa_id,venda_id,produto_id,descricao,quantidade,valor_unitario,desconto,total) VALUES(1,$1,303,'Parafuso',600,1,0,600)`,[sale.id])
   await db.query(`INSERT INTO erp.vendas_recebimentos_previstos(empresa_id,venda_id,numero_parcela,data_vencimento,valor) VALUES(1,$1,1,erp.hoje()+30,600)`,[sale.id])
   await db.query(`UPDATE erp.vendas SET status='confirmada',confirmada_em=now(),atendimento_status='pendente' WHERE id=$1`,[sale.id])
   await db.query('COMMIT')
-  const open=await as(()=>deliveries.listDeliveries(1,{status:'abertas'}))
-  assert.equal(open.records[0].entrega_status,'pendente');assert.equal(open.totais.pendente,1)
-  await as(()=>deliveries.updateDeliveries(1,1,{venda_ids:[Number(sale.id)],status:'separado'}))
-  await as(()=>deliveries.updateDeliveries(1,1,{venda_ids:[Number(sale.id)],status:'despachado',codigo_rastreio:'AB123BR',url_rastreio:'https://rastreio.example/AB123BR',previsao_entrega:'2030-01-10'}))
-  await assert.rejects(as(()=>deliveries.updateDeliveries(1,1,{venda_ids:[Number(sale.id)],status:'retirado'})),error=>error.code==='INVALID_STATE')
-  await as(()=>deliveries.updateDeliveries(1,1,{venda_ids:[Number(sale.id)],status:'entregue'}))
-  const row=await one(`SELECT entrega_status,codigo_rastreio,separado_em IS NOT NULL AS s,despachado_em IS NOT NULL AS d,entregue_em IS NOT NULL AS e FROM erp.vendas WHERE id=$1`,[sale.id])
-  assert.deepEqual([row.entrega_status,row.codigo_rastreio,row.s,row.d,row.e],['entregue','AB123BR',true,true,true])
-  await assert.rejects(as(()=>deliveries.updateDeliveries(1,3,{venda_ids:[Number(sale.id)],status:'despachado'}),3),'leitura não altera')
  })
 
  await check('painel do vendedor: abre no vendedor com o e-mail do usuário; meta, vendido, falta e comissão prevista do mês',async()=>{

@@ -1,14 +1,11 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Loader2, Undo2 } from 'lucide-react'
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { ErpKpiCards, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
-import { ErpActionBar, ErpEmptyState, ErpFilterBar, ErpRowActions, ErpSearchField, ErpSegmentedField } from '@/products/erp/frontend/components/ErpListControls'
-import { listKpiCards, type KpiValues } from '@/products/erp/shared/listKpis'
-import { ErpListPagination } from '@/products/erp/frontend/components/ErpListPagination'
+import { ErpEmptyState, ErpRowActions } from '@/products/erp/frontend/components/ErpListControls'
 import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone'
 import { sumMoney } from '@/products/erp/shared/erpMoney'
 import { SaleProductInvoiceDialog, type ReturnInvoiceSource } from './SaleProductInvoiceDialog'
@@ -30,70 +27,52 @@ const treatments: Record<Treatment, { label: string; help: string }> = {
 }
 
 // Devoluções de venda: itens voltam ao estoque (produtos com controle) e o valor é abatido, vira crédito ou
-// é reembolsado. Nenhuma opção simula entrada ou saída de dinheiro.
-export function SaleReturnsPage() {
-  const [records, setRecords] = useState<SaleReturn[]>([])
-  const [onlyCredit, setOnlyCredit] = useState(false)
-  const [kpi, setKpi] = useState('todos')
-  const [kpis, setKpis] = useState<KpiValues | null>(null)
-  const [page, setPage] = useState(1)
-  const [query, setQuery] = useState('')
-  const [hasMore, setHasMore] = useState(false)
-  const request = useRef(0)
-  const [loading, setLoading] = useState(true)
+// é reembolsado. Nenhuma opção simula entrada ou saída de dinheiro. Não há aba própria: a devolução se registra
+// pela venda (Ações › Registrar devolução), e as da venda abrem em Ações › Ver devoluções, com o crédito e a NF-e.
+export function SaleReturnsDialog({ sale, canManage, onClose, onChanged, onRegister }: {
+  sale: { id: string; numero: string }; canManage: boolean; onClose: () => void; onChanged: () => void; onRegister: () => void
+}) {
+  const [records, setRecords] = useState<SaleReturn[] | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [creating, setCreating] = useState<{ saleId?: string } | null>(null)
   const [usingCredit, setUsingCredit] = useState<SaleReturn | null>(null)
   const [returnInvoice, setReturnInvoice] = useState<ReturnInvoiceSource | null>(null)
-
-  const load = useCallback(async () => {
-    const sequence = ++request.current
-    setLoading(true); setError(null)
-    try {
-      const result = await erpJson<{ records: SaleReturn[]; hasMore: boolean; kpis?: KpiValues }>(`/api/erp/devolucoes?pageSize=50&page=${page}&query=${encodeURIComponent(query)}${onlyCredit ? '&com_credito=1' : ''}${kpi !== 'todos' ? `&kpi=${kpi}` : ''}`)
-      if (sequence === request.current) { setRecords(result.records); setHasMore(result.hasMore); setKpis(result.kpis ?? null) }
-    }
-    catch (loadError) { if (sequence === request.current) setError(errorMessage(loadError, 'Não foi possível carregar as devoluções.')) }
-    finally { if (sequence === request.current) setLoading(false) }
-  }, [kpi, onlyCredit, page, query])
-  useEffect(() => { void load(); const counter = request; return () => { counter.current++ } }, [load])
-  // Atalho a partir da venda: /erp/vendas/devolucoes?venda=<id> abre o registro já com a venda.
-  useEffect(() => { const sale = new URLSearchParams(window.location.search).get('venda'); if (sale) setCreating({ saleId: sale }) }, [])
-
-  return <div className="flex min-h-full min-w-0 flex-col bg-white">
-    <ErpWorkspaceHeader section="Produtos" title="Devoluções" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
-    <ErpActionBar actions={[{ label: 'Registrar devolução', primary: true, icon: <Undo2 className="size-4" />, onClick: () => setCreating({}) }]} />
-    <ErpFilterBar>
-      <ErpSearchField label="Pesquisar" value={query} onChange={value => { setQuery(value); setPage(1) }} placeholder="Devolução, venda ou cliente" />
-      <ErpSegmentedField label="Crédito" value={onlyCredit ? 'com' : 'todas'} options={[['todas', 'Todas'], ['com', 'Com crédito disponível']]} onChange={value => { setOnlyCredit(value === 'com'); setPage(1) }} />
-    </ErpFilterBar>
-    <ErpKpiCards loading={!kpis} activeId={kpi} noun={['devolução', 'devoluções']} onSelect={id => { setKpi(id); setPage(1) }}
-      cards={listKpiCards('devolucoes', kpis).map(card => ({ ...card, value: currency(card.amount) }))} />
+  const [version, setVersion] = useState(0)
+  const load = useCallback(() => setVersion(current => current + 1), [])
+  useEffect(() => {
+    let active = true
+    erpJson<{ records: SaleReturn[] }>(`/api/erp/devolucoes?pageSize=50&venda_id=${encodeURIComponent(sale.id)}`)
+      .then(result => { if (active) { setRecords(result.records); setError(null) } })
+      .catch(loadError => { if (active) { setError(errorMessage(loadError, 'Não foi possível carregar as devoluções.')); setRecords([]) } })
+    return () => { active = false }
+  }, [sale.id, version])
+  return <Dialog open onOpenChange={open => { if (!open) onClose() }}><DialogContent className="max-w-3xl">
+    <DialogHeader><DialogTitle>Devoluções da venda {sale.numero}</DialogTitle></DialogHeader>
     <ErrorBanner error={error} />
-    <div className="min-h-[300px] min-w-0 flex-1 overflow-x-auto"><Table className="erp-workspace-table min-w-[960px] border-b border-[#e7e7e4]">
-      <TableHeader><TableRow className="bg-[#fbfbfa] hover:bg-[#fbfbfa]"><TableHead>Data</TableHead><TableHead>Devolução</TableHead><TableHead>Venda</TableHead><TableHead className="erp-table-identity-heading">Cliente</TableHead><TableHead>Tratamento</TableHead><TableHead className="text-right">Valor</TableHead><TableHead className="text-right">Crédito disponível</TableHead><TableHead className="w-32" /></TableRow></TableHeader>
+    <div className="min-w-0 overflow-x-auto"><Table className="erp-workspace-table min-w-[640px] border-b border-[#e7e7e4]">
+      <TableHeader><TableRow className="bg-[#fbfbfa] hover:bg-[#fbfbfa]"><TableHead>Data</TableHead><TableHead>Devolução</TableHead><TableHead>Tratamento</TableHead><TableHead className="text-right">Valor</TableHead><TableHead className="text-right">Crédito disponível</TableHead><TableHead className="w-16" /></TableRow></TableHeader>
       <TableBody>
-        {loading ? <TableRow><TableCell colSpan={8} className="h-32 text-center"><Loader2 className="mx-auto size-5 animate-spin" /></TableCell></TableRow>
-          : records.length === 0 ? <TableRow><TableCell colSpan={8}><ErpEmptyState /></TableCell></TableRow>
+        {records == null ? <TableRow><TableCell colSpan={6} className="h-24 text-center"><Loader2 className="mx-auto size-5 animate-spin" /></TableCell></TableRow>
+          : records.length === 0 ? <TableRow><TableCell colSpan={6}><ErpEmptyState title="Nenhuma devolução nesta venda" description="Registre pela ação Registrar devolução." /></TableCell></TableRow>
           : records.map(record => <TableRow key={record.id}>
-            <TableCell>{dateLabel(record.data_devolucao)}</TableCell><TableCell className="font-medium">{record.numero}</TableCell><TableCell>{record.venda}</TableCell><TableCell>{record.cliente}</TableCell>
+            <TableCell>{dateLabel(record.data_devolucao)}</TableCell><TableCell className="font-medium">{record.numero}</TableCell>
             <TableCell>{record.tratamento === 'abater' ? 'Abatimento' : record.tratamento === 'credito' ? 'Crédito' : 'Reembolso'}</TableCell>
             <TableCell className="text-right tabular-nums">{currency(record.valor_total)}</TableCell>
             <TableCell className="text-right tabular-nums">{record.tratamento === 'credito' ? currency(record.credito_disponivel) : '—'}</TableCell>
             <TableCell className="text-right"><ErpRowActions items={[
-              Number(record.credito_disponivel) > 0 && { label: 'Usar crédito', onClick: () => setUsingCredit(record) },
+              canManage && Number(record.credito_disponivel) > 0 && { label: 'Usar crédito', onClick: () => setUsingCredit(record) },
               { label: 'NF-e de devolução', onClick: () => setReturnInvoice({ tipo: 'devolucao_venda', id: record.id, numero: record.numero }) },
             ]} /></TableCell>
           </TableRow>)}
       </TableBody></Table></div>
-    <ErpListPagination page={page} count={records.length} hasMore={hasMore} loading={loading || Boolean(error)} onPage={setPage} />
-    {creating ? <ReturnDialog initialSaleId={creating.saleId} onClose={() => setCreating(null)} onSaved={() => { setCreating(null); void load() }} /> : null}
-    <SaleProductInvoiceDialog sale={null} devolucao={returnInvoice} canManage onClose={() => setReturnInvoice(null)} onChanged={() => undefined} />
-    {usingCredit ? <CreditDialog record={usingCredit} onClose={() => setUsingCredit(null)} onSaved={() => { setUsingCredit(null); void load() }} /> : null}
-  </div>
+    <div className="flex justify-end gap-2 pt-2">
+      {canManage ? <button type="button" className="erp-action" onClick={onRegister}><Undo2 className="size-4" />Registrar outra devolução</button> : null}
+    </div>
+    <SaleProductInvoiceDialog sale={null} devolucao={returnInvoice} canManage={canManage} onClose={() => setReturnInvoice(null)} onChanged={() => undefined} />
+    {usingCredit ? <CreditDialog record={usingCredit} onClose={() => setUsingCredit(null)} onSaved={() => { setUsingCredit(null); load(); onChanged() }} /> : null}
+  </DialogContent></Dialog>
 }
 
-function ReturnDialog({ initialSaleId, onClose, onSaved }: { initialSaleId?: string; onClose: () => void; onSaved: () => void }) {
+export function SaleReturnDialog({ initialSaleId, onClose, onSaved }: { initialSaleId?: string; onClose: () => void; onSaved: () => void }) {
   const [search, setSearch] = useState('')
   const [sales, setSales] = useState<SaleOption[]>([])
   const [saleId, setSaleId] = useState(initialSaleId || '')

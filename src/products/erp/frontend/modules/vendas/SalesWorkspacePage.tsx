@@ -22,6 +22,8 @@ import { useErpAccess } from "@/products/erp/frontend/hooks/useErpAccess";
 
 import { SaleEditorDialog } from './SaleEditorDialog';
 import { saleRoute, type SaleItemType } from './salesRoutes';
+import { SaleReturnDialog, SaleReturnsDialog } from './SaleReturnDialogs';
+import { SaleEmailDialog } from './SaleEmailDialog';
 import { SaleFiscalDialog } from './SaleFiscalDialog';
 import { SaleProductInvoiceDialog } from './SaleProductInvoiceDialog';
 import { SaleFulfillDialog } from './SaleFulfillDialog';
@@ -44,7 +46,8 @@ export function SalesWorkspacePage({
   itemType?: SaleItemType;
 }) {
   const router = useRouter();
-  const tipo = useSearchParams().get("tipo");
+  const searchParams = useSearchParams();
+  const tipo = searchParams.get("tipo");
   const documentFilter: "venda" | "orcamento" = initialDocumentType === "orcamento" ? "orcamento" : "venda";
   const isQuotesTab = documentFilter === "orcamento";
   useEffect(() => {
@@ -54,7 +57,7 @@ export function SalesWorkspacePage({
 
   // Tipo do documento aberto no editor (nova venda, novo orçamento ou o que está sendo editado).
   // ?novo=venda|orcamento (vindo do formulário de contrato) abre o formulário já no tipo escolhido.
-  const novo = useSearchParams().get("novo");
+  const novo = searchParams.get("novo");
   const [editorType, setEditorType] = useState<"venda" | "orcamento">(novo === "orcamento" ? "orcamento" : "venda");
   // Tipo do formulário ("Nova venda de produto/serviço"): só o padrão dos itens; a venda pode misturar os dois.
   const [editorKind, setEditorKind] = useState<SaleItemType>(itemType);
@@ -62,7 +65,12 @@ export function SalesWorkspacePage({
   const [detailsType, setDetailsType] = useState<"venda" | "orcamento">("venda");
   const [period, setPeriod] = useState(() => erpClientMonthStart());
   // Como no Conta Azul: a lista é uma só, com o filtro "Tipo de item" já aplicado (e removível).
-  const [moreFilters, setMoreFilters] = useState<ErpFilterValues>({ tipo_item: [itemType] });
+  // ?devolucao=com (endereço antigo da aba Devoluções) abre a lista já com o filtro.
+  const [moreFilters, setMoreFilters] = useState<ErpFilterValues>({ tipo_item: [itemType], ...(searchParams.get("devolucao") === "com" ? { devolucao: ["com"] } : {}) });
+  // Devolução pela venda (não há aba própria): registrar uma nova ou ver as da venda.
+  const [returnsSale, setReturnsSale] = useState<{ id: string; numero: string; register: boolean } | null>(null);
+  const [emailSaleId, setEmailSaleId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [kpi, setKpi] = useState<SaleKpi>("todos");
   const [kpis, setKpis] = useState<SaleKpiValues | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
@@ -547,6 +555,7 @@ export function SalesWorkspacePage({
 
   const saleFilters: ErpMoreFilter[] = [
     { id: "tipo_item", label: "Tipo de item", options: [["produto", "Produto"], ["servico", "Serviço"]] },
+    { id: "devolucao", label: "Devolução", options: [["com", "Com devolução"]] },
     { id: "tipo_venda", label: "Tipo de venda", multiple: true, options: [["avulsa", "Venda avulsa"], ["recorrente", "Venda recorrente"]] },
     ...(catalogs.responsibles.length ? [{ id: "vendedor_id", label: "Vendedor", options: catalogs.responsibles.map(option => [option.id, option.nome] as [string, string]) }] : []),
     ...(catalogs.customers.length ? [{ id: "cliente_id", label: "Cliente", multiple: true, options: catalogs.customers.map(option => [option.id, option.nome] as [string, string]) }] : []),
@@ -558,7 +567,7 @@ export function SalesWorkspacePage({
 
   return (
     <div className="flex min-h-full min-w-0 flex-col bg-white">
-      <ErpWorkspaceHeader section={itemType === "servico" ? "Serviços" : "Produtos"} title={isQuotesTab ? "Orçamentos" : itemType === "servico" ? "Vendas de serviços" : "Vendas de produtos"} menuItems={[{ label: "Atualizar dados", onSelect: () => void loadData() }]} />
+      <ErpWorkspaceHeader section={itemType === "servico" ? "Serviços" : "Produtos"} title={isQuotesTab ? "Orçamentos" : itemType === "servico" ? "Vendas de serviços" : "Vendas de produtos"} menuItems={[{ label: "Atualizar dados", onSelect: () => void loadData() }, { label: "Modelo de e-mail", onSelect: () => router.push("/configuracoes?secao=vendas") }, { label: "Configurar estoque na venda", onSelect: () => router.push("/configuracoes?secao=estoque") }]} />
       <ErpActionBar actions={[
         ...(canManage ? isQuotesTab ? [
           { label: "Novo orçamento", primary: true, icon: <Plus className="size-4" />, onClick: () => openCreate("orcamento") },
@@ -582,17 +591,25 @@ export function SalesWorkspacePage({
         <ErpSelectionAction disabled={selectedIds.size === 0} onClick={() => setSelectedIds(new Set())}>Limpar seleção</ErpSelectionAction>
         <span className="ml-auto">{totalRecords ? (page - 1) * 50 + 1 : 0}–{Math.min(page * 50, totalRecords)} de {totalRecords}</span>
       </ErpSelectionBar>
+      {notice ? (
+        <div role="status" className="mx-5 mt-4 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 md:mx-8 lg:mx-10">
+          {notice}
+        </div>
+      ) : null}
       {error ? (
         <div role="alert" className="mx-5 mt-4 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 md:mx-8 lg:mx-10">
           {error}
         </div>
       ) : null}
-      <SalesTable records={records} loading={loading} selectedIds={selectedIds} setSelectedIds={setSelectedIds} showSaleColumns={documentFilter !== "orcamento"} canManage={canManage} page={page} totalRecords={totalRecords} setPage={setPage} openDetails={openDetails} openFiscalPreflight={openFiscalPreflight} openProductInvoice={record => setProductInvoiceSale({ id: record.id, numero: String(record.numero ?? record.id) })} openEdit={openEdit} runQuoteAction={runQuoteAction} runAction={runAction} openFulfill={openFulfill} />
+      <SalesTable records={records} loading={loading} selectedIds={selectedIds} setSelectedIds={setSelectedIds} showSaleColumns={documentFilter !== "orcamento"} canManage={canManage} page={page} totalRecords={totalRecords} setPage={setPage} openDetails={openDetails} openFiscalPreflight={openFiscalPreflight} openProductInvoice={record => setProductInvoiceSale({ id: record.id, numero: String(record.numero ?? record.id) })} openEdit={openEdit} openReturns={(record, register) => setReturnsSale({ id: record.id, numero: String(record.numero ?? record.id), register })} openEmail={record => { setNotice(null); setEmailSaleId(record.id); }} runQuoteAction={runQuoteAction} runAction={runAction} openFulfill={openFulfill} />
       {kpis ? <ErpTotalsFooter title={documentFilter === "orcamento" ? "Total dos orçamentos" : "Total das vendas"} items={[{ label: "Total (R$)", value: currency(kpis.todos.valor) }]} /> : null}
 
       <SaleEditorDialog editorOpen={editorOpen} setEditorOpen={setEditorOpen} isQuote={isQuote} editingSale={editingSale} catalogs={catalogs} setCatalogs={setCatalogs} saving={saving} saveSale={saveSale} releaseAvailable={releaseAvailable} form={form} error={editorOpen ? error : null}
         onChangeType={type => { if (type === 'recorrente') { setEditorOpen(false); router.push(`${saleRoute(editorKind, 'contrato')}?novo=1`); return; } setEditorType(type); }} itemType={editorKind} />
       <SaleFulfillDialog fulfillOpen={fulfillOpen} setFulfillOpen={setFulfillOpen} fulfillSale={fulfillSale} fulfillItems={fulfillItems} setFulfillItems={setFulfillItems} saving={saving} fulfill={fulfill} />
+      {emailSaleId ? <SaleEmailDialog saleId={emailSaleId} onClose={() => setEmailSaleId(null)} onSent={to => { setEmailSaleId(null); setNotice(`E-mail enviado para ${to}.`); }} /> : null}
+      {returnsSale?.register ? <SaleReturnDialog initialSaleId={returnsSale.id} onClose={() => setReturnsSale(null)} onSaved={() => { setReturnsSale({ ...returnsSale, register: false }); void loadData(); }} /> : null}
+      {returnsSale && !returnsSale.register ? <SaleReturnsDialog sale={returnsSale} canManage={canManage} onClose={() => setReturnsSale(null)} onChanged={() => void loadData()} onRegister={() => setReturnsSale({ ...returnsSale, register: true })} /> : null}
       <SaleProductInvoiceDialog sale={productInvoiceSale} canManage={canManage} onClose={() => setProductInvoiceSale(null)} onChanged={() => void loadData()} />
       <SaleFiscalDialog fiscalOpen={fiscalOpen} setFiscalOpen={setFiscalOpen} fiscalLoading={fiscalLoading} fiscalResult={fiscalResult} />
       <ErpDocumentDetailsDialog

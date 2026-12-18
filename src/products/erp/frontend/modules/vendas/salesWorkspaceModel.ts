@@ -32,6 +32,8 @@ export type Catalogs = {
   paymentMethods: Option[];
 };
 export type SaleRecord = {
+  /** A venda tem devolução registrada (Ações › Ver devoluções). */
+  tem_devolucao?: boolean;
   descricao: string;
   categoria: string;
   id: string;

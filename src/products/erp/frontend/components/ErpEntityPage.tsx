@@ -206,7 +206,11 @@ export function ErpEntityPage({ config }: { config: ErpEntityConfig }) {
       <ErpWorkspaceHeader
         section={['produtos', 'servicos'].includes(config.id) ? 'Produtos e serviços' : ['categorias', 'categorias-cadastro'].includes(config.id) ? 'Categorias' : getErpSection(config.sectionId).label}
         title={config.id === 'servicos' ? 'Serviços' : config.label}
-        menuItems={[{ label: 'Atualizar dados', onSelect: () => void loadRecords() }]}
+        menuItems={[
+          { label: 'Atualizar dados', onSelect: () => void loadRecords() },
+          // Atalho para Configurações › Estoque (verificar estoque ao criar venda), como no Conta Azul.
+          ...(config.sectionId === 'estoque' ? [{ label: 'Configurar estoque', onSelect: () => router.push('/configuracoes?secao=estoque') }] : []),
+        ]}
       />
       <ErpActionBar actions={[
         ...(canManage && config.fields.length > 0 ? [{ label: config.primaryActionLabel, primary: true, icon: <Plus className="size-4" />, onClick: () => { setEditingRecord(null); setDrawerOpen(true) } }] : []),

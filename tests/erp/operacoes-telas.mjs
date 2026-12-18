@@ -1,7 +1,7 @@
 // Uso: npm run erp:operacoes-telas (precisa do Chromium do Playwright).
 // Abre as telas novas de operação de verdade (servidor do ERP em modo de teste, banco em memória): Aprovações,
 // Fluxo de caixa projetado, Lembretes de cobrança, Cartão de crédito, Sugestão de compra, Análise de
-// estoque, Lotes, Números de série, Separação e entrega (o Painel do vendedor foi para o CRM). Capturas em .cache/erp-ui/operacoes/.
+// estoque, Lotes, Números de série (o Painel do vendedor foi para o CRM). Capturas em .cache/erp-ui/operacoes/.
 import {spawn,execFileSync} from 'node:child_process'
 import {createInterface} from 'node:readline'
 import {createRequire} from 'node:module'
@@ -81,15 +81,6 @@ try{
   await page.getByRole('button',{name:'Configurar lembretes'}).click()
   await dialog().getByLabel('Enviar lembretes automaticamente todo dia').check();await dialog().getByRole('button',{name:'Salvar'}).click()
   await page.getByText(/^Ligado:/).waitFor({timeout:15000})
- })
- await passo('entregas: venda a separar, separada e despachada com rastreio',async()=>{
-  await abrir('/erp/vendas/entregas','Separação e entrega')
-  await linha(venda.numero).waitFor({timeout:15000});await shot('entregas')
-  await linha(venda.numero).getByRole('button',{name:'Ações'}).click();await page.getByRole('menuitem',{name:'Marcar como separado'}).click()
-  await linha(venda.numero).getByText('Separado').waitFor({timeout:10000})
-  await linha(venda.numero).getByRole('button',{name:'Ações'}).click();await page.getByRole('menuitem',{name:'Despachar'}).click()
-  await dialog().getByLabel('Código de rastreio').fill('BR123TESTE');await dialog().getByRole('button',{name:'Despachar'}).click()
-  await linha(venda.numero).getByText('BR123TESTE').waitFor({timeout:10000})
  })
  for(const [path,titulo,nome] of [['/erp/compras/sugestao-compra','Sugestão de compra','sugestao'],
   ['/erp/estoque/analise-estoque','Curva ABC e giro','analise'],['/erp/estoque/lotes','Lotes e validade','lotes'],['/erp/estoque/numeros-serie','Números de série','series']]){

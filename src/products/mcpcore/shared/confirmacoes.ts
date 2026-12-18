@@ -51,7 +51,7 @@ const POR_FERRAMENTA: Record<string, Classe> = {
   confirmar_venda: c('comercial','efeito'), confirmar_compra: c('comercial','efeito'), atender_venda: c('comercial','efeito'),
   criar_contrato: c('comercial','efeito'), alterar_contrato: c('comercial','efeito'), alterar_orcamento: c('comercial','efeito'),
   alterar_ordem_servico: c('comercial','efeito'), alterar_recorrencia: c('comercial','efeito'), usar_credito_devolucao: c('comercial','efeito'),
-  atualizar_entregas: c('comercial','efeito'),
+ 
   // Estoque
   movimentar_estoque: c('estoque','efeito'), transferir_estoque: c('estoque','efeito'), registrar_inventario: c('estoque','efeito'),
   receber_compra: c('estoque','efeito'),

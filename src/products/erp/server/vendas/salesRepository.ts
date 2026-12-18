@@ -9,6 +9,7 @@ import { exigirRegra } from '../core/exigirRegra'
 import { runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
 import { erpToday } from '@/products/erp/server/core/businessDate'
 import { syncDiscountApproval } from '../core/approvalsRepository'
+import { assertSaleStock } from '../core/companySettings'
 import { assertCustomerCredit, assertDiscountLimit, assertTablePriceRules, cancelSaleCommissions, generateSaleCommissions, resolvePriceTable, saleSeller, saleTransport, sellerRules, tablePrice, type TablePrice } from '@/products/erp/server/vendas/commercialRules'
 import { nextDocumentNumber } from '@/products/erp/server/core/documentNumbers'
 import { assertErpPeriodOpen } from '@/products/erp/server/contabilidade/periodRepository'
@@ -195,6 +196,9 @@ export async function listSaleRecords(input: ListInput): Promise<ErpEntityRecord
   const itemClause = itemKinds.length === 1
     ? ` AND EXISTS (SELECT 1 FROM erp.vendas_itens AS vi WHERE vi.empresa_id = vendas.empresa_id AND vi.venda_id = vendas.id AND vi.excluido_em IS NULL AND vi.${itemKinds[0] === 'servico' ? 'servico_id' : 'produto_id'} IS NOT NULL)`
     : ''
+  // Vendas com devolução registrada (a aba Devoluções virou este filtro e a ação dentro da venda).
+  const returnClause = text(f.devolucao) === 'com'
+    ? ` AND EXISTS (SELECT 1 FROM erp.devolucoes AS dv WHERE dv.empresa_id = vendas.empresa_id AND dv.venda_id = vendas.id)` : ''
   const sellerId = optionalNumericId(f.vendedor_id)
   const sellerClause = sellerId ? ` AND vendas.vendedor_id = $${params.push(sellerId)}` : ''
   // Mais filtros por cadastro (vários ids separados por vírgula) e origem.
@@ -220,6 +224,7 @@ export async function listSaleRecords(input: ListInput): Promise<ErpEntityRecord
          vendas.total,
          vendas.origem,
          vendas.tipo_item,
+         EXISTS (SELECT 1 FROM erp.devolucoes AS dv WHERE dv.empresa_id = vendas.empresa_id AND dv.venda_id = vendas.id) AS tem_devolucao,
          ${SALE_STAGE_SQL} AS etapa,
          entidades.nome AS cliente,
          entidades.id::text AS entidade_id,
@@ -237,14 +242,14 @@ export async function listSaleRecords(input: ListInput): Promise<ErpEntityRecord
        ) AS resumo ON true
        WHERE vendas.empresa_id = $1
          AND vendas.excluido_em IS NULL
-         ${documentClause}${startClause}${endClause}${kindClause}${itemClause}${sellerClause}${refClause}${originClause}
+         ${documentClause}${startClause}${endClause}${kindClause}${itemClause}${returnClause}${sellerClause}${refClause}${originClause}
      ), base AS (
        SELECT * FROM rows WHERE true${appendSearch(params, input.query)}
      ), kpis AS (
        SELECT ${saleKpiAggregates()} FROM base
      ), pagina AS (
        SELECT id, numero, data_venda, status, atendimento_status, fiscal_status, situacao, tipo_documento, validade_em, versao,
-         total, origem, tipo_item, etapa, cliente, entidade_id, descricao, categoria, count(*) OVER ()::int AS __total
+         total, origem, tipo_item, tem_devolucao, etapa, cliente, entidade_id, descricao, categoria, count(*) OVER ()::int AS __total
        FROM base
        WHERE true${appendRecordStatusFilter(params, input.filters)}${saleKpiClause(input.filters)}
        ORDER BY data_venda DESC, id DESC${appendPagination(params, input)}
@@ -270,6 +275,7 @@ export async function listSaleRecords(input: ListInput): Promise<ErpEntityRecord
     tipo_documento: String(row.tipo_documento ?? 'venda'),
     tipo_venda: row.origem === 'contrato' ? 'recorrente' : 'avulsa',
     tipo_item: row.tipo_item === 'servico' ? 'servico' : 'produto',
+    tem_devolucao: row.tem_devolucao === true,
     etapa: String(row.etapa ?? ''),
     validade: dateText(row.validade_em) || '',
     versao: Number(row.versao ?? 1),
@@ -758,6 +764,8 @@ export async function createSaleRecord(client: SQLClient, input: CreateInput) {
   const saleKind = tipoDaVenda({ itens: items.map(item => item.tipo), informado: input.values.tipo_item })
   exigirRegra(saleKind)
   const itemKind = saleKind.ok ? saleKind.tipo : 'produto'
+  // VD-27: com "Verificar estoque ao criar venda" ligado (Configurações › Estoque), a venda não passa do disponível.
+  if (documentType !== 'orcamento') await assertSaleStock(client, input.tenantId, optionalNumericId(input.values.local_estoque_id), items)
   const subtotal = sumMoney(items.map(item => item.total))
   const discount = money(input.values.desconto)
   const freight = money(input.values.frete)

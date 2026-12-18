@@ -1134,14 +1134,19 @@ try {
     assert.equal((await call('/api/erp/notas-produto/lote',{method:'POST',body:{chave_operacao:'6f9d1f9e-2c39-4b1a-9a52-9a3cba0d1a12',venda_ids:Array.from({length:51},(_,i)=>i+1)}})).status,422,'no máximo 50 vendas')
     // Telas novas de operação: leitura pelo dono; gravação negada a quem não gerencia o assunto.
     for(const path of ['/api/erp/aprovacoes','/api/erp/financeiro/fluxo-projetado?dias=90','/api/erp/financeiro/lembretes','/api/erp/cartoes-corporativos',
-      '/api/erp/compras/sugestao','/api/erp/estoque/lotes','/api/erp/estoque/series','/api/erp/estoque/analise?dias=90','/api/erp/vendas/entregas','/api/erp/vendas/painel-vendedor'])
+      '/api/erp/compras/sugestao','/api/erp/estoque/lotes','/api/erp/estoque/series','/api/erp/estoque/analise?dias=90','/api/erp/vendas/painel-vendedor'])
       assert.equal((await call(path)).status,200,path)
     assert.equal((await call('/api/erp/financeiro/fluxo-projetado?dias=7')).status,400,'horizonte inválido')
     assert.equal((await call('/api/erp/aprovacoes',{method:'PUT',token:'seller',body:{pagamento_limite:10,compra_limite:null}})).status,403,'vendedor não define limites')
     assert.equal((await call('/api/erp/cartoes-corporativos',{method:'POST',token:'leitor-v1',body:{}})).status,403)
     assert.equal((await call('/api/erp/financeiro/lembretes/enviar',{method:'POST',token:'seller',body:{parcela_id:1,canal:'email'}})).status,403)
-    assert.equal((await call('/api/erp/vendas/entregas',{method:'POST',token:'leitor-v1',body:{venda_ids:[1],status:'separado'}})).status,403)
+    assert.ok([404,422].includes((await call('/api/erp/vendas/entregas')).status),'Separação e entrega saiu do ERP (como no Conta Azul)')
     assert.equal((await call('/api/erp/estoque/lotes',{method:'POST',token:'seller',body:{}})).status,403,'reclassificar lote exige ajuste de estoque')
+    // Configurações do ERP: todos leem; só quem gerencia as configurações grava. E-mail da venda: prévia com o modelo.
+    const configuracoes=await call('/api/erp/configuracoes'); assert.equal(configuracoes.status,200); assert.equal(configuracoes.data.config.verificar_estoque_venda,false)
+    assert.equal((await call('/api/erp/configuracoes',{method:'PUT',token:'seller',body:configuracoes.data.config})).status,403,'vendedor não muda as configurações')
+    assert.equal((await call('/api/erp/configuracoes',{method:'PUT',body:{...configuracoes.data.config,email_venda_assunto:'x'}})).status,422,'assunto curto')
+    assert.ok([400,422].includes((await call('/api/erp/vendas/abc/email')).status),'venda inválida')
     assert.equal((await call('/api/erp/emprestimos')).status,404,'empréstimos saíram do ERP (como no Conta Azul, viram lançamentos comuns)')
     // API v1: lista com filtros e resumo, pacote do contador em zip, NF-e de outra empresa não existe.
     const v1lista=await v1call(opV1('notas.listar'),dono,{query:{tipo:'nfse',por_pagina:'100'}});assert.equal(v1lista.status,200,await v1lista.clone().text())

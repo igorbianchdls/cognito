@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { excessoDeCredito, validarClienteLiberado, validarCredito, validarDescontoVendedor, validarEntrega, validarPrecoTabela, tipoDaVenda } from './vendas'
+import { excessoDeCredito, validarClienteLiberado, validarCredito, validarDescontoVendedor, validarEntrega, validarPrecoTabela, tipoDaVenda, validarEstoqueNaVenda } from './vendas'
 
 test('VD-30: venda confirmada com entrega pendente ou parcial pode ser atendida', () => {
   assert.equal(validarEntrega({ situacao: 'confirmada', entrega: 'pendente' }).ok, true)
@@ -80,4 +80,11 @@ test('VD-26: a venda aceita produtos e serviços juntos; o tipo gravado resume o
   assert.deepEqual(tipoDaVenda({ itens: [], informado: 'servico' }), { ok: true, tipo: 'servico' })
   assert.deepEqual(tipoDaVenda({ itens: ['servico'], informado: 'produto' }), { ok: true, tipo: 'servico' })
   assert.equal(tipoDaVenda({ itens: ['produto'], informado: 'outro' }).ok, false)
+})
+
+test('VD-27: com a verificação ligada, a venda não pede mais do que o disponível', () => {
+  assert.equal(validarEstoqueNaVenda([{ posicao: 1, nome: 'Cadeira', quantidade: 2, disponivel: 2 }]).ok, true)
+  const falta = validarEstoqueNaVenda([{ posicao: 1, nome: 'Cadeira', quantidade: 1, disponivel: 5 }, { posicao: 2, nome: 'Mesa', quantidade: 3, disponivel: 1 }])
+  assert.equal(!falta.ok && falta.codigo, 'INSUFFICIENT_STOCK')
+  assert.equal(!falta.ok && falta.mensagem, 'Item 2: estoque insuficiente de Mesa. Disponível: 1.')
 })

@@ -200,3 +200,15 @@ export function tipoDaVenda(dados: { itens: TipoItemVenda[]; informado?: unknown
   if (!dados.itens.length) return { ok: true, tipo: informado ?? 'produto' }
   return { ok: true, tipo: dados.itens.includes('produto') ? 'produto' : 'servico' }
 }
+
+/**
+ * VD-27: com "Verificar estoque ao criar venda" ligado (Configurações › Estoque), a venda não
+ * pede mais do que o disponível (físico − reservado) dos produtos que controlam estoque e não
+ * aceitam estoque negativo. Orçamento não verifica.
+ */
+export function validarEstoqueNaVenda(itens: Array<{ posicao: number; nome: string; quantidade: number; disponivel: number }>): Resultado {
+  const falta = itens.find(item => item.quantidade > item.disponivel)
+  return !falta ? ok()
+    : recusa('VD-27', `Item ${falta.posicao}: estoque insuficiente de ${falta.nome}. Disponível: ${Math.max(0, falta.disponivel)}.`,
+      { codigo: 'INSUFFICIENT_STOCK', status: 409, detalhes: { item: falta.posicao, disponivel: falta.disponivel } })
+}
