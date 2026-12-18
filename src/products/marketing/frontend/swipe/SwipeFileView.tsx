@@ -8,6 +8,7 @@ import { useAuth } from '@clerk/nextjs'
 import { Folder, FolderPlus, Images, Loader2, Pencil, Plus, Search, Trash2, Upload, X } from 'lucide-react'
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import x from './swipe.module.css'
 
 type Midia = { id: string; ordem: number; tipo: 'video' | 'imagem'; mime: string; url: string | null }
 type Anuncio = {
@@ -209,7 +210,7 @@ export function SwipeFileView() {
   const totalPaginas = dados ? Math.max(1, Math.ceil(dados.total / dados.por_pagina)) : 1
   const select = 'h-9 rounded-md border border-[#e4e4e7] bg-white px-2 text-sm'
 
-  return <div className="flex min-h-full bg-white">
+  return <div className={`${x.raiz} flex min-h-full bg-white`}>
     <aside className="hidden w-56 shrink-0 border-r border-[#ececea] px-3 py-5 md:block" aria-label="Pastas do Swipe File">
       <p className="px-2 pb-2 text-xs font-semibold uppercase tracking-wide text-[#8e867b]">Pastas</p>
       <button type="button" onClick={() => { setPasta(null); setPagina(1) }} aria-current={!pasta ? 'page' : undefined}
