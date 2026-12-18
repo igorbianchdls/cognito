@@ -1,6 +1,6 @@
 // The sections of the Otto menu and the shortcuts of "Novo". Each ERP item shows only to profiles with its capability.
 import {
-  IconActivity, IconAdjustments, IconChartPie, IconHome, IconReportAnalytics, IconTarget, IconApi, IconAppWindow, IconArchive, IconArrowsExchange, IconBasket, IconBrandInstagram, IconBrandWhatsapp, IconForms, IconMail, IconMessage2, IconPhoto, IconBellRinging, IconBolt, IconBriefcase, IconBriefcase2, IconBug, IconBuildingSkyscraper, IconBulb, IconCalendar, IconCalendarDollar, IconCashBanknote, IconCategory, IconChartArea, IconChartAreaLine, IconCoin, IconCompass, IconCreditCard, IconDatabase, IconFileAnalytics, IconFileText, IconFilter, IconFlag, IconFlame, IconHeadphones, IconLayoutDashboard, IconMessageCircle, IconMessageQuestion, IconPlayerPlay, IconShoppingCart, IconSparkles2, IconSpeakerphone, IconTag, IconTransfer, IconTruck, IconUser, IconUsers, IconUsersGroup, IconVideo, IconWorld,
+  IconActivity, IconAdjustments, IconChartPie, IconHome, IconReportAnalytics, IconTarget, IconApi, IconAppWindow, IconArchive, IconArrowsExchange, IconBasket, IconBrandInstagram, IconBrandWhatsapp, IconForms, IconMail, IconMessage2, IconPhoto, IconBellRinging, IconBolt, IconBriefcase, IconBug, IconBuildingSkyscraper, IconBulb, IconCalendar, IconCalendarDollar, IconCashBanknote, IconCategory, IconChartArea, IconChartAreaLine, IconCoin, IconCompass, IconCreditCard, IconDatabase, IconFileAnalytics, IconFileText, IconFilter, IconFlag, IconFlame, IconHeadphones, IconLayoutDashboard, IconMessageCircle, IconMessageQuestion, IconPlayerPlay, IconShoppingCart, IconSparkles2, IconSpeakerphone, IconTransfer, IconUser, IconUsers, IconUsersGroup, IconVideo, IconWorld,
 } from "@tabler/icons-react"
 
 import type { ErpCapability } from "@/products/erp/shared/professionalContracts"
@@ -164,29 +164,23 @@ export const sections: Section[] = [
     ],
   },
   {
-    // O que as outras áreas usam no dia a dia.
+    // Cadastros num item só (como a Conta Azul junta os cadastros em poucas telas): as abas ficam no alto da página
+    // (ERP_TAB_GROUPS › cadastros). Os tabs abaixo servem à busca do menu.
     id: "cadastros", title: "Cadastros", items: [
-      { title: "Clientes", url: "/erp/cadastros/clientes", icon: IconUser, capability: "erp.cadastros.visualizar" },
-      { title: "Fornecedores", url: "/erp/cadastros/fornecedores", icon: IconTruck, capability: "erp.cadastros.visualizar" },
       {
-        // Tabelas de preço, kits, unidades, marcas e conversões só existem para o produto: abas dele.
-        title: "Catálogo de produtos", url: "/erp/cadastros/produtos", icon: IconTag, capability: "erp.cadastros.visualizar",
-        activePaths: ["/erp/cadastros/produtos", "/erp/estoque/kits", "/erp/cadastros/unidades-medida", "/erp/cadastros/marcas", "/erp/estoque/conversoes-unidades", "/erp/vendas/tabelas-preco"],
-        tabs: [{ title: "Tabelas de preço", url: "/erp/vendas/tabelas-preco" }, { title: "Kits", url: "/erp/estoque/kits" }, { title: "Unidades de medida", url: "/erp/cadastros/unidades-medida" },
+        title: "Cadastros", url: "/erp/cadastros/clientes", icon: IconCategory, capability: "erp.cadastros.visualizar",
+        activePaths: ["/erp/cadastros/clientes", "/erp/cadastros/fornecedores", "/erp/cadastros/produtos", "/erp/cadastros/servicos", "/erp/cadastros/categorias",
+          "/erp/cadastros/centros-custo", "/erp/cadastros/vendedores", "/erp/cadastros/transportadoras", "/erp/financeiro/formas-pagamento",
+          "/erp/vendas/tabelas-preco", "/erp/estoque/kits", "/erp/cadastros/unidades-medida", "/erp/cadastros/marcas", "/erp/estoque/conversoes-unidades"],
+        excludePaths: ["/erp/cadastros/categorias-cadastro"],
+        tabs: [{ title: "Clientes", url: "/erp/cadastros/clientes" }, { title: "Fornecedores", url: "/erp/cadastros/fornecedores" },
+          { title: "Produtos", url: "/erp/cadastros/produtos" }, { title: "Serviços", url: "/erp/cadastros/servicos" },
+          { title: "Categorias financeiras", url: "/erp/cadastros/categorias" }, { title: "Centros de custo", url: "/erp/cadastros/centros-custo" },
+          { title: "Vendedores", url: "/erp/cadastros/vendedores" }, { title: "Transportadoras", url: "/erp/cadastros/transportadoras" },
+          { title: "Formas de pagamento", url: "/erp/financeiro/formas-pagamento" }, { title: "Tabelas de preço", url: "/erp/vendas/tabelas-preco" },
+          { title: "Kits", url: "/erp/estoque/kits" }, { title: "Unidades de medida", url: "/erp/cadastros/unidades-medida" },
           { title: "Marcas", url: "/erp/cadastros/marcas" }, { title: "Conversões de unidade", url: "/erp/estoque/conversoes-unidades" }],
       },
-      { title: "Catálogo de serviços", url: "/erp/cadastros/servicos", icon: IconBriefcase2, capability: "erp.cadastros.visualizar" },
-      {
-        title: "Vendedores e transportadoras", url: "/erp/cadastros/vendedores", icon: IconUsersGroup, capability: "erp.cadastros.visualizar",
-        activePaths: ["/erp/cadastros/vendedores", "/erp/cadastros/transportadoras"],
-        tabs: [{ title: "Vendedores", url: "/erp/cadastros/vendedores" }, { title: "Transportadoras", url: "/erp/cadastros/transportadoras" }],
-      },
-      {
-        title: "Categorias e centros de custo", url: "/erp/cadastros/categorias", icon: IconCategory, capability: "erp.cadastros.visualizar",
-        activePaths: ["/erp/cadastros/categorias", "/erp/cadastros/centros-custo"], excludePaths: ["/erp/cadastros/categorias-cadastro"],
-        tabs: [{ title: "Categorias financeiras", url: "/erp/cadastros/categorias" }, { title: "Centros de custo", url: "/erp/cadastros/centros-custo" }],
-      },
-      { title: "Formas de pagamento", url: "/erp/financeiro/formas-pagamento", icon: IconCreditCard, capability: "erp.financeiro.visualizar" },
     ],
   },
   {

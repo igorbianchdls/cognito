@@ -472,7 +472,7 @@ export function PurchaseWorkspacePage() {
 
   return (
     <div className="flex min-h-full min-w-0 flex-col bg-white">
-      <ErpWorkspaceHeader section="Compras" title="Compras" menuItems={[{ label: 'Atualizar dados', onSelect: () => void loadData() }, { label: 'Imprimir', onSelect: () => window.print() }]} />
+      <ErpWorkspaceHeader section="Compras" title="Compras" menuItems={[{ label: 'Atualizar dados', onSelect: () => void loadData() }, { label: 'Cadastro de fornecedores', onSelect: () => router.push('/erp/cadastros/fornecedores') }, { label: 'Imprimir', onSelect: () => window.print() }]} />
       <ErpActionBar actions={[
         ...(canManage ? [
           { label: "Nova compra", primary: true, icon: <Plus className="size-4" />, onClick: () => { openEditor(); setTipoMovimento("compra"); } },

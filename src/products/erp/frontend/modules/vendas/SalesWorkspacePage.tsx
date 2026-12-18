@@ -567,7 +567,7 @@ export function SalesWorkspacePage({
 
   return (
     <div className="flex min-h-full min-w-0 flex-col bg-white">
-      <ErpWorkspaceHeader section={itemType === "servico" ? "Serviços" : "Produtos"} title={isQuotesTab ? "Orçamentos" : itemType === "servico" ? "Vendas de serviços" : "Vendas de produtos"} menuItems={[{ label: "Atualizar dados", onSelect: () => void loadData() }, { label: "Modelo de e-mail", onSelect: () => router.push("/configuracoes?secao=vendas") }, { label: "Configurar estoque na venda", onSelect: () => router.push("/configuracoes?secao=estoque") }]} />
+      <ErpWorkspaceHeader section={itemType === "servico" ? "Serviços" : "Produtos"} title={isQuotesTab ? "Orçamentos" : itemType === "servico" ? "Vendas de serviços" : "Vendas de produtos"} menuItems={[{ label: "Atualizar dados", onSelect: () => void loadData() }, { label: "Cadastro de clientes", onSelect: () => router.push("/erp/cadastros/clientes") }, { label: itemType === "servico" ? "Cadastro de serviços" : "Cadastro de produtos", onSelect: () => router.push(itemType === "servico" ? "/erp/cadastros/servicos" : "/erp/cadastros/produtos") }, { label: "Modelo de e-mail", onSelect: () => router.push("/configuracoes?secao=vendas") }, { label: "Configurar estoque na venda", onSelect: () => router.push("/configuracoes?secao=estoque") }]} />
       <ErpActionBar actions={[
         ...(canManage ? isQuotesTab ? [
           { label: "Novo orçamento", primary: true, icon: <Plus className="size-4" />, onClick: () => openCreate("orcamento") },

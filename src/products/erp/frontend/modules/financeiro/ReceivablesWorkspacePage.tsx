@@ -196,7 +196,7 @@ export function ReceivablesWorkspacePage({ saleType }: { saleType?: 'produto' | 
   const cashIn = Math.max(0, Number(paymentAmount || 0) + Number(interest || 0) + Number(fine || 0) - Number(discount || 0) - Number(fee || 0))
 
   return <div className="flex min-h-full flex-col bg-white">
-    <ErpWorkspaceHeader section={saleType === 'produto' ? 'Produtos' : saleType === 'servico' ? 'Serviços' : 'Financeiro'} title={saleType ? 'Parcelas a receber' : 'Contas a receber'} menuItems={[{ label: 'Atualizar dados', onSelect: () => void loadData() }]} />
+    <ErpWorkspaceHeader section={saleType === 'produto' ? 'Produtos' : saleType === 'servico' ? 'Serviços' : 'Financeiro'} title={saleType ? 'Parcelas a receber' : 'Contas a receber'} menuItems={[{ label: 'Atualizar dados', onSelect: () => void loadData() }, { label: 'Cadastro de categorias', onSelect: () => router.push('/erp/cadastros/categorias') }]} />
     <ErpActionBar actions={[
       ...(!saleType && access.can('erp.financeiro.gerenciar') ? [{ label: 'Nova receita', primary: true, icon: <Plus className="size-4" />, onClick: () => { setError(null); setIncomeOpen(true) } }] : []),
       ...(!saleType && access.can('erp.financeiro.gerenciar') ? [{ label: 'Importar planilha', icon: <FileSpreadsheet className="size-4" />, onClick: () => router.push('/erp/cadastros/importacoes') }] : []),

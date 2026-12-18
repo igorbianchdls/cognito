@@ -9,6 +9,7 @@ import {
 } from '@tabler/icons-react'
 
 import type { ErpModuleId, ErpNavigationItem, ErpSectionId } from '@/products/erp/shared/types'
+import type { ErpCapability } from '@/products/erp/shared/professionalContracts'
 import { isRetiredErpReport } from './reportCatalog'
 import { DASHBOARDS, DASHBOARD_IDS } from './dashboardContracts'
 
@@ -152,7 +153,18 @@ export function getErpModule(sectionId?: string, moduleId?: string) {
  * Pages that share one item of the menu and switch with tabs at the top (like Conta Azul and Omie group bank accounts,
  * transfers and reconciliation around the account, and keep the accounting setup apart).
  */
-export const ERP_TAB_GROUPS: { id: string; label: string; tabs: { id: string; label: string; section: ErpSectionId; module: string; href: string }[] }[] = [
+export type ErpTab = {
+  id: string; label: string; section: ErpSectionId; module: string; href: string
+  /** Aba de uso eventual: fica no menu "Mais" da barra. */
+  more?: boolean
+  /** Quem pode abrir (sem: todos do grupo). A barra esconde o que o perfil não abre. */
+  capability?: ErpCapability
+  /** Páginas que ficam numa segunda linha quando esta aba está aberta (Produtos: tabelas de preço, kits…). */
+  children?: ErpTab[]
+}
+export type ErpTabGroup = { id: string; label: string; tabs: ErpTab[] }
+
+export const ERP_TAB_GROUPS: ErpTabGroup[] = [
   {
     id: 'contas-bancarias', label: 'Contas bancárias',
     tabs: [
@@ -219,28 +231,29 @@ export const ERP_TAB_GROUPS: { id: string; label: string; tabs: { id: string; la
     ],
   },
   {
-    id: 'produtos-kits', label: 'Produtos',
+    // Cadastros num item só (dezembro de 2026): as abas do dia a dia na barra, as de uso eventual em "Mais" e o que só
+    // existe por causa do produto numa segunda linha dentro de Produtos, como a tela de produtos da Conta Azul.
+    id: 'cadastros', label: 'Cadastros',
     tabs: [
-      { id: 'produtos', label: 'Produtos', section: 'cadastros', module: 'produtos', href: '/erp/cadastros/produtos' },
-      { id: 'tabelas-preco', label: 'Tabelas de preço', section: 'vendas', module: 'tabelas-preco', href: '/erp/vendas/tabelas-preco' },
-      { id: 'kits', label: 'Kits', section: 'estoque', module: 'kits', href: '/erp/estoque/kits' },
-      { id: 'unidades', label: 'Unidades de medida', section: 'cadastros', module: 'unidades-medida', href: '/erp/cadastros/unidades-medida' },
-      { id: 'marcas', label: 'Marcas', section: 'cadastros', module: 'marcas', href: '/erp/cadastros/marcas' },
-      { id: 'conversoes', label: 'Conversões', section: 'estoque', module: 'conversoes-unidades', href: '/erp/estoque/conversoes-unidades' },
-    ],
-  },
-  {
-    id: 'categorias-centros', label: 'Categorias e centros de custo',
-    tabs: [
-      { id: 'categorias', label: 'Categorias financeiras', section: 'cadastros', module: 'categorias', href: '/erp/cadastros/categorias' },
+      { id: 'clientes', label: 'Clientes', section: 'cadastros', module: 'clientes', href: '/erp/cadastros/clientes' },
+      { id: 'fornecedores', label: 'Fornecedores', section: 'cadastros', module: 'fornecedores', href: '/erp/cadastros/fornecedores' },
+      {
+        id: 'produtos', label: 'Produtos', section: 'cadastros', module: 'produtos', href: '/erp/cadastros/produtos',
+        children: [
+          { id: 'produtos', label: 'Produtos', section: 'cadastros', module: 'produtos', href: '/erp/cadastros/produtos' },
+          { id: 'tabelas-preco', label: 'Tabelas de preço', section: 'vendas', module: 'tabelas-preco', href: '/erp/vendas/tabelas-preco' },
+          { id: 'kits', label: 'Kits', section: 'estoque', module: 'kits', href: '/erp/estoque/kits' },
+          { id: 'unidades', label: 'Unidades de medida', section: 'cadastros', module: 'unidades-medida', href: '/erp/cadastros/unidades-medida' },
+          { id: 'marcas', label: 'Marcas', section: 'cadastros', module: 'marcas', href: '/erp/cadastros/marcas' },
+          { id: 'conversoes', label: 'Conversões', section: 'estoque', module: 'conversoes-unidades', href: '/erp/estoque/conversoes-unidades' },
+        ],
+      },
+      { id: 'servicos', label: 'Serviços', section: 'cadastros', module: 'servicos', href: '/erp/cadastros/servicos' },
+      { id: 'categorias', label: 'Categorias', section: 'cadastros', module: 'categorias', href: '/erp/cadastros/categorias' },
       { id: 'centros-custo', label: 'Centros de custo', section: 'cadastros', module: 'centros-custo', href: '/erp/cadastros/centros-custo' },
-    ],
-  },
-  {
-    id: 'equipe-frete', label: 'Vendedores e transportadoras',
-    tabs: [
-      { id: 'vendedores', label: 'Vendedores', section: 'cadastros', module: 'vendedores', href: '/erp/cadastros/vendedores' },
-      { id: 'transportadoras', label: 'Transportadoras', section: 'cadastros', module: 'transportadoras', href: '/erp/cadastros/transportadoras' },
+      { id: 'vendedores', label: 'Vendedores', section: 'cadastros', module: 'vendedores', href: '/erp/cadastros/vendedores', more: true },
+      { id: 'transportadoras', label: 'Transportadoras', section: 'cadastros', module: 'transportadoras', href: '/erp/cadastros/transportadoras', more: true },
+      { id: 'formas-pagamento', label: 'Formas de pagamento', section: 'financeiro', module: 'formas-pagamento', href: '/erp/financeiro/formas-pagamento', more: true, capability: 'erp.financeiro.visualizar' },
     ],
   },
   {
@@ -260,7 +273,15 @@ export const ERP_TAB_GROUPS: { id: string; label: string; tabs: { id: string; la
   },
 ]
 
-/** The tab group a page belongs to, if any. */
+const isTab = (tab: ErpTab, sectionId?: string, moduleId?: string) => tab.section === sectionId && tab.module === moduleId
+
+/** The tab group a page belongs to, if any (also through a tab's second row). */
 export function getErpTabGroup(sectionId?: string, moduleId?: string) {
-  return ERP_TAB_GROUPS.find(group => group.tabs.some(tab => tab.section === sectionId && tab.module === moduleId))
+  return ERP_TAB_GROUPS.find(group => group.tabs.some(tab => isTab(tab, sectionId, moduleId) || tab.children?.some(child => isTab(child, sectionId, moduleId))))
+}
+
+/** The open tab of a group and, when it has a second row, the open page in that row. */
+export function getErpOpenTab(group: ErpTabGroup, sectionId?: string, moduleId?: string) {
+  const tab = group.tabs.find(item => isTab(item, sectionId, moduleId) || item.children?.some(child => isTab(child, sectionId, moduleId)))!
+  return { tab, child: tab.children?.find(child => isTab(child, sectionId, moduleId)) ?? null }
 }

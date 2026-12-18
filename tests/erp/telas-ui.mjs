@@ -59,8 +59,17 @@ try {
     // Como no Conta Azul, não há grupo Vendas: Produtos, Serviços e Comissões e metas ficam no topo.
     for (const item of ['Produtos', 'Serviços', 'Comissões e metas']) await itemMenu(item).waitFor()
     assert.equal(await itemMenu('Vendas').count(), 0, 'sem item Vendas')
-    // Cadastros: o que se escolhe no dia a dia; Configurações: como a empresa funciona.
-    for (const item of ['Categorias e centros de custo', 'Formas de pagamento']) await itemMenu(item).waitFor()
+    // Cadastros é um item só (como a Conta Azul): abas no alto, as de uso eventual em "Mais".
+    for (const item of ['Clientes', 'Fornecedores', 'Catálogo de produtos', 'Categorias e centros de custo', 'Formas de pagamento', 'Vendedores e transportadoras']) assert.equal(await itemMenu(item).count(), 0, item + ' virou aba de Cadastros')
+    await itemMenu('Cadastros').click(); await page.waitForURL(/cadastros\/clientes/); await page.waitForLoadState('networkidle')
+    const abas = page.locator('main [aria-label="Cadastros"]').first()
+    assert.deepEqual((await abas.getByRole('button').allInnerTexts()).map(t => t.trim()), ['Clientes', 'Fornecedores', 'Produtos', 'Serviços', 'Categorias', 'Centros de custo'])
+    await page.getByRole('button', { name: 'Mais', exact: true }).click()
+    for (const nome of ['Vendedores', 'Transportadoras', 'Formas de pagamento']) await page.getByRole('menuitem', { name: nome }).waitFor()
+    await page.getByRole('menuitem', { name: 'Formas de pagamento' }).click(); await page.waitForURL(/formas-pagamento/); await page.waitForLoadState('networkidle')
+    assert.equal(await page.locator('[aria-current="page"]', { hasText: 'Formas de pagamento' }).count(), 1, 'o "Mais" mostra a aba aberta')
+    assert.equal(await itemMenu('Cadastros').getAttribute('aria-current'), 'page')
+    await page.screenshot({ path: resolve(shots, 'cadastros-abas.png') })
     await itemMenu('Estoque').waitFor(); assert.equal(await itemMenu('Tabelas de preço').count(), 0, 'tabelas de preço viraram aba de Produtos')
     // Configurações é um item só (como no Conta Azul): abre a página de Configurações nas seções do ERP.
     for (const item of ['Fiscal e certificado', 'Contabilidade', 'Importar e exportar', 'Tokens']) assert.equal(await itemMenu(item).count(), 0, item + ' foi para a página de Configurações')
@@ -70,12 +79,15 @@ try {
     assert.equal(await itemMenu('Configurações').getAttribute('aria-current'), 'page', 'as telas do ERP que a página abre acendem o item')
     await page.getByRole('heading', { name: 'Fiscal e certificado' }).first().waitFor()
     await page.getByRole('heading', { name: /Certificado digital/ }).first().waitFor()
-    // Unidades e marcas viraram abas de Produtos; centros de custo, aba de Categorias.
+    // Marcas, unidades, kits e tabelas de preço: segunda linha dentro da aba Produtos.
     await abrir('/erp/cadastros/marcas')
     await page.getByRole('button', { name: 'Kits', exact: true }).first().waitFor()
-    assert.equal(await itemMenu('Catálogo de produtos').getAttribute('aria-current'), 'page')
+    assert.equal(await itemMenu('Cadastros').getAttribute('aria-current'), 'page')
+    assert.equal(await page.locator('main [aria-label="Cadastros"]').first().getByRole('button', { name: 'Produtos', exact: true }).getAttribute('aria-current'), 'page')
+    assert.equal(await page.getByRole('button', { name: 'Marcas', exact: true }).getAttribute('aria-current'), 'page')
+    await page.screenshot({ path: resolve(shots, 'cadastros-produtos-marcas.png') })
     await abrir('/erp/cadastros/centros-custo')
-    await page.getByRole('button', { name: 'Categorias financeiras', exact: true }).first().waitFor()
+    await page.getByRole('button', { name: 'Categorias', exact: true }).first().waitFor()
     await menu.locator('button[aria-expanded]', { hasText: /^Financeiro$/ }).click()
     assert.equal(await itemMenu('Contas a pagar').count(), 0, 'Financeiro recolhido')
     await menu.locator('button[aria-expanded]', { hasText: /^Financeiro$/ }).click()
@@ -317,9 +329,9 @@ try {
     assert.equal(await itemMenu('Estoque').getAttribute('aria-current'), 'page')
     assert.equal(await page.locator('[aria-current="page"]', { hasText: 'Lotes e validade' }).count(), 1)
     await page.getByRole('button', { name: 'Curva ABC e giro', exact: true }).first().click(); await page.waitForURL(/analise-estoque/)
-    // Kits e conversões continuam como abas do Catálogo de produtos.
+    // Kits e conversões ficam em Cadastros › Produtos.
     await abrir('/erp/estoque/kits')
-    assert.equal(await itemMenu('Catálogo de produtos').getAttribute('aria-current'), 'page'); assert.notEqual(await itemMenu('Estoque').getAttribute('aria-current'), 'page')
+    assert.equal(await itemMenu('Cadastros').getAttribute('aria-current'), 'page'); assert.notEqual(await itemMenu('Estoque').getAttribute('aria-current'), 'page')
     // No celular a barra de abas rola para o lado e a aba aberta fica à vista.
     const celular = await context.newPage(); await celular.setViewportSize({ width: 390, height: 800 })
     try { await celular.goto(base + '/erp/estoque/locais-estoque'); await celular.waitForLoadState('networkidle')
@@ -367,7 +379,7 @@ try {
     await page.getByRole('button', { name: 'Comissões', exact: true }).first().waitFor()
     // Tabelas de preço em Produtos; regras fiscais e todas as notas acendem Configurações.
     await abrir('/erp/vendas/tabelas-preco')
-    assert.equal(await itemMenu('Catálogo de produtos').getAttribute('aria-current'), 'page')
+    assert.equal(await itemMenu('Cadastros').getAttribute('aria-current'), 'page')
     await page.getByRole('button', { name: 'Kits', exact: true }).first().waitFor()
     await abrir('/erp/vendas/regras-fiscais')
     assert.equal(await itemMenu('Configurações').getAttribute('aria-current'), 'page')
@@ -950,7 +962,7 @@ try {
   })
 
   for (const [perfil, gruposEsperados, novosEsperados, semAcesso] of [
-    ['financeiro', ['Financeiro', 'Compras', 'Relatórios', 'Cadastros', 'Configurações'], ['Nova receita', 'Nova despesa'], ['/erp/estoque/posicao-estoque', 'Estoque']],
+    ['financeiro', ['Financeiro', 'Compras', 'Relatórios', 'Configurações'], ['Nova receita', 'Nova despesa'], ['/erp/estoque/posicao-estoque', 'Estoque']],
     ['compras', ['Compras', 'Estoque', 'Cadastros', 'Configurações'], ['Nova compra', 'Novo cliente', 'Novo produto'], ['/erp/financeiro/contas-a-pagar', 'Financeiro']],
     ['contador', ['Financeiro', 'Compras', 'Relatórios', 'Cadastros', 'Configurações'], [], ['/erp/estoque/posicao-estoque', 'Estoque']],
   ]) {

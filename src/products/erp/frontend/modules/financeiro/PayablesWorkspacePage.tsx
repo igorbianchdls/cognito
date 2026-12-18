@@ -209,7 +209,7 @@ export function PayablesWorkspacePage({ purchaseOnly = false }: { purchaseOnly?:
   const cashOut = Math.max(0, Number(paymentAmount || 0) + Number(interest || 0) + Number(fine || 0) - Number(discount || 0) + Number(fee || 0))
 
   return <div className="flex min-h-full flex-col bg-white">
-    <ErpWorkspaceHeader section={purchaseOnly ? 'Compras' : 'Financeiro'} title={purchaseOnly ? 'Parcelas a pagar' : 'Contas a pagar'} menuItems={[{ label: 'Atualizar dados', onSelect: () => void loadData() }]} />
+    <ErpWorkspaceHeader section={purchaseOnly ? 'Compras' : 'Financeiro'} title={purchaseOnly ? 'Parcelas a pagar' : 'Contas a pagar'} menuItems={[{ label: 'Atualizar dados', onSelect: () => void loadData() }, { label: 'Cadastro de categorias', onSelect: () => router.push('/erp/cadastros/categorias') }]} />
     <ErpActionBar actions={[
       ...(!purchaseOnly && canManage ? [{ label: 'Nova despesa', primary: true, icon: <Plus className="size-4" />, onClick: openExpense }] : []),
       ...(!purchaseOnly && access.can('erp.financeiro.gerenciar') ? [{ label: 'Importar planilha', icon: <FileSpreadsheet className="size-4" />, onClick: () => router.push('/erp/cadastros/importacoes') }] : []),
