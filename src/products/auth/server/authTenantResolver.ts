@@ -1,4 +1,4 @@
-import { ensureClerkTenantBootstrap } from '@/products/auth/server/clerkTenantBootstrap'
+import { readClerkTenantState } from '@/products/auth/server/clerkTenantBootstrap'
 import type {
   AuthTenantContext,
   AuthTenantMembership,
@@ -21,7 +21,8 @@ export async function resolveAuthTenant(options?: {
   requestedTenantId?: unknown
   access?: AccessKind
 }): Promise<AuthTenantContext | null> {
-  const bootstrap = await ensureClerkTenantBootstrap()
+  // Leitura rápida a cada requisição; a sincronização com o Clerk acontece no login (/onboarding).
+  const bootstrap = await readClerkTenantState()
   if (!bootstrap) return null
 
   const requestedTenantId = normalizeTenantId(options?.requestedTenantId)
@@ -50,5 +51,5 @@ export async function resolveAuthTenant(options?: {
 }
 
 export async function getClerkTenantBootstrapState() {
-  return ensureClerkTenantBootstrap()
+  return readClerkTenantState()
 }

@@ -12,7 +12,8 @@ const mocks = {
   }`,
   '@/lib/postgres': `export async function withTransaction(fn) {
     globalThis.__erpOnboardingSmoke.calls.push('transaction'); return fn({});
-  }`,
+  }
+  export async function runQuery() { return []; }`,
   '@/products/auth/server/clerkOrganizationSync': `
     export async function syncClerkOrganization(client, data) { globalThis.__erpOnboardingSmoke.calls.push('organization:' + data.id); return 42; }
     export async function syncClerkOrganizationMembership(client, data, options) { globalThis.__erpOnboardingSmoke.calls.push(options.deleted ? 'membership:deleted' : 'membership:synced'); return true; }

@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { useAuth, useSignIn } from '@clerk/nextjs'
+import { useAuth, useClerk, useSignIn } from '@clerk/nextjs'
 import { ArrowLeft, Lock } from 'lucide-react'
 
 import {
@@ -55,7 +55,9 @@ type MfaStrategy = 'email_code' | 'phone_code' | 'totp' | 'backup_code'
 export function SignInFlow() {
   const router = useRouter()
   const { isLoaded, isSignedIn } = useAuth()
+  const clerk = useClerk()
   const { signIn, errors, fetchStatus } = useSignIn()
+  const navigating = useRef(false)
   const [email, setEmail] = useState(readLastEmail)
   const [step, setStep] = useState<SignInStep>(() => readLastEmail() ? 'password' : 'email')
   const [lastMethod] = useState(readLastMethod)
@@ -78,8 +80,11 @@ export function SignInFlow() {
   }), [errors.fields.code, errors.fields.identifier, errors.fields.password])
 
   useEffect(() => {
-    if (isLoaded && isSignedIn) router.replace(signInDestination())
+    if (isLoaded && isSignedIn && !navigating.current) { navigating.current = true; router.replace(signInDestination()) }
   }, [isLoaded, isSignedIn, router])
+
+  // Enquanto a pessoa digita, o navegador já baixa o código do ERP (a primeira tela abre mais rápido depois do login).
+  useEffect(() => { router.prefetch('/erp') }, [router])
 
   // Arriving from an invitation link, or back from Google with a second factor to confirm: continue right away.
   const resumed = useRef(false)
@@ -119,8 +124,15 @@ export function SignInFlow() {
     if (email.trim()) saveLastEmail(email.trim())
     saveLastMethod('senha')
     setRedirecting(true)
-    router.replace(signInDestination())
-    router.refresh()
+    // Sessão que nasce pendente (o Clerk pede para escolher a empresa): escolhe aqui mesmo, sem passar pela página
+    // /entrando. Uma ida a menos até o ERP.
+    const session = clerk.session
+    if (session?.status === 'pending') {
+      const memberships = await clerk.user?.getOrganizationMemberships()
+      const organization = memberships?.data[0]?.organization.id
+      if (organization) await clerk.setActive({ session: session.id, organization })
+    }
+    if (!navigating.current) { navigating.current = true; router.replace(signInDestination()) }
   }
 
   async function prepareMfa() {

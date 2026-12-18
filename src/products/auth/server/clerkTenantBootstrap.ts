@@ -1,6 +1,6 @@
 import { auth, clerkClient } from "@clerk/nextjs/server";
 
-import { withTransaction, type SQLClient } from "@/lib/postgres";
+import { runQuery, withTransaction, type SQLClient } from "@/lib/postgres";
 import {
   createClerkOrganization,
   updateClerkOrganizationMetadata,
@@ -442,6 +442,42 @@ export async function ensureClerkTenantBootstrap(): Promise<ClerkTenantBootstrap
 
     return buildBootstrapResult(profile, sharedUserId, memberships);
   });
+}
+
+/**
+ * Caminho rápido de cada requisição (dezembro de 2026): quem é a pessoa, as empresas e o papel, numa leitura só do
+ * banco, sem chamar a API do Clerk (nos EUA), sem gravar e sem travas. A sincronização completa (dados do Clerk,
+ * convites do portal, conta nova) fica no login, em /onboarding (ensureClerkTenantBootstrap), e nos webhooks do Clerk.
+ * Pessoa ainda não ligada ao banco, ou sem empresa, cai na sincronização completa.
+ */
+export async function readClerkTenantState(): Promise<ClerkTenantBootstrapResult | null> {
+  const authState = await auth();
+  if (!authState.userId) return null;
+  const rows = await runQuery<TenantMembershipRow & { user_id: string; email: string; full_name: string | null; avatar_url: string | null; user_status: string; empresa_id: string | null }>(
+    `SELECT u.id::text AS user_id, u.email::text AS email, u.full_name, u.avatar_url, u.status::text AS user_status,
+       t.id::text AS empresa_id, t.name::text AS tenant_name, t.slug::text AS tenant_slug,
+       t.clerk_organization_id::text AS clerk_organization_id, t.clerk_organization_slug::text AS clerk_organization_slug,
+       m.clerk_membership_id::text AS clerk_membership_id, m.role::text AS role
+     FROM shared.usuarios AS u
+     LEFT JOIN shared.usuarios_empresas AS m ON m.usuario_id = u.id AND m.status = 'active' AND NOT m.suspenso_localmente
+     LEFT JOIN shared.empresas AS t ON t.id = m.empresa_id AND t.status = 'active'
+     WHERE u.clerk_user_id = $1
+     ORDER BY CASE m.role WHEN 'owner' THEN 1 WHEN 'admin' THEN 2 WHEN 'member' THEN 3 WHEN 'viewer' THEN 4 ELSE 5 END, t.id ASC`,
+    [authState.userId],
+  );
+  const user = rows[0];
+  if (!user) return ensureClerkTenantBootstrap();
+  if (user.user_status !== "active") throw new Error("Usuario suspenso ou desativado.");
+  const memberships = rows.filter((row) => row.empresa_id).map(normalizeMembership);
+  if (!memberships.length) return ensureClerkTenantBootstrap();
+  return buildBootstrapResult({
+    clerkUserId: authState.userId,
+    clerkOrganizationId: authState.orgId || null,
+    email: user.email,
+    emailVerified: true,
+    fullName: user.full_name,
+    avatarUrl: user.avatar_url,
+  }, Number(user.user_id), memberships);
 }
 
 export async function createClerkOnboardingTenant(

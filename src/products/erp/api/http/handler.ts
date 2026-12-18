@@ -42,9 +42,11 @@ export function withErpHttp<H extends HttpHandler>(handler: H, options: HttpOpti
     const values = args as unknown as [Request, unknown?]
     return erpHttpContext.run({ correlationId, request: values[0] }, async () => {
       let response: Response
-      let phase='session'
+      let phase='session', sessionMs = 0
       try {
+        const sessionStarted = Date.now()
         const session = (options.authentication ?? 'session') === 'session' ? sessaoExterna.getStore() ?? await resolveErpSession() : null
+        sessionMs = Date.now() - sessionStarted
         if ((options.authentication ?? 'session') === 'session' && !session) throw new ErpDomainError('AUTH_REQUIRED', 'Entre na sua conta para acessar o ERP.', 401)
         if (session) erpHttpContext.getStore()!.session = session
         phase='transport'
@@ -62,7 +64,9 @@ export function withErpHttp<H extends HttpHandler>(handler: H, options: HttpOpti
       const headers = new Headers(response.headers)
       headers.set('Cache-Control', 'no-store'); headers.set('x-correlation-id', correlationId)
       const durationMs = Date.now() - started
-      console.info(JSON.stringify({ scope: 'erp-api', operation: options.operation, correlationId, status: response.status, durationMs }))
+      // Tempo de cada parte, visível no navegador (DevTools › Rede › Tempo): sessão (quem é e a empresa) e o total.
+      headers.set('Server-Timing', `sessao;desc="Sessão";dur=${sessionMs}, total;desc="Total";dur=${durationMs}`)
+      console.info(JSON.stringify({ scope: 'erp-api', operation: options.operation, correlationId, status: response.status, durationMs, sessionMs }))
       // Acima de 1 s vira alerta nos logs (meta da Fase 0: telas do ERP abaixo de 1 s).
       if (durationMs > 1000) console.warn(JSON.stringify({ scope: 'erp-api', code: 'LENTO', operation: options.operation, correlationId, durationMs }))
       return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
