@@ -13,14 +13,21 @@ type Row = Record<string, unknown>
 
 export const companySettingsSchema = z.object({
   verificar_estoque_venda: z.boolean(),
+  estoque_negativo_padrao: z.boolean().optional(),
   email_venda_assunto: z.string().trim().min(3, 'Assunto muito curto.').max(200),
   email_venda_mensagem: z.string().trim().min(10, 'Mensagem muito curta.').max(4000),
   email_venda_responder_para: z.string().trim().email('E-mail de resposta inválido.').max(200).nullable().optional(),
+  // Próximo número da venda e do orçamento neste ano (Configurações › Vendas); só os informados mudam.
+  numeracao: z.object({
+    venda: z.coerce.number().int().min(1).max(99999999).optional(),
+    orcamento: z.coerce.number().int().min(1).max(99999999).optional(),
+  }).strict().optional(),
 }).strict()
 export type CompanySettings = z.infer<typeof companySettingsSchema>
 
 export const DEFAULT_COMPANY_SETTINGS: CompanySettings = {
   verificar_estoque_venda: false,
+  estoque_negativo_padrao: false,
   email_venda_assunto: '{documento} {numero} - {empresa}',
   email_venda_mensagem: 'Olá, {cliente}.\n\nSegue o resumo da {documento} {numero}, no valor de {valor}.\n\n{itens}\n\nQualquer dúvida, é só responder este e-mail.\n\n{empresa}',
   email_venda_responder_para: null,
@@ -39,6 +46,7 @@ function context(company: number, actor?: number) {
 
 const fromRow = (row: Row | undefined): CompanySettings => row ? {
   verificar_estoque_venda: row.verificar_estoque_venda === true,
+  estoque_negativo_padrao: row.estoque_negativo_padrao === true,
   email_venda_assunto: String(row.email_venda_assunto),
   email_venda_mensagem: String(row.email_venda_mensagem),
   email_venda_responder_para: row.email_venda_responder_para ? String(row.email_venda_responder_para) : null,
@@ -47,17 +55,28 @@ const fromRow = (row: Row | undefined): CompanySettings => row ? {
 export async function getCompanySettings(company: number) {
   context(company)
   const [row] = await runQuery<Row>('SELECT * FROM erp.configuracoes_empresa WHERE empresa_id = $1', [company])
-  return { config: fromRow(row), email_ligado: saleEmailEnabled(), variaveis: SALE_EMAIL_VARIABLES }
+  const numbering = await runQuery<Row>('SELECT * FROM erp.numeracao_vendas(empresa_id => $1)', [company])
+  const numeracao = Object.fromEntries(numbering.map(item => [String(item.tipo), {
+    prefixo: String(item.prefixo), ano: Number(item.ano), proximo: Number(item.proximo),
+    exemplo: `${item.prefixo}-${item.ano}-${String(item.proximo).padStart(4, '0')}`,
+  }]))
+  return { config: fromRow(row), numeracao, email_ligado: saleEmailEnabled(), variaveis: SALE_EMAIL_VARIABLES }
 }
 
 export async function saveCompanySettings(company: number, actor: number, input: CompanySettings) {
   context(company, actor)
-  await runQuery(`INSERT INTO erp.configuracoes_empresa(empresa_id, verificar_estoque_venda, email_venda_assunto, email_venda_mensagem, email_venda_responder_para, atualizado_por, atualizado_em)
-    VALUES ($1,$2,$3,$4,$5,$6,now())
-    ON CONFLICT (empresa_id) DO UPDATE SET verificar_estoque_venda = EXCLUDED.verificar_estoque_venda, email_venda_assunto = EXCLUDED.email_venda_assunto,
+  const current = fromRow((await runQuery<Row>('SELECT * FROM erp.configuracoes_empresa WHERE empresa_id = $1', [company]))[0])
+  await runQuery(`INSERT INTO erp.configuracoes_empresa(empresa_id, verificar_estoque_venda, email_venda_assunto, email_venda_mensagem, email_venda_responder_para, atualizado_por, atualizado_em, estoque_negativo_padrao)
+    VALUES ($1,$2,$3,$4,$5,$6,now(),$7)
+    ON CONFLICT (empresa_id) DO UPDATE SET verificar_estoque_venda = EXCLUDED.verificar_estoque_venda, estoque_negativo_padrao = EXCLUDED.estoque_negativo_padrao, email_venda_assunto = EXCLUDED.email_venda_assunto,
       email_venda_mensagem = EXCLUDED.email_venda_mensagem, email_venda_responder_para = EXCLUDED.email_venda_responder_para,
       atualizado_por = EXCLUDED.atualizado_por, atualizado_em = now()`,
-  [company, input.verificar_estoque_venda, input.email_venda_assunto, input.email_venda_mensagem, input.email_venda_responder_para ?? null, actor])
+  [company, input.verificar_estoque_venda, input.email_venda_assunto, input.email_venda_mensagem, input.email_venda_responder_para ?? null, actor,
+    input.estoque_negativo_padrao ?? current.estoque_negativo_padrao])
+  for (const tipo of ['venda', 'orcamento'] as const) {
+    const next = input.numeracao?.[tipo]
+    if (next !== undefined) await runQuery('SELECT erp.definir_proximo_numero(empresa_id => $1, tipo => $2, proximo => $3)', [company, tipo, next])
+  }
   return getCompanySettings(company)
 }
 

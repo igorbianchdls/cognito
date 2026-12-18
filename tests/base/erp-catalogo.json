@@ -1,5 +1,5 @@
 {
- "date": "2026-12-18T04:21:14.682Z",
+ "date": "2026-12-18T04:58:38.789Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -6687,7 +6687,7 @@
    "data_type": "text",
    "udt_name": "text",
    "is_nullable": "NO",
-   "column_default": "'Olá, {cliente}.\n\nSegue o resumo da {documento} {numero}, no valor de {valor}.\n\n{itens}\n\n{link}\n\nQualquer dúvida, é só responder este e-mail.\n\n{empresa}'::text",
+   "column_default": "'Olá, {cliente}.\n\nSegue o resumo da {documento} {numero}, no valor de {valor}.\n\n{itens}\n\nQualquer dúvida, é só responder este e-mail.\n\n{empresa}'::text",
    "numeric_precision": null,
    "numeric_scale": null,
    "is_identity": "NO",
@@ -6730,6 +6730,20 @@
    "udt_name": "timestamptz",
    "is_nullable": "NO",
    "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_empresa",
+   "column_name": "estoque_negativo_padrao",
+   "data_type": "boolean",
+   "udt_name": "bool",
+   "is_nullable": "NO",
+   "column_default": "false",
    "numeric_precision": null,
    "numeric_scale": null,
    "is_identity": "NO",
@@ -50787,7 +50801,7 @@
    "permissive": "PERMISSIVE",
    "roles": "{erp_runtime}",
    "cmd": "SELECT",
-   "qual": "(shared.has_erp_capability(empresa_id, 'erp.vendas.visualizar'::text) OR shared.has_erp_capability(empresa_id, 'erp.estoque.visualizar'::text) OR shared.has_erp_capability(empresa_id, 'erp.configuracoes.gerenciar'::text))",
+   "qual": "(shared.has_erp_capability(empresa_id, 'erp.vendas.visualizar'::text) OR shared.has_erp_capability(empresa_id, 'erp.estoque.visualizar'::text) OR shared.has_erp_capability(empresa_id, 'erp.cadastros.visualizar'::text) OR shared.has_erp_capability(empresa_id, 'erp.configuracoes.gerenciar'::text))",
    "with_check": null
   },
   {
@@ -57459,6 +57473,15 @@
   },
   {
    "schema": "erp",
+   "name": "definir_proximo_numero",
+   "prosecdef": true,
+   "proconfig": [
+    "search_path=pg_catalog"
+   ],
+   "definition": "CREATE OR REPLACE FUNCTION erp.definir_proximo_numero(empresa_id bigint, tipo text, proximo bigint)\n RETURNS bigint\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n#variable_conflict use_column\nDECLARE\n  v_empresa bigint := definir_proximo_numero.empresa_id;\n  v_tipo text := definir_proximo_numero.tipo;\n  v_proximo bigint := definir_proximo_numero.proximo;\n  v_ano integer := extract(year FROM erp.hoje())::integer;\nBEGIN\n  IF v_empresa IS DISTINCT FROM shared.erp_empresa_contexto() OR NOT shared.has_erp_capability(v_empresa, 'erp.configuracoes.gerenciar') THEN\n    RAISE EXCEPTION 'Seu perfil não permite mudar a numeração.' USING ERRCODE='42501';\n  END IF;\n  IF v_tipo NOT IN ('venda', 'orcamento') THEN RAISE EXCEPTION 'Tipo de numeração inválido.' USING ERRCODE='22023'; END IF;\n  IF v_proximo IS NULL OR v_proximo < 1 OR v_proximo > 99999999 THEN RAISE EXCEPTION 'O próximo número precisa estar entre 1 e 99999999.' USING ERRCODE='22023'; END IF;\n  \n  INSERT INTO erp.numeracoes AS n (empresa_id, tipo, ano, proximo) VALUES (v_empresa, v_tipo, v_ano, v_proximo)\n  ON CONFLICT (empresa_id, tipo, ano) DO UPDATE SET proximo = EXCLUDED.proximo, atualizado_em = now();\n  RETURN v_proximo;\nEND\n$function$\n"
+  },
+  {
+   "schema": "erp",
    "name": "efetivacao_pagar",
    "prosecdef": true,
    "proconfig": [
@@ -57545,7 +57568,7 @@
    "proconfig": [
     "search_path=pg_catalog"
    ],
-   "definition": "CREATE OR REPLACE FUNCTION erp.fiscal_issuer_for_operations(input_empresa_id bigint, input_ambiente text)\n RETURNS TABLE(empresa_id bigint, id bigint, cnpj text, inscricao_estadual text, endereco_codigo_municipio text)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n  SELECT c.empresa_id,c.id,c.cnpj,c.inscricao_estadual,c.endereco_codigo_municipio\n  FROM erp.configuracoes_fiscais c WHERE c.empresa_id=input_empresa_id AND c.ambiente=input_ambiente\n    AND c.padrao AND c.ativo AND c.excluido_em IS NULL\n    AND (shared.can_read_erp_module(input_empresa_id,'vendas') OR shared.can_read_erp_module(input_empresa_id,'compras')\n      OR shared.can_read_erp_module(input_empresa_id,'configuracoes'));\n$function$\n"
+   "definition": "CREATE OR REPLACE FUNCTION erp.fiscal_issuer_for_operations(input_tenant_id bigint)\n RETURNS TABLE(tenant_id bigint, id bigint, cnpj text, inscricao_estadual text, endereco_codigo_municipio text)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n  SELECT * FROM erp.fiscal_issuer_for_operations(input_tenant_id,'producao');\n$function$\n"
   },
   {
    "schema": "erp",
@@ -57554,7 +57577,7 @@
    "proconfig": [
     "search_path=pg_catalog"
    ],
-   "definition": "CREATE OR REPLACE FUNCTION erp.fiscal_issuer_for_operations(input_tenant_id bigint)\n RETURNS TABLE(tenant_id bigint, id bigint, cnpj text, inscricao_estadual text, endereco_codigo_municipio text)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n  SELECT * FROM erp.fiscal_issuer_for_operations(input_tenant_id,'producao');\n$function$\n"
+   "definition": "CREATE OR REPLACE FUNCTION erp.fiscal_issuer_for_operations(input_empresa_id bigint, input_ambiente text)\n RETURNS TABLE(empresa_id bigint, id bigint, cnpj text, inscricao_estadual text, endereco_codigo_municipio text)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n  SELECT c.empresa_id,c.id,c.cnpj,c.inscricao_estadual,c.endereco_codigo_municipio\n  FROM erp.configuracoes_fiscais c WHERE c.empresa_id=input_empresa_id AND c.ambiente=input_ambiente\n    AND c.padrao AND c.ativo AND c.excluido_em IS NULL\n    AND (shared.can_read_erp_module(input_empresa_id,'vendas') OR shared.can_read_erp_module(input_empresa_id,'compras')\n      OR shared.can_read_erp_module(input_empresa_id,'configuracoes'));\n$function$\n"
   },
   {
    "schema": "erp",
@@ -57609,6 +57632,15 @@
     "search_path=pg_catalog"
    ],
    "definition": "CREATE OR REPLACE FUNCTION erp.normalizar_entidade_nova()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE em text;\nBEGIN\n IF nullif(btrim(NEW.email),'') IS NOT NULL OR nullif(btrim(NEW.telefone),'') IS NOT NULL THEN\n  INSERT INTO erp.entidades_contatos(empresa_id,entidade_id,nome,email,telefone)\n  VALUES(NEW.empresa_id,NEW.id,NEW.nome,nullif(btrim(NEW.email),''),nullif(btrim(NEW.telefone),''));\n END IF;\n IF nullif(btrim(NEW.celular),'') IS NOT NULL THEN\n  INSERT INTO erp.entidades_contatos(empresa_id,entidade_id,nome,telefone,whatsapp)\n  VALUES(NEW.empresa_id,NEW.id,NEW.nome,btrim(NEW.celular),true);\n END IF;\n FOR em IN SELECT DISTINCT btrim(x) FROM unnest(NEW.contato_cobranca_emails) x WHERE nullif(btrim(x),'') IS NOT NULL LOOP\n  INSERT INTO erp.entidades_contatos(empresa_id,entidade_id,nome,email,finalidades)\n  VALUES(NEW.empresa_id,NEW.id,NEW.nome,em,ARRAY['financeiro']);\n END LOOP;\n IF nullif(btrim(NEW.contato_cobranca_whatsapp),'') IS NOT NULL THEN\n  INSERT INTO erp.entidades_contatos(empresa_id,entidade_id,nome,telefone,whatsapp,finalidades)\n  VALUES(NEW.empresa_id,NEW.id,NEW.nome,NEW.contato_cobranca_whatsapp,true,ARRAY['financeiro']);\n END IF;\n IF coalesce(nullif(btrim(NEW.logradouro),''),nullif(btrim(NEW.cidade),''),nullif(btrim(NEW.cep),''),nullif(btrim(NEW.numero),''),nullif(btrim(NEW.bairro),''),nullif(btrim(NEW.complemento),''),nullif(btrim(NEW.uf),'')) IS NOT NULL THEN\n  INSERT INTO erp.entidades_enderecos(empresa_id,entidade_id,identificacao,logradouro,numero,complemento,bairro,cidade,uf,cep,pais)\n  VALUES(NEW.empresa_id,NEW.id,'Endereco informado',nullif(btrim(NEW.logradouro),''),NEW.numero,NEW.complemento,NEW.bairro,nullif(btrim(NEW.cidade),''),NEW.uf,NEW.cep,coalesce(NEW.pais,'Brasil'));\n END IF;\n RETURN NULL;\nEND $function$\n"
+  },
+  {
+   "schema": "erp",
+   "name": "numeracao_vendas",
+   "prosecdef": true,
+   "proconfig": [
+    "search_path=pg_catalog"
+   ],
+   "definition": "CREATE OR REPLACE FUNCTION erp.numeracao_vendas(empresa_id bigint)\n RETURNS TABLE(tipo text, prefixo text, ano integer, proximo bigint)\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n#variable_conflict use_column\nDECLARE\n  v_empresa bigint := numeracao_vendas.empresa_id;\n  v_ano integer := extract(year FROM erp.hoje())::integer;\nBEGIN\n  IF v_empresa IS DISTINCT FROM shared.erp_empresa_contexto() OR NOT shared.has_erp_capability(v_empresa, 'erp.vendas.visualizar') THEN\n    RAISE EXCEPTION 'Seu perfil não permite ver a numeração.' USING ERRCODE='42501';\n  END IF;\n  RETURN QUERY SELECT x.tipo, x.prefixo, v_ano, coalesce(n.proximo, 1)\n    FROM (VALUES ('venda', 'VEN'), ('orcamento', 'ORC')) AS x(tipo, prefixo)\n    LEFT JOIN erp.numeracoes n ON n.empresa_id = v_empresa AND n.tipo = x.tipo AND n.ano = v_ano;\nEND\n$function$\n"
   },
   {
    "schema": "erp",
@@ -62522,6 +62554,12 @@
   },
   {
    "version": "20261218110000"
+  },
+  {
+   "version": "20261218120000"
+  },
+  {
+   "version": "20261218121000"
   },
   {
    "version": "m4b.sql"

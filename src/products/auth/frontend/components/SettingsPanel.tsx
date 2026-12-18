@@ -100,8 +100,8 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     title: "ERP",
     items: [
       { icon: ReceiptText, label: "Notas fiscais", hint: "Dados fiscais, certificado e regras", value: "notas" },
-      { icon: ShoppingCart, label: "Vendas", hint: "E-mail de venda e orçamento", value: "vendas" },
-      { icon: Boxes, label: "Estoque", hint: "Verificar estoque na venda", value: "estoque" },
+      { icon: ShoppingCart, label: "Vendas", hint: "Numeração e e-mail", value: "vendas" },
+      { icon: Boxes, label: "Estoque", hint: "Estoque na venda e negativo", value: "estoque" },
       { icon: Landmark, label: "Financeiro", hint: "Aprovações, cobrança e pagamentos", value: "financeiro" },
       { icon: BookOpen, label: "Contabilidade", hint: "Plano de contas e fechamentos", value: "contabilidade" },
       { icon: FileUp, label: "Importar e exportar", hint: "Planilhas e rotinas", value: "importar" },

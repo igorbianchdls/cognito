@@ -1147,6 +1147,14 @@ try {
     assert.equal((await call('/api/erp/configuracoes',{method:'PUT',token:'seller',body:configuracoes.data.config})).status,403,'vendedor não muda as configurações')
     assert.equal((await call('/api/erp/configuracoes',{method:'PUT',body:{...configuracoes.data.config,email_venda_assunto:'x'}})).status,422,'assunto curto')
     assert.ok([400,422].includes((await call('/api/erp/vendas/abc/email')).status),'venda inválida')
+    // Numeração: próximo número da venda neste ano; vendedor não muda. Padrão de estoque negativo vale no produto novo.
+    const cfg=configuracoes.data.config, ano=configuracoes.data.numeracao.venda.ano
+    assert.equal((await call('/api/erp/configuracoes',{method:'PUT',body:{...cfg,estoque_negativo_padrao:true,numeracao:{venda:700}}})).status,200)
+    const depois=(await call('/api/erp/configuracoes')).data; assert.equal(depois.numeracao.venda.proximo,700); assert.equal(depois.numeracao.venda.exemplo,`VEN-${ano}-0700`); assert.equal(depois.config.estoque_negativo_padrao,true)
+    assert.equal((await call('/api/erp/configuracoes',{method:'PUT',body:{...cfg,numeracao:{venda:0}}})).status,422,'número zero')
+    const negativo=await call('/api/erp/produtos',{method:'POST',body:{values:{nome:'Produto padrão negativo',sku:'NEG-1',preco:5,status:'ativo'}}}); assert.ok([200,201].includes(negativo.status),JSON.stringify(negativo.data))
+    const novoId=(negativo.data.record??negativo.data).id, lido=await call('/api/erp/produtos/'+novoId); assert.equal((lido.data.record??lido.data).permite_estoque_negativo,'sim','vale o padrão da empresa: '+JSON.stringify(lido.data).slice(0,200))
+    assert.equal((await call('/api/erp/configuracoes',{method:'PUT',body:{...cfg,estoque_negativo_padrao:false}})).status,200)
     assert.equal((await call('/api/erp/emprestimos')).status,404,'empréstimos saíram do ERP (como no Conta Azul, viram lançamentos comuns)')
     // API v1: lista com filtros e resumo, pacote do contador em zip, NF-e de outra empresa não existe.
     const v1lista=await v1call(opV1('notas.listar'),dono,{query:{tipo:'nfse',por_pagina:'100'}});assert.equal(v1lista.status,200,await v1lista.clone().text())

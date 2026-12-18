@@ -72,6 +72,16 @@ export function ErpFormDrawer({ config, open, onOpenChange, onSubmit, initialVal
     setSaving(false)
   }
   useEffect(() => { if (open) reset(initialValues) }, [open, initialValues]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Produto novo: "Permitir estoque negativo" começa com o padrão de Configurações › Estoque.
+  useEffect(() => {
+    if (!open || initialValues || config.id !== 'produtos') return
+    let alive = true
+    fetch('/api/erp/configuracoes', { cache: 'no-store' }).then(res => res.ok ? res.json() : null).then(json => {
+      if (!alive || !json?.config) return
+      setValues(current => current.permite_estoque_negativo ? current : { ...current, permite_estoque_negativo: json.config.estoque_negativo_padrao ? 'sim' : 'nao' })
+    }).catch(() => {})
+    return () => { alive = false }
+  }, [open, initialValues, config.id])
 
   const set = (key: string, value: string) => setValues(current => ({ ...current, [key]: value }))
   const visible = (field: ErpEntityField) => !field.showWhen || field.showWhen.values.includes(values[field.showWhen.key] ?? '')

@@ -16,11 +16,14 @@ export type ErpSettingsSectionId = "notas" | "vendas" | "estoque" | "financeiro"
 
 type Config = {
   verificar_estoque_venda: boolean;
+  estoque_negativo_padrao?: boolean;
+  numeracao?: { venda?: number; orcamento?: number };
   email_venda_assunto: string;
   email_venda_mensagem: string;
   email_venda_responder_para: string | null;
 };
-type Estado = { config: Config; email_ligado: boolean; variaveis: string[] };
+type Numero = { prefixo: string; ano: number; proximo: number; exemplo: string };
+type Estado = { config: Config; numeracao: { venda: Numero; orcamento: Numero }; email_ligado: boolean; variaveis: string[] };
 type Salvando = "idle" | "saving" | "saved" | "error";
 
 const LINKS: Record<Exclude<ErpSettingsSectionId, "vendas" | "estoque">, { titulo: string; descricao: string; itens: Array<[string, string, string]> }> = {
@@ -107,22 +110,28 @@ function FormularioErp({ secao }: { secao: "vendas" | "estoque" }) {
   const [config, setConfig] = useState<Config | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState<Salvando>("idle");
+  const [numeros, setNumeros] = useState({ venda: "", orcamento: "" });
+  const [bloco, setBloco] = useState("");
+  const carregar = (json: Estado) => {
+    setEstado(json); setConfig(json.config);
+    setNumeros({ venda: String(json.numeracao.venda.proximo), orcamento: String(json.numeracao.orcamento.proximo) });
+  };
 
   useEffect(() => {
     let vivo = true;
     pedir("GET")
-      .then((json) => { if (vivo) { setEstado(json); setConfig(json.config); } })
+      .then((json) => { if (vivo) carregar(json); })
       .catch((error: unknown) => { if (vivo) setErro(error instanceof Error ? error.message : "Não foi possível carregar."); });
     return () => { vivo = false; };
   }, []);
 
-  async function salvar(proximo: Config) {
+  async function salvar(proximo: Config, onde: string) {
+    setBloco(onde);
     setSalvando("saving");
     setErro(null);
     try {
       const json = await pedir("PUT", { ...proximo, email_venda_responder_para: proximo.email_venda_responder_para?.trim() || null });
-      setEstado(json);
-      setConfig(json.config);
+      carregar(json);
       setSalvando("saved");
     } catch (error) {
       setErro(error instanceof Error ? error.message : "Não foi possível salvar.");
@@ -151,28 +160,70 @@ function FormularioErp({ secao }: { secao: "vendas" | "estoque" }) {
               aria-label="Verificar estoque ao criar venda"
               checked={config.verificar_estoque_venda}
               disabled={salvando === "saving"}
-              onCheckedChange={(ligado) => void salvar({ ...config, verificar_estoque_venda: ligado })}
+              onCheckedChange={(ligado) => void salvar({ ...config, verificar_estoque_venda: ligado }, "estoque")}
             />
           </label>
-          <div className="mt-3 min-h-5"><Situacao estado={salvando} erro={erro} /></div>
+          <label className="mt-5 flex items-start justify-between gap-6 border-t border-slate-100 pt-5">
+            <span>
+              <span className="block text-sm font-medium text-slate-950">Permitir estoque negativo nos produtos novos</span>
+              <span className="mt-0.5 block text-sm text-slate-600">
+                Padrão do campo &quot;Permitir estoque negativo&quot; ao cadastrar um produto. Cada produto ainda pode mudar no próprio cadastro.
+              </span>
+            </span>
+            <Switch
+              aria-label="Permitir estoque negativo nos produtos novos"
+              checked={config.estoque_negativo_padrao === true}
+              disabled={salvando === "saving"}
+              onCheckedChange={(ligado) => void salvar({ ...config, estoque_negativo_padrao: ligado }, "estoque")}
+            />
+          </label>
+          <div className="mt-3 min-h-5"><Situacao estado={bloco === "estoque" ? salvando : "idle"} erro={erro} /></div>
         </Bloco>
         <Bloco titulo="Mais ajustes do estoque">
           <div className="divide-y divide-slate-100">
             <Atalho href="/erp/estoque/locais-estoque" titulo="Locais de estoque" descricao="Depósitos, lojas e o local padrão das vendas." />
-            <Atalho href="/erp/cadastros/produtos" titulo="Estoque negativo e estoque mínimo" descricao="Ficam no cadastro de cada produto, na seção Estoque." />
+            <Atalho href="/erp/cadastros/produtos" titulo="Estoque mínimo e ponto de reposição" descricao="Ficam no cadastro de cada produto, na seção Estoque." />
           </div>
         </Bloco>
       </>
     );
   }
 
+  const numeroValido = (valor: string) => /^\d{1,8}$/.test(valor) && Number(valor) >= 1;
+  const exemplo = (tipo: "venda" | "orcamento") => {
+    const atual = estado.numeracao[tipo];
+    return numeroValido(numeros[tipo]) ? `${atual.prefixo}-${atual.ano}-${numeros[tipo].padStart(4, "0")}` : "—";
+  };
   return (
+    <>
+    <Bloco
+      titulo="Numeração"
+      descricao={<>Próximo número da venda e do orçamento em {estado.numeracao.venda.ano}. Número já usado nunca se repete: o sistema pula para o seguinte livre.</>}
+      rodape={<>
+        <Situacao estado={bloco === "numeracao" ? salvando : "idle"} erro={erro} />
+        <Button type="button" variant="outline" disabled={salvando === "saving" || !numeroValido(numeros.venda) || !numeroValido(numeros.orcamento)}
+          onClick={() => void salvar({ ...config, numeracao: { venda: Number(numeros.venda), orcamento: Number(numeros.orcamento) } }, "numeracao")}>
+          Salvar numeração
+        </Button>
+      </>}
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        {(["venda", "orcamento"] as const).map((tipo) => (
+          <label key={tipo} className="grid gap-1.5 text-sm">
+            <span className="font-medium text-slate-900">{tipo === "venda" ? "Próximo número da venda" : "Próximo número do orçamento"}</span>
+            <Input aria-label={tipo === "venda" ? "Próximo número da venda" : "Próximo número do orçamento"} inputMode="numeric"
+              value={numeros[tipo]} onChange={(e) => setNumeros({ ...numeros, [tipo]: e.target.value.replace(/\D/g, "") })} />
+            <span className="text-xs text-slate-500">Fica assim: {exemplo(tipo)}</span>
+          </label>
+        ))}
+      </div>
+    </Bloco>
     <Bloco
       titulo="E-mail de venda e orçamento"
       descricao={<>Modelo usado em <strong>Enviar por e-mail</strong> nas vendas e orçamentos. O orçamento vai com o PDF anexo; a venda, com o resumo dos itens.</>}
       rodape={<>
-        <Situacao estado={salvando} erro={erro} />
-        <Button type="button" disabled={salvando === "saving"} onClick={() => void salvar(config)}>
+        <Situacao estado={bloco === "email" ? salvando : "idle"} erro={erro} />
+        <Button type="button" disabled={salvando === "saving"} onClick={() => void salvar(config, "email")}>
           {salvando === "saving" ? <Loader2 className="size-4 animate-spin" /> : null} Salvar modelo
         </Button>
       </>}
@@ -201,13 +252,14 @@ function FormularioErp({ secao }: { secao: "vendas" | "estoque" }) {
         </label>
       </div>
     </Bloco>
+    </>
   );
 }
 
 const TITULOS: Record<ErpSettingsSectionId, [string, string]> = {
   notas: ["Notas fiscais", "Dados fiscais, certificado e regras de emissão."],
-  vendas: ["Vendas", "Como as vendas e os orçamentos chegam ao cliente."],
-  estoque: ["Estoque", "Regras do estoque nas vendas."],
+  vendas: ["Vendas", "Numeração e o e-mail das vendas e dos orçamentos."],
+  estoque: ["Estoque", "Regras do estoque nas vendas e nos produtos novos."],
   financeiro: ["Financeiro", "Aprovações, cobrança e formas de pagamento."],
   contabilidade: ["Contabilidade", "Plano de contas e fechamentos."],
   importar: ["Importar e exportar", "Planilhas e rotinas automáticas."],

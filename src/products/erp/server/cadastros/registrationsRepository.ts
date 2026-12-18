@@ -1,4 +1,5 @@
 import { listKpiClause, listWithKpisSql } from '../core/listKpis'
+import { companySettingsIn } from '../core/companySettings'
 import { saveEntityProfile, saveProductProfile, saveServiceProfile } from './registrationProfiles'
 import { productBrand, registerUnit } from './brandsUnits'
 import { createdRangeClause, valueRangeClause } from '../../shared/listRangeFilters'
@@ -427,7 +428,8 @@ export async function createProductRecord(client: SQLClient, input: CreateInput)
       money(input.values.preco),
       categoryId,
       input.values.controla_estoque !== 'nao',
-      input.values.permite_estoque_negativo === 'sim',
+      // Sem escolha no cadastro, vale o padrão de Configurações › Estoque.
+      ['sim', 'nao'].includes(String(input.values.permite_estoque_negativo ?? '')) ? input.values.permite_estoque_negativo === 'sim' : (await companySettingsIn(client, input.tenantId)).estoque_negativo_padrao === true,
       money(input.values.estoque_minimo),
       money(input.values.ponto_reposicao),
       activeFromStatus(input.values.status),

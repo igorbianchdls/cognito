@@ -773,11 +773,16 @@ try {
     await page.getByRole('heading', { name: 'Vendas', level: 2 }).waitFor()
     await page.getByLabel('Assunto').fill('Pedido {numero} da {empresa}')
     await page.getByRole('button', { name: 'Salvar modelo' }).click(); await page.getByRole('status').filter({ hasText: 'Salvo.' }).waitFor()
+    await page.getByLabel('Próximo número da venda').fill('900'); await page.getByText(/Fica assim: VEN-\d{4}-0900/).waitFor()
+    await page.getByRole('button', { name: 'Salvar numeração' }).click(); await page.getByRole('status').filter({ hasText: 'Salvo.' }).waitFor()
+    assert.equal((await api('/api/erp/configuracoes')).data.numeracao.venda.proximo, 900)
     await page.screenshot({ path: resolve(shots, 'configuracoes-vendas.png'), fullPage: true })
     // Estoque: ligado, a venda não passa do disponível; o orçamento não verifica.
     await abrir('/configuracoes?secao=estoque')
     await page.getByRole('switch', { name: 'Verificar estoque ao criar venda' }).click(); await page.getByRole('status').filter({ hasText: 'Salvo.' }).waitFor()
     assert.equal(await page.getByRole('switch', { name: 'Verificar estoque ao criar venda' }).getAttribute('aria-checked'), 'true')
+    await page.getByRole('switch', { name: 'Permitir estoque negativo nos produtos novos' }).click(); await page.getByRole('status').filter({ hasText: 'Salvo.' }).waitFor()
+    assert.equal((await api('/api/erp/configuracoes')).data.config.estoque_negativo_padrao, true)
     await page.screenshot({ path: resolve(shots, 'configuracoes-estoque.png'), fullPage: true })
     const muito = { cliente_id: 101, data_venda: hojeISO, categoria_id: 102, conta_financeira_id: 101, local_estoque_id: 101, itens: [{ tipo: 'produto', item_id: 101, quantidade: 99999, valor_unitario: 20 }] }
     const recusada = await postApi('/api/erp/vendas', { values: muito }, 'telas-estoque-venda')
@@ -785,9 +790,9 @@ try {
     assert.match(recusada.data.error.message, /estoque insuficiente/)
     assert.ok([200, 201].includes((await postApi('/api/erp/vendas', { values: { ...muito, tipo_documento: 'orcamento' } }, 'telas-estoque-orcamento')).status), 'orçamento não verifica')
     const atual = (await api('/api/erp/configuracoes')).data.config
-    assert.equal((await api('/api/erp/configuracoes', { method: 'PUT', body: JSON.stringify({ ...atual, verificar_estoque_venda: false }) })).status, 200)
+    assert.equal((await api('/api/erp/configuracoes', { method: 'PUT', body: JSON.stringify({ ...atual, verificar_estoque_venda: false, estoque_negativo_padrao: false }) })).status, 200)
     // Enviar por e-mail: abre com o modelo; sem SES no servidor, diz que o envio não foi ligado.
-    const venda = (await api('/api/erp/vendas?pageSize=50')).data.records.find(v => v.status === 'confirmada')
+    const venda = (await api('/api/erp/vendas?pageSize=50')).data.records.find(v => v.status === 'confirmada') ?? (await api('/api/erp/vendas?pageSize=50')).data.records.find(v => v.tipo_documento !== 'orcamento' && v.status !== 'cancelada')
     await abrir('/erp/vendas/pedidos')
     await page.getByRole('row').filter({ hasText: venda.numero }).first().getByRole('button', { name: /Ações/ }).click()
     await page.getByRole('menuitem', { name: 'Enviar por e-mail' }).click()
