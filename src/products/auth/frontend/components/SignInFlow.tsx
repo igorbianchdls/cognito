@@ -84,8 +84,6 @@ export function SignInFlow() {
     if (isLoaded && isSignedIn && !navigating.current) { navigating.current = true; router.replace(signInDestination()) }
   }, [isLoaded, isSignedIn, router])
 
-  // Enquanto a pessoa digita, o navegador já baixa o código do ERP (a primeira tela abre mais rápido depois do login).
-  useEffect(() => { router.prefetch('/erp') }, [router])
 
   // Arriving from an invitation link, or back from Google with a second factor to confirm: continue right away.
   const resumed = useRef(false)

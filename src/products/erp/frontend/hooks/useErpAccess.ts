@@ -11,6 +11,26 @@ import { setErpTimeZone } from '@/products/erp/frontend/services/erpTimeZone'
 const accessSchema = z.object({ capabilities: z.array(z.enum(ERP_CAPABILITIES)), fuso_horario: z.string().optional() })
 type AccessState = { key: string; capabilities: ErpCapability[]; error: string | null }
 
+type AccessBody = { capabilities: ErpCapability[]; fuso_horario?: string }
+// Uma busca só por pessoa/empresa/sessão: o menu, as abas e a página usam o mesmo resultado (antes cada componente
+// buscava de novo — 3 chamadas ao abrir o ERP) e a troca de página já começa com as permissões na mão.
+const accessRequests = new Map<string, Promise<AccessBody>>()
+
+function loadAccess(key: string, getToken: (options?: { skipCache?: boolean }) => Promise<string | null>, fresh: boolean) {
+  const cached = accessRequests.get(key)
+  if (cached) return cached
+  const request = (async () => {
+    const token = await getToken(fresh ? { skipCache: true } : undefined)
+    if (!token) throw new Error('Sua sessão expirou. Entre novamente para carregar o menu.')
+    const response = await fetch('/api/erp/acesso', { cache: 'no-store', credentials: 'same-origin', headers: { Authorization: `Bearer ${token}` } })
+    return parseErpResponse<AccessBody>(response, accessSchema)
+  })()
+  accessRequests.set(key, request)
+  // Falhou: a próxima tentativa busca de novo.
+  request.catch(() => { if (accessRequests.get(key) === request) accessRequests.delete(key) })
+  return request
+}
+
 export function useErpAccess() {
   const { isLoaded, isSignedIn, userId, orgId, sessionId, getToken } = useAuth()
   const [revision, setRevision] = useState(0)
@@ -20,31 +40,15 @@ export function useErpAccess() {
 
   useEffect(() => {
     if (!isLoaded || !isSignedIn) return
-    const controller = new AbortController()
-    void (async () => {
-      try {
-        const token = await getToken({ skipCache: revision > 0 })
-        if (controller.signal.aborted) return
-        if (!token) throw new Error('Sua sessão expirou. Entre novamente para carregar o menu.')
-        const response = await fetch('/api/erp/acesso', {
-          cache: 'no-store',
-          credentials: 'same-origin',
-          signal: controller.signal,
-          headers: { Authorization: `Bearer ${token}` },
-        })
-        const body = await parseErpResponse<{ capabilities: ErpCapability[]; fuso_horario?: string }>(response, accessSchema)
-        // Datas padrão das telas passam a usar o fuso da empresa ativa.
-        setErpTimeZone(body.fuso_horario)
-        if (!controller.signal.aborted) setState({ key, capabilities: body.capabilities, error: null })
-      } catch (error) {
-        if (!controller.signal.aborted) setState({
-          key,
-          capabilities: [],
-          error: error instanceof Error ? error.message : 'Não foi possível carregar suas permissões.',
-        })
-      }
-    })()
-    return () => controller.abort()
+    let alive = true
+    loadAccess(key, getToken, revision > 0).then((body) => {
+      // Datas padrão das telas passam a usar o fuso da empresa ativa.
+      setErpTimeZone(body.fuso_horario)
+      if (alive) setState({ key, capabilities: body.capabilities, error: null })
+    }).catch((error: unknown) => {
+      if (alive) setState({ key, capabilities: [], error: error instanceof Error ? error.message : 'Não foi possível carregar suas permissões.' })
+    })
+    return () => { alive = false }
   }, [isLoaded, isSignedIn, key, getToken, revision])
 
   // Never expose permissions from the previous user, session or company.
