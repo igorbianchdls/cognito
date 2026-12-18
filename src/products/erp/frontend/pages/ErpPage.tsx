@@ -35,7 +35,6 @@ import { ApprovalsPage } from '@/products/erp/frontend/modules/financeiro/Approv
 import { ProjectedCashFlowPage } from '@/products/erp/frontend/modules/financeiro/ProjectedCashFlowPage'
 import { CollectionRemindersPage } from '@/products/erp/frontend/modules/financeiro/CollectionRemindersPage'
 import { CorporateCardsPage } from '@/products/erp/frontend/modules/financeiro/CorporateCardsPage'
-import { LoansPage } from '@/products/erp/frontend/modules/financeiro/LoansPage'
 import { PurchaseSuggestionsPage } from '@/products/erp/frontend/modules/compras/PurchaseSuggestionsPage'
 import { StockAnalysisPage } from '@/products/erp/frontend/modules/estoque/StockAnalysisPage'
 import { LotsPage } from '@/products/erp/frontend/modules/estoque/LotsPage'
@@ -122,7 +121,7 @@ function ErpPageContent({
   const needed = reportsIndex ? 'erp.relatorios.visualizar' : SECTION_CAPABILITY[sectionConfig.id]
   const blocked = Boolean(needed && !access.loading && !access.error && !access.can(needed))
   const usesWorkspaceChrome =
-    (sectionConfig.id === 'financeiro' && ['contas-a-pagar', 'contas-a-receber', 'extrato', 'formas-pagamento', 'orcamento', 'fechamentos', 'aprovacoes', 'fluxo-projetado', 'lembretes-cobranca', 'cartoes-corporativos', 'emprestimos'].includes(moduleConfig?.id ?? '')) ||
+    (sectionConfig.id === 'financeiro' && ['contas-a-pagar', 'contas-a-receber', 'extrato', 'formas-pagamento', 'orcamento', 'fechamentos', 'aprovacoes', 'fluxo-projetado', 'lembretes-cobranca', 'cartoes-corporativos'].includes(moduleConfig?.id ?? '')) ||
     (sectionConfig.id === 'cadastros' && ['centros-custo', 'unidades-medida', 'marcas'].includes(moduleConfig?.id ?? '')) ||
     (sectionConfig.id === 'vendas' && ['orcamentos', 'pedidos', 'orcamentos-servicos', 'vendas-servicos', 'contratos-produtos', 'parcelas-produtos', 'parcelas-servicos', 'notas-produto', 'ordens-servico', 'contratos','notas-fiscais', 'dados-fiscais', 'documentos-fiscais', 'regras-fiscais', 'devolucoes', 'tabelas-preco', 'gestao-comissoes', 'metas-vendas', 'entregas'].includes(moduleConfig?.id ?? '')) ||
     ['compras', 'estoque'].includes(sectionConfig.id) || Boolean(entityConfig)
@@ -152,8 +151,6 @@ function ErpPageContent({
               <CollectionRemindersPage />
             ) : sectionConfig.id === 'financeiro' && moduleConfig?.id === 'cartoes-corporativos' ? (
               <CorporateCardsPage />
-            ) : sectionConfig.id === 'financeiro' && moduleConfig?.id === 'emprestimos' ? (
-              <LoansPage />
             ) : sectionConfig.id === 'compras' && moduleConfig?.id === 'sugestao-compra' ? (
               <PurchaseSuggestionsPage />
             ) : sectionConfig.id === 'estoque' && moduleConfig?.id === 'analise-estoque' ? (

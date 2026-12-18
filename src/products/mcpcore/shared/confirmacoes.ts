@@ -57,7 +57,7 @@ const POR_FERRAMENTA: Record<string, Classe> = {
   receber_compra: c('estoque','efeito'),
   // Financeiro
   criar_titulo: c('financeiro','efeito'), editar_titulo: c('financeiro','efeito'), efetivar_previsao: c('financeiro','efeito'),
-  renegociar_parcelas: c('financeiro','efeito'), lancar_cartao_corporativo: c('financeiro','efeito'), criar_emprestimo: c('financeiro','efeito'),
+  renegociar_parcelas: c('financeiro','efeito'), lancar_cartao_corporativo: c('financeiro','efeito'),
   fechar_fatura_cartao: c('financeiro','efeito'), salvar_orcamento_anual: c('financeiro','rascunho'),
   salvar_cartao_corporativo: c('financeiro','rascunho'), configurar_lembretes_cobranca: c('financeiro','rascunho'),
   registrar_baixa: c('financeiro','sensivel'), transferir_entre_contas: c('financeiro','sensivel'), pagar_comissoes: c('financeiro','sensivel'),

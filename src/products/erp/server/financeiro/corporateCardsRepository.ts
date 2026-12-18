@@ -1,6 +1,7 @@
 // Fatura do cartão de crédito da empresa (o cartão que o banco já emitiu; o ERP não emite cartão): compras à vista ou
 // parceladas caem na fatura do mês pelo dia de fechamento, lançadas à mão ou importadas do arquivo da fatura (OFX ou
 // CSV do banco); fechar a fatura cria uma conta a pagar ao emissor com rateio por categoria.
+// Como no Conta Azul, o cartão é uma conta financeira do tipo 'cartao' (conta_cartao_id): a fatura abre a partir dela.
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
@@ -22,6 +23,7 @@ export const cardSchema = z.object({
   nome: z.string().trim().min(2).max(80), final: z.string().regex(/^\d{4}$/).nullable().optional(), emissor_id: id,
   dia_fechamento: z.number().int().min(1).max(28), dia_vencimento: z.number().int().min(1).max(28), limite: z.number().positive().nullable().optional(),
   conta_financeira_id: id.nullable().optional(), categoria_padrao_id: id.nullable().optional(), ativo: z.boolean().optional(),
+  conta_cartao_id: id.nullable().optional(),
 }).strict()
 export const cardEntrySchema = z.object({
   cartao_id: id, data: isoDate, descricao: z.string().trim().min(1).max(200), valor: z.number().refine(value => value !== 0 && Math.abs(value) < 1e10, 'Valor inválido.'),
@@ -118,6 +120,7 @@ export async function listCards(company: number, month?: string) {
     cartoes: cards.map(row => ({ id: String(row.id), nome: String(row.nome), final: row.final ?? null, emissor_id: String(row.emissor_id), emissor: String(row.emissor), dia_fechamento: Number(row.dia_fechamento),
       dia_vencimento: Number(row.dia_vencimento), limite: row.limite == null ? null : Number(row.limite), conta_financeira_id: row.conta_financeira_id == null ? null : String(row.conta_financeira_id),
       categoria_padrao_id: row.categoria_padrao_id == null ? null : String(row.categoria_padrao_id), ativo: Boolean(row.ativo),
+      conta_cartao_id: row.conta_cartao_id == null ? null : String(row.conta_cartao_id),
       em_aberto: round(entries.filter(entry => String(entry.cartao_id) === String(row.id) && entry.fatura_id == null).reduce((sum, entry) => sum + Number(entry.valor), 0)) })),
     lancamentos: entries.map(row => ({ id: String(row.id), cartao_id: String(row.cartao_id), data: String(row.data_texto), descricao: String(row.descricao), valor: Number(row.valor),
       categoria_id: row.categoria_id == null ? null : String(row.categoria_id), categoria: row.categoria ?? null, competencia: String(row.competencia).slice(0, 7), parcela: Number(row.parcela),
@@ -133,14 +136,29 @@ export async function saveCard(company: number, actor: number, input: z.infer<ty
   return withTransaction(async client => {
     const issuer = (await client.query('SELECT id FROM erp.entidades WHERE empresa_id = $1 AND id = $2 AND eh_fornecedor AND excluido_em IS NULL', [company, input.emissor_id])).rows[0]
     if (!issuer) throw new ErpDomainError('VALIDATION_ERROR', 'O emissor do cartão precisa estar cadastrado como fornecedor.', 422)
-    const values = [company, input.nome, input.final ?? null, input.emissor_id, input.dia_fechamento, input.dia_vencimento, input.limite ?? null, input.conta_financeira_id ?? null, input.categoria_padrao_id ?? null, input.ativo ?? true]
+    const current = cardId === undefined ? null : (await client.query('SELECT conta_cartao_id FROM erp.cartoes_corporativos WHERE empresa_id = $1 AND id = $2 FOR UPDATE', [company, cardId])).rows[0] as Row | undefined
+    if (cardId !== undefined && !current) throw new ErpDomainError('NOT_FOUND', 'Cartão não encontrado.', 404)
+    // A conta do tipo cartão: a informada (criada em Contas financeiras), a que o cartão já tem, ou uma nova.
+    let account = input.conta_cartao_id ?? (current?.conta_cartao_id == null ? null : Number(current.conta_cartao_id))
+    if (account != null) {
+      const found = (await client.query(`SELECT tipo, (SELECT id FROM erp.cartoes_corporativos c WHERE c.empresa_id = f.empresa_id AND c.conta_cartao_id = f.id) AS cartao_id
+        FROM erp.contas_financeiras f WHERE f.empresa_id = $1 AND f.id = $2 AND f.excluido_em IS NULL`, [company, account])).rows[0] as Row | undefined
+      if (!found || found.tipo !== 'cartao') throw new ErpDomainError('VALIDATION_ERROR', 'A conta precisa ser uma conta financeira do tipo cartão de crédito.', 422)
+      if (found.cartao_id != null && Number(found.cartao_id) !== cardId) throw new ErpDomainError('VALIDATION_ERROR', 'Esta conta já está ligada a outro cartão.', 422)
+      await client.query('UPDATE erp.contas_financeiras SET nome = $3, ativo = $4, atualizado_por = $5 WHERE empresa_id = $1 AND id = $2', [company, account, input.nome, input.ativo ?? true, actor])
+    } else {
+      const issuerName = (await client.query('SELECT nome FROM erp.entidades WHERE empresa_id = $1 AND id = $2', [company, input.emissor_id])).rows[0]?.nome
+      account = Number((await client.query(`INSERT INTO erp.contas_financeiras(empresa_id, nome, tipo, banco, ativo, criado_por) VALUES ($1,$2,'cartao',$3,$4,$5) RETURNING id`,
+        [company, input.nome, issuerName ? String(issuerName).slice(0, 120) : null, input.ativo ?? true, actor])).rows[0].id)
+    }
+    const values = [company, input.nome, input.final ?? null, input.emissor_id, input.dia_fechamento, input.dia_vencimento, input.limite ?? null, input.conta_financeira_id ?? null, input.categoria_padrao_id ?? null, input.ativo ?? true, account]
     const row = cardId === undefined
-      ? (await client.query(`INSERT INTO erp.cartoes_corporativos(empresa_id, nome, final, emissor_id, dia_fechamento, dia_vencimento, limite, conta_financeira_id, categoria_padrao_id, ativo, criado_por)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`, [...values, actor])).rows[0]
-      : (await client.query(`UPDATE erp.cartoes_corporativos SET nome=$2, final=$3, emissor_id=$4, dia_fechamento=$5, dia_vencimento=$6, limite=$7, conta_financeira_id=$8, categoria_padrao_id=$9, ativo=$10
-          WHERE empresa_id=$1 AND id=$11 RETURNING id`, [...values, cardId])).rows[0]
+      ? (await client.query(`INSERT INTO erp.cartoes_corporativos(empresa_id, nome, final, emissor_id, dia_fechamento, dia_vencimento, limite, conta_financeira_id, categoria_padrao_id, ativo, conta_cartao_id, criado_por)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`, [...values, actor])).rows[0]
+      : (await client.query(`UPDATE erp.cartoes_corporativos SET nome=$2, final=$3, emissor_id=$4, dia_fechamento=$5, dia_vencimento=$6, limite=$7, conta_financeira_id=$8, categoria_padrao_id=$9, ativo=$10, conta_cartao_id=$11
+          WHERE empresa_id=$1 AND id=$12 RETURNING id`, [...values, cardId])).rows[0]
     if (!row) throw new ErpDomainError('NOT_FOUND', 'Cartão não encontrado.', 404)
-    return { id: String(row.id) }
+    return { id: String(row.id), conta_cartao_id: String(account) }
   })
 }
 

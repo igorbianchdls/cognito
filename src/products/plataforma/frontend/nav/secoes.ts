@@ -117,7 +117,7 @@ export const sections: Section[] = [
       { title: "Extrato", url: "/erp/financeiro/extrato", icon: IconArrowsExchange, capability: "erp.financeiro.visualizar" },
       {
         title: "Contas bancárias", url: "/erp/financeiro/contas-financeiras", icon: IconCashBanknote, capability: "erp.financeiro.visualizar", badge: "conciliar",
-        activePaths: ["/erp/financeiro/contas-financeiras", "/erp/financeiro/transferencias-financeiras", "/erp/financeiro/conciliacao-bancaria"],
+        activePaths: ["/erp/financeiro/contas-financeiras", "/erp/financeiro/transferencias-financeiras", "/erp/financeiro/conciliacao-bancaria", "/erp/financeiro/cartoes-corporativos"],
         tabs: [{ title: "Transferências entre contas", url: "/erp/financeiro/transferencias-financeiras" }, { title: "Conciliação bancária", url: "/erp/financeiro/conciliacao-bancaria" }],
       },
       {

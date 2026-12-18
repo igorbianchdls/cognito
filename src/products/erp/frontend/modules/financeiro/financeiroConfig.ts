@@ -146,7 +146,7 @@ export const financialAccountsConfig: ErpEntityConfig<ErpEntityRecord> = {
   chooseFirst: {
     field: 'tipo', title: 'Que tipo de conta você quer cadastrar?',
     descriptions: {
-      banco: 'Conta em banco ou cooperativa, com agência e número.', cartao: 'Fatura do cartão de crédito da empresa.',
+      banco: 'Conta em banco ou cooperativa, com agência e número.', cartao: 'Cartão de crédito da empresa: depois de salvar, informe fechamento e vencimento e lance ou importe a fatura.',
       caixa: 'Dinheiro guardado na empresa.', carteira: 'Mercado Pago, PicPay e outras contas digitais.',
       maquininha: 'Recebimentos das vendas no cartão.', outro: 'Investimentos, aplicações e outras contas.',
     },

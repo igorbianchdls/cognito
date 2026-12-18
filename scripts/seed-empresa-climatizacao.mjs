@@ -677,13 +677,6 @@ async function operacao() {
     await erp('POST', '/orcamento-anual', { values: { ano: 2026, nome: 'Orçamento 2026', status: 'aprovado', linhas } }, 'orcamento-2026')
   })
 
-  // Financiamento de duas vans novas, com a primeira parcela já paga.
-  await passo('emprestimo', async () => {
-    const r = await erp('POST', '/emprestimos', { descricao: 'Financiamento de 2 vans de serviço — Banco Horizonte', tipo: 'financiamento', credor_id: I('forn:banco'), valor_principal: 180000,
-      taxa_mensal: 1.49, parcelas: 36, sistema: 'price', data_contratacao: '2026-11-05', primeiro_vencimento: '2026-12-05', conta_financeira_id: conta,
-      categoria_juros_id: I('cat:juros'), observacoes: 'Duas vans Renault Master equipadas para a equipe de instalação.' }, 'emprestimo-vans')
-    return { id: r.id ?? r.record?.id ?? r.emprestimo?.id, resposta: JSON.stringify(r).slice(0, 300) }
-  })
   console.log('operação pronta')
 }
 

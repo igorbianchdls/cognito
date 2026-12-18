@@ -1,4 +1,4 @@
-// Aprovações, sugestão de compra, lote/validade (FEFO), número de série, curva ABC, cartão corporativo, empréstimos,
+// Aprovações, sugestão de compra, lote/validade (FEFO), número de série, curva ABC, cartão corporativo,
 // fluxo de caixa projetado, lembretes de cobrança, separação/entrega, nota automática e painel do vendedor, ponta a
 // ponta sobre a estrutura da produção (tests/base/erp-catalogo.json) num Postgres em memória. Nada sai da máquina:
 // o e-mail (Amazon SES) é falso e local.
@@ -64,7 +64,6 @@ async function main(){
  const analysis=load('@/products/erp/server/estoque/stockAnalysis')
  const suggestions=load('@/products/erp/server/compras/purchaseSuggestionsRepository')
  const cards=load('@/products/erp/server/financeiro/corporateCardsRepository')
- const loans=load('@/products/erp/server/financeiro/loansRepository')
  const projection=load('@/products/erp/server/financeiro/projectedCashFlow')
  const reminders=load('@/products/erp/server/financeiro/collectionReminders')
  const deliveries=load('@/products/erp/server/vendas/deliveriesRepository')
@@ -74,12 +73,7 @@ async function main(){
  const move=(values,user=1)=>as(()=>stock.createStockOperation({tenantId:1,actorId:user,resource:'movimentacoes',values,idempotencyKey:randomUUID()}),user)
 
  // ---------------- funções puras
- await check('puras: Price e SAC zeram o saldo; fatura do cartão vira no fechamento; projeção marca o primeiro negativo',async()=>{
-  const price=loans.loanSchedule({valor_principal:10000,taxa_mensal:2,parcelas:12,sistema:'price',primeiro_vencimento:'2027-01-31'})
-  assert.equal(price.at(-1).saldo_devedor,0);assert.equal(price[0].juros,200);assert(Math.abs(price[0].parcela-price[5].parcela)<0.02,'Price: parcelas iguais')
-  assert.equal(price[1].vencimento,'2027-02-28','vencimento no fim do mês curto')
-  const sac=loans.loanSchedule({valor_principal:12000,taxa_mensal:1,parcelas:12,sistema:'sac',primeiro_vencimento:'2027-01-10'})
-  assert.equal(sac[0].amortizacao,1000);assert(sac[0].parcela>sac[11].parcela);assert.equal(sac.at(-1).saldo_devedor,0)
+ await check('puras: fatura do cartão vira no fechamento; projeção marca o primeiro negativo',async()=>{
   assert.equal(cards.invoiceMonth('2027-03-05',10),'2027-03-01');assert.equal(cards.invoiceMonth('2027-03-11',10),'2027-04-01');assert.equal(cards.invoiceMonth('2027-12-20',10,1),'2028-02-01')
   assert.deepEqual(cards.splitInstallments(100,3),[33.34,33.33,33.33])
   const p=projection.projectBalance('2027-01-01',100,[{data:'2027-01-03',valor:-300,origem:'pagar',descricao:'Aluguel',atrasado:false},{data:'2027-01-05',valor:500,origem:'receber',descricao:'Venda',atrasado:false}],
@@ -206,24 +200,6 @@ async function main(){
   await assert.rejects(as(()=>cards.addCardEntry(1,1,{cartao_id:Number(card.id),data:'2027-03-07',descricao:'Táxi',valor:30,categoria_id:Number(cat.id),parcelas:1})),/já foi fechada/)
   const listed=await as(()=>cards.listCards(1,'2027-03'))
   assert.equal(listed.faturas.length,1);assert.equal(listed.cartoes[0].nome,'Visa')
- })
-
- // ---------------- empréstimos
- await check('empréstimo: cria uma conta a pagar por parcela com amortização fora da DRE e juros na despesa; repetir a chave não duplica; saldo devedor cai ao pagar',async()=>{
-  const key=randomUUID(),input={chave_operacao:key,descricao:'Capital de giro',credor_id:402,valor_principal:3000,taxa_mensal:1.5,parcelas:6,sistema:'price',data_contratacao:hoje,primeiro_vencimento:'2027-02-15'}
-  const created=await as(()=>loans.createLoan(1,1,input))
-  const again=await as(()=>loans.createLoan(1,1,input))
-  assert.equal((await one(`SELECT count(*)::int AS n FROM erp.emprestimos WHERE empresa_id=1`)).n,1)
-  const parcels=await all(`SELECT p.conta_pagar_id,p.amortizacao::float AS a,p.juros::float AS j FROM erp.emprestimos_parcelas p WHERE p.emprestimo_id=$1 ORDER BY numero`,[created.id])
-  assert.equal(parcels.length,6);assert(parcels.every(p=>p.conta_pagar_id))
-  const cats=await all(`SELECT c.nome,c.fora_dre FROM erp.categorias c WHERE c.empresa_id=1 AND c.nome IN ('Amortização de empréstimos','Juros e encargos financeiros') ORDER BY 1`)
-  assert.deepEqual(cats.map(c=>[c.nome,Boolean(c.fora_dre)]),[['Amortização de empréstimos',true],['Juros e encargos financeiros',false]])
-  const before=(await as(()=>loans.listLoans(1))).records[0]
-  assert.equal(before.saldo_devedor,3000);assert.equal(before.pagas,0)
-  const parcel=await one(`SELECT id,valor::float AS v FROM erp.contas_pagar_parcelas WHERE conta_pagar_id=$1`,[parcels[0].conta_pagar_id])
-  await db.query(`INSERT INTO erp.pagamentos(empresa_id,tipo,conta_financeira_id,data_pagamento,valor,valor_liquido,conta_pagar_parcela_id) VALUES(1,'pagar',11,erp.hoje(),$2,$2,$1)`,[parcel.id,parcel.v])
-  const after=(await as(()=>loans.listLoans(1))).records[0]
-  assert.equal(after.pagas,1);assert.equal(after.saldo_devedor,Math.round((3000-parcels[0].a)*100)/100)
  })
 
  // ---------------- fluxo projetado

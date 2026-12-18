@@ -218,8 +218,6 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/documentos-fiscais/[id]/email` | POST | session | 0.0625 MiB | `erp.vendas.gerenciar` |
 | `/api/erp/documentos-fiscais/pacote-contador` | GET | session | 0.0625 MiB | `erp.vendas.visualizar` |
 | `/api/erp/documentos-fiscais` | GET | session | 0.0625 MiB | `erp.vendas.visualizar` |
-| `/api/erp/emprestimos` | GET, POST | session | 0.0625 MiB | `erp.financeiro.gerenciar`, `erp.financeiro.visualizar` |
-| `/api/erp/emprestimos/simular` | POST | session | 0.0625 MiB | `erp.financeiro.visualizar` |
 | `/api/erp/estoque/analise` | GET | session | 0.0625 MiB | `erp.estoque.visualizar` |
 | `/api/erp/estoque/contagem` | GET | session | 1 MiB | `erp.estoque.ajustar` |
 | `/api/erp/estoque/lotes/[id]/historico` | GET | session | 0.0625 MiB | `erp.estoque.visualizar` |

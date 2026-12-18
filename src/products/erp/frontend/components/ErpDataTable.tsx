@@ -11,6 +11,7 @@ import type { ErpEntityAction, ErpEntityConfig, ErpEntityRecord, ErpTableColumn 
 import { ErpStatusBadge } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { ErpRecordIdentity } from './ErpRecordIdentity'
 import { ErpRowActions } from './ErpListControls'
+import { cardAccountHref } from '../modules/financeiro/cardRoutes'
 
 function formatCellValue(record: ErpEntityRecord, column: ErpTableColumn, config: ErpEntityConfig) {
   const value = record[column.key]
@@ -85,6 +86,8 @@ export function ErpDataTable({
                 <ErpRowActions items={actions.length > 0
                   ? actions.map(action => ({ label: action.label, destructive: action.tone === 'danger', onClick: () => onAction?.(action, record) }))
                   : [
+                      // Conta do tipo cartão de crédito: a fatura (compras, importação e fechamento) abre a partir dela.
+                      config.id === 'contas-financeiras' && record.tipo === 'cartao' && { label: 'Abrir fatura do cartão', onClick: () => { window.location.href = cardAccountHref(String(record.id)) } },
                       onEdit && { label: 'Editar', onClick: () => onEdit(record) },
                       onDeactivate && record.status !== 'inativo' && record.status !== 'pausado' && { label: 'Inativar', destructive: true, onClick: () => onDeactivate(record) },
                     ]} />

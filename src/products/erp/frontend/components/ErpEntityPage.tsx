@@ -13,6 +13,7 @@ import { ErpDataTable } from '@/products/erp/frontend/components/ErpDataTable'
 import { ErpColumnSelector, useErpTableColumns } from '@/products/erp/frontend/components/ErpTableColumns'
 import { ErpEmptyState } from '@/products/erp/frontend/components/ErpEmptyState'
 import { ErpFormDrawer } from '@/products/erp/frontend/components/ErpFormDrawer'
+import { cardAccountHref } from '@/products/erp/frontend/modules/financeiro/cardRoutes'
 import { ErpPagination } from '@/products/erp/frontend/components/ErpPagination'
 import { ErpKpiCards, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { ErpActionBar, ErpFilterBar, ErpSegmentedField, ErpSearchField, type ErpFilterValues, type ErpMoreFilter } from '@/products/erp/frontend/components/ErpListControls'
@@ -126,7 +127,9 @@ export function ErpEntityPage({ config }: { config: ErpEntityConfig }) {
         expectedVersion: Number(editingRecord.versao || 0),
       })
     } else {
-      await erpClient.createEntityRecord(config, { entityId: config.id, values, operation: createOperation.current })
+      const created = await erpClient.createEntityRecord(config, { entityId: config.id, values, operation: createOperation.current })
+      // Conta nova do tipo cartão de crédito: segue para configurar fechamento e vencimento e lançar a fatura.
+      if (config.id === 'contas-financeiras' && values.tipo === 'cartao' && created?.record?.id) { router.push(cardAccountHref(String(created.record.id))); return }
     }
     setEditingRecord(null)
     await loadRecords()

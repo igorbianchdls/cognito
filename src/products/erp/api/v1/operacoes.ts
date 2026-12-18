@@ -19,7 +19,6 @@ import { commercialDeleteBody } from '../contracts/commercialDeletion'
 import { financialTitleDeleteBody } from '../contracts/financialTitles'
 import { approvalConfigSchema, approvalDecisionSchema } from '../../server/core/approvalsRepository'
 import { cardEntrySchema, cardImportSchema, cardInvoiceCloseSchema, cardSchema } from '../../server/financeiro/corporateCardsRepository'
-import { loanPreviewSchema, loanSchema } from '../../server/financeiro/loansRepository'
 import { reminderConfigSchema, reminderSendSchema } from '../../server/financeiro/collectionReminders'
 import { deliveryUpdateSchema, DELIVERY_STATUSES } from '../../server/vendas/deliveriesRepository'
 import { purchaseSuggestionOrderSchema } from '../../server/compras/purchaseSuggestionsRepository'
@@ -540,7 +539,7 @@ function geral(): OperacaoErp[] {
   ]
 }
 
-// ---------------------------------------------------------------- aprovações, caixa, cartões, empréstimos, cobrança, entregas, estoque
+// ---------------------------------------------------------------- aprovações, caixa, cartões, cobrança, entregas, estoque
 
 /** Põe a descrição em cada campo de um objeto (os esquemas das rotas não têm texto para agentes). */
 function descrito<T extends z.AnyZodObject>(esquema: T, textos: Record<string, string>): z.AnyZodObject {
@@ -601,19 +600,6 @@ function gestao(): OperacaoErp[] {
       corpo: () => descrito(cardImportSchema, { cartao_id: 'Cartão.', competencia: 'Mês da fatura (AAAA-MM), ainda aberta.', formato: 'ofx ou csv.', conteudo: 'Conteúdo do arquivo (texto).',
         mapeamento: 'No CSV: colunas de data, descrição e valor (ou crédito/débito), separador, formato da data e decimal.', compras_negativas: 'Se as compras vêm com valor negativo (padrão: sim no OFX, não no CSV).', simular: 'Só mostra o que entraria, sem gravar.' }),
       destino: { modulo: h('cartoes-corporativos/import'), params: sem } },
-    // Empréstimos
-    { id: 'emprestimos.listar', grupo: 'Empréstimos', titulo: 'Empréstimos e financiamentos', metodo: 'GET', caminho: '/emprestimos', escopo: 'leitura', capacidade: 'erp.financeiro.visualizar',
-      descricao: 'Empréstimos e financiamentos com saldo devedor, parcelas pagas e a pagar e juros.', destino: { modulo: h('emprestimos/index'), params: sem }, ferramenta: { nome: 'listar_emprestimos', nova: true } },
-    { id: 'emprestimos.simular', grupo: 'Empréstimos', titulo: 'Simular empréstimo', metodo: 'POST', caminho: '/emprestimos/simular', escopo: 'leitura', capacidade: 'erp.financeiro.visualizar',
-      descricao: 'Calcula o cronograma (Price ou SAC): parcela, amortização, juros e saldo de cada mês, sem gravar nada.',
-      corpo: () => descrito(loanPreviewSchema, { valor_principal: 'Valor contratado (R$).', taxa_mensal: 'Juros ao mês, em percentual (ex.: 1.8).', parcelas: 'Número de parcelas.', sistema: 'price (parcelas iguais) ou sac (amortização constante).', primeiro_vencimento: 'Vencimento da primeira parcela (AAAA-MM-DD).' }),
-      destino: { modulo: h('emprestimos/preview'), params: sem }, ferramenta: { nome: 'simular_emprestimo', nova: true } },
-    { id: 'emprestimos.criar', chaveNoCorpo: true, grupo: 'Empréstimos', titulo: 'Registrar empréstimo', metodo: 'POST', caminho: '/emprestimos', escopo: 'escrita', capacidade: 'erp.financeiro.gerenciar',
-      descricao: 'Registra o empréstimo e cria uma conta a pagar por parcela: a amortização fica fora da DRE e os juros entram como despesa financeira. A entrada do dinheiro vem pelo extrato/conciliação. Exige Idempotency-Key.',
-      corpo: () => descrito(loanSchema.omit({ chave_operacao: true }), { descricao: 'Descrição (ex.: Capital de giro Banco X).', tipo: 'emprestimo ou financiamento.', credor_id: 'Banco ou credor (buscar_cadastros tipo fornecedores).',
-        valor_principal: 'Valor contratado (R$).', taxa_mensal: 'Juros ao mês, em percentual.', parcelas: 'Número de parcelas.', sistema: 'price ou sac.', data_contratacao: 'Data da contratação (AAAA-MM-DD).',
-        primeiro_vencimento: 'Vencimento da primeira parcela (AAAA-MM-DD).', conta_financeira_id: 'Conta que paga as parcelas.', categoria_amortizacao_id: 'Categoria da amortização (opcional).', categoria_juros_id: 'Categoria dos juros (opcional).', observacoes: 'Observações.' }),
-      destino: { modulo: h('emprestimos/index'), params: sem }, ferramenta: { nome: 'criar_emprestimo', nova: true } },
     // Lembretes de cobrança
     { id: 'lembretes.listar', grupo: 'Cobrança', titulo: 'Lembretes de cobrança', metodo: 'GET', caminho: '/financeiro/lembretes', escopo: 'leitura', capacidade: 'erp.financeiro.visualizar',
       descricao: 'A configuração dos lembretes, se o e-mail está ligado, as parcelas a receber em aberto com o lembrete de hoje (e o link do WhatsApp pronto) e o histórico de envios.',

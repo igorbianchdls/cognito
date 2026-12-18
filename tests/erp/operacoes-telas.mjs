@@ -1,6 +1,6 @@
 // Uso: npm run erp:operacoes-telas (precisa do Chromium do Playwright).
 // Abre as telas novas de operação de verdade (servidor do ERP em modo de teste, banco em memória): Aprovações,
-// Fluxo de caixa projetado, Lembretes de cobrança, Fatura do cartão de crédito, Empréstimos, Sugestão de compra, Análise de
+// Fluxo de caixa projetado, Lembretes de cobrança, Cartão de crédito, Sugestão de compra, Análise de
 // estoque, Lotes, Números de série, Separação e entrega (o Painel do vendedor foi para o CRM). Capturas em .cache/erp-ui/operacoes/.
 import {spawn,execFileSync} from 'node:child_process'
 import {createInterface} from 'node:readline'
@@ -36,10 +36,9 @@ const dialog=()=>page.getByRole('dialog')
 const linha=texto=>page.getByRole('row').filter({hasText:texto}).first()
 const abrir=async(path,titulo)=>{await page.goto(base+path);await page.waitForLoadState('networkidle');await page.getByRole('heading',{name:titulo}).first().waitFor({timeout:20000})}
 try{
- // Dados pela API: cartão com uma compra, empréstimo, venda confirmada (entrega) e conta a receber vencida (lembrete).
+ // Dados pela API: cartão com uma compra, venda confirmada (entrega) e conta a receber vencida (lembrete).
  const card=ok(await api('/api/erp/cartoes-corporativos',{method:'POST',body:JSON.stringify({nome:'Visa Teste',final:'4321',emissor_id:101,dia_fechamento:28,dia_vencimento:10})}),'cartão')
  ok(await api('/api/erp/cartoes-corporativos/lancamentos',{method:'POST',body:JSON.stringify({cartao_id:Number(card.id),data:hoje,descricao:'Hotel do teste',valor:450,parcelas:1})}),'lançamento')
- ok(await api('/api/erp/emprestimos',{method:'POST',body:JSON.stringify({chave_operacao:randomUUID(),descricao:'Capital de giro teste',credor_id:101,valor_principal:12000,taxa_mensal:1.2,parcelas:12,sistema:'price',data_contratacao:hoje,primeiro_vencimento:hoje.slice(0,8)+'28'})}),'empréstimo')
  const venda=ok(await api('/api/erp/vendas',{method:'POST',headers:{'Idempotency-Key':randomUUID()},body:JSON.stringify({values:{cliente_id:101,data_venda:hoje,data_vencimento:hoje,categoria_id:102,conta_financeira_id:101,
   itens:[{tipo:'produto',item_id:101,quantidade:1,valor_unitario:20}]}})}),'venda').record
  ok(await api(`/api/erp/vendas/${venda.id}/confirmar`,{method:'POST',body:JSON.stringify({values:{expectedVersion:Number(venda.versao)}})}),'confirmar venda')
@@ -56,10 +55,14 @@ try{
   await page.getByRole('combobox',{name:'Cenário'}).click();await page.getByRole('option',{name:'Pessimista'}).click()
   await page.getByLabel('Inadimplência (%)').and(page.locator('input')).first().waitFor()
   if(await page.getByLabel('Inadimplência (%)').inputValue()!=='8')throw new Error('cenário pessimista não aplicou 8%')
-  await page.getByRole('button',{name:'Lançamentos'}).click();await linha('Capital de giro teste').waitFor({timeout:15000})
+  await page.getByRole('button',{name:'Lançamentos'}).click();await page.getByRole('row').nth(1).waitFor({timeout:15000})
  })
  await passo('cartões: cartão, compra lançada e fechamento da fatura',async()=>{
-  await abrir('/erp/financeiro/cartoes-corporativos','Fatura do cartão de crédito')
+  // O cartão é uma conta financeira do tipo cartão: a fatura abre pela linha dele em Contas bancárias.
+  await page.goto(base+'/erp/financeiro/contas-financeiras');await page.waitForLoadState('networkidle')
+  const contaCartao=linha('Visa Teste');await contaCartao.waitFor({timeout:20000})
+  await contaCartao.getByRole('button',{name:/Ações/}).click();await page.getByRole('menuitem',{name:'Abrir fatura do cartão'}).click()
+  await page.waitForURL(/cartoes-corporativos\?conta=/);await page.getByRole('heading',{name:/Cartão de crédito · Visa Teste/}).first().waitFor({timeout:20000})
   await linha('Hotel do teste').waitFor({timeout:15000});await shot('cartoes')
   await page.getByRole('button',{name:'Fechar fatura'}).click()
   await dialog().getByText(/impedem o fechamento|categoria/).first().waitFor()
@@ -72,14 +75,6 @@ try{
   await dialog().getByText(/1 ignorado/).waitFor({timeout:10000});await dialog().getByText(/PADARIA DO TESTE/).waitFor();await shot('cartao-importar')
   await dialog().getByRole('button',{name:/Importar 1 lançamento/}).click()
   await linha('PADARIA DO TESTE').waitFor({timeout:15000})
- })
- await passo('empréstimos: contrato listado com saldo devedor e cronograma',async()=>{
-  await abrir('/erp/financeiro/emprestimos','Empréstimos e financiamentos')
-  await linha('Capital de giro teste').click();await page.getByText('Saldo depois').waitFor({timeout:10000});await shot('emprestimos')
-  await page.getByRole('button',{name:'Novo empréstimo'}).click()
-  await dialog().getByLabel('Valor contratado (R$)').fill('10000');await dialog().getByLabel('Juros ao mês (%)').fill('2');await dialog().getByLabel('Número de parcelas').fill('10')
-  await dialog().getByText('Total de juros:').waitFor({timeout:10000});await shot('emprestimo-simulacao')
-  await page.keyboard.press('Escape')
  })
  await passo('lembretes: fila e configuração ligada',async()=>{
   await abrir('/erp/financeiro/lembretes-cobranca','Lembretes de cobrança');await shot('lembretes')

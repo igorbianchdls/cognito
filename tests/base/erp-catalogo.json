@@ -1,5 +1,5 @@
 {
- "date": "2026-12-17T20:36:43.839Z",
+ "date": "2026-12-18T02:26:29.011Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -1210,6 +1210,20 @@
    "table_schema": "erp",
    "table_name": "cartoes_corporativos",
    "column_name": "criado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "cartoes_corporativos",
+   "column_name": "conta_cartao_id",
    "data_type": "bigint",
    "udt_name": "int8",
    "is_nullable": "YES",
@@ -33145,6 +33159,14 @@
   {
    "schema": "erp",
    "table_name": "cartoes_corporativos",
+   "name": "cartoes_corporativos_conta_cartao_fk",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, conta_cartao_id) REFERENCES erp.contas_financeiras(empresa_id, id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "cartoes_corporativos",
    "name": "cartoes_corporativos_criado_por_fkey",
    "type": "f",
    "validated": true,
@@ -45442,6 +45464,13 @@
    "indexname": "cadastros_eventos_tenant_id_id_key",
    "tablespace": null,
    "indexdef": "CREATE UNIQUE INDEX cadastros_eventos_tenant_id_id_key ON erp.cadastros_eventos USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "cartoes_corporativos",
+   "indexname": "cartoes_corporativos_conta_cartao_idx",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX cartoes_corporativos_conta_cartao_idx ON erp.cartoes_corporativos USING btree (empresa_id, conta_cartao_id) WHERE (conta_cartao_id IS NOT NULL)"
   },
   {
    "schemaname": "erp",
@@ -62298,6 +62327,9 @@
   },
   {
    "version": "20261217100000"
+  },
+  {
+   "version": "20261218100000"
   },
   {
    "version": "m4b.sql"

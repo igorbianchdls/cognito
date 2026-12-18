@@ -2,19 +2,23 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
+import Link from 'next/link'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { cardAccountHref } from './cardRoutes'
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useErpConfirmation } from '@/products/erp/frontend/components/ErpConfirmation'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { ErpActionBar, ErpEmptyState, ErpRowActions } from '@/products/erp/frontend/components/ErpListControls'
+import { ErpEmptyState as ErpEmptyAction } from '@/products/erp/frontend/components/ErpEmptyState'
 import { ErpChoice } from '@/products/erp/frontend/components/ErpChoice'
 import { ErpDateField } from '@/products/erp/frontend/components/ErpDateField'
 import { ErpSummaryStrip } from '@/products/erp/frontend/components/ErpSummaryStrip'
 import { CatalogPicker, DialogActions, DialogError, ErrorBanner, Field, currency, dateLabel, erpJson, errorMessage, inputClass, toNumber, type Option } from '../vendas/commercialUi'
 
 type Card = { id: string; nome: string; final: string | null; emissor_id: string; emissor: string; dia_fechamento: number; dia_vencimento: number; limite: number | null
-  conta_financeira_id: string | null; categoria_padrao_id: string | null; ativo: boolean; em_aberto: number }
+  conta_financeira_id: string | null; categoria_padrao_id: string | null; ativo: boolean; em_aberto: number; conta_cartao_id: string | null }
 type Entry = { id: string; cartao_id: string; data: string; descricao: string; valor: number; categoria_id: string | null; categoria: string | null; competencia: string; parcela: number; parcelas: number; fatura_id: string | null }
 type Invoice = { id: string; cartao_id: string; competencia: string; vencimento: string; total: number; total_banco: number | null; diferenca: number | null; conta_pagar_id: string | null; paga: boolean }
 type Result = { cartoes: Card[]; lancamentos: Entry[]; faturas: Invoice[] }
@@ -26,8 +30,13 @@ const monthLabel = (month: string) => { const text = new Intl.DateTimeFormat('pt
 // Fatura do cartão de crédito da empresa (o cartão do banco; aqui não se emite cartão): lança as compras à mão ou
 // importa o arquivo da fatura (OFX ou CSV do banco), fecha a fatura do mês gerando uma conta a pagar ao emissor com
 // rateio por categoria, e confere com o total do banco.
+// Como no Conta Azul, o cartão é uma conta financeira do tipo cartão: a página abre pela conta (?conta=<id>), em
+// Contas bancárias; uma conta de cartão ainda sem fechamento e vencimento mostra primeiro o formulário do cartão.
 export function CorporateCardsPage() {
   const confirm = useErpConfirmation()
+  const router = useRouter()
+  const accountId = useSearchParams().get('conta') ?? ''
+  const [account, setAccount] = useState<{ id: string; nome: string } | null>(null)
   const [data, setData] = useState<Result | null>(null)
   const [cardId, setCardId] = useState('')
   const [month, setMonth] = useState(today().slice(0, 7))
@@ -44,10 +53,15 @@ export function CorporateCardsPage() {
     try {
       const result = await erpJson<Result>(`/api/erp/cartoes-corporativos?mes=${month}`)
       setData(result)
-      setCardId(current => current && result.cartoes.some(card => card.id === current) ? current : result.cartoes.find(card => card.ativo)?.id ?? result.cartoes[0]?.id ?? '')
+      const linked = accountId ? result.cartoes.find(item => item.conta_cartao_id === accountId) : undefined
+      setCardId(current => linked ? linked.id : current && result.cartoes.some(card => card.id === current) ? current : result.cartoes.find(card => card.ativo)?.id ?? result.cartoes[0]?.id ?? '')
+      if (accountId && !linked) {
+        const found = await erpJson<{ record: { id: string; nome: string } }>(`/api/erp/contas-financeiras/${encodeURIComponent(accountId)}`).catch(() => null)
+        setAccount(found?.record ? { id: String(found.record.id), nome: String(found.record.nome) } : null)
+      } else setAccount(null)
     } catch (loadError) { setError(errorMessage(loadError, 'Não foi possível carregar os cartões.')) }
     finally { setLoading(false) }
-  }, [month])
+  }, [month, accountId])
   useEffect(() => { void load() }, [load])
 
   const card = data?.cartoes.find(item => item.id === cardId) ?? null
@@ -64,19 +78,21 @@ export function CorporateCardsPage() {
   }
 
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
-    <ErpWorkspaceHeader section="Financeiro" title="Fatura do cartão de crédito" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }, { label: 'Novo cartão', onSelect: () => setEditingCard('novo') }]} />
-    <ErpActionBar actions={card ? [
+    <ErpWorkspaceHeader section="Contas bancárias" title={card ? `Cartão de crédito · ${card.nome}` : 'Cartão de crédito'} menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
+    <div className="mx-5 mt-1 text-[14px] md:mx-8 lg:mx-10"><Link href="/erp/financeiro/contas-financeiras" className="text-[#245ea6] hover:underline">← Contas bancárias</Link></div>
+    <ErpActionBar actions={account && !card ? [] : card ? [
       { label: 'Lançar compra', primary: true, onClick: () => setAddingEntry(true), disabled: Boolean(invoice) },
       { label: 'Importar fatura (OFX/CSV)', onClick: () => setImporting(true), disabled: Boolean(invoice) },
       { label: invoice ? 'Fatura fechada' : 'Fechar fatura', onClick: () => setClosing(true), disabled: Boolean(invoice) || !entries.length },
       { label: 'Editar cartão', onClick: () => setEditingCard(card) },
-    ] : [{ label: 'Novo cartão', primary: true, onClick: () => setEditingCard('novo') }]} />
+    ] : []} />
     <ErrorBanner error={error} />
     {loading && !data ? <div className="flex h-40 items-center justify-center"><Loader2 className="size-5 animate-spin" /></div>
-      : !data?.cartoes.length ? <ErpEmptyState title="Nenhum cartão cadastrado" description="Cadastre o cartão com o banco emissor e os dias de fechamento e vencimento para lançar as compras e fechar as faturas." />
+      : account ? <div className="px-5 py-6 md:px-8 lg:px-10"><ErpEmptyAction title={`Configure o cartão ${account.nome}`} description="Informe o banco emissor e os dias de fechamento e vencimento para lançar as compras, importar e fechar as faturas." actionLabel="Configurar cartão" onAction={() => setEditingCard('novo')} /></div>
+      : !data?.cartoes.length ? <div className="px-5 py-6 md:px-8 lg:px-10"><ErpEmptyAction title="Nenhum cartão de crédito" description="Cadastre o cartão em Contas bancárias › Nova conta financeira › Cartão de crédito." actionLabel="Ir para Contas bancárias" onAction={() => router.push('/erp/financeiro/contas-financeiras')} /></div>
       : <>
         <div className="mx-5 mt-4 flex flex-wrap items-end gap-3 md:mx-8 lg:mx-10">
-          <Field label="Cartão" className="w-72"><ErpChoice label="Cartão" value={cardId} onChange={setCardId} options={data.cartoes.map(item => [item.id, `${item.nome}${item.final ? ` •••• ${item.final}` : ''}${item.ativo ? '' : ' (inativo)'}`] as [string, string])} /></Field>
+          <Field label="Cartão" className="w-72"><ErpChoice label="Cartão" value={cardId} onChange={next => { const chosen = data.cartoes.find(item => item.id === next); if (chosen?.conta_cartao_id) router.replace(cardAccountHref(chosen.conta_cartao_id)); else setCardId(next) }} options={data.cartoes.map(item => [item.id, `${item.nome}${item.final ? ` •••• ${item.final}` : ''}${item.ativo ? '' : ' (inativo)'}`] as [string, string])} /></Field>
           <div className="flex items-center gap-1" role="group" aria-label="Mês da fatura">
             <button type="button" aria-label="Mês anterior" className="rounded-md border border-[#dfdfdc] p-2" onClick={() => setMonth(shiftMonth(month, -1))}><ChevronLeft className="size-4" /></button>
             <span className="min-w-40 text-center text-sm font-medium">Fatura de {monthLabel(month)}</span>
@@ -115,13 +131,13 @@ export function CorporateCardsPage() {
               <TableCell><ErpStatusBadge status={item.paga ? 'pago' : 'aberto'} label={item.paga ? 'Paga' : 'Em aberto'} tone={item.paga ? 'success' : 'warning'} /></TableCell>
               <TableCell className="text-right"><ErpRowActions items={[
                 { label: 'Conferir com o banco', onClick: () => setChecking(item) },
-                Boolean(item.conta_pagar_id) && { label: 'Abrir contas a pagar', onClick: () => { window.location.href = '/erp/financeiro/contas-a-pagar' } },
+                Boolean(item.conta_pagar_id) && { label: 'Abrir contas a pagar', onClick: () => router.push('/erp/financeiro/contas-a-pagar') },
               ]} /></TableCell>
             </TableRow>)}</TableBody>
           </Table></div>
         </section> : null}
       </>}
-    {editingCard ? <CardDialog card={editingCard === 'novo' ? null : editingCard} onClose={() => setEditingCard(null)} onDone={id => { setEditingCard(null); setCardId(id); void load() }} /> : null}
+    {editingCard ? <CardDialog card={editingCard === 'novo' ? null : editingCard} account={editingCard === 'novo' ? account : null} onClose={() => setEditingCard(null)} onDone={id => { setEditingCard(null); setCardId(id); void load() }} /> : null}
     {addingEntry && card ? <EntryDialog card={card} onClose={() => setAddingEntry(false)} onDone={() => { setAddingEntry(false); void load() }} /> : null}
     {importing && card ? <ImportDialog card={card} month={month} onClose={() => setImporting(false)} onDone={() => { setImporting(false); void load() }} /> : null}
     {closing && card ? <CloseDialog card={card} month={month} total={total} withoutCategory={withoutCategory} onClose={() => setClosing(false)} onDone={() => { setClosing(false); void load() }} /> : null}
@@ -129,8 +145,8 @@ export function CorporateCardsPage() {
   </div>
 }
 
-function CardDialog({ card, onClose, onDone }: { card: Card | null; onClose: () => void; onDone: (id: string) => void }) {
-  const [nome, setNome] = useState(card?.nome ?? '')
+function CardDialog({ card, account, onClose, onDone }: { card: Card | null; account?: { id: string; nome: string } | null; onClose: () => void; onDone: (id: string) => void }) {
+  const [nome, setNome] = useState(card?.nome ?? account?.nome ?? '')
   const [final, setFinal] = useState(card?.final ?? '')
   const [issuer, setIssuer] = useState<Option | null>(card ? { id: card.emissor_id, nome: card.emissor } : null)
   const [closingDay, setClosingDay] = useState(String(card?.dia_fechamento ?? 5))
@@ -146,7 +162,8 @@ function CardDialog({ card, onClose, onDone }: { card: Card | null; onClose: () 
     setSaving(true); setError(null)
     const body = { nome: nome.trim(), final: final.trim() || null, emissor_id: Number(issuer.id), dia_fechamento: Number(closingDay), dia_vencimento: Number(dueDay), limite: toNumber(limit),
       categoria_padrao_id: category ? Number(category.id) : card?.categoria_padrao_id ? Number(card.categoria_padrao_id) : null,
-      conta_financeira_id: card?.conta_financeira_id ? Number(card.conta_financeira_id) : null, ativo: active }
+      conta_financeira_id: card?.conta_financeira_id ? Number(card.conta_financeira_id) : null, ativo: active,
+      ...(account ? { conta_cartao_id: Number(account.id) } : {}) }
     try {
       const result = await erpJson<{ id: string }>(card ? `/api/erp/cartoes-corporativos/${card.id}` : '/api/erp/cartoes-corporativos', { method: card ? 'PUT' : 'POST', body })
       onDone(String(result.id))
@@ -154,7 +171,7 @@ function CardDialog({ card, onClose, onDone }: { card: Card | null; onClose: () 
     finally { setSaving(false) }
   }
   return <Dialog open onOpenChange={value => { if (!value) onClose() }}><DialogContent className="max-w-xl">
-    <DialogHeader><DialogTitle>{card ? 'Editar cartão' : 'Novo cartão'}</DialogTitle></DialogHeader>
+    <DialogHeader><DialogTitle>{card ? 'Editar cartão' : 'Configurar cartão'}</DialogTitle></DialogHeader>
     <div className="grid gap-3 py-2 sm:grid-cols-2">
       <Field label="Nome do cartão"><input className={inputClass} maxLength={80} value={nome} onChange={event => setNome(event.target.value)} placeholder="Ex.: Visa empresa" /></Field>
       <Field label="Últimos 4 dígitos (opcional)"><input className={inputClass} inputMode="numeric" maxLength={4} value={final} onChange={event => setFinal(event.target.value.replace(/\D/g, ''))} /></Field>

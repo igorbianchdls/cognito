@@ -924,40 +924,6 @@ export const ERP_API_ROUTES = [
     "transportOnlyFiscal": false
   },
   {
-    "path": "/api/erp/emprestimos",
-    "route": "src/app/api/erp/emprestimos/route.ts",
-    "handler": "src/products/erp/api/handlers/emprestimos/index.ts",
-    "methods": [
-      "GET",
-      "POST"
-    ],
-    "authentication": "session",
-    "maxBodyBytes": 65536,
-    "capabilities": [
-      "erp.financeiro.gerenciar",
-      "erp.financeiro.visualizar"
-    ],
-    "permissionRule": "Capabilities vary by method; see handler.",
-    "idempotency": "Business-operation rules; see handler.",
-    "transportOnlyFiscal": false
-  },
-  {
-    "path": "/api/erp/emprestimos/simular",
-    "route": "src/app/api/erp/emprestimos/simular/route.ts",
-    "handler": "src/products/erp/api/handlers/emprestimos/preview.ts",
-    "methods": [
-      "POST"
-    ],
-    "authentication": "session",
-    "maxBodyBytes": 65536,
-    "capabilities": [
-      "erp.financeiro.visualizar"
-    ],
-    "permissionRule": "Capabilities vary by method; see handler.",
-    "idempotency": "Business-operation rules; see handler.",
-    "transportOnlyFiscal": false
-  },
-  {
     "path": "/api/erp/estoque/analise",
     "route": "src/app/api/erp/estoque/analise/route.ts",
     "handler": "src/products/erp/api/handlers/estoque-analise/index.ts",
