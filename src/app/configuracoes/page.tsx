@@ -12,7 +12,7 @@ export default async function ConfiguracoesPage({ searchParams }: { searchParams
   const { secao } = await searchParams
   const initialSection = SETTINGS_SECTIONS.includes(secao as SettingsSection) ? (secao as SettingsSection) : undefined
   const bootstrap = await getClerkTenantBootstrapState()
-  if (!bootstrap) redirect('/sign-in')
+  if (!bootstrap) redirect('/login')
   if (bootstrap.needsOnboarding || !bootstrap.activeTenant) redirect('/onboarding')
 
   const settings = await getSettingsState({

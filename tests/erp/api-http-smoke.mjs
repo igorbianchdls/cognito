@@ -122,6 +122,10 @@ try {
   server=createServer(async(req,res)=>{
     try {
       if(serveUi&&!req.url.startsWith('/api/')){
+        // Fontes (src/fonts) e arquivos de public/ (logo, imagens da landing) para a landing e o /login.
+        const pathname=decodeURIComponent(req.url.split('?')[0]), types={'.woff2':'font/woff2','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.mp4':'video/mp4','.ico':'image/x-icon'}
+        const ext=(pathname.match(/\.\w+$/)||[''])[0].toLowerCase(), file=!pathname.includes('..')&&types[ext]?resolve(root,pathname.startsWith('/fonts/')?'src':'public','.'+pathname):null
+        if(file&&existsSync(file)){res.writeHead(200,{'content-type':types[ext],'cache-control':'no-store'});res.end(readFileSync(file));return}
         const asset=req.url.startsWith('/bundle.js')?'bundle.js':req.url.startsWith('/styles.css')?'styles.css':'index.html'
         res.writeHead(200,{'content-type':asset.endsWith('.js')?'application/javascript':asset.endsWith('.css')?'text/css':'text/html','cache-control':'no-store'})
         res.end(readFileSync(resolve(root,'.cache/erp-ui',asset)));return

@@ -2,6 +2,9 @@ import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
 import { NextResponse, type NextFetchEvent, type NextRequest } from 'next/server'
 
 const isPublicRoute = createRouteMatcher([
+  // A raiz é a landing page; /login é a entrada (o /sign-in antigo redireciona para ela em next.config.ts).
+  '/',
+  '/login(.*)',
   '/sign-in(.*)',
   '/api/analytics/eventos',
   // Também do otto.js nos sites: flags e gravações (a leitura das gravações confere a sessão no handler).
@@ -73,7 +76,7 @@ const handleClerkMiddleware = clerkMiddleware(async (auth, request) => {
   }
 
   return NextResponse.next()
-})
+}, { signInUrl: '/login', signUpUrl: '/sign-up' })
 
 export default async function proxy(request: NextRequest, event: NextFetchEvent) {
   // MCP verifies OAuth (or the API key, in /api/agentes/mcp); internal jobs verify CRON_SECRET in their own handlers.

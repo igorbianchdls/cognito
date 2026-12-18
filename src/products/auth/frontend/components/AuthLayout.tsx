@@ -29,6 +29,27 @@ const assurances = ['Seus dados protegidos', 'Feito para pequenas empresas brasi
 export function AuthLayout({ children, mode, aside }: AuthLayoutProps) {
   const { lines, text } = copy[mode]
   const year = new Date().getFullYear()
+  // Entrar, criar conta e a volta do Google: uma coluna só no centro, com o logo no canto (como a Ramp).
+  if (mode !== 'onboarding') {
+    return (
+      <main className={`${loginStyles.centered} otto-auth ${authFonts}`}>
+        <header className={loginStyles.centeredTop}>
+          <Link href="/" aria-label="Otto, página inicial" className={loginStyles.centeredBrand}>
+            <Image src="/logoOttoIcon.svg" alt="" width={22} height={22} priority />
+            <span>otto</span>
+          </Link>
+        </header>
+        <section className={loginStyles.centeredMain} aria-label={mode === 'sign-up' ? 'Criar sua conta Otto' : 'Acesse sua conta Otto'}>
+          <div className={loginStyles.centeredContent}>
+            {children}
+            {mode === 'sign-in' ? <p className={loginStyles.switchLink}>Novo por aqui?<Link href="/sign-up">Criar conta</Link></p> : null}
+            {mode === 'sign-up' ? <p className={loginStyles.switchLink}>Já tem conta?<Link href="/login">Entrar</Link></p> : null}
+          </div>
+        </section>
+        <footer className={loginStyles.centeredFooter}>© {year} Otto</footer>
+      </main>
+    )
+  }
   return (
     <main className={`${loginStyles.layout} otto-auth ${authFonts}`}>
       <aside className={loginStyles.brandPanel}>
@@ -50,8 +71,6 @@ export function AuthLayout({ children, mode, aside }: AuthLayoutProps) {
       <section className={loginStyles.formPanel} aria-label={mode === 'onboarding' ? 'Configuração da sua empresa' : 'Acesse sua conta Otto'}>
         <div className={loginStyles.topBar}>
           <Link href="/lp" aria-label="Otto, página inicial" className={loginStyles.formBrand}><Image src="/logoOttoIcon.svg" alt="" width={20} height={20} /><span>otto</span></Link>
-          {mode === 'sign-in' ? <p className={loginStyles.topLink}>Novo por aqui? <Link href="/sign-up">Criar conta</Link></p> : null}
-          {mode === 'sign-up' ? <p className={loginStyles.topLink}>Já tem conta? <Link href="/sign-in">Entrar</Link></p> : null}
         </div>
         <div className={loginStyles.formContent}>{children}</div>
         <p className={loginStyles.mobileFooter}>© {year} Otto. Todos os direitos reservados.</p>

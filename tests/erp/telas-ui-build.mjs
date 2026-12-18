@@ -26,14 +26,28 @@ const fixtures = {
   'next/image': `export default function Image({src,alt,fill,priority,...props}){return <img src={typeof src==='string'?src:src?.src} alt={alt} {...props}/>}`,
   '@clerk/nextjs': `const user={id:'local_owner',fullName:'Pessoa de teste',firstName:'Pessoa',primaryEmailAddress:{emailAddress:'owner@example.invalid'},imageUrl:''}
     const auth={isLoaded:true,isSignedIn:true,userId:'local_owner',orgId:'org_teste',sessionId:'sess_teste',getToken:async()=>'teste',signOut:async()=>{}}
-    export const useAuth=()=>auth
+    // /login: ninguém logado; a senha de teste é recusada (a tela mostra o erro).
+    const naEntrada=()=>window.location.pathname==='/login'
+    export const useAuth=()=>naEntrada()?{...auth,isSignedIn:false,userId:null}:auth
+    export const useSession=()=>({isLoaded:true,isSignedIn:!naEntrada(),session:naEntrada()?null:{id:'sess_teste',createdAt:new Date()}})
     export const useUser=()=>({isLoaded:true,isSignedIn:true,user})
-    export const useClerk=()=>({signOut:async()=>{},openUserProfile(){},setActive:async()=>{}})
+    export const useClerk=()=>({signOut:async(o)=>{window.__saiu=o},openUserProfile(){},setActive:async()=>{}})
     export const useOrganization=()=>({isLoaded:true,organization:{id:'org_teste',name:'Empresa fictícia A'},membership:{role:'org:admin'}})
     export const useOrganizationList=()=>({isLoaded:true,userMemberships:{data:[]},setActive:async()=>{}})
-    export const useSignIn=()=>({isLoaded:true}); export const useSignUp=()=>({isLoaded:true})
+    const recusa=async()=>({error:new Error('Senha incorreta. Tente de novo ou use Esqueci minha senha.')})
+    const signIn={status:null,supportedFirstFactors:[],supportedSecondFactors:[],reset:async()=>({}),create:recusa,password:recusa,ticket:recusa,finalize:async()=>({}),
+      sso:async()=>({}),mfa:{},resetPasswordEmailCode:{sendCode:recusa,verifyCode:recusa,submitPassword:recusa}}
+    export const useSignIn=()=>({isLoaded:true,signIn,errors:{fields:{}},fetchStatus:'idle'}); export const useSignUp=()=>({isLoaded:true})
+    export const ClerkLoaded=({children})=>children; export const ClerkLoading=()=>null
     const Nada=()=>null; export {Nada as UserButton,Nada as UserProfile,Nada as SignInButton,Nada as SignUpButton}
     export const Show=({children})=>children`,
+  // next/font/local: a fonte de verdade, servida de src/fonts pelo servidor do teste.
+  'next/font/local': `export default function localFont(o){const file=String((o.src&&o.src[0]&&o.src[0].path)||o.src||'').split('/').pop()
+    const fam='f_'+file.replace(/\\W/g,'_'), cls='c_'+fam+'_'+String(o.variable||'').replace(/\\W/g,'_')
+    if(!document.getElementById(cls)){const st=document.createElement('style');st.id=cls
+      st.textContent="@font-face{font-family:'"+fam+"';src:url('/fonts/"+file+"') format('woff2');font-weight:100 900}."+cls+"{"+(o.variable?o.variable+":'"+fam+"';":"font-family:'"+fam+"';")+"}"
+      document.head.appendChild(st)}
+    return {className:cls,variable:cls,style:{fontFamily:fam}}}`,
   // Empresa ativa: categoria "gestão" (o menu do ERP), sem buscar a lista de empresas.
   useEmpresaAtiva: `const ativa={id:1,nome:'Empresa fictícia A',organizacao:'org_teste',categoria:'gestao'}
     export function useEmpresaAtiva(){return {empresas:[ativa],ativa,categoria:'gestao',carregado:true,erro:''}}
@@ -55,6 +69,10 @@ import ErpPage from '@/products/erp/frontend/pages/ErpPage'
 import SettingsPage from '@/products/auth/frontend/pages/SettingsPage'
 import { ChavesView } from '@/products/analytics/frontend/ChavesView'
 import { AppShell } from '@/products/plataforma/frontend/shell/AppShell'
+import { OttoGestaoLanding } from '@/assets/landingpages/ottogestao/OttoGestaoLanding'
+import { AuthLayout } from '@/products/auth/frontend/components/AuthLayout'
+import { SignInFlow } from '@/products/auth/frontend/components/SignInFlow'
+import { SessionGuard } from '@/products/auth/frontend/components/SessionGuard'
 import '@/products/erp/frontend/styles/workspace.css'
 import '@/products/erp/frontend/styles/dashboards.css'
 // /configuracoes com um estado fixo (as gravações vão à API de teste, que não tem essas rotas).
@@ -65,13 +83,16 @@ const settings={currentUserRole:'owner',sellers:[{id:1,name:'Vendedora Ana'}],
     {userId:2,email:'vendas@example.invalid',fullName:'Ana Vendas',role:'member',status:'active',profileId:'vendas',sellerId:1,salesScope:'proprias',maxDiscountPercent:10,portalAccess:false}]}
 function App(){
   const parts=usePathname().split('/').filter(Boolean)
+  // A raiz é a landing (?logado=1: quem já entrou) e /login a entrada, como em produção.
+  if(parts.length===0) return <OttoGestaoLanding signedIn={new URLSearchParams(location.search).has('logado')}/>
+  if(parts[0]==='login') return <AuthLayout mode='sign-in'><SignInFlow/></AuthLayout>
   if(parts[0]==='configuracoes'&&parts[1]==='api') return <AppShell insetClassName='bg-[#fafafa]'><ChavesView/></AppShell>
   if(parts[0]==='configuracoes') return <SettingsPage initialState={settings} initialSection={new URLSearchParams(location.search).get('secao')||undefined}/>
   if(parts.length<=1) return <ErpPage key='/erp'/>
   if(parts.length===2) return parts[1]==='relatorios'?<ErpPage key='rel' section='relatorios' reportsIndex/>:<ErpPage key={parts[1]} section={parts[1]}/>
   return <ErpPage key={parts.join('/')} section={parts[1]} module={parts[2]}/>
 }
-createRoot(document.getElementById('root')).render(<App/>)`
+createRoot(document.getElementById('root')).render(<><App/><SessionGuard/></>)`
 
 const result = await build({
   stdin: { contents: entry, resolveDir: root, loader: 'tsx' }, outfile: resolve(output, 'bundle.js'), bundle: true, platform: 'browser', format: 'iife',
@@ -79,7 +100,7 @@ const result = await build({
   define: { 'process.env.NODE_ENV': '"production"', 'process.env': '{}' },
   loader: { '.svg': 'dataurl', '.png': 'dataurl', '.woff2': 'dataurl' },
   plugins: [{ name: 'otto-fixtures', setup(b) {
-    b.onResolve({ filter: /^(next\/(navigation|link|image)|@clerk\/nextjs)$/ }, args => ({ path: args.path, namespace: 'fixture' }))
+    b.onResolve({ filter: /^(next\/(navigation|link|image|font\/local)|@clerk\/nextjs)$/ }, args => ({ path: args.path, namespace: 'fixture' }))
     b.onResolve({ filter: /(useEmpresaAtiva|Seletor|AuthUserMenu|NotasProvider|ArvoreNotas)$/ }, args => {
       const hit = byPath.find(([re]) => re.test(args.path)); return hit ? { path: hit[1], namespace: 'fixture' } : undefined
     })
@@ -90,7 +111,7 @@ const result = await build({
 
 // CSS: Tailwind com as classes usadas nas telas do ERP, do menu e dos componentes, mais o CSS importado pelos módulos.
 function sourceFiles(path) { if (/\.tsx?$/.test(path)) return [path]; return readdirSync(path, { withFileTypes: true }).flatMap(e => e.isDirectory() ? sourceFiles(resolve(path, e.name)) : /\.(ts|tsx)$/.test(e.name) ? [resolve(path, e.name)] : []) }
-const text = ['src/products/erp/frontend', 'src/products/plataforma/frontend', 'src/products/auth/frontend', 'src/products/analytics/frontend/ChavesView.tsx', 'src/components'].flatMap(dir => sourceFiles(resolve(root, dir))).map(f => readFileSync(f, 'utf8')).join('\n')
+const text = ['src/products/erp/frontend', 'src/products/plataforma/frontend', 'src/products/auth/frontend', 'src/products/analytics/frontend/ChavesView.tsx', 'src/components', 'src/assets/landingpages/ottogestao', 'src/assets/landingpages/ottocut'].flatMap(dir => sourceFiles(resolve(root, dir))).map(f => readFileSync(f, 'utf8')).join('\n')
 const css = await compile(readFileSync('src/app/globals.css', 'utf8'), { base: resolve('src/app'), onDependency: () => {} })
 const tailwind = css.build([...new Set([...text.split(/[\s"'`{},;]+/), ...(text.match(/[\w-]+-\[[^\]\s]+\]/g) || [])])])
 const modules = existsSync(resolve(output, 'bundle.css')) ? readFileSync(resolve(output, 'bundle.css'), 'utf8') : ''

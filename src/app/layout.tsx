@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
 import localFont from "next/font/local";
 import { clerkPtBrLocalization } from "@/products/auth/frontend/components/ClerkAuthShell";
+import { SessionGuard } from "@/products/auth/frontend/components/SessionGuard";
 import "./globals.css";
 import "@/products/erp/frontend/styles/workspace.css";
 import "@/products/erp/frontend/styles/dashboards.css";
@@ -25,8 +26,9 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background`}
       >
-        <ClerkProvider localization={clerkPtBrLocalization} taskUrls={{ 'choose-organization': '/entrando' }}>
+        <ClerkProvider localization={clerkPtBrLocalization} signInUrl="/login" signUpUrl="/sign-up" taskUrls={{ 'choose-organization': '/entrando' }}>
           {children}
+          <SessionGuard />
         </ClerkProvider>
       </body>
     </html>

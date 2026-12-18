@@ -28,7 +28,7 @@ export function FiscalLandingHeader() {
         </nav>
 
         <div className="hidden items-center gap-3 lg:flex">
-          <Link href="/sign-in" className="inline-flex h-10 items-center justify-center px-3 text-sm font-medium text-[#3d433e] hover:text-[#181b19]">
+          <Link href="/login" className="inline-flex h-10 items-center justify-center px-3 text-sm font-medium text-[#3d433e] hover:text-[#181b19]">
             Entrar
           </Link>
           <Link href="/sign-up" className="inline-flex h-10 items-center justify-center rounded-md bg-[#17653a] px-4 text-sm font-medium text-white transition-colors hover:bg-[#11542f]">
@@ -56,7 +56,7 @@ export function FiscalLandingHeader() {
               </a>
             ))}
             <div className="mt-3 grid grid-cols-2 gap-3 border-t border-[#e3e7e4] pt-4">
-              <Link href="/sign-in" className="inline-flex h-11 items-center justify-center rounded-md border border-[#d5dad6] text-sm font-medium text-[#303630]">Entrar</Link>
+              <Link href="/login" className="inline-flex h-11 items-center justify-center rounded-md border border-[#d5dad6] text-sm font-medium text-[#303630]">Entrar</Link>
               <Link href="/sign-up" className="inline-flex h-11 items-center justify-center rounded-md bg-[#17653a] text-sm font-medium text-white">Começar</Link>
             </div>
           </nav>

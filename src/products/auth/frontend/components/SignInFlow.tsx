@@ -1,8 +1,9 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useAuth, useSignIn } from '@clerk/nextjs'
+import { ArrowLeft, Lock } from 'lucide-react'
 
 import {
   AuthAlert,
@@ -27,17 +28,38 @@ const LAST_EMAIL_KEY = 'otto:last-email'
 const readLastEmail = () => { try { return window.localStorage.getItem(LAST_EMAIL_KEY) || '' } catch { return '' } }
 const saveLastEmail = (value: string) => { try { window.localStorage.setItem(LAST_EMAIL_KEY, value) } catch { /* private mode */ } }
 const inviteTicket = () => { try { return new URLSearchParams(window.location.search).get('__clerk_ticket') || '' } catch { return '' } }
+/** How this device signed in last time (password or Google), for the "Último usado" tag, as on Ramp. */
+const LAST_METHOD_KEY = 'otto:last-method'
+type SignInMethod = 'senha' | 'google'
+const readLastMethod = (): SignInMethod | '' => { try { const value = window.localStorage.getItem(LAST_METHOD_KEY); return value === 'senha' || value === 'google' ? value : '' } catch { return '' } }
+const saveLastMethod = (value: SignInMethod) => { try { window.localStorage.setItem(LAST_METHOD_KEY, value) } catch { /* private mode */ } }
+/** Why the session ended (idle timeout or the 7-day limit), sent by SessionGuard. */
+const exitReason = () => { try { return new URLSearchParams(window.location.search).get('motivo') || '' } catch { return '' } }
+/**
+ * Where to go after signing in: back to the page that asked for the login (redirect_url, same site only), through
+ * /onboarding, which still sets up a new account first. Without it, /onboarding opens the company's start page.
+ */
+export function signInDestination() {
+  try {
+    const raw = new URLSearchParams(window.location.search).get('redirect_url')
+    if (!raw) return '/onboarding'
+    const url = new URL(raw, window.location.origin)
+    if (url.origin !== window.location.origin || url.pathname === '/' || /^\/(login|sign-in|sign-up|sso-callback|onboarding)(\/|$)/.test(url.pathname)) return '/onboarding'
+    return `/onboarding?next=${encodeURIComponent(url.pathname + url.search + url.hash)}`
+  } catch { return '/onboarding' }
+}
 
-type SignInStep = 'start' | 'recovery-code' | 'new-password' | 'mfa'
+type SignInStep = 'email' | 'password' | 'recovery-code' | 'new-password' | 'mfa'
 type MfaStrategy = 'email_code' | 'phone_code' | 'totp' | 'backup_code'
 
 export function SignInFlow() {
   const router = useRouter()
   const { isLoaded, isSignedIn } = useAuth()
   const { signIn, errors, fetchStatus } = useSignIn()
-  const [step, setStep] = useState<SignInStep>('start')
   const [email, setEmail] = useState(readLastEmail)
-  const [rememberedEmail] = useState(() => Boolean(readLastEmail()))
+  const [step, setStep] = useState<SignInStep>(() => readLastEmail() ? 'password' : 'email')
+  const [lastMethod] = useState(readLastMethod)
+  const [reason] = useState(exitReason)
   const [redirecting, setRedirecting] = useState(false)
   const [password, setPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
@@ -56,7 +78,7 @@ export function SignInFlow() {
   }), [errors.fields.code, errors.fields.identifier, errors.fields.password])
 
   useEffect(() => {
-    if (isLoaded && isSignedIn) router.replace('/onboarding')
+    if (isLoaded && isSignedIn) router.replace(signInDestination())
   }, [isLoaded, isSignedIn, router])
 
   // Arriving from an invitation link, or back from Google with a second factor to confirm: continue right away.
@@ -95,8 +117,9 @@ export function SignInFlow() {
     const result = await signIn.finalize()
     if (result.error) throw result.error
     if (email.trim()) saveLastEmail(email.trim())
+    saveLastMethod('senha')
     setRedirecting(true)
-    router.replace('/onboarding')
+    router.replace(signInDestination())
     router.refresh()
   }
 
@@ -153,10 +176,11 @@ export function SignInFlow() {
     setGeneralError('')
     try {
       setRedirecting(true)
+      saveLastMethod('google')
       const result = await signIn.sso({
         strategy: 'oauth_google',
         redirectUrl: '/sso-callback',
-        redirectCallbackUrl: '/onboarding',
+        redirectCallbackUrl: signInDestination(),
       })
       if (result.error) throw result.error
     } catch (error) {
@@ -251,9 +275,28 @@ export function SignInFlow() {
     }
   }
 
+  function handleEmailStep(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setGeneralError('')
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setGeneralError('Informe um e-mail válido.')
+      return
+    }
+    setEmail(email.trim())
+    setPassword('')
+    setStep('password')
+  }
+
+  function useAnotherEmail() {
+    setGeneralError('')
+    setPassword('')
+    setEmail('')
+    setStep('email')
+  }
+
   async function goBackToStart() {
     await signIn.reset()
-    setStep('start')
+    setStep(email.trim() ? 'password' : 'email')
     setCode('')
     setNewPassword('')
     setGeneralError('')
@@ -312,16 +355,40 @@ export function SignInFlow() {
 
   if (redirecting && !generalError) return <AuthTransition />
 
+  const notice = reason === 'inatividade'
+    ? 'Sua sessão foi encerrada depois de 2 horas sem uso. Entre de novo para continuar.'
+    : reason === 'expirada' ? 'Por segurança, o login vale por 7 dias. Entre de novo para continuar.' : ''
+  const tagged = (method: SignInMethod, button: ReactNode) => lastMethod === method
+    ? <div className={styles.lastUsed}><span className={styles.lastUsedBadge}>Último usado</span>{button}</div>
+    : button
+  const google = tagged('google', <AuthGoogleButton onClick={() => void handleGoogleSignIn()} disabled={loading}>Entrar com Google</AuthGoogleButton>)
+
+  if (step === 'email') {
+    return (
+      <div>
+        <AuthHeading title="Bem-vindo à Otto" />
+        <AuthAlert message={notice} tone="success" />
+        <AuthAlert message={generalError} />
+        <form onSubmit={handleEmailStep} className={styles.form}>
+          <AuthField id="email" label="E-mail" type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required autoFocus error={fieldErrors.email} />
+          <AuthSubmitButton loading={false} className={submitClassName}>Continuar</AuthSubmitButton>
+        </form>
+        <AuthDivider>ou</AuthDivider>
+        {google}
+      </div>
+    )
+  }
+
   return (
     <div>
-      <AuthHeading title={rememberedEmail ? 'Bem-vindo de volta' : 'Entrar na Otto'} description="Acesse sua conta para continuar." />
+      <AuthHeading title="Bem-vindo à Otto" />
+      <AuthAlert message={notice} tone="success" />
       <AuthAlert message={generalError} />
-
-      <AuthGoogleButton onClick={() => void handleGoogleSignIn()} disabled={loading} />
-      <AuthDivider>ou entre com e-mail</AuthDivider>
-
       <form onSubmit={handlePasswordSignIn} className={styles.form}>
-        <AuthField id="email" label="E-mail" type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" placeholder="voce@empresa.com.br" required autoFocus={!rememberedEmail} error={fieldErrors.email} />
+        <div className={styles.lockedEmail}>
+          <AuthField id="email" label="E-mail" type="email" value={email} readOnly autoComplete="email" error={fieldErrors.email} />
+          <Lock size={16} aria-hidden="true" />
+        </div>
         <PasswordField
           id="password"
           label="Senha"
@@ -329,14 +396,19 @@ export function SignInFlow() {
           onChange={(event) => setPassword(event.target.value)}
           autoComplete="current-password"
           required
-          autoFocus={rememberedEmail}
+          autoFocus
           visible={passwordVisible}
           onToggleVisibility={() => setPasswordVisible((value) => !value)}
           error={fieldErrors.password}
-          labelAction={<button type="button" className={styles.inlineLink} onClick={() => void handleStartRecovery()} disabled={loading}>Esqueceu a senha?</button>}
         />
-        <AuthSubmitButton loading={loading} className={submitClassName}>Entrar</AuthSubmitButton>
+        <div className={styles.fieldLinks}>
+          <button type="button" onClick={useAnotherEmail}><ArrowLeft size={15} aria-hidden="true" />Usar outro e-mail</button>
+          <button type="button" onClick={() => void handleStartRecovery()} disabled={loading}>Esqueci minha senha</button>
+        </div>
+        {tagged('senha', <AuthSubmitButton loading={loading} className={submitClassName}>Entrar</AuthSubmitButton>)}
       </form>
+      <AuthDivider>ou</AuthDivider>
+      {google}
     </div>
   )
 }

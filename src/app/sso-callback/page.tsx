@@ -10,12 +10,12 @@ export default function SsoCallbackPage() {
     <AuthLayout mode="callback">
       <AuthTransition />
       <AuthenticateWithRedirectCallback
-        signInUrl="/sign-in"
+        signInUrl="/login"
         signUpUrl="/sign-up"
         continueSignUpUrl="/sign-up"
-        secondFactorUrl="/sign-in"
-        firstFactorUrl="/sign-in"
-        resetPasswordUrl="/sign-in"
+        secondFactorUrl="/login"
+        firstFactorUrl="/login"
+        resetPasswordUrl="/login"
         verifyEmailAddressUrl="/sign-up"
         signInFallbackRedirectUrl="/onboarding"
         signUpFallbackRedirectUrl="/onboarding"

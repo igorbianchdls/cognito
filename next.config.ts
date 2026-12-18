@@ -23,6 +23,9 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      // A entrada passou a ser /login, no estilo da Ramp (dezembro de 2026); a busca (redirect_url, convite) vai junto.
+      { source: '/sign-in', destination: '/login', permanent: false },
+      { source: '/sign-in/:path*', destination: '/login', permanent: false },
       // ERP mais enxuto, como no Conta Azul (dezembro de 2026): Devoluções virou filtro e ação da venda; Separação e
       // entrega e Empréstimos saíram; o cartão de crédito abre pela conta em Contas bancárias.
       { source: '/erp/vendas/devolucoes', destination: '/erp/vendas/pedidos?devolucao=com', permanent: false },

@@ -151,7 +151,7 @@ export function AuthUserMenu({ subtitle, variant = 'sidebar' }: { subtitle?: str
                 <DropdownMenuItem
                   className="text-red-600 focus:text-red-700"
                   onSelect={() => {
-                    void signOut({ redirectUrl: '/sign-in' })
+                    void signOut({ redirectUrl: '/login' })
                   }}
                 >
                   <LogOut className="size-4" />

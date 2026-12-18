@@ -82,7 +82,7 @@ export function FiscalLandingPage() {
             <a href="#beneficios-fiscais" className="hover:text-[#202521]">Benefícios</a>
             <a href="#planos" className="hover:text-[#202521]">Planos</a>
             <a href="#duvidas" className="hover:text-[#202521]">Dúvidas</a>
-            <Link href="/sign-in" className="hover:text-[#202521]">Entrar</Link>
+            <Link href="/login" className="hover:text-[#202521]">Entrar</Link>
             <a href="mailto:comercial@otto.app.br" className="inline-flex items-center gap-1.5 hover:text-[#202521]"><Mail className="h-3.5 w-3.5" />Contato</a>
           </div>
           <p className="text-xs text-[#858c86]">© {new Date().getFullYear()} Otto</p>

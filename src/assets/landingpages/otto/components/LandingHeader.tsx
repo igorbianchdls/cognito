@@ -27,7 +27,7 @@ export function LandingHeader() {
         </nav>
 
         <div className="hidden items-center gap-3 lg:flex">
-          <Link href="/sign-in" className="inline-flex h-10 items-center justify-center px-3 text-sm font-medium text-[#383b38] hover:text-[#181818]">
+          <Link href="/login" className="inline-flex h-10 items-center justify-center px-3 text-sm font-medium text-[#383b38] hover:text-[#181818]">
             Entrar
           </Link>
           <Link href="/sign-up" className="inline-flex h-10 items-center justify-center rounded-md bg-[#181818] px-4 text-sm font-medium text-white transition-colors hover:bg-[#303030]">
@@ -55,7 +55,7 @@ export function LandingHeader() {
               </a>
             ))}
             <div className="mt-3 grid grid-cols-2 gap-3 border-t border-[#e4e7e3] pt-4">
-              <Link href="/sign-in" className="inline-flex h-11 items-center justify-center rounded-md border border-[#daddd9] text-sm font-medium text-[#303330]">Entrar</Link>
+              <Link href="/login" className="inline-flex h-11 items-center justify-center rounded-md border border-[#daddd9] text-sm font-medium text-[#303330]">Entrar</Link>
               <Link href="/sign-up" className="inline-flex h-11 items-center justify-center rounded-md bg-[#181818] text-sm font-medium text-white">Começar agora</Link>
             </div>
           </nav>

@@ -16,15 +16,18 @@ function getDefaultCompanyName(email: string) {
 
 // Where everyone lands after signing in. New accounts go through the three onboarding steps; accounts that already
 // have a company go to the page it chose to start on (or come back to the team step right after creating it).
-export default async function OnboardingPage({ searchParams }: { searchParams: Promise<{ etapa?: string }> }) {
-  const { etapa } = await searchParams
+export default async function OnboardingPage({ searchParams }: { searchParams: Promise<{ etapa?: string; next?: string }> }) {
+  const { etapa, next } = await searchParams
   const state = await ensureClerkTenantBootstrap()
-  if (!state) redirect('/sign-in')
+  if (!state) redirect('/login')
 
   if (!state.needsOnboarding) {
     const tenant = state.activeTenant
     const startHref = tenant ? await getTenantStartHref(tenant.tenantId) : '/erp'
     const canInvite = Boolean(tenant && ['owner', 'admin'].includes(tenant.role))
+    // Login pedido por uma página do sistema (sessão expirada, link aberto sem login): volta para ela.
+    const back = typeof next === 'string' && /^\/(?!\/)[^\\]*$/.test(next) && !/^\/(login|sign-in|sign-up|onboarding)(\/|\?|$)/.test(next) ? next : null
+    if (etapa !== 'equipe' && back) redirect(back)
     if (etapa !== 'equipe' || !canInvite || !tenant) redirect(startHref)
     return (
       <OnboardingProvider initialStep={3}>

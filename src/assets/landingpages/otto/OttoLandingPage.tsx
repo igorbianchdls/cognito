@@ -87,7 +87,7 @@ export function OttoLandingPage() {
             <a href="#beneficios" className="hover:text-[#181818]">Benefícios</a>
             <a href="#preco" className="hover:text-[#181818]">Preço</a>
             <a href="#duvidas" className="hover:text-[#181818]">Dúvidas</a>
-            <Link href="/sign-in" className="hover:text-[#181818]">Entrar</Link>
+            <Link href="/login" className="hover:text-[#181818]">Entrar</Link>
           </div>
           <p className="text-xs text-[#8a908a]">© {new Date().getFullYear()} Otto.</p>
         </div>

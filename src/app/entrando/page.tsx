@@ -21,7 +21,7 @@ export default function EnteringPage() {
     if (!isLoaded || started.current) return
     started.current = true
     const run = async () => {
-      if (!session) return router.replace('/sign-in')
+      if (!session) return router.replace('/login')
       if (session.status !== 'pending') return router.replace('/onboarding')
       const memberships = await clerk.user?.getOrganizationMemberships()
       const organizationId = memberships?.data[0]?.organization.id
@@ -41,7 +41,7 @@ export default function EnteringPage() {
         {error ? (
           <>
             <AuthAlert message={error} />
-            <button type="button" onClick={() => void clerk.signOut({ redirectUrl: '/sign-in' })} className="h-11 w-full rounded-md bg-[#1c1915] text-sm font-semibold text-white hover:bg-[#3a332c]">Sair e entrar de novo</button>
+            <button type="button" onClick={() => void clerk.signOut({ redirectUrl: '/login' })} className="h-11 w-full rounded-md bg-[#1c1915] text-sm font-semibold text-white hover:bg-[#3a332c]">Sair e entrar de novo</button>
           </>
         ) : <AuthTransition />}
       </div>

@@ -203,7 +203,7 @@ export function SignUpFlow() {
       // The invited email already has an account: accept the invitation by signing in instead.
       const code = (error as { errors?: Array<{ code?: string }> })?.errors?.[0]?.code
       if (code === 'form_identifier_exists') {
-        router.replace(`/sign-in?__clerk_ticket=${encodeURIComponent(ticket)}`)
+        router.replace(`/login?__clerk_ticket=${encodeURIComponent(ticket)}`)
         return
       }
       setGeneralError(getAuthErrorMessage(error, 'Não foi possível aceitar o convite. Peça um novo convite a quem convidou você.'))

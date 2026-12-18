@@ -140,18 +140,20 @@ const FAQ = [
   ['Como a OttoGestão funciona com o ChatGPT e o Claude?', 'Você faz o pedido no ChatGPT ou no Claude. A Otto consulta os dados autorizados da empresa, prepara a operação e mantém permissões, confirmações e histórico no sistema de gestão.'],
   ['O ChatGPT ou o Claude podem alterar dados sem minha autorização?', 'Não nas ações sensíveis. A Otto aplica as permissões do usuário e pede confirmação antes de concluir operações que alteram dados importantes da empresa.'],
   ['Posso usar sem ChatGPT ou Claude?', 'Sim. O sistema funciona integralmente pela aplicação web. ChatGPT e Claude são interfaces conectadas para consultas e preparação de rotinas.'],
-  ['A OttoGestão já emite notas fiscais?', 'Hoje a Otto organiza e valida documentos fiscais de entrada. A emissão por API está sendo preparada para uma próxima etapa do produto.'],
+  ['A OttoGestão já emite notas fiscais?', 'Sim. A nota de serviço (NFS-e) sai pela API do governo, sem custo, ou pelo provedor da empresa, e a NF-e de produto sai pelo provedor configurado. As notas recebidas também são organizadas e validadas.'],
   ['Como meus dados são protegidos?', 'O acesso é autenticado, os dados são isolados por empresa e as operações importantes mantêm histórico de autoria e alteração.'],
   ['Como funciona a implantação?', 'A configuração inicial organiza a empresa, os cadastros e as primeiras rotinas. Depois, a Otto conecta o contexto autorizado ao ChatGPT e ao Claude, e novas integrações podem ser adicionadas aos poucos.'],
 ]
 
-export function OttoGestaoLanding() {
+/** signedIn: quem já entrou vê "Abrir o sistema" no lugar de Entrar e Começar agora (como na Ramp). */
+export function OttoGestaoLanding({ signedIn = false }: { signedIn?: boolean }) {
   return <div className={`${base.page} ${jakarta.className}`}>
     <header className={base.header}>
-      <Logo />
+      <Link href="/" className={styles.logoLink} aria-label="OttoGestão, página inicial"><Logo /></Link>
       <span className={styles.headerActions}>
-        <Link href="/sign-in" className={styles.signIn}>Entrar</Link>
-        <Cta small>Começar agora</Cta>
+        {signedIn
+          ? <Cta small href="/inicio">Abrir o sistema</Cta>
+          : <><Link href="/login" className={styles.signIn}>Entrar</Link><Cta small>Começar agora</Cta></>}
       </span>
     </header>
 

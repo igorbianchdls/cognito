@@ -454,3 +454,259 @@
   font-size: 24px;
   font-weight: 600;
 }
+
+/* ---------- Entrar e criar conta: uma coluna no centro (como a Ramp) ----------
+   Logo no canto, título sem serifa, campos com o rótulo dentro da caixa, botão principal na cor da Otto. */
+.centered {
+  --auth-ink: #1c1915;
+  --auth-muted: #6b6b6b;
+  --auth-line: #d6d6d6;
+  --auth-brand: #c9f20a;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background: #fff;
+  color: var(--auth-ink);
+  font-family: var(--font-auth-ui), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.centeredTop {
+  padding: 36px clamp(20px, 4vw, 58px) 0;
+}
+
+.centeredBrand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--auth-ink);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.centeredMain {
+  --primary: var(--auth-ink);
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 20px 64px;
+}
+
+.centeredContent {
+  width: 100%;
+  max-width: 576px;
+}
+
+.centeredFooter {
+  padding: 0 0 24px;
+  color: #9a9a9a;
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.centeredContent [data-auth-heading] {
+  margin-bottom: 20px;
+}
+
+.centeredContent [data-auth-heading] h2 {
+  font-family: var(--font-auth-ui), system-ui, sans-serif;
+  font-size: 30px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.centeredContent [data-auth-heading] p {
+  margin-top: 6px;
+  color: var(--auth-muted);
+  font-size: 15px;
+}
+
+/* Rótulo dentro da caixa, no alto (como na Ramp). */
+.centeredContent [data-auth-field] {
+  position: relative;
+  display: block;
+}
+
+.centeredContent [data-auth-field] > div:first-child {
+  position: absolute;
+  top: 9px;
+  left: 13px;
+  right: 44px;
+  z-index: 1;
+  min-height: 0;
+  pointer-events: none;
+}
+
+.centeredContent [data-auth-field] label {
+  color: var(--auth-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.centeredContent [data-auth-field] input {
+  height: 56px;
+  padding: 22px 12px 6px;
+  border: 1px solid var(--auth-line);
+  border-radius: 2px;
+  font-size: 16px;
+}
+
+.centeredContent [data-auth-field] input:disabled,
+.centeredContent [data-auth-field] input[readonly] {
+  background: #f7f7f5;
+  color: #8a8a8a;
+  opacity: 1;
+}
+
+.centeredContent [data-auth-field] input::placeholder {
+  color: #b0b0b0;
+}
+
+.centeredContent [data-auth-field] input:focus-visible {
+  border-color: var(--auth-ink);
+  outline: none;
+  box-shadow: 0 0 0 1px var(--auth-ink);
+}
+
+.centeredContent [data-auth-field] input[aria-invalid="true"] {
+  border-color: #b42318;
+}
+
+.centeredContent [data-auth-field] > p,
+.centeredContent [data-auth-field] > div:last-child:not(:first-child) {
+  margin-top: 6px;
+}
+
+.centeredContent [data-auth-password] input {
+  padding-right: 48px;
+}
+
+.centeredContent [data-auth-password-toggle] {
+  top: 10px;
+  right: 8px;
+  width: 36px;
+  height: 36px;
+  color: #6b6b6b;
+}
+
+.centeredContent button[data-slot="button"] {
+  height: 56px;
+  border-radius: 2px;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.centeredContent button[type="submit"][data-slot="button"] {
+  background: var(--auth-brand);
+  color: #142000;
+}
+
+.centeredContent button[type="submit"][data-slot="button"]:hover {
+  background: #b9df09;
+}
+
+.centeredContent [data-auth-google] {
+  border-color: var(--auth-line);
+  font-weight: 500;
+}
+
+.centeredContent [data-auth-divider] {
+  margin-block: 36px;
+}
+
+.centeredContent [data-auth-divider] span:nth-child(2) {
+  color: #6b6b6b;
+  font-size: 13px;
+}
+
+/* Etapa da senha: e-mail travado com cadeado, links abaixo dos campos. */
+.lockedEmail {
+  position: relative;
+}
+
+.lockedEmail svg {
+  position: absolute;
+  top: 20px;
+  right: 16px;
+  color: #8a8a8a;
+}
+
+.fieldLinks {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: -2px;
+}
+
+.fieldLinks button,
+.fieldLinks a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--auth-ink);
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: #9a9a9a;
+}
+
+.fieldLinks button:hover,
+.fieldLinks a:hover {
+  text-decoration-color: var(--auth-ink);
+}
+
+.lastUsed {
+  position: relative;
+}
+
+.lastUsedBadge {
+  position: absolute;
+  top: -11px;
+  right: 0;
+  z-index: 1;
+  padding: 3px 7px;
+  border-radius: 3px;
+  background: #1c1915;
+  color: #fff;
+  font-size: 11.5px;
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+.switchLink {
+  margin: 28px 0 0;
+  color: var(--auth-muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+.switchLink a {
+  margin-left: 6px;
+  color: var(--auth-ink);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.centeredContent .loading {
+  margin-inline: auto;
+}
+
+@media (max-width: 640px) {
+  .centeredTop {
+    padding-top: 22px;
+  }
+
+  .centeredMain {
+    align-items: flex-start;
+    padding-top: 40px;
+  }
+
+  .centeredContent [data-auth-heading] h2 {
+    font-size: 26px;
+  }
+}
