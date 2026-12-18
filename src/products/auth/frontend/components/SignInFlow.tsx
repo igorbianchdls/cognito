@@ -70,6 +70,7 @@ export function SignInFlow() {
   const [passwordVisible, setPasswordVisible] = useState(false)
   const [newPasswordVisible, setNewPasswordVisible] = useState(false)
   const [mfaStrategy, setMfaStrategy] = useState<MfaStrategy>('totp')
+  const [newDevice, setNewDevice] = useState(false)
   const [resendIn, setResendIn] = useState(0)
 
   const loading = fetchStatus === 'fetching'
@@ -99,7 +100,7 @@ export function SignInFlow() {
           const result = await signIn.ticket({ ticket })
           if (result.error) throw result.error
           await continueFromStatus()
-        } else if (signIn.status === 'needs_second_factor') {
+        } else if (signIn.status === 'needs_second_factor' || (signIn.status as string) === 'needs_client_trust') {
           await prepareMfa()
         }
       } catch (error) {
@@ -165,6 +166,8 @@ export function SignInFlow() {
   async function continueFromStatus() {
     if (signIn.status === 'complete') return finishSignIn()
     if (signIn.status === 'needs_second_factor') return prepareMfa()
+    // Navegador novo com senha (Client Trust do Clerk): confirma com o código enviado ao e-mail, como na Ramp.
+    if ((signIn.status as string) === 'needs_client_trust') { setNewDevice(true); return prepareMfa() }
     if (signIn.status === 'needs_new_password') {
       setStep('new-password')
       return
@@ -308,6 +311,7 @@ export function SignInFlow() {
 
   async function goBackToStart() {
     await signIn.reset()
+    setNewDevice(false)
     setStep(email.trim() ? 'password' : 'email')
     setCode('')
     setNewPassword('')
@@ -344,7 +348,9 @@ export function SignInFlow() {
   }
 
   if (step === 'mfa') {
-    const description = mfaStrategy === 'totp'
+    const description = newDevice
+      ? <>Primeira vez neste navegador: por segurança, enviamos um código de 6 dígitos para <b className="font-semibold text-[#1c1915]">{email}</b>.</>
+      : mfaStrategy === 'totp'
       ? 'Digite o código gerado no seu aplicativo autenticador.'
       : mfaStrategy === 'backup_code'
         ? 'Digite um dos seus códigos de recuperação.'
@@ -352,7 +358,7 @@ export function SignInFlow() {
     return (
       <div>
         <AuthBackButton onClick={() => void goBackToStart()}>Usar outra conta</AuthBackButton>
-        <AuthHeading title="Verificação de segurança" description={description} />
+        <AuthHeading title={newDevice ? 'Confirme que é você' : 'Verificação de segurança'} description={description} />
         <AuthAlert message={generalError} />
         <form onSubmit={handleVerifyMfa} className="grid gap-5">
           {mfaStrategy === 'backup_code'
