@@ -760,7 +760,8 @@ try {
     await dialogo().getByText('Crédito').first().waitFor()
     await page.screenshot({ path: resolve(shots, 'venda-devolucoes.png') })
     await page.keyboard.press('Escape')
-    await abrir('/erp/vendas/devolucoes'); await page.waitForURL(/devolucao=com/)
+    // O endereço antigo /erp/vendas/devolucoes redireciona para cá (next.config.ts; o servidor do teste não lê os redirects).
+    await abrir('/erp/vendas/pedidos?devolucao=com')
     await page.getByRole('row').filter({ hasText: venda.numero }).first().waitFor()
     const devolucoes = (await api('/api/erp/devolucoes?pageSize=10')).data.records
     assert.ok(devolucoes.some(d => (d.tratamento ?? '').includes('credito') || Number(d.credito_disponivel) > 0), JSON.stringify(devolucoes).slice(0, 300))
