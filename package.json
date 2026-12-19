@@ -118,7 +118,7 @@
     "crm:ui": "tests/crm/ui.sh",
     "crm:volume": "tsx tests/crm/volume.ts",
     "crm:vendas-smoke": "tsx tests/crm/vendas-smoke.ts",
-    "test:base": "tsx --test src/products/auth/shared/sessionPolicy.test.ts tests/base/migracoes.test.ts tests/base/rotas.test.ts tests/base/catalogo-erp.test.ts tests/base/dependencias.test.ts",
+    "test:base": "tsx --test src/products/auth/shared/sessionPolicy.test.ts src/products/marketing/shared/swipeRegras.test.ts tests/base/migracoes.test.ts tests/base/rotas.test.ts tests/base/catalogo-erp.test.ts tests/base/dependencias.test.ts",
     "crm:caixa-de-entrada": "tsx --test tests/crm/caixa-de-entrada.test.ts",
     "erp:catalogo-teste": "node scripts/erp/gerar-catalogo-teste.mjs",
     "test:isolamento": "tsx --test tests/base/isolamento.test.ts",

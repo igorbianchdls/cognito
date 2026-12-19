@@ -3,12 +3,13 @@
 // Swipe File (Marketing › Swipe): anúncios guardados pela equipe, em pastas. Grade com a prévia, abas Todos / Meus / Da
 // equipe, filtros e o detalhe de cada anúncio. "Salvar anúncio" envia vídeos ou imagens direto ao armazenamento (link
 // assinado) e grava marca, texto, chamada, links, datas, pastas, anotação e etiquetas.
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type DragEvent, type FormEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { useAuth } from '@clerk/nextjs'
-import { Folder, FolderPlus, Images, Loader2, Pencil, Plus, Search, Trash2, Upload, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Folder, FolderPlus, Images, Loader2, Pencil, Plus, Search, Trash2, Upload, X } from 'lucide-react'
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import x from './swipe.module.css'
+import { problemaArquivos, problemaCampos, SWIPE_MAX_ARQUIVOS } from '../../shared/swipeRegras'
 
 type Midia = { id: string; ordem: number; tipo: 'video' | 'imagem'; mime: string; url: string | null }
 type Anuncio = {
@@ -72,26 +73,43 @@ function CamposAnuncio({ f, set, pastas }: { f: Formulario; set: (f: Formulario)
   </div>
 }
 
-const linkOk = (v: string) => { if (!v.trim()) return true; try { return ['http:', 'https:'].includes(new URL(v.trim()).protocol) } catch { return false } }
-const ACEITOS = ['video/mp4', 'video/quicktime', 'video/webm', 'image/jpeg', 'image/png', 'image/webp', 'image/gif']
-/** As mesmas regras do servidor, conferidas antes de enviar os arquivos. */
-function conferir(f: Formulario, arquivos: File[]) {
-  if (arquivos.some(a => !ACEITOS.includes(a.type))) return 'Envie um vídeo (MP4, MOV, WEBM) ou uma imagem (JPG, PNG, WEBP, GIF).'
-  if (arquivos.some(a => a.size > 500 * 1024 * 1024)) return 'Cada arquivo precisa ter até 500 MB.'
-  if (arquivos.length > 1 && arquivos.some(a => a.type.startsWith('video/'))) return 'Carrossel aceita só imagens. Envie o vídeo sozinho.'
-  if (!linkOk(f.link_destino) || !linkOk(f.link_origem)) return 'Link inválido: use um endereço que comece com http.'
-  if (f.iniciado_em && f.encerrado_em && f.encerrado_em < f.iniciado_em) return 'A data de fim não pode ser antes do início.'
-  return ''
+/** As mesmas regras do servidor (shared/swipeRegras), conferidas antes de enviar os arquivos. */
+const conferir = (f: Formulario, arquivos: File[]) => problemaArquivos(arquivos) || problemaCampos(f)
+
+/** Janela simples da própria tela (no lugar de prompt/confirm do navegador): pergunta ou pede um nome. */
+type Pedido = { titulo: string; texto?: string; campo?: string; botao: string; perigo?: boolean; ok: (valor: string) => Promise<void> | void }
+function Pergunta({ pedido, onClose }: { pedido: Pedido; onClose: () => void }) {
+  const [valor, setValor] = useState(pedido.campo ?? ''), [erro, setErro] = useState(''), [ocupado, setOcupado] = useState(false)
+  async function confirmar(event: FormEvent) {
+    event.preventDefault()
+    if (pedido.campo !== undefined && !valor.trim()) { setErro('Preencha o nome.'); return }
+    setOcupado(true); setErro('')
+    try { await pedido.ok(valor.trim()); onClose() } catch (e) { setErro(e instanceof Error ? e.message : 'Não foi possível concluir.'); setOcupado(false) }
+  }
+  return <Dialog open onOpenChange={open => { if (!open && !ocupado) onClose() }}>
+    <DialogContent className="max-w-sm">
+      <DialogHeader><DialogTitle>{pedido.titulo}</DialogTitle></DialogHeader>
+      <form onSubmit={confirmar} className="grid gap-3">
+        {pedido.texto ? <p className="text-sm text-[#5c554b]">{pedido.texto}</p> : null}
+        {pedido.campo !== undefined ? <input autoFocus aria-label="Nome" className={input} value={valor} maxLength={80} onChange={e => setValor(e.target.value)} /> : null}
+        {erro ? <p role="alert" className="text-sm text-rose-700">{erro}</p> : null}
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose} disabled={ocupado} className="h-9 rounded-md border border-[#e4e4e7] px-4 text-sm">Cancelar</button>
+          <button type="submit" disabled={ocupado} className={`h-9 rounded-md px-4 text-sm font-semibold text-white disabled:opacity-60 ${pedido.perigo ? 'bg-rose-600' : 'bg-[#1c1915]'}`}>{pedido.botao}</button>
+        </div>
+      </form>
+    </DialogContent>
+  </Dialog>
 }
 
 /** Salvar anúncio: escolhe os arquivos (1 = vídeo ou imagem; vários = carrossel), envia direto ao armazenamento e grava. */
-function SalvarAnuncio({ pastas, pastaAtual, onClose, onSaved }: { pastas: Pasta[]; pastaAtual: string | null; onClose: () => void; onSaved: () => void }) {
-  const [arquivos, setArquivos] = useState<File[]>([])
+function SalvarAnuncio({ pastas, pastaAtual, iniciais, onClose, onSaved }: { pastas: Pasta[]; pastaAtual: string | null; iniciais: File[]; onClose: () => void; onSaved: () => void }) {
+  const [arquivos, setArquivos] = useState<File[]>(iniciais.slice(0, SWIPE_MAX_ARQUIVOS))
+  const [sobre, setSobre] = useState(false)
   const [f, setF] = useState<Formulario>({ ...vazio, pastas: pastaAtual ? [pastaAtual] : [] })
   const [progresso, setProgresso] = useState(''), [erro, setErro] = useState(''), [salvando, setSalvando] = useState(false)
   async function salvar(event: FormEvent) {
     event.preventDefault()
-    if (!arquivos.length) { setErro('Escolha o vídeo ou as imagens do anúncio.'); return }
     const problema = conferir(f, arquivos)
     if (problema) { setErro(problema); return }
     setSalvando(true); setErro('')
@@ -113,10 +131,11 @@ function SalvarAnuncio({ pastas, pastaAtual, onClose, onSaved }: { pastas: Pasta
     <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
       <DialogHeader><DialogTitle>Salvar anúncio</DialogTitle></DialogHeader>
       <form onSubmit={salvar} className="grid gap-4">
-        <label className="grid cursor-pointer place-items-center gap-2 rounded-lg border border-dashed border-[#d4d4d8] px-4 py-6 text-center text-sm text-[#5c554b] hover:bg-[#fafafa]">
+        <label onDragOver={e => { e.preventDefault(); setSobre(true) }} onDragLeave={() => setSobre(false)} onDrop={e => { e.preventDefault(); setSobre(false); setArquivos([...e.dataTransfer.files].slice(0, SWIPE_MAX_ARQUIVOS)) }}
+          className={`grid cursor-pointer place-items-center gap-2 rounded-lg border border-dashed px-4 py-6 ${sobre ? 'border-[#1c1915] bg-[#f4f4f0]' : 'border-[#d4d4d8]'} text-center text-sm text-[#5c554b] hover:bg-[#fafafa]`}>
           <Upload className="size-5" />
           {arquivos.length ? <span><b>{arquivos.length === 1 ? arquivos[0].name : `${arquivos.length} arquivos (carrossel)`}</b></span>
-            : <span>Escolha o vídeo ou as imagens do anúncio<br /><span className="text-xs text-[#8e867b]">MP4, MOV, WEBM, JPG, PNG, WEBP ou GIF · até 500 MB · várias imagens viram carrossel</span></span>}
+            : <span>Escolha ou arraste aqui o vídeo ou as imagens do anúncio<br /><span className="text-xs text-[#8e867b]">MP4, MOV, WEBM, JPG, PNG, WEBP ou GIF · até 500 MB · várias imagens viram carrossel</span></span>}
           <input type="file" className="sr-only" aria-label="Arquivos do anúncio" multiple accept="video/mp4,video/quicktime,video/webm,image/jpeg,image/png,image/webp,image/gif"
             onChange={e => setArquivos([...(e.target.files ?? [])].slice(0, 10))} />
         </label>
@@ -143,11 +162,12 @@ function Detalhe({ id, pastas, podeEditar, onClose, onChanged }: { id: string; p
     try { const x = await api<Anuncio>(`/api/marketing/swipe/${id}`, { method: 'PATCH', body: paraEnvio(f) }); setA(x); setF(doAnuncio(x)); setEditando(false); onChanged() }
     catch (e) { setErro(e instanceof Error ? e.message : 'Não foi possível salvar.') } finally { setSalvando(false) }
   }
-  async function excluir() {
-    if (!window.confirm('Tirar este anúncio do Swipe File?')) return
-    try { await api(`/api/marketing/swipe/${id}`, { method: 'DELETE' }); onChanged(); onClose() } catch (e) { setErro(e instanceof Error ? e.message : 'Não foi possível excluir.') }
+  const [pedido, setPedido] = useState<Pedido | null>(null)
+  function excluir() {
+    setPedido({ titulo: 'Tirar do Swipe File?', texto: 'O anúncio e os arquivos dele são apagados. As pastas continuam.', botao: 'Tirar do Swipe File', perigo: true,
+      ok: async () => { await api(`/api/marketing/swipe/${id}`, { method: 'DELETE' }); onChanged(); onClose() } })
   }
-  return <Dialog open onOpenChange={open => { if (!open) onClose() }}>
+  return <>{pedido ? <Pergunta pedido={pedido} onClose={() => setPedido(null)} /> : null}<Dialog open onOpenChange={open => { if (!open && !pedido) onClose() }}>
     <DialogContent className="max-h-[92vh] max-w-4xl overflow-y-auto">
       <DialogHeader><DialogTitle>{a ? (a.marca || 'Anúncio sem marca') : 'Anúncio'}</DialogTitle></DialogHeader>
       {!a || !f ? (erro ? <p role="alert" className="text-sm text-rose-700">{erro}</p> : <p className="flex items-center gap-2 text-sm text-[#5c554b]"><Loader2 className="size-4 animate-spin" />Carregando…</p>) :
@@ -185,7 +205,30 @@ function Detalhe({ id, pastas, podeEditar, onClose, onChanged }: { id: string; p
           </div>
         </div>}
     </DialogContent>
-  </Dialog>
+  </Dialog></>
+}
+
+/** Card da grade: prévia (carrossel com setas e pontos), marca, texto ou chamada e de onde veio. */
+function Card({ a, abrir }: { a: Anuncio; abrir: () => void }) {
+  const [i, setI] = useState(0), total = a.midias.length
+  const ir = (e: ReactMouseEvent, passo: number) => { e.stopPropagation(); setI(v => (v + passo + total) % total) }
+  const resumo = a.titulo || a.texto || (a.cta ? `Chamada: ${a.cta}` : '')
+  return <div role="button" tabIndex={0} onClick={abrir} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir() } }} aria-label={`Abrir anúncio ${a.marca || 'sem marca'}`}
+    className="cursor-pointer overflow-hidden rounded-lg border border-[#e4e4e7] bg-white text-left outline-none transition hover:shadow-md focus-visible:ring-2 focus-visible:ring-[#1c1915]/40">
+    <div className="group/previa relative"><Previa midia={a.midias[i] ?? a.midias[0]} />
+      {total > 1 ? <>
+        <span className="absolute right-2 top-2 rounded bg-black/60 px-1.5 py-0.5 text-[11px] text-white">{i + 1}/{total}</span>
+        <button type="button" aria-label="Imagem anterior" onClick={e => ir(e, -1)} className="absolute left-1.5 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-full bg-white/90 opacity-80 shadow group-hover/previa:opacity-100"><ChevronLeft className="size-4" /></button>
+        <button type="button" aria-label="Próxima imagem" onClick={e => ir(e, 1)} className="absolute right-1.5 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-full bg-white/90 opacity-80 shadow group-hover/previa:opacity-100"><ChevronRight className="size-4" /></button>
+        <span className="absolute inset-x-0 bottom-2 flex justify-center gap-1">{a.midias.map((m, n) => <i key={m.id} className={`size-1.5 rounded-full ${n === i ? 'bg-white' : 'bg-white/50'}`} />)}</span>
+      </> : null}
+    </div>
+    <div className="grid gap-0.5 px-3 py-2.5">
+      <span className="truncate text-sm font-semibold text-[#1c1915]">{a.marca || 'Sem marca'}</span>
+      {resumo ? <span className="line-clamp-2 text-xs text-[#5c554b]">{resumo}</span> : null}
+      <span className="mt-1 text-[11px] text-[#8e867b]">{PLATAFORMAS[a.plataforma] ?? a.plataforma} · {FORMATOS[a.formato] ?? a.formato} · salvo em {dataBr(a.criado_em)}</span>
+    </div>
+  </div>
 }
 
 export function SwipeFileView() {
@@ -193,7 +236,7 @@ export function SwipeFileView() {
   const [dados, setDados] = useState<Lista | null>(null), [erro, setErro] = useState('')
   const [pasta, setPasta] = useState<string | null>(null), [autor, setAutor] = useState<'todos' | 'meus' | 'equipe'>('todos')
   const [formato, setFormato] = useState(''), [plataforma, setPlataforma] = useState(''), [marca, setMarca] = useState(''), [busca, setBusca] = useState(''), [pagina, setPagina] = useState(1)
-  const [versao, setVersao] = useState(0), [salvando, setSalvando] = useState(false), [aberto, setAberto] = useState<string | null>(null), [aviso, setAviso] = useState('')
+  const [versao, setVersao] = useState(0), [salvando, setSalvando] = useState<File[] | null>(null), [pedido, setPedido] = useState<Pedido | null>(null), [soltando, setSoltando] = useState(false), [aberto, setAberto] = useState<string | null>(null), [aviso, setAviso] = useState('')
   const recarregar = useCallback(() => setVersao(v => v + 1), [])
 
   const consulta = useMemo(() => {
@@ -212,15 +255,20 @@ export function SwipeFileView() {
     return () => { vivo = false; clearTimeout(t) }
   }, [consulta, isLoaded, userId, versao, busca])
 
-  async function pastaAcao(acao: 'criar' | 'renomear' | 'excluir', p?: Pasta) {
-    const nome = acao === 'excluir' ? '' : window.prompt(acao === 'criar' ? 'Nome da nova pasta' : 'Novo nome da pasta', p?.nome ?? '')
-    if (acao !== 'excluir' && !nome?.trim()) return
-    if (acao === 'excluir' && !window.confirm(`Excluir a pasta "${p?.nome}"? Os anúncios continuam no Swipe File.`)) return
-    try { await api('/api/marketing/swipe/pastas', { method: 'POST', body: { acao, id: p?.id, nome } }); if (acao === 'excluir' && pasta === p?.id) setPasta(null); recarregar() }
-    catch (e) { setAviso(e instanceof Error ? e.message : 'Não foi possível salvar a pasta.') }
+  function pastaAcao(acao: 'criar' | 'renomear' | 'excluir', p?: Pasta) {
+    const enviar = async (nome: string) => {
+      await api('/api/marketing/swipe/pastas', { method: 'POST', body: { acao, id: p?.id, nome } })
+      if (acao === 'excluir' && pasta === p?.id) setPasta(null)
+      recarregar()
+    }
+    setPedido(acao === 'criar' ? { titulo: 'Nova pasta', campo: '', botao: 'Criar pasta', ok: enviar }
+      : acao === 'renomear' ? { titulo: 'Renomear pasta', campo: p?.nome ?? '', botao: 'Salvar', ok: enviar }
+        : { titulo: `Excluir a pasta "${p?.nome}"?`, texto: 'Os anúncios continuam no Swipe File; só saem desta pasta.', botao: 'Excluir pasta', perigo: true, ok: enviar })
   }
 
   const pastas = dados?.pastas ?? [], podeEditar = dados?.pode_editar ?? false
+  // Arrastar arquivos para a tela abre "Salvar anúncio" com eles.
+  const podeSoltar = (e: DragEvent) => podeEditar && !salvando && [...e.dataTransfer.types].includes('Files')
   const totalPaginas = dados ? Math.max(1, Math.ceil(dados.total / dados.por_pagina)) : 1
   const select = 'h-9 rounded-md border border-[#e4e4e7] bg-white px-2 text-sm'
 
@@ -241,14 +289,17 @@ export function SwipeFileView() {
       {podeEditar ? <button type="button" onClick={() => void pastaAcao('criar')} className="mt-2 flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-[#5c554b] hover:bg-[#f7f7f5]"><FolderPlus className="size-4" />Nova pasta</button> : null}
     </aside>
 
-    <main className="min-w-0 flex-1 px-5 py-6 md:px-8">
+    <main className="relative min-w-0 flex-1 px-5 py-6 md:px-8"
+      onDragOver={e => { if (podeSoltar(e)) { e.preventDefault(); setSoltando(true) } }} onDragLeave={e => { if (e.currentTarget === e.target) setSoltando(false) }}
+      onDrop={e => { if (!podeSoltar(e)) return; e.preventDefault(); setSoltando(false); setSalvando([...e.dataTransfer.files]) }}>
+      {soltando ? <div className="pointer-events-none absolute inset-2 z-10 grid place-items-center rounded-xl border-2 border-dashed border-[#1c1915] bg-white/85 text-base font-medium text-[#1c1915]">Solte para salvar no Swipe File</div> : null}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-sm text-[#8e867b]">Swipe</p>
           <h1 className="text-3xl font-semibold tracking-tight text-[#1c1915]">Swipe File</h1>
           <p className="mt-1 text-sm text-[#5c554b]">Anúncios que a equipe guardou para se inspirar, organizados em pastas.</p>
         </div>
-        {podeEditar ? <button type="button" onClick={() => setSalvando(true)} className="inline-flex h-10 items-center gap-2 rounded-md bg-[#c9f20a] px-4 text-sm font-semibold text-[#142000] hover:bg-[#b9df09]"><Plus className="size-4" />Salvar anúncio</button> : null}
+        {!dados || podeEditar ? <button type="button" disabled={!dados} onClick={() => setSalvando([])} className="inline-flex h-10 disabled:opacity-50 items-center gap-2 rounded-md bg-[#c9f20a] px-4 text-sm font-semibold text-[#142000] hover:bg-[#b9df09]"><Plus className="size-4" />Salvar anúncio</button> : null}
       </div>
 
       <div className="mt-5 flex flex-wrap items-center gap-2 border-b border-[#ececea] pb-3">
@@ -274,21 +325,13 @@ export function SwipeFileView() {
         <Images className="size-8 text-[#b5afa5]" />
         <p className="font-medium text-[#1c1915]">{pasta || busca || formato || plataforma || marca || autor !== 'todos' ? 'Nenhum anúncio com esses filtros' : 'Nenhum anúncio salvo ainda'}</p>
         <p className="max-w-md text-sm text-[#5c554b]">Guarde aqui os anúncios que chamaram sua atenção: envie o vídeo ou as imagens e anote o que funciona neles.</p>
-        {podeEditar ? <button type="button" onClick={() => setSalvando(true)} className="mt-2 inline-flex h-9 items-center gap-2 rounded-md border border-[#e4e4e7] px-4 text-sm"><Plus className="size-4" />Salvar anúncio</button> : null}
+        {podeEditar ? <button type="button" onClick={() => setSalvando([])} className="mt-2 inline-flex h-9 items-center gap-2 rounded-md border border-[#e4e4e7] px-4 text-sm"><Plus className="size-4" />Salvar anúncio</button> : null}
       </div> : null}
 
       {dados?.anuncios.length ? <>
         <p className="mt-3 text-sm text-[#8e867b]">{dados.total} anúncio{dados.total === 1 ? '' : 's'}</p>
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] sm:gap-4">
-          {dados.anuncios.map(a => <button key={a.id} type="button" onClick={() => setAberto(a.id)} className="overflow-hidden rounded-lg border border-[#e4e4e7] bg-white text-left transition hover:shadow-md" aria-label={`Abrir anúncio ${a.marca || 'sem marca'}`}>
-            <div className="relative"><Previa midia={a.midias[0]} />
-              {a.formato === 'carrossel' ? <span className="absolute right-2 top-2 rounded bg-black/60 px-1.5 py-0.5 text-[11px] text-white">{a.qtd_midias} imagens</span> : null}</div>
-            <div className="grid gap-0.5 px-3 py-2.5">
-              <span className="truncate text-sm font-semibold text-[#1c1915]">{a.marca || 'Sem marca'}</span>
-              <span className="line-clamp-2 text-xs text-[#5c554b]">{a.titulo || a.texto || '—'}</span>
-              <span className="mt-1 text-[11px] text-[#8e867b]">{PLATAFORMAS[a.plataforma] ?? a.plataforma} · {FORMATOS[a.formato] ?? a.formato} · salvo em {dataBr(a.criado_em)}</span>
-            </div>
-          </button>)}
+          {dados.anuncios.map(a => <Card key={a.id} a={a} abrir={() => setAberto(a.id)} />)}
         </div>
         {totalPaginas > 1 ? <div className="mt-6 flex items-center justify-center gap-3 text-sm">
           <button type="button" disabled={pagina <= 1} onClick={() => setPagina(p => p - 1)} className="h-8 rounded-md border border-[#e4e4e7] px-3 disabled:opacity-40">Anterior</button>
@@ -298,7 +341,8 @@ export function SwipeFileView() {
       </> : null}
     </main>
 
-    {salvando ? <SalvarAnuncio pastas={pastas} pastaAtual={pasta} onClose={() => setSalvando(false)} onSaved={() => { setSalvando(false); setPagina(1); recarregar() }} /> : null}
+    {salvando ? <SalvarAnuncio pastas={pastas} pastaAtual={pasta} iniciais={salvando} onClose={() => setSalvando(null)} onSaved={() => { setSalvando(null); setPagina(1); recarregar() }} /> : null}
+    {pedido ? <Pergunta pedido={pedido} onClose={() => setPedido(null)} /> : null}
     {aberto ? <Detalhe id={aberto} pastas={pastas} podeEditar={podeEditar} onClose={() => setAberto(null)} onChanged={recarregar} /> : null}
   </div>
 }

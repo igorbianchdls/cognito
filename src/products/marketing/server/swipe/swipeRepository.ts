@@ -6,16 +6,13 @@ import { randomUUID } from 'node:crypto'
 import type { Person, Query } from '@/products/crm/server/core/db'
 import { MarketingError } from '../http'
 import { exigeEditor, papel, type AdsDeps } from '../anuncios/core'
+import { formatoDosArquivos, MSG_TIPO, problemaArquivos, problemaCampos, SWIPE_MAX_BYTES, SWIPE_MIMES } from '../../shared/swipeRegras'
 
 export const SWIPE_BUCKET = 'swipe'
 export const SWIPE_PAGE_SIZE = 48
-const MAX_BYTES = 500 * 1024 * 1024
 export const SWIPE_PLATAFORMAS = ['facebook', 'instagram', 'tiktok', 'youtube', 'linkedin', 'google', 'outra'] as const
 export const SWIPE_FORMATOS = ['video', 'imagem', 'carrossel'] as const
-const MIMES: Record<string, 'video' | 'imagem'> = {
-  'video/mp4': 'video', 'video/quicktime': 'video', 'video/webm': 'video',
-  'image/jpeg': 'imagem', 'image/png': 'imagem', 'image/webp': 'imagem', 'image/gif': 'imagem',
-}
+const MIMES = SWIPE_MIMES
 
 export type SwipeMidia = { id: string; ordem: number; tipo: 'video' | 'imagem'; mime: string; url: string | null }
 export type SwipeAnuncio = {
@@ -82,8 +79,8 @@ async function acesso(quem: Person, deps: AdsDeps, escrever: boolean) {
 export async function prepararEnvio(quem: Person, body: Record<string, unknown>, deps: AdsDeps) {
   await acesso(quem, deps, true)
   const mime = texto(body.mime, 100).toLowerCase(), tamanho = Number(body.tamanho)
-  if (!MIMES[mime]) throw new MarketingError('Envie um vídeo (MP4, MOV, WEBM) ou uma imagem (JPG, PNG, WEBP, GIF).')
-  if (!Number.isFinite(tamanho) || tamanho <= 0 || tamanho > MAX_BYTES) throw new MarketingError('O arquivo precisa ter até 500 MB.')
+  if (!MIMES[mime]) throw new MarketingError(MSG_TIPO)
+  if (!Number.isFinite(tamanho) || tamanho <= 0 || tamanho > SWIPE_MAX_BYTES) throw new MarketingError('O arquivo precisa ter até 500 MB.')
   const nome = texto(body.nome, 120).normalize('NFKD').replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '').slice(-80) || 'arquivo'
   const caminho = `${quem.orgId}/${randomUUID()}/${nome}`
   const s = storage(), send = deps.send ?? fetch
@@ -106,7 +103,8 @@ async function arquivoExiste(caminho: string, send: typeof fetch) {
 
 function campos(body: Record<string, unknown>) {
   const iniciado = data(body.iniciado_em), encerrado = data(body.encerrado_em)
-  if (iniciado && encerrado && encerrado < iniciado) throw new MarketingError('A data de fim não pode ser antes do início.')
+  const problema = problemaCampos({ link_destino: texto(body.link_destino, 2000), link_origem: texto(body.link_origem, 2000), iniciado_em: iniciado, encerrado_em: encerrado })
+  if (problema) throw new MarketingError(problema)
   return {
     plataforma: umDe(body.plataforma, SWIPE_PLATAFORMAS, 'outra'),
     marca: texto(body.marca, 120), titulo: texto(body.titulo, 255), texto: texto(body.texto, 5000), cta: texto(body.cta, 60),
@@ -133,11 +131,12 @@ export async function salvarAnuncio(quem: Person, body: Record<string, unknown>,
     if (!caminho.startsWith(quem.orgId + '/') || caminho.includes('..') || !MIMES[mime]) throw new MarketingError('Arquivo inválido.')
     return { caminho, mime, tipo: MIMES[mime], ordem, tamanho: Number(a.tamanho) > 0 ? Math.round(Number(a.tamanho)) : null }
   })
-  if (midias.length > 1 && midias.some(m => m.tipo === 'video')) throw new MarketingError('Carrossel aceita só imagens. Envie o vídeo sozinho.')
+  const problema = problemaArquivos(midias.map(m => ({ type: m.mime, size: m.tamanho ?? 1 })))
+  if (problema) throw new MarketingError(problema)
   const send = deps.send ?? fetch
   for (const m of midias) if (!(await arquivoExiste(m.caminho, send))) throw new MarketingError('O envio do arquivo não terminou. Envie de novo.', 409, 'ARQUIVO_AUSENTE')
   const c = campos(body)
-  const formato = midias.length > 1 ? 'carrossel' : midias[0].tipo
+  const formato = formatoDosArquivos(midias.map(m => m.tipo))
   const id = await (async () => {
     const q = deps.db.service
     const pastas = await conferirPastas(q, quem.orgId, body.pastas)
@@ -177,26 +176,26 @@ export async function listarSwipe(quem: Person, filtros: Filtros, deps: AdsDeps)
   if (filtros.ate) { params.push(data(filtros.ate)); where.push(`a.criado_em < $${params.length}::date + 1`) }
   const pagina = Math.max(1, Math.floor(filtros.pagina || 1))
   const [{ total }] = await q<{ total: number }>(`SELECT count(*)::int AS total FROM swipe.anuncios a WHERE ${where.join(' AND ')}`, params)
-  const rows = await q<Omit<SwipeAnuncio, 'midias'> & { midia_caminho: string | null; midia_tipo: 'video' | 'imagem' | null; midia_mime: string | null; midia_id: string | null; qtd_midias: number }>(
+  type MidiaRaw = { id: string; ordem: number; tipo: 'video' | 'imagem'; mime: string; caminho: string }
+  const rows = await q<Omit<SwipeAnuncio, 'midias'> & { midias_raw: MidiaRaw[] }>(
     `SELECT a.id, a.origem, a.plataforma, a.marca, a.titulo, a.texto, a.cta, a.link_destino, a.link_origem, a.formato,
        a.iniciado_em::text, a.encerrado_em::text, a.anotacao, a.etiquetas, a.criado_por, a.criado_em,
        coalesce((SELECT array_agg(s.pasta_id::text) FROM swipe.salvos s WHERE s.anuncio_id = a.id), '{}') AS pastas,
-       m.id AS midia_id, m.caminho AS midia_caminho, m.tipo AS midia_tipo, m.mime AS midia_mime,
-       (SELECT count(*)::int FROM swipe.midias x WHERE x.anuncio_id = a.id) AS qtd_midias
+       coalesce((SELECT json_agg(json_build_object('id', x.id, 'ordem', x.ordem, 'tipo', x.tipo, 'mime', x.mime, 'caminho', x.caminho) ORDER BY x.ordem)
+         FROM swipe.midias x WHERE x.anuncio_id = a.id), '[]'::json) AS midias_raw
      FROM swipe.anuncios a
-     LEFT JOIN LATERAL (SELECT * FROM swipe.midias x WHERE x.anuncio_id = a.id ORDER BY x.ordem LIMIT 1) m ON true
      WHERE ${where.join(' AND ')}
      ORDER BY a.criado_em DESC, a.id
      LIMIT ${SWIPE_PAGE_SIZE} OFFSET ${(pagina - 1) * SWIPE_PAGE_SIZE}`, params)
-  const urls = await assinar(rows.map(r => r.midia_caminho).filter((c): c is string => Boolean(c)), deps.send)
+  const urls = await assinar(rows.flatMap(r => r.midias_raw.map(m => m.caminho)), deps.send)
   const pastas = await q<{ id: string; nome: string; total: number }>(
     `SELECT p.id, p.nome, (SELECT count(*)::int FROM swipe.salvos s JOIN swipe.anuncios a ON a.id = s.anuncio_id AND a.excluido_em IS NULL WHERE s.pasta_id = p.id) AS total
      FROM swipe.pastas p WHERE p.workspace_id = $1 AND p.excluido_em IS NULL ORDER BY lower(p.nome)`, [ws])
   const marcas = (await q<{ marca: string }>(`SELECT DISTINCT marca FROM swipe.anuncios WHERE workspace_id = $1 AND excluido_em IS NULL AND marca <> '' ORDER BY marca LIMIT 300`, [ws])).map(r => r.marca)
   return {
-    anuncios: rows.map(({ midia_caminho, midia_tipo, midia_mime, midia_id, qtd_midias, ...a }) => ({
-      ...a, qtd_midias,
-      midias: midia_caminho && midia_tipo && midia_id ? [{ id: midia_id, ordem: 0, tipo: midia_tipo, mime: midia_mime ?? '', url: urls.get(midia_caminho) ?? null }] : [],
+    anuncios: rows.map(({ midias_raw, ...a }) => ({
+      ...a, qtd_midias: midias_raw.length,
+      midias: midias_raw.map(({ caminho, ...m }) => ({ ...m, url: urls.get(caminho) ?? null })),
     })),
     total, pagina, por_pagina: SWIPE_PAGE_SIZE, pastas, marcas, pode_editar: p.editar,
   }
@@ -286,4 +285,34 @@ export async function salvarPasta(quem: Person, body: Record<string, unknown>, d
     throw error
   }
   throw new MarketingError('Ação inválida.')
+}
+
+/** Apaga do bucket os arquivos da empresa que não pertencem a nenhum anúncio. Só dono ou administrador. */
+export async function limparArquivosSoltos(quem: Person, deps: AdsDeps) {
+  const p = await acesso(quem, deps, true)
+  if (!p.gerente) throw new MarketingError('Só dono ou administrador pode limpar o armazenamento.', 403, 'FORBIDDEN')
+  const s = storage(), send = deps.send ?? fetch
+  // Envio que acabou de começar não é apagado: só arquivos com mais de 1 hora.
+  const limite = Date.now() - 3600_000
+  const usados = new Set((await deps.db.service<{ caminho: string }>('SELECT caminho FROM swipe.midias WHERE workspace_id = $1', [quem.orgId])).map(r => r.caminho))
+  const soltos: string[] = []
+  const pastas = await listar(s, send, `${quem.orgId}/`)
+  for (const pasta of pastas.filter(item => !item.id)) {
+    for (const arquivo of await listar(s, send, `${quem.orgId}/${pasta.name}/`)) {
+      const caminho = `${quem.orgId}/${pasta.name}/${arquivo.name}`
+      if (arquivo.id && !usados.has(caminho) && Date.parse(arquivo.created_at ?? '') < limite) soltos.push(caminho)
+    }
+  }
+  for (let i = 0; i < soltos.length; i += 100) {
+    await send(`${s.base}/storage/v1/object/${SWIPE_BUCKET}`, { method: 'DELETE', headers: { ...s.headers, 'content-type': 'application/json' },
+      body: JSON.stringify({ prefixes: soltos.slice(i, i + 100) }), cache: 'no-store' })
+  }
+  return { apagados: soltos.length }
+}
+
+async function listar(s: ReturnType<typeof storage>, send: typeof fetch, prefixo: string) {
+  const r = await send(`${s.base}/storage/v1/object/list/${SWIPE_BUCKET}`, { method: 'POST', headers: { ...s.headers, 'content-type': 'application/json' },
+    body: JSON.stringify({ prefix: prefixo, limit: 1000, offset: 0 }), cache: 'no-store' })
+  if (!r.ok) throw new MarketingError('Não foi possível ler o armazenamento.', 503, 'STORAGE_UNAVAILABLE')
+  return await r.json() as { name: string; id: string | null; created_at?: string }[]
 }
