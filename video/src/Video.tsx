@@ -55,9 +55,12 @@ const SCENES: Scene[] = [
  * (a energia de movimento quadro a quadro nunca chega a zero), o que dá vida às
  * telas "estáticas".
  */
+// cenas em que a câmera veio medida quadro a quadro do original: sem push-in artificial
+const MEASURED = new Set<React.FC>([Intro, Celebrate, Faces, Grid, Shelves, Workflow, Integrations, Inspiration, Dashboard, MascotIn, AdsManager]);
+
 const Drift: React.FC<{ frames: number; children: React.ReactNode }> = ({ frames, children }) => {
   const frame = useCurrentFrame();
-  const p = Math.min(1, Math.max(0, frame / frames));
+  const p = frames ? Math.min(1, Math.max(0, frame / frames)) : 0;
   return <AbsoluteFill style={{ transform: `scale(${1 + 0.025 * p})` }}>{children}</AbsoluteFill>;
 };
 
@@ -67,7 +70,7 @@ export const Full: React.FC<{ captions?: boolean }> = ({ captions = true }) => (
     {SCENES.map(([[a, b], S], i) => (
       <Sequence key={i} from={f(a)} durationInFrames={f(b) - f(a)} layout="absolute-fill" style={{ isolation: "isolate" }}>
         <MotionBlur samples={Math.min(MB_SAMPLES, MB_CAP.get(S) ?? MB_SAMPLES)}>
-          <Drift frames={f(b) - f(a)}>
+          <Drift frames={MEASURED.has(S) ? 0 : f(b) - f(a)}>
             <S />
           </Drift>
         </MotionBlur>

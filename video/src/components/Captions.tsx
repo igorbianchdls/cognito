@@ -6,24 +6,24 @@ import { INTER } from "../theme";
 /** Legenda queimada no estilo do original: caixa escura translúcida, Inter. */
 export const Captions: React.FC = () => {
   const t = useCurrentFrame() / FPS;
-  const cap = CAPTIONS.find(([a, b]) => t >= a && t < b);
+  const cap = CAPTIONS.find(([a, b]) => t >= a - 0.005 && t < b - 0.005);
   if (!cap) return null;
   return (
     <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", pointerEvents: "none" }}>
       <div
         style={{
-          marginBottom: 1080 - 1056,
-          height: 84,
-          display: "flex",
-          alignItems: "center",
-          padding: "0 22px",
+          // caixa medida no original: y 972–1057, margem interna de 20 px
+          position: "absolute",
+          top: 972,
+          height: 85,
+          padding: "0 20px",
           borderRadius: 10,
-          background: "rgba(22, 22, 30, 0.86)",
+          background: "rgba(0, 0, 0, 0.65)",
           color: "#fff",
           fontFamily: INTER,
-          fontSize: 38,
+          fontSize: 42,
           fontWeight: 400,
-          letterSpacing: "-0.005em",
+          lineHeight: "80px",
           whiteSpace: "nowrap",
         }}
       >
