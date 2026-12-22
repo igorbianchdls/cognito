@@ -1,7 +1,12 @@
 import React from "react";
 import { Plate, PlatePart, Track, Tracked } from "../components/Tracked";
+import BR0 from "../track/briefs_c0.json";
+import BR1 from "../track/briefs_c1.json";
+import BR2 from "../track/briefs_c2.json";
+import BR3 from "../track/briefs_c3.json";
+import BR4 from "../track/briefs_c4.json";
 import INSP_TRACK from "../track/insp.json";
-import { AbsoluteFill } from "remotion";
+import { AbsoluteFill, Img, staticFile } from "remotion";
 import { Checker, Fill } from "../components/Background";
 import { ParkerSidebar, ScriptDoc, Window } from "../components/AppUI";
 import { MascotHead } from "../components/Mascot";
@@ -11,50 +16,58 @@ import { INTER } from "../theme";
 import { easeInOut, easeOut, kf, pop } from "../util";
 import { useT } from "./common";
 
-export const BRIEFS: [number, number] = [55.9, 59.05];
+export const BRIEFS: [number, number] = [55.98, 59.05];
 export const INSPIRATION: [number, number] = [59.0, 62.05];
 export const WORKFLOW: [number, number] = [62.0, 72.3];
 
-/** 0:56 — um brief "Ad 7 NEW", depois a parede de briefs prontos. */
+// colunas da parede de briefs em coordenadas da placa: x, e [topo, altura, início do fade, duração] de cada doc
+const BRIEF_COLS: { track: Track; x: number; w: number; docs: [number, number, number, number][] }[] = [
+  { track: BR0 as Track, x: 690, w: 470, docs: [[800, 336, 57.03, 0.3], [1140, 578, 56.96, 0.3], [1718, 1682, 57.26, 0.3]] },
+  { track: BR1 as Track, x: 1172, w: 456, docs: [[800, 596, 56.93, 0.35], [1398, 578, 57.33, 0.35], [1976, 1424, 57.51, 0.3]] },
+  { track: BR2 as Track, x: 1636, w: 456, docs: [[800, 350, 56.75, 0.35], [1730, 1670, 57.29, 0.35]] },
+  { track: BR3 as Track, x: 2100, w: 456, docs: [[800, 384, 56.81, 0.3], [1186, 570, 57.01, 0.45], [1758, 1642, 56.71, 0.32]] },
+  { track: BR4 as Track, x: 2560, w: 480, docs: [[800, 186, 57.01, 0.3], [986, 578, 57.03, 0.4], [1566, 1834, 57.23, 0.4]] },
+];
+
+/**
+ * 0:56 — o brief "Ad 7 NEW" se escreve em close; a câmera recua e revela a parede de briefs.
+ * Cada coluna tem o próprio rastreio: no original elas sobem em velocidades diferentes (paralaxe).
+ */
 export const Briefs: React.FC = () => {
   const t = useT(BRIEFS[0]);
-  const first = kf(t, [55.9, 56.4], [0, 1], easeOut);
-  const zoomOut = kf(t, [56.7, 57.4], [0, 1], easeInOut);
-  const pan = kf(t, [57.0, 59.05], [0, 1]);
-  // escala medida: o brief ocupa ~700 px; a parede fica em ~450 px por doc e segue recuando
-  const s = kf(t, [55.9, 56.7, 57.35, 59.05], [3.1, 3.0, 1.7, 1.38], easeInOut);
+  const out = kf(t, [58.72, 58.85, 58.95, 59.03], [0, 1.4, 3, 5], (n) => n);
+  const wash = kf(t, [58.45, 58.8, 58.93, 59.05], [0, 0.3, 0.42, 0.5], (n) => n);
+  const plate = staticFile("media/plates/briefs2.jpg");
+  const write = kf(t, [56.02, 56.2, 56.35, 56.55], [30, 330, 640, 960], (n) => n);
+  const hi = 1 - kf(t, [56.95, 57.15], [0, 1]);
   return (
     <AbsoluteFill>
       <Fill color="#fff" />
-      <AbsoluteFill style={{ perspective: 2000 }}>
-        <div
-          style={{
-            position: "absolute",
-            left: 0,
-            top: 0,
-            width: 1920,
-            height: 1080,
-            transformOrigin: "50% 50%",
-            transform: `scale(${s}) rotateZ(${-3 * zoomOut}deg) translate(${-pan * 120}px, ${-pan * 60}px)`,
-          }}
-        >
-          {Array.from({ length: 5 * 7 }).map((_, i) => {
-            const c = i % 7;
-            const r = Math.floor(i / 7);
-            const center = c === 3 && r === 2;
-            const appear = center ? first : kf(t, [56.8 + ((c * 3 + r * 5) % 7) * 0.06, 57.2 + ((c * 3 + r * 5) % 7) * 0.06], [0, 1], easeOut);
-            return (
-              <ScriptDoc
-                key={i}
-                w={240}
-                variant={2 + ((c + r) % 3) * 3}
-                title={`Ad ${((c + r * 7) % 9) + 1} NEW`}
-                style={{ left: 845 + (c - 3) * 262, top: 384 + (r - 2) * 330 - 32, opacity: appear, filter: `blur(${(1 - appear) * 6}px)` }}
-              />
-            );
-          })}
-        </div>
+      <AbsoluteFill style={{ filter: out > 0.1 ? `blur(${out}px)` : undefined }}>
+        {BRIEF_COLS.map((c, i) => (
+          <Tracked key={i} track={c.track} t={t}>
+            {c.docs.map(([y, h, t0, d]) => {
+              const o = kf(t, [t0, t0 + d], [0, 1], (n) => n);
+              if (o <= 0) return null;
+              return <div key={y} style={{ position: "absolute", left: c.x, top: y, width: c.w, height: h, opacity: o, backgroundImage: `url(${plate})`, backgroundSize: "3720px 3400px", backgroundPosition: `${-c.x}px ${-y}px` }} />;
+            })}
+            {i === 2 && (
+              <>
+                <div style={{ position: "absolute", left: 1636, top: 1152, width: 456, height: 576, backgroundImage: `url(${plate})`, backgroundSize: "3720px 3400px", backgroundPosition: "-1636px -1152px", opacity: 1 - hi }} />
+                {hi > 0 && (
+                  <div style={{ position: "absolute", left: 1636, top: 1152, width: 464, height: 580, opacity: hi * kf(t, [55.98, 56.12], [0, 1]) }}>
+                    <Img src={staticFile("media/plates/briefs_ad7.jpg")} style={{ position: "absolute", inset: 0, width: 464, height: 580 }} />
+                    {/* o texto surge de cima para baixo */}
+                    {write < 955 && <div style={{ position: "absolute", left: 14, top: 14, width: 420, height: 540, background: "#fff", WebkitMaskImage: `linear-gradient(180deg, transparent ${(write - 190) * 0.606}px, #000 ${write * 0.606}px)`, maskImage: `linear-gradient(180deg, transparent ${(write - 190) * 0.606}px, #000 ${write * 0.606}px)` }} />}
+                    <div style={{ position: "absolute", left: 14, top: 14, width: 420, height: 540, background: "#fff", opacity: kf(t, [56.05, 56.35], [0.75, 0]) }} />
+                  </div>
+                )}
+              </>
+            )}
+          </Tracked>
+        ))}
       </AbsoluteFill>
+      <Fill color="#fff" style={{ opacity: wash }} />
     </AbsoluteFill>
   );
 };

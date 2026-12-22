@@ -18,11 +18,11 @@ export const mascotAt = (t: number) => {
 };
 
 /** Cabeça do mascote seguindo o rastreamento quadro a quadro do original (scripts/tracking/mascot.py). */
-export const MascotTracked: React.FC<{ t: number; shadow?: boolean; style?: React.CSSProperties }> = ({ t, shadow = true, style }) => {
+export const MascotTracked: React.FC<{ t: number; shadow?: boolean; yaw?: number; style?: React.CSSProperties }> = ({ t, shadow = true, yaw = 1, style }) => {
   const m = mascotAt(t);
   if (!m) return null;
   return (
-    <div style={{ position: "absolute", left: m.x - m.size / 2, top: m.y - m.size / 2, transform: `rotate(${m.rot}deg)${m.flip ? " scaleX(-1)" : ""}`, ...style }}>
+    <div style={{ position: "absolute", left: m.x - m.size / 2, top: m.y - m.size / 2, transform: `rotate(${m.rot}deg) scaleX(${m.flip ? -yaw : yaw})`, ...style }}>
       <MascotHead size={m.size} shadow={shadow} />
     </div>
   );

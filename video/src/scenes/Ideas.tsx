@@ -1,105 +1,84 @@
 import React from "react";
-import { AbsoluteFill } from "remotion";
+import { AbsoluteFill, staticFile } from "remotion";
 import { Fill } from "../components/Background";
-import { Window } from "../components/AppUI";
-import { BriefBody } from "../components/DocContent";
-import { easeInOut, easeOut, kf } from "../util";
+import { Track, Tracked } from "../components/Tracked";
+import WIN from "../track/ideasA.json";
+import TABLE from "../track/ideasB.json";
+import { kf } from "../util";
 import { useT } from "./common";
 
-export const IDEAS: [number, number] = [42.0, 47.8];
+export const IDEAS: [number, number] = [42.03, 47.8];
+const LIN = (n: number) => n;
+const W = 2460;
+const H = 1480;
+const plate = (n: string) => ({ backgroundImage: `url(${staticFile(`media/plates/${n}.jpg`)})`, backgroundSize: `${W}px ${H}px` });
 
-const Rail = () => (
-  <div style={{ width: 64, borderRight: "1px solid #ececf0", display: "flex", flexDirection: "column", alignItems: "center", gap: 26, paddingTop: 22, background: "#fafafb" }}>
-    {Array.from({ length: 7 }).map((_, i) => (
-      <div key={i} style={{ width: 22, height: 22, borderRadius: 6, background: i === 4 ? "#111" : "transparent", border: i === 4 ? "none" : "2px solid #8a8a94" }} />
-    ))}
-    <div style={{ flex: 1 }} />
-    <div style={{ width: 26, height: 26, borderRadius: 6, background: "#6b5cd6", marginBottom: 20 }} />
-    <div style={{ width: 26, height: 26, borderRadius: 13, background: "#555", marginBottom: 22 }} />
-  </div>
-);
+// cards da tabela inclinada (quadriláteros em coordenadas da placa) e quadro em que cada um pousa
+const CARDS: { p: [number, number][]; in: number; fly: boolean }[] = [
+  { p: [[636, 360], [957, 406], [830, 734], [525, 669]], in: 1290, fly: false },
+  { p: [[970, 415], [1338, 463], [1229, 809], [849, 734]], in: 1297, fly: false },
+  { p: [[1351, 462], [1781, 513], [1679, 891], [1240, 811]], in: 1311, fly: true },
+  { p: [[1807, 516], [2250, 571], [2250, 1002], [1704, 891]], in: 1326, fly: true },
+  { p: [[466, 720], [809, 760], [665, 1118], [334, 1035]], in: 1345, fly: true },
+];
 
-const IdeaCard: React.FC<{ n: number; style?: React.CSSProperties }> = ({ n, style }) => (
-  <div style={{ width: 300, height: 330, border: "1px solid #e6e6ea", borderRadius: 12, padding: 16, background: "#fff", boxSizing: "border-box", boxShadow: "0 4px 14px rgba(0,0,0,0.05)", ...style }}>
-    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14, fontWeight: 600, color: "#444" }}>
-      <span>Ad {n} NEW</span>
-      <span style={{ color: "#999" }}>↗</span>
-    </div>
-    <div style={{ marginTop: 10, height: 226, overflow: "hidden" }}>
-      <BriefBody n={n} fontSize={7.4} />
-    </div>
-    <div style={{ marginTop: 22, display: "flex", gap: 10, fontSize: 11, color: "#888" }}>
-      <span style={{ border: "1px solid #ddd", borderRadius: 6, padding: "2px 6px" }}>Chat</span>
-      <span style={{ border: "1px solid #ddd", borderRadius: 6, padding: "2px 6px" }}>Jan 2, 2026</span>
-    </div>
-  </div>
-);
-
-/** 0:42 — app de ideias abre e a câmera mergulha nos 5 conceitos prontos. */
+/** 0:42 — o app de ideias sobe estreito, se desdobra, a câmera mergulha e os conceitos caem na mesa. */
 export const Ideas: React.FC = () => {
   const t = useT(IDEAS[0]);
-  const open = kf(t, [42.0, 42.9], [0, 1], easeOut);
-  const winW = 330 + (1420 - 330) * open;
-  const content = kf(t, [42.7, 43.1], [0, 1]);
-  const zoom = kf(t, [43.2, 43.9, 47.8], [0, 1, 1.08], easeInOut);
-  const cardsIn = (i: number) => kf(t, [42.9 + i * 0.5, 43.4 + i * 0.5], [0, 1], easeOut);
-  return (
-    <AbsoluteFill>
-      <Fill color="#fff" />
-      <AbsoluteFill style={{ perspective: 1800, opacity: kf(t, [42.0, 42.2], [0, 1]) }}>
-        <div
-          style={{
-            position: "absolute",
-            left: 960 - winW / 2,
-            top: 100,
-            width: winW,
-            height: 910,
-            transformOrigin: "50% 30%",
-            transform: `translate(${zoom * 180}px, ${zoom * 140}px) scale(${1 + zoom * 0.75}) rotateX(${zoom * 28}deg) rotateZ(${zoom * -8}deg)`,
-            filter: `blur(${zoom * 1.2}px)`,
-          }}
-        >
-          <Window w={winW} h={910} radius={10} style={{ boxShadow: "0 10px 40px rgba(0,0,0,0.12)" }}>
-            <Rail />
-            <div style={{ width: 240, borderRight: "1px solid #ececf0", padding: 16, fontSize: 14, color: "#333", flexShrink: 0 }}>
-              <div style={{ fontWeight: 600, marginBottom: 12 }}>Folders</div>
-              <div style={{ height: 28, border: "1px solid #e6e6ea", borderRadius: 6, marginBottom: 12 }} />
-              <div style={{ background: "#e8efff", color: "#2f5bd8", borderRadius: 6, padding: "6px 10px", marginBottom: 10 }}>All Ideas</div>
-              <div style={{ display: "flex", gap: 8, fontSize: 12 }}>
-                <span style={{ border: "1px solid #e6e6ea", borderRadius: 6, padding: "4px 8px" }}>New folder</span>
-                <span style={{ border: "1px solid #e6e6ea", borderRadius: 6, padding: "4px 8px" }}>New board</span>
+  const k = t * 30;
+  const cut = 1302.5;
+  const edge = kf(k, [1261, 1263, 1267, 1270, 1272, 1274, 1276, 1278, 1280, 1281, 1282, 1284, 1286, 1290, 1294], [831, 824, 829, 836, 848, 876, 922, 1006, 1208, 1646, 1692, 1800, 1905, 1945, 1954], LIN);
+  const side = kf(k, [1261, 1264, 1268, 1272, 1277, 1281], [345, 385, 500, 600, 700, 1300], LIN);
+  const folders = kf(k, [1263, 1267, 1271, 1275, 1281], [270, 330, 400, 455, 620], LIN);
+  const head = kf(k, [1281, 1286, 1291], [270, 400, 620], LIN);
+  const wipe = (y: number, soft: number) => `linear-gradient(180deg, transparent ${y - soft}px, #000 ${y}px)`;
+  const blur = kf(k, [1299, 1300, 1302, 1302.5, 1304, 1306, 1308, 1312], [0, 2, 7, 11, 9, 5, 2.5, 0], LIN);
+  if (k < cut) {
+    return (
+      <AbsoluteFill>
+        <Fill color="#fdfdfd" />
+        <div style={{ position: "absolute", inset: 0, filter: blur > 0.2 ? `blur(${blur}px)` : undefined }}>
+          <Tracked track={WIN as Track} t={t} style={{ opacity: kf(k, [1260, 1264], [0.85, 1], LIN) }}>
+            <div style={{ position: "absolute", left: 0, top: 0, width: edge - 24, height: H, ...plate("ideasA") }} />
+            <div style={{ position: "absolute", left: edge - 24, top: 0, width: 160, height: H, ...plate("ideasA"), backgroundPosition: `${-(1954 - 24)}px 0` }} />
+            {side < 1290 && <div style={{ position: "absolute", left: 508, top: 340, width: 62, height: 840, background: "#fafafc", WebkitMaskImage: wipe(side - 340, 70), maskImage: wipe(side - 340, 70) }} />}
+            {folders < 610 && <div style={{ position: "absolute", left: 584, top: 304, width: 235, height: 240, background: "#f9fafd", WebkitMaskImage: wipe(folders - 304, 50), maskImage: wipe(folders - 304, 50) }} />}
+            {head < 610 && <div style={{ position: "absolute", left: 836, top: 306, width: Math.max(0, Math.min(1112, edge - 842)), height: 320, background: "#fdfdfd", WebkitMaskImage: wipe(head - 306, 110), maskImage: wipe(head - 306, 110) }} />}
+            {k > 1289 && (
+              <div style={{ position: "absolute", left: 800, top: 500, width: 620, height: 280, overflow: "hidden", clipPath: "inset(18px 0 0 38px)" }}>
+                <div style={{ position: "absolute", inset: 0, backgroundImage: `url(${staticFile("media/plates/ideasC.jpg")})`, opacity: kf(k, [1289, 1299], [0, 1], LIN) }} />
               </div>
-              <div style={{ fontSize: 11, color: "#999", marginTop: 16, textAlign: "center" }}>No folders yet. Create one to get started.</div>
-            </div>
-            <div style={{ flex: 1, padding: "18px 24px", opacity: content, minWidth: 0 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <div>
-                  <div style={{ fontSize: 18, fontWeight: 600 }}>
-                    Ideas <span style={{ fontSize: 12, color: "#888", fontWeight: 400 }}>for</span> <span style={{ fontSize: 12, background: "#f1f1f4", padding: "2px 6px", borderRadius: 4 }}>Scentless</span>
-                  </div>
-                  <div style={{ fontSize: 13, color: "#777", marginTop: 4 }}>Collect and organize hooks, headlines, and concepts across Parker.</div>
-                </div>
-                <div style={{ fontSize: 13, color: "#2f5bd8", border: "1px solid #cfdaf8", borderRadius: 6, padding: "6px 12px" }}>New Idea</div>
-              </div>
-              <div style={{ display: "flex", gap: 14, marginTop: 22, fontSize: 12, color: "#666" }}>
-                {["Source", "Status", "Tag"].map((l) => (
-                  <div key={l}>
-                    {l}
-                    <div style={{ width: 160, height: 28, border: "1px solid #e6e6ea", borderRadius: 6, marginTop: 4 }} />
-                  </div>
-                ))}
-                <div style={{ flex: 1, height: 28, border: "1px solid #e6e6ea", borderRadius: 6, marginTop: 18 }} />
-              </div>
-              <div style={{ fontSize: 12, color: "#999", margin: "16px 0" }}>Showing 1 - 5 of 5 ideas</div>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 18 }}>
-                {[1, 2, 3, 4, 5].map((n, i) => (
-                  <IdeaCard key={n} n={n} style={{ opacity: cardsIn(i), transform: `translateY(${(1 - cardsIn(i)) * 30}px)` }} />
-                ))}
-              </div>
-            </div>
-          </Window>
+            )}
+          </Tracked>
+          {k < 1264 && (
+            <div style={{ position: "absolute", left: kf(k, [1261, 1263], [897, 906], LIN), top: kf(k, [1261, 1262, 1263], [832, 860, 868], LIN), width: kf(k, [1261, 1263], [126, 104], LIN), height: 400, borderRadius: 60, background: "#111", opacity: kf(k, [1261, 1262, 1263, 1264], [0.14, 0.1, 0.06, 0], LIN) }} />
+          )}
         </div>
       </AbsoluteFill>
+    );
+  }
+  return (
+    <AbsoluteFill>
+      <Fill color="#fdfdfd" />
+      <div style={{ position: "absolute", inset: -40, filter: blur > 0.2 ? `blur(${blur}px)` : undefined }}>
+        <div style={{ position: "absolute", left: 40, top: 40 }}>
+          <Tracked track={TABLE as Track} t={t}>
+            <div style={{ position: "absolute", inset: 0, ...plate("ideasB0") }} />
+            {CARDS.map((c, i) => {
+              if (k < c.in) return null;
+              const o = kf(k, [c.in, c.in + (c.fly ? 14 : 9)], [0, 1], LIN);
+              // levantado enquanto aparece, pousa depois (sombra encolhe)
+              const l = c.fly ? kf(k, [c.in, c.in + 14, c.in + 24, c.in + 30], [1.25, 1, 0.3, 0], LIN) : 0;
+              const poly = `polygon(${c.p.map(([x, y]) => `${x}px ${y}px`).join(",")})`;
+              return (
+                <div key={i} style={{ position: "absolute", inset: 0, opacity: o, transform: `translate(${-10 * l}px, ${-2 * l}px) scale(${1 + 0.05 * l})`, transformOrigin: `${c.p[0][0]}px ${c.p[0][1]}px`, filter: l > 0.02 ? `drop-shadow(0 ${14 * l}px ${12 * l}px rgba(40,40,60,${0.3 * l}))` : undefined }}>
+                  <div style={{ position: "absolute", inset: 0, ...plate("ideasB"), clipPath: poly }} />
+                </div>
+              );
+            })}
+          </Tracked>
+        </div>
+      </div>
     </AbsoluteFill>
   );
 };

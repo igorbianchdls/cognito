@@ -56,7 +56,7 @@ const SCENES: Scene[] = [
  * telas "estáticas".
  */
 // cenas em que a câmera veio medida quadro a quadro do original: sem push-in artificial
-const MEASURED = new Set<React.FC>([Intro, Celebrate, Faces, Grid, Shelves, Workflow, Integrations, Inspiration, Dashboard, MascotIn, AdsManager]);
+const MEASURED = new Set<React.FC>([Intro, Briefs, Celebrate, Faces, Grid, Shelves, Workflow, Integrations, Inspiration, Dashboard, MascotIn, AdsManager, Ideas]);
 
 const Drift: React.FC<{ frames: number; children: React.ReactNode }> = ({ frames, children }) => {
   const frame = useCurrentFrame();
