@@ -1,199 +1,65 @@
 import React from "react";
-import { AbsoluteFill } from "remotion";
-import { Checker, Fill } from "../components/Background";
-import { Window } from "../components/AppUI";
-import { Cursor } from "../components/Icons";
-import { INTER } from "../theme";
-import { easeInOut, easeOut, kf } from "../util";
+import { AbsoluteFill, staticFile } from "remotion";
+import { Fill } from "../components/Background";
+import { kf } from "../util";
+import { Track, Tracked } from "../components/Tracked";
+import SIDE from "../track/scrS.json";
+import TEXT from "../track/scrT.json";
+import WIN from "../track/scrW.json";
 import { useT } from "./common";
 
-export const RECREATE: [number, number] = [72.2, 73.4];
-export const SCRIPTS: [number, number] = [73.3, 78.3];
+export const SCRIPTS: [number, number] = [73.36, 78.3];
 
-/** 1:12 — zoom no botão "Recreate" e clique. */
-export const Recreate: React.FC = () => {
-  const t = useT(RECREATE[0]);
-  // medido no original: a câmera fecha no botão e, depois do clique, mergulha nele
-  // (o roxo do botão enche a tela) até a próxima cena
-  const RK = [72.2, 72.6, 73.0, 73.15, 73.42];
-  const s = kf(t, RK, [1.7, 2.54, 3.35, 3.6, 18], easeInOut);
-  const bx = kf(t, RK, [1300, 1240, 1050, 1010, 960], easeInOut);
-  const by = kf(t, RK, [760, 690, 576, 566, 540], easeInOut);
-  const cx = kf(t, [72.2, 72.6, 73.0], [1010, 780, 1020], easeOut);
-  const cy = kf(t, [72.2, 72.6, 73.0], [930, 780, 690], easeOut);
-  const press = t > 72.98 && t < 73.12 ? 0.94 : 1;
-  const blur = kf(t, [73.12, 73.4], [0, 14]);
-  return (
-    <AbsoluteFill>
-      <Fill color="#f6f6f8" />
-      <AbsoluteFill style={{ filter: `blur(${blur}px)` }}>
-        <div style={{ position: "absolute", left: bx - 330 * s, top: by - 60 * s, width: 900 * s, height: 400 * s, background: "#fff", borderRadius: 16 * s, boxShadow: "0 20px 60px rgba(0,0,0,0.12)" }} />
-        <div
-          style={{
-            position: "absolute",
-            left: bx - 175 * s,
-            top: by - 32 * s,
-            width: 350 * s,
-            height: 64 * s,
-            borderRadius: 8 * s,
-            background: "linear-gradient(180deg, #9384e6, #7a6bd0)",
-            color: "#fff",
-            fontFamily: INTER,
-            fontSize: 26 * s,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            transform: `scale(${press})`,
-          }}
-        >
-          Recreate
-        </div>
-        {t < 73.15 && <Cursor size={64 * Math.min(s, 3.4) * 0.6} style={{ left: cx, top: cy, transform: `scale(${press})` }} />}
-      </AbsoluteFill>
-    </AbsoluteFill>
-  );
+const LIN = (n: number) => n;
+const img = (n: string, w: number, h: number): React.CSSProperties => ({ position: "absolute", left: 0, top: 0, width: w, height: h, backgroundImage: `url(${staticFile(`media/plates/${n}.jpg`)})`, backgroundSize: `${w}px ${h}px` });
+const front = (a: number, b: number) => {
+  const m = `linear-gradient(180deg, #000 ${a}px, transparent ${b}px)`;
+  return { WebkitMaskImage: m, maskImage: m };
 };
 
-const SCRIPT_TEXT: { h?: string; b?: [string, string][]; p?: string[] }[] = [
-  { h: "SCRIPT 1" },
-  { h: "SCRIPT BRIEF" },
-  {
-    b: [
-      ["Target ICP", "Brenda - The Hopeful Patient"],
-      ["Product Type", "Problem-Solution"],
-      ["Primary Desire", "Freedom (from fear and embarrassment)"],
-      ["Secondary Desire", "Likability (social approval)"],
-      ["Sophistication Level", "High - tried everything, deeply skeptical"],
-      ["Target Length", "30 seconds"],
-      ["Target Word Count", "66 words"],
-      ["Strategic Objective", "Hook test using seasonal urgency + internal solution positioning"],
-      ["Hook Type", "Seasonal Direct Response"],
-      ["Approach", "Hook → Problem agitation → Product intro with mechanism → Benefit → CTA"],
-    ],
-  },
-  { h: "THE SCRIPT" },
-  {
-    p: [
-      "Don't smell this winter.",
-      "Bad breath, body odor, even intimate odor - it all comes from bacteria inside your gut.",
-      "Scentless is an internal deodorant with chlorophyll, parsley, and mint that eliminates odor from within.",
-      "One capsule daily. No reapplying. No masking.",
-      "Just fresh from head to toe.",
-      "Try Scentless risk-free at getscentless.com.",
-    ],
-  },
-  { h: "SCRIPT 2" },
-  { h: "SCRIPT BRIEF" },
-  {
-    b: [
-      ["Target ICP", "Brenda - The Hopeful Patient"],
-      ["Primary Desire", "Freedom (from social anxiety)"],
-      ["Secondary Desire", "Comfort (confidence in daily life)"],
-      ["Sophistication Level", "High"],
-      ["Target Length", "45 seconds"],
-      ["Target Word Count", "99 words"],
-      ["Strategic Objective", "Educational authority angle - reveal hidden cause"],
-      ["Hook Type", "Educational Authority"],
-      ["Approach", "Hook → UMP reveal → Failed solutions → Product intro with UMS → CTA"],
-    ],
-  },
-  { h: "THE SCRIPT" },
-  {
-    p: [
-      "Three red flags your bad breath is actually internal halitosis.",
-      "One - your tongue has a white coating no matter how much you brush.",
-      "Two - people step back when you talk.",
-      "Three - mints and mouthwash only work for like twenty minutes.",
-      "Here's what your dentist won't tell you. The smell is coming from your gut, not your mouth.",
-      "That's why Scentless works. It's chlorophyll, parsley, and mint that bind to odor-causing bacteria internally.",
-      "One capsule daily eliminates bad breath, body odor, all of it.",
-      "Go to getscentless.com.",
-    ],
-  },
-  { h: "SCRIPT 3" },
-  { h: "SCRIPT BRIEF" },
-  {
-    b: [
-      ["Target ICP", "Brenda - The Hopeful Patient"],
-      ["Primary Desire", "Freedom (from social anxiety)"],
-      ["Secondary Desire", "Relationships (intimacy without fear)"],
-      ["Sophistication Level", "High"],
-      ["Target Length", "60 seconds"],
-      ["Target Word Count", "132 words"],
-      ["Strategic Objective", "Vulnerable personal discovery with transformation proof"],
-      ["Hook Type", "Educational Authority"],
-      ["Approach", "Hook → UMP reveal → Failed solutions → Product intro with UMS → CTA"],
-    ],
-  },
-];
-
-const ChatSidebar = () => (
-  <div style={{ width: 300, borderRight: "1px solid #ececf0", padding: "18px 16px", fontSize: 15, color: "#444", flexShrink: 0, background: "#fbfbfc" }}>
-    {["New chat", "Search chats", "Filter chats"].map((x) => (
-      <div key={x} style={{ padding: "8px 6px" }}>{x}</div>
-    ))}
-    <div style={{ fontSize: 12, color: "#999", margin: "14px 6px 6px", letterSpacing: "0.05em" }}>SLACK CHATS</div>
-    {["can you find me an ad from a Sc...", "can you please send a link to a f...", "Pick out the 10 BEST angles for ...", "Help me understand Real Simple...", "how is performance today"].map((x) => (
-      <div key={x} style={{ padding: "6px", fontSize: 14 }}>{x}</div>
-    ))}
-    <div style={{ fontSize: 12, color: "#999", margin: "14px 6px 6px", letterSpacing: "0.05em" }}>MY CHATS</div>
-    {["Ten Supplement Scripts", "Hook Build Plan", "Five Viral Ad Ideas This Week", "Scentless Top 10 TikTok Meta A...", "Iterative Optimization For Winni..."].map((x, i) => (
-      <div key={x} style={{ padding: "6px", fontSize: 14, background: i === 0 ? "#ececf0" : undefined, borderRadius: 6 }}>{x}</div>
-    ))}
-  </div>
-);
-
-/** 1:13 — chat com os roteiros prontos rolando. */
+/** 1:13 — o botão roxo vira fundo, a janela do chat se aproxima e os roteiros são escritos enquanto a página rola. */
 export const Scripts: React.FC = () => {
   const t = useT(SCRIPTS[0]);
-  const grow = kf(t, [73.35, 73.8, 74.1], [0.7, 0.86, 0.93], easeOut);
-  const dive = kf(t, [74.1, 74.6], [0, 1], easeInOut);
-  const s = grow + (1.75 - grow) * dive;
-  const scroll = kf(t, [74.4, 78.3], [0, 1500], (x) => x);
-  const purple = kf(t, [74.1, 74.5], [1, 0]);
-  const rotY = kf(t, [74.2, 74.8, 76.5, 77.5], [0, -10, -8, -14], easeInOut);
-  return (
-    <AbsoluteFill>
-      <Checker style={{ opacity: purple }} />
-      <Fill color="#fff" style={{ opacity: 1 - purple }} />
-      {/* sai do roxo do botão "Recreate": o mergulho termina e a janela aparece */}
-      <AbsoluteFill style={{ background: "#7E6FD0", opacity: kf(t, [73.3, 73.42, 73.62], [1, 1, 0]), filter: "blur(10px)" }} />
-      <AbsoluteFill style={{ perspective: 2400, opacity: kf(t, [73.42, 73.62], [0, 1]), filter: `blur(${kf(t, [73.42, 73.7], [10, 0])}px)` }}>
-        <div style={{ position: "absolute", left: 960 - 900, top: 540 - 500, transformOrigin: `${900 + 300 * dive}px ${500 - 200 * dive}px`, transform: `translate(${-dive * 260}px, ${dive * 160}px) scale(${s}) rotateY(${rotY}deg)` }}>
-          <Window w={1800} h={1000} radius={14}>
-            <div style={{ width: 70, borderRight: "1px solid #ececf0", background: "#fafafb" }} />
-            <ChatSidebar />
-            <div style={{ flex: 1, overflow: "hidden", position: "relative" }}>
-              <div style={{ padding: "14px 30px", fontSize: 14, color: "#555", borderBottom: "1px solid #f0f0f3", display: "flex", justifyContent: "space-between" }}>
-                <span>Ten Supplement Scripts</span>
-                <span>⇪ Share</span>
-              </div>
-              <div style={{ padding: "18px 90px", transform: `translateY(${-scroll}px)`, fontSize: 15, lineHeight: 1.55, color: "#2a2a30" }}>
-                <div style={{ color: "#555", marginBottom: 16 }}>
-                  Writing these for <b>Brenda - The Hopeful Patient</b> (chronic bad breath sufferer who&apos;s tried everything) hitting the <b>hope + relief</b> angle based on your top-performing seasonal campaigns and educational authority hooks.
+  const k = t * 30;
+  const blur = kf(k, [2230, 2232, 2232.5, 2234, 2236, 2239], [0, 2, 6, 3.5, 1.6, 0], LIN);
+  const wrap: React.CSSProperties = { position: "absolute", inset: 0, filter: blur > 0.2 ? `blur(${blur}px)` : undefined };
+  if (k < 2232.5) {
+    const top = kf(k, [2201, 2202, 2203, 2205, 2207, 2209, 2211, 2212], [248, 216, 184, 132, 84, 48, 0, -40], LIN);
+    const bottom = kf(k, [2201, 2202, 2203, 2205, 2207, 2209, 2211, 2212], [840, 880, 908, 956, 1000, 1032, 1076, 1120], LIN);
+    const dy = kf(k, [2204, 2211, 2214, 2217, 2220, 2222, 2224, 2227, 2230, 2233], [31, 30.5, 29.2, 26.6, 18, 7.8, 0, -12.6, -25.7, -38], LIN);
+    return (
+      <AbsoluteFill>
+        <Fill color="#fdfdfd" />
+        <div style={wrap}>
+          <div style={{ position: "absolute", left: -10, right: -10, top, height: bottom - top, background: "linear-gradient(90deg, rgb(139,118,211), rgb(132,115,200) 25%, rgb(122,110,187) 50%, rgb(130,112,195) 80%, rgb(136,115,204))", boxShadow: "inset 0 0 40px 6px rgba(150,130,226,0.75)" }} />
+          <Tracked track={WIN as Track} t={t} style={{ opacity: kf(k, [2202, 2203, 2205, 2207, 2209, 2211, 2214, 2220], [0, 0.24, 0.42, 0.59, 0.72, 0.83, 0.88, 1], LIN) }}>
+            <div style={{ ...img("scrW", 1920, 1080), clipPath: "inset(49px 148px 46px 149px round 22px)" }}>
+              <div style={{ position: "absolute", left: 0, top: 96, width: 1920, height: 800, overflow: "hidden" }}>
+                {/* texto da conversa: mesma placa da janela, com a rolagem medida por cima */}
+                <div style={{ position: "absolute", left: 0, top: -96 + 7.2 - 300 / 1.0128 + dy, transformOrigin: "0 0", transform: "translateX(12px) scale(0.98736)" }}>
+                  <div style={{ ...img("scrE", 1920, 800), clipPath: "inset(0 345px 0 660px)", mixBlendMode: "darken", ...front(300 + kf(k, [2209, 2214, 2218, 2224, 2230], [35, 48, 75, 160, 260], LIN), 300 + kf(k, [2209, 2214, 2218, 2224, 2230], [78, 98, 128, 225, 335], LIN)) }} />
                 </div>
-                {SCRIPT_TEXT.map((blk, i) => {
-                  const appear = kf(t, [73.9 + i * 0.12, 74.3 + i * 0.12], [0, 1]);
-                  return (
-                    <div key={i} style={{ opacity: appear, marginBottom: blk.h ? 6 : 14 }}>
-                      {blk.h && <div style={{ fontWeight: 700, fontSize: blk.h.startsWith("SCRIPT ") && blk.h.length < 10 ? 18 : 16, marginTop: blk.h.startsWith("SCRIPT ") && blk.h.length < 10 ? 18 : 6 }}>{blk.h}</div>}
-                      {blk.b?.map(([k, v]) => (
-                        <div key={k}>
-                          <b>{k}:</b> {v}
-                        </div>
-                      ))}
-                      {blk.p?.map((x) => (
-                        <div key={x} style={{ marginBottom: 6 }}>{x}</div>
-                      ))}
-                    </div>
-                  );
-                })}
               </div>
-              <div style={{ position: "absolute", left: 120, right: 120, bottom: 26, height: 54, borderRadius: 14, border: "1px solid #e6e6ea", background: "#fff" }} />
             </div>
-          </Window>
+          </Tracked>
         </div>
       </AbsoluteFill>
+    );
+  }
+  const K = [2233, 2239, 2245, 2251, 2257, 2263, 2269, 2275, 2281, 2287, 2293, 2299, 2305, 2311, 2317, 2323, 2329, 2335, 2341];
+  const f0 = kf(k, K, [321, 464, 556, 674, 752, 888, 1001, 1146, 1295, 1406, 1547, 1673, 1813, 1951, 2073, 2175, 2289, 2393, 2500], LIN);
+  const f1 = kf(k, K, [461, 533, 658, 778, 869, 1003, 1132, 1253, 1391, 1517, 1659, 1758, 1942, 2053, 2175, 2300, 2377, 2525, 2665], LIN);
+  return (
+    <AbsoluteFill>
+      <Fill color="#fdfdfd" />
+      <div style={wrap}>
+        <Tracked track={SIDE as Track} t={t}>
+          <div style={img("scrS", 560, 1600)} />
+        </Tracked>
+        <Tracked track={TEXT as Track} t={t}>
+          <div style={{ ...img("scrT", 1960, 2900), clipPath: "inset(0 0 0 420px)", ...front(f0 - 25, f1 + 5) }} />
+        </Tracked>
+      </div>
     </AbsoluteFill>
   );
 };

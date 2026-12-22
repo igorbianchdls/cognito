@@ -7,18 +7,15 @@ import BR3 from "../track/briefs_c3.json";
 import BR4 from "../track/briefs_c4.json";
 import INSP_TRACK from "../track/insp.json";
 import { AbsoluteFill, Img, staticFile } from "remotion";
-import { Checker, Fill } from "../components/Background";
-import { ParkerSidebar, ScriptDoc, Window } from "../components/AppUI";
-import { MascotHead } from "../components/Mascot";
+import { Fill } from "../components/Background";
+import { ParkerSidebar, Window } from "../components/AppUI";
 import { PhoneCard } from "../components/Media";
-import { Cursor } from "../components/Icons";
 import { INTER } from "../theme";
-import { easeInOut, easeOut, kf, pop } from "../util";
+import { easeOut, kf } from "../util";
 import { useT } from "./common";
 
 export const BRIEFS: [number, number] = [55.98, 59.05];
 export const INSPIRATION: [number, number] = [59.0, 62.05];
-export const WORKFLOW: [number, number] = [62.0, 72.3];
 
 // colunas da parede de briefs em coordenadas da placa: x, e [topo, altura, início do fade, duração] de cada doc
 const BRIEF_COLS: { track: Track; x: number; w: number; docs: [number, number, number, number][] }[] = [
@@ -193,153 +190,6 @@ export const Inspiration: React.FC = () => {
         </Tracked>
       </AbsoluteFill>
       <Fill color="#fff" style={{ opacity: flash }} />
-    </AbsoluteFill>
-  );
-};
-
-const Pill: React.FC<{ label: string; icon: React.ReactNode; style?: React.CSSProperties }> = ({ label, icon, style }) => (
-  <div style={{ position: "absolute", width: 200, height: 54, marginLeft: -100, marginTop: -27, borderRadius: 14, background: "#fff", boxShadow: "0 0 0 3px #F6E9B0, 0 6px 14px rgba(180,150,40,0.2)", display: "flex", alignItems: "center", gap: 10, paddingLeft: 18, boxSizing: "border-box", fontFamily: INTER, fontSize: 20, color: "#222", ...style }}>
-    {icon}
-    {label}
-  </div>
-);
-
-const CODE = [
-  "async def validate_revenue_stream(api_endpoints):",
-  "    shopify_endpoint = api_endpoints['shopify']",
-  "    tiktok_endpoint = api_endpoints['tiktok_shop']",
-  "",
-  "    shopify_data = await fetch_endpoint(shopify_endpoint,",
-  "        params={'date_range': 30})",
-  "",
-  "    tiktok_data = await fetch_endpoint(tiktok_endpoint,",
-  "        params={'include_metadata': True})",
-  "",
-  "    correlation = np.corrcoef(shopify_data['daily_revenue'],",
-  "        tiktok_data['order_references'])",
-  "",
-  "    overlap = np.sum(shopify_data['transaction_ids'] &",
-  "        tiktok_data['order_references']) / len(tiktok_data)",
-  "",
-  "    if correlation[0,1] < 0.93 and overlap < 0.87:",
-  "        raise DataIntegrityError('Duplicate revenue detected')",
-];
-
-/** 1:02 — fluxo autônomo: TikTok/YouTube/Facebook → salvando vídeos → analisando; arrasta um card para revisão. */
-export const Workflow: React.FC = () => {
-  const t = useT(WORKFLOW[0]);
-  // Câmera do quadro (posição do conteúdo do canvas)
-  // no fim a câmera se aproxima dos cards encontrados (medido no original)
-  const keys = [62.0, 62.5, 63.5, 64.0, 64.6, 65.3, 66.0, 66.5, 67.6, 68.86, 69.5];
-  const cam = (tt: number) => ({
-    s: kf(tt, keys, [0.85, 1.0, 1.0, 1.55, 1.7, 1.7, 1.0, 0.95, 1.15, 1.4, 1.4], easeInOut),
-    fy: kf(tt, keys, [540, 540, 540, 380, 640, 840, 760, 740, 900, 950, 950], easeInOut),
-    fx: kf(tt, keys, [960, 960, 960, 960, 900, 880, 1100, 1180, 1350, 1500, 1500], easeInOut),
-  });
-  const { s, fx, fy } = cam(t);
-  const winIn = kf(t, [62.0, 62.4], [0, 1], easeOut);
-  const purple = kf(t, [63.45, 63.7], [1, 0]);
-  const mascot = kf(t, [62.35, 62.7], [0, 1], easeOut);
-  const pill = (i: number) => kf(t, [62.75 + [1, 0, 2][i] * 0.2, 63.1 + [1, 0, 2][i] * 0.2], [0, 1], easeOut);
-  const saving = kf(t, [64.0, 64.3], [0, 1], easeOut);
-  const codePanel = kf(t, [64.4, 64.8], [0, 1], easeOut);
-  const lines = Math.floor(kf(t, [64.6, 66.2], [0, CODE.length], (x) => x));
-  const tiles = (i: number) => kf(t, [66.4 + i * 0.25, 66.75 + i * 0.25], [0, 1], easeOut);
-
-  // Arrastar o card "Bad Breath part 8": parte da posição do tile na tela, cresce ao
-  // ser levantado, sobe enquanto o canvas sai, e cai na grade da janela de inspiração.
-  const c0 = cam(68.1);
-  const sx0 = 960 + (1640 + 95 - c0.fx) * c0.s;
-  const sy0 = 540 + (840 + 150 - c0.fy) * c0.s;
-  const DK = [68.1, 68.86, 69.41, 69.97, 70.53, 71.09, 71.5];
-  const dragX = kf(t, DK, [sx0, 1530, 1380, 1410, 1380, 1260, 1240], easeInOut);
-  const dragY = kf(t, DK, [sy0, 300, 520, 240, 210, 330, 380], easeInOut);
-  const dragS = kf(t, DK, [c0.s, 1.6, 1.9, 1.9, 1.85, 1.4, 0.85], easeInOut);
-  const dragR = kf(t, DK, [0, -8, -12, -10, -8, -4, 0], easeInOut);
-  // o canvas desliza para baixo/esquerda encolhendo e some
-  const out = kf(t, [69.1, 69.9], [0, 1], easeInOut);
-  const insp = kf(t, [70.25, 71.05], [0, 1], easeOut);
-  const drop = kf(t, [71.42, 71.52], [0, 1]);
-  const inspZoom = kf(t, [71.85, 72.3], [1, 2.4], easeInOut);
-
-  return (
-    <AbsoluteFill>
-      <Checker style={{ opacity: purple }} />
-      <AbsoluteFill style={{ background: "#fff", opacity: 1 - purple }} />
-      <AbsoluteFill style={{ opacity: 1 - kf(out, [0.55, 1], [0, 1]), transform: `translate(${-out * 520}px, ${out * 480}px) scale(${1 - 0.45 * out})` }}>
-        <div
-          style={{
-            position: "absolute",
-            left: 120 * purple,
-            top: 94 * purple,
-            right: 120 * purple,
-            bottom: 96 * purple,
-            borderRadius: 26 * purple,
-            background: "#fff",
-            transform: `scale(${0.85 + 0.15 * winIn})`,
-            opacity: winIn,
-            overflow: "hidden",
-            boxShadow: "0 20px 60px rgba(40,20,90,0.25)",
-          }}
-        >
-          <div style={{ position: "absolute", inset: 30 * purple + 8, borderRadius: 18, background: "#FDF9EC", border: "2px solid #F5ECCB" }} />
-          <div style={{ position: "absolute", left: 0, top: 0, width: 1920, height: 1080, transformOrigin: "0 0", transform: `translate(${(960 - fx * s) - 120 * purple}px, ${(540 - fy * s) - 94 * purple}px) scale(${s})` }}>
-            <svg width={1920} height={1600} style={{ position: "absolute", left: 0, top: 0 }}>
-              <path d={`M980 470 V560 M580 560 H1360 M580 560 V620 M970 560 V620 M1360 560 V620`} stroke="#F3E3A1" strokeWidth={4} fill="none" opacity={mascot} />
-              <path d={`M580 672 V740 H1360 V672 M970 740 V820`} stroke="#F3E3A1" strokeWidth={4} fill="none" opacity={saving} />
-              <path d={`M970 880 V940`} stroke="#F3E3A1" strokeWidth={4} fill="none" opacity={codePanel} />
-            </svg>
-            <div style={{ position: "absolute", left: 980 - 90, top: 410 - 90, opacity: mascot, transform: `scale(${0.4 + 0.6 * pop(t, 62.35, 0.55, 0.5)})` }}>
-              <MascotHead size={180} shadow={false} />
-            </div>
-            {[
-              ["Tiktok", 580, <span key="a" style={{ fontSize: 16 }}>♪</span>],
-              ["Youtube", 970, <span key="b" style={{ width: 22, height: 15, background: "#f00", borderRadius: 4, display: "inline-block" }} />],
-              ["Facebook", 1360, <span key="c" style={{ width: 14, height: 14, background: "#5546A8", borderRadius: 3, display: "inline-block" }} />],
-            ].map(([label, x, icon], i) => (
-              <Pill key={label as string} label={label as string} icon={icon as React.ReactNode} style={{ left: x as number, top: 646, opacity: pill(i), transform: `scale(${0.5 + 0.5 * pop(t, 62.75 + [1, 0, 2][i] * 0.2, 0.5, 0.45)})` }} />
-            ))}
-            <div style={{ position: "absolute", left: 970 - 115, top: 820 - 32, width: 230, height: 64, borderRadius: 18, background: "#fff", boxShadow: "0 0 0 3px #F6E9B0", display: "flex", alignItems: "center", justifyContent: "center", gap: 14, fontFamily: INTER, fontSize: 22, opacity: saving, transform: `scale(${0.7 + 0.3 * saving})` }}>
-              <span style={{ width: 30, height: 30, borderRadius: 15, background: "#F2CF2C", color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 18 }}>✓</span>
-              Saving Videos
-            </div>
-            <div style={{ position: "absolute", left: 560, top: 940, width: 820, height: 560, borderRadius: 20, background: "#fff", boxShadow: "0 0 0 4px #F6E9B0", opacity: codePanel, transform: `translateY(${(1 - codePanel) * 40}px)`, fontFamily: "Menlo, monospace", fontSize: 15, padding: "26px 30px", boxSizing: "border-box" }}>
-              <div style={{ position: "absolute", right: 22, top: 18, background: "#FCF1C4", borderRadius: 20, padding: "8px 16px", fontFamily: INTER, fontSize: 18, display: "flex", gap: 10, alignItems: "center" }}>
-                Analyzing videos <MascotHead size={26} shadow={false} />
-              </div>
-              {CODE.slice(0, lines).map((l, i) => (
-                <div key={i} style={{ display: "flex", gap: 24, lineHeight: "27px", color: i === 4 ? "#e0a400" : "#b4b4bc" }}>
-                  <span style={{ width: 22, textAlign: "right", color: "#c8c8d0" }}>{i + 1}</span>
-                  <span style={{ whiteSpace: "pre" }}>{l}</span>
-                </div>
-              ))}
-            </div>
-            {/* área de vídeos encontrados */}
-            {[0, 1, 2, 3].map((i) => {
-              const p = tiles(i);
-              const isDragged = i === 1 && t > 68.1;
-              const x = 1430 + (i % 2) * 210;
-              const y = 840 + Math.floor(i / 2) * 330;
-              if (isDragged) return null;
-              return <TikTokCard key={i} i={i === 2 ? 4 : i === 3 ? 2 : i} w={190} style={{ left: x, top: y + (1 - p) * -60, opacity: p }} />;
-            })}
-          </div>
-        </div>
-      </AbsoluteFill>
-      {/* card arrastado (fica por cima de tudo) */}
-      {t > 68.1 && t < 71.5 && (
-        <div style={{ position: "absolute", left: dragX - 95, top: dragY - 150, zIndex: 5, transform: `rotate(${dragR}deg) scale(${dragS})`, filter: `drop-shadow(0 ${20 * (dragS - 0.8)}px ${30 * (dragS - 0.8)}px rgba(0,0,0,0.18))` }}>
-          <TikTokCard i={1} w={190} style={{ position: "relative" }} />
-          <Cursor size={46} hand style={{ left: 70, top: -10 }} />
-        </div>
-      )}
-      {insp > 0 && (
-        <AbsoluteFill style={{ alignItems: "center", justifyContent: "center" }}>
-          <div style={{ position: "absolute", left: 110, top: 40, transformOrigin: "1550px 920px", transform: `translate(${(1 - insp) * -160}px, ${(1 - insp) * 760}px) scale(${0.8 * inspZoom * (0.88 + 0.12 * insp)})` }}>
-            <InspirationWindow cards={4} cardIn={(i) => (i === 1 ? drop : 1)} recreate={t > 71.2} />
-          </div>
-        </AbsoluteFill>
-      )}
     </AbsoluteFill>
   );
 };

@@ -10,8 +10,9 @@ import { DASHBOARD, Dashboard, INTEGRATIONS, Integrations } from "./scenes/Dashb
 import { CHAT, Chat } from "./scenes/Chat";
 import { IDEAS, Ideas } from "./scenes/Ideas";
 import { ADS_MANAGER, AdsManager, SHELVES, Shelves } from "./scenes/Trained";
-import { BRIEFS, Briefs, INSPIRATION, Inspiration, WORKFLOW, Workflow } from "./scenes/Research";
-import { RECREATE, Recreate, SCRIPTS, Scripts } from "./scenes/Scripts";
+import { BRIEFS, Briefs, INSPIRATION, Inspiration } from "./scenes/Research";
+import { SCRIPTS, Scripts } from "./scenes/Scripts";
+import { WORKFLOW, Workflow } from "./scenes/Workflow";
 import { CAROUSEL, CELEBRATE, Carousel, Celebrate, FACES, Faces, GRID, Grid } from "./scenes/Finale";
 import { END, End, TWEET, Tweet } from "./scenes/Outro";
 
@@ -40,7 +41,6 @@ const SCENES: Scene[] = [
   [BRIEFS, Briefs],
   [INSPIRATION, Inspiration],
   [WORKFLOW, Workflow],
-  [RECREATE, Recreate],
   [SCRIPTS, Scripts],
   [GRID, Grid],
   [CELEBRATE, Celebrate],
@@ -56,7 +56,7 @@ const SCENES: Scene[] = [
  * telas "estáticas".
  */
 // cenas em que a câmera veio medida quadro a quadro do original: sem push-in artificial
-const MEASURED = new Set<React.FC>([Intro, Briefs, Celebrate, Faces, Grid, Shelves, Workflow, Integrations, Inspiration, Dashboard, MascotIn, AdsManager, Ideas]);
+const MEASURED = new Set<React.FC>([Intro, Briefs, Celebrate, Faces, Grid, Shelves, Workflow, Integrations, Inspiration, Dashboard, MascotIn, AdsManager, Ideas, Scripts]);
 
 const Drift: React.FC<{ frames: number; children: React.ReactNode }> = ({ frames, children }) => {
   const frame = useCurrentFrame();
