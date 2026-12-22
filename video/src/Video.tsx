@@ -5,7 +5,9 @@ import { Captions } from "./components/Captions";
 import { KEEP_RANGES, f } from "./timeline";
 import { INTRO, Intro } from "./scenes/Intro";
 import { LOGOS, Logos } from "./scenes/Logos";
-import { DOCS, Docs, MASCOT_IN, MascotIn, PILL, PillScene } from "./scenes/Supplement";
+import { PILL, PillScene } from "./scenes/Pill";
+import { DOCS, Docs } from "./scenes/Docs";
+import { MASCOT_IN, MascotIn } from "./scenes/Supplement";
 import { DASHBOARD, Dashboard, INTEGRATIONS, Integrations } from "./scenes/Dashboard";
 import { CHAT, Chat } from "./scenes/Chat";
 import { IDEAS, Ideas } from "./scenes/Ideas";
@@ -56,7 +58,7 @@ const SCENES: Scene[] = [
  * telas "estáticas".
  */
 // cenas em que a câmera veio medida quadro a quadro do original: sem push-in artificial
-const MEASURED = new Set<React.FC>([Intro, Briefs, Celebrate, Faces, Grid, Shelves, Workflow, Integrations, Inspiration, Dashboard, MascotIn, AdsManager, Ideas, Scripts]);
+const MEASURED = new Set<React.FC>([Logos, PillScene, Docs, Intro, Briefs, Celebrate, Faces, Grid, Shelves, Workflow, Integrations, Inspiration, Dashboard, MascotIn, AdsManager, Ideas, Scripts]);
 
 const Drift: React.FC<{ frames: number; children: React.ReactNode }> = ({ frames, children }) => {
   const frame = useCurrentFrame();
