@@ -242,7 +242,7 @@ export const Celebrate: React.FC = () => {
 export const Faces: React.FC = () => {
   const t = useT(FACES[0]);
   // contagem lida quadro a quadro
-  const n = Math.round(kf(t, [87.4, 87.467, 87.533, 87.6, 87.7, 88.1, 88.5, 89.0], [44, 48, 50, 52, 56, 74, 90, 100], (q) => q));
+  const n = Math.round(kf(Math.round(t * 30) / 30, [87.4, 87.467, 87.533, 87.6, 87.7, 88.1, 88.5, 89.0], [44, 48, 50, 52, 56, 74, 90, 100], (q) => q));
   const flash = kf(t, [90.53, 90.67, 90.83, 91.0, 91.2], [0, 0.18, 0.52, 0.78, 0.95], (q) => q);
   const sNum = sizeAt(A_NUMBER, t);
   const titleOut = kf(t, [87.03, 87.3, 87.7, 88.15], [0, 0.32, 0.82, 1], (q) => q);

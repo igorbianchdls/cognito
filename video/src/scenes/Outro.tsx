@@ -31,8 +31,8 @@ export const Tweet: React.FC = () => {
   const press = Math.min(KF(k, [2914, 2916, 2918, 2921], [1, 0.72, 0.72, 1]), KF(k, [2963.5, 2965, 2967.5, 2970], [1, 0.7, 0.7, 1]));
   const blur = KF(k, [2894, 2896, 2899, 2902, 2991, 2993, 2995, 2998], [3, 1.8, 0.7, 0, 0, 2, 6, 14]);
   const out = KF(k, [2987, 2989, 2991, 2993, 2995, 2998, 3000], [1, 0.985, 0.953, 0.915, 0.858, 0.606, 0.4]);
-  const typed = Math.max(0, Math.min(6, Math.floor((k - 2933.6) / 1.05)));
-  const posted = k >= 2966.5;
+  const typed = Math.max(0, Math.min(6, Math.floor((Math.round(k) - 2933.6) / 1.05)));
+  const posted = Math.round(k) >= 2967;
   // resposta publicada: sobe até o lugar enquanto o cinza some
   const dy = KF(k, [2967, 2968, 2970, 2972, 2974, 2977, 2980], [97, 93, 66, 34, 14, 4, 0]);
   const grey = KF(k, [2967, 2969, 2974, 2979], [1, 0.95, 0.28, 0]);

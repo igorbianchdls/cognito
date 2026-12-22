@@ -52,9 +52,9 @@ const Ball: React.FC<{ T: number[][]; k: number; rim?: number; tilt?: number }> 
 export const Chat: React.FC = () => {
   const k = useT(CHAT[0]) * 30;
   const [h, bx, yc] = cam(k);
-  const n = k < 1095 ? 0 : (CAM.typed[Math.min(CAM.typed.length - 1, Math.floor(k - 1095 + 0.01))] ?? 0);
-  const typing = k >= 1095;
-  const f = Math.floor(k + 0.01);
+  const n = Math.round(k) < 1095 ? 0 : (CAM.typed[Math.min(CAM.typed.length - 1, Math.round(k) - 1095)] ?? 0);
+  const typing = Math.round(k) >= 1095;
+  const f = Math.round(k);
   const caret = typing && !(f >= 1112 && f <= 1116) && !(f >= 1175 && f <= 1181) && !(f >= 1189 && f <= 1195) && !(f >= 1202 && f <= 1208);
   const box = Math.min(KF(k, [1010, 1014, 1018, 1022, 1026, 1031], [0, 0.12, 0.35, 0.62, 0.85, 1]), KF(k, [1217, 1220, 1222, 1226], [1, 0.62, 0.3, 0]));
   const title = KF(k, [1019, 1022, 1026, 1030, 1034, 1042], [0, 0.12, 0.34, 0.6, 0.84, 1]);
@@ -63,21 +63,23 @@ export const Chat: React.FC = () => {
   const press = KF(k, [1193, 1196, 1198, 1202], [1, 0.93, 0.95, 1]);
   const d = 0.744 * h * press;
   const A = [1, 2, 3, 4].map((j) => row(ARROW, k, j) * 100);
+  // o original suaviza a tela inteira no segundo zoom
+  const soft = KF(k, [1125, 1127, 1129, 1131, 1133], [0, 2.6, 2.6, 1, 0]);
   const rim = KF(k, [1233, 1238, 1244, 1249], [0.9, 0.75, 0.4, 0]);
   return (
     <AbsoluteFill style={{ opacity: KF(k, [1008, 1012, 1015, 1016.5], [0, 0.6, 0.92, 1]), fontFamily: INTER }}>
       <Fill color="#fefefe" />
       {k < 1231.5 && (
-        <>
-          <Img src={staticFile("media/chat_title.png")} style={{ position: "absolute", left: bx - KF(k, [1088, 1098], [9.112, 8.994]) * h, top: yc - 1.783 * h, width: 4.813 * h, height: 0.4813 * h, opacity: title }} />
+        <AbsoluteFill style={{ filter: soft > 0.1 ? `blur(${soft}px)` : undefined }}>
+          <Img src={staticFile("media/chat_title.png")} style={{ position: "absolute", left: bx - KF(k, [1088, 1090, 1169, 1180], [9.0, 8.994, 8.994, 8.955]) * h, top: yc - 1.783 * h, width: 4.813 * h, height: 0.4813 * h, opacity: title * (1 - 0.08 * soft) }} />
           <div style={{ position: "absolute", boxSizing: "border-box", left: bx - (k < 1090 ? 13.75 : 13.575) * h, top: yc - 0.5 * h - 1, width: (k < 1090 ? 14.25 : 14.075) * h, height: h + 2, borderRadius: h, background: "#fafafc", border: `${Math.max(1.6, 0.0125 * h)}px solid #e5e5ea`, opacity: box }}>
-            <div style={{ position: "absolute", left: (k < 1090 ? 0.42 : 0.41) * h, top: -0.012 * h, height: "100%", display: "flex", alignItems: "center", whiteSpace: "pre", fontSize: 0.2917 * h, color: typing ? "#4d4d52" : "#85858c", opacity: hint, letterSpacing: 0 }}>
+            <div style={{ position: "absolute", left: (k < 1090 ? 0.42 : 0.41) * h, top: -0.028 * h, height: "100%", display: "flex", alignItems: "center", whiteSpace: "pre", fontSize: 0.2917 * h, color: typing ? "#4d4d52" : "#85858c", opacity: hint * (1 - 0.17 * soft), letterSpacing: 0 }}>
               {typing ? TEXT.slice(0, n >= 55 ? TEXT.length : n) : "How can I help you today?"}
               {caret && <div style={{ width: Math.max(1.5, 0.019 * h), height: 0.39 * h, marginLeft: 0.004 * h, background: "#3c3c40" }} />}
             </div>
           </div>
           <div style={{ position: "absolute", left: bx - d / 2, top: yc - d / 2, width: d, height: d, borderRadius: "50%", background: INK, opacity: ink, overflow: "hidden" }} />
-        </>
+        </AbsoluteFill>
       )}
       {k >= 1231.5 && (
         <>
