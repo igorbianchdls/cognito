@@ -66,7 +66,7 @@ Os scripts de medição estão em `scripts/tracking`. Eles rodam numa pasta de t
 
 ### Medindo a semelhança
 
-`score.py` calcula o SSIM em tons de cinza por cena, em 480x270 e sem a faixa de legenda. A média ponderada foi de 0,686 (v3) para 0,713 (v4) e NOTA_V5 (v5). Telas quase brancas inflam essa nota, então confira também a olho nu.
+`score.py` calcula o SSIM em tons de cinza por cena, em 480x270 e sem a faixa de legenda. A média ponderada foi de 0,686 (v3) para 0,713 (v4) e 0,932 (v5). Telas quase brancas inflam essa nota, então confira também a olho nu.
 
 ## Como os tempos foram medidos
 
