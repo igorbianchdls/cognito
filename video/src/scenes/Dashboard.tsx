@@ -1,183 +1,184 @@
 import React from "react";
-import { Track, toCss, trackRelative } from "../components/Tracked";
-import DASH_TRACK from "../track/dash.json";
-import { AbsoluteFill } from "remotion";
+import { AbsoluteFill, Easing, Img, staticFile } from "remotion";
 import { Checker } from "../components/Background";
-import { Badge, ParkerSidebar, Window } from "../components/AppUI";
+import { MascotTracked } from "../components/MascotTrack";
 import { MascotHead } from "../components/Mascot";
-import { FacebookIcon, MetaIcon, RedditIcon, TikTokIcon, YouTubeIcon } from "../components/Icons";
-import { easeOut, kf, easeInOut, pop } from "../util";
+import { Plate, Track, Tracked } from "../components/Tracked";
+import CAM from "../track/camera.json";
+import DASH_A from "../track/dasA.json";
+import DASH_B from "../track/dasB.json";
+import IG from "../track/integ.json";
+import { kf } from "../util";
 import { useT } from "./common";
 
-export const DASHBOARD: [number, number] = [26.7, 29.1];
-export const INTEGRATIONS: [number, number] = [29.0, 33.9];
+export const DASHBOARD: [number, number] = [26.7, 29.24];
+export const INTEGRATIONS: [number, number] = [29.24, 33.9];
 
-const ROWS: [string, string][] = [
-  ["Facebook Ads", "2,017 ads reviewed and ready for insights"],
-  ["Ad Comments", "1,302 comments across 313 ads analysed"],
-  ["Brand Context", "Brand context ready for strategic planning"],
-  ["Brand Persona", "Brand persona ready for creative briefs"],
-  ["Customer Reviews", "1,349 reviews processed and ready for insights"],
+const LIN = Easing.linear;
+const KF = (k: number, ks: number[], vs: number[]) => kf(k, ks, vs, LIN);
+
+/** Tampa da cor do fundo que some aos poucos: é assim que cada linha "aparece" na tela. */
+export const Cover: React.FC<{ x: number; y: number; w: number; h: number; o: number; color?: string; skew?: number }> = ({ x, y, w, h, o, color = "#fdfdfe", skew = 0 }) =>
+  o <= 0 ? null : (
+    <div style={{ position: "absolute", left: x, top: y, width: w, height: h, background: color, opacity: o, transformOrigin: "0 0", transform: skew ? `skewY(${skew}deg)` : undefined }} />
+  );
+
+/** Linhas do plano fechado: [x, y do centro na borda esquerda, largura, altura, inclinação, início, fim, cor]. */
+const SIDE = "#fafafd";
+const ROWS_A: [number, number, number, number, number, number, number, string?][] = [
+  [30, -104, 610, 176, 14, 800, 808, SIDE],
+  [72, 68, 596, 156, 13.4, 806, 815, SIDE],
+  [90, 160, 570, 100, 11, 812, 821, SIDE],
+  [80, 275, 580, 105, 11, 815, 824, SIDE],
+  [110, 390, 540, 105, 10.5, 819, 826, SIDE],
+  [100, 500, 550, 100, 10, 820, 829, SIDE],
+  [90, 615, 550, 100, 9, 824, 833, SIDE],
+  [80, 725, 560, 100, 8, 826, 837, SIDE],
+  [70, 845, 560, 100, 7, 829, 840, SIDE],
+  [40, 975, 580, 110, 6, 835, 844, SIDE],
+  [780, 155, 420, 148, 18, 811, 821],
+  [780, 270, 1140, 123, 15, 817, 827],
+  [780, 385, 1130, 163, 13, 824, 832],
+  [780, 535, 1130, 158, 11, 827, 836],
+  [780, 685, 1130, 153, 9.5, 830, 839],
+  [780, 825, 1130, 153, 8.5, 833, 842],
+  [780, 965, 1130, 168, 7.5, 837, 846],
+];
+/** Plano aberto: retângulos sobre a placa de 28,7 s. */
+const ROWS_B: [number, number, number, number, number, number, string?][] = [
+  [1480, 190, 190, 320, 845, 851],
+  [500, 545, 1170, 44, 843, 848],
+  [498, 590, 356, 152, 845, 851],
+  [860, 590, 380, 152, 847, 853],
+  [1244, 590, 410, 160, 850, 856],
+  [495, 758, 1160, 44, 853, 860],
+  [492, 806, 356, 114, 855, 861],
+  [858, 812, 380, 108, 857, 863],
+  [250, 490, 190, 130, 843, 849, SIDE],
+  [250, 715, 190, 60, 850, 856, SIDE],
+  [246, 776, 190, 70, 852, 858, SIDE],
+  [242, 850, 190, 60, 855, 862, SIDE],
 ];
 
-export const DashboardWindow: React.FC = () => (
-  <Window w={1700} h={1020}>
-    <ParkerSidebar active="Overview" width={300} />
-    <div style={{ flex: 1, padding: "34px 44px" }}>
-      <div style={{ fontSize: 36, fontWeight: 600 }}>Scentless</div>
-      <div style={{ fontSize: 26, color: "#8a8a94", marginTop: 4 }}>Your brand dashboard and data overview</div>
-      <div style={{ marginTop: 26, display: "flex", flexDirection: "column", gap: 20 }}>
-        {ROWS.map(([a, b]) => (
-          <div key={a} style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
-            <div>
-              <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 17 }}>
-                <span style={{ width: 16, height: 16, borderRadius: 8, border: "2px solid #555", display: "inline-block" }} />
-                {a} <Badge>Completed</Badge>
-              </div>
-              <div style={{ fontSize: 14, color: "#666", marginTop: 6, marginLeft: 26 }}>{b}</div>
-            </div>
-            <div style={{ fontSize: 13, color: "#999" }}>View {a.split(" ")[1] ?? a} ›</div>
-          </div>
-        ))}
-      </div>
-      <div style={{ marginTop: 34, fontSize: 18, fontWeight: 600, display: "flex", justifyContent: "space-between" }}>
-        <span>Continue the conversation</span>
-        <span style={{ color: "#4f7cf7", fontSize: 14 }}>View all ›</span>
-      </div>
-      <div style={{ display: "flex", gap: 18, marginTop: 16 }}>
-        {[
-          ["Hook Build Plan", "give me HOOK BUILD PLAN", "Jan 3, 4:33 PM"],
-          ["Five Viral Ad Ideas This Week", "Hey Parker, what are 5 viral ads I could make this week?", "Jan 2, 8:26 PM"],
-          ["Scentless Top 10 TikTok Meta Angles", "Pick out the 10 BEST angles for tiktok/meta ads based on Sce...", "Dec 22, 11:10 PM"],
-        ].map(([a, b, d]) => (
-          <div key={a} style={{ flex: 1, border: "1px solid #ececf0", borderRadius: 12, padding: 16, minHeight: 120 }}>
-            <div style={{ fontSize: 12, color: "#999", textAlign: "right" }}>{d}</div>
-            <div style={{ fontSize: 16, fontWeight: 600, marginTop: 10 }}>{a}</div>
-            <div style={{ fontSize: 13, color: "#666", marginTop: 6 }}>{b}</div>
-          </div>
-        ))}
-      </div>
-    </div>
-  </Window>
-);
-
-/** 0:26 — painel do app gira em 3D até ficar de frente. */
+/** 0:26 — painel do app gira em 3D até ficar de frente e sai virando de lado. */
 export const Dashboard: React.FC = () => {
   const t = useT(DASHBOARD[0]);
-  // Câmera medida no original: começa colada no logo/menu (canto superior esquerdo),
-  // recua até a janela inteira em 28,5 s e a janela sai encolhendo para cima.
-  // Em cada keyframe, o ponto F da janela (px locais) fica no ponto P da tela; as
-  // rotações giram em torno de F, então não deslocam o enquadramento.
-  const K = [26.7, 27.16, 27.62, 28.08, 28.54, 29.0, 29.2];
-  const fX = kf(t, K, [40, 40, 80, 40, 850, 850, 850], easeInOut);
-  const fY = kf(t, K, [30, 30, 90, 30, 510, 510, 510], easeInOut);
-  const pX = kf(t, K, [100, 380, 360, 300, 975, 1005, 1010], easeInOut);
-  const pY = kf(t, K, [900, 60, 90, 60, 540, 372, 250], easeInOut);
-  const scale = kf(t, K, [3.6, 3.3, 2.6, 1.6, 0.93, 0.65, 0.55], easeInOut);
-  const rotZ = kf(t, K, [16, 12, 10, 6, 2, 4, 5], easeInOut);
-  const rotY = kf(t, K, [26, 20, 15, 9, 2, -6, -8], easeInOut);
-  const rotX = kf(t, K, [8, 12, 10, 7, 3, 10, 12], easeInOut);
-  // câmera rastreada do original (src/track/dash.json) de 26,9 a 28,95 s; a janela foi
-  // alinhada à do original em 28,54 s (cantos medidos). Depois a janela sobe encolhendo.
-  const cam = toCss(trackRelative(DASH_TRACK as Track, Math.min(28.95, Math.max(27.0, t)), 28.54, [0.9053, -0.0451, 210, -0.01294, 0.9049, 120, 0, 0, 1]));
-  const exitS = kf(t, [28.95, 29.05, 29.2], [1, 0.8, 0.5], easeInOut);
-  const exitY = kf(t, [28.95, 29.05, 29.2], [0, -120, -450], easeInOut);
-  const blur = kf(t, [26.7, 27.0, 27.16], [16, 2, 0]) + kf(t, [28.8, 29.1], [0, 2]);
-  const out = kf(t, [29.08, 29.2], [1, 0], easeInOut);
+  const k = t * 30;
+  const close = k < 843.6;
   return (
     <AbsoluteFill>
-      <Checker />
-      <AbsoluteFill style={{ opacity: out, transformOrigin: "975px 540px", transform: `translateY(${exitY}px) scale(${exitS})` }}>
-        <div
-          style={{
-            position: "absolute",
-            left: 0,
-            top: 0,
-            width: 1700,
-            height: 1020,
-            transformOrigin: "0 0",
-            transform: cam,
-            filter: `blur(${blur}px)`,
-          }}
-        >
-          <DashboardWindow />
-        </div>
+      <CamChecker t={Math.max(t, 28.96)} opacity={KF(k, [838, 850], [0, 1])} />
+      <AbsoluteFill style={{ opacity: KF(k, [800.4, 802], [0, 1]), filter: k < 806 ? `blur(${KF(k, [801, 806], [8, 0])}px)` : k > 871 ? `blur(${KF(k, [871, 876], [0, 9])}px)` : undefined }}>
+        {close ? (
+          <Tracked track={DASH_A as Track} t={t}>
+            <Plate name="dasA" track={DASH_A as Track} />
+            <div style={{ position: "absolute", left: 80, top: 260, width: 2400, height: 2200, clipPath: "polygon(158px -120px, 2320px 600px, 2320px 2140px, -18px 2140px)" }}>
+              {ROWS_A.map(([x, y, w, h, s, a, b, c], i) => (
+                <Cover key={i} x={x} y={y - h / 2} w={w} h={h} skew={s} o={KF(k, [a, b], [1, 0])} color={c} />
+              ))}
+            </div>
+          </Tracked>
+        ) : (
+          <Tracked track={DASH_B as Track} t={t}>
+            <div style={{ position: "absolute", inset: 0, clipPath: "polygon(256px 110px, 1724px 36px, 1737px 960px, 224px 923px)" }}>
+              <Plate name="dasB" track={DASH_B as Track} />
+              {ROWS_B.map(([x, y, w, h, a, b, c], i) => (
+                <Cover key={i} x={x} y={y} w={w} h={h} o={KF(k, [a, b], [1, 0])} color={c} />
+              ))}
+              {k > 871 && <div style={{ position: "absolute", inset: 0, background: "#fff", opacity: KF(k, [871, 875], [0, 0.95]) }} />}
+            </div>
+          </Tracked>
+        )}
       </AbsoluteFill>
     </AbsoluteFill>
   );
 };
 
-const NODES = [
-  { x: 960, y: 104, Icon: FacebookIcon, from: [300, 520] },
-  { x: 550, y: 400, Icon: MetaIcon, from: [180, 560] },
-  { x: 1370, y: 404, Icon: TikTokIcon, from: [80, -200] },
-  { x: 704, y: 884, Icon: YouTubeIcon, from: [80, 400] },
-  { x: 1212, y: 884, Icon: RedditIcon, from: [160, -140] },
-];
-
-/** Curva em "S" do mascote até cada ícone. */
-const wire = (x1: number, y1: number, x2: number, y2: number) => {
-  const mx = (x1 + x2) / 2;
-  const my = (y1 + y2) / 2;
-  return `M${x1} ${y1} C${x1 + (mx - x1) * 0.2} ${my} ${mx} ${y1 + (y2 - y1) * 0.15} ${mx} ${my} S${x2 - (x2 - mx) * 0.2} ${y2} ${x2} ${y2}`;
+/** Xadrez com a câmera medida (src/track/camera.json): tamanho da casa e cruzamento por quadro. */
+export const CamChecker: React.FC<{ t: number; opacity?: number }> = ({ t, opacity = 1 }) => {
+  const c = CAM.integ as { k0: number; v: number[][] };
+  const p = Math.min(c.v.length - 1.001, Math.max(0, t * 30 - c.k0));
+  const i = Math.floor(p);
+  const [cell, x, y] = c.v[i].map((a, j) => a + (c.v[i + 1][j] - a) * (p - i));
+  return (
+    <AbsoluteFill style={{ background: "rgb(117,104,179)" }}>
+      <Checker a="rgb(130,117,194)" b="rgb(126,113,192)" cell={cell} x={x} y={y} style={{ opacity }} />
+    </AbsoluteFill>
+  );
 };
 
-/** 0:29 — mascote no centro, ícones das fontes de dados se espalham e se conectam. */
+/** Cabos medidos no quadro parado (32,5 s): caminho, plugue [x, y, ângulo], início e fim do desenho. */
+const WIRES: { n: string; d: string; plug: [number, number, number]; k: [number, number] }[] = [
+  { n: "fb", d: "M954 384 C951 350 955 325 970 302 C985 282 995 275 995 258 C994 235 985 215 975 205 C965 195 959 188 958 175", plug: [958, 163, 0], k: [930, 941] },
+  { n: "tt", d: "M1067 472 C1095 470 1125 464 1145 453 C1165 440 1170 415 1200 404 C1230 390 1245 400 1265 392 C1280 386 1285 382 1297 379", plug: [1307, 378, 90], k: [934.5, 944] },
+  { n: "rd", d: "M999 635 C1005 655 1012 675 1030 687 C1050 700 1075 702 1090 720 C1103 736 1108 755 1130 768 C1155 780 1178 788 1192 812", plug: [1192, 826, 180], k: [938.5, 948.5] },
+  { n: "yt", d: "M880 615 C855 627 842 640 840 665 C838 690 838 708 825 723 C800 755 760 760 745 775 C733 787 728 797 726 811", plug: [726, 823, 180], k: [942, 952] },
+  { n: "meta", d: "M850 452 C838 436 824 428 808 428 C785 428 765 441 742 441 C715 441 700 420 680 402 C665 386 650 381 622 381", plug: [610, 382, -90], k: [946, 957] },
+];
+type Seq = { k0: number; v: number[][] };
+const at = (s: Seq, k: number) => {
+  const p = Math.min(s.v.length - 1.001, Math.max(0, k - s.k0));
+  const i = Math.floor(p);
+  return s.v[i].map((a, j) => a + (s.v[i + 1][j] - a) * (p - i));
+};
+
+/** 0:29 — mascote no centro; os ícones das fontes orbitam, assentam e recebem os cabos. */
 export const Integrations: React.FC = () => {
   const t = useT(INTEGRATIONS[0]);
-  const mUp = kf(t, [29.0, 29.45], [0, 1], easeOut);
-  const MK = [29.0, 29.45, 30.0, 30.5, 31.0, 31.5];
-  const mSize = kf(t, MK, [380, 520, 360, 240, 220, 200], easeOut);
-  const mY = kf(t, MK, [960, 450, 480, 510, 522, 522], easeOut);
-  const mx = kf(t, [29.9, 30.6], [960, 960]);
-  const spread = (i: number) => kf(t, [29.85 + i * 0.05, 30.65 + i * 0.05], [0, 1], easeOut);
-  const draw = kf(t, [30.75, 31.6], [0, 1], easeInOut);
-  const wipe = kf(t, [33.45, 33.82], [0, 1], easeInOut);
-  // o hub sobe enquanto o degradê branco cobre a tela
-  const hubUp = kf(t, [33.3, 33.85], [0, -420], easeInOut);
+  const k = t * 30;
+  const dyv = IG.dy.v;
+  const q = Math.min(dyv.length - 1.001, Math.max(0, k - 0.15 - IG.dy.k0));
+  const dy = dyv[Math.floor(q)] + (dyv[Math.floor(q) + 1] - dyv[Math.floor(q)]) * (q % 1);
+  const white = k > 1005 ? at(IG.white as Seq, k - 0.2) : null;
   return (
     <AbsoluteFill>
-      {/* o fundo só cobre o Dashboard depois que a janela dele sai */}
-      <Checker style={{ opacity: kf(t, [29.05, 29.18], [0, 1]) }} />
-      <AbsoluteFill style={{ transform: `translateY(${hubUp}px)` }}>
-      <svg width={1920} height={1080} style={{ position: "absolute", inset: 0 }}>
-        {NODES.map((n, i) => {
-          const sx = mx + (n.x > mx ? 70 : n.x < mx ? -70 : 0);
-          const sy = 510 + (n.y > 510 ? 70 : -70);
-          const ex = n.x + (n.y === 104 ? 0 : n.x > mx ? -56 : 56);
-          const ey = n.y + (n.y === 104 ? 56 : n.y > 510 ? -56 : 0);
+      <CamChecker t={t} />
+      <AbsoluteFill style={{ transform: `translateY(${dy}px)` }}>
+        {k > 929 && (
+          <svg width={1920} height={1080} viewBox="0 0 1920 1080" style={{ position: "absolute", inset: 0, overflow: "visible" }}>
+            {WIRES.map(({ n, d, plug: [px, py, a], k: [k0, k1] }) => {
+              const p = 1 - Math.pow(1 - KF(k, [k0 - 0.5, k1 - 0.5], [0, 1]), 1.5);
+              if (p <= 0) return null;
+              return (
+                <g key={n}>
+                  <path d={d} fill="none" stroke="#c4b8ee" strokeWidth={4} strokeLinecap="round" pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - p} />
+                  {/* a ponta avança pelo caminho como uma gota até virar o plugue */}
+                  {p < 1 && <path d={d} fill="none" stroke="#cbc0f4" strokeWidth={15} strokeLinecap="round" pathLength={1} strokeDasharray="0.07 2" strokeDashoffset={-(p - 0.07)} />}
+                  {p >= 1 && (
+                    <g transform={`translate(${px} ${py}) rotate(${a})`}>
+                      <rect x={-4} y={-15} width={7} height={6} fill="#e6d482" />
+                      <rect x={-8.5} y={-11} width={17} height={22} rx={1.5} fill="#c9bcff" />
+                      <path d="M-6 11 L6 11 L3 15 L-3 15 Z" fill="#c9bcff" />
+                    </g>
+                  )}
+                </g>
+              );
+            })}
+          </svg>
+        )}
+        {WIRES.map(({ n, k: [, k1] }) => {
+          const s = (IG.icons as Record<string, Seq>)[n];
+          if (k < s.k0 - 0.5) return null;
+          const [x, y, size] = at(s, k);
           return (
-            <g key={i}>
-              <path d={wire(sx, sy, ex, ey)} fill="none" stroke="rgba(255,255,255,0.85)" strokeWidth={3} strokeLinecap="round" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - draw} />
-              <rect x={ex - 7} y={ey - 7} width={14} height={14} rx={3} fill="#cfc8f2" opacity={draw} />
-            </g>
+            <Img
+              key={n}
+              src={staticFile(`media/ig_${n}.jpg`)}
+              style={{ position: "absolute", left: x - size / 2, top: y - size / 2, width: size, height: size, borderRadius: size * 0.075, boxShadow: `0 ${size * 0.03}px ${size * 0.08}px rgba(30,20,80,0.35)`, opacity: KF(k, [k1 - 1, k1, k1 + 3, k1 + 5], [1, 0.62, 0.75, 1]) }}
+            />
           );
         })}
-      </svg>
-      {NODES.map((n, i) => {
-        const p = spread(i);
-        // no original os ícones entram orbitando o mascote no sentido horário, grandes,
-        // e assentam (ângulos medidos em 30,0 / 30,5 / 31,0 s)
-        const cyc = 522;
-        const ang = Math.atan2(n.y - cyc, n.x - mx);
-        const rad = Math.hypot(n.x - mx, n.y - cyc);
-        const lag = kf(t, [29.85 + i * 0.04, 30.5 + i * 0.04, 31.0 + i * 0.03, 31.5], [150, 32, 14, 0], easeOut);
-        const a2 = ang - (lag * Math.PI) / 180;
-        const r2 = rad * kf(t, [29.85, 30.5, 31.5], [1.0, 0.85, 1.0], easeInOut);
-        const x = mx + Math.cos(a2) * r2;
-        const y = cyc + Math.sin(a2) * r2;
-        const s = kf(t, [29.85, 30.5, 31.0, 31.5], [1.7, 1.55, 1.15, 1.0], easeOut);
-        return (
-          <div key={i} style={{ position: "absolute", left: x - 46, top: y - 46, opacity: kf(p, [0, 0.1], [0, 1]), transform: `scale(${s}) rotate(${(1 - p) * -20}deg)` }}>
-            <n.Icon size={92} />
-          </div>
-        );
-      })}
-      <div style={{ position: "absolute", left: mx - mSize / 2, top: mY - mSize / 2, opacity: mUp, transform: `rotate(${(1 - mUp) * -25}deg)` }}>
-        <MascotHead size={mSize} />
-      </div>
       </AbsoluteFill>
-      <AbsoluteFill style={{ background: `linear-gradient(180deg, rgba(255,255,255,${wipe}) 0%, rgba(255,255,255,${Math.min(1, wipe * 1.6)}) 40%, #fff 100%)`, opacity: wipe }} />
+      {k < 880.5 ? (
+        <div style={{ position: "absolute", left: 950 - 235, top: KF(k, [876.5, 878, 879, 880, 881], [900, 690, 610, 540, 505]) - 235, filter: `blur(${KF(k, [877, 878.5, 880.5], [14, 6, 0])}px)`, transform: `scaleX(${KF(k, [877, 881], [0.8, 1])}) scaleY(${KF(k, [877, 879, 880], [1.2, 1.05, 1])}) rotate(${KF(k, [878, 881], [-14, -4])}deg)`, opacity: KF(k, [876.6, 877.4], [0, 1]) }}>
+          <MascotHead size={470} />
+        </div>
+      ) : (
+        <div style={{ position: "absolute", inset: 0, transform: k > 985 ? `translateY(${dy}px)` : undefined }}>
+          <MascotTracked t={Math.min(t, 985 / 30)} shadow={false} />
+        </div>
+      )}
+      {white && <AbsoluteFill style={{ background: `linear-gradient(180deg, ${white.map((a, i) => `rgba(254,253,254,${a.toFixed(3)}) ${((i / (white.length - 1)) * 100).toFixed(1)}%`).join(", ")})` }} />}
     </AbsoluteFill>
   );
 };

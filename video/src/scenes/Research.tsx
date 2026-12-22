@@ -5,8 +5,10 @@ import BR1 from "../track/briefs_c1.json";
 import BR2 from "../track/briefs_c2.json";
 import BR3 from "../track/briefs_c3.json";
 import BR4 from "../track/briefs_c4.json";
-import INSP_TRACK from "../track/insp.json";
-import { AbsoluteFill, Img, staticFile } from "remotion";
+import INSP_A from "../track/insA.json";
+import INSP_B from "../track/insB.json";
+import { Cover } from "./Dashboard";
+import { AbsoluteFill, Easing, Img, staticFile } from "remotion";
 import { Fill } from "../components/Background";
 import { ParkerSidebar, Window } from "../components/AppUI";
 import { PhoneCard } from "../components/Media";
@@ -15,7 +17,7 @@ import { easeOut, kf } from "../util";
 import { useT } from "./common";
 
 export const BRIEFS: [number, number] = [55.98, 59.05];
-export const INSPIRATION: [number, number] = [59.0, 62.05];
+export const INSPIRATION: [number, number] = [58.95, 62.05];
 
 // colunas da parede de briefs em coordenadas da placa: x, e [topo, altura, início do fade, duração] de cada doc
 const BRIEF_COLS: { track: Track; x: number; w: number; docs: [number, number, number, number][] }[] = [
@@ -92,104 +94,80 @@ export const TikTokCard: React.FC<{ i: number; w?: number; style?: React.CSSProp
   );
 };
 
-export const InspirationWindow: React.FC<{ cards: number; cardIn?: (i: number) => number; showSearch?: number; recreate?: boolean }> = ({
-  cards,
-  cardIn = () => 1,
-  showSearch = 0,
-  recreate,
-}) => (
-  <Window w={1700} h={1000} radius={14}>
-    <ParkerSidebar active="TikTok" width={260} />
-    <div style={{ flex: 1, padding: "26px 32px", position: "relative" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-        <div style={{ width: 34, height: 34, borderRadius: 8, border: "1.5px solid #c7d6fb", color: "#3c6be0", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16 }}>▷</div>
-        <div>
-          <div style={{ fontSize: 22, fontWeight: 600 }}>TikTok Inspiration</div>
-          <div style={{ fontSize: 13, color: "#888" }}>Parker-recommended videos tailored for your brand</div>
-        </div>
-      </div>
-      <div style={{ display: "flex", gap: 30, marginTop: 22, fontSize: 14, borderBottom: "1px solid #ececf0" }}>
-        <div style={{ color: "#3c6be0", borderBottom: "2px solid #3c6be0", paddingBottom: 10 }}>◷ This Week&apos;s Recommendations</div>
-        <div style={{ color: "#666" }}>≡ All Recommendations</div>
-        <div style={{ color: "#666" }}>♡ Favorites</div>
-      </div>
-      <div style={{ display: "flex", gap: 10, marginTop: 18, alignItems: "center" }}>
-        <div style={{ fontSize: 12, color: "#3c6be0", border: "1px solid #c7d6fb", borderRadius: 6, padding: "5px 10px" }}>⚲ Filter</div>
-        <div style={{ flex: 1, height: 30, border: "1px solid #ececf0", borderRadius: 6 }} />
-      </div>
-      <div style={{ display: "flex", gap: 10, marginTop: 14, flexWrap: "wrap", opacity: cards > 0 ? 1 : 0 }}>
-        {TAGS.map((tg) => (
-          <span key={tg} style={{ fontSize: 12, fontWeight: 600, background: "#f3f3f6", borderRadius: 6, padding: "4px 8px", color: "#333" }}>{tg}</span>
-        ))}
-      </div>
-      {showSearch > 0 && (
-        <div style={{ position: "absolute", left: 0, right: 0, top: 360, display: "flex", justifyContent: "center", opacity: showSearch }}>
-          <svg viewBox="0 0 100 100" width={200} style={{ transform: `scale(${0.6 + 0.4 * showSearch}) rotate(${(1 - showSearch) * -30}deg)` }}>
-            <circle cx={42} cy={42} r={30} fill="#FBF6E6" stroke="#111" strokeWidth={8} />
-            <path d="M64 64 L88 88" stroke="#111" strokeWidth={12} strokeLinecap="round" />
-            <path d="M26 36 C30 28 38 24 46 24" stroke="#fff" strokeWidth={5} fill="none" strokeLinecap="round" />
-          </svg>
-        </div>
-      )}
-      <div style={{ position: "relative", marginTop: 26, height: 420 }}>
-        {Array.from({ length: cards }).map((_, i) => {
-          const p = cardIn(i);
-          return <TikTokCard key={i} i={i} w={230} style={{ left: i * 252, top: (1 - p) * 40, opacity: p }} />;
-        })}
-      </div>
-      <div style={{ position: "absolute", left: 32, right: 32, bottom: 26, fontSize: 12, color: "#999", textAlign: "center" }}>
-        These are this week&apos;s recommendations. You&apos;ll be getting more recommended videos as Parker continues to research and curate content for your brand.
-      </div>
-      {recreate && (
-        <div style={{ position: "absolute", right: 34, bottom: 60, width: 260, height: 54, borderRadius: 8, background: "linear-gradient(180deg, #8f80e0, #7a6bd0)", color: "#fff", fontSize: 20, display: "flex", alignItems: "center", justifyContent: "center" }}>
-          Recreate
-        </div>
-      )}
-    </div>
-  </Window>
-);
+/** Tampas da entrada: [x, y, largura, altura, início, fim, cor] em pixels da placa insA. */
+const SIDE = "#fafafd";
+const INSP_ROWS: [number, number, number, number, number, number, string?][] = [
+  [44, 462, 290, 72, 1767, 1774, SIDE],
+  ...[103, 162, 225, 279, 334, 388, 441, 494, 553, 612, 669].map((y, i) => [44, 460 + y - 27, 290, 54, [1766, 1767.5, 1769, 1770.5, 1771.5, 1771.5, 1773, 1774.5, 1776.5, 1778, 1779.5][i], [1773, 1774.5, 1776, 1777.5, 1778.5, 1778.5, 1780, 1781.5, 1783.5, 1785, 1786.5][i], SIDE] as [number, number, number, number, number, number, string]),
+  [44, 460 + 825, 290, 90, 1780.5, 1787, SIDE],
+  [44, 460 + 916, 290, 104, 1781.5, 1788, SIDE],
+  [44, 460 + 1021, 290, 60, 1783, 1790, SIDE],
+  [340, 464, 700, 112, 1773, 1779],
+  [340, 578, 345, 50, 1775, 1783],
+  [688, 578, 240, 50, 1777, 1785],
+  [928, 578, 130, 50, 1779, 1787],
+  [340, 642, 1540, 58, 1779, 1787],
+  [1886, 642, 72, 58, 1780.5, 1786],
+  ...[[452, 110], [564, 194], [758, 92], [850, 56], [906, 168], [1074, 152], [1226, 112], [1338, 134], [1472, 154], [1626, 136], [1762, 130]].map(([x, w], i) => [x, 700, w, 54, [1773, 1774.5, 1777, 1779, 1781, 1784, 1786, 1788, 1790, 1792, 1794][i], [1777, 1778.5, 1781, 1783, 1785, 1788, 1790, 1792, 1794, 1796, 1797.5][i]] as [number, number, number, number, number, number]),
+  [560, 1348, 1140, 48, 1778, 1784],
+];
+/** Lupa na tela do original: quadro, centro do aro (x, y), diâmetro do aro e opacidade. */
+const LUPA = [
+  [1771, 1078, 1080, 215, 0.2], [1772, 1082, 973, 215, 0.55], [1774, 1103, 801, 215, 0.85], [1776, 1134, 692, 215, 1], [1778, 1139, 666, 215, 1], [1780, 1136, 640, 215, 1],
+  [1784, 1135, 624, 215, 1], [1786, 1135, 618, 215, 1], [1788, 1129, 598, 212, 1], [1790, 1098, 583, 205, 0.85], [1791, 1056, 577, 196, 0.75], [1792, 1012, 565, 186, 0.68],
+  [1793, 926, 562, 165, 0.55], [1794, 802, 557, 142, 0.45], [1795, 790, 557, 138, 0.38], [1795.8, 785, 557, 136, 0],
+];
+const LUPA_K = LUPA.map((r) => r[0]);
+const CARD_K = [1795.3, 1800, 1805, 1811.7, 1818.2];
 
 /**
- * 0:59 — modo de pesquisa autônoma: lupa, hashtags e depois os TikToks recomendados.
- * A tela é o screenshot do app extraído do original (placa) e a câmera é rastreada
- * quadro a quadro (src/track/insp.json); as partes que entram são animadas por cima.
+ * 0:59 — modo de pesquisa autônoma: a janela empurra os roteiros para cima, a lupa e as
+ * hashtags entram e depois os TikToks recomendados. Duas placas do original (moldura
+ * inteira e plano mais próximo), cada uma com a câmera rastreada quadro a quadro.
  */
-const INSP_CARDS = [540, 870, 1202, 1534, 1868];
 export const Inspiration: React.FC = () => {
   const t = useT(INSPIRATION[0]);
-  const tr = INSP_TRACK as Track;
-  const search = kf(t, [58.98, 59.1], [0, 1], easeOut) * kf(t, [59.7, 59.9], [1, 0]);
-  const tags = kf(t, [59.1, 59.85], [0, 1]);
-  const blur = kf(t, [61.7, 61.85], [0, 10]);
-  const flash = kf(t, [61.72, 61.86], [0, 1]);
+  const k = t * 30 + 1;
+  const tt = t + (t < 59.3 ? 0.75 : 0.5) / 30;
+  const K = (ks: number[], vs: number[]) => kf(k, ks, vs, Easing.linear);
+  const near = k >= 1796;
+  const blur = near ? K([1850.5, 1852.5, 1854.5, 1856.5], [0, 4, 9, 16]) : K([1769, 1773], [4, 0]);
+  const L = (j: number) => K(LUPA_K, LUPA.map((r) => r[j]));
+  const [lx, ly, ld, lo] = [L(1), L(2), L(3) / 215, L(4)];
   return (
     <AbsoluteFill>
-      <Fill color="#fff" />
-      <AbsoluteFill style={{ filter: `blur(${blur}px)` }}>
-        <Tracked track={tr} t={t}>
-          <Plate name="insp" track={tr} />
-          {/* hashtags aparecem da esquerda para a direita: cobre o que ainda não entrou */}
-          <div style={{ position: "absolute", left: 630 + 1650 * tags, top: 462, width: 1700, height: 56, background: "#fff" }} />
-          {INSP_CARDS.map((x, i) => {
-            const p = kf(t, [59.88 + i * 0.2, 60.1 + i * 0.2], [0, 1], easeOut);
-            return (
-              <React.Fragment key={i}>
-                <div style={{ position: "absolute", left: x - 6, top: 560, width: 316, height: 610, background: "#fff" }} />
-                <PlatePart name="insp" track={tr} x={x - 6} y={560} w={316} h={610} style={{ opacity: p, transform: `translateY(${(1 - p) * 40}px) scale(${0.92 + 0.08 * p})` }} />
-              </React.Fragment>
-            );
-          })}
-          {search > 0 && (
-            <div style={{ position: "absolute", left: kf(t, [59.1, 59.4], [1420, 1468], easeOut) - 160, top: kf(t, [59.1, 59.4, 59.6], [945, 822, 852], easeOut) - 160, width: 320, height: 320, opacity: search }}>
-              <svg viewBox="0 0 100 100" width={320} style={{ transform: `scale(${0.6 + 0.4 * search}) rotate(${(1 - search) * -30}deg)` }}>
-                <circle cx={42} cy={42} r={30} fill="#FBF6E6" stroke="#111" strokeWidth={8} />
-                <path d="M64 64 L88 88" stroke="#111" strokeWidth={12} strokeLinecap="round" />
-              </svg>
-            </div>
-          )}
-        </Tracked>
+      <Fill color="#fefdfe" />
+      <AbsoluteFill style={{ filter: blur > 0 ? `blur(${blur}px)` : undefined }}>
+        {near ? (
+          <Tracked track={INSP_B as Track} t={tt}>
+            <Plate name="insB0" track={INSP_B as Track} />
+            {[385, 713, 1041, 1368, 1694].map((x, i) => {
+              const p = K([CARD_K[i], CARD_K[i] + 8], [0, 1]);
+              return p <= 0 ? null : <PlatePart key={i} name="insB" track={INSP_B as Track} x={x} y={380} w={308} h={592} style={{ borderRadius: 14, opacity: 0.42 + 0.58 * p, transform: `scale(${0.66 + 0.34 * p})` }} />;
+            })}
+          </Tracked>
+        ) : (
+          <AbsoluteFill style={{ transform: k < 1783 ? `scaleX(${K([1779, 1783], [1.022, 1])})` : undefined }}>
+          <Tracked track={INSP_A as Track} t={tt}>
+            <Plate name="insA" track={INSP_A as Track} />
+            {INSP_ROWS.map(([x, y, w, h, a, b, c], i) => (
+              <Cover key={i} x={x} y={y} w={w} h={h} o={K([a, b], [1, 0])} color={c ?? "#fefefe"} />
+            ))}
+          </Tracked>
+          </AbsoluteFill>
+        )}
+        {k > 1789 && lo > 0 && <div style={{ position: "absolute", left: lx - 300, top: ly - 300, width: 600, height: 600, background: "radial-gradient(circle, rgba(251,244,222,0.85) 0%, rgba(253,249,236,0.6) 50%, rgba(255,255,255,0) 72%)", opacity: K([1789, 1791, 1794, 1796], [0, 0.9, 0.9, 0]) }} />}
+        {lo > 0 && (
+          <svg width={500} height={400} viewBox="0 0 500 400" style={{ position: "absolute", left: lx - 235, top: ly - 188, opacity: lo, transformOrigin: "235px 188px", transform: `scale(${ld})`, filter: "drop-shadow(0 5px 6px rgba(80,60,20,0.22))" }}>
+            <circle cx={235} cy={188} r={117} fill="#fbf2e1" />
+            <path d="M320 264 L355 291" stroke="#fbf2e1" strokeWidth={52} strokeLinecap="round" />
+            <circle cx={235} cy={188} r={95} fill="#fbf2e1" stroke="#000" strokeWidth={24} />
+            <path d="M320 264 L355 291" stroke="#fbf2e1" strokeWidth={46} strokeLinecap="round" />
+            <path d="M311 258 C306 268 312 276 320 284 L338 301 C350 312 366 308 371 295 C375 282 367 275 357 269 L326 255 C320 252 314 253 311 258 Z" fill="#000" />
+          </svg>
+        )}
       </AbsoluteFill>
-      <Fill color="#fff" style={{ opacity: flash }} />
+      <Fill color="#fefdfe" style={{ opacity: K([1844, 1848, 1852, 1854, 1856], [0, 0.2, 0.46, 0.68, 0.9]) }} />
     </AbsoluteFill>
   );
 };
