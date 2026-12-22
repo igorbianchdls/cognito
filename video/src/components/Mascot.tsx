@@ -14,7 +14,7 @@ export const MascotHead: React.FC<{ size: number; style?: React.CSSProperties; s
       height={size}
       width={size}
       style={{
-        filter: shadow ? `drop-shadow(0 ${size * 0.035}px ${size * 0.05}px rgba(30,10,60,0.28))` : undefined,
+        filter: shadow ? `drop-shadow(0 ${size * 0.035}px ${size * 0.05}px rgba(30,10,60,0.17))` : undefined,
       }}
     />
   </div>

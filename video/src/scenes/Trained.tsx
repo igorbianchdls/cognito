@@ -96,31 +96,32 @@ export const AdsManager: React.FC = () => {
   const t = useT(ADS_MANAGER[0]);
   const k = t * 30;
   const slot = (r: number) => {
+    const k = t * 30 - 2.2;
     if (r === 0) return kf(k, [1601, 1604, 1607, 1610, 1613], [6.6, 4.9, 1.95, 0.5, 0], LIN);
     if (r === 1) return kf(k, [1603, 1606, 1607.5, 1610, 1613, 1615], [6.8, 5, 3.2, 1.7, 1.06, 1], LIN);
     if (r === 2) return kf(k, [1605, 1607.5, 1610, 1613, 1616], [7, 5, 3, 2.1, 2], LIN);
     return AD_ROWS[r] + kf(k, [1607, 1610, 1613, 1616, 1619, 1622], [0, 0.55, 1.4, 2.2, 2.72, 3], LIN);
   };
-  const lift = (r: number) => (r > 2 ? 0 : kf(k, r === 2 ? [1601, 1605, 1621, 1631] : [1599, 1603, 1616, 1623], [0, 1, 1, 0], LIN));
-  const move = (r: number) => (r > 2 ? 0 : kf(k, [1602 + 1.5 * r, 1604 + 1.5 * r, 1608 + 1.5 * r, 1611 + 1.5 * r], [0, 2.6, 2, 0], LIN));
+  const lift = (r: number) => (r > 2 ? 0 : kf(k - 2, r === 2 ? [1601, 1605, 1621, 1631] : [1599, 1603, 1616, 1623], [0, 1, 1, 0], LIN));
+  const move = (r: number) => (r > 2 ? 0 : kf(k - 2, [1602 + 1.5 * r, 1604 + 1.5 * r, 1608 + 1.5 * r, 1611 + 1.5 * r], [0, 2.6, 2, 0], LIN));
   const base = staticFile("media/plates/ads_base.jpg");
   const rowsSrc = staticFile("media/plates/ads_rows.jpg");
-  const headIn = kf(k, [1574, 1582], [0, 1], LIN);
-  const headBlur = kf(k, [1574, 1580, 1585], [10, 6, 0], LIN);
+  const headIn = kf(k, [1574, 1584], [0, 1], LIN);
+  const headBlur = kf(k, [1575, 1581, 1587], [10, 6, 0], LIN);
   const order = [3, 4, 5, 6, 7, 8, 2, 1, 0];
-  const mBlur = kf(k, [1668, 1671, 1675, 1679], [0, 6, 14, 18], LIN);
+  const mBlur = kf(k, [1668, 1671, 1675, 1679], [0, 7, 16, 26], LIN);
   return (
     <AbsoluteFill>
       <AbsoluteFill style={{ background: "linear-gradient(180deg, rgb(248,238,240) 0%, rgb(234,239,247) 72%, rgb(226,236,248) 100%)" }} />
-      <AbsoluteFill style={{ opacity: kf(k, [1572, 1577], [0, 1], LIN), background: "linear-gradient(180deg, rgb(248,240,242) 0%, #fff 34%)" }} />
+      <AbsoluteFill style={{ opacity: kf(k, [1577, 1592], [0, 1], LIN), background: "linear-gradient(180deg, rgb(248,240,242) 0%, #fff 34%)" }} />
       <Tracked track={ADS2 as Track} t={t} style={{ opacity: headIn }}>
         <div style={{ position: "absolute", inset: 0, backgroundImage: `url(${base})`, backgroundSize: "2520px 1700px", filter: headBlur > 0.2 ? `blur(${headBlur}px)` : undefined }} />
         {/* ícones da barra lateral surgem de cima para baixo */}
-        {k < 1602 && <div style={{ position: "absolute", left: 296, top: 330, width: 74, height: 420, background: "rgb(253,250,252)", WebkitMaskImage: `linear-gradient(180deg, transparent ${kf(k, [1582, 1601], [-60, 400], LIN)}px, #000 ${kf(k, [1582, 1601], [20, 500], LIN)}px)`, maskImage: `linear-gradient(180deg, transparent ${kf(k, [1582, 1601], [-60, 400], LIN)}px, #000 ${kf(k, [1582, 1601], [20, 500], LIN)}px)` }} />}
+        {k < 1602 && <div style={{ position: "absolute", left: 296, top: 330, width: 74, height: 420, background: "rgb(253,250,252)", WebkitMaskImage: `linear-gradient(180deg, transparent ${kf(k, [1586, 1602], [-60, 400], LIN)}px, #000 ${kf(k, [1586, 1602], [20, 500], LIN)}px)`, maskImage: `linear-gradient(180deg, transparent ${kf(k, [1586, 1602], [-60, 400], LIN)}px, #000 ${kf(k, [1586, 1602], [20, 500], LIN)}px)` }} />}
         {order.map((r) => {
           const p = slot(r);
           if (r <= 2 && p > 6.5) return null;
-          const o = r <= 2 ? 1 : kf(k, [1574 + 2.6 * AD_ROWS[r], 1581 + 2.6 * AD_ROWS[r]], [0, 1], LIN);
+          const o = r <= 2 ? 1 : kf(k, [1576 + 3 * AD_ROWS[r], 1583 + 3 * AD_ROWS[r]], [0, 1], LIN);
           const l = lift(r);
           const b = move(r);
           return (
@@ -129,7 +130,7 @@ export const AdsManager: React.FC = () => {
         })}
       </Tracked>
       <Fill color="rgb(236,226,190)" style={{ opacity: kf(k, [1565, 1571], [0.95, 0], LIN) }} />
-      <div style={{ position: "absolute", inset: 0, filter: mBlur > 0.2 ? `blur(${mBlur}px)` : undefined }}>
+      <div style={{ position: "absolute", inset: 0, transformOrigin: "1250px 520px", transform: k > 1673 ? `rotate(${kf(k, [1673, 1676, 1679], [0, 5, 20], LIN)}deg) scale(${kf(k, [1673, 1679], [1, 1.12], LIN)})` : undefined, filter: mBlur > 0.2 ? `blur(${mBlur}px)` : undefined }}>
         <MascotTracked t={t} yaw={kf(k, [1590, 1598, 1630, 1644], [1, 0.9, 0.9, 1], LIN)} />
       </div>
     </AbsoluteFill>

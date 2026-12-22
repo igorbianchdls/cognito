@@ -16,7 +16,7 @@ import { mascotAt, MascotTracked } from "../components/MascotTrack";
 export const GRID: [number, number] = [78.2, 85.85];
 export const CELEBRATE: [number, number] = [85.15, 87.6];
 export const FACES: [number, number] = [87.3, 91.25];
-export const CAROUSEL: [number, number] = [90.53, 96.45];
+export const CAROUSEL: [number, number] = [90.53, 96.4667];
 
 /**
  * 1:18 — antes: 10 anúncios por semana; com Parker: 100.
@@ -315,7 +315,7 @@ export const Carousel: React.FC = () => {
   const B = RING.f[Math.min(RING.f.length - 1, i0 + 1)];
   const cards = t * 30 - RING.k0 > RING.f.length ? [] : A;
   // a planilha chega desfocada por baixo e volta a desfocar quando a câmera recua
-  const sheetBlur = kf(t, [93.45, 93.8, 94.0, 94.5, 94.67, 94.8, 95.0, 95.4], [14, 5, 0, 0, 3, 4, 2, 0.8], (n) => n);
+  const sheetBlur = kf(t, [93.45, 93.8, 94.0, 94.5, 94.67, 94.8, 95.0, 95.4], [14, 5, 0, 0, 3, 4, 1.4, 0], (n) => n);
   const fill = kf(t, [94.93, 95.9], [560, 1300], (n) => n);
   return (
     <AbsoluteFill>
