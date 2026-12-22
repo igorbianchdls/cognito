@@ -10,10 +10,7 @@ import INSP_B from "../track/insB.json";
 import { Cover } from "./Dashboard";
 import { AbsoluteFill, Easing, Img, staticFile } from "remotion";
 import { Fill } from "../components/Background";
-import { ParkerSidebar, Window } from "../components/AppUI";
-import { PhoneCard } from "../components/Media";
-import { INTER } from "../theme";
-import { easeOut, kf } from "../util";
+import { kf } from "../util";
 import { useT } from "./common";
 
 export const BRIEFS: [number, number] = [55.98, 59.05];
@@ -71,28 +68,7 @@ export const Briefs: React.FC = () => {
   );
 };
 
-const TAGS = ["#badbreath", "#creatorsearchinsights", "#dentist", "#fyp", "#hygieneessentials", "#hygieneroutine", "#hygienetips", "#learnontiktok", "#personalhygiene", "#tiktokpartner"];
-export const TIKTOKS = [
-  { label: "WHITE TONGUE HYGIENE TIP", caption: "Best Hygiene tip HYGIENE TIP Gargle Salt water-lemo...", views: "368.1k" },
-  { label: "Bad Breath part 8 Tongue Scraper Alternatives", caption: "Reply to @leomichelleox Yup! A spoon is a great...", views: "892.5k" },
-  { label: undefined, caption: "If you ever wondered how these girls are acting retire...", views: "892.5k" },
-  { label: undefined, caption: "diary of a girl with bad morning breath does anyon...", views: "371.6k" },
-  { label: "FREE BIO HACKS", caption: "Here you go—these 5 FREE biohacks are backed by scien", views: "1.2M" },
-];
 
-export const TikTokCard: React.FC<{ i: number; w?: number; style?: React.CSSProperties }> = ({ i, w = 230, style }) => {
-  const v = TIKTOKS[i % TIKTOKS.length];
-  return (
-    <div style={{ position: "absolute", width: w, fontFamily: INTER, background: "#fff", borderRadius: 10, border: "1px solid #ececf0", overflow: "hidden", boxShadow: "0 6px 18px rgba(0,0,0,0.08)", ...style }}>
-      <div style={{ position: "relative", width: w, height: w * 1.55 }}>
-        <PhoneCard w={w} h={w * 1.55} seed={500 + i} label={v.label} labelColor={i % 5 === 1 ? "#fff" : "#fff"} radius={0} style={{ boxShadow: "none" }} />
-        <div style={{ position: "absolute", left: 10, bottom: 8, color: "#fff", fontSize: w * 0.055, fontWeight: 600 }}>▷ {v.views}</div>
-        <div style={{ position: "absolute", right: 8, top: 8, width: w * 0.1, height: w * 0.1, borderRadius: "50%", background: "rgba(255,255,255,0.7)" }} />
-      </div>
-      <div style={{ padding: "8px 10px", fontSize: w * 0.048, color: "#444", height: w * 0.16 }}>{v.caption}</div>
-    </div>
-  );
-};
 
 /** Tampas da entrada: [x, y, largura, altura, início, fim, cor] em pixels da placa insA. */
 const SIDE = "#fafafd";

@@ -3,7 +3,7 @@ import { AbsoluteFill, Img, staticFile } from "remotion";
 import { Checker, Fill } from "../components/Background";
 import { MascotHead } from "../components/Mascot";
 import { C, PLEX, SOURCE_SERIF } from "../theme";
-import { easeInOut, easeOut, kf } from "../util";
+import { kf } from "../util";
 import { useT } from "./common";
 import { toCss, Track, Tracked } from "../components/Tracked";
 import SHEET_TRACK from "../track/sheet.json";

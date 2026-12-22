@@ -2,8 +2,6 @@
 uso: python3 -I score.py orig.rgb rep.rgb [scene filter]"""
 import sys, re, glob
 import numpy as np, cv2
-import os
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 
 W, H = 480, 270
 CAP = 236  # linhas abaixo disso têm a legenda
@@ -24,7 +22,7 @@ def gray(x):
     return cv2.cvtColor(np.ascontiguousarray(x[:CAP]), cv2.COLOR_RGB2GRAY)
 
 scenes = []
-for fn in glob.glob(ROOT + '/src/scenes/*.tsx'):
+for fn in glob.glob('VIDEO/src/scenes/*.tsx'):
     for m in re.finditer(r'export const ([A-Z_]+): \[number, number\] = \[([\d.]+), ([\d.]+)\]', open(fn).read()):
         scenes.append((float(m[2]), float(m[3]), m[1]))
 scenes.sort()

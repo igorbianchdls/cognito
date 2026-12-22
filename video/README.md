@@ -6,7 +6,7 @@ Recria em código as partes animadas do vídeo de lançamento do Parker (sem o t
 
 - Remotion 4 (React + TypeScript), 1920x1080 a 30 fps
 - Animação com keyframes em spline contínua e molas (`kf` e `pop` em `src/util.ts`), CSS 3D e SVG
-- Câmera sempre viva: cada cena tem um push-in de 2,5% (`Drift` em `src/Video.tsx`), como o original, que nunca fica parado
+- Câmera medida no original, quadro a quadro, em todas as cenas (`src/track/*.json`; as cenas em `MEASURED`, em `src/Video.tsx`, não levam o push-in genérico `Drift`)
 - Motion blur por sub-quadros (`src/components/MotionBlur.tsx`, 16 amostras, obturador de 180°). Para prévias rápidas: `REMOTION_MB_SAMPLES=1`
 - Fontes locais em `public/fonts` (Inter, Caprasimo, Young Serif, Instrument Serif, todas OFL)
 
@@ -39,25 +39,34 @@ Se o Remotion não conseguir baixar o Chrome, aponte para um Chromium local:
 - `src/timeline.ts`: trechos mantidos (`KEEP_RANGES`) e legendas, em segundos do vídeo original.
 - `src/scenes/*`: uma cena por trecho. Cada uma exporta seu intervalo `[início, fim]` em segundos do original.
 - `src/components/*`: mascote, letreiro, bolhas de vidro, cards de vídeo, ícones e telas de app.
-- `src/components/DocContent.tsx`: texto real transcrito dos roteiros, notas de produção, shot list e briefs, usado nas telas de documento.
 - `src/assets/traced.ts`: mascote, busto, letreiro e bigode vetorizados dos quadros do original (fontes SVG em `assets-src/`).
 
-## Mídia
+## Mídia: o que vem do original
 
-`public/media` (gerado por `scripts/extract-media.py`, fora do git) tem recortes tirados dos quadros do vídeo original: cards UGC (`ugc*.jpg`), rostos (`face*.jpg`) e a imagem do tweet, além de clipes curtos (`clips/grid0..grid5/NNN.jpg`, 33 quadros) dos cards da grade final, que tocam como vídeo. O componente `Media` (`src/components/Media.tsx`) escolhe um recorte pelo `seed` (`kind="ugc"` ou `"face"`). Com `kind="placeholder"` ele volta ao gradiente com silhueta. Para outra imagem, passe `src="media/arquivo.jpg"`; para um clipe, `clip="grid0"`. Esses recortes são do material original e servem só para o estudo interno.
+`public/media` fica fora do git e é toda derivada do vídeo original. Serve só para este estudo interno.
 
-## Rastreamento de câmera e plates
+- **Placas de tela** (`plates/`): telas limpas, montadas pela mediana de vários quadros, sem legenda, cursor nem mascote. São usadas em Ads Manager, Dashboard, Ideas, Scripts, Workflow, Inspiration, Briefs, roteiros (Docs), planilha e tweet. O movimento, as entradas, os cliques e a digitação são refeitos por cima.
+- **Recortes**: fotos do anel, rostos, ícones de integração, textura do comprimido, bloco e bolhas dos logos, título do chat.
+- **Clipes curtos**: cards de vídeo da grade, da prateleira e do leque, e o celular da cena dos roteiros.
+- **Quadros do próprio original**: o plano do mascote no quarto (16,4–17,3 s) é o trecho original sem a legenda (`bust/`). É a única cena que não foi recriada.
 
-Para chegar mais perto do pixel perfect, as cenas com movimento de câmera livre seguem a câmera do original quadro a quadro:
+## Rastreamento
 
-- `scripts/tracking/track.py <nome> <t0> <t1> <tref> [margem]` calcula uma homografia por quadro (SIFT + RANSAC) entre `public/reference.mp4` e o quadro de referência `tref`. Grava `src/track/<nome>.json` (vai para o git) e um plate mediano da tela em `public/media/plates/<nome>.jpg` (fora do git, derivado do original). `FILL=1` preenche buracos e `PLATE_FROM`/`PLATE_TO`/`STEP` escolhem os quadros do plate. `comp.py` cola quadros nítidos sobre o plate.
-- `src/components/Tracked.tsx` aplica a homografia como `matrix3d`. `Tracked` + `Plate` mostram o plate (a tela do original) com a câmera do original. `trackRelative(track, t, tref, base)` move o meu próprio layout com a mesma câmera, alinhado em `tref`.
-- Comandos usados: `track.py ads 52.18 55.95 53.0 600` (Ads Manager, layout próprio), `track.py dash 26.7 29.0 28.3 1400` (Dashboard, layout próprio), `track.py insp 59.0 62.0 60.5 300` + `comp.py insp … 59.6 61.3` (Inspiration, plate) e `track.py sheet 93.3 96.45 96.3 250` (planilha final, plate). `plates/mascot_room.jpg` é o quarto de 16.9 com a cabeça do mascote removida por inpaint.
-- `scripts/extract-media.py` também recorta os cards da grade final (`media/grid/pNN`, `bN`) e da prateleira (`media/shelf`).
+`src/components/Tracked.tsx` aplica uma homografia por quadro como `matrix3d`. `Plate` mostra a placa inteira, `PlatePart` só um pedaço, para animar cada elemento separado.
+
+Os scripts de medição estão em `scripts/tracking`. Eles rodam numa pasta de trabalho que tenha um atalho `VIDEO` para esta pasta, além de `orig.rgb` e `rep.rgb` (original e réplica em 480x270, veja `lo.sh`) e, para o anel, `ring_f.npy` (quadros 2716 em diante em resolução cheia). São o registro do método, com números de quadro fixos deste vídeo, e não uma ferramenta genérica.
+
+- `pt.py`, `sf.py`: leitura de quadros, máscaras, composição de placas e rastreio por SIFT.
+- `mres.py`, `tres.py`: medem o resíduo entre réplica e original (mascote e câmera) por ECC. Com `apply`, corrigem a trajetória.
+- `rr/rrm/rs/rsm/rt/rx/rk.py`: anel de rostos: quadrilátero, identidade, brilho e textura de cada cartão.
+- `ch1/ch2.py`: chat (altura da caixa, título, botão, letras digitadas por quadro). `tw*.py`: tweet. `pl*.py`: comprimido 3D. `dc*.py`: documentos. `wf*.py`, `id*.py`, `scr*.py`, `ig*.py`, `lg*.py`, `da3.py`: demais telas.
+- `seg.sh t0 t1` rerrenderiza só um trecho e `score.py` dá a nota por cena.
+
+`useT` arredonda o início da cena para o quadro em que ela entra. Sem isso, cenas que começam no meio de um quadro rodam até meio quadro fora de fase.
 
 ### Medindo a semelhança
 
-`scripts/tracking/lo.sh` renderiza a composição Full em 480x270 e roda `score.py`: SSIM em tons de cinza por cena (sem a faixa de legenda) e uma diferença de cor grosseira, contra `orig.rgb` (o original no mesmo tamanho; o comando está no cabeçalho do script). `view.py saida.jpg t1 t2 …` monta original | réplica nos tempos dados. A média ponderada passou de 0.686 para 0.713.
+`score.py` calcula o SSIM em tons de cinza por cena, em 480x270 e sem a faixa de legenda. A média ponderada foi de 0,686 (v3) para 0,713 (v4) e NOTA_V5 (v5). Telas quase brancas inflam essa nota, então confira também a olho nu.
 
 ## Como os tempos foram medidos
 
