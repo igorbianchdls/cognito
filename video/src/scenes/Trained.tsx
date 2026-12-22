@@ -96,14 +96,14 @@ export const AdsManager: React.FC = () => {
   const t = useT(ADS_MANAGER[0]);
   const k = t * 30;
   const slot = (r: number) => {
-    const k = t * 30 - 2.2;
-    if (r === 0) return kf(k, [1601, 1604, 1607, 1610, 1613], [6.6, 4.9, 1.95, 0.5, 0], LIN);
-    if (r === 1) return kf(k, [1603, 1606, 1607.5, 1610, 1613, 1615], [6.8, 5, 3.2, 1.7, 1.06, 1], LIN);
-    if (r === 2) return kf(k, [1605, 1607.5, 1610, 1613, 1616], [7, 5, 3, 2.1, 2], LIN);
-    return AD_ROWS[r] + kf(k, [1607, 1610, 1613, 1616, 1619, 1622], [0, 0.55, 1.4, 2.2, 2.72, 3], LIN);
+    // recuperado do original: posição de cada linha por quadro
+    if (r === 0) return kf(k, [1602, 1605, 1607, 1608, 1610, 1611, 1613], [6.6, 4, 2.1, 1.1, 0.8, 0.3, 0], LIN);
+    if (r === 1) return kf(k, [1604, 1606, 1607, 1608, 1610, 1611, 1613], [6.8, 4.6, 3.4, 2.15, 1.85, 1.35, 1], LIN);
+    if (r === 2) return kf(k, [1605.5, 1608, 1610, 1611, 1613, 1615], [7, 4.4, 3.25, 2.6, 2.04, 2], LIN);
+    return AD_ROWS[r] + kf(k, [1608, 1610, 1611, 1612, 1613, 1615, 1619, 1622], [0, 0.3, 0.85, 1.45, 1.75, 2.2, 2.8, 3], LIN);
   };
-  const lift = (r: number) => (r > 2 ? 0 : kf(k - 2, r === 2 ? [1601, 1605, 1621, 1631] : [1599, 1603, 1616, 1623], [0, 1, 1, 0], LIN));
-  const move = (r: number) => (r > 2 ? 0 : kf(k - 2, [1602 + 1.5 * r, 1604 + 1.5 * r, 1608 + 1.5 * r, 1611 + 1.5 * r], [0, 2.6, 2, 0], LIN));
+  const lift = (r: number) => (r > 2 ? 0 : kf(k, r === 2 ? [1601, 1605, 1621, 1631] : [1599, 1603, 1616, 1623], [0, 1, 1, 0], LIN));
+  const move = (r: number) => (r > 2 ? 0 : kf(k, [1602 + 1.5 * r, 1604 + 1.5 * r, 1608 + 1.5 * r, 1611 + 1.5 * r], [0, 2.6, 2, 0], LIN));
   const base = staticFile("media/plates/ads_base.jpg");
   const rowsSrc = staticFile("media/plates/ads_rows.jpg");
   const headIn = kf(k, [1574, 1584], [0, 1], LIN);
@@ -121,7 +121,7 @@ export const AdsManager: React.FC = () => {
         {order.map((r) => {
           const p = slot(r);
           if (r <= 2 && p > 6.5) return null;
-          const o = r <= 2 ? 1 : kf(k, [1576 + 3 * AD_ROWS[r], 1583 + 3 * AD_ROWS[r]], [0, 1], LIN);
+          const o = r <= 2 ? 1 : kf(k, [1574 + 2.5 * AD_ROWS[r], 1582 + 2.5 * AD_ROWS[r]], [0, 1], LIN);
           const l = lift(r);
           const b = move(r);
           return (
@@ -131,7 +131,7 @@ export const AdsManager: React.FC = () => {
       </Tracked>
       <Fill color="rgb(236,226,190)" style={{ opacity: kf(k, [1565, 1571], [0.95, 0], LIN) }} />
       <div style={{ position: "absolute", inset: 0, transformOrigin: "1250px 520px", transform: k > 1673 ? `rotate(${kf(k, [1673, 1676, 1679], [0, 5, 20], LIN)}deg) scale(${kf(k, [1673, 1679], [1, 1.12], LIN)})` : undefined, filter: mBlur > 0.2 ? `blur(${mBlur}px)` : undefined }}>
-        <MascotTracked t={t} yaw={kf(k, [1590, 1598, 1630, 1644], [1, 0.9, 0.9, 1], LIN)} />
+        <MascotTracked t={t} />
       </div>
     </AbsoluteFill>
   );

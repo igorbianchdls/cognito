@@ -127,8 +127,8 @@ const CARD_K = [1795.3, 1800, 1805, 1811.7, 1818.2];
  */
 export const Inspiration: React.FC = () => {
   const t = useT(INSPIRATION[0]);
-  const k = t * 30 + 1;
-  const tt = t + (t < 59.3 ? 0.75 : 0.5) / 30;
+  const k = t * 30 + 1 - (t < 59.2 ? 0.8 : 0);
+  const tt = t + (t < 59.3 ? 0.25 : 0) / 30;
   const K = (ks: number[], vs: number[]) => kf(k, ks, vs, Easing.linear);
   const near = k >= 1796;
   const blur = near ? K([1850.5, 1852.5, 1854.5, 1856.5], [0, 4, 9, 16]) : K([1769, 1773], [4, 0]);
