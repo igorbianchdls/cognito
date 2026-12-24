@@ -2,6 +2,7 @@ import {createCipheriv,createDecipheriv,createHash,randomBytes} from 'node:crypt
 import forge from 'node-forge'
 import {z} from 'zod'
 import {runQuery,withTransaction} from '@/lib/postgres'
+import {readFiscalConfig} from './acesso'
 import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
 import {isDryRun} from '@/lib/dryRun'
 import {ErpDomainError} from '../../shared/erpErrors'
@@ -128,7 +129,7 @@ function publicCertificate(row:Row|undefined){
 }
 async function activeConfig(company:number,lock:boolean,client?:{query:(sql:string,params:unknown[])=>Promise<{rows:Row[]}>}){
  const sql=`SELECT id,cnpj FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1${lock?' FOR UPDATE':''}`
- return client?(await client.query(sql,[company])).rows[0]:(await runQuery<Row>(sql,[company]))[0]
+ return client?(await client.query(sql,[company])).rows[0]:(await readFiscalConfig(null,sql,[company]))[0]
 }
 
 /** Certificado ativo da configuração fiscal padrão, com a situação do vencimento. Não devolve nada secreto. */

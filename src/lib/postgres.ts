@@ -260,39 +260,50 @@ export async function withTransaction<T>(
     await rawClient.query("RESET ROLE");
     restricted = false;
   }
+  // Uma consulta por vez: o papel é da conexão, e consultas simultâneas (Promise.all) com papéis diferentes
+  // poderiam rodar com o papel uma da outra.
+  let queue: Promise<unknown> = Promise.resolve();
+  function enqueue<R>(run: () => Promise<R>): Promise<R> {
+    const next = queue.then(run, run);
+    queue = next.catch(() => undefined);
+    return next;
+  }
   const client: SQLClient = {
-    async query(sql, params) {
-      assertErpTenantScopedQuery(sql, params);
-      const context = getErpDatabaseContext();
-      if (
-        context?.tenantId !== transactionContext?.tenantId ||
-        context?.userId !== transactionContext?.userId
-      ) {
-        throw new Error("O contexto autenticado mudou durante a transacao.");
-      }
-      if (/\berp\.[a-z_][a-z0-9_]*/i.test(sql) && context) {
-        if (systemEffectsStorage.getStore() === client) {
-          if (!configured) await restrict(context);
-          await unrestrict();
-          systemEffects = true;
-        } else await restrict(context);
-        return (await rawClient.query(sql, params)) as {
-          rows: Record<string, unknown>[];
-        };
-      }
-      if (restricted && !/^\s*(BEGIN|COMMIT|ROLLBACK)\b/i.test(sql)) {
-        await unrestrict();
-      }
-      return rawClient.query(sql, params) as Promise<{
-        rows: Record<string, unknown>[];
-      }>;
-    },
+    query: (sql, params) => enqueue(() => execute(sql, params)),
     release: () => rawClient.release(),
   };
+  async function execute(sql: string, params?: unknown[]) {
+    assertErpTenantScopedQuery(sql, params);
+    const context = getErpDatabaseContext();
+    if (
+      context?.tenantId !== transactionContext?.tenantId ||
+      context?.userId !== transactionContext?.userId
+    ) {
+      throw new Error("O contexto autenticado mudou durante a transacao.");
+    }
+    if (/\berp\.[a-z_][a-z0-9_]*/i.test(sql) && context) {
+      if (systemEffectsStorage.getStore() === client) {
+        if (!configured) await restrict(context);
+        await unrestrict();
+        systemEffects = true;
+      } else await restrict(context);
+      return (await rawClient.query(sql, params)) as {
+        rows: Record<string, unknown>[];
+      };
+    }
+    if (restricted && !/^\s*(BEGIN|COMMIT|ROLLBACK)\b/i.test(sql)) {
+      await unrestrict();
+    }
+    return rawClient.query(sql, params) as Promise<{
+      rows: Record<string, unknown>[];
+    }>;
+  }
   if (transactionContext)
-    contextAppliers.set(client, async () => {
-      if (!configured) await restrict(transactionContext);
-    });
+    contextAppliers.set(client, () =>
+      enqueue(async () => {
+        if (!configured) await restrict(transactionContext);
+      }),
+    );
   try {
     await client.query("BEGIN");
     try {

@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import {runQuery,withTransaction} from '@/lib/postgres'
+import {readFiscalConfig} from '../acesso'
 import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
 import {ErpDomainError} from '../../../shared/erpErrors'
 import {PROVEDOR_GOVERNO,governoAtivo,rotaDaEmpresa} from '../nfse/rotaEmissao'
@@ -31,7 +32,7 @@ export function custoNotaProvedor(env:Record<string,string|undefined>=process.en
 
 export async function getGovernoConfig(company:number,opcoes:{verificarMunicipio?:boolean}={}){
  return withTransaction(async client=>{
-  const config=(await client.query(SELECT,[company])).rows[0] as Row|undefined
+  const config=(await readFiscalConfig(client,SELECT,[company]))[0] as Row|undefined
   if(!config)return {configurado:false as const,ativo:governoAtivo()}
   const rota=await rotaDaEmpresa(client,company,config,{forcarMunicipio:opcoes.verificarMunicipio})
   // Para mostrar a situação mesmo com a rota em "provedor", simula a decisão automática.

@@ -902,6 +902,38 @@ try {
     const options=await call('/api/erp/catalogos/categorias?tipo=despesa&identificador=id',{token:'financeiro'});assert.equal(options.status,200);assert(options.data.options.length>0)
     return {passos:step}
   })
+  await check('Notas fiscais no perfil Vendas: emite e cancela a nota das vendas que vê (com retenção no título); dados fiscais só com quem administra',async()=>{
+    const one=async(sql,params)=>(await db.query(sql,params)).rows[0];let step=0
+    const serviceId=Number((await one("SELECT id FROM erp.servicos WHERE empresa_id=1 AND codigo_tributacao_nacional='010701' ORDER BY id LIMIT 1")).id)
+    const post=(token,path,body)=>call('/api/erp/'+path,{token,method:'POST',body,headers:{'Idempotency-Key':'nota-vendas-'+(++step)}})
+    const venda=async token=>{const r=await post(token,'vendas',{values:{cliente_id:401,data_venda:'2026-10-06',data_vencimento:'2026-10-20',categoria_id:102,conta_financeira_id:101,itens:[{tipo:'servico',item_id:serviceId,quantidade:1,valor_unitario:1000}]}});assert.equal(r.status,201,JSON.stringify(r.data));const id=Number(r.data.record.id)
+      const c=await post(token,`vendas/${id}/confirmar`,{values:{expectedVersion:Number((await one('SELECT versao FROM erp.vendas WHERE id=$1',[id])).versao)}});assert.equal(c.status,200,JSON.stringify(c.data));return id}
+    const dados=(venda_id,extra={})=>({cliente_id:401,...(venda_id?{venda_id}:{}),data_competencia:'2026-10-06',codigo_municipio_prestacao:'2304400',aliquota_iss:5,itens:[{item_id:serviceId,descricao:'Consultoria',quantidade:1,valor_unitario:1000}],...extra})
+    const criar=(token,values)=>post(token,'notas-servico',{chave_operacao:'nota-vendas-criar-'+(++step),dados:values})
+    const agir=async(token,id,acao,extra={})=>post(token,`notas-servico/${id}/${acao}`,{chave_operacao:'nota-vendas-agir-'+(++step),versao:Number((await one('SELECT versao FROM erp.notas_fiscais WHERE id=$1',[id])).versao),...extra})
+    const retido=async id=>Number((await one(`SELECT coalesce(sum(valor),0) v FROM erp.pagamentos WHERE nota_fiscal_id=$1 AND origem='retencao' AND estornado_em IS NULL AND estorno_de_pagamento_id IS NULL`,[id])).v)
+    const sale=await venda('vendas')
+    const created=await criar('vendas',dados(sale,{iss_retido:true,retencoes_federais:{irrf:1.5}}));assert.equal(created.status,201,JSON.stringify(created.data));const id=created.data.record.id
+    const issued=await agir('vendas',id,'emitir',{cenario:'sucesso'});assert.equal(issued.status,200,JSON.stringify(issued.data));assert.equal(issued.data.record.status,'emitida')
+    assert.equal(await retido(id),65)
+    for(const file of ['pdf','xml'])assert.equal((await fetch(base+`/api/erp/notas-servico/${id}/${file}`,{headers:{'x-test-identity':'vendas'}})).status,200,file)
+    const cancelled=await agir('vendas',id,'cancelar',{motivo:'Serviço não prestado no período',codigo_motivo:'2'});assert.equal(cancelled.status,200,JSON.stringify(cancelled.data))
+    assert.deepEqual([cancelled.data.record.status,await retido(id)],['cancelada',0])
+    // Quem não gerencia vendas não emite; quem vende não muda os dados fiscais, o certificado nem o provedor.
+    assert.equal((await criar('financeiro',dados(null))).status,403);assert.equal((await criar('compras',dados(null))).status,403)
+    const cfg=(await call('/api/erp/notas-servico/configuracao',{token:'vendas'})).data.record;assert.equal(cfg.cnpj,'11222333000181')
+    for(const path of ['notas-servico/configuracao','notas-servico/configuracao/provedor','notas-servico/configuracao/governo','notas-servico/configuracao/certificado'])assert.equal((await call('/api/erp/'+path,{token:'vendas',method:'PUT',body:{}})).status,403,path)
+    assert.equal((await call('/api/erp/notas-servico/configuracao/provedor',{token:'vendas',method:'POST',body:{}})).status,403)
+    // Só as próprias vendas: a nota da venda de outra pessoa some da lista e responde "não encontrada".
+    const other=await criar('owner-a',dados(null));assert.equal(other.status,201)
+    await db.exec("UPDATE shared.usuarios_empresas SET escopo_vendas='proprias',vendedor_id=960 WHERE empresa_id=1 AND usuario_id=5")
+    await db.query('UPDATE erp.vendas SET vendedor_id=960 WHERE id=$1',[sale])
+    const lista=(await call('/api/erp/notas-servico',{token:'vendas'})).data.records.map(r=>String(r.id));assert.deepEqual(lista,[String(id)])
+    for(const path of ['','/pdf','/xml','/validar'])assert.equal((await call('/api/erp/notas-servico/'+other.data.record.id+path,{token:'vendas'})).status,404,path||'detalhe')
+    for(const acao of ['emitir','excluir'])assert.equal((await agir('vendas',other.data.record.id,acao)).status,404,acao)
+    await db.exec("UPDATE shared.usuarios_empresas SET escopo_vendas='todas',vendedor_id=NULL WHERE empresa_id=1 AND usuario_id=5")
+    return {passos:step}
+  })
   await check('Categorias: o filtro por tipo devolve só o tipo escolhido, nas financeiras e nas de cadastro',async()=>{
     const evidence={}
     await db.exec("INSERT INTO erp.categorias_cadastro(empresa_id,tipo,nome) SELECT 1,t,'Filtro '||t FROM unnest(ARRAY['produto','servico','cliente','fornecedor']) t")

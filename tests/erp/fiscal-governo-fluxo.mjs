@@ -282,6 +282,19 @@ async function main(){
   assert(r.pendencias.some(p=>/de graça pela API do governo/.test(p.mensagem)),JSON.stringify(r.pendencias))
  })
 
+ await check('perfil Vendas: emite pelo governo com o certificado da empresa, sem repetir o número da DPS, consulta o município vencido e cancela',async()=>{
+  await rota({nfse_rota:'automatico'});await db.exec(`UPDATE erp.nfse_municipios SET verificado_em=now()-interval '3 days'`)
+  const vendas=fn=>as(fn,2),key=()=>randomBytes(8).toString('hex')
+  const agir=(n,acao,extra={})=>vendas(()=>repo.actOnServiceInvoice(1,2,Number(n.id),{acao,chave_operacao:key(),versao:Number(n.versao),...extra})).then(r=>r.record)
+  const criar=()=>vendas(()=>repo.createServiceInvoice(1,2,input(),key())).then(r=>r.record)
+  const maior=Number((await one(`SELECT max(numero_dps::bigint) AS n FROM erp.notas_fiscais WHERE serie_dps='901'`)).n)
+  let a=await criar(),b=await criar();assert.equal(a.provedor,'governo_nacional')
+  a=await agir(a,'emitir');b=await agir(b,'emitir')
+  assert.deepEqual([a.status,b.status],['emitida','emitida']);assert.deepEqual([Number(a.numero_dps),Number(b.numero_dps)],[maior+1,maior+2])
+  assert.match((await vendas(()=>repo.getServiceInvoiceXml(1,Number(a.id)))).content,/<nNFSe>/)
+  a=await agir(a,'cancelar',{motivo:'Serviço não prestado no período',codigo_motivo:'2'});assert.equal(a.status,'cancelada')
+ })
+
  await check('provedor "API do governo" (MEI): sem chave da Notaas, nem município, a nota sai pelo governo; sem certificado, fica bloqueada',async()=>{
   await as(()=>settings.saveFiscalSettings(1,1,{...fiscal,regime_tributario:'mei',inscricao_municipal:''}))
   await db.query(`DELETE FROM erp.credenciais_fiscais WHERE empresa_id=1`)

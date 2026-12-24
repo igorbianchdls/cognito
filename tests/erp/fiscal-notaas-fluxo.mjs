@@ -271,6 +271,27 @@ async function main(){
   assert.equal(outra.modo,'simulado');assert.equal(outra.pode_emitir.nfse,false);assert(outra.pendencias.some(p=>p.gravidade==='bloqueia'))
  })
 
+ await check('perfil Vendas: a NFS-e sai pelo provedor real da empresa (nunca simulada), emite, cancela e o conector avisa que é real; escopo das próprias vendas vale nas avulsas',async()=>{
+  const {proposalWarnings}=load('@/products/mcpcore/domains/erp/actions/warnings'),{operationSnapshot}=load('@/products/mcpcore/domains/erp/actions/operations'),vendas=fn=>as(fn,2),key=()=>randomBytes(8).toString('hex')
+  const agir=(n,acao,extra={})=>vendas(()=>repo.actOnServiceInvoice(1,2,Number(n.id),{acao,chave_operacao:key(),versao:Number(n.versao),...extra})).then(r=>r.record)
+  assert.match((await vendas(()=>proposalWarnings(1,{tipo:'criar_nota_servico',dados:{}})))[0],/NOTA REAL/)
+  let n=(await vendas(()=>repo.createServiceInvoice(1,2,input(),key()))).record
+  assert.deepEqual([n.modo_operacao,n.provedor],['real','notaas'])
+  n=await agir(n,'emitir');assert.equal(n.status,'aguardando_retorno')
+  const id=(await one('SELECT provedor_documento_id AS d FROM erp.notas_fiscais WHERE id=$1',[n.id])).d;issue(id,8801)
+  n=await agir(n,'consultar');assert.equal(n.status,'emitida');assert.match((await vendas(()=>repo.getServiceInvoicePdf(1,Number(n.id)))).bytes.subarray(0,4).toString(),/%PDF/)
+  n=await agir(n,'cancelar',{motivo:'Serviço não prestado no período',codigo_motivo:'2'})
+  const inv=notaas.invoices.get(id);inv.status='cancelled';inv.view={...inv.view,status:'cancelled',cancelledAt:new Date().toISOString()}
+  if(n.status!=='cancelada')n=await agir(n,'consultar');assert.equal(n.status,'cancelada')
+  // Só as próprias vendas: a nota avulsa que criou, não a dos outros.
+  const alheia=(await as(()=>repo.createServiceInvoice(1,1,input(),key()))).record
+  await db.exec(`INSERT INTO erp.entidades(id,empresa_id,nome,eh_vendedor) VALUES(150,1,'Vendedor',true);UPDATE shared.usuarios_empresas SET escopo_vendas='proprias',vendedor_id=150 WHERE empresa_id=1 AND usuario_id=2`)
+  assert.deepEqual((await vendas(()=>repo.listServiceInvoices(1,{}))).records.map(r=>String(r.id)),[String(n.id)])
+  await assert.rejects(vendas(()=>repo.getServiceInvoice(1,Number(alheia.id))),e=>e.status===404);await assert.rejects(agir(alheia,'emitir'),e=>e.status===404)
+  await assert.rejects(vendas(()=>operationSnapshot(1,{tipo:'simular_nota_servico',dados:{registro_id:Number(alheia.id)}})),/não disponível/)
+  await db.exec(`UPDATE shared.usuarios_empresas SET escopo_vendas='todas',vendedor_id=NULL WHERE empresa_id=1 AND usuario_id=2`)
+ })
+
  console.log(JSON.stringify({status:'passed',checks:checks.length,database:'PGlite + catálogo da produção + migração nova',rede:'nenhuma (Notaas e armazenamento falsos)'}))
 }
 main().catch(error=>{console.error(error);process.exit(1)})
