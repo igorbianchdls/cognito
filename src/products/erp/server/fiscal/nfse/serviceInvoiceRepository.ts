@@ -42,7 +42,7 @@ function context(company:number,actor?:number){
 async function query(client:SQLClient,sql:string,params:unknown[]){return (await client.query(getErpDatabaseContext()?.readOnly?sql.replace(/ FOR SHARE\b/g,''):sql,params)).rows}
 async function noteRow(client:SQLClient,company:number,id:number,includeArchived=false){
  const rows=await query(client,`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND id=$2 AND tipo='nfse' AND direcao='saida'
- ${includeArchived?'':'AND excluido_em IS NULL'}${noteScope('notas_fiscais')} FOR UPDATE`,[company,id])
+ ${includeArchived?'':'AND excluido_em IS NULL'}${await noteScope(client,'notas_fiscais')} FOR UPDATE`,[company,id])
  if(!rows[0])throw new ErpDomainError('NOT_FOUND','Nota de serviço não encontrada.',404)
  return rows[0]
 }
@@ -617,7 +617,7 @@ export async function listServiceInvoices(company:number,input:{busca?:string;st
  context(company);const page=input.pagina||1,size=input.por_pagina||20
  // Busca e competência valem para a tabela e para os cartões (Canceladas, Pendentes, Emitidas, Total); situação e cartão escolhido, só para a tabela.
  const base=`FROM erp.notas_fiscais n
-  WHERE empresa_id=$1 AND tipo='nfse' AND direcao='saida' AND excluido_em IS NULL${noteScope('n')}
+  WHERE empresa_id=$1 AND tipo='nfse' AND direcao='saida' AND excluido_em IS NULL${await noteScope(null,'n')}
   AND ($2::text IS NULL OR numero ILIKE '%'||$2||'%' OR destinatario_snapshot->>'nome' ILIKE '%'||$2||'%')
   AND ($3::date IS NULL OR data_competencia>=$3) AND ($4::date IS NULL OR data_competencia<=$4)`
  const [rows,totals]=await Promise.all([
@@ -634,7 +634,7 @@ export async function listServiceInvoices(company:number,input:{busca?:string;st
 }
 export async function getServiceInvoice(company:number,id:number){
  context(company)
- const rows=await runQuery<Row>(`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND id=$2 AND tipo='nfse' AND direcao='saida' AND excluido_em IS NULL${noteScope('notas_fiscais')}`,[company,id])
+ const rows=await runQuery<Row>(`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND id=$2 AND tipo='nfse' AND direcao='saida' AND excluido_em IS NULL${await noteScope(null,'notas_fiscais')}`,[company,id])
  if(!rows[0])throw new ErpDomainError('NOT_FOUND','Nota de serviço não encontrada.',404)
  const row=rows[0]
  const items=await runQuery<Row>('SELECT id::text,servico_id::text,descricao,quantidade,valor_unitario,valor_total,desconto,aliquota_iss FROM erp.notas_fiscais_itens WHERE empresa_id=$1 AND nota_fiscal_id=$2 AND excluido_em IS NULL ORDER BY numero_item,id',[company,id])
