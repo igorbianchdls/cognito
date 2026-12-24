@@ -1,3 +1,4 @@
+import {noteScope} from '@/products/erp/server/fiscal/acesso'
 import { createHash } from 'node:crypto'
 import { runQuery, type SQLClient } from '@/lib/postgres'
 import { updateErpEntityRecord,getErpEntityRecord,confirmErpSale,confirmErpPurchase,cancelErpSale,cancelErpPurchase,returnErpPurchase,
@@ -43,7 +44,7 @@ export async function operationSnapshot(tenantId:number,proposal:Proposal,client
   if(!table)throw new PluginError('INVALID_INPUT','Operação desconhecida.')
   if(client&&['converter_orcamento','gerar_orcamento_os','gerar_venda_os'].includes(proposal.tipo))await lockCommercialConversion(client,tenantId)
   const query=async(sql:string,params:unknown[])=>client ? (await client.query(sql,params)).rows : runQuery<Record<string,unknown>>(sql,params)
-  const rows=await query(`SELECT * FROM erp.${table} WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL${client?' FOR UPDATE':''}`,[tenantId,proposal.dados.registro_id])
+  const rows=await query(`SELECT * FROM erp.${table} WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL${table==='notas_fiscais'?noteScope('notas_fiscais'):''}${client?' FOR UPDATE':''}`,[tenantId,proposal.dados.registro_id])
   const row=rows[0]
   if(!row || (proposal.tipo==='editar_cliente' && !row.eh_cliente))throw new PluginError('INVALID_REFERENCE','Registro não disponível nesta empresa.')
   const related:unknown[]=[]

@@ -530,6 +530,58 @@ async function main(){
   assert.ok(!Object.keys(other).some(n=>n.includes('9001')));assert.doesNotMatch(strFromU8(other['notas.csv']),/;9001;/)
  })
 
+ await check('perfil Vendas: emite, corrige e cancela a NF-e real, inutiliza e emite ao confirmar; quem só vê as próprias vendas não alcança a nota de outra pessoa',async()=>{
+  await db.exec(`INSERT INTO shared.usuarios(id,email,full_name,clerk_user_id) VALUES(5,'vendas@example.invalid','Vendas','local_vendas'),(6,'consulta@example.invalid','Consulta','local_consulta');
+   INSERT INTO shared.usuarios_empresas(empresa_id,usuario_id,role,status,perfil_acesso_id) VALUES(1,5,'member','active','vendas'),(1,6,'member','active','consulta');
+   INSERT INTO erp.entidades(id,empresa_id,nome,eh_vendedor) VALUES(150,1,'Vendedor',true)`)
+  const vendas=fn=>as(fn,5),key=()=>randomBytes(8).toString('hex')
+  const agir=(n,acao,extra={})=>vendas(()=>repo.actOnProductInvoice(1,5,Number(n.id),{acao,chave_operacao:key(),versao:Number(n.versao),...extra})).then(r=>r.record)
+  const ler=id=>vendas(()=>repo.getProductInvoice(1,Number(id))).then(r=>r.record)
+  const s=await sale(),preview=await vendas(()=>repo.previewProductInvoice(1,s,55));assert.equal(preview.pronta,true,JSON.stringify(preview.issues))
+  let n=(await vendas(()=>repo.createProductInvoice(1,5,{venda_id:s,modelo:55},key()))).record
+  assert.equal(n.provedor,'notaas','o provedor da empresa, não o simulador')
+  n=await agir(n,'emitir');assert.equal(n.status,'aguardando_retorno');assert.equal(await fiscalStatus(s),'processando')
+  issue(await docId(n),7001);n=await agir(n,'consultar');assert.deepEqual([n.status,n.numero],['emitida','7001'])
+  assert.equal((await vendas(()=>repo.getProductInvoiceFile(1,Number(n.id),'danfe'))).bytes.subarray(0,4).toString(),'%PDF')
+  assert.equal((await one(`SELECT count(*)::int AS n FROM erp.notas_fiscais_arquivos WHERE nota_fiscal_id=$1`,[n.id])).n,2,'XML e DANFE guardados')
+  n=await agir(n,'corrigir',{correcao:'Corrigir o complemento do endereço de entrega: sala 3'});assert.equal(n.correcoes.length,1)
+  assert((await one(`SELECT count(*)::int AS n FROM erp.notas_fiscais_eventos WHERE nota_fiscal_id=$1 AND criado_por=5`,[n.id])).n>=4,'histórico em nome de quem fez')
+  n=await agir(n,'cancelar',{motivo:'Venda desfeita a pedido do cliente'});assert.equal(n.cancelamento_pendente,true)
+  const inv=notaas.invoices.get(await docId(n));inv.status='cancelled';inv.view={...inv.view,status:'cancelled',cancelProt:'1352600077',cancelledAt:new Date().toISOString()}
+  n=await agir(n,'consultar');assert.equal(n.status,'cancelada');assert.equal(await fiscalStatus(s),'cancelada')
+  // Inutilizar enxerga as notas da empresa inteira.
+  await assert.rejects(vendas(()=>inut.disableNumbers(1,5,{modelo:55,serie:2,numero_inicial:1234,justificativa:'Salto de numeração no sistema'},randomUUID())),/já é de uma nota/)
+  // Emissão automática ao confirmar: vale também quando quem confirma é de Vendas.
+  const auto=load('@/products/erp/server/vendas/autoInvoice'),s2=await sale()
+  await db.exec('UPDATE erp.configuracoes_fiscais SET emitir_nota_ao_confirmar=true WHERE empresa_id=1')
+  assert.equal((await vendas(()=>auto.emitInvoiceAfterConfirm(1,5,s2))).status,'aguardando')
+  await db.exec('UPDATE erp.configuracoes_fiscais SET emitir_nota_ao_confirmar=false WHERE empresa_id=1')
+  // O PDF do orçamento feito por Vendas leva os dados da empresa, como o do administrador.
+  const q=await one(`INSERT INTO erp.vendas(empresa_id,cliente_id,numero,data_venda,status,tipo_documento,situacao,subtotal,total,cliente_snapshot) VALUES(1,101,'ORC-1',current_date,'rascunho','orcamento','em_andamento',0,0,'{"nome":"Cliente"}') RETURNING id`)
+  const comercial=load('@/products/erp/server/vendas/documentos/commercialDocumentRepository')
+  const [dono,vende]=[await as(()=>comercial.currentCommercialDocument(1,'orcamento',Number(q.id))),await vendas(()=>comercial.currentCommercialDocument(1,'orcamento',Number(q.id)))]
+  assert.equal(vende.snapshotHash,dono.snapshotHash);assert.match(JSON.stringify(vende.snapshot),/11444777000161/)
+  // Os dados fiscais continuam só com quem administra; quem só consulta não emite.
+  await assert.rejects(vendas(()=>settings.saveFiscalSettings(1,5,fiscal)))
+  await assert.rejects(vendas(()=>settings.setFiscalProvider(1,5,{provedor:'simulador_local',ambiente:'homologacao'})))
+  assert.equal((await one('SELECT provedor FROM erp.configuracoes_fiscais WHERE empresa_id=1')).provedor,'notaas')
+  const s3=await sale();await assert.rejects(as(()=>repo.createProductInvoice(1,6,{venda_id:s3,modelo:55},key()),6))
+  assert.equal((await one('SELECT count(*)::int AS n FROM erp.notas_fiscais WHERE venda_id=$1',[s3])).n,0)
+  // Só as próprias vendas: vê, baixa, envia e age só nas notas delas.
+  const alheia=(await create(s3)).record,propria=await sale()
+  await db.query('UPDATE erp.vendas SET vendedor_id=150 WHERE id=$1',[propria])
+  await db.exec(`UPDATE shared.usuarios_empresas SET escopo_vendas='proprias',vendedor_id=150 WHERE empresa_id=1 AND usuario_id=5`)
+  const minha=(await vendas(()=>repo.createProductInvoice(1,5,{venda_id:propria,modelo:55},key()))).record
+  assert.equal((await agir(minha,'emitir')).status,'aguardando_retorno')
+  assert.deepEqual((await vendas(()=>repo.listProductInvoices(1,{}))).records.map(r=>String(r.id)),[String(minha.id)])
+  assert.deepEqual((await vendas(()=>docsRepo.listFiscalDocuments(1,{}))).records.map(r=>String(r.id)),[String(minha.id)])
+  const antes=notaas.calls.length
+  for(const tentativa of [()=>ler(alheia.id),()=>agir(alheia,'emitir'),()=>agir(alheia,'excluir'),()=>agir(n,'cancelar',{motivo:'Tentativa em nota alheia'}),()=>vendas(()=>repo.getProductInvoiceFile(1,Number(n.id),'xml')),
+   ()=>vendas(()=>docsRepo.emailFiscalDocument(1,5,Number(n.id),{para:'x@example.invalid'}))])await assert.rejects(tentativa(),e=>e.status===404,String(tentativa))
+  await assert.rejects(vendas(()=>repo.createProductInvoice(1,5,{venda_id:s2,modelo:65},key())),e=>e.status===404)
+  assert.equal(notaas.calls.length,antes,'nada chegou ao provedor');assert.equal((await one('SELECT status FROM erp.notas_fiscais WHERE id=$1',[alheia.id])).status,'rascunho')
+ })
+
  console.log(JSON.stringify({status:'passed',checks:checks.length,database:'PGlite + catálogo da produção',rede:'nenhuma (Notaas e armazenamento falsos)'}))
 }
 main().catch(error=>{console.error(error);process.exit(1)})

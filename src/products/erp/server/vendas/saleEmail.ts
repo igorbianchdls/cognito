@@ -1,6 +1,7 @@
 // Enviar venda ou orçamento por e-mail (como no Conta Azul), com o modelo de Configurações › Vendas.
 // O orçamento vai com o PDF anexo; a venda vai com o resumo dos itens no corpo. Sai pelo Amazon SES, com o
 // remetente em ERP_VENDAS_EMAIL_FROM (ou o da cobrança/fiscal). Cada envio fica no histórico da venda.
+import { readFiscalConfig } from '../fiscal/acesso'
 import { z } from 'zod'
 import { runQuery } from '@/lib/postgres'
 import { getErpDatabaseContext } from '@/lib/erpDatabaseContext'
@@ -45,7 +46,7 @@ export async function saleEmailDraft(company: number, saleId: number) {
   if (!sale) throw new ErpDomainError('NOT_FOUND', 'Venda não encontrada.', 404)
   const items = await runQuery<Row>(`SELECT descricao, quantidade, total FROM erp.vendas_itens
     WHERE empresa_id = $1 AND venda_id = $2 AND excluido_em IS NULL ORDER BY id`, [company, saleId])
-  const [fiscal] = await runQuery<Row>(`SELECT coalesce(nullif(nome_fantasia, ''), razao_social) AS nome FROM erp.configuracoes_fiscais
+  const [fiscal] = await readFiscalConfig<Row>(null, `SELECT coalesce(nullif(nome_fantasia, ''), razao_social) AS nome FROM erp.configuracoes_fiscais
     WHERE empresa_id = $1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC, id LIMIT 1`, [company])
   const { config, email_ligado } = await getCompanySettings(company)
   const quote = sale.tipo_documento === 'orcamento'

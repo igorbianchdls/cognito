@@ -5,6 +5,7 @@ import {z} from 'zod'
 import {runQuery} from '@/lib/postgres'
 import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
 import {ErpDomainError} from '../../shared/erpErrors'
+import {noteScope} from './acesso'
 import {sesConfig,signAws,type SesConfig} from '@/products/automacoes/server/email'
 import {danfseName,listOfficialFiles,readOfficialDocument,readOfficialFile,renderStoredDanfse} from './documentosOficiais'
 import {getProductInvoiceFile} from './nfe/productInvoiceRepository'
@@ -36,7 +37,7 @@ export async function listFiscalDocuments(company:number,input:FiscalDocumentFil
    ${date} AS data,n.erro_mensagem,COALESCE(e.nome,n.destinatario_snapshot->>'nome',n.emitente_snapshot->>'razao_social') AS contraparte,
    COALESCE(n.destinatario_snapshot->>'email',e.email) AS email,count(*) OVER()::int AS __total
   FROM erp.notas_fiscais n LEFT JOIN erp.entidades e ON e.empresa_id=n.empresa_id AND e.id=n.entidade_id
-  WHERE n.empresa_id=$1 AND n.excluido_em IS NULL AND ${typeFilter('$2')} AND ($3::text IS NULL OR n.direcao=$3) AND ($4::text IS NULL OR n.status=$4)
+  WHERE n.empresa_id=$1 AND n.excluido_em IS NULL${noteScope('n')} AND ${typeFilter('$2')} AND ($3::text IS NULL OR n.direcao=$3) AND ($4::text IS NULL OR n.status=$4)
    AND ($5::date IS NULL OR ${date}>=$5::date) AND ($6::date IS NULL OR ${date}<$6::date+1) AND ($7::text IS NULL OR n.modo_operacao=$7)
    AND ($8::text IS NULL OR n.numero ILIKE '%'||$8||'%' OR n.chave_acesso LIKE '%'||$8||'%' OR COALESCE(e.nome,n.destinatario_snapshot->>'nome','') ILIKE '%'||$8||'%')
   ORDER BY ${date} DESC,n.id DESC LIMIT $9 OFFSET $10`,
@@ -45,7 +46,7 @@ export async function listFiscalDocuments(company:number,input:FiscalDocumentFil
  const [summary]=await runQuery<Row>(`SELECT count(*) FILTER(WHERE status='emitida')::int AS emitidas,count(*) FILTER(WHERE status IN ('falha','rejeitada'))::int AS com_erro,
    count(*) FILTER(WHERE status IN ('aguardando_retorno','processando','enviando'))::int AS em_andamento,count(*) FILTER(WHERE status='rascunho')::int AS rascunhos,
    COALESCE(sum(valor_total) FILTER(WHERE status='emitida' AND direcao='saida'),0)::numeric AS total_emitido
-  FROM erp.notas_fiscais n WHERE n.empresa_id=$1 AND n.excluido_em IS NULL AND ($2::date IS NULL OR ${date}>=$2::date) AND ($3::date IS NULL OR ${date}<$3::date+1)
+  FROM erp.notas_fiscais n WHERE n.empresa_id=$1 AND n.excluido_em IS NULL${noteScope('n')} AND ($2::date IS NULL OR ${date}>=$2::date) AND ($3::date IS NULL OR ${date}<$3::date+1)
    AND ${typeFilter('$4')} AND ($5::text IS NULL OR n.direcao=$5)`,[company,filters.inicio??null,filters.fim??null,filters.tipo??null,filters.direcao??null])
  return {records:rows.map(({__total,...row})=>({...row,valor_total:row.valor_total==null?null:Number(row.valor_total)})),total,page,pageSize:size,hasMore:page*size<total,
   summary:{...summary,total_emitido:Number(summary?.total_emitido??0)}}
@@ -62,7 +63,7 @@ export async function buildAccountantPackage(company:number,month:string){
  const notes=await runQuery<Row>(`SELECT n.id,n.tipo,n.direcao,n.finalidade,n.modo_operacao,n.numero,n.serie,n.status,n.chave_acesso,n.protocolo,n.valor_total,n.natureza_operacao,${date} AS data,to_char(${date} AT TIME ZONE 'America/Sao_Paulo','YYYY-MM-DD') AS data_local,
    COALESCE(e.nome,n.destinatario_snapshot->>'nome') AS contraparte,COALESCE(e.documento,n.destinatario_documento) AS documento
   FROM erp.notas_fiscais n LEFT JOIN erp.entidades e ON e.empresa_id=n.empresa_id AND e.id=n.entidade_id
-  WHERE n.empresa_id=$1 AND n.excluido_em IS NULL AND n.status IN ('emitida','cancelada') AND ${date}>=$2::date AND ${date}<($2::date+interval '1 month')
+  WHERE n.empresa_id=$1 AND n.excluido_em IS NULL${noteScope('n')} AND n.status IN ('emitida','cancelada') AND ${date}>=$2::date AND ${date}<($2::date+interval '1 month')
   ORDER BY n.tipo,${date},n.id LIMIT 3000`,[company,start])
  const files:Record<string,Uint8Array>={},missing:string[]=[]
  for(const note of notes){
@@ -114,7 +115,7 @@ export async function emailFiscalDocument(company:number,actor:number,id:number,
  context(company,actor)
  const data=fiscalEmailSchema.parse(input)
  const [note]=await runQuery<Row>(`SELECT n.*,COALESCE(n.destinatario_snapshot->>'email',e.email) AS email_destino,n.emitente_snapshot->>'razao_social' AS emitente
-  FROM erp.notas_fiscais n LEFT JOIN erp.entidades e ON e.empresa_id=n.empresa_id AND e.id=n.entidade_id WHERE n.empresa_id=$1 AND n.id=$2 AND n.excluido_em IS NULL`,[company,id])
+  FROM erp.notas_fiscais n LEFT JOIN erp.entidades e ON e.empresa_id=n.empresa_id AND e.id=n.entidade_id WHERE n.empresa_id=$1 AND n.id=$2 AND n.excluido_em IS NULL${noteScope('n')}`,[company,id])
  if(!note)throw new ErpDomainError('NOT_FOUND','Nota fiscal não encontrada.',404)
  if(note.modo_operacao!=='real')throw new ErpDomainError('INVALID_STATE','Nota simulada não tem validade fiscal e não é enviada por e-mail.',409)
  if(note.direcao!=='saida'||!['emitida','cancelada'].includes(String(note.status)))throw new ErpDomainError('INVALID_STATE','Só notas emitidas pela empresa podem ser enviadas por e-mail.',409)

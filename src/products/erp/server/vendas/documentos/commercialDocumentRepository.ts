@@ -1,3 +1,4 @@
+import {readFiscalConfig} from '../../fiscal/acesso'
 import {createHash} from 'node:crypto'
 import {runQuery,withTransaction,runWithErpReadSnapshot,type SQLClient} from '@/lib/postgres'
 import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
@@ -16,7 +17,7 @@ async function load(company:number,kind:CommercialDocumentKind,id:number,client?
  const row=(await query(`SELECT * FROM erp.${s.table} WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL${kind==='orcamento'?" AND tipo_documento='orcamento'":''}${client?' FOR UPDATE':''}`,[company,id]))[0];
  if(!row)throw new ErpDomainError('NOT_FOUND','Documento comercial não disponível nesta empresa.',404);
  const items=await query(`SELECT descricao,quantidade,valor_unitario,desconto,total FROM erp.${s.items} WHERE empresa_id=$1 AND ${s.foreign}=$2 AND excluido_em IS NULL ORDER BY id`,[company,id]);
- const cfg=(await query('SELECT razao_social,cnpj,endereco_logradouro AS logradouro,endereco_numero AS numero,endereco_bairro AS bairro,endereco_municipio AS municipio,endereco_uf AS uf,endereco_cep AS cep FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1',[company]))[0];
+ const cfg=(await readFiscalConfig<Row>(client??null,'SELECT razao_social,cnpj,endereco_logradouro AS logradouro,endereco_numero AS numero,endereco_bairro AS bairro,endereco_municipio AS municipio,endereco_uf AS uf,endereco_cep AS cep FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1',[company]))[0];
  const issuer=cfg||(await query('SELECT name AS nome FROM shared.empresas WHERE id=$1',[company]))[0]||{nome:'Empresa '+company};
  const customer=row.cliente_snapshot as Row||{};
  const publicCustomer=Object.fromEntries(['nome','documento','email','telefone','logradouro','numero','complemento','bairro','cidade','municipio','uf','cep','endereco'].filter(k=>typeof customer[k]==='string').map(k=>[k,customer[k]]));
