@@ -17,7 +17,7 @@ import { erpDateSchema } from '@/products/erp/shared/erpTransport'
 import { lineTotal, sumMoney } from '@/products/erp/shared/erpMoney'
 import { assertCommercialReplay } from '@/products/erp/shared/commercialContracts'
 import { commercialRequest, assertCommercialReplay as assertDeliveryReplay } from '../vendas/commercialIdempotency'
-import { runQuery, withTransaction, type SQLClient } from "@/lib/postgres";
+import { runQuery, runErpSystemEffects, withTransaction, type SQLClient } from "@/lib/postgres";
 import { processDueSalesContracts } from "@/products/erp/server/core/operationsRepository";
 import {
   createSaleRecord,
@@ -639,19 +639,21 @@ export async function receivePurchaseItems(
     );
     if (complete && purchase.gera_financeiro) {
       // Confirmation already creates the obligation; receiving must preserve its installments and payments.
-      const existingPayable = await client.query(
-        `SELECT id FROM erp.contas_pagar WHERE empresa_id=$1 AND compra_id=$2
-         AND tipo_lancamento='efetivo' AND excluido_em IS NULL LIMIT 1`,
-        [input.tenantId, input.purchaseId],
-      );
-      if (!existingPayable.rows.length) {
-        await createOrUpdatePurchasePayable(
-          client,
-          updatedPurchase.rows[0] as never,
-          input.actorId,
-          "efetivo",
+      await runErpSystemEffects(client, 'erp.compras.gerenciar', async () => {
+        const existingPayable = await client.query(
+          `SELECT id FROM erp.contas_pagar WHERE empresa_id=$1 AND compra_id=$2
+           AND tipo_lancamento='efetivo' AND excluido_em IS NULL LIMIT 1`,
+          [input.tenantId, input.purchaseId],
         );
-      }
+        if (!existingPayable.rows.length) {
+          await createOrUpdatePurchasePayable(
+            client,
+            updatedPurchase.rows[0] as never,
+            input.actorId,
+            "efetivo",
+          );
+        }
+      });
     }
     await client.query(
       `INSERT INTO erp.compras_eventos (empresa_id, compra_id, evento, dados, criado_por)
@@ -702,146 +704,155 @@ export async function attendSaleItems(
       throw new ErpDomainError("SALE_NOT_FOUND", "Venda não encontrada.", 404);
     // VD-30 (regras/vendas.ts): mesma regra e mensagem da entrega total do chat.
     exigirRegra(validarEntrega({ situacao: String(sale.status), entrega: String(sale.atendimento_status) }));
-    const groups = new Map<
-      number,
-      Array<{
-        produtoId: number;
-        quantidade: number;
-        custoUnitario: number;
-        vendaItemId: number;
-        lote?: string | null;
-        series?: string[] | null;
-      }>
-    >();
-    for (const requested of input.values.items) {
-      const itemResult = await client.query(
-        `SELECT * FROM erp.vendas_itens WHERE empresa_id = $1 AND venda_id = $2 AND id = $3 AND excluido_em IS NULL FOR UPDATE`,
-        [input.tenantId, input.saleId, requested.item_id],
+    return runErpSystemEffects(client, 'erp.vendas.gerenciar', () => deliverLockedSaleItems(client, input, sale, requestHash));
+  });
+}
+/** Entrega dos itens informados da venda já carregada e travada: baixa reserva e saldo e gera o documento de saída. */
+async function deliverLockedSaleItems(
+  client: SQLClient,
+  input: ActorInput & { saleId: number; values: PartialStockActionInput; idempotencyKey: string },
+  sale: Record<string, unknown>,
+  requestHash: string,
+) {
+  const groups = new Map<
+    number,
+    Array<{
+      produtoId: number;
+      quantidade: number;
+      custoUnitario: number;
+      vendaItemId: number;
+      lote?: string | null;
+      series?: string[] | null;
+    }>
+  >();
+  for (const requested of input.values.items) {
+    const itemResult = await client.query(
+      `SELECT * FROM erp.vendas_itens WHERE empresa_id = $1 AND venda_id = $2 AND id = $3 AND excluido_em IS NULL FOR UPDATE`,
+      [input.tenantId, input.saleId, requested.item_id],
+    );
+    const item = itemResult.rows[0];
+    if (!item)
+      throw new ErpDomainError(
+        "SALE_ITEM_NOT_FOUND",
+        "Item da venda não encontrado.",
+        404,
       );
-      const item = itemResult.rows[0];
-      if (!item)
-        throw new ErpDomainError(
-          "SALE_ITEM_NOT_FOUND",
-          "Item da venda não encontrado.",
-          404,
-        );
-      const pending =
-        Number(item.quantidade) - Number(item.quantidade_atendida || 0);
-      if (requested.quantidade > pending + 0.0001)
-        throw new ErpDomainError(
-          "QUANTITY_EXCEEDS_PENDING",
-          `Quantidade excede o saldo pendente de ${String(item.descricao)}.`,
-          422,
-        );
-      const reservations = await client.query(
-        `SELECT * FROM erp.reservas_estoque WHERE empresa_id = $1 AND venda_id = $2 AND venda_item_id = $3 AND status = 'ativa' FOR UPDATE`,
-        [input.tenantId, input.saleId, item.id],
+    const pending =
+      Number(item.quantidade) - Number(item.quantidade_atendida || 0);
+    if (requested.quantidade > pending + 0.0001)
+      throw new ErpDomainError(
+        "QUANTITY_EXCEEDS_PENDING",
+        `Quantidade excede o saldo pendente de ${String(item.descricao)}.`,
+        422,
       );
-      if (requested.local_estoque_id && reservations.rows.some(reservation => Number(reservation.local_estoque_id) !== Number(requested.local_estoque_id))) {
-        throw new ErpDomainError('SALE_STOCK_LOCATION_MISMATCH', 'O local informado é diferente do local reservado nesta venda. Utilize o local da reserva para registrar a entrega.', 409);
-      }
-      if (reservations.rows.length) {
-        for (const localId of new Set(reservations.rows.map(reservation => Number(reservation.local_estoque_id))))
-          await resolveStockLocation(client, { ...input, localEstoqueId: localId, use: 'venda' });
-      }
-      for (const reservation of reservations.rows) {
-        const movementQuantity = Number(
-          (
-            (requested.quantidade / Number(item.quantidade)) *
-            Number(reservation.quantidade)
-          ).toFixed(4),
-        );
-        const locationId = Number(reservation.local_estoque_id);
-        const group = groups.get(locationId) || [];
-        group.push({
-          produtoId: Number(reservation.produto_id),
-          quantidade: movementQuantity,
-          custoUnitario: Number(item.custo_unitario || 0),
-          vendaItemId: Number(item.id),
-          // Lote preferido e números de série valem para o próprio produto (não para os componentes de kit).
-          ...(Number(reservation.produto_id) === Number(item.produto_id) ? { lote: requested.lote || null, series: requested.series?.length ? requested.series : null } : {}),
-        });
-        groups.set(locationId, group);
-        await client.query(
-          `UPDATE erp.saldos_estoque SET quantidade_reservada = greatest(0, quantidade_reservada - $4), versao = versao + 1
-           WHERE empresa_id = $1 AND produto_id = $2 AND local_estoque_id = $3`,
-          [
-            input.tenantId,
-            reservation.produto_id,
-            locationId,
-            movementQuantity,
-          ],
-        );
-        const attended =
-          Number(reservation.quantidade_atendida || 0) + movementQuantity;
-        await client.query(
-          `UPDATE erp.reservas_estoque SET quantidade_atendida = $3,
-             status = CASE WHEN $3 >= quantidade THEN 'atendida' ELSE status END,
-             encerrada_em = CASE WHEN $3 >= quantidade THEN now() ELSE encerrada_em END,
-             atualizado_por = $4 WHERE empresa_id = $1 AND id = $2`,
-          [input.tenantId, reservation.id, attended, input.actorId],
-        );
-      }
+    const reservations = await client.query(
+      `SELECT * FROM erp.reservas_estoque WHERE empresa_id = $1 AND venda_id = $2 AND venda_item_id = $3 AND status = 'ativa' FOR UPDATE`,
+      [input.tenantId, input.saleId, item.id],
+    );
+    if (requested.local_estoque_id && reservations.rows.some(reservation => Number(reservation.local_estoque_id) !== Number(requested.local_estoque_id))) {
+      throw new ErpDomainError('SALE_STOCK_LOCATION_MISMATCH', 'O local informado é diferente do local reservado nesta venda. Utilize o local da reserva para registrar a entrega.', 409);
+    }
+    if (reservations.rows.length) {
+      for (const localId of new Set(reservations.rows.map(reservation => Number(reservation.local_estoque_id))))
+        await resolveStockLocation(client, { ...input, localEstoqueId: localId, use: 'venda' });
+    }
+    for (const reservation of reservations.rows) {
+      const movementQuantity = Number(
+        (
+          (requested.quantidade / Number(item.quantidade)) *
+          Number(reservation.quantidade)
+        ).toFixed(4),
+      );
+      const locationId = Number(reservation.local_estoque_id);
+      const group = groups.get(locationId) || [];
+      group.push({
+        produtoId: Number(reservation.produto_id),
+        quantidade: movementQuantity,
+        custoUnitario: Number(item.custo_unitario || 0),
+        vendaItemId: Number(item.id),
+        // Lote preferido e números de série valem para o próprio produto (não para os componentes de kit).
+        ...(Number(reservation.produto_id) === Number(item.produto_id) ? { lote: requested.lote || null, series: requested.series?.length ? requested.series : null } : {}),
+      });
+      groups.set(locationId, group);
       await client.query(
-        `UPDATE erp.vendas_itens SET quantidade_atendida = quantidade_atendida + $4, atualizado_por = $5
-         WHERE empresa_id = $1 AND venda_id = $2 AND id = $3`,
+        `UPDATE erp.saldos_estoque SET quantidade_reservada = greatest(0, quantidade_reservada - $4), versao = versao + 1
+         WHERE empresa_id = $1 AND produto_id = $2 AND local_estoque_id = $3`,
         [
           input.tenantId,
-          input.saleId,
-          item.id,
-          requested.quantidade,
-          input.actorId,
+          reservation.produto_id,
+          locationId,
+          movementQuantity,
         ],
       );
-    }
-    const documents: Record<string, unknown>[] = [];
-    let groupIndex = 0;
-    for (const [locationId, items] of groups) {
-      documents.push(
-        await createFinalStockDocument(client, {
-          tenantId: input.tenantId,
-          actorId: input.actorId,
-          tipo: "saida",
-          localEstoqueId: locationId,
-          entidadeId: Number(sale.cliente_id),
-          vendaId: input.saleId,
-          motivo: input.values.observacoes || "Atendimento parcial de venda",
-          chaveIdempotencia: `${input.idempotencyKey}:local:${locationId}:${groupIndex++}`,
-          items,
-          movementType: "saida",
-          originType: "venda",
-        }),
+      const attended =
+        Number(reservation.quantidade_atendida || 0) + movementQuantity;
+      await client.query(
+        `UPDATE erp.reservas_estoque SET quantidade_atendida = $3,
+           status = CASE WHEN $3 >= quantidade THEN 'atendida' ELSE status END,
+           encerrada_em = CASE WHEN $3 >= quantidade THEN now() ELSE encerrada_em END,
+           atualizado_por = $4 WHERE empresa_id = $1 AND id = $2`,
+        [input.tenantId, reservation.id, attended, input.actorId],
       );
     }
-    const pendingResult = await client.query(
-      `SELECT count(*) FILTER (WHERE produto_id IS NOT NULL AND quantidade_atendida < quantidade)::int AS pendentes
-       FROM erp.vendas_itens WHERE empresa_id = $1 AND venda_id = $2 AND excluido_em IS NULL`,
-      [input.tenantId, input.saleId],
-    );
-    const complete = Number(pendingResult.rows[0]?.pendentes || 0) === 0;
-    const nextAttendanceStatus = complete ? "atendido" : "parcial";
     await client.query(
-      `UPDATE erp.vendas SET atendimento_status = $3,
-         atendida_em = CASE WHEN $3 = 'atendido' THEN now() ELSE atendida_em END,
-         versao = versao + 1, atualizado_por = $4 WHERE empresa_id = $1 AND id = $2`,
-      [input.tenantId, input.saleId, nextAttendanceStatus, input.actorId],
-    );
-    const result = { documents, status: "confirmada", atendimento_status: nextAttendanceStatus };
-    await client.query(
-      `INSERT INTO erp.vendas_eventos (empresa_id, venda_id, evento, status_anterior, status_novo, versao, dados, criado_por)
-       SELECT $1,$2,$3,$4,$5,versao,$6::jsonb,$7 FROM erp.vendas WHERE empresa_id = $1 AND id = $2`,
+      `UPDATE erp.vendas_itens SET quantidade_atendida = quantidade_atendida + $4, atualizado_por = $5
+       WHERE empresa_id = $1 AND venda_id = $2 AND id = $3`,
       [
         input.tenantId,
         input.saleId,
-        complete ? "atendimento_concluido" : "atendimento_parcial",
-        sale.status,
-        sale.status,
-        json({ documents, atendimento_status: nextAttendanceStatus, atendimento_chave: input.idempotencyKey, atendimento_hash: requestHash, atendimento_resultado: result }),
+        item.id,
+        requested.quantidade,
         input.actorId,
       ],
     );
-    return result;
-  });
+  }
+  const documents: Record<string, unknown>[] = [];
+  let groupIndex = 0;
+  for (const [locationId, items] of groups) {
+    documents.push(
+      await createFinalStockDocument(client, {
+        tenantId: input.tenantId,
+        actorId: input.actorId,
+        tipo: "saida",
+        localEstoqueId: locationId,
+        entidadeId: Number(sale.cliente_id),
+        vendaId: input.saleId,
+        motivo: input.values.observacoes || "Atendimento parcial de venda",
+        chaveIdempotencia: `${input.idempotencyKey}:local:${locationId}:${groupIndex++}`,
+        items,
+        movementType: "saida",
+        originType: "venda",
+      }),
+    );
+  }
+  const pendingResult = await client.query(
+    `SELECT count(*) FILTER (WHERE produto_id IS NOT NULL AND quantidade_atendida < quantidade)::int AS pendentes
+     FROM erp.vendas_itens WHERE empresa_id = $1 AND venda_id = $2 AND excluido_em IS NULL`,
+    [input.tenantId, input.saleId],
+  );
+  const complete = Number(pendingResult.rows[0]?.pendentes || 0) === 0;
+  const nextAttendanceStatus = complete ? "atendido" : "parcial";
+  await client.query(
+    `UPDATE erp.vendas SET atendimento_status = $3,
+       atendida_em = CASE WHEN $3 = 'atendido' THEN now() ELSE atendida_em END,
+       versao = versao + 1, atualizado_por = $4 WHERE empresa_id = $1 AND id = $2`,
+    [input.tenantId, input.saleId, nextAttendanceStatus, input.actorId],
+  );
+  const result = { documents, status: "confirmada", atendimento_status: nextAttendanceStatus };
+  await client.query(
+    `INSERT INTO erp.vendas_eventos (empresa_id, venda_id, evento, status_anterior, status_novo, versao, dados, criado_por)
+     SELECT $1,$2,$3,$4,$5,versao,$6::jsonb,$7 FROM erp.vendas WHERE empresa_id = $1 AND id = $2`,
+    [
+      input.tenantId,
+      input.saleId,
+      complete ? "atendimento_concluido" : "atendimento_parcial",
+      sale.status,
+      sale.status,
+      json({ documents, atendimento_status: nextAttendanceStatus, atendimento_chave: input.idempotencyKey, atendimento_hash: requestHash, atendimento_resultado: result }),
+      input.actorId,
+    ],
+  );
+  return result;
 }
 
 export async function preflightSaleFiscal(

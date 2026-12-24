@@ -38,7 +38,7 @@ export function BudgetPage({ comparisonOnly = false }: { comparisonOnly?: boolea
       setBudgets(body.records)
       setSelected(current => current && body.records.some(item => item.id === current) ? current : body.records[0]?.id || '')
       const [receitas, despesas] = await Promise.all(['receita', 'despesa'].map(tipo =>
-        erpJson<{ options: Array<{ value: string; label: string }> }>(`/api/erp/catalogos/categorias?tipo=${tipo}&identificador=id`).catch(() => ({ options: [] }))))
+        erpJson<{ options: Array<{ value: string; label: string }> }>(`/api/erp/catalogos/categorias?tipo=${tipo}&identificador=id`)))
       setCategories([...receitas.options.map(o => ({ id: o.value, nome: o.label, tipo: 'receita' })), ...despesas.options.map(o => ({ id: o.value, nome: o.label, tipo: 'despesa' }))])
     } catch (loadError) { setError(errorMessage(loadError, 'Não foi possível carregar os orçamentos.')) }
     finally { setLoading(false) }

@@ -23,6 +23,43 @@ const transactionStorage = new AsyncLocalStorage<{
   portalContador?: boolean;
 }>();
 
+/** Transacao cujos efeitos automaticos rodam, neste momento, com o papel do servidor. */
+const systemEffectsStorage = new AsyncLocalStorage<object>();
+/** Aplica empresa e pessoa na transacao aberta; a conferencia da capacidade le esse contexto. */
+const contextAppliers = new WeakMap<object, () => Promise<void>>();
+
+/**
+ * Efeitos automaticos de uma operacao em outras areas (ex.: confirmar a venda gera as parcelas e reserva o estoque).
+ * Quem executa precisa da capacidade da operacao, conferida aqui no banco, e nao a de cada area atingida: sob o papel
+ * restrito, o RLS esconderia essas linhas e a gravacao "daria certo" sem alterar nada.
+ *
+ * Regras de uso: carregue e trave o documento ANTES, fora daqui (e ali que valem o escopo por vendedor e o acesso ao
+ * modulo), e passe somente os efeitos dele em `fn`. A empresa continua conferida em toda consulta.
+ */
+export async function runErpSystemEffects<T>(
+  client: Pick<SQLClient, "query">,
+  capability: string,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const context = getErpDatabaseContext();
+  // Sem contexto de pessoa (rotinas do servidor), a transacao ja usa o papel do servidor.
+  if (!context) return fn();
+  await contextAppliers.get(client)?.();
+  const allowed =
+    !context.portalContador &&
+    (
+      await client.query(
+        "SELECT shared.has_erp_capability($1::bigint, $2::text) AS ok",
+        [context.tenantId, capability],
+      )
+    ).rows[0]?.ok === true;
+  if (!allowed)
+    throw Object.assign(new Error(`Sem a capacidade ${capability}.`), {
+      code: "42501",
+    });
+  return systemEffectsStorage.run(client, fn);
+}
+
 /** Reutiliza uma transacao aberta; operacoes compostas nao podem confirmar parcialmente. */
 export function runWithErpTransactionClient<T>(
   client: SQLClient,
@@ -206,7 +243,8 @@ export async function withTransaction<T>(
   // O contexto da empresa vale para a transação inteira: aplica uma vez e só alterna o papel
   // quando uma consulta fora do schema erp (shared/plugin) precisa do papel do servidor.
   let configured = false,
-    restricted = false;
+    restricted = false,
+    systemEffects = false;
   async function restrict(context: NonNullable<typeof transactionContext>) {
     if (restricted) return;
     if (configured)
@@ -216,6 +254,11 @@ export async function withTransaction<T>(
       configured = true;
     }
     restricted = true;
+  }
+  async function unrestrict() {
+    if (!restricted) return;
+    await rawClient.query("RESET ROLE");
+    restricted = false;
   }
   const client: SQLClient = {
     async query(sql, params) {
@@ -228,14 +271,17 @@ export async function withTransaction<T>(
         throw new Error("O contexto autenticado mudou durante a transacao.");
       }
       if (/\berp\.[a-z_][a-z0-9_]*/i.test(sql) && context) {
-        await restrict(context);
+        if (systemEffectsStorage.getStore() === client) {
+          if (!configured) await restrict(context);
+          await unrestrict();
+          systemEffects = true;
+        } else await restrict(context);
         return (await rawClient.query(sql, params)) as {
           rows: Record<string, unknown>[];
         };
       }
       if (restricted && !/^\s*(BEGIN|COMMIT|ROLLBACK)\b/i.test(sql)) {
-        await rawClient.query("RESET ROLE");
-        restricted = false;
+        await unrestrict();
       }
       return rawClient.query(sql, params) as Promise<{
         rows: Record<string, unknown>[];
@@ -243,12 +289,20 @@ export async function withTransaction<T>(
     },
     release: () => rawClient.release(),
   };
+  if (transactionContext)
+    contextAppliers.set(client, async () => {
+      if (!configured) await restrict(transactionContext);
+    });
   try {
     await client.query("BEGIN");
     try {
       const result = await fn(client);
-      // Constraints diferidas tambem devem executar sob o contexto restrito.
-      if (transactionContext) await restrict(transactionContext);
+      // Constraints diferidas tambem devem executar sob o contexto restrito, exceto quando houve efeitos em outras
+      // areas: ali a conferencia precisa enxergar as linhas que a propria operacao gravou.
+      if (transactionContext) {
+        if (systemEffects) await unrestrict();
+        else await restrict(transactionContext);
+      }
       await client.query("COMMIT");
       return result;
     } catch (err) {

@@ -13,7 +13,7 @@ import type { ErpEntityRecord } from '@/products/erp/shared/types'
 import { accountingLink } from '../contabilidade/accountingRepository'
 import { FINANCIAL_CATEGORY_LEAF_SQL, financialCategoryClassification } from '../financeiro/receivablesPayablesRepository'
 import { saveRegistrationRelations } from './registrationRelations'
-import { activeFromStatus, appendPagination, appendSearch, appendStatusFilter, appendTipoFilter, assertRequired, displayPersonType, editableModuleTables, money, normalizePersonType, numericId, optionalNumericId, optionalText, resolveCategoryId, saveEntityCategory, text, type CreateInput, type EditableModuleId, type ListInput, type UpdateInput } from '../core/repositoryCore'
+import { activeFromStatus, appendPagination, appendRecordTypeFilter, appendSearch, appendStatusFilter, appendTipoFilter, assertRequired, displayPersonType, editableModuleTables, money, normalizePersonType, numericId, optionalNumericId, optionalText, resolveCategoryId, saveEntityCategory, text, type CreateInput, type EditableModuleId, type ListInput, type UpdateInput } from '../core/repositoryCore'
 
 type EntityRoleModuleId = 'clientes' | 'fornecedores' | 'vendedores' | 'transportadoras'
 export function isEntityRoleModule(entityId: ErpConnectedModuleId): entityId is EntityRoleModuleId {
@@ -208,7 +208,7 @@ export async function listRegistrationCategoryRecords(input: ListInput): Promise
      )
      SELECT id, nome, tipo, ativo, versao, descricao, categoria_pai, itens, ordem_arvore, count(*) OVER ()::int AS __total
      FROM rows
-     WHERE true${appendSearch(params, input.query)}${appendStatusFilter(input.filters)}${appendTipoFilter(params, input.filters)}
+     WHERE true${appendSearch(params, input.query)}${appendStatusFilter(input.filters)}${appendRecordTypeFilter(params, input.filters)}
      ORDER BY tipo, ordem_arvore${appendPagination(params, input)}`,
     params,
   )
@@ -272,7 +272,7 @@ export async function listCategoryRecords(input: ListInput): Promise<ErpEntityRe
      SELECT id, nome, descricao, tipo, versao, itens, ativo, categoria_pai, grupo_dre, conta_contabil, ordem_arvore,
        count(*) OVER ()::int AS __total
      FROM rows
-     WHERE true${appendSearch(params, input.query)}${appendStatusFilter(input.filters)}${appendTipoFilter(params, input.filters)}
+     WHERE true${appendSearch(params, input.query)}${appendStatusFilter(input.filters)}${appendRecordTypeFilter(params, input.filters)}
      ORDER BY tipo DESC, ordem_arvore ASC${appendPagination(params, input)}`,
     params,
   )

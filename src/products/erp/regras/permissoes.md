@@ -18,6 +18,7 @@ Quem pode fazer o quê no ERP. Caminhos relativos a `src/products/erp/server/` s
 | PE-04 | Vínculo suspenso, empresa ou usuário inativos não acessam nada. | banco: `shared.is_tenant_member()` | "Vínculo com a empresa revogado." | ❌ |
 | PE-05 | Pelo chat, a permissão é conferida na prévia **e de novo na confirmação** (permissão revogada no meio é recusada). | `mcpcore/domains/erp/actions/approvalRepository.ts` → `assertCurrentAccess()` | "Permissão revogada." | ❌ |
 | PE-06 | Ações com mais de uma área exigem todas as capacidades: devolução de compra (compras + financeiro + estoque), receber compra (compras + estoque), excluir cadastro (consulta de todas as áreas), liberar crédito (financeiro). | CP-42, CD-31, VD-23; chat: `proposalCapabilities()` | "… exige permissão de …" | 🧪 |
+| PE-07 | Efeito automático em outra área não exige a capacidade dela: confirmar, entregar e cancelar venda (financeiro e estoque), confirmar e cancelar compra (financeiro), pagar comissão e lançar título (trava do cadastro). O documento é carregado antes, com o acesso da pessoa (vale o escopo "próprias vendas"); só os efeitos rodam com o papel do servidor. Sem isso o RLS esconderia as linhas e a gravação "daria certo" sem alterar nada, inclusive nas travas de pagamento e entrega. | `src/lib/postgres.ts` → `runErpSystemEffects()` | "Você não tem permissão para esta operação." | 🧪 `api-http-smoke.mjs` ("Perfis Vendas, Compras e Financeiro") |
 
 ## Perfis padrão
 

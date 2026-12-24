@@ -1,6 +1,6 @@
 import {validarParcelas} from '../../regras/geral'
 import {exigirRegra} from './exigirRegra'
-import type { SQLClient } from '@/lib/postgres'
+import { runErpSystemEffects, type SQLClient } from '@/lib/postgres'
 import { assertErpPeriodOpen } from '../contabilidade/periodRepository'
 import { ErpDomainError } from '../../shared/erpErrors'
 
@@ -8,7 +8,7 @@ export type FinancialSide='pagar'|'receber'
 export async function classifyExpenseWithClient(client:SQLClient,tenantId:number,actorId:number,id:number,categoryId:number){
   const title=(await client.query('SELECT * FROM erp.contas_pagar WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL FOR UPDATE',[tenantId,id])).rows[0]
   if(!title||title.origem!=='manual'||['cancelado','renegociado'].includes(String(title.status)))throw new ErpDomainError('INVALID_STATE','Título manual não disponível para classificação.',409)
-  const category=(await client.query("SELECT id FROM erp.categorias WHERE empresa_id=$1 AND id=$2 AND tipo='despesa' AND ativo AND excluido_em IS NULL AND NOT EXISTS(SELECT 1 FROM erp.categorias child WHERE child.empresa_id=$1 AND child.categoria_pai_id=$2 AND child.ativo AND child.excluido_em IS NULL) FOR SHARE",[tenantId,categoryId])).rows[0]
+  const category=(await runErpSystemEffects(client,'erp.financeiro.gerenciar',()=>client.query("SELECT id FROM erp.categorias WHERE empresa_id=$1 AND id=$2 AND tipo='despesa' AND ativo AND excluido_em IS NULL AND NOT EXISTS(SELECT 1 FROM erp.categorias child WHERE child.empresa_id=$1 AND child.categoria_pai_id=$2 AND child.ativo AND child.excluido_em IS NULL) FOR SHARE",[tenantId,categoryId]))).rows[0]
   if(!category)throw new ErpDomainError('VALIDATION_ERROR','Categoria de despesa indisponível.',422)
   if((await client.query('SELECT id FROM erp.rateios_financeiros WHERE empresa_id=$1 AND conta_pagar_id=$2 LIMIT 1',[tenantId,id])).rows[0])throw new ErpDomainError('INVALID_STATE','Título com rateio exige revisão no ERP.',409)
   const parts=(await client.query('SELECT data_vencimento,id FROM erp.contas_pagar_parcelas WHERE empresa_id=$1 AND conta_pagar_id=$2 ORDER BY id FOR UPDATE',[tenantId,id])).rows
@@ -21,7 +21,14 @@ export async function classifyExpenseWithClient(client:SQLClient,tenantId:number
   await titleEvent(client,tenantId,actorId,'pagar',id,'classificada_chat',{categoria_anterior:title.categoria_id,categoria_id:categoryId})
 }
 const fail=(message:string):never=>{throw new ErpDomainError('VALIDATION_ERROR',message,409)}
+/**
+ * Confere e trava (FOR SHARE) o que o título referencia. No banco, travar um cadastro exige poder alterá-lo, e o
+ * Financeiro não altera cadastros: por isso a trava roda como efeito da operação, com a capacidade do financeiro.
+ */
 export async function validateFinancialReferences(client:Pick<SQLClient,'query'>,tenantId:number,side:FinancialSide,values:Record<string,unknown>,lock=true) {
+  return lock?runErpSystemEffects(client,'erp.financeiro.gerenciar',()=>checkFinancialReferences(client,tenantId,side,values,true)):checkFinancialReferences(client,tenantId,side,values,false)
+}
+async function checkFinancialReferences(client:Pick<SQLClient,'query'>,tenantId:number,side:FinancialSide,values:Record<string,unknown>,lock:boolean) {
   const party=side==='pagar'?'fornecedor':'cliente'
   const r=await client.query(`SELECT id FROM erp.entidades WHERE empresa_id=$1 AND id=$2 AND eh_${party} AND ativo AND excluido_em IS NULL${lock?' FOR SHARE':''}`,[tenantId,values[party+'_id']])
   if(!r.rows[0])fail('Escolha um '+party+' ativo desta empresa.')
