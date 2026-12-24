@@ -83,6 +83,8 @@ async function restoreCatalog(catalog = baseCatalog) {
   for (const r of catalog.perfis ?? []) await db.query('INSERT INTO shared.perfis_acesso (id, nome) VALUES ($1, $2) ON CONFLICT DO NOTHING', [r.id, r.nome]);
   for (const r of catalog.permissoes ?? []) await db.query('INSERT INTO shared.permissoes_perfil (perfil_acesso_id, capability) VALUES ($1, $2) ON CONFLICT DO NOTHING', [r.perfil_acesso_id, r.capability]);
   await db.exec('GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA erp TO erp_runtime,authenticated; GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA shared TO erp_runtime,authenticated;');
+  // Como na produção: o papel das consultas ao ERP não acessa o esquema shared (as políticas usam as funções dele por dentro).
+  await db.exec('REVOKE USAGE ON SCHEMA shared FROM erp_runtime');
 }
 
 

@@ -1,6 +1,6 @@
 import {randomBytes} from 'node:crypto'
 import {z} from 'zod'
-import {runQuery,withTransaction,type SQLClient} from '@/lib/postgres'
+import {runErpSystemEffects,runQuery,withTransaction,type SQLClient} from '@/lib/postgres'
 import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
 import {ErpDomainError} from '../../shared/erpErrors'
 import {decryptText,encryptText} from './certificados'
@@ -47,8 +47,11 @@ export async function saveProviderCredential(company:number,actor:number,input:u
  if(!ctx||ctx.readOnly||ctx.tenantId!==company||ctx.userId!==actor)throw new ErpDomainError('FORBIDDEN','Contexto fiscal autenticado inválido.',403)
  const data=credentialInputSchema.parse(input)
  // Permissão conferida antes de falar com o provedor (o cadastro do aviso é um efeito externo).
- const [allowed]=await runQuery<{ok:boolean}>(`SELECT shared.has_erp_capability(empresa_id,'erp.configuracoes.gerenciar') AS ok FROM (SELECT $1::bigint AS empresa_id) contexto`,[company])
- if(!allowed?.ok)throw new ErpDomainError('FORBIDDEN','Só quem gerencia as configurações da empresa pode cadastrar a chave do provedor.',403)
+ const allowed=await withTransaction(client=>runErpSystemEffects(client,'erp.configuracoes.gerenciar',async()=>true)).catch(error=>{
+  if((error as {code?:string}).code==='42501')return false
+  throw error
+ })
+ if(!allowed)throw new ErpDomainError('FORBIDDEN','Só quem gerencia as configurações da empresa pode cadastrar a chave do provedor.',403)
  const provider=findFiscalProvider(data.provedor)
  if(!provider||provider.simulated||!provider.configureWebhook)throw new ErpDomainError('PROVIDER_UNAVAILABLE','Provedor fiscal indisponível.',503)
  const [config]=await runQuery<Row>('SELECT id FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1',[company])
