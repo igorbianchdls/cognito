@@ -2,7 +2,7 @@ import type { OperationFilterOptions, OperationKpiOptions } from '../core/operat
 import { validarEntrega } from '../../regras/vendas'
 import { exigirRegra } from '../core/exigirRegra'
 import { validarDataMovimento, validarReservaEstoque, validarSaidaEstoque } from '../../regras/estoque'
-import { runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
+import { runQuery, runErpSystemEffects, withTransaction, type SQLClient } from '@/lib/postgres'
 import type { ErpOperationListInput, ErpOperationPage } from '@/products/erp/server/core/operationsRepository'
 import { assertErpPeriodOpen } from '@/products/erp/server/contabilidade/periodRepository'
 import { createHash } from 'node:crypto'
@@ -467,59 +467,63 @@ export async function attendStockForSale(input: ActorInput & { saleId: number })
     if (sale.atendimento_status === 'atendido') return { id: String(sale.id), status: 'confirmada', atendimento_status: 'atendido' }
     // VD-30 (regras/vendas.ts): mesma regra e mensagem da entrega parcial da tela.
     exigirRegra(validarEntrega({ situacao: String(sale.status), entrega: String(sale.atendimento_status) }))
-
-    const reservations = await client.query(
-      `SELECT * FROM erp.reservas_estoque
-       WHERE empresa_id = $1 AND venda_id = $2 AND status = 'ativa' FOR UPDATE`,
-      [input.tenantId, input.saleId],
-    )
-    for (const reservation of reservations.rows) {
-      await lockStockBalance(client, input.tenantId, Number(reservation.produto_id), Number(reservation.local_estoque_id), true)
-      await client.query(
-        `UPDATE erp.saldos_estoque SET quantidade_reservada = quantidade_reservada - $4,
-           atualizado_em = now(), versao = versao + 1
-         WHERE empresa_id = $1 AND produto_id = $2 AND local_estoque_id = $3`,
-        [input.tenantId, reservation.produto_id, reservation.local_estoque_id, Number(reservation.quantidade) - Number(reservation.quantidade_atendida || 0)],
-      )
-      await applyStockMovement(client, {
-        ...input,
-        produtoId: Number(reservation.produto_id),
-        localEstoqueId: Number(reservation.local_estoque_id),
-        quantidade: -(Number(reservation.quantidade) - Number(reservation.quantidade_atendida || 0)),
-        tipo: 'saida',
-        origemTipo: 'venda',
-        origemId: input.saleId,
-        historical: true,
-        chaveIdempotencia: `venda:${input.saleId}:reserva:${String(reservation.id)}:saida`,
-      })
-      await client.query(
-        `UPDATE erp.reservas_estoque SET status = 'atendida', quantidade_atendida = quantidade,
-           encerrada_em = now(), atualizado_por = $3
-         WHERE empresa_id = $1 AND id = $2`,
-        [input.tenantId, reservation.id, input.actorId],
-      )
-    }
-    // Full delivery: every product item is delivered (the ERP screen's partial delivery keeps these per item).
-    await client.query(
-      `UPDATE erp.vendas_itens SET quantidade_atendida = quantidade, atualizado_por = $3
-       WHERE empresa_id = $1 AND venda_id = $2 AND produto_id IS NOT NULL AND excluido_em IS NULL AND quantidade_atendida < quantidade`,
-      [input.tenantId, input.saleId, input.actorId],
-    )
-    const updated = await client.query(
-      `UPDATE erp.vendas SET atendimento_status = 'atendido', atendida_em = COALESCE(atendida_em, now()),
-         versao = versao + 1, atualizado_por = $3
-       WHERE empresa_id = $1 AND id = $2 RETURNING id::text, status, atendimento_status, fiscal_status, versao`,
-      [input.tenantId, input.saleId, input.actorId],
-    )
-    await client.query(
-      `INSERT INTO erp.vendas_eventos
-         (empresa_id, venda_id, evento, status_anterior, status_novo, versao, dados, criado_por)
-       VALUES ($1, $2, 'atendimento_concluido', 'confirmada', 'confirmada', $3, $4::jsonb, $5)`,
-      [input.tenantId, input.saleId, Number(updated.rows[0].versao),
-        JSON.stringify({ movimenta_estoque: reservations.rows.length > 0 }), input.actorId],
-    )
-    return updated.rows[0]
+    return runErpSystemEffects(client, 'erp.vendas.gerenciar', () => deliverLockedSale(client, input))
   })
+}
+/** Baixa do estoque reservado e fechamento da entrega da venda já carregada e travada. */
+async function deliverLockedSale(client: SQLClient, input: ActorInput & { saleId: number }) {
+
+  const reservations = await client.query(
+    `SELECT * FROM erp.reservas_estoque
+     WHERE empresa_id = $1 AND venda_id = $2 AND status = 'ativa' FOR UPDATE`,
+    [input.tenantId, input.saleId],
+  )
+  for (const reservation of reservations.rows) {
+    await lockStockBalance(client, input.tenantId, Number(reservation.produto_id), Number(reservation.local_estoque_id), true)
+    await client.query(
+      `UPDATE erp.saldos_estoque SET quantidade_reservada = quantidade_reservada - $4,
+         atualizado_em = now(), versao = versao + 1
+       WHERE empresa_id = $1 AND produto_id = $2 AND local_estoque_id = $3`,
+      [input.tenantId, reservation.produto_id, reservation.local_estoque_id, Number(reservation.quantidade) - Number(reservation.quantidade_atendida || 0)],
+    )
+    await applyStockMovement(client, {
+      ...input,
+      produtoId: Number(reservation.produto_id),
+      localEstoqueId: Number(reservation.local_estoque_id),
+      quantidade: -(Number(reservation.quantidade) - Number(reservation.quantidade_atendida || 0)),
+      tipo: 'saida',
+      origemTipo: 'venda',
+      origemId: input.saleId,
+      historical: true,
+      chaveIdempotencia: `venda:${input.saleId}:reserva:${String(reservation.id)}:saida`,
+    })
+    await client.query(
+      `UPDATE erp.reservas_estoque SET status = 'atendida', quantidade_atendida = quantidade,
+         encerrada_em = now(), atualizado_por = $3
+       WHERE empresa_id = $1 AND id = $2`,
+      [input.tenantId, reservation.id, input.actorId],
+    )
+  }
+  // Full delivery: every product item is delivered (the ERP screen's partial delivery keeps these per item).
+  await client.query(
+    `UPDATE erp.vendas_itens SET quantidade_atendida = quantidade, atualizado_por = $3
+     WHERE empresa_id = $1 AND venda_id = $2 AND produto_id IS NOT NULL AND excluido_em IS NULL AND quantidade_atendida < quantidade`,
+    [input.tenantId, input.saleId, input.actorId],
+  )
+  const updated = await client.query(
+    `UPDATE erp.vendas SET atendimento_status = 'atendido', atendida_em = COALESCE(atendida_em, now()),
+       versao = versao + 1, atualizado_por = $3
+     WHERE empresa_id = $1 AND id = $2 RETURNING id::text, status, atendimento_status, fiscal_status, versao`,
+    [input.tenantId, input.saleId, input.actorId],
+  )
+  await client.query(
+    `INSERT INTO erp.vendas_eventos
+       (empresa_id, venda_id, evento, status_anterior, status_novo, versao, dados, criado_por)
+     VALUES ($1, $2, 'atendimento_concluido', 'confirmada', 'confirmada', $3, $4::jsonb, $5)`,
+    [input.tenantId, input.saleId, Number(updated.rows[0].versao),
+      JSON.stringify({ movimenta_estoque: reservations.rows.length > 0 }), input.actorId],
+  )
+  return updated.rows[0]
 }
 
 export async function receiveStockForPurchase(client: Pick<SQLClient, 'query'>, input: ActorInput & { purchaseId: number }) {

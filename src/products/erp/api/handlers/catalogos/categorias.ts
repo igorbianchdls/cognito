@@ -2,11 +2,12 @@ import { withErpHttp } from '@/products/erp/api/http/handler'
 import { erpFailure } from "@/products/erp/api/http/responses"
 import { NextResponse } from 'next/server'
 
-import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
+import { resolveErpApiAnyAccess } from '@/products/erp/api/http/access'
 import { listErpCategoryOptions, listFinancialCategoryStructure, listRegistrationCategoryRoots } from '@/products/erp/server/core/repository'
 
  async function handleGET(request: Request) {
-  const tenant = await resolveErpAccess('erp.cadastros.visualizar')
+  // O Financeiro classifica e orça por categoria, mesmo sem acesso aos cadastros.
+  const tenant = await resolveErpApiAnyAccess(['erp.cadastros.visualizar', 'erp.financeiro.visualizar'])
   if (!tenant) return erpFailure('Acesso negado.', 403)
   const type = new URL(request.url).searchParams.get('tipo') || undefined
   // Tela de categorias financeiras: grupos da DRE e categorias principais.

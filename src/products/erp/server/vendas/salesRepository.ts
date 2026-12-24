@@ -6,7 +6,7 @@ import { tipoDaVenda, validarCancelamentoVenda, validarConfirmacaoFinanceira, va
 import { conferirVersao, versaoMudou } from '../../regras/geral'
 import { validarParcelas } from '../../regras/geral'
 import { exigirRegra } from '../core/exigirRegra'
-import { runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
+import { runQuery, runErpSystemEffects, withTransaction, type SQLClient } from '@/lib/postgres'
 import { erpToday } from '@/products/erp/server/core/businessDate'
 import { syncDiscountApproval } from '../core/approvalsRepository'
 import { assertSaleStock } from '../core/companySettings'
@@ -318,215 +318,219 @@ export async function confirmErpSale(input: ConfirmSaleInput): Promise<ConfirmEr
     if (!sale) throw new ErpDomainError('VALIDATION_ERROR', 'Venda não encontrada.')
     if(input.expectedVersion !== undefined)exigirRegra(conferirVersao({atual:Number(saleResult.rows[0].versao),esperada:input.expectedVersion,documento:'Esta venda'}))
     exigirRegra(validarConfirmacaoFinanceira({ tipoDocumento: String(sale.tipo_documento || 'venda') })) // VD-08 (antes também no banco, BD-42)
+    return runErpSystemEffects(client, 'erp.vendas.gerenciar', () => confirmLockedSale(client, input, sale))
+  })
+}
+/** Efeitos da confirmação sobre a venda já carregada e travada: parcelas a receber, reserva de estoque, crédito e comissões. */
+async function confirmLockedSale(client: SQLClient, input: ConfirmSaleInput, sale: SaleRow): Promise<ConfirmErpSaleResult> {
 
-    if (sale.status === 'cancelada') {
-      throw new ErpDomainError('VALIDATION_ERROR', 'Venda cancelada não pode ser confirmada.')
+  if (sale.status === 'cancelada') {
+    throw new ErpDomainError('VALIDATION_ERROR', 'Venda cancelada não pode ser confirmada.')
+  }
+
+  const existingFinancial = await fetchReceivableForSale(client, input.tenantId, sale.id)
+  if (existingFinancial) {
+    if (sale.status === 'confirmada' && existingFinancial.receivable.status !== 'cancelado') {
+      return mapConfirmSaleResult(sale, existingFinancial.receivable, existingFinancial.installments)
     }
+    throw new ErpDomainError('VALIDATION_ERROR', 'Venda e conta a receber estao em estados inconsistentes e precisam ser revisadas.')
+  }
 
-    const existingFinancial = await fetchReceivableForSale(client, input.tenantId, sale.id)
-    if (existingFinancial) {
-      if (sale.status === 'confirmada' && existingFinancial.receivable.status !== 'cancelado') {
-        return mapConfirmSaleResult(sale, existingFinancial.receivable, existingFinancial.installments)
-      }
-      throw new ErpDomainError('VALIDATION_ERROR', 'Venda e conta a receber estao em estados inconsistentes e precisam ser revisadas.')
-    }
+  if (sale.status !== 'rascunho') {
+    throw new ErpDomainError('VALIDATION_ERROR', 'Venda já saiu de rascunho e ainda não possui contas a receber.')
+  }
 
-    if (sale.status !== 'rascunho') {
-      throw new ErpDomainError('VALIDATION_ERROR', 'Venda já saiu de rascunho e ainda não possui contas a receber.')
-    }
+  await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'vendas', date: dateText(sale.data_venda)! })
+  await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'financeiro', date: dateText(sale.data_venda)! })
 
-    await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'vendas', date: dateText(sale.data_venda)! })
-    await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'financeiro', date: dateText(sale.data_venda)! })
+  if (!sale.cliente_id) {
+    throw new ErpDomainError('VALIDATION_ERROR', 'Venda precisa ter cliente para ser confirmada.')
+  }
 
-    if (!sale.cliente_id) {
-      throw new ErpDomainError('VALIDATION_ERROR', 'Venda precisa ter cliente para ser confirmada.')
-    }
+  if (money(sale.total) <= 0) {
+    throw new ErpDomainError('VALIDATION_ERROR', 'Venda precisa ter total maior que zero para ser confirmada.')
+  }
 
-    if (money(sale.total) <= 0) {
-      throw new ErpDomainError('VALIDATION_ERROR', 'Venda precisa ter total maior que zero para ser confirmada.')
-    }
+  const customerResult = await client.query(
+    `SELECT
+       id,
+       nome,
+       documento,
+       email,
+       telefone,
+       celular,
+       contato_cobranca_emails,
+       contato_cobranca_whatsapp
+     FROM erp.entidades
+     WHERE empresa_id = $1
+       AND id = $2
+       AND eh_cliente = true
+       AND excluido_em IS NULL
+     LIMIT 1`,
+    [input.tenantId, sale.cliente_id],
+  )
+  const customer = customerResult.rows[0] as Record<string, unknown> | undefined
+  if (!customer) {
+    throw new ErpDomainError('VALIDATION_ERROR', 'Cliente da venda não foi encontrado ou não esta marcado como cliente.')
+  }
 
-    const customerResult = await client.query(
-      `SELECT
-         id,
-         nome,
-         documento,
-         email,
-         telefone,
-         celular,
-         contato_cobranca_emails,
-         contato_cobranca_whatsapp
-       FROM erp.entidades
-       WHERE empresa_id = $1
-         AND id = $2
-         AND eh_cliente = true
-         AND excluido_em IS NULL
-       LIMIT 1`,
-      [input.tenantId, sale.cliente_id],
-    )
-    const customer = customerResult.rows[0] as Record<string, unknown> | undefined
-    if (!customer) {
-      throw new ErpDomainError('VALIDATION_ERROR', 'Cliente da venda não foi encontrado ou não esta marcado como cliente.')
-    }
+  const itemsResult = await client.query(
+    `SELECT count(*)::int AS total,
+       count(*) FILTER (WHERE produto_id IS NOT NULL)::int AS produtos
+     FROM erp.vendas_itens
+     WHERE empresa_id = $1
+       AND venda_id = $2
+       AND excluido_em IS NULL`,
+    [input.tenantId, sale.id],
+  )
+  if (Number(itemsResult.rows[0]?.total || 0) <= 0) {
+    throw new ErpDomainError('VALIDATION_ERROR', 'Venda precisa ter pelo menos um item para ser confirmada.')
+  }
+  // Bloqueio comercial e limite de crédito do cliente (saldo em aberto + esta venda).
+  await assertCustomerCredit(client, { tenantId: input.tenantId, actorId: input.actorId, saleId: Number(sale.id), customerId: Number(sale.cliente_id),
+    saleTotal: money(sale.total), override: input.creditOverrideReason ? { motivo: input.creditOverrideReason } : null })
 
-    const itemsResult = await client.query(
-      `SELECT count(*)::int AS total,
-         count(*) FILTER (WHERE produto_id IS NOT NULL)::int AS produtos
-       FROM erp.vendas_itens
-       WHERE empresa_id = $1
-         AND venda_id = $2
-         AND excluido_em IS NULL`,
-      [input.tenantId, sale.id],
-    )
-    if (Number(itemsResult.rows[0]?.total || 0) <= 0) {
-      throw new ErpDomainError('VALIDATION_ERROR', 'Venda precisa ter pelo menos um item para ser confirmada.')
-    }
-    // Bloqueio comercial e limite de crédito do cliente (saldo em aberto + esta venda).
-    await assertCustomerCredit(client, { tenantId: input.tenantId, actorId: input.actorId, saleId: Number(sale.id), customerId: Number(sale.cliente_id),
-      saleTotal: money(sale.total), override: input.creditOverrideReason ? { motivo: input.creditOverrideReason } : null })
+  const updatedSaleResult = await client.query(
+    `UPDATE erp.vendas
+     SET
+       status = 'confirmada',
+       situacao = 'aprovada',
+       atendimento_status = CASE WHEN $4 > 0 THEN 'pendente' ELSE 'nao_aplicavel' END,
+       confirmada_em = COALESCE(confirmada_em, now()),
+       versao = versao + 1,
+       atualizado_por = $3
+     WHERE empresa_id = $1
+       AND id = $2
+     RETURNING
+       id,
+       empresa_id,
+       cliente_id,
+       numero,
+       data_venda,
+       data_competencia,
+       status,
+       situacao,
+       categoria_id,
+       centro_custo_id,
+       conta_financeira_id,
+       metodo_pagamento_id,
+       total,
+       condicao_pagamento,
+       cobranca_emails,
+       cobranca_whatsapp,
+       configuracao_lembretes,
+       versao`,
+    [input.tenantId, sale.id, input.actorId, Number(itemsResult.rows[0]?.produtos || 0)],
+  )
+  const updatedSale = updatedSaleResult.rows[0] as SaleRow
+  await reserveStockForSale(client, {
+    tenantId: input.tenantId,
+    actorId: input.actorId,
+    saleId: Number(sale.id),
+  })
+  await client.query(
+    `INSERT INTO erp.vendas_eventos (empresa_id, venda_id, evento, status_anterior, status_novo, versao, dados, criado_por)
+     VALUES ($1, $2, 'confirmada', $3, $4, $5, '{}'::jsonb, $6)`,
+    [input.tenantId, sale.id, sale.status, updatedSale.status, Number(updatedSale.versao || Number(sale.versao || 1) + 1), input.actorId],
+  )
+  const installments = await resolveSaleInstallments(client, updatedSale)
+  const customerEmails = stringArray(customer.contato_cobranca_emails)
+  const billingEmails = stringArray(updatedSale.cobranca_emails)
+  if (billingEmails.length === 0) {
+    billingEmails.push(...(customerEmails.length > 0 ? customerEmails : stringArray([customer.email])))
+  }
+  const billingWhatsapp = optionalText(updatedSale.cobranca_whatsapp)
+    || optionalText(customer.contato_cobranca_whatsapp)
+    || optionalText(customer.celular)
+    || optionalText(customer.telefone)
 
-    const updatedSaleResult = await client.query(
-      `UPDATE erp.vendas
-       SET
-         status = 'confirmada',
-         situacao = 'aprovada',
-         atendimento_status = CASE WHEN $4 > 0 THEN 'pendente' ELSE 'nao_aplicavel' END,
-         confirmada_em = COALESCE(confirmada_em, now()),
-         versao = versao + 1,
-         atualizado_por = $3
-       WHERE empresa_id = $1
-         AND id = $2
-       RETURNING
-         id,
+  const receivableResult = await client.query(
+    `INSERT INTO erp.contas_receber (
+       empresa_id,
+       cliente_id,
+       venda_id,
+       descricao,
+       numero_documento,
+       data_competencia,
+       data_emissao,
+       valor_total,
+       status,
+       origem,
+       categoria_id,
+       centro_custo_id,
+       cliente_nome_snapshot,
+       cliente_documento_snapshot,
+       cobranca_emails,
+       cobranca_whatsapp,
+       configuracao_lembretes,
+       criado_por,
+       atualizado_por
+     )
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'aberto', 'venda', $9, $10, $11, $12, $13, $14, $15::jsonb, $16, $16)
+     RETURNING id::text, status`,
+    [
+      input.tenantId,
+      updatedSale.cliente_id,
+      updatedSale.id,
+      `Venda ${updatedSale.numero || updatedSale.id}`,
+      updatedSale.numero,
+      dateText(updatedSale.data_competencia),
+      dateText(updatedSale.data_venda) || erpToday(),
+      money(updatedSale.total),
+      updatedSale.categoria_id,
+      updatedSale.centro_custo_id,
+      optionalText(customer.nome),
+      optionalText(customer.documento),
+      billingEmails,
+      billingWhatsapp,
+      JSON.stringify(jsonObject(updatedSale.configuracao_lembretes)),
+      input.actorId,
+    ],
+  )
+  const receivable = receivableResult.rows[0] as ReceivableRow
+
+  const createdInstallments: InstallmentRow[] = []
+  for (const installment of installments) {
+    const installmentResult = await client.query(
+      `INSERT INTO erp.contas_receber_parcelas (
          empresa_id,
-         cliente_id,
-         numero,
-         data_venda,
-         data_competencia,
+         conta_receber_id,
+         numero_parcela,
+         descricao,
+         data_vencimento,
+         data_pagamento_previsto,
+         valor,
+         valor_bruto,
+         valor_liquido,
+         valor_pago,
          status,
-         situacao,
-         categoria_id,
-         centro_custo_id,
          conta_financeira_id,
          metodo_pagamento_id,
-         total,
-         condicao_pagamento,
-         cobranca_emails,
-         cobranca_whatsapp,
-         configuracao_lembretes,
-         versao`,
-      [input.tenantId, sale.id, input.actorId, Number(itemsResult.rows[0]?.produtos || 0)],
-    )
-    const updatedSale = updatedSaleResult.rows[0] as SaleRow
-    await reserveStockForSale(client, {
-      tenantId: input.tenantId,
-      actorId: input.actorId,
-      saleId: Number(sale.id),
-    })
-    await client.query(
-      `INSERT INTO erp.vendas_eventos (empresa_id, venda_id, evento, status_anterior, status_novo, versao, dados, criado_por)
-       VALUES ($1, $2, 'confirmada', $3, $4, $5, '{}'::jsonb, $6)`,
-      [input.tenantId, sale.id, sale.status, updatedSale.status, Number(updatedSale.versao || Number(sale.versao || 1) + 1), input.actorId],
-    )
-    const installments = await resolveSaleInstallments(client, updatedSale)
-    const customerEmails = stringArray(customer.contato_cobranca_emails)
-    const billingEmails = stringArray(updatedSale.cobranca_emails)
-    if (billingEmails.length === 0) {
-      billingEmails.push(...(customerEmails.length > 0 ? customerEmails : stringArray([customer.email])))
-    }
-    const billingWhatsapp = optionalText(updatedSale.cobranca_whatsapp)
-      || optionalText(customer.contato_cobranca_whatsapp)
-      || optionalText(customer.celular)
-      || optionalText(customer.telefone)
-
-    const receivableResult = await client.query(
-      `INSERT INTO erp.contas_receber (
-         empresa_id,
-         cliente_id,
-         venda_id,
-         descricao,
-         numero_documento,
-         data_competencia,
-         data_emissao,
-         valor_total,
-         status,
-         origem,
-         categoria_id,
-         centro_custo_id,
-         cliente_nome_snapshot,
-         cliente_documento_snapshot,
-         cobranca_emails,
-         cobranca_whatsapp,
-         configuracao_lembretes,
+         recebimento_previsto_id,
          criado_por,
          atualizado_por
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'aberto', 'venda', $9, $10, $11, $12, $13, $14, $15::jsonb, $16, $16)
-       RETURNING id::text, status`,
+       VALUES ($1, $2, $3, $4, $5, $5, $6, $6, $6, 0, 'aberto', $7, $8, $9, $10, $10)
+       RETURNING id::text, numero_parcela, valor, status`,
       [
         input.tenantId,
-        updatedSale.cliente_id,
-        updatedSale.id,
-        `Venda ${updatedSale.numero || updatedSale.id}`,
-        updatedSale.numero,
-        dateText(updatedSale.data_competencia),
-        dateText(updatedSale.data_venda) || erpToday(),
-        money(updatedSale.total),
-        updatedSale.categoria_id,
-        updatedSale.centro_custo_id,
-        optionalText(customer.nome),
-        optionalText(customer.documento),
-        billingEmails,
-        billingWhatsapp,
-        JSON.stringify(jsonObject(updatedSale.configuracao_lembretes)),
+        receivable.id,
+        installment.numeroParcela,
+        installment.descricao,
+        installment.dataVencimento,
+        installment.valor,
+        installment.contaFinanceiraId ?? updatedSale.conta_financeira_id,
+        installment.metodoPagamentoId ?? updatedSale.metodo_pagamento_id,
+        installment.commercialForecastId,
         input.actorId,
       ],
     )
-    const receivable = receivableResult.rows[0] as ReceivableRow
+    createdInstallments.push(installmentResult.rows[0] as InstallmentRow)
+  }
 
-    const createdInstallments: InstallmentRow[] = []
-    for (const installment of installments) {
-      const installmentResult = await client.query(
-        `INSERT INTO erp.contas_receber_parcelas (
-           empresa_id,
-           conta_receber_id,
-           numero_parcela,
-           descricao,
-           data_vencimento,
-           data_pagamento_previsto,
-           valor,
-           valor_bruto,
-           valor_liquido,
-           valor_pago,
-           status,
-           conta_financeira_id,
-           metodo_pagamento_id,
-           recebimento_previsto_id,
-           criado_por,
-           atualizado_por
-         )
-         VALUES ($1, $2, $3, $4, $5, $5, $6, $6, $6, 0, 'aberto', $7, $8, $9, $10, $10)
-         RETURNING id::text, numero_parcela, valor, status`,
-        [
-          input.tenantId,
-          receivable.id,
-          installment.numeroParcela,
-          installment.descricao,
-          installment.dataVencimento,
-          installment.valor,
-          installment.contaFinanceiraId ?? updatedSale.conta_financeira_id,
-          installment.metodoPagamentoId ?? updatedSale.metodo_pagamento_id,
-          installment.commercialForecastId,
-          input.actorId,
-        ],
-      )
-      createdInstallments.push(installmentResult.rows[0] as InstallmentRow)
-    }
-
-    // Comissões por item, pela regra mais específica do vendedor da venda.
-    await generateSaleCommissions(client, input.tenantId, Number(sale.id), input.actorId)
-    return mapConfirmSaleResult(updatedSale, receivable, createdInstallments)
-  })
+  // Comissões por item, pela regra mais específica do vendedor da venda.
+  await generateSaleCommissions(client, input.tenantId, Number(sale.id), input.actorId)
+  return mapConfirmSaleResult(updatedSale, receivable, createdInstallments)
 }
 export async function cancelErpSale(input: IdActionInput & { reason?: string | null; expectedVersion?: number }) {
   return withTransaction(async (client) => {
@@ -543,118 +547,122 @@ export async function cancelErpSale(input: IdActionInput & { reason?: string | n
     if (!sale) throw new ErpDomainError('VALIDATION_ERROR', 'Venda não encontrada.')
     if(input.expectedVersion !== undefined)exigirRegra(conferirVersao({atual:Number(saleResult.rows[0].versao),esperada:input.expectedVersion,documento:'Esta venda'}))
     if (sale.status === 'cancelada') return { id: String(sale.id), status: 'cancelada' }
-
-    // Devolução já tem tratamento financeiro próprio; cancelar o título de origem
-    // apagaria a contrapartida de créditos e reembolsos que permanecem válidos.
-    const returns = await client.query('SELECT id FROM erp.devolucoes WHERE empresa_id=$1 AND venda_id=$2 LIMIT 1', [input.tenantId, sale.id])
-    exigirRegra(validarCancelamentoVenda({ temDevolucao: returns.rows.length > 0 }))
-    const delivered = await client.query("SELECT id FROM erp.movimentacoes_estoque WHERE empresa_id=$1 AND origem_tipo='venda' AND origem_id=$2 AND quantidade<0 LIMIT 1", [input.tenantId, sale.id])
-    exigirRegra(validarCancelamentoVenda({ temEntrega: delivered.rows.length > 0 }))
-
-
-    const invoiceResult = await client.query(
-      `SELECT id
-       FROM erp.notas_fiscais
-       WHERE empresa_id = $1
-         AND venda_id = $2
-         AND excluido_em IS NULL
-         AND status NOT IN ('cancelada', 'falha', 'rascunho')
-       LIMIT 1`,
-      [input.tenantId, sale.id],
-    )
-    exigirRegra(validarCancelamentoVenda({ temNotaAtiva: Boolean(invoiceResult.rows[0]) }))
-    // Rascunho de nota nunca foi ao provedor: some junto com a venda cancelada, sem bloquear o cancelamento.
-    await client.query(
-      `UPDATE erp.notas_fiscais SET excluido_em = now(), versao = versao + 1, atualizado_por = $3
-       WHERE empresa_id = $1 AND venda_id = $2 AND excluido_em IS NULL AND status = 'rascunho'`,
-      [input.tenantId, sale.id, input.actorId],
-    )
-
-    const chargeResult = await client.query(
-      `SELECT cobrancas.id
-       FROM erp.cobrancas AS cobrancas
-       JOIN erp.contas_receber_parcelas AS parcelas
-         ON parcelas.empresa_id = cobrancas.empresa_id
-        AND parcelas.id = cobrancas.conta_receber_parcela_id
-       JOIN erp.contas_receber AS contas
-         ON contas.empresa_id = parcelas.empresa_id
-        AND contas.id = parcelas.conta_receber_id
-       WHERE cobrancas.empresa_id = $1
-         AND contas.venda_id = $2
-         AND cobrancas.excluido_em IS NULL
-         AND cobrancas.status NOT IN ('cancelada', 'falha')
-       LIMIT 1`,
-      [input.tenantId, sale.id],
-    )
-    exigirRegra(validarCancelamentoVenda({ temCobrancaAtiva: Boolean(chargeResult.rows[0]) }))
-
-    const paymentResult = await client.query(
-      `SELECT pagamentos.id
-       FROM erp.pagamentos AS pagamentos
-       JOIN erp.contas_receber_parcelas AS parcelas
-         ON parcelas.empresa_id = pagamentos.empresa_id
-        AND parcelas.id = pagamentos.conta_receber_parcela_id
-       JOIN erp.contas_receber AS contas
-         ON contas.empresa_id = parcelas.empresa_id
-        AND contas.id = parcelas.conta_receber_id
-       WHERE pagamentos.empresa_id = $1
-         AND contas.venda_id = $2
-         AND pagamentos.excluido_em IS NULL
-         AND pagamentos.estornado_em IS NULL
-         AND pagamentos.estorno_de_pagamento_id IS NULL
-       LIMIT 1`,
-      [input.tenantId, sale.id],
-    )
-    exigirRegra(validarCancelamentoVenda({ temPagamento: Boolean(paymentResult.rows[0]) }))
-
-    await releaseStockForSale(client, {
-      tenantId: input.tenantId,
-      actorId: input.actorId,
-      saleId: Number(sale.id),
-    })
-
-    await client.query(
-      `UPDATE erp.contas_receber_parcelas AS parcelas
-       SET status = 'cancelado', atualizado_por = $3
-       FROM erp.contas_receber AS contas
-       WHERE parcelas.empresa_id = contas.empresa_id
-         AND parcelas.conta_receber_id = contas.id
-         AND contas.empresa_id = $1
-         AND contas.venda_id = $2
-         AND parcelas.excluido_em IS NULL`,
-      [input.tenantId, sale.id, input.actorId],
-    )
-    await client.query(
-      `UPDATE erp.contas_receber
-       SET
-         status = 'cancelado',
-         cancelado_em = COALESCE(cancelado_em, now()),
-         motivo_cancelamento = COALESCE($4, motivo_cancelamento),
-         atualizado_por = $3
-       WHERE empresa_id = $1
-         AND venda_id = $2
-         AND excluido_em IS NULL`,
-      [input.tenantId, sale.id, input.actorId, optionalText(input.reason)],
-    )
-    const updated = await client.query(
-      `UPDATE erp.vendas
-       SET status = 'cancelada', situacao = 'cancelada', atendimento_status = 'cancelado',
-         fiscal_status = 'cancelada', cancelada_em = COALESCE(cancelada_em, now()),
-         versao = versao + 1, atualizado_por = $3
-       WHERE empresa_id = $1
-         AND id = $2
-       RETURNING id::text, status, versao`,
-      [input.tenantId, sale.id, input.actorId],
-    )
-    await client.query(
-      `INSERT INTO erp.vendas_eventos (empresa_id, venda_id, evento, status_anterior, status_novo, versao, dados, criado_por)
-       VALUES ($1, $2, 'cancelada', $3, 'cancelada', $4, $5::jsonb, $6)`,
-      [input.tenantId, sale.id, sale.status, Number(updated.rows[0]?.versao || 1),
-        JSON.stringify({ motivo: optionalText(input.reason) }), input.actorId],
-    )
-    await cancelSaleCommissions(client, input.tenantId, Number(sale.id), input.actorId)
-    return updated.rows[0]
+    return runErpSystemEffects(client, 'erp.vendas.gerenciar', () => cancelLockedSale(client, input, sale))
   })
+}
+/** Travas e efeitos do cancelamento sobre a venda já carregada e travada: entrega, nota, cobrança, pagamento, reserva e parcelas. */
+async function cancelLockedSale(client: SQLClient, input: IdActionInput & { reason?: string | null }, sale: { id: string | number; status: string }) {
+
+  // Devolução já tem tratamento financeiro próprio; cancelar o título de origem
+  // apagaria a contrapartida de créditos e reembolsos que permanecem válidos.
+  const returns = await client.query('SELECT id FROM erp.devolucoes WHERE empresa_id=$1 AND venda_id=$2 LIMIT 1', [input.tenantId, sale.id])
+  exigirRegra(validarCancelamentoVenda({ temDevolucao: returns.rows.length > 0 }))
+  const delivered = await client.query("SELECT id FROM erp.movimentacoes_estoque WHERE empresa_id=$1 AND origem_tipo='venda' AND origem_id=$2 AND quantidade<0 LIMIT 1", [input.tenantId, sale.id])
+  exigirRegra(validarCancelamentoVenda({ temEntrega: delivered.rows.length > 0 }))
+
+
+  const invoiceResult = await client.query(
+    `SELECT id
+     FROM erp.notas_fiscais
+     WHERE empresa_id = $1
+       AND venda_id = $2
+       AND excluido_em IS NULL
+       AND status NOT IN ('cancelada', 'falha', 'rascunho')
+     LIMIT 1`,
+    [input.tenantId, sale.id],
+  )
+  exigirRegra(validarCancelamentoVenda({ temNotaAtiva: Boolean(invoiceResult.rows[0]) }))
+  // Rascunho de nota nunca foi ao provedor: some junto com a venda cancelada, sem bloquear o cancelamento.
+  await client.query(
+    `UPDATE erp.notas_fiscais SET excluido_em = now(), versao = versao + 1, atualizado_por = $3
+     WHERE empresa_id = $1 AND venda_id = $2 AND excluido_em IS NULL AND status = 'rascunho'`,
+    [input.tenantId, sale.id, input.actorId],
+  )
+
+  const chargeResult = await client.query(
+    `SELECT cobrancas.id
+     FROM erp.cobrancas AS cobrancas
+     JOIN erp.contas_receber_parcelas AS parcelas
+       ON parcelas.empresa_id = cobrancas.empresa_id
+      AND parcelas.id = cobrancas.conta_receber_parcela_id
+     JOIN erp.contas_receber AS contas
+       ON contas.empresa_id = parcelas.empresa_id
+      AND contas.id = parcelas.conta_receber_id
+     WHERE cobrancas.empresa_id = $1
+       AND contas.venda_id = $2
+       AND cobrancas.excluido_em IS NULL
+       AND cobrancas.status NOT IN ('cancelada', 'falha')
+     LIMIT 1`,
+    [input.tenantId, sale.id],
+  )
+  exigirRegra(validarCancelamentoVenda({ temCobrancaAtiva: Boolean(chargeResult.rows[0]) }))
+
+  const paymentResult = await client.query(
+    `SELECT pagamentos.id
+     FROM erp.pagamentos AS pagamentos
+     JOIN erp.contas_receber_parcelas AS parcelas
+       ON parcelas.empresa_id = pagamentos.empresa_id
+      AND parcelas.id = pagamentos.conta_receber_parcela_id
+     JOIN erp.contas_receber AS contas
+       ON contas.empresa_id = parcelas.empresa_id
+      AND contas.id = parcelas.conta_receber_id
+     WHERE pagamentos.empresa_id = $1
+       AND contas.venda_id = $2
+       AND pagamentos.excluido_em IS NULL
+       AND pagamentos.estornado_em IS NULL
+       AND pagamentos.estorno_de_pagamento_id IS NULL
+     LIMIT 1`,
+    [input.tenantId, sale.id],
+  )
+  exigirRegra(validarCancelamentoVenda({ temPagamento: Boolean(paymentResult.rows[0]) }))
+
+  await releaseStockForSale(client, {
+    tenantId: input.tenantId,
+    actorId: input.actorId,
+    saleId: Number(sale.id),
+  })
+
+  await client.query(
+    `UPDATE erp.contas_receber_parcelas AS parcelas
+     SET status = 'cancelado', atualizado_por = $3
+     FROM erp.contas_receber AS contas
+     WHERE parcelas.empresa_id = contas.empresa_id
+       AND parcelas.conta_receber_id = contas.id
+       AND contas.empresa_id = $1
+       AND contas.venda_id = $2
+       AND parcelas.excluido_em IS NULL`,
+    [input.tenantId, sale.id, input.actorId],
+  )
+  await client.query(
+    `UPDATE erp.contas_receber
+     SET
+       status = 'cancelado',
+       cancelado_em = COALESCE(cancelado_em, now()),
+       motivo_cancelamento = COALESCE($4, motivo_cancelamento),
+       atualizado_por = $3
+     WHERE empresa_id = $1
+       AND venda_id = $2
+       AND excluido_em IS NULL`,
+    [input.tenantId, sale.id, input.actorId, optionalText(input.reason)],
+  )
+  const updated = await client.query(
+    `UPDATE erp.vendas
+     SET status = 'cancelada', situacao = 'cancelada', atendimento_status = 'cancelado',
+       fiscal_status = 'cancelada', cancelada_em = COALESCE(cancelada_em, now()),
+       versao = versao + 1, atualizado_por = $3
+     WHERE empresa_id = $1
+       AND id = $2
+     RETURNING id::text, status, versao`,
+    [input.tenantId, sale.id, input.actorId],
+  )
+  await client.query(
+    `INSERT INTO erp.vendas_eventos (empresa_id, venda_id, evento, status_anterior, status_novo, versao, dados, criado_por)
+     VALUES ($1, $2, 'cancelada', $3, 'cancelada', $4, $5::jsonb, $6)`,
+    [input.tenantId, sale.id, sale.status, Number(updated.rows[0]?.versao || 1),
+      JSON.stringify({ motivo: optionalText(input.reason) }), input.actorId],
+  )
+  await cancelSaleCommissions(client, input.tenantId, Number(sale.id), input.actorId)
+  return updated.rows[0]
 }
 export async function createSaleRecord(client: SQLClient, input: CreateInput) {
   const idempotencyKey = normalizedIdempotencyKey(input.idempotencyKey || input.values.chave_idempotencia)

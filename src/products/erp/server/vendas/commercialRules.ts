@@ -5,7 +5,7 @@ import { excessoDeCredito, validarClienteLiberado, validarCredito, validarDescon
 import { validarCondicoesCliente } from '../../regras/cadastros'
 import { exigirRegra } from '../core/exigirRegra'
 import { adjustSaleCommissions } from './commissionAdjustments'
-import { runQuery, type SQLClient } from '@/lib/postgres'
+import { runErpSystemEffects, withTransaction, type SQLClient } from '@/lib/postgres'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 
 // Regras comerciais da Fase 1: tabela de preço, limite de crédito/bloqueio, transporte e comissões.
@@ -135,7 +135,12 @@ export async function customerCreditSummary(client: Query, tenantId: number, cus
 
 /** Resumo de crédito fora de transação (consulta do cliente na tela e no chat). */
 export async function getCustomerCreditSummary(tenantId: number, customerId: number) {
-  return customerCreditSummary({ query: async (sql: string, params?: unknown[]) => ({ rows: await runQuery(sql, params) }) } as unknown as Query, tenantId, customerId)
+  return withTransaction(async (client) => {
+    // Só os totais saem daqui; com o acesso de quem não vê o financeiro, o saldo em aberto apareceria como zero.
+    const visible = await client.query('SELECT id FROM erp.entidades WHERE empresa_id = $1 AND id = $2 AND eh_cliente', [tenantId, customerId])
+    if (!visible.rows[0]) return null
+    return runErpSystemEffects(client, 'erp.cadastros.visualizar', () => customerCreditSummary(client, tenantId, customerId))
+  })
 }
 
 export async function assertCustomerCredit(client: Query, input: {

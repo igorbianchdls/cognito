@@ -181,7 +181,7 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/cartoes-corporativos/lancamentos` | POST | session | 0.0625 MiB | `erp.financeiro.gerenciar` |
 | `/api/erp/cartoes-corporativos` | GET, POST | session | 0.0625 MiB | `erp.financeiro.gerenciar`, `erp.financeiro.visualizar` |
 | `/api/erp/catalogos/busca` | GET | session | 1 MiB | `erp.cadastros.visualizar` |
-| `/api/erp/catalogos/categorias` | GET | session | 1 MiB | `erp.cadastros.visualizar` |
+| `/api/erp/catalogos/categorias` | GET | session | 1 MiB | `erp.cadastros.visualizar`, `erp.financeiro.visualizar` |
 | `/api/erp/catalogos/contas-contabeis` | GET | session | 1 MiB | `erp.cadastros.visualizar` |
 | `/api/erp/catalogos/credito-cliente` | GET | session | 1 MiB | `erp.cadastros.visualizar` |
 | `/api/erp/centros-custo/[id]` | PATCH | session | 1 MiB | `erp.cadastros.gerenciar` |
