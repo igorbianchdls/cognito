@@ -64,7 +64,7 @@ export const ERP_OPERATION_CONFIGS: Record<string, ErpOperationConfig> = {
   },
   'locais-estoque': {
     moduleId: 'locais-estoque', resource: 'locais-estoque', title: 'Locais de estoque',
-    description: 'Depositos, lojas e outros pontos que mantem saldo físico.', primaryAction: 'Novo local',
+    description: 'Depósitos, lojas e outros pontos que mantêm saldo físico.', primaryAction: 'Novo local',
     columns: [
       { key: 'nome', label: 'Local' }, { key: 'codigo', label: 'Código' }, { key: 'tipo', label: 'Tipo' },
       { key: 'permite_venda', label: 'Vendas' }, { key: 'permite_compra', label: 'Compras' }, { key: 'status', label: 'Status', kind: 'status' },
@@ -79,7 +79,7 @@ export const ERP_OPERATION_CONFIGS: Record<string, ErpOperationConfig> = {
   },
   inventarios: {
     moduleId: 'inventarios', resource: 'inventarios', title: 'Inventários',
-    description: 'Contagens fisicas com ajuste rastreavel da diferenca encontrada.', primaryAction: 'Nova contagem',
+    description: 'Contagens físicas com ajuste rastreável da diferença encontrada.', primaryAction: 'Nova contagem',
     columns: [
       { key: 'numero', label: 'Número' }, { key: 'local', label: 'Local' }, { key: 'data', label: 'Data', kind: 'date' },
       { key: 'tipo', label: 'Tipo' }, { key: 'itens', label: 'Itens', kind: 'number' }, { key: 'status', label: 'Status', kind: 'status' },
