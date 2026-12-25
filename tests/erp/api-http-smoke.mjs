@@ -50,9 +50,14 @@ async function resolveIdentity() {
   if(!row) return null
   return {tenantId:Number(row.empresa_id),sharedUserId:Number(row.usuario_id),role:row.role,tenantName:row.name,tenantSlug:row.slug,email:row.email,clerkUserId:row.clerk_user_id,authMode:'clerk'}
 }
+// Clerk fictício: as empresas e os convites que o teste do login define.
+const noClerk={vinculos:{},convites:{},falha:false}
+const clerkDeTeste={users:{getOrganizationMembershipList:async({userId})=>{if(noClerk.falha)throw new Error('Clerk fora do ar');return {data:noClerk.vinculos[userId]??[]}}},
+  organizations:{getOrganizationInvitationList:async({organizationId})=>({data:noClerk.convites[organizationId]??[]})}}
 function load(name,parent=resolve(root,'entry.ts')) {
   if(name==='pg') return {Pool:LocalPool}
   if(name==='@/products/auth/server/authTenantResolver') return {resolveAuthTenant:resolveIdentity}
+  if(name==='@clerk/nextjs/server') return {auth:async()=>({userId:null}),clerkClient:async()=>clerkDeTeste}
   if(!name.startsWith('.')&&!name.startsWith('@/')&&!name.startsWith(root)) return require(name)
   let file=name.startsWith('@/')?resolve(root,'src',name.slice(2)):resolve(dirname(parent),name)
   if(!existsSync(file)) file=['.ts','.tsx','/index.ts'].map(suffix=>file+suffix).find(existsSync)
@@ -813,6 +818,36 @@ try {
     assert.notEqual(paidCancel.status,200,'A purchase with a payment cannot be cancelled: '+JSON.stringify(paidCancel.data))
     assert.deepEqual((await payables(paid)).map(r=>r.status),['parcial'])
     flow.purchasePaid=300
+  })
+  await check('Pessoa convidada entra na empresa no login, mesmo sem o aviso (webhook) do Clerk',async()=>{
+    const {completeClerkLogin}=load('@/products/auth/server/clerkTenantBootstrap')
+    await db.exec(`SELECT setval('shared.users_id_seq',5000);UPDATE shared.empresas SET clerk_organization_id='org_convite' WHERE id=1`)
+    const vinculo=(id,org='org_convite',role='org:member',meta={})=>({id,organization:{id:org},role,publicMetadata:meta,privateMetadata:{}})
+    const entrar=(id,email)=>completeClerkLogin({clerkUserId:id,clerkOrganizationId:'org_convite',email,emailVerified:true,fullName:'Pessoa convidada',avatarUrl:null})
+    const linha=async id=>(await db.query(`SELECT m.role,m.status,m.perfil_acesso_id perfil,m.acesso_portal_contador portal FROM shared.usuarios_empresas m JOIN shared.usuarios u ON u.id=m.usuario_id WHERE u.clerk_user_id=$1 AND m.empresa_id=1`,[id])).rows[0]
+    noClerk.vinculos.user_convidado=[vinculo('om_1'),vinculo('om_2','org_que_nao_existe_no_otto')]
+    const entrada=await entrar('user_convidado','convidado@example.invalid')
+    assert.equal(entrada.needsOnboarding,false);assert.deepEqual(entrada.memberships.map(m=>[m.tenantId,m.role]),[[1,'member']])
+    assert.deepEqual(await linha('user_convidado'),{role:'member',status:'active',perfil:'consulta',portal:false})
+    // O perfil escolhido em Membros continua no login seguinte; a suspensão feita no Otto não é desfeita.
+    await db.exec(`UPDATE shared.usuarios_empresas SET perfil_acesso_id='vendas',metadata=metadata||'{"accessRoleManaged":true}' WHERE usuario_id=(SELECT id FROM shared.usuarios WHERE clerk_user_id='user_convidado')`)
+    await entrar('user_convidado','convidado@example.invalid');assert.equal((await linha('user_convidado')).perfil,'vendas')
+    await db.exec(`UPDATE shared.usuarios_empresas SET status='suspended',suspenso_localmente=true WHERE usuario_id=(SELECT id FROM shared.usuarios WHERE clerk_user_id='user_convidado')`)
+    assert.equal((await entrar('user_convidado','convidado@example.invalid')).memberships.length,0);assert.equal((await linha('user_convidado')).status,'suspended')
+    // Contador: o convite aceito libera o portal com o perfil de contador.
+    await db.exec(`INSERT INTO shared.convites_empresa(empresa_id,email,role,perfil_acesso_id,status,clerk_organization_id,clerk_invitation_id,acesso_portal_contador,metadata,convidado_por)
+      VALUES(1,'contador@example.invalid','viewer','contador','pending','org_convite','inv_contador',true,jsonb_build_object('portalInvitationManaged',true,'portalRequestedAt',now()-interval '1 minute'),1)`)
+    noClerk.vinculos.user_contador=[vinculo('om_3')]
+    noClerk.convites.org_convite=[{id:'inv_contador',organizationId:'org_convite',emailAddress:'Contador@example.invalid',role:'org:member',publicMetadata:{appRole:'viewer'}},{id:'inv_outro',organizationId:'org_convite',emailAddress:'outra@example.invalid',role:'org:member',publicMetadata:{}}]
+    await entrar('user_contador','contador@example.invalid')
+    assert.deepEqual(await linha('user_contador'),{role:'viewer',status:'active',perfil:'contador',portal:true})
+    assert.equal((await db.query("SELECT count(*)::int n FROM shared.convites_empresa WHERE clerk_invitation_id='inv_outro'")).rows[0].n,0)
+    // Clerk fora do ar: quem já tem empresa entra; quem não tem recebe erro, e não a tela de criar empresa.
+    noClerk.falha=true
+    assert.equal((await entrar('user_contador','contador@example.invalid')).memberships.length,1)
+    await assert.rejects(entrar('user_novo','novo@example.invalid'),/fora do ar/);noClerk.falha=false
+    assert.equal((await entrar('user_novo','novo@example.invalid')).needsOnboarding,true)
+    await db.exec(`DELETE FROM shared.convites_empresa WHERE clerk_invitation_id='inv_contador'`)
   })
   await check('Perfis Vendas, Compras e Financeiro: os efeitos em outras áreas acontecem e as travas valem como para o administrador',async()=>{
     // Perfis reais do catálogo (sem financeiro.gerenciar em Vendas e Compras): o RLS esconderia títulos, pagamentos e reservas.
