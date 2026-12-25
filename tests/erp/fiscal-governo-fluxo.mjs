@@ -56,6 +56,9 @@ const server=createServer((req,res)=>{
    assert.equal(conferirAssinatura(xml,certificado.pem),true,'o governo recebe a DPS assinada pelo certificado da empresa')
    const id=/<infDPS Id="([^"]+)"/.exec(xml)[1],next=gov.next;gov.next=null
    if(gov.dps.has(id))return send(400,{idDPS:id,erros:[{Codigo:'E0014',Descricao:'Conjunto de Série, Número, Código do Município Emissor e CNPJ/CPF informado nesta DPS já existe em uma NFS-e gerada a partir de uma DPS enviada anteriormente.'}]})
+   // Endereço do tomador diferente do cadastro do CNPJ (visto na produção restrita em 25/12/2026).
+   if(gov.enderecoDiverge&&/<toma>[\s\S]*<end>[\s\S]*<\/toma>/.test(xml))return send(400,{idDPS:id,erros:[{Codigo:'E0244',Descricao:'O código do município informado na DPS para o endereço do tomador não corresponde ao município registrado em seus cadastros.'}]})
+   if(gov.enderecoDiverge==='exige')return send(400,{idDPS:id,erros:[{Codigo:'E0241',Descricao:'O tomador deve ser identificado e seu endereço nacional informado.'}]})
    if(next==='E0312')return send(400,{idDPS:id,erros:[{Codigo:'E0312',Descricao:'Código de tributação nacional não administrado pelo município.',Complemento:'cTribNac'}]})
    const numero=++gov.numero,chave=MUNICIPIO+'2'+'2'+CNPJ+String(numero).padStart(13,'0')+'2612'+'00000'+'G6W0'+'4'
    const nfse=`<?xml version="1.0" encoding="UTF-8"?><NFSe xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.02"><infNFSe Id="NFS${chave}"><nNFSe>${numero}</nNFSe><dhProc>2026-12-13T12:00:00-03:00</dhProc>${xml.replace(/^<\?xml[^>]*>/,'')}</infNFSe></NFSe>`
@@ -214,6 +217,22 @@ async function main(){
   const dps=n.numero_dps
   n=(await act(n,'emitir')).record
   assert.deepEqual([n.status,n.numero_dps],['emitida',dps])
+ })
+
+ await check('endereço do cliente diferente do CNPJ: reenvia sem ele com o mesmo número; se é obrigatório, falha e diz o que corrigir',async()=>{
+  const emitir=async extra=>{const n=(await as(()=>repo.createServiceInvoice(1,1,input(extra),randomBytes(8).toString('hex')))).record,antes=gov.posts.length
+   return {n:(await act(n,'emitir')).record,posts:gov.posts.slice(antes)}}
+  gov.enderecoDiverge=true
+  let r=await emitir({})
+  assert.equal(r.n.status,'emitida');assert.equal(r.posts.length,2)
+  assert.match(r.posts[0],/<toma>[\s\S]*<end>[\s\S]*<\/toma>/);assert.doesNotMatch(r.posts[1],/<toma>[\s\S]*<end>[\s\S]*<\/toma>/)
+  assert.equal(/<nDPS>\d+/.exec(r.posts[0])[0],/<nDPS>\d+/.exec(r.posts[1])[0])
+  assert.equal(/<IBSCBS>[\s\S]*<\/IBSCBS>/.exec(r.posts[0])[0],/<IBSCBS>[\s\S]*<\/IBSCBS>/.exec(r.posts[1])[0])
+  r=await emitir({iss_retido:true})
+  assert.deepEqual([r.n.status,r.n.erro_codigo,r.posts.length],['falha','E0244',1]);assert.match(r.n.erro_mensagem,/constam na Receita/)
+  gov.enderecoDiverge='exige';r=await emitir({})
+  assert.deepEqual([r.n.status,r.n.erro_codigo,r.posts.length],['falha','E0244',2])
+  gov.enderecoDiverge=false
  })
 
  await check('E0014 de uma DPS que o governo autorizou: o ERP confere a DPS e fica com a nota autorizada (sem falha, sem outro número)',async()=>{
