@@ -4,7 +4,7 @@ import { resolveErpApiAccess } from '../../http/access'
 import { withErpHttp } from '../../http/handler'
 import { ErpDomainError } from '../../../shared/erpErrors'
 
-// "Buscar dados" do cadastro: CNPJ (Receita, via BrasilAPI) e CEP. Só leitura de dados públicos.
+// "Buscar dados" do cadastro: CNPJ (Receita, via BrasilAPI ou Minha Receita) e CEP. Só leitura de dados públicos.
 async function handleGET(request: Request) {
   await resolveErpApiAccess('erp.cadastros.visualizar')
   const params = new URL(request.url).searchParams
