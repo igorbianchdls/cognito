@@ -118,6 +118,8 @@ function ErpPageContent({
   const access = useErpAccess()
   const needed = reportsIndex ? 'erp.relatorios.visualizar' : SECTION_CAPABILITY[sectionConfig.id]
   const blocked = Boolean(needed && !access.loading && !access.error && !access.can(needed))
+  // No Início, as outras abas são os relatórios: quem não os vê fica só com os atalhos do perfil.
+  const homeWithoutReports = sectionConfig.id === 'overview' && !access.loading && !access.error && !access.can('erp.relatorios.visualizar')
   const usesWorkspaceChrome =
     (sectionConfig.id === 'financeiro' && ['contas-a-pagar', 'contas-a-receber', 'extrato', 'formas-pagamento', 'orcamento', 'fechamentos', 'aprovacoes', 'fluxo-projetado', 'lembretes-cobranca', 'cartoes-corporativos'].includes(moduleConfig?.id ?? '')) ||
     (sectionConfig.id === 'cadastros' && ['centros-custo', 'unidades-medida', 'marcas'].includes(moduleConfig?.id ?? '')) ||
@@ -130,7 +132,7 @@ function ErpPageContent({
           <ErpShell
             sectionId={sectionConfig.id}
             moduleId={reportsIndex ? undefined : moduleConfig?.id}
-            hideSectionTabs={blocked || reportsIndex || usesWorkspaceChrome || ['overview', 'dashboards'].includes(sectionConfig.id)}
+            hideSectionTabs={blocked || homeWithoutReports || reportsIndex || usesWorkspaceChrome || ['overview', 'dashboards'].includes(sectionConfig.id)}
           >
             {blocked ? <ErpNoAccess area={sectionConfig.label} /> : reportsIndex ? <ErpReportsIndex /> : sectionConfig.id === 'overview' ? (
               <OverviewPage />

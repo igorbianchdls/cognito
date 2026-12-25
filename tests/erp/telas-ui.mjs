@@ -690,6 +690,12 @@ try {
     try {
       await ir('/erp')
       assert.deepEqual(await grupos(), ['Cadastros', 'Configurações'])
+      // Sem acesso a relatórios, o Início traz atalhos das áreas do perfil, e não o painel com erro de permissão.
+      await p.getByRole('heading', { name: 'Início' }).waitFor()
+      assert.deepEqual(await p.locator('main section[aria-label], section[aria-label]').evaluateAll(all => all.map(x => x.getAttribute('aria-label')).filter(x => ['Vendas', 'Compras', 'Estoque', 'Financeiro', 'Cadastros'].includes(x))), ['Vendas', 'Cadastros'])
+      assert.equal(await p.getByRole('alert').filter({ hasText: /permissão/ }).count(), 0)
+      assert.equal(await p.getByRole('tab', { name: 'DRE' }).count(), 0, 'sem abas de relatórios')
+      await foto('perfil-vendas-inicio')
       for (const item of ['Produtos', 'Serviços']) await nav.locator('li').getByRole('button', { name: item, exact: true }).waitFor()
       await nav.getByRole('button', { name: 'Novo' }).click()
       const novos = await p.getByRole('menuitem').allInnerTexts()
