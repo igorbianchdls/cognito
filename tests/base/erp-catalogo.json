@@ -1,5 +1,5 @@
 {
- "date": "2026-12-18T18:41:21.122Z",
+ "date": "2026-12-25T09:31:16.760Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -33778,7 +33778,7 @@
    "name": "certificados_fiscais_cnpj_check",
    "type": "c",
    "validated": true,
-   "definition": "CHECK ((cnpj ~ '^[0-9]{14}$'::text))"
+   "definition": "CHECK ((cnpj ~ '^[0-9A-Z]{12}[0-9]{2}$'::text))"
   },
   {
    "schema": "erp",
@@ -62563,6 +62563,9 @@
   },
   {
    "version": "20261218130000"
+  },
+  {
+   "version": "20261225100000"
   },
   {
    "version": "m4b.sql"
