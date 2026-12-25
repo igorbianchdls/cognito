@@ -1,5 +1,5 @@
 {
- "date": "2026-12-25T09:31:16.760Z",
+ "date": "2026-12-25T09:50:46.643Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -45058,7 +45058,7 @@
    "name": "empresas_categoria_valida",
    "type": "c",
    "validated": true,
-   "definition": "CHECK ((categoria = ANY (ARRAY['marketing'::text, 'gestao'::text, 'atendimento'::text, 'completo'::text])))"
+   "definition": "CHECK ((categoria = ANY (ARRAY['marketing'::text, 'gestao'::text, 'atendimento'::text, 'clinica'::text, 'completo'::text])))"
   },
   {
    "schema": "shared",
@@ -62566,6 +62566,21 @@
   },
   {
    "version": "20261225100000"
+  },
+  {
+   "version": "20261225150000"
+  },
+  {
+   "version": "20261225160000"
+  },
+  {
+   "version": "20261225170000"
+  },
+  {
+   "version": "20261225180000"
+  },
+  {
+   "version": "20261225190000"
   },
   {
    "version": "m4b.sql"
