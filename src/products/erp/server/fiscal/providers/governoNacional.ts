@@ -68,6 +68,21 @@ const opcoesDe=(payload:Row):OpcoesGoverno=>{
  return {regime:String(g.regime||''),informarIm:g.informarIm===true,percentualTributos:g.percentualTributos==null?null:Number(g.percentualTributos)}
 }
 
+// O governo compara o endereço do tomador com o cadastro do CNPJ ou CPF: E0244/E0245 (município) e E0653 (CEP).
+const ERROS_ENDERECO=['E0244','E0245','E0653']
+// Exigência do endereço: E0235, E0237, E0239, E0241 e E0243.
+const ERROS_FALTA_ENDERECO=['E0235','E0237','E0239','E0241','E0243']
+const grupoIbs=(xml:string)=>/<IBSCBS>[\s\S]*<\/IBSCBS>/.exec(xml)?.[0]??''
+/** A mesma DPS (mesmo número) sem o endereço do tomador; null quando ele é obrigatório na nota ou quando tirar o
+ * endereço mudaria o IBS/CBS (no MEI o grupo sairia da nota). */
+function semEnderecoDoTomador(dps:{infDPS:Row},opcoes:OpcoesGoverno,original:{xml:string}){
+ const toma={...(dps.infDPS.toma||{}) as Row}
+ if(!toma.end)return null
+ delete toma.end
+ const montado=montarXmlDps({infDPS:{...dps.infDPS,toma}},opcoes)
+ return montado.problemas.length||grupoIbs(montado.xml)!==grupoIbs(original.xml)?null:montado
+}
+
 export const governoNacionalProvider:FiscalProviderAdapter={
  id:ID,models:['nfse_nacional'],simulated:false,numbersDocuments:false,rendersDanfseFromXml:true,
 
@@ -88,13 +103,21 @@ export const governoNacionalProvider:FiscalProviderAdapter={
    if(existente&&'chave' in existente)return emitida(existente.chave,existente.xml,{id_dps:montado.id,reenvio:true})
    if(existente)return existente
    // 2) Envio da DPS assinada (síncrono: volta autorizada ou recusada).
-   const xml=assinarXml(montado.xml,'infDPS',certificado)
-   const resposta=await chamarGoverno({ambiente,servico:'sefin',metodo:'POST',caminho:'/nfse',corpo:{dpsXmlGZipB64:compactar(xml)},certificado})
+   const enviar=(xml:string)=>chamarGoverno({ambiente,servico:'sefin',metodo:'POST',caminho:'/nfse',corpo:{dpsXmlGZipB64:compactar(assinarXml(xml,'infDPS',certificado))},certificado})
+   let resposta=await enviar(montado.xml),semEndereco=false
+   // Recusou só o endereço do cliente (diferente do cadastro do CNPJ) e ele não é obrigatório nesta nota: envia de novo
+   // sem ele. Recusa não gera nota, então o mesmo número pode ser usado. Se o governo exigir o endereço, vale a 1ª recusa.
+   const recusas=resposta.status>=400&&resposta.status<500?errosGoverno(resposta.json):[]
+   if(recusas.length&&recusas.every(e=>ERROS_ENDERECO.includes(e.codigo))){
+    const reduzido=semEnderecoDoTomador(dps,opcoesDe(request.payload),montado)
+    const segunda=reduzido?await enviar(reduzido.xml):null
+    if(segunda&&!errosGoverno(segunda.json).some(e=>ERROS_FALTA_ENDERECO.includes(e.codigo))){resposta=segunda;semEndereco=true}
+   }
    const json=resposta.json
    if(resposta.status>=200&&resposta.status<300&&typeof json?.chaveAcesso==='string')
-    return emitida(json.chaveAcesso,json.nfseXmlGZipB64,{id_dps:montado.id,alertas:alertasGoverno(json)})
+    return emitida(json.chaveAcesso,json.nfseXmlGZipB64,{id_dps:montado.id,alertas:alertasGoverno(json),...(semEndereco?{sem_endereco_tomador:true}:{})})
    if(resposta.status>=500||resposta.status===0||resposta.status===429)return desconhecido(`O governo está instável (HTTP ${resposta.status}). A nota fica aguardando e é consultada de novo.`,{http_status:resposta.status})
-   const erros=errosGoverno(json)
+   const erros=errosGoverno(json).map(e=>ERROS_ENDERECO.includes(e.codigo)?{...e,mensagem:`${e.mensagem} Nesta nota o endereço do cliente é obrigatório: use no cadastro dele a cidade e o CEP que constam na Receita e edite a nota.`}:e)
    // E0014: série e número já usados (corrida com outro envio). Confere de novo: a nota é esta ou de outro sistema.
    if(erros.some(e=>e.codigo==='E0014')){
     const achada=await dpsExistente(ambiente,certificado,montado)
