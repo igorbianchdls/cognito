@@ -1,6 +1,7 @@
 'use client'
 
 import type { ErpCapability } from '@/products/erp/shared/professionalContracts'
+import { getErpPageCapabilities } from '@/products/erp/shared/moduleAccess'
 import { useErpAccess } from '@/products/erp/frontend/hooks/useErpAccess'
 import Link from 'next/link'
 import { Suspense } from 'react'
@@ -84,11 +85,6 @@ function ErpPlaceholderPage({
   )
 }
 
-const SECTION_CAPABILITY: Partial<Record<string, ErpCapability>> = {
-  vendas: 'erp.vendas.visualizar', financeiro: 'erp.financeiro.visualizar', compras: 'erp.compras.visualizar', estoque: 'erp.estoque.visualizar',
-  cadastros: 'erp.cadastros.visualizar', relatorios: 'erp.relatorios.visualizar', dashboards: 'erp.relatorios.visualizar',
-}
-
 function ErpNoAccess({ area }: { area: string }) {
   return <div className="grid min-h-[60vh] place-items-center px-6">
     <div className="max-w-md text-center">
@@ -116,8 +112,9 @@ function ErpPageContent({
   const operationConfig = moduleConfig ? ERP_OPERATION_CONFIGS[moduleConfig.id] : undefined
   // Área que o perfil não pode ver: uma tela clara de "sem acesso" (e não a lista vazia com erro).
   const access = useErpAccess()
-  const needed = reportsIndex ? 'erp.relatorios.visualizar' : SECTION_CAPABILITY[sectionConfig.id]
-  const blocked = Boolean(needed && !access.loading && !access.error && !access.can(needed))
+  const [areaCapability, pageCapability] = getErpPageCapabilities(reportsIndex ? 'relatorios' : sectionConfig.id, moduleConfig?.id)
+  const denied = (capability?: ErpCapability) => Boolean(capability && !access.loading && !access.error && !access.can(capability))
+  const blocked = denied(areaCapability) || denied(pageCapability)
   // No Início, as outras abas são os relatórios: quem não os vê fica só com os atalhos do perfil.
   const homeWithoutReports = sectionConfig.id === 'overview' && !access.loading && !access.error && !access.can('erp.relatorios.visualizar')
   const usesWorkspaceChrome =
@@ -134,7 +131,7 @@ function ErpPageContent({
             moduleId={reportsIndex ? undefined : moduleConfig?.id}
             hideSectionTabs={blocked || homeWithoutReports || reportsIndex || usesWorkspaceChrome || ['overview', 'dashboards'].includes(sectionConfig.id)}
           >
-            {blocked ? <ErpNoAccess area={sectionConfig.label} /> : reportsIndex ? <ErpReportsIndex /> : sectionConfig.id === 'overview' ? (
+            {blocked ? <ErpNoAccess area={!denied(areaCapability) && moduleConfig ? moduleConfig.label : sectionConfig.label} /> : reportsIndex ? <ErpReportsIndex /> : sectionConfig.id === 'overview' ? (
               <OverviewPage />
             ) : sectionConfig.id === 'dashboards' &&
               DASHBOARD_IDS.includes(moduleConfig?.id as DashboardId) ? (

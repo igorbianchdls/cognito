@@ -9,7 +9,6 @@ import {
 } from '@tabler/icons-react'
 
 import type { ErpModuleId, ErpNavigationItem, ErpSectionId } from '@/products/erp/shared/types'
-import type { ErpCapability } from '@/products/erp/shared/professionalContracts'
 import { isRetiredErpReport } from './reportCatalog'
 import { DASHBOARDS, DASHBOARD_IDS } from './dashboardContracts'
 
@@ -157,8 +156,6 @@ export type ErpTab = {
   id: string; label: string; section: ErpSectionId; module: string; href: string
   /** Aba de uso eventual: fica no menu "Mais" da barra. */
   more?: boolean
-  /** Quem pode abrir (sem: todos do grupo). A barra esconde o que o perfil não abre. */
-  capability?: ErpCapability
   /** Páginas que ficam numa segunda linha quando esta aba está aberta (Produtos: tabelas de preço, kits…). */
   children?: ErpTab[]
 }
@@ -253,7 +250,7 @@ export const ERP_TAB_GROUPS: ErpTabGroup[] = [
       { id: 'centros-custo', label: 'Centros de custo', section: 'cadastros', module: 'centros-custo', href: '/erp/cadastros/centros-custo' },
       { id: 'vendedores', label: 'Vendedores', section: 'cadastros', module: 'vendedores', href: '/erp/cadastros/vendedores', more: true },
       { id: 'transportadoras', label: 'Transportadoras', section: 'cadastros', module: 'transportadoras', href: '/erp/cadastros/transportadoras', more: true },
-      { id: 'formas-pagamento', label: 'Formas de pagamento', section: 'financeiro', module: 'formas-pagamento', href: '/erp/financeiro/formas-pagamento', more: true, capability: 'erp.financeiro.visualizar' },
+      { id: 'formas-pagamento', label: 'Formas de pagamento', section: 'financeiro', module: 'formas-pagamento', href: '/erp/financeiro/formas-pagamento', more: true },
     ],
   },
   {

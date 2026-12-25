@@ -61,3 +61,19 @@ const ERP_MODULE_CAPABILITIES: Record<
 export function getErpModuleCapability(entityId: ErpConnectedModuleId, access: 'read' | 'manage') {
   return ERP_MODULE_CAPABILITIES[entityId][access]
 }
+
+const SECTION_CAPABILITY: Partial<Record<string, ErpCapability>> = {
+  vendas: 'erp.vendas.visualizar', financeiro: 'erp.financeiro.visualizar', compras: 'erp.compras.visualizar', estoque: 'erp.estoque.visualizar',
+  cadastros: 'erp.cadastros.visualizar', relatorios: 'erp.relatorios.visualizar', dashboards: 'erp.relatorios.visualizar',
+}
+// Páginas que ficam numa área mas mostram dados de outra: além da área, pedem esta capacidade.
+const PAGE_CAPABILITY: Partial<Record<string, ErpCapability>> = {
+  'vendas/parcelas-produtos': 'erp.financeiro.visualizar', 'vendas/parcelas-servicos': 'erp.financeiro.visualizar',
+  'compras/parcelas-a-pagar': 'erp.financeiro.visualizar', 'vendas/tabelas-preco': 'erp.cadastros.visualizar',
+  'cadastros/automacoes': 'erp.configuracoes.gerenciar',
+}
+
+/** O que o perfil precisa ter para abrir uma página do ERP: a mesma regra para a página, as abas e os atalhos. */
+export function getErpPageCapabilities(section: string, module?: string): ErpCapability[] {
+  return [SECTION_CAPABILITY[section], PAGE_CAPABILITY[`${section}/${module}`]].filter((item): item is ErpCapability => Boolean(item))
+}
