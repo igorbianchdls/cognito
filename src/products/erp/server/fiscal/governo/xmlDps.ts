@@ -8,7 +8,14 @@
 // - pAliq: nunca para MEI; nunca para não optante (E0617); ME/EPP só com ISS retido (E0621/E0625).
 // - totTrib: MEI indTotTrib = 0; ME/EPP pTotTribSN (E0712); não optante pTotTrib (E0713).
 // - MEI: sem retenção de ISS, sem tributos federais e sem código municipal.
+// - IBS/CBS: obrigatório pela data (NS-35, regras/notas-servico.ts). Informado, exige NBS (E0322), indicador da operação
+//   (E0860) e, quando o consumo é no domicílio do cliente, o endereço dele (E0239 e E0243).
+// - ISS retido pelo cliente exige o endereço dele (E0237). Nos outros casos a falta do endereço só gera aviso.
 // - A ordem dos elementos segue o XSD (sequence): não reordene.
+
+import {exigenciaIbsCbs} from '../../../regras/notas-servico'
+import {limparDocumento} from '../../../shared/cpfCnpj'
+import {CST_SEM_INDICADOR,indicadorNfse} from '../../../shared/indicadorOperacao'
 
 type Row=Record<string,unknown>
 export type ProblemaDps={campo:string;mensagem:string}
@@ -47,7 +54,7 @@ export function dataHoraBrasilia(iso:string){
 
 /** Id da DPS: "DPS" + município emissor (7) + tipo de inscrição (1 CPF, 2 CNPJ) + inscrição (14) + série (5) + número (15). */
 export function idDps(input:{cLocEmi:string;cnpj:string;serie:string|number;numero:string|number}){
- return 'DPS'+input.cLocEmi.padStart(7,'0')+'2'+digits(input.cnpj).padStart(14,'0')+String(input.serie).padStart(5,'0')+String(input.numero).padStart(15,'0')
+ return 'DPS'+input.cLocEmi.padStart(7,'0')+'2'+limparDocumento(input.cnpj).padStart(14,'0')+String(input.serie).padStart(5,'0')+String(input.numero).padStart(15,'0')
 }
 
 /** Grupo PIS/COFINS/CSLL retidos: tpRetPisCofins pela combinação do que foi retido (tabela TSTipoRetPISCofins). */
@@ -58,12 +65,13 @@ export function tipoRetencaoPisCofins(pis:boolean,cofins:boolean,csll:boolean){
  return csll?'8':'0'
 }
 
-/** Monta o XML (sem assinatura) a partir do DPS do ERP. Devolve também o que o governo recusaria. */
+/** Monta o XML (sem assinatura) a partir do DPS do ERP. Devolve também o que o governo recusaria (problemas) e o
+ * que não impede a emissão, mas precisa ser visto (avisos). */
 export function montarXmlDps(dps:{infDPS:Row},opcoes:OpcoesGoverno){
  const inf=dps.infDPS,prest=(inf.prest||{}) as Row,toma=(inf.toma||{}) as Row,serv=(inf.serv||{}) as Row,valores=(inf.valores||{}) as Row
  const trib=(valores.trib||{}) as Row,tribMun=(trib.tribMun||{}) as Row,tribFed=(trib.tribFed||null) as Row|null
  const cServ=(serv.cServ||{}) as Row,locPrest=(serv.locPrest||{}) as Row
- const problemas:ProblemaDps[]=[]
+ const problemas:ProblemaDps[]=[],avisos:string[]=[]
  const op=opcaoSimples(opcoes.regime),mei=op===2,meEpp=op===3
  const retido=Number(tribMun.tpRetISSQN)===2
  const cLocEmi=String(inf.cLocEmi||'')
@@ -71,11 +79,11 @@ export function montarXmlDps(dps:{infDPS:Row},opcoes:OpcoesGoverno){
 
  // Prestador.
  const regApTribSN=meEpp?(opcoes.regime==='simples_nacional_excesso'?2:1):null
- const prestador:No[]=[['CNPJ',digits(prest.CNPJ)],['IM',opcoes.informarIm&&!mei?digits(prest.IM):null],
+ const prestador:No[]=[['CNPJ',limparDocumento(prest.CNPJ)],['IM',opcoes.informarIm&&!mei?digits(prest.IM):null],
   ['regTrib',[['opSimpNac',op],['regApTribSN',regApTribSN],['regEspTrib',0]]]]
  // Tomador (endereço nacional quando o ERP tem o endereço completo).
  const end=(toma.end||null) as Row|null,endNac=(end?.endNac||{}) as Row
- const tomador:No[]=[[toma.CNPJ?'CNPJ':'CPF',digits(toma.CNPJ||toma.CPF)],['xNome',String(toma.xNome||'').trim().slice(0,300)],
+ const tomador:No[]=[[toma.CNPJ?'CNPJ':'CPF',limparDocumento(toma.CNPJ||toma.CPF)],['xNome',String(toma.xNome||'').trim().slice(0,300)],
   ['end',end?[['endNac',[['cMun',String(endNac.cMun||'')],['CEP',digits(endNac.CEP)]]],['xLgr',end.xLgr as string],['nro',end.nro as string],['xCpl',end.xCpl as string],['xBairro',end.xBairro as string]]:null],
   ['email',typeof toma.email==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(toma.email)&&toma.email.length<=80?toma.email:null]]
 
@@ -118,8 +126,27 @@ export function montarXmlDps(dps:{infDPS:Row},opcoes:OpcoesGoverno){
 
  // IBS/CBS (NT-009): o ERP monta o grupo como {indFinal, cIndOp?, valores.trib.gIBSCBS{CST,cClassTrib}}; no leiaute
  // 1.02 o CST e a classificação ficam direto em valores.trib.
- const ibs=(inf.IBSCBS||null) as Row|null
+ let ibs=(inf.IBSCBS||null) as Row|null
  const ibsTrib=(((ibs?.valores as Row|undefined)?.trib as Row|undefined)?.gIBSCBS||{}) as Row
+ const cIndOp=String(ibs?.cIndOp||''),indicador=indicadorNfse(cIndOp),{exigencia,desde}=exigenciaIbsCbs({regime:opcoes.regime,codigoTributacao:String(cServ.cTribNac||''),competencia:String(inf.dCompet).slice(0,10)})
+ const dataDesde=desde.split('-').reverse().join('/')
+ if(ibs){
+  const falta:ProblemaDps[]=[]
+  if(!cNBS)falta.push({campo:'serv.cServ.cNBS',mensagem:'Informe o código NBS (9 dígitos) no cadastro do serviço: com IBS/CBS na nota, o governo exige.'})
+  if(!cIndOp&&!CST_SEM_INDICADOR.includes(String(ibsTrib.CST||'')))falta.push({campo:'IBSCBS.cIndOp',mensagem:'Escolha o indicador da operação do IBS/CBS no cadastro do serviço: o governo exige com esta classificação.'})
+  else if(cIndOp&&!indicador)falta.push({campo:'IBSCBS.cIndOp',mensagem:`O indicador da operação ${cIndOp} não é aceito na NFS-e. Escolha outro no cadastro do serviço.`})
+  if(indicador?.local==='cliente'&&!end)falta.push({campo:'toma.end',mensagem:'Complete o endereço do cliente (CEP, logradouro, cidade e UF) e edite a nota: o IBS/CBS deste serviço é do município do cliente.'})
+  // MEI: a obrigação ainda não está confirmada, então a falta de um dado não impede a nota; ela sai sem o grupo.
+  if(mei&&falta.length){avisos.push(`A nota sai sem IBS/CBS, porque falta: ${falta.map(f=>f.mensagem).join(' ')}`);ibs=null}
+  else problemas.push(...falta)
+ }else if(exigencia==='obrigatorio')problemas.push({campo:'IBSCBS',mensagem:`Informe a classificação do IBS/CBS, o indicador da operação e o código NBS no cadastro do serviço: obrigatórios nesta nota desde ${dataDesde}.`})
+ else avisos.push(mei?'A nota sai sem IBS/CBS. Confirme com o contador se o MEI precisa informar a partir de 01/01/2027.'
+  :`A nota sai sem IBS/CBS${meEpp?'':' (o regime normal já deve informar, embora o governo ainda não recuse)'}. A partir de ${dataDesde} o serviço precisa da classificação do IBS/CBS, do indicador da operação e do código NBS.`)
+ // Endereço do cliente: obrigatório com ISS retido por ele; no resto a nota sai sem o endereço, e isso é avisado.
+ if(!end){
+  if(retido)problemas.push({campo:'toma.end',mensagem:'Complete o endereço do cliente (CEP, logradouro, cidade e UF) e edite a nota: o governo exige quando o cliente retém o ISS.'})
+  else if(!problemas.some(p=>p.campo==='toma.end'))avisos.push('A nota sai sem o endereço do cliente: complete CEP, logradouro, cidade e UF no cadastro e edite a nota para incluir.')
+ }
  const ibsCbs:No[]|null=ibs?[['indFinal',Number(ibs.indFinal)===1?1:0],['cIndOp',ibs.cIndOp as string],['valores',[['trib',[['CST',String(ibsTrib.CST||'')],['cClassTrib',String(ibsTrib.cClassTrib||'')]]]]]]:null
 
  const corpo:No[]=[['tpAmb',Number(inf.tpAmb)===1?1:2],['dhEmi',dataHoraBrasilia(String(inf.dhEmi))],['verAplic',VERSAO_APLICATIVO],['serie',String(inf.serie)],
@@ -127,5 +154,5 @@ export function montarXmlDps(dps:{infDPS:Row},opcoes:OpcoesGoverno){
   ['serv',servico],['valores',[['vServPrest',[['vServ',dec(((valores.vServPrest||{}) as Row).vServ)]]],['trib',[['tribMun',municipal],['tribFed',federal],['totTrib',total]]]]],
   ['IBSCBS',ibsCbs]]
  const documento=`<?xml version="1.0" encoding="UTF-8"?><DPS xmlns="${NAMESPACE_NFSE}" versao="${VERSAO_LEIAUTE}"><infDPS Id="${id}">${xml(corpo)}</infDPS></DPS>`
- return {xml:documento,id,problemas}
+ return {xml:documento,id,problemas,avisos}
 }

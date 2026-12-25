@@ -1,10 +1,13 @@
-import { runQuery,type SQLClient } from '@/lib/postgres'
-import type { Proposal } from '../schemas/actionContracts'
+import { runErpSystemEffects,runQuery,type SQLClient } from '@/lib/postgres'
+import { proposalCapabilities,type Proposal } from '../schemas/actionContracts'
 import { PluginError } from '../../../shared/contracts'
 import { validateFinancialReferences } from '@/products/erp/server/core/crudRepository'
 
 export async function proposalReferences(tenantId:number,proposal:Proposal,client?:SQLClient) {
-  const query=async (sql:string,params:unknown[]) => client ? (await client.query(`${sql} FOR SHARE`,params)).rows as {id:string;nome:string}[] : runQuery<{id:string;nome:string}>(sql,params)
+  // Travar um cadastro exige, no banco, poder alterá-lo; quem lança título ou movimenta estoque só o cita. A trava usa a
+  // capacidade da própria operação. Documentos (venda, compra) seguem sob o acesso da pessoa: `documentQuery`.
+  const query=async (sql:string,params:unknown[]) => client ? runErpSystemEffects(client,proposalCapabilities(proposal)[0],()=>documentQuery(sql,params)) : documentQuery(sql,params)
+  const documentQuery=async (sql:string,params:unknown[]) => client ? (await client.query(`${sql} FOR SHARE`,params)).rows as {id:string;nome:string}[] : runQuery<{id:string;nome:string}>(sql,params)
   const data=proposal.dados as Record<string,unknown>
   if(proposal.tipo.includes('conta_pagar')||proposal.tipo.includes('conta_receber')){
     if(!proposal.tipo.startsWith('excluir_')&&!proposal.tipo.startsWith('efetivar_'))await validateFinancialReferences(client||{query:async(sql,params)=>({rows:await runQuery(sql,params)})},tenantId,proposal.tipo.includes('pagar')?'pagar':'receber',data,Boolean(client))
@@ -12,7 +15,7 @@ export async function proposalReferences(tenantId:number,proposal:Proposal,clien
   if((proposal.tipo.includes('conta_pagar')||proposal.tipo.includes('conta_receber'))&&!proposal.tipo.startsWith('excluir_')&&!proposal.tipo.startsWith('efetivar_')){const side=proposal.tipo.includes('pagar')?'fornecedor':'cliente';const rows=await query(`SELECT id::text,nome FROM erp.entidades WHERE empresa_id=$1 AND id=$2 AND ativo AND excluido_em IS NULL`,[tenantId,data[side+'_id']]);return {cliente:side==='cliente'?rows[0]:null,fornecedor:side==='fornecedor'?rows[0]:null,itens:[]}}
   // Devolução: o cliente é o da venda; os itens são da própria venda (venda_item_id).
   if(proposal.tipo==='devolucao_venda'){
-    const sale=await query(`SELECT c.id::text,c.nome FROM erp.vendas v JOIN erp.entidades c ON c.empresa_id=v.empresa_id AND c.id=v.cliente_id WHERE v.empresa_id=$1 AND v.id=$2 AND v.excluido_em IS NULL`,[tenantId,data.registro_id])
+    const sale=await documentQuery(`SELECT c.id::text,c.nome FROM erp.vendas v JOIN erp.entidades c ON c.empresa_id=v.empresa_id AND c.id=v.cliente_id WHERE v.empresa_id=$1 AND v.id=$2 AND v.excluido_em IS NULL`,[tenantId,data.registro_id])
     if(!sale[0])throw new PluginError('INVALID_REFERENCE','Venda não encontrada nesta empresa.')
     return {cliente:sale[0],fornecedor:null,itens:[]}
   }
@@ -31,7 +34,7 @@ export async function proposalReferences(tenantId:number,proposal:Proposal,clien
     return {cliente:null,fornecedor:null,itens:[{tipo:'produto',...product[0]}]}
   }
   if(proposal.tipo==='receber_compra'){
-    const supplier=await query('SELECT f.id::text,f.nome FROM erp.compras c JOIN erp.entidades f ON f.empresa_id=c.empresa_id AND f.id=c.fornecedor_id WHERE c.empresa_id=$1 AND c.id=$2 AND c.excluido_em IS NULL',[tenantId,proposal.dados.registro_id])
+    const supplier=await documentQuery('SELECT f.id::text,f.nome FROM erp.compras c JOIN erp.entidades f ON f.empresa_id=c.empresa_id AND f.id=c.fornecedor_id WHERE c.empresa_id=$1 AND c.id=$2 AND c.excluido_em IS NULL',[tenantId,proposal.dados.registro_id])
     if(!supplier[0])throw new PluginError('INVALID_REFERENCE','Compra não encontrada nesta empresa.')
     return {cliente:null,fornecedor:supplier[0],itens:[]}
   }

@@ -261,6 +261,13 @@ export function appendTipoFilter(params: unknown[], filters?: Record<string, str
   params.push(normalizePersonType(tipo))
   return ` AND tipo_pessoa = $${params.length}`
 }
+// Filtro pela coluna `tipo` do próprio registro (categorias: receita/despesa, produto/serviço/cliente/fornecedor).
+export function appendRecordTypeFilter(params: unknown[], filters?: Record<string, string>) {
+  const tipo = text(filters?.tipo).toLowerCase()
+  if (!tipo || tipo === '__all__') return ''
+  params.push(tipo)
+  return ` AND tipo = $${params.length}`
+}
 export function assertRequired(value: unknown, label: string) {
   if (!text(value)) throw new ErpDomainError('VALIDATION_ERROR', `${label} é obrigatório.`)
 }

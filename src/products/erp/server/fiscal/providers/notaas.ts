@@ -1,6 +1,7 @@
 import {createHmac,timingSafeEqual} from 'node:crypto'
 import type {FiscalEnvironment,FiscalProviderAdapter,FiscalProviderError,FiscalProviderFile,FiscalProviderRequest,FiscalProviderResult,
  FiscalValidation,FiscalWebhookEvent,FiscalWebhookRequest} from '../../../shared/fiscalContracts'
+import {limparDocumento} from '../../../shared/cpfCnpj'
 import {createNotaasNfeAdapter,notaasNfeWebhookResult} from './notaasNfe'
 
 // Provedor Notaas (https://docs.notaas.com.br). A Notaas monta o XML, numera o DPS/RPS, assina com o certificado A1
@@ -33,7 +34,7 @@ export function notaasPayload(input:{dps:Row;referencia:string;tomador?:{cidade?
  const inf=obj(obj(input.dps).infDPS),toma=obj(inf.toma),serv=obj(inf.serv),cServ=obj(serv.cServ),valores=obj(inf.valores)
  const trib=obj(valores.trib),tribMun=obj(trib.tribMun),tribFed=obj(trib.tribFed),piscofins=obj(tribFed.piscofins)
  const end=obj(toma.end),endNac=obj(end.endNac)
- const documento=text(toma.CNPJ)?{cnpj:digits(toma.CNPJ)}:text(toma.CPF)?{cpf:digits(toma.CPF)}:null
+ const documento=text(toma.CNPJ)?{cnpj:limparDocumento(toma.CNPJ)}:text(toma.CPF)?{cpf:digits(toma.CPF)}:null
  const endereco=text(end.xLgr)?{logradouro:text(end.xLgr),numero:text(end.nro)||'S/N',...(text(end.xCpl)?{complemento:text(end.xCpl)}:{}),
   bairro:text(end.xBairro)||'-',cep:digits(endNac.CEP),...(text(input.tomador?.cidade)?{cidade:text(input.tomador?.cidade)}:{}),
   ...(text(input.tomador?.uf)?{uf:String(input.tomador?.uf).trim().toUpperCase()}:{})}:null

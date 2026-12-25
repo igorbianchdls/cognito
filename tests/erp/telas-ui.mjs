@@ -653,6 +653,18 @@ try {
     await page.keyboard.press('Escape')
   })
 
+  await check('Vendedor também fornecedor: marcado na tela, o cadastro guarda os dois papéis (necessário para pagar comissões)', async () => {
+    await abrir('/erp/cadastros/vendedores')
+    await page.getByRole('button', { name: 'Novo vendedor' }).first().click()
+    const tela = page.getByRole('dialog')
+    await tela.getByLabel('Nome', { exact: false }).first().fill('Vendedora Comissionada')
+    await tela.getByRole('checkbox', { name: 'Fornecedor' }).check()
+    await tela.getByRole('button', { name: /^Salvar|^Criar|^Cadastrar/ }).first().click()
+    await tela.waitFor({ state: 'detached' })
+    const achar = async lista => (await api(`/api/erp/${lista}?pageSize=50&query=Vendedora Comissionada`)).data.records.length
+    assert.deepEqual([await achar('vendedores'), await achar('fornecedores'), await achar('clientes')], [1, 1, 0])
+  })
+
   // ---------------------------------------------------------------- Terceira leva: perfis de acesso e celular
   await api('/api/erp/titulos/pagar', { method: 'POST', headers: { 'Idempotency-Key': 'telas-perfis' }, body: JSON.stringify({ values: { fornecedor_id: 101, descricao: 'Despesa para os perfis', valor_total: 90,
     data_competencia: new Date().toLocaleDateString('en-CA'), data_emissao: new Date().toLocaleDateString('en-CA'), categoria_id: 101, conta_financeira_id: 101, parcelas: [{ data_vencimento: new Date().toLocaleDateString('en-CA'), valor: 90 }] } }) })
@@ -690,11 +702,27 @@ try {
     try {
       await ir('/erp')
       assert.deepEqual(await grupos(), ['Cadastros', 'Configurações'])
+      // Sem acesso a relatórios, o Início traz atalhos das áreas do perfil, e não o painel com erro de permissão.
+      await p.getByRole('heading', { name: 'Início' }).waitFor()
+      assert.deepEqual(await p.locator('main section[aria-label], section[aria-label]').evaluateAll(all => all.map(x => x.getAttribute('aria-label')).filter(x => ['Vendas', 'Compras', 'Estoque', 'Financeiro', 'Cadastros'].includes(x))), ['Vendas', 'Cadastros'])
+      assert.equal(await p.getByRole('alert').filter({ hasText: /permissão/ }).count(), 0)
+      assert.equal(await p.getByRole('tab', { name: 'DRE' }).count(), 0, 'sem abas de relatórios')
+      await foto('perfil-vendas-inicio')
       for (const item of ['Produtos', 'Serviços']) await nav.locator('li').getByRole('button', { name: item, exact: true }).waitFor()
       await nav.getByRole('button', { name: 'Novo' }).click()
       const novos = await p.getByRole('menuitem').allInnerTexts()
       assert.ok(novos.includes('Nova venda de produto') && novos.includes('Nova venda de serviço') && !novos.includes('Nova despesa') && !novos.includes('Nova compra'), JSON.stringify(novos))
       await p.keyboard.press('Escape')
+      // Página de outra área dentro de Vendas: a aba some e o endereço mostra "Sem acesso"; o histórico de importações abre.
+      await ir('/erp/vendas/pedidos')
+      await p.getByRole('button', { name: 'Notas fiscais de produto', exact: true }).waitFor()
+      assert.equal(await p.getByRole('button', { name: 'Parcelas a receber', exact: true }).count(), 0)
+      await ir('/erp/vendas/parcelas-produtos')
+      await p.getByRole('heading', { name: 'Sem acesso a Parcelas a receber de produtos' }).waitFor()
+      await ir('/erp/cadastros/importacoes')
+      await p.getByRole('button', { name: 'Importar e exportar', exact: true }).first().waitFor()
+      assert.equal(await p.getByRole('button', { name: 'Rotinas e recorrências', exact: true }).count(), 0)
+      assert.equal(await p.evaluate(async () => (await fetch('/api/erp/operacoes/importacoes')).status), 200)
       await ir('/erp/financeiro/contas-a-pagar')
       await p.getByRole('heading', { name: 'Sem acesso a Financeiro' }).waitFor()
       assert.equal(await p.getByRole('button', { name: 'Importar planilha' }).count(), 0)

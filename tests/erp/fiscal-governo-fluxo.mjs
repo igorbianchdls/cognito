@@ -135,7 +135,8 @@ async function main(){
   INSERT INTO shared.usuarios_empresas(empresa_id,usuario_id,role,status,perfil_acesso_id) VALUES(1,1,'owner','active','administrador'),(1,2,'member','active','vendas');
   INSERT INTO erp.entidades(id,empresa_id,nome,documento,tipo_pessoa,eh_cliente,ativo,email) VALUES(101,1,'Cliente Tomador Ltda','11222333000181','juridica',true,true,'cliente@example.invalid');
   INSERT INTO erp.entidades_enderecos(empresa_id,entidade_id,identificacao,logradouro,numero,bairro,cidade,uf,cep,codigo_municipio,ativo,principais) VALUES(1,101,'Sede','Rua A','10','Centro','Recife','PE','50010000','2611606',true,ARRAY['comercial']);
-  INSERT INTO erp.servicos(id,empresa_id,nome,codigo,preco,ativo,codigo_tributacao_nacional) VALUES(301,1,'Manutenção de ar-condicionado','MAN',1000,true,'140101');
+  INSERT INTO erp.servicos(id,empresa_id,nome,codigo,preco,ativo,codigo_tributacao_nacional,codigo_nbs,ibscbs_cst,ibscbs_classificacao,ibscbs_indicador_operacao)
+   VALUES(301,1,'Manutenção de ar-condicionado','MAN',1000,true,'140101','120012000','000','000001','050102');
   COMMIT;`)
  const {runWithErpDatabaseContext}=load('@/lib/erpDatabaseContext')
  conferirAssinatura=load('@/products/erp/server/fiscal/governo/assinatura').conferirAssinatura
@@ -280,6 +281,46 @@ async function main(){
   await rota({nfse_rota:'provedor'})
   const r=await as(()=>readiness.fiscalReadiness(1,{}))
   assert(r.pendencias.some(p=>/de graça pela API do governo/.test(p.mensagem)),JSON.stringify(r.pendencias))
+ })
+
+ await check('IBS/CBS e cadastro do cliente: pendência do serviço, nota barrada antes do envio, cidade sem código do IBGE e CNPJ com letras',async()=>{
+  await rota({nfse_rota:'automatico'})
+  const readiness=load('@/products/erp/server/fiscal/readiness')
+  const pendencias=async()=>(await as(()=>readiness.fiscalReadiness(1,{}))).pendencias.filter(p=>/IBS\/CBS faltando/.test(p.mensagem))
+  assert.deepEqual(await pendencias(),[])
+  await db.exec(`UPDATE erp.servicos SET codigo_nbs=NULL,ibscbs_indicador_operacao=NULL WHERE id=301`)
+  const [p]=await pendencias();assert.equal(p.gravidade,'bloqueia');assert.match(p.mensagem,/id 301: NBS, indicador da operação/)
+  const enviadas=gov.posts.length,n=await create()
+  await assert.rejects(act(n,'emitir'),/código NBS.*indicador da operação/);assert.equal(gov.posts.length,enviadas,'nada vai ao governo')
+  await db.exec(`UPDATE erp.servicos SET codigo_nbs='120012000',ibscbs_indicador_operacao='100301' WHERE id=301;
+   UPDATE erp.entidades_enderecos SET codigo_municipio=NULL WHERE entidade_id=101;UPDATE erp.entidades SET documento='12.ABC.345/01DE-35' WHERE id=101`)
+  const sugestao=await as(()=>repo.suggestServiceInvoiceFields(1,101))
+  assert.deepEqual([sugestao.municipio.codigo,sugestao.municipio.origem,sugestao.avisos],['2611606','cliente',[]])
+  const letras=(await act(await create(),'emitir')).record
+  assert.equal(letras.status,'emitida');assert.match(gov.posts.at(-1),/<toma><CNPJ>12ABC34501DE35<\/CNPJ>.*<cMun>2611606<\/cMun>.*<cIndOp>100301<\/cIndOp>/)
+  await db.exec(`UPDATE erp.entidades_enderecos SET cep=NULL WHERE entidade_id=101`)
+  assert.match((await as(()=>repo.suggestServiceInvoiceFields(1,101))).avisos.join(' '),/incompleto/)
+  await assert.rejects(act(await create(),'emitir'),/Complete o endereço do cliente/)
+  await db.exec(`UPDATE erp.entidades_enderecos SET cep='50010000',codigo_municipio='2611606' WHERE entidade_id=101;UPDATE erp.entidades SET documento='11222333000181' WHERE id=101`)
+ })
+
+ await check('certificado de empresa com CNPJ de letras: a trava do banco aceita',async()=>{
+  await db.exec(readFileSync('supabase/migrations/20261225100000_erp_certificado_cnpj_letras.sql','utf8'))
+  await db.exec(`UPDATE erp.certificados_fiscais SET cnpj='12ABC34501DE35' WHERE ativo;UPDATE erp.certificados_fiscais SET cnpj='${CNPJ}' WHERE ativo`)
+  await assert.rejects(db.exec(`UPDATE erp.certificados_fiscais SET cnpj='12ABC34501DEXX'`),/cnpj_check/)
+ })
+
+ await check('perfil Vendas: emite pelo governo com o certificado da empresa, sem repetir o número da DPS, consulta o município vencido e cancela',async()=>{
+  await rota({nfse_rota:'automatico'});await db.exec(`UPDATE erp.nfse_municipios SET verificado_em=now()-interval '3 days'`)
+  const vendas=fn=>as(fn,2),key=()=>randomBytes(8).toString('hex')
+  const agir=(n,acao,extra={})=>vendas(()=>repo.actOnServiceInvoice(1,2,Number(n.id),{acao,chave_operacao:key(),versao:Number(n.versao),...extra})).then(r=>r.record)
+  const criar=()=>vendas(()=>repo.createServiceInvoice(1,2,input(),key())).then(r=>r.record)
+  const maior=Number((await one(`SELECT max(numero_dps::bigint) AS n FROM erp.notas_fiscais WHERE serie_dps='901'`)).n)
+  let a=await criar(),b=await criar();assert.equal(a.provedor,'governo_nacional')
+  a=await agir(a,'emitir');b=await agir(b,'emitir')
+  assert.deepEqual([a.status,b.status],['emitida','emitida']);assert.deepEqual([Number(a.numero_dps),Number(b.numero_dps)],[maior+1,maior+2])
+  assert.match((await vendas(()=>repo.getServiceInvoiceXml(1,Number(a.id)))).content,/<nNFSe>/)
+  a=await agir(a,'cancelar',{motivo:'Serviço não prestado no período',codigo_motivo:'2'});assert.equal(a.status,'cancelada')
  })
 
  await check('provedor "API do governo" (MEI): sem chave da Notaas, nem município, a nota sai pelo governo; sem certificado, fica bloqueada',async()=>{

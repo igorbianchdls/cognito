@@ -1,3 +1,4 @@
+import {formatarDocumento} from '@/products/erp/shared/cpfCnpj'
 export const COMMERCIAL_PDF_LAYOUT_VERSION = 1
 type Row = Record<string, unknown>
 export type CommercialDocumentKind = 'orcamento' | 'ordem_servico'
@@ -11,7 +12,7 @@ const escape=(s:string)=>safe(s).replace(/[^\x20-\xFF]/g,'?').replace(/([\\()])/
 const widths=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584]
 const measure=(s:string,size:number)=>[...s.normalize('NFD').replace(/[\u0300-\u036f]/g,'')].reduce((n,c)=>n+(widths[c.charCodeAt(0)-32]||600),0)*size/1000
 function wrap(s:string,size:number,width:number){const lines:string[]=[];for(const paragraph of safe(s).split(/\r?\n/)){let current='';for(const token of paragraph.split(/\s+/).filter(Boolean)){let word=token;while(measure(word,size)>width){if(current){lines.push(current);current=''}let n=word.length;while(n>1&&measure(word.slice(0,n),size)>width)n--;lines.push(word.slice(0,n));word=word.slice(n)}const next=current?current+' '+word:word;if(current&&measure(next,size)>width){lines.push(current);current=word}else current=next}lines.push(current)}return lines}
-const documentNumber=(v:unknown)=>String(v||'').replace(/\D/g,'').length===14?String(v).replace(/\D/g,'').replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5'):String(v||'').replace(/\D/g,'').length===11?String(v).replace(/\D/g,'').replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/,'$1.$2.$3-$4'):String(v||'')
+const documentNumber=formatarDocumento
 const partyLines=(p:Row)=>[p.razao_social||p.nome, documentNumber(p.cnpj||p.documento), typeof p.endereco==='string'?p.endereco:[p.logradouro,p.numero,p.complemento,p.bairro].filter(Boolean).join(', '),[p.cidade||p.municipio,p.uf,p.cep].filter(Boolean).join(' - '),[p.email,p.telefone].filter(Boolean).join(' | ')].filter(Boolean).map(safe)
 
 /** Commercial document only. Internal notes and credentials never enter this public snapshot. */

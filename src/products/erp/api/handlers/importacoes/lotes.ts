@@ -2,6 +2,7 @@ import { withErpHttp } from '@/products/erp/api/http/handler'
 import { NextResponse } from 'next/server'
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
 import { erpErrorResponse, erpFailure } from '@/products/erp/api/http/responses'
+import { csvCell } from '@/products/erp/shared/csv'
 import { getImportDetails, listImportErrorLines } from '@/products/erp/server/core/importRepository'
  async function handleGET(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
@@ -12,13 +13,9 @@ import { getImportDetails, listImportErrorLines } from '@/products/erp/server/co
     const detail = await getImportDetails(access.tenantId, id, Number(params.get('page') || 1))
     if (params.get('format') === 'csv') {
       const rows = await listImportErrorLines(access.tenantId,id)
-      const cell = (v: unknown) =>
-        `"${String(v ?? '')
-          .replace(/^[=+@-]/, "'$&")
-          .replaceAll('"', '""')}"`
       const csv = [
         'Linha;Situação;Erros',
-        ...rows.map((r) => [r.numero_linha, r.status, JSON.stringify(r.erros)].map(cell).join(';')),
+        ...rows.map((r) => [r.numero_linha, r.status, JSON.stringify(r.erros)].map(csvCell).join(';')),
       ].join('\r\n')
       return new Response(`\uFEFF${csv}`, {
         headers: {

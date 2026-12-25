@@ -1,4 +1,5 @@
 import {create as createQr} from 'qrcode'
+import {formatarDocumento} from '../../../shared/cpfCnpj'
 import {SIMULATION_NOTICE} from '../../../shared/serviceInvoiceContracts'
 
 export const SERVICE_INVOICE_PDF_LAYOUT_VERSION=2
@@ -22,7 +23,7 @@ export const escape=(v:string)=>v.replace(/[\u0000-\u001f]/g,' ').replace(/[–�
 export const measure=(s:string,size:number,bold=false)=>[...s.normalize('NFD').replace(/[\u0300-\u036f]/g,'')].reduce((sum,c)=>sum+(c.charCodeAt(0)>=32&&c.charCodeAt(0)<=126?(bold?BOLD:HELV)[c.charCodeAt(0)-32]:556),0)*size/1000
 export function fit(s:string,size:number,width:number,bold=false){if(measure(s,size,bold)<=width)return s;let cut=s;while(cut&&measure(cut+'...',size,bold)>width)cut=cut.slice(0,-1);return cut.trimEnd()+'...'}
 export function wrap(s:string,size:number,width:number,bold=false){const lines:string[]=[];for(const paragraph of s.split(/\r?\n/)){let current='';for(const word of paragraph.split(/\s+/).filter(Boolean)){let part=word;while(measure(part,size,bold)>width){let n=part.length;while(n>1&&measure(part.slice(0,n),size,bold)>width)n--;if(current){lines.push(current);current=''}lines.push(part.slice(0,n));part=part.slice(n)}const next=current?current+' '+part:part;if(current&&measure(next,size,bold)>width){lines.push(current);current=part}else current=next}lines.push(current)}return lines}
-function document(v:unknown){const raw=value(v),digits=raw.replace(/\D/g,'');if(digits&&/^0+$/.test(digits))return'Não informado';return /^\d{14}$/.test(raw)?digits.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5'):/^\d{11}$/.test(raw)?digits.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/,'$1.$2.$3-$4'):raw}
+function document(v:unknown){const raw=value(v),digits=raw.replace(/\D/g,'');return digits&&/^[0\W]+$/.test(raw)?'Não informado':formatarDocumento(raw)}
 function date(v:unknown){const s=v instanceof Date?v.toISOString():String(v||''),m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${m[3]}/${m[2]}/${m[1]}`:value(v)}
 function dateTime(v:unknown){if(!v)return'Não informada';const d=new Date(String(v));return Number.isNaN(d.getTime())?value(v):d.toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}).replace(',','')}
 function address(p:Row){if(typeof p.endereco==='string')return p.endereco;const street=[p.logradouro,p.numero].filter(Boolean).join(', ');return [street,p.complemento,p.bairro].filter(Boolean).join(' - ')||'Não informado'}

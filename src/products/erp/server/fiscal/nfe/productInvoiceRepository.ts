@@ -1,12 +1,14 @@
 import {createHash} from 'node:crypto'
-import {withTransaction,runQuery,type SQLClient} from '@/lib/postgres'
+import {withTransaction,runQuery,runErpSystemEffects,type SQLClient} from '@/lib/postgres'
 import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
 import {ErpDomainError} from '../../../shared/erpErrors'
+import {limparDocumento} from '../../../shared/cpfCnpj'
 import {canonicalRequest} from '../../../shared/commercialContracts'
 import type {FiscalProductInvoiceAdapter,FiscalProductInvoiceFile,FiscalProviderResult,FiscalValidation} from '../../../shared/fiscalContracts'
 import {productInvoiceActionSchema,productInvoiceCreateSchema,returnInvoiceCreateSchema,returnInvoiceOriginSchema,type ProductInvoiceAction,type ProductInvoiceCreate,type ReturnInvoiceCreate,type ReturnInvoiceOrigin} from '../../../shared/productInvoiceContracts'
 import {erpToday} from '../../core/businessDate'
 import {getFiscalProvider} from '../providers/registry'
+import {noteScope,readFiscalConfig} from '../acesso'
 import {providerCredential} from '../credenciais'
 import {listOfficialFiles,readOfficialFile,storeOfficialFile,type Finalidade} from '../documentosOficiais'
 import {buildNfePayload,type NfeModel} from './nfePayload'
@@ -40,7 +42,7 @@ async function query(client:SQLClient,sql:string,params:unknown[]){return (await
 
 /** Dados fiscais da empresa, com as regras fiscais ativas (cenários) em regras_fiscais. */
 async function fiscalConfig(client:SQLClient,company:number){
- const config=(await query(client,`SELECT id,cnpj,razao_social,nome_fantasia,inscricao_estadual,regime_tributario,ambiente,provedor,endereco_logradouro,endereco_numero,endereco_bairro,
+ const config=(await readFiscalConfig(client,`SELECT id,cnpj,razao_social,nome_fantasia,inscricao_estadual,regime_tributario,ambiente,provedor,endereco_logradouro,endereco_numero,endereco_bairro,
   endereco_codigo_municipio,endereco_municipio,endereco_uf,endereco_cep,serie_nfe,natureza_operacao_padrao,ibscbs_cst_padrao,ibscbs_classificacao_padrao,codigo_atividade_simples_padrao,ibscbs_regime_regular,aliquota_cbs,aliquota_ibs_estadual,aliquota_ibs_municipal,aliquota_ibs_simples,aliquota_cbs_simples
   FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1`,[company]))[0]||null
  if(config)config.regras_fiscais=await query(client,'SELECT * FROM erp.regras_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY id',[company])
@@ -120,13 +122,14 @@ function publicRecord(row:Row){
   xml_cancelamento_url:row.status==='cancelada'?`/api/erp/notas-produto/${row.id}/xml-cancelamento`:null}
 }
 async function noteRow(client:SQLClient,company:number,id:number,lock=true){
- const row=(await query(client,`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND id=$2 AND tipo IN ('nfe','nfce') AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL${lock?' FOR UPDATE':''}`,[company,id]))[0]
+ const row=(await query(client,`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND id=$2 AND tipo IN ('nfe','nfce') AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL${await noteScope(client,'notas_fiscais')}${lock?' FOR UPDATE':''}`,[company,id]))[0]
  if(!row)throw new ErpDomainError('NOT_FOUND','Nota fiscal de produto não encontrada.',404)
  return row
 }
 async function history(client:SQLClient,company:number,actor:number,row:Row,event:string,previous:unknown,next:unknown,payload:Row={},retornoId?:string){
- await client.query(`INSERT INTO erp.notas_fiscais_eventos(empresa_id,nota_fiscal_id,provedor,evento,status_anterior,status_novo,payload,metadata,criado_por,atualizado_por,processado_em,retorno_id)
-  VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,'{}'::jsonb,$8,$8,now(),$9)`,[company,row.id,row.provedor,event,previous,next,JSON.stringify(payload),actor,retornoId??null])
+ // Histórico: consequência da operação, gravada com o papel do servidor (PE-08).
+ await runErpSystemEffects(client,'erp.vendas.gerenciar',()=>client.query(`INSERT INTO erp.notas_fiscais_eventos(empresa_id,nota_fiscal_id,provedor,evento,status_anterior,status_novo,payload,metadata,criado_por,atualizado_por,processado_em,retorno_id)
+  VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,'{}'::jsonb,$8,$8,now(),$9)`,[company,row.id,row.provedor,event,previous,next,JSON.stringify(payload),actor,retornoId??null]))
 }
 async function recordOperation(client:SQLClient,company:number,actor:number,row:Row,action:string,key:string,payload:unknown){
  await client.query(`INSERT INTO erp.notas_fiscais_tentativas(empresa_id,nota_fiscal_id,acao,chave_idempotencia,request_hash,provedor,ambiente,referencia_externa,payload_enviado,status,resposta_provedor,concluida_em,criado_por,atualizado_por)
@@ -203,7 +206,7 @@ export async function createProductInvoice(company:number,actor:number,input:Pro
    valor_produtos,valor_total,destinatario_documento,emitente_snapshot,destinatario_snapshot,integracao_snapshot,metadata,criado_por,atualizado_por)
    VALUES($1,$2,$3,$4,$5,'saida','rascunho',$6,$7,$8,$9,$5,$10,$11,$12,$13::jsonb,$14::jsonb,$15::jsonb,$16::jsonb,$17,$17) RETURNING *`,
    [company,sale.sale.cliente_id,data.venda_id,config!.id,tipo,(built.payload as Row).naturezaOperacao,external,config!.provedor,config!.ambiente==='producao'?'producao':'homologacao',
-    built.totais.produtos,built.totais.total,String(sale.customer.documento||'').replace(/\D/g,'')||null,JSON.stringify(issuer(config)),JSON.stringify(sale.customer),
+    built.totais.produtos,built.totais.total,limparDocumento(sale.customer.documento)||null,JSON.stringify(issuer(config)),JSON.stringify(sale.customer),
     JSON.stringify({numeracao:'provedor',payload:built.payload}),JSON.stringify({observacoes:data.observacoes??null,natureza_operacao:data.natureza_operacao??null}),actor]))[0]
   await children(client,company,actor,created,saleLines(sale),built.payload as Row)
   await history(client,company,actor,created,'criada',null,'rascunho')
@@ -430,7 +433,7 @@ export async function fetchProductInvoiceDocuments(company:number,id:number){
 /** Arquivo oficial guardado (DANFE, XML, XML do cancelamento ou da carta); baixa do provedor se ainda faltar. */
 export async function getProductInvoiceFile(company:number,id:number,tipo:'danfe'|'xml'|'xml-cancelamento'|'xml-correcao',sequencial?:number){
  context(company)
- const [row]=await runQuery<Row>(`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND id=$2 AND tipo IN ('nfe','nfce') AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL`,[company,id])
+ const [row]=await runQuery<Row>(`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND id=$2 AND tipo IN ('nfe','nfce') AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL${await noteScope(null,'notas_fiscais')}`,[company,id])
  if(!row)throw new ErpDomainError('NOT_FOUND','Nota fiscal de produto não encontrada.',404)
  if(!['emitida','cancelada'].includes(String(row.status)))throw new ErpDomainError('NOT_FOUND','Os arquivos da nota ficam disponíveis depois da autorização.',404)
  const read=async()=>tipo==='danfe'?await readOfficialFile(company,id,'documento_auxiliar',row.status==='cancelada'?fileName(row,'-danfe-cancelada','pdf'):fileName(row,'-danfe','pdf'))??(row.status==='cancelada'?null:await readOfficialFile(company,id,'documento_auxiliar'))
@@ -458,7 +461,7 @@ export async function validateProductInvoiceAtProvider(company:number,saleId:num
 
 export async function listProductInvoices(company:number,input:{venda_id?:number;status?:string;busca?:string;pagina?:number;por_pagina?:number}={}){
  context(company);const page=input.pagina||1,size=input.por_pagina||20
- const rows=await runQuery<Row>(`SELECT n.*,count(*) OVER()::int __total FROM erp.notas_fiscais n WHERE empresa_id=$1 AND tipo IN ('nfe','nfce') AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL
+ const rows=await runQuery<Row>(`SELECT n.*,count(*) OVER()::int __total FROM erp.notas_fiscais n WHERE empresa_id=$1 AND tipo IN ('nfe','nfce') AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL${await noteScope(null,'n')}
   AND ($2::bigint IS NULL OR venda_id=$2) AND ($3::text IS NULL OR status=$3) AND ($4::text IS NULL OR numero ILIKE '%'||$4||'%' OR destinatario_snapshot->>'nome' ILIKE '%'||$4||'%' OR chave_acesso LIKE '%'||$4||'%')
   ORDER BY criado_em DESC,id DESC LIMIT $5 OFFSET $6`,[company,input.venda_id??null,input.status??null,input.busca??null,size,(page-1)*size])
  const total=Number(rows[0]?.__total||0)
@@ -466,7 +469,7 @@ export async function listProductInvoices(company:number,input:{venda_id?:number
 }
 export async function getProductInvoice(company:number,id:number){
  context(company)
- const [row]=await runQuery<Row>(`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND id=$2 AND tipo IN ('nfe','nfce') AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL`,[company,id])
+ const [row]=await runQuery<Row>(`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND id=$2 AND tipo IN ('nfe','nfce') AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL${await noteScope(null,'notas_fiscais')}`,[company,id])
  if(!row)throw new ErpDomainError('NOT_FOUND','Nota fiscal de produto não encontrada.',404)
  const [items,events]=await Promise.all([
   runQuery<Row>(`SELECT numero_item,descricao,quantidade,valor_unitario,valor_total,desconto,ncm,cfop,cst,csosn,unidade FROM erp.notas_fiscais_itens WHERE empresa_id=$1 AND nota_fiscal_id=$2 AND excluido_em IS NULL ORDER BY numero_item,id`,[company,id]),
@@ -579,7 +582,7 @@ export async function createReturnInvoice(company:number,actor:number,input:Retu
    valor_produtos,valor_total,destinatario_documento,emitente_snapshot,destinatario_snapshot,integracao_snapshot,metadata,criado_por,atualizado_por)
    VALUES($1,$2,$3,$4,$5,'nfe','saida','devolucao','rascunho',$6,$7,$8,$9,'nfe',$10,$11,$12,$13::jsonb,$14::jsonb,$15::jsonb,$16::jsonb,$17,$17) RETURNING *`,
    [company,source.entidade_id,source.venda_id,source.compra_id,config!.id,(built.payload as Row).naturezaOperacao,external,config!.provedor,config!.ambiente==='producao'?'producao':'homologacao',
-    built.totais.produtos,built.totais.total,String(source.customer.documento||'').replace(/\D/g,'')||null,JSON.stringify(issuer(config)),JSON.stringify(source.customer),
+    built.totais.produtos,built.totais.total,limparDocumento(source.customer.documento)||null,JSON.stringify(issuer(config)),JSON.stringify(source.customer),
     JSON.stringify({numeracao:'provedor',payload:built.payload}),JSON.stringify({origem:data.origem,observacoes:data.observacoes??null}),actor]))[0]
   await children(client,company,actor,created,source.lines as Row[],built.payload as Row)
   await history(client,company,actor,created,'criada',null,'rascunho',{origem:data.origem})

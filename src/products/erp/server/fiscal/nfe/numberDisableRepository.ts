@@ -4,6 +4,7 @@
 import {z} from 'zod'
 import {withTransaction,runQuery,type SQLClient} from '@/lib/postgres'
 import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
+import {readFiscalConfig} from '../acesso'
 import {ErpDomainError} from '../../../shared/erpErrors'
 import {erpToday} from '../../core/businessDate'
 import {getFiscalProvider} from '../providers/registry'
@@ -53,7 +54,7 @@ export async function disableNumbers(company:number,actor:number,input:NumberDis
    if(existing.status==='enviando'&&Date.now()-new Date(String(existing.atualizado_em)).getTime()<60000)throw new ErpDomainError('CONFLICT','Este pedido já está sendo enviado. Aguarde um instante.',409)
    return (await client.query(`UPDATE erp.inutilizacoes_nfe SET status='enviando',tentativas=tentativas+1,atualizado_em=now(),atualizado_por=$3 WHERE empresa_id=$1 AND id=$2 RETURNING *`,[company,existing.id,actor])).rows[0] as Row
   }
-  const config=(await client.query(`SELECT id,provedor,ambiente,serie_nfe FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1`,[company])).rows[0] as Row|undefined
+  const config=(await readFiscalConfig(client,`SELECT id,provedor,ambiente,serie_nfe FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1`,[company]))[0] as Row|undefined
   if(!config||!config.provedor||config.provedor===SIMULATOR||!getFiscalProvider(String(config.provedor))?.productInvoices?.disableNumbers)
    throw new ErpDomainError('INVALID_STATE','Para inutilizar numeração, ligue um provedor fiscal real (ex.: Notaas) nos dados fiscais.',409)
   const serie=data.serie!==undefined?data.serie:data.modelo===55&&config.serie_nfe!=null?Number(config.serie_nfe):null

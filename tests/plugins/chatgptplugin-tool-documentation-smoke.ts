@@ -55,8 +55,8 @@ async function main() {
  const legacy=await catalog(false),modern=await catalog(true)
  const expected=[...whatsappLocalTools.map(t=>t.name),...workspaceTools.map(t=>t.name),...tools.map(t=>t.name),...actionTools.map(t=>t.name),'meu_acesso','abrir_painel','ler_configuracoes','atualizar_configuracoes','search_mentions'].sort()
 
- // 75 ferramentas do ERP de antes, 61 que nascem da API v1 (erp/tools/apiV1.ts) e pacote_contador.
- assert.equal(expected.length,137+whatsappLocalTools.length+workspaceTools.length);assert.equal(new Set(expected).size,137+whatsappLocalTools.length+workspaceTools.length)
+ // 75 ferramentas do ERP de antes, 56 que nascem da API v1 (erp/tools/apiV1.ts) e pacote_contador.
+ assert.equal(expected.length,132+whatsappLocalTools.length+workspaceTools.length);assert.equal(new Set(expected).size,132+whatsappLocalTools.length+workspaceTools.length)
  let documentedParameters=0
  for(const entries of [legacy,modern]) {
   assert.deepEqual(entries.map(t=>t.name).sort(),expected)

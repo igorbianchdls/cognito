@@ -1,6 +1,6 @@
 # mcpcore — núcleo compartilhado dos chats
 
-## Ferramentas do ERP (137)
+## Ferramentas do ERP (132)
 
 75 ferramentas próprias (consultas, ações em duas etapas e fluxos em lote), 56 que nascem da API v1 do ERP (`domains/erp/tools/apiV1.ts`, operações com `ferramenta.nova`) e `pacote_contador` (link assinado de 15 minutos para o zip do mês). As de gestão cobrem aprovações, fluxo projetado, fatura do cartão de crédito, lembretes de cobrança, sugestão de compra, curva ABC, lotes e séries; as fiscais, `consultar_dados_fiscais`, `conferir_pendencias_fiscais`, `listar_regras_fiscais`, `listar_notas_recebidas` e `enviar_nota_email`. O painel do vendedor é do CRM (`crm_painel_vendedor`), que busca o ERP como a própria pessoa.
 

@@ -40,7 +40,7 @@ function parseNfeXml(xml: string): ParsedInvoice {
   const issuer = info.querySelector('emit')
   const recipient = info.querySelector('dest')
   const total = info.querySelector('ICMSTot')
-  const rawKey = (info.getAttribute('Id') || textOf(document, 'chNFe')).replace(/^NFe/, '').replace(/\D/g, '')
+  const rawKey = (info.getAttribute('Id') || textOf(document, 'chNFe')).replace(/^NFe/, '').replace(/[^0-9A-Z]/g, '')
   const issueText = textOf(info, 'dhEmi') || textOf(info, 'dEmi')
   const issueDate = issueText ? issueText.slice(0, 10) : erpClientToday()
   const dueDate = textOf(info, 'dup dVenc') || issueDate

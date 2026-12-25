@@ -2,7 +2,7 @@ import { listKpiAggregates, listKpiClause } from '../../core/listKpis'
 import { takeKpis } from '../../financeiro/financeKpis'
 import {erpToday} from '../../core/businessDate'
 import {createHash} from 'node:crypto'
-import {withTransaction,runQuery,runWithErpTransactionClient,type SQLClient} from '@/lib/postgres'
+import {withTransaction,runQuery,runErpSystemEffects,runWithErpTransactionClient,type SQLClient} from '@/lib/postgres'
 import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
 import {ErpDomainError} from '../../../shared/erpErrors'
 import {canonicalRequest} from '../../../shared/commercialContracts'
@@ -11,9 +11,11 @@ import {serviceInvoiceInputSchema,serviceInvoiceTotals,invoiceKeySchema,serviceI
 import {renderServiceInvoicePdf,SERVICE_INVOICE_PDF_LAYOUT_VERSION} from '../pdf/serviceInvoicePdf'
 import {getFiscalProvider} from '../providers/registry'
 import type {FiscalProviderResult} from '../../../shared/fiscalContracts'
+import {noteScope,readFiscalConfig} from '../acesso'
 import {providerCredential,recordCredentialTest} from '../credenciais'
 import {danfseName,readOfficialDocument,renderStoredDanfse,storeOfficialDocuments} from '../documentosOficiais'
-import {buildDps,nfseAccessKey,simulatedNfseXml} from './dps'
+import {limparDocumento} from '../../../shared/cpfCnpj'
+import {buildDps,municipioDoCliente,nfseAccessKey,simulatedNfseXml,tomadorAddress} from './dps'
 import {PROVEDOR_GOVERNO,rotaDaEmpresa} from './rotaEmissao'
 import {openFiscalCertificate} from '../certificados'
 import {montarXmlDps,type OpcoesGoverno} from '../governo/xmlDps'
@@ -41,7 +43,7 @@ function context(company:number,actor?:number){
 async function query(client:SQLClient,sql:string,params:unknown[]){return (await client.query(getErpDatabaseContext()?.readOnly?sql.replace(/ FOR SHARE\b/g,''):sql,params)).rows}
 async function noteRow(client:SQLClient,company:number,id:number,includeArchived=false){
  const rows=await query(client,`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND id=$2 AND tipo='nfse' AND direcao='saida'
- ${includeArchived?'':'AND excluido_em IS NULL'} FOR UPDATE`,[company,id])
+ ${includeArchived?'':'AND excluido_em IS NULL'}${await noteScope(client,'notas_fiscais')} FOR UPDATE`,[company,id])
  if(!rows[0])throw new ErpDomainError('NOT_FOUND','Nota de serviço não encontrada.',404)
  return rows[0]
 }
@@ -60,10 +62,12 @@ function publicRecord(row:Row):Row & {id:string}{
   cancelamento_pendente:cancelamento?.pendente===true,cancelamento_mensagem:cancelamento?.mensagem??null,
   retencoes:(row.integracao_snapshot as Row)?.retencoes||null,resposta_provedor:{erros:row.status==='falha'?(resposta.erros||[]):[]}}
 }
+/** Histórico, retorno e baixa das retenções: consequências da nota, gravadas com o papel do servidor (PE-08). */
+const effects=<T>(client:SQLClient,fn:()=>Promise<T>)=>runErpSystemEffects(client,'erp.vendas.gerenciar',fn)
 async function history(client:SQLClient,company:number,actor:number,row:Row,event:string,previous:unknown,next:unknown,payload:Row={}){
  const sim=isSim(row),mark=markersOf(row)
- await client.query(`INSERT INTO erp.notas_fiscais_eventos(empresa_id,nota_fiscal_id,provedor,evento,status_anterior,status_novo,payload,metadata,criado_por,atualizado_por,processado_em)
- VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9,$9,now())`,[company,row.id,sim?SIMULATOR:row.provedor,(sim?'simulacao_':'')+event,previous,next,JSON.stringify({...mark,...payload}),JSON.stringify(mark),actor])
+ await effects(client,()=>client.query(`INSERT INTO erp.notas_fiscais_eventos(empresa_id,nota_fiscal_id,provedor,evento,status_anterior,status_novo,payload,metadata,criado_por,atualizado_por,processado_em)
+ VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9,$9,now())`,[company,row.id,sim?SIMULATOR:row.provedor,(sim?'simulacao_':'')+event,previous,next,JSON.stringify({...mark,...payload}),JSON.stringify(mark),actor]))
 }
 async function pdf(client:SQLClient,company:number,actor:number,row:Row){
  context(company,actor)
@@ -97,7 +101,7 @@ async function replay(client:SQLClient,company:number,actor:number,row:Row,actio
 }
 function version(row:Row,expected:number){if(Number(row.versao)!==expected)throw new ErpDomainError('STALE_VERSION','A nota mudou. Consulte os dados atuais antes de confirmar.',409)}
 async function fiscalConfig(client:SQLClient,company:number){
- return (await query(client,`SELECT id,cnpj,razao_social,nome_fantasia,inscricao_municipal,regime_tributario,ambiente,provedor,endereco_logradouro,endereco_numero,
+ return (await readFiscalConfig(client,`SELECT id,cnpj,razao_social,nome_fantasia,inscricao_municipal,regime_tributario,ambiente,provedor,endereco_logradouro,endereco_numero,
   endereco_bairro,endereco_codigo_municipio,endereco_municipio,endereco_uf,endereco_cep,serie_dps,aliquota_iss_padrao,ibscbs_cst_padrao,ibscbs_classificacao_padrao,
   nfse_rota,serie_dps_governo,serie_dps_governo_teste,governo_informar_im,percentual_tributos_aproximado
   FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1`,[company]))[0]||null
@@ -245,7 +249,7 @@ async function prepareDps(client:SQLClient,company:number,row:Row,detail:Awaited
  }
  const built=buildDps({ambiente:ambienteOf(row),serie,numero,competencia:data.data_competencia,emitidaEm:new Date().toISOString(),hoje:erpToday(),
   municipioPrestacao:data.codigo_municipio_prestacao,config,customer,items:totals.items.map(item=>({...item,servico:services.find(s=>Number(s.id)===item.item_id)||{}})),
-  totals,aliquotaIss:data.aliquota_iss,issRetido:data.iss_retido,retencoesFederais:totals.retencoes_federais,observacoes:data.observacoes})
+  totals,aliquotaIss:data.aliquota_iss,issRetido:data.iss_retido,retencoesFederais:totals.retencoes_federais,observacoes:data.observacoes,governo})
  if(built.issues.length)throw new ErpDomainError('VALIDATION_ERROR',`A nota tem ${built.issues.length} campo(s) que o provedor recusaria: ${built.issues.map(i=>i.mensagem).join(' ')}`,422,{campos:built.issues})
  // Regras do governo além das do ERP (ex.: percentual de tributos, MEI sem retenção): recusadas antes do envio.
  const governoOpcoes=governo?opcoesGoverno(config):null
@@ -361,14 +365,14 @@ export async function actOnServiceInvoice(company:number,actor:number,id:number,
    if(!data.codigo_motivo)throw new ErpDomainError('VALIDATION_ERROR','Informe o código do motivo do cancelamento (1 erro na emissão, 2 serviço não prestado, 9 outros).',422,{campos:[{campo:'cMotivo',mensagem:'Obrigatório.'}]})
    if(!data.motivo||data.motivo.length<15)throw new ErpDomainError('VALIDATION_ERROR','A justificativa do cancelamento precisa ter ao menos 15 caracteres.',422,{campos:[{campo:'xMotivo',mensagem:'Mínimo de 15 caracteres.'}]})
    result=await provider.cancel(request(row,{codigo_motivo:data.codigo_motivo}))
-   await reverseRetention(client,company,actor,row,data.motivo)
+   await effects(client,()=>reverseRetention(client,company,actor,row,data.motivo!))
   }
   const before=row.status
   const auth=result.status==='emitida'&&before!=='emitida'?authorization(row):null
   await recordOperation(client,company,actor,{...row,status:result.status},data.acao,data.chave_operacao,data)
   const returned={...markers,status:result.status,codigo:result.codigo,mensagem:result.mensagem,motivo:data.motivo||null}
-  await client.query(`INSERT INTO erp.notas_fiscais_retornos(empresa_id,nota_fiscal_id,provedor,ambiente,referencia_externa,evento_externo_id,chave_deduplicacao,payload,status,tentativas_processamento,processado_em)
-   VALUES($1,$2,$3,'homologacao',$4,$5,$6,$7::jsonb,'processado',1,now())`,[company,id,SIMULATOR,row.referencia_externa,'local-'+data.acao+'-'+fingerprint(data.chave_operacao),fingerprint({id,data}),JSON.stringify(returned)])
+  await effects(client,()=>client.query(`INSERT INTO erp.notas_fiscais_retornos(empresa_id,nota_fiscal_id,provedor,ambiente,referencia_externa,evento_externo_id,chave_deduplicacao,payload,status,tentativas_processamento,processado_em)
+   VALUES($1,$2,$3,'homologacao',$4,$5,$6,$7::jsonb,'processado',1,now())`,[company,id,SIMULATOR,row.referencia_externa,'local-'+data.acao+'-'+fingerprint(data.chave_operacao),fingerprint({id,data}),JSON.stringify(returned)]))
   row=(await query(client,`UPDATE erp.notas_fiscais SET status=$3,resposta_provedor=$4::jsonb,erro_codigo=$5,erro_mensagem=$6,
    emitida_em=CASE WHEN $3='emitida' THEN COALESCE(emitida_em,now()) ELSE emitida_em END,
    autorizada_em=CASE WHEN $3='emitida' THEN COALESCE(autorizada_em,now()) ELSE autorizada_em END,
@@ -376,7 +380,7 @@ export async function actOnServiceInvoice(company:number,actor:number,id:number,
    numero=COALESCE($8,numero),chave_acesso=COALESCE($9,chave_acesso),codigo_verificacao=COALESCE($10,codigo_verificacao)
    WHERE empresa_id=$1 AND id=$2 RETURNING *`,[company,id,result.status,JSON.stringify({...returned,...(result.erros?{erros:result.erros}:{})}),result.status==='falha'||result.codigo==='SIMULADO_TIMEOUT'?result.codigo:null,result.status==='falha'||result.codigo==='SIMULADO_TIMEOUT'?result.mensagem:null,actor,auth?.numero||null,auth?.chave||null,auth?.codigo||null]))[0]
   // Autorizada: número da NFS-e, código de verificação e chave de acesso; retenções abatidas no contas a receber.
-  if(auth&&auth.retido>0&&row.venda_id)await applyRetention(client,company,actor,row,auth.retido)
+  if(auth&&auth.retido>0&&row.venda_id)await effects(client,()=>applyRetention(client,company,actor,row,auth.retido))
   await history(client,company,actor,row,data.acao,before,result.status,returned);await pdf(client,company,actor,row)
   return {record:publicRecord(row),reused:false,final:false}
  })
@@ -532,13 +536,13 @@ export async function applyProviderResult(client:SQLClient,company:number,actor:
   versao=versao+1,atualizado_por=$10 WHERE empresa_id=$1 AND id=$2 RETURNING *`,
   [company,row.id,result.status,JSON.stringify(resposta),failed?result.codigo??'REJEITADA':null,failed?result.mensagem??'A prefeitura recusou a nota.':null,
    auth.numero??null,auth.chave_acesso??null,auth.codigo_verificacao??null,actor]))[0]
- await client.query(`INSERT INTO erp.notas_fiscais_eventos(empresa_id,nota_fiscal_id,provedor,evento,status_anterior,status_novo,payload,metadata,criado_por,atualizado_por,processado_em,retorno_id)
+ await effects(client,()=>client.query(`INSERT INTO erp.notas_fiscais_eventos(empresa_id,nota_fiscal_id,provedor,evento,status_anterior,status_novo,payload,metadata,criado_por,atualizado_por,processado_em,retorno_id)
   VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,'{}'::jsonb,$8,$8,now(),$9)`,
-  [company,row.id,row.provedor,'retorno_'+result.status,before,result.status,JSON.stringify({codigo:result.codigo??null,mensagem:result.mensagem??null}),actor,extra.retorno_id??null])
+  [company,row.id,row.provedor,'retorno_'+result.status,before,result.status,JSON.stringify({codigo:result.codigo??null,mensagem:result.mensagem??null}),actor,extra.retorno_id??null]))
  const retained=Number((snapshotOf(updated).retencoes as Row|undefined)?.total||0)
  // Autorizada: retenções do tomador abatidas no contas a receber. Cancelada: abatimento desfeito.
- if(result.status==='emitida'&&retained>0&&updated.venda_id)await applyRetention(client,company,actor,updated,retained,false)
- if(cancelled)await reverseRetention(client,company,actor,updated,extra.motivo??String(cancelamento?.motivo??'Cancelamento confirmado pelo provedor'))
+ if(result.status==='emitida'&&retained>0&&updated.venda_id)await effects(client,()=>applyRetention(client,company,actor,updated,retained,false))
+ if(cancelled)await effects(client,()=>reverseRetention(client,company,actor,updated,extra.motivo??String(cancelamento?.motivo??'Cancelamento confirmado pelo provedor')))
  return {row:updated,aplicado:true}
 }
 
@@ -598,12 +602,13 @@ export async function suggestServiceInvoiceFields(company:number,clienteId:numbe
  return withTransaction(async client=>{
   const [config,customer]=await Promise.all([fiscalConfig(client,company),fiscalCustomer(client,company,clienteId,false)])
   if(!customer)throw new ErpDomainError('NOT_FOUND','Cliente não encontrado nesta empresa.',404)
-  const avisos:string[]=[],documento=String(customer.documento||'').replace(/\D/g,'')
+  const avisos:string[]=[],documento=limparDocumento(customer.documento)
   if(![11,14].includes(documento.length))avisos.push('O cliente está sem CPF/CNPJ no cadastro; a nota exige o documento do tomador.')
-  const doCliente=/^\d{7}$/.test(String(customer.codigo_municipio||''))
-  if(!doCliente)avisos.push(customer.cidade?`O endereço do cliente (${customer.cidade}${customer.uf?'/'+customer.uf:''}) está sem o código do município: confira o CEP no cadastro. Usamos o município da empresa.`
+  const codigoCliente=municipioDoCliente(customer),doCliente=Boolean(codigoCliente)
+  if(!doCliente)avisos.push(customer.cidade?`O endereço do cliente (${customer.cidade}${customer.uf?'/'+customer.uf:''}) não corresponde a um município: confira a cidade e a UF no cadastro. Usamos o município da empresa.`
    :'O cliente está sem endereço no cadastro. Usamos o município da empresa como local da prestação.')
-  const municipio=doCliente?{codigo:String(customer.codigo_municipio),nome:String(customer.cidade||''),uf:String(customer.uf||''),origem:'cliente' as const}
+  else if(!tomadorAddress(customer))avisos.push('O endereço do cliente está incompleto: sem CEP e logradouro, a nota sai sem o endereço dele.')
+  const municipio=doCliente?{codigo:codigoCliente,nome:String(customer.cidade||''),uf:String(customer.uf||''),origem:'cliente' as const}
    :/^\d{7}$/.test(String(config?.endereco_codigo_municipio||''))?{codigo:String(config!.endereco_codigo_municipio),nome:String(config!.endereco_municipio||''),uf:String(config!.endereco_uf||''),origem:'empresa' as const}:null
   if(!municipio)avisos.push('Cadastre o município da empresa nos dados fiscais.')
   // MEI: sem alíquota (o ISS vai no DAS).
@@ -614,7 +619,7 @@ export async function listServiceInvoices(company:number,input:{busca?:string;st
  context(company);const page=input.pagina||1,size=input.por_pagina||20
  // Busca e competência valem para a tabela e para os cartões (Canceladas, Pendentes, Emitidas, Total); situação e cartão escolhido, só para a tabela.
  const base=`FROM erp.notas_fiscais n
-  WHERE empresa_id=$1 AND tipo='nfse' AND direcao='saida' AND excluido_em IS NULL
+  WHERE empresa_id=$1 AND tipo='nfse' AND direcao='saida' AND excluido_em IS NULL${await noteScope(null,'n')}
   AND ($2::text IS NULL OR numero ILIKE '%'||$2||'%' OR destinatario_snapshot->>'nome' ILIKE '%'||$2||'%')
   AND ($3::date IS NULL OR data_competencia>=$3) AND ($4::date IS NULL OR data_competencia<=$4)`
  const [rows,totals]=await Promise.all([
@@ -624,14 +629,14 @@ export async function listServiceInvoices(company:number,input:{busca?:string;st
  ])
  const kpis=takeKpis({...(totals[0]||{})})
  // Modo atual da empresa (para o aviso da tela): notas novas saem no provedor da configuração fiscal.
- const [config]=await runQuery<Row>(`SELECT provedor,ambiente FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1`,[company])
+ const [config]=await readFiscalConfig(null,`SELECT provedor,ambiente FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1`,[company])
  const real=Boolean(config?.provedor&&config.provedor!==SIMULATOR)
  return {records:rows.map(publicRecord),total:Number(rows[0]?.__total||0),page,pageSize:size,hasMore:page*size<Number(rows[0]?.__total||0),
   modo_operacao:real?'real':'simulacao',aviso:real?null:SIMULATION_NOTICE,provedor:config?.provedor??SIMULATOR,ambiente:config?.ambiente??'homologacao',kpis}
 }
 export async function getServiceInvoice(company:number,id:number){
  context(company)
- const rows=await runQuery<Row>(`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND id=$2 AND tipo='nfse' AND direcao='saida' AND excluido_em IS NULL`,[company,id])
+ const rows=await runQuery<Row>(`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND id=$2 AND tipo='nfse' AND direcao='saida' AND excluido_em IS NULL${await noteScope(null,'notas_fiscais')}`,[company,id])
  if(!rows[0])throw new ErpDomainError('NOT_FOUND','Nota de serviço não encontrada.',404)
  const row=rows[0]
  const items=await runQuery<Row>('SELECT id::text,servico_id::text,descricao,quantidade,valor_unitario,valor_total,desconto,aliquota_iss FROM erp.notas_fiscais_itens WHERE empresa_id=$1 AND nota_fiscal_id=$2 AND excluido_em IS NULL ORDER BY numero_item,id',[company,id])

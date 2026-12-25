@@ -1,4 +1,4 @@
-import { runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
+import { runErpSystemEffects, runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { erpToday } from '@/products/erp/server/core/businessDate'
 import { commissionReleasedSql } from '@/products/erp/server/relatorios/financialReports'
@@ -227,12 +227,15 @@ export async function payCommissions(input: Actor & { idempotencyKey: string; va
       `INSERT INTO erp.comissoes_pagamentos (empresa_id, vendedor_id, conta_pagar_id, valor, competencia_fim, chave_idempotencia, criado_por, atualizado_por, request_hash)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8) RETURNING id`, [input.tenantId, v.vendedor_id, titleId, total, v.ate, input.idempotencyKey, input.actorId, requestHash])
     const paymentId = Number(payment.rows[0].id)
-    for (const row of rows) {
-      await client.query('INSERT INTO erp.comissoes_pagamentos_itens (empresa_id, pagamento_id, lancamento_id, valor) VALUES ($1, $2, $3, $4)',
-        [input.tenantId, paymentId, row.id, row.a_pagar])
-      await client.query('UPDATE erp.comissoes_lancamentos SET valor_pago = valor_pago + $3, atualizado_por = $4 WHERE empresa_id = $1 AND id = $2',
-        [input.tenantId, row.id, row.a_pagar, input.actorId])
-    }
+    // O lançamento da comissão é da área de Vendas e quem paga é o Financeiro: sem isto ela continuaria "a pagar".
+    await runErpSystemEffects(client, 'erp.financeiro.gerenciar', async () => {
+      for (const row of rows) {
+        await client.query('INSERT INTO erp.comissoes_pagamentos_itens (empresa_id, pagamento_id, lancamento_id, valor) VALUES ($1, $2, $3, $4)',
+          [input.tenantId, paymentId, row.id, row.a_pagar])
+        await client.query('UPDATE erp.comissoes_lancamentos SET valor_pago = valor_pago + $3, atualizado_por = $4 WHERE empresa_id = $1 AND id = $2',
+          [input.tenantId, row.id, row.a_pagar, input.actorId])
+      }
+    })
     return { id: String(paymentId), conta_pagar_id: titleId, valor: total, lancamentos: rows.length }
   })
 }

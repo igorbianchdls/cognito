@@ -1,3 +1,4 @@
+import { INDICADORES_NFSE } from '@/products/erp/shared/indicadorOperacao'
 import type { ErpEntityConfig, ErpEntityRecord } from '@/products/erp/shared/types'
 
 export const servicesConfig: ErpEntityConfig<ErpEntityRecord> = {
@@ -29,9 +30,9 @@ export const servicesConfig: ErpEntityConfig<ErpEntityRecord> = {
     { key: 'descricao', label: 'Descrição', type: 'textarea', section: 'Informações do serviço', span: 4 },
     { key: 'codigo_tributacao_nacional', label: 'Código de tributação nacional (NFS-e)', type: 'text', placeholder: 'Ex: 01.07.01', section: 'Dados fiscais', help: 'Item da Lei Complementar 116 com o desdobro. Confira com o contador.' },
     { key: 'codigo_servico_municipal', label: 'Código de serviço municipal', type: 'text', placeholder: 'Se a prefeitura exigir', section: 'Dados fiscais' },
-    { key: 'codigo_nbs', label: 'Código NBS', type: 'text', placeholder: '9 dígitos, se exigido', section: 'Dados fiscais', help: 'Nomenclatura Brasileira de Serviços.' },
-    { key: 'ibscbs_classificacao', label: 'Classificação do IBS/CBS', type: 'text', span: 2, section: 'Reforma tributária (IBS/CBS)', help: 'Tabela oficial da reforma (cClassTrib); o CST vem junto. Vazio: a classificação padrão dos dados fiscais ou, sem ela, a do provedor. Confira com o contador.' },
-    { key: 'ibscbs_indicador_operacao', label: 'Indicador da operação (cIndOp)', type: 'text', placeholder: '6 dígitos, se exigido', section: 'Reforma tributária (IBS/CBS)', help: 'Onde a operação é consumida. Não vai quando o CST é 400, 410 ou 820.' },
+    { key: 'codigo_nbs', label: 'Código NBS', type: 'text', placeholder: '9 dígitos', section: 'Dados fiscais', help: 'Nomenclatura Brasileira de Serviços. Obrigatório na NFS-e quando a nota leva IBS/CBS.' },
+    { key: 'ibscbs_classificacao', label: 'Classificação do IBS/CBS', type: 'text', span: 2, section: 'Reforma tributária (IBS/CBS)', help: 'Tabela oficial da reforma (cClassTrib); o CST vem junto. Vazio: a classificação padrão dos dados fiscais ou, sem ela, a do provedor. Na NFS-e pelo governo é obrigatória em 2027 (Simples e regime normal). Confira com o contador.' },
+    { key: 'ibscbs_indicador_operacao', label: 'Indicador da operação (cIndOp)', type: 'select', span: 2, options: INDICADORES_NFSE.map(item => ({ value: item.codigo, label: `${item.codigo} · ${item.nome}` })), section: 'Reforma tributária (IBS/CBS)', help: 'Onde a operação é consumida. Obrigatório com a classificação, menos nos CST 400, 410 e 820. Quando é o domicílio do cliente, a nota exige o endereço dele.' },
   ],
   filters: [
     { key: 'status', label: 'Status', allLabel: 'Todos os status', options: [{ value: 'ativo', label: 'Ativo' }, { value: 'pausado', label: 'Pausado' }] },

@@ -39,6 +39,11 @@ type TenantRow = {
 };
 
 import { applyPortalInvitations } from "./portalInvitationAccess";
+import {
+  applyClerkLogin,
+  listAcceptedInvitations,
+  listClerkMemberships,
+} from "./clerkLoginSync";
 
 type ClerkProfile = {
   clerkUserId: string;
@@ -427,10 +432,40 @@ function buildBootstrapResult(
 export async function ensureClerkTenantBootstrap(): Promise<ClerkTenantBootstrapResult | null> {
   const profile = await getCurrentClerkProfile();
   if (!profile) return null;
+  return completeClerkLogin(profile);
+}
+
+/** Sincronização completa do login; as chamadas ao Clerk ficam fora da transação do banco. */
+export async function completeClerkLogin(
+  profile: ClerkProfile,
+): Promise<ClerkTenantBootstrapResult> {
+  const known = await runQuery<{ clerk_organization_id: string }>(
+    `SELECT t.clerk_organization_id::text AS clerk_organization_id
+     FROM shared.usuarios AS u
+     JOIN shared.usuarios_empresas AS m ON m.usuario_id = u.id AND (m.status = 'active' OR m.suspenso_localmente)
+     JOIN shared.empresas AS t ON t.id = m.empresa_id
+     WHERE u.clerk_user_id = $1 AND t.clerk_organization_id IS NOT NULL`,
+    [profile.clerkUserId],
+  );
+  const linked = new Set(known.map((row) => row.clerk_organization_id));
+  // Quem já tem empresa entra mesmo se esta consulta falhar; sem empresa, o erro aparece (e não o cadastro de empresa).
+  const missing = (
+    await listClerkMemberships(profile.clerkUserId).catch((error: unknown) => {
+      if (linked.size) return [];
+      throw error;
+    })
+  ).filter((membership) => !linked.has(membership.organizationId));
+  const invitations = missing.length
+    ? await listAcceptedInvitations(
+        missing.map((membership) => membership.organizationId),
+        profile.email,
+      )
+    : [];
 
   return withTransaction(async (client) => {
     const user = await syncSharedUser(client, profile);
     const sharedUserId = Number(user.id);
+    await applyClerkLogin(client, missing, invitations);
     for (const company of (
       await client.query(
         "SELECT m.empresa_id FROM shared.usuarios_empresas m WHERE m.usuario_id=$1 AND m.status='active' AND EXISTS(SELECT 1 FROM shared.convites_empresa i WHERE i.empresa_id=m.empresa_id AND i.status='accepted' AND i.acesso_portal_contador AND i.metadata->>'portalAccessApplied' IS DISTINCT FROM 'true') ORDER BY m.empresa_id",

@@ -48,9 +48,9 @@ export function BroadcastsView({ channel = 'whatsapp', templatesSlot, settingsSl
   const tabs = cfg.tabs
   return (
     <Page title={cfg.title} subtitle={cfg.subtitle}
-      actions={<div role="tablist" className="flex rounded-lg bg-[#f2f2f4] p-0.5 text-[13px]">
+      actions={<div role="tablist" className="flex max-w-full overflow-x-auto rounded-lg bg-[#f2f2f4] p-0.5 text-[13px]">
         {tabs.map(([t, l]) => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => router.replace(t === 'disparos' ? pathname : `${pathname}?aba=${t}`)}
-          className={`rounded-md px-3 py-1 ${tab === t ? 'bg-white font-medium shadow-sm' : 'text-[#636366]'}`}>{l}</button>)}
+          className={`shrink-0 rounded-md px-3 py-1 ${tab === t ? 'bg-white font-medium shadow-sm' : 'text-[#636366]'}`}>{l}</button>)}
       </div>}>
       {tab === 'disparos' ? <Broadcasts channel={channel} /> : tab === 'modelos' ? (channel === 'whatsapp' ? <Templates /> : templatesSlot)
         : tab === 'resultados' ? resultsSlot : tab === 'email' ? <>{settingsSlot}<EmailSettings /></> : settingsSlot}

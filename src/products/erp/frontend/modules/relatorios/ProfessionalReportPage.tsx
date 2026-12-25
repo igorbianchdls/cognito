@@ -1,5 +1,6 @@
 "use client";
 
+import { csvCell } from "@/products/erp/shared/csv";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Download, Loader2, Printer, RefreshCw } from "lucide-react";
 import {
@@ -253,12 +254,10 @@ export function ProfessionalReportPage({ reportId }: { reportId: ReportId }) {
 
   function exportCsv() {
     if (!records.length) return;
-    const escape = (value: unknown) =>
-      `"${String(value ?? "").replaceAll('"', '""')}"`;
     const csv = [
       columns.join(";"),
       ...records.map((record) =>
-        columns.map((column) => escape(record[column])).join(";"),
+        columns.map((column) => csvCell(record[column])).join(";"),
       ),
     ].join("\r\n");
     const link = document.createElement("a");

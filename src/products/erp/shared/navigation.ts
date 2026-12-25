@@ -9,7 +9,6 @@ import {
 } from '@tabler/icons-react'
 
 import type { ErpModuleId, ErpNavigationItem, ErpSectionId } from '@/products/erp/shared/types'
-import type { ErpCapability } from '@/products/erp/shared/professionalContracts'
 import { isRetiredErpReport } from './reportCatalog'
 import { DASHBOARDS, DASHBOARD_IDS } from './dashboardContracts'
 
@@ -71,10 +70,10 @@ const navigation: ErpNavigationItem[] = [
     id: 'compras', label: 'Compras', href: '/erp/compras/pedidos-compra', icon: IconClipboardList,
     description: 'Ciclo de compras e recebimentos.',
     modules: [
-      { id: 'pedidos-compra', label: 'Compras', href: '/erp/compras/pedidos-compra', description: 'Cotacoes, pedidos e compras efetivas.' },
+      { id: 'pedidos-compra', label: 'Compras', href: '/erp/compras/pedidos-compra', description: 'Cotações, pedidos e compras efetivas.' },
       { id: 'sugestao-compra', label: 'Sugestão de compra', href: '/erp/compras/sugestao-compra', description: 'O que repor pelo estoque mínimo, agrupado por fornecedor, em um clique.' },
       { id: 'parcelas-a-pagar', label: 'Parcelas a pagar', href: '/erp/compras/parcelas-a-pagar', description: 'Parcelas originadas de compras.' },
-      { id: 'notas-compra', label: 'Notas de compra', href: '/erp/compras/notas-compra', description: 'NF-e recebidas e vinculacoes.' },
+      { id: 'notas-compra', label: 'Notas de compra', href: '/erp/compras/notas-compra', description: 'NF-e recebidas e vinculações.' },
       { id: 'notas-recebidas', label: 'Notas recebidas', href: '/erp/compras/notas-recebidas', description: 'NF-e emitidas contra o CNPJ da empresa: manifestação e importação como compra.' },
     ],
   },
@@ -86,11 +85,11 @@ const navigation: ErpNavigationItem[] = [
       { id: 'analise-estoque', label: 'Curva ABC e giro', href: '/erp/estoque/analise-estoque', description: 'Curva ABC, giro e cobertura em dias por produto.' },
       { id: 'lotes', label: 'Lotes e validade', href: '/erp/estoque/lotes', description: 'Saldo por lote, validade, saída pelo vencimento mais próximo e avisos.' },
       { id: 'numeros-serie', label: 'Números de série', href: '/erp/estoque/numeros-serie', description: 'Cada unidade por número de série: entrada, venda e situação.' },
-      { id: 'movimentacoes', label: 'Movimentações', href: '/erp/estoque/movimentacoes', description: 'Extrato imutavel de estoque.' },
+      { id: 'movimentacoes', label: 'Movimentações', href: '/erp/estoque/movimentacoes', description: 'Extrato imutável de estoque.' },
       { id: 'inventarios', label: 'Inventários', href: '/erp/estoque/inventarios', description: 'Contagens e ajustes.' },
-      { id: 'locais-estoque', label: 'Locais', href: '/erp/estoque/locais-estoque', description: 'Depositos, lojas e pontos de estoque.' },
+      { id: 'locais-estoque', label: 'Locais', href: '/erp/estoque/locais-estoque', description: 'Depósitos, lojas e pontos de estoque.' },
       { id: 'transferencias', label: 'Transferências', href: '/erp/estoque/transferencias', description: 'Movimentos entre locais.' },
-      { id: 'kits', label: 'Kits', href: '/erp/estoque/kits', description: 'Composicao de produtos.' },
+      { id: 'kits', label: 'Kits', href: '/erp/estoque/kits', description: 'Composição de produtos.' },
       { id: 'conversoes-unidades', label: 'Conversões', href: '/erp/estoque/conversoes-unidades', description: 'Conversão entre unidades de compra e estoque.' },
     ],
   },
@@ -105,7 +104,7 @@ const navigation: ErpNavigationItem[] = [
       { id: 'fluxo-projetado', label: 'Fluxo projetado', href: '/erp/financeiro/fluxo-projetado', description: 'Saldo dos próximos 90 dias com parcelas, recorrências e cenários de atraso.' },
       { id: 'lembretes-cobranca', label: 'Lembretes de cobrança', href: '/erp/financeiro/lembretes-cobranca', description: 'Lembretes por e-mail e WhatsApp antes e depois do vencimento, com histórico.' },
       { id: 'cartoes-corporativos', label: 'Cartão de crédito', href: '/erp/financeiro/cartoes-corporativos', description: 'Compras no cartão de crédito da empresa (lançadas ou importadas do OFX/CSV do banco), fechamento da fatura e pagamento.' },
-      { id: 'contas-financeiras', label: 'Contas financeiras', href: '/erp/financeiro/contas-financeiras', description: 'Caixas, bancos, carteiras e cartoes.' },
+      { id: 'contas-financeiras', label: 'Contas financeiras', href: '/erp/financeiro/contas-financeiras', description: 'Caixas, bancos, carteiras e cartões.' },
       { id: 'conciliacao-bancaria', label: 'Conciliação', href: '/erp/financeiro/conciliacao-bancaria', description: 'Extrato e lançamentos financeiros.' },
       { id: 'transferencias-financeiras', label: 'Transferências', href: '/erp/financeiro/transferencias-financeiras', description: 'Movimentos entre contas.' },
       { id: 'orcamento', label: 'Orçamento', href: '/erp/financeiro/orcamento', description: 'Orçamento anual por categoria e mês.' },
@@ -157,8 +156,6 @@ export type ErpTab = {
   id: string; label: string; section: ErpSectionId; module: string; href: string
   /** Aba de uso eventual: fica no menu "Mais" da barra. */
   more?: boolean
-  /** Quem pode abrir (sem: todos do grupo). A barra esconde o que o perfil não abre. */
-  capability?: ErpCapability
   /** Páginas que ficam numa segunda linha quando esta aba está aberta (Produtos: tabelas de preço, kits…). */
   children?: ErpTab[]
 }
@@ -253,7 +250,7 @@ export const ERP_TAB_GROUPS: ErpTabGroup[] = [
       { id: 'centros-custo', label: 'Centros de custo', section: 'cadastros', module: 'centros-custo', href: '/erp/cadastros/centros-custo' },
       { id: 'vendedores', label: 'Vendedores', section: 'cadastros', module: 'vendedores', href: '/erp/cadastros/vendedores', more: true },
       { id: 'transportadoras', label: 'Transportadoras', section: 'cadastros', module: 'transportadoras', href: '/erp/cadastros/transportadoras', more: true },
-      { id: 'formas-pagamento', label: 'Formas de pagamento', section: 'financeiro', module: 'formas-pagamento', href: '/erp/financeiro/formas-pagamento', more: true, capability: 'erp.financeiro.visualizar' },
+      { id: 'formas-pagamento', label: 'Formas de pagamento', section: 'financeiro', module: 'formas-pagamento', href: '/erp/financeiro/formas-pagamento', more: true },
     ],
   },
   {

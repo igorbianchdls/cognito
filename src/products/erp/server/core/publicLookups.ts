@@ -1,18 +1,8 @@
 // Consultas públicas para preencher cadastros: CNPJ (dados da Receita) e CEP, pela BrasilAPI.
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
+import { limparDocumento, validCnpj } from '@/products/erp/shared/cpfCnpj'
 
 const BASE = 'https://brasilapi.com.br/api'
-
-function cnpjValid(digits: string) {
-  if (!/^\d{14}$/.test(digits) || /^(\d)\1{13}$/.test(digits)) return false
-  const check = (length: number) => {
-    const weights = length === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
-    const sum = weights.reduce((total, weight, index) => total + Number(digits[index]) * weight, 0)
-    const rest = sum % 11
-    return rest < 2 ? 0 : 11 - rest
-  }
-  return check(12) === Number(digits[12]) && check(13) === Number(digits[13])
-}
 
 async function get(path: string, notFound: string) {
   let response: Response
@@ -25,8 +15,8 @@ async function get(path: string, notFound: string) {
 const str = (value: unknown) => (value == null ? '' : String(value).trim())
 
 export async function lookupCnpj(raw: string) {
-  const cnpj = raw.replace(/\D/g, '')
-  if (!cnpjValid(cnpj)) throw new ErpDomainError('VALIDATION_ERROR', 'CNPJ inválido.', 422)
+  const cnpj = limparDocumento(raw)
+  if (!validCnpj(cnpj)) throw new ErpDomainError('VALIDATION_ERROR', 'CNPJ inválido.', 422)
   const data = await get(`/cnpj/v1/${cnpj}`, 'CNPJ não encontrado na Receita.')
   const phone = str(data.ddd_telefone_1).replace(/\D/g, '')
   return {

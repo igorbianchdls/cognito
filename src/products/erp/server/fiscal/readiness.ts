@@ -6,7 +6,10 @@ import { runQuery } from '@/lib/postgres'
 import { getErpDatabaseContext } from '@/lib/erpDatabaseContext'
 import { ErpDomainError } from '../../shared/erpErrors'
 import { getFiscalProviderSettings, getFiscalSettings } from './settings'
-import { validCnpj } from './nfse/dps'
+import { exigenciaIbsCbs } from '../../regras/notas-servico'
+import { CST_SEM_INDICADOR } from '../../shared/indicadorOperacao'
+import { erpToday } from '../core/businessDate'
+import { validCnpj } from '../../shared/cpfCnpj'
 import { getGovernoConfig } from './governo/configuracao'
 import { preflightSaleFiscal } from '../servicos/ordensServicoRepository'
 
@@ -55,7 +58,7 @@ export async function fiscalReadiness(company: number, input: z.infer<typeof fis
     const iss = d.aliquota_iss_padrao == null ? null : Number(d.aliquota_iss_padrao)
     if (iss == null && !mei) add('empresa', 'nfse', 'conferir', 'Sem alíquota de ISS padrão: cada nota precisará da alíquota.')
     else if (String(d.regime_tributario ?? '').startsWith('simples') && iss === 5) add('empresa', 'nfse', 'conferir', 'Alíquota de ISS em 5% no Simples: confira com o contador a da sua faixa (costuma ser menor).')
-    if (!d.ibscbs_classificacao_padrao) add('empresa', 'todas', 'conferir', 'Sem classificação padrão de IBS/CBS: o provedor usa o padrão dele. Preencha antes de 2027.')
+    if (!d.ibscbs_classificacao_padrao) add('empresa', 'todas', 'conferir', 'Sem classificação padrão de IBS/CBS: preencha antes de 2027 nos dados fiscais ou em cada produto e serviço. Pela API do governo, a nota sem ela vai sem IBS/CBS.')
   }
   if (!situation.provedor.real) add('provedor', 'todas', 'bloqueia', 'A empresa está no simulador: as notas não têm validade fiscal. Ligue a emissão real em Configurações › Fiscal e certificado, passo 3 (comece em homologação).')
   else if (situation.provedor.atual !== 'governo_nacional' && !situation.provedor.chave_salva) add('provedor', 'todas', 'bloqueia', 'Provedor real escolhido, mas sem a chave salva em Configurações › Fiscal e certificado.')
@@ -76,11 +79,31 @@ export async function fiscalReadiness(company: number, input: z.infer<typeof fis
       (SELECT count(*) FROM erp.produtos p WHERE p.empresa_id = e.empresa_id AND p.ativo AND p.excluido_em IS NULL AND coalesce(p.cfop, '') !~ '^\\d{4}$')::int AS produtos_sem_cfop,
       (SELECT count(*) FROM erp.entidades x WHERE x.empresa_id = e.empresa_id AND x.eh_cliente AND x.ativo AND x.excluido_em IS NULL)::int AS clientes,
       (SELECT count(*) FROM erp.entidades x WHERE x.empresa_id = e.empresa_id AND x.eh_cliente AND x.ativo AND x.excluido_em IS NULL
-        AND length(regexp_replace(coalesce(x.documento, ''), '\\D', '', 'g')) NOT IN (11, 14))::int AS clientes_sem_documento
+        AND length(regexp_replace(coalesce(x.documento, ''), '[^0-9A-Za-z]', '', 'g')) NOT IN (11, 14))::int AS clientes_sem_documento
     FROM (SELECT $1::bigint AS empresa_id) e`, [company])
   const servicosSemCodigo = await runQuery<Row>(`SELECT s.id::text, s.nome FROM erp.servicos s WHERE s.empresa_id = $1 AND s.ativo AND s.excluido_em IS NULL
     AND coalesce(s.codigo_tributacao_nacional, '') !~ '^\\d{6}$' ORDER BY s.nome LIMIT 20`, [company])
   if (servicosSemCodigo.length) add('servicos', 'nfse', 'bloqueia', `${servicosSemCodigo.length === 20 ? '20 ou mais' : servicosSemCodigo.length} serviço(s) sem código de tributação nacional (6 dígitos): ${servicosSemCodigo.map(s => `${s.nome} (id ${s.id})`).join(', ')}.`)
+  // IBS/CBS na NFS-e do governo (NS-35): o que falta em cada serviço e se já impede a emissão pela data de hoje.
+  if (situation.provedor.real && gov?.notas_novas === 'governo') {
+    const servicos = await runQuery<Row>(`SELECT s.id::text, s.nome, coalesce(s.codigo_tributacao_nacional, '') AS codigo, coalesce(s.codigo_nbs, '') AS nbs,
+      coalesce(s.ibscbs_cst, '') AS cst, coalesce(s.ibscbs_classificacao, '') AS classificacao, coalesce(s.ibscbs_indicador_operacao, '') AS indicador
+      FROM erp.servicos s WHERE s.empresa_id = $1 AND s.ativo AND s.excluido_em IS NULL AND coalesce(s.tipo_servico, '') <> 'tomado' ORDER BY s.nome LIMIT 500`, [company])
+    const regime = String(d.regime_tributario ?? ''), hoje = erpToday()
+    const grupos = new Map<string, { gravidade: FiscalPending['gravidade']; desde: string; nomes: string[] }>()
+    for (const s of servicos) {
+      const classificacao = s.classificacao || d.ibscbs_classificacao_padrao, cst = String(s.cst || (s.classificacao ? '' : d.ibscbs_cst_padrao) || '')
+      const falta = [!classificacao && 'classificação', !/^\d{9}$/.test(String(s.nbs)) && 'NBS', !s.indicador && !CST_SEM_INDICADOR.includes(cst) && 'indicador da operação'].filter(Boolean)
+      if (!falta.length) continue
+      // Com a classificação preenchida, o governo já recusa a falta do resto, em qualquer data. MEI só é avisado.
+      const { exigencia, desde } = exigenciaIbsCbs({ regime, codigoTributacao: String(s.codigo), competencia: hoje })
+      const gravidade = regime !== 'mei' && (classificacao || exigencia === 'obrigatorio') ? 'bloqueia' as const : 'conferir' as const
+      const chave = gravidade + desde, grupo = grupos.get(chave) ?? { gravidade, desde, nomes: [] }
+      grupo.nomes.push(`${s.nome} (id ${s.id}: ${falta.join(', ')})`); grupos.set(chave, grupo)
+    }
+    for (const { gravidade, desde, nomes } of grupos.values()) add('servicos', 'nfse', gravidade,
+      `${nomes.length} serviço(s) com dados do IBS/CBS faltando${gravidade === 'bloqueia' ? ': a nota deles não sai' : regime === 'mei' ? '; confirme com o contador se o MEI precisa informar em 2027' : `, obrigatórios a partir de ${desde.split('-').reverse().join('/')}`}: ${nomes.slice(0, 20).join('; ')}${nomes.length > 20 ? '…' : ''}.`)
+  }
   if (Number(counts.produtos_sem_ncm)) add('produtos', 'nfe', 'bloqueia', `${counts.produtos_sem_ncm} de ${counts.produtos} produto(s) sem NCM (8 dígitos).`)
   if (Number(counts.produtos_sem_cfop)) add('produtos', 'nfe', 'conferir', `${counts.produtos_sem_cfop} produto(s) sem CFOP: vale o das regras fiscais ou o padrão da operação.`)
   if (Number(counts.clientes_sem_documento)) add('clientes', 'todas', 'conferir', `${counts.clientes_sem_documento} cliente(s) sem CPF/CNPJ válido: a nota deles será recusada.`)

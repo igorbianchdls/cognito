@@ -1,7 +1,8 @@
 import {z} from 'zod'
 import {runQuery,withTransaction} from '@/lib/postgres'
+import {readFiscalConfig} from './acesso'
 import {ErpDomainError} from '../../shared/erpErrors'
-import {validCnpj} from './nfse/dps'
+import {limparDocumento,validCnpj} from '../../shared/cpfCnpj'
 import {credentialStatus,PROVEDORES_REAIS} from './credenciais'
 import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
 import {findIbsCbsClassification} from '../../shared/ibsCbs'
@@ -15,7 +16,7 @@ const rate=z.number().min(0).max(100).nullable().optional()
 const RTC_COLUMNS=['codigo_atividade_simples_padrao','ibscbs_regime_regular','aliquota_cbs','aliquota_ibs_estadual','aliquota_ibs_municipal','aliquota_ibs_simples','aliquota_cbs_simples'] as const
 const RATE_COLUMNS=['aliquota_cbs','aliquota_ibs_estadual','aliquota_ibs_municipal','aliquota_ibs_simples','aliquota_cbs_simples']
 export const fiscalSettingsSchema=z.object({
- cnpj:z.string().trim().transform(digits).refine(validCnpj,'CNPJ inválido.'),
+ cnpj:z.string().trim().transform(limparDocumento).refine(validCnpj,'CNPJ inválido.'),
  razao_social:z.string().trim().min(2).max(150),
  nome_fantasia:z.string().trim().max(150).optional().default(''),
  // Opcional: MEI e muitas prefeituras não têm (a API do governo dispensa). Quem emite pelo provedor é cobrado na prontidão.
@@ -52,7 +53,7 @@ const publicSettings=(row:Row|undefined)=>row?{...row,id:String(row.id),aliquota
  ...Object.fromEntries(RATE_COLUMNS.map(column=>[column,numberOrNull(row[column])]))}:null
 
 export async function getFiscalSettings(company:number){
- return {record:publicSettings((await runQuery<Row>(SELECT,[company]))[0])}
+ return {record:publicSettings((await readFiscalConfig(null,SELECT,[company]))[0])}
 }
 
 async function ibgeCode(municipio:string,uf:string){
@@ -104,7 +105,7 @@ export const fiscalProviderSchema=z.object({
 }).strict()
 
 export async function getFiscalProviderSettings(company:number){
- const [config]=await runQuery<Row>(`SELECT id,provedor,ambiente FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1`,[company])
+ const [config]=await readFiscalConfig(null,`SELECT id,provedor,ambiente FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1`,[company])
  const credenciais=config?Object.fromEntries(await Promise.all(PROVEDORES_REAIS.map(async provedor=>[provedor,await credentialStatus(company,config.id,provedor)]))):{}
  return {configurado:Boolean(config),provedor:config?.provedor??'simulador_local',ambiente:config?.ambiente??'homologacao',
   provedores:[{id:'governo_nacional',nome:'API do governo (NFS-e, sem custo)'},{id:'notaas',nome:'Notaas'},{id:'simulador_local',nome:'Simulador (sem validade fiscal)'}],credenciais,

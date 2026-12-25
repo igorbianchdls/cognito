@@ -1,4 +1,5 @@
 import {XMLParser} from 'fast-xml-parser'
+import {formatarDocumento} from '../../../shared/cpfCnpj'
 import {municipioIbge} from './municipiosIbge'
 
 // Leitor do XML da NFS-e autorizada pelo governo (leiaute 1.02), para montar o DANFSe (NT 008/2026).
@@ -38,12 +39,7 @@ const pct=(v:string|null)=>v===null||Number.isNaN(Number(v))?null:Number(v).toLo
 const soma=(...valores:(string|null)[])=>valores.some(v=>v!==null)?String(valores.reduce((t,v)=>t+(num(v)||0),0)):null
 // Telefone brasileiro com DDD: (81) 9865-4113 / (81) 99865-4113; outro formato fica como veio.
 const telefone=(v:string|null)=>{const d=v?.replace(/\D/g,'')??'';return d.length===10||d.length===11?`(${d.slice(0,2)}) ${d.slice(2,-4)}-${d.slice(-4)}`:v}
-export function documento(v:string|null){
- if(!v)return null
- if(/^[0-9A-Z]{12}\d{2}$/.test(v))return v.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/,'$1.$2.$3/$4-$5')
- if(/^\d{11}$/.test(v))return v.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/,'$1.$2.$3-$4')
- return v
-}
+export function documento(v:string|null){return v?formatarDocumento(v):null}
 const cep=(v:string|null)=>v&&/^\d{8}$/.test(v)?v.replace(/^(\d{2})(\d{3})(\d{3})$/,'$1.$2-$3'):v
 const data=(v:string|null)=>{const m=v?.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${m[3]}/${m[2]}/${m[1]}`:v}
 // Data e hora como estão no XML (horário do emissor, com o fuso informado), sem converter.

@@ -3,7 +3,7 @@ import { listKpiAggregates, listKpiClause } from '../core/listKpis'
 import { takeKpis } from '../financeiro/financeKpis'
 import { exigirRegra } from '../core/exigirRegra'
 import { validarAbatimentoDevolucao, validarQuantidadeDevolucao } from '../../regras/vendas'
-import { runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
+import { runErpSystemEffects, runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { erpToday } from '@/products/erp/server/core/businessDate'
 import { financialCompositionSql } from '@/products/erp/server/core/repository'
@@ -259,10 +259,14 @@ export async function useCustomerCredit(input: Actor & { returnId: number; idemp
     }
     if (!(await hasCapability(client, input.tenantId, 'erp.financeiro.baixar')) && !(await hasCapability(client, input.tenantId, 'erp.financeiro.gerenciar')))
       throw new ErpDomainError('ACCESS_DENIED', 'Seu perfil não permite registrar baixas.', 403)
-    const credit = (await client.query(
+    // A pessoa precisa ver a devolução e a venda dela; a trava usa o papel do sistema, porque o RLS só deixa travar
+    // devoluções quem gerencia vendas, e quem usa o crédito é o financeiro (CR-42).
+    const visible = (await client.query('SELECT d.id FROM erp.devolucoes d JOIN erp.vendas v ON v.empresa_id = d.empresa_id AND v.id = d.venda_id WHERE d.empresa_id = $1 AND d.id = $2', [input.tenantId, input.returnId])).rows[0]
+    if (!visible) throw new ErpDomainError('NOT_FOUND', 'Crédito de devolução não encontrado.', 404)
+    const credit = (await runErpSystemEffects(client, 'erp.vendas.visualizar', () => client.query(
       `SELECT d.id, d.numero, d.cliente_id, v.status AS venda_status, d.valor_credito - coalesce((SELECT sum(p.valor) FROM erp.pagamentos p WHERE p.empresa_id = d.empresa_id AND p.devolucao_id = d.id
          AND p.origem = 'credito_cliente' AND p.estornado_em IS NULL AND p.estorno_de_pagamento_id IS NULL), 0) AS disponivel
-       FROM erp.devolucoes d JOIN erp.vendas v ON v.empresa_id=d.empresa_id AND v.id=d.venda_id WHERE d.empresa_id = $1 AND d.id = $2 AND d.tratamento = 'credito' FOR UPDATE OF d`, [input.tenantId, input.returnId])).rows[0]
+       FROM erp.devolucoes d JOIN erp.vendas v ON v.empresa_id=d.empresa_id AND v.id=d.venda_id WHERE d.empresa_id = $1 AND d.id = $2 AND d.tratamento = 'credito' FOR UPDATE OF d`, [input.tenantId, input.returnId]))).rows[0]
     if (!credit) throw new ErpDomainError('NOT_FOUND', 'Crédito de devolução não encontrado.', 404)
     if (credit.venda_status !== 'confirmada') throw new ErpDomainError('CREDIT_SOURCE_SALE_INVALID', 'O crédito pertence a uma venda cancelada ou não confirmada. Confira a devolução antes de utilizar o crédito.', 409)
     if (cents(v.valor) > cents(Number(credit.disponivel))) throw new ErpDomainError('VALIDATION_ERROR', `Crédito disponível: ${Number(credit.disponivel).toFixed(2)}.`, 409)

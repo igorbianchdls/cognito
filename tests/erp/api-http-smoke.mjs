@@ -50,9 +50,14 @@ async function resolveIdentity() {
   if(!row) return null
   return {tenantId:Number(row.empresa_id),sharedUserId:Number(row.usuario_id),role:row.role,tenantName:row.name,tenantSlug:row.slug,email:row.email,clerkUserId:row.clerk_user_id,authMode:'clerk'}
 }
+// Clerk fictício: as empresas e os convites que o teste do login define.
+const noClerk={vinculos:{},convites:{},falha:false}
+const clerkDeTeste={users:{getOrganizationMembershipList:async({userId})=>{if(noClerk.falha)throw new Error('Clerk fora do ar');return {data:noClerk.vinculos[userId]??[]}}},
+  organizations:{getOrganizationInvitationList:async({organizationId})=>({data:noClerk.convites[organizationId]??[]})}}
 function load(name,parent=resolve(root,'entry.ts')) {
   if(name==='pg') return {Pool:LocalPool}
   if(name==='@/products/auth/server/authTenantResolver') return {resolveAuthTenant:resolveIdentity}
+  if(name==='@clerk/nextjs/server') return {auth:async()=>({userId:null}),clerkClient:async()=>clerkDeTeste}
   if(!name.startsWith('.')&&!name.startsWith('@/')&&!name.startsWith(root)) return require(name)
   let file=name.startsWith('@/')?resolve(root,'src',name.slice(2)):resolve(dirname(parent),name)
   if(!existsSync(file)) file=['.ts','.tsx','/index.ts'].map(suffix=>file+suffix).find(existsSync)
@@ -813,6 +818,187 @@ try {
     assert.notEqual(paidCancel.status,200,'A purchase with a payment cannot be cancelled: '+JSON.stringify(paidCancel.data))
     assert.deepEqual((await payables(paid)).map(r=>r.status),['parcial'])
     flow.purchasePaid=300
+  })
+  await check('Pessoa convidada entra na empresa no login, mesmo sem o aviso (webhook) do Clerk',async()=>{
+    const {completeClerkLogin}=load('@/products/auth/server/clerkTenantBootstrap')
+    await db.exec(`SELECT setval('shared.users_id_seq',5000);UPDATE shared.empresas SET clerk_organization_id='org_convite' WHERE id=1`)
+    const vinculo=(id,org='org_convite',role='org:member',meta={})=>({id,organization:{id:org},role,publicMetadata:meta,privateMetadata:{}})
+    const entrar=(id,email)=>completeClerkLogin({clerkUserId:id,clerkOrganizationId:'org_convite',email,emailVerified:true,fullName:'Pessoa convidada',avatarUrl:null})
+    const linha=async id=>(await db.query(`SELECT m.role,m.status,m.perfil_acesso_id perfil,m.acesso_portal_contador portal FROM shared.usuarios_empresas m JOIN shared.usuarios u ON u.id=m.usuario_id WHERE u.clerk_user_id=$1 AND m.empresa_id=1`,[id])).rows[0]
+    noClerk.vinculos.user_convidado=[vinculo('om_1'),vinculo('om_2','org_que_nao_existe_no_otto')]
+    const entrada=await entrar('user_convidado','convidado@example.invalid')
+    assert.equal(entrada.needsOnboarding,false);assert.deepEqual(entrada.memberships.map(m=>[m.tenantId,m.role]),[[1,'member']])
+    assert.deepEqual(await linha('user_convidado'),{role:'member',status:'active',perfil:'consulta',portal:false})
+    // O perfil escolhido em Membros continua no login seguinte; a suspensão feita no Otto não é desfeita.
+    await db.exec(`UPDATE shared.usuarios_empresas SET perfil_acesso_id='vendas',metadata=metadata||'{"accessRoleManaged":true}' WHERE usuario_id=(SELECT id FROM shared.usuarios WHERE clerk_user_id='user_convidado')`)
+    await entrar('user_convidado','convidado@example.invalid');assert.equal((await linha('user_convidado')).perfil,'vendas')
+    await db.exec(`UPDATE shared.usuarios_empresas SET status='suspended',suspenso_localmente=true WHERE usuario_id=(SELECT id FROM shared.usuarios WHERE clerk_user_id='user_convidado')`)
+    assert.equal((await entrar('user_convidado','convidado@example.invalid')).memberships.length,0);assert.equal((await linha('user_convidado')).status,'suspended')
+    // Contador: o convite aceito libera o portal com o perfil de contador.
+    await db.exec(`INSERT INTO shared.convites_empresa(empresa_id,email,role,perfil_acesso_id,status,clerk_organization_id,clerk_invitation_id,acesso_portal_contador,metadata,convidado_por)
+      VALUES(1,'contador@example.invalid','viewer','contador','pending','org_convite','inv_contador',true,jsonb_build_object('portalInvitationManaged',true,'portalRequestedAt',now()-interval '1 minute'),1)`)
+    noClerk.vinculos.user_contador=[vinculo('om_3')]
+    noClerk.convites.org_convite=[{id:'inv_contador',organizationId:'org_convite',emailAddress:'Contador@example.invalid',role:'org:member',publicMetadata:{appRole:'viewer'}},{id:'inv_outro',organizationId:'org_convite',emailAddress:'outra@example.invalid',role:'org:member',publicMetadata:{}}]
+    await entrar('user_contador','contador@example.invalid')
+    assert.deepEqual(await linha('user_contador'),{role:'viewer',status:'active',perfil:'contador',portal:true})
+    assert.equal((await db.query("SELECT count(*)::int n FROM shared.convites_empresa WHERE clerk_invitation_id='inv_outro'")).rows[0].n,0)
+    // Clerk fora do ar: quem já tem empresa entra; quem não tem recebe erro, e não a tela de criar empresa.
+    noClerk.falha=true
+    assert.equal((await entrar('user_contador','contador@example.invalid')).memberships.length,1)
+    await assert.rejects(entrar('user_novo','novo@example.invalid'),/fora do ar/);noClerk.falha=false
+    assert.equal((await entrar('user_novo','novo@example.invalid')).needsOnboarding,true)
+    await db.exec(`DELETE FROM shared.convites_empresa WHERE clerk_invitation_id='inv_contador'`)
+  })
+  await check('Perfis Vendas, Compras e Financeiro: os efeitos em outras áreas acontecem e as travas valem como para o administrador',async()=>{
+    // Perfis reais do catálogo (sem financeiro.gerenciar em Vendas e Compras): o RLS esconderia títulos, pagamentos e reservas.
+    await db.exec(`INSERT INTO shared.usuarios(id,email,full_name,clerk_user_id) VALUES(5,'vendas@example.invalid','Vendas','local_vendas'),(7,'financeiro@example.invalid','Financeiro','local_financeiro'),(8,'compras@example.invalid','Compras','local_compras');
+      INSERT INTO shared.usuarios_empresas(empresa_id,usuario_id,role,status,perfil_acesso_id) VALUES(1,5,'member','active','vendas'),(1,7,'member','active','financeiro'),(1,8,'member','active','compras');
+      INSERT INTO erp.entidades(id,empresa_id,nome,eh_cliente,eh_fornecedor,eh_vendedor) VALUES(960,1,'Parceiro dos perfis',true,true,true);
+      INSERT INTO erp.produtos(id,empresa_id,nome,sku,preco_venda,controla_estoque) VALUES(960,1,'Produto dos perfis','PERFIS',10,true)`)
+    let step=0
+    const send=async(token,path,values,status=200)=>{const r=await call('/api/erp/'+path,{token,method:'POST',body:values.items?values:{values},headers:{'Idempotency-Key':'perfis-'+(++step)}});assert.equal(r.status,status,token+' '+path+': '+JSON.stringify(r.data));return r.data}
+    const one=async(sql,params)=>(await db.query(sql,params)).rows[0]
+    const stock=async()=>{const r=await one('SELECT quantidade_fisica::float f,quantidade_reservada::float r FROM erp.saldos_estoque WHERE empresa_id=1 AND produto_id=960 AND local_estoque_id=101');return [r.f,r.r]}
+    await send('owner-a','operacoes/movimentacoes',{local_estoque_id:101,produto_id:960,tipo:'entrada',quantidade:50,custo_unitario:2},201)
+    const version=async(table,id)=>Number((await one('SELECT versao FROM erp.'+table+' WHERE id=$1',[id])).versao)
+    const sale=async(token='vendas',extra={})=>Number((await send(token,'vendas',{cliente_id:960,data_venda:'2026-10-06',data_vencimento:'2026-10-20',categoria_id:102,conta_financeira_id:101,local_estoque_id:101,itens:[{tipo:'produto',item_id:960,quantidade:5,valor_unitario:10}],...extra},201)).record.id)
+    const act=async(token,id,action,status)=>send(token,`vendas/${id}/${action}`,{expectedVersion:await version('vendas',id),motivo:'Teste de perfil'},status)
+    const receivable=id=>one(`SELECT c.status titulo,p.status parcela,p.id::text parcela_id FROM erp.contas_receber c JOIN erp.contas_receber_parcelas p ON p.empresa_id=c.empresa_id AND p.conta_receber_id=c.id WHERE c.venda_id=$1`,[id])
+    const saleStatus=async id=>(await one('SELECT status FROM erp.vendas WHERE id=$1',[id])).status
+
+    // Vendas confirma (parcela e reserva), repete sem duplicar e cancela (parcela cancelada, reserva liberada).
+    const first=await sale();await act('vendas',first,'confirmar');await act('vendas',first,'confirmar')
+    assert.deepEqual([(await receivable(first)).parcela,await stock()],['aberto',[50,5]])
+    await act('vendas',first,'cancelar');const undone=await receivable(first)
+    assert.deepEqual([await saleStatus(first),undone.titulo,undone.parcela,await stock()],['cancelada','cancelado','cancelado',[50,0]])
+    // Entrega total e parcial baixam o estoque; depois de entregue, não cancela.
+    const second=await sale();await act('vendas',second,'confirmar');await send('vendas',`vendas/${second}/atender`,{});assert.deepEqual(await stock(),[45,0])
+    await act('vendas',second,'cancelar',409);assert.equal(await saleStatus(second),'confirmada')
+    const third=await sale();await act('vendas',third,'confirmar')
+    const item=Number((await one('SELECT id FROM erp.vendas_itens WHERE venda_id=$1',[third])).id)
+    await send('vendas',`vendas/${third}/atender-parcial`,{items:[{item_id:item,quantidade:2}]});assert.deepEqual(await stock(),[43,3])
+    // Venda paga: Vendas recebe a mesma recusa do administrador e nada muda.
+    const paid=await sale();await act('vendas',paid,'confirmar')
+    await send('financeiro',`contas-receber-parcelas/${(await receivable(paid)).parcela_id}/baixar`,{valor:50,conta_financeira_id:101,data_pagamento:'2026-10-07'})
+    await act('vendas',paid,'cancelar',422);assert.equal(await saleStatus(paid),'confirmada')
+
+    // Limite de crédito: Vendas vê o saldo em aberto (vendas entregues) e a trava vale; liberar continua exigindo o financeiro.
+    await db.exec('UPDATE erp.entidades SET limite_credito=120 WHERE id=960')
+    const credit=(await call('/api/erp/catalogos/credito-cliente?cliente_id=960',{token:'vendas'})).data.credito
+    assert.deepEqual([credit.em_aberto,credit.disponivel],[100,20])
+    const over=await sale();await act('vendas',over,'confirmar',409)
+    const release=await call(`/api/erp/vendas/${over}/confirmar`,{token:'vendas',method:'POST',body:{values:{expectedVersion:await version('vendas',over),liberarCreditoMotivo:'Tentativa'}}})
+    assert(release.status>=400);assert.equal(await saleStatus(over),'rascunho')
+    await db.exec('UPDATE erp.entidades SET limite_credito=NULL WHERE id=960')
+
+    // O escopo "próprias vendas" continua valendo: não confirma, entrega nem cancela a venda de outra pessoa.
+    await db.exec("UPDATE shared.usuarios_empresas SET escopo_vendas='proprias',vendedor_id=960 WHERE empresa_id=1 AND usuario_id=5")
+    const before=await stock()
+    for(const [id,action] of [[over,'confirmar'],[third,'atender'],[third,'cancelar']]) await act('vendas',id,action,422)
+    assert.deepEqual([await saleStatus(over),await saleStatus(third),await stock()],['rascunho','confirmada',before])
+    const own=await sale();await act('vendas',own,'confirmar');assert.equal((await receivable(own)).parcela,'aberto')
+    await db.exec("UPDATE shared.usuarios_empresas SET escopo_vendas='todas',vendedor_id=NULL WHERE empresa_id=1 AND usuario_id=5")
+    // Os efeitos não abrem o financeiro para quem vende: a pessoa continua sem ver nem baixar títulos.
+    assert.equal((await call('/api/erp/contas-a-receber',{token:'vendas'})).status,403)
+    await send('vendas',`contas-receber-parcelas/${(await receivable(own)).parcela_id}/baixar`,{valor:50,conta_financeira_id:101,data_pagamento:'2026-10-07'},403)
+
+    // Compras: pedido confirmado e compra direta geram a conta a pagar; cancelar desfaz; paga não cancela.
+    const purchase=async(movement)=>Number((await send('compras','compras',{fornecedor_id:960,data_compra:'2026-10-06',data_vencimento:'2026-10-20',categoria_id:101,conta_financeira_id:101,local_estoque_id:101,tipo_movimento:movement,gera_financeiro:true,itens:[{produto_id:960,quantidade:2,valor_unitario:30}]},201)).record.id)
+    const payable=id=>one(`SELECT c.status titulo,p.status parcela,p.id::text parcela_id,(SELECT count(*)::int FROM erp.contas_pagar x WHERE x.compra_id=$1) titulos FROM erp.contas_pagar c JOIN erp.contas_pagar_parcelas p ON p.empresa_id=c.empresa_id AND p.conta_pagar_id=c.id WHERE c.compra_id=$1`,[id])
+    const order=await purchase('pedido');await send('compras',`compras/${order}/confirmar`,{});assert.equal((await payable(order)).parcela,'aberto')
+    await send('compras',`compras/${order}/cancelar`,{});const dropped=await payable(order);assert.deepEqual([dropped.titulo,dropped.parcela],['cancelado','cancelado'])
+    const direct=await purchase('compra')
+    await send('financeiro',`contas-pagar-parcelas/${(await payable(direct)).parcela_id}/baixar`,{valor:60,conta_financeira_id:101,data_pagamento:'2026-10-07'})
+    await send('compras',`compras/${direct}/cancelar`,{},422);assert.notEqual((await one('SELECT status FROM erp.compras WHERE id=$1',[direct])).status,'cancelada')
+    // Receber a compra já paga mantém o título e o pagamento (não cria outro).
+    const purchaseItem=Number((await one('SELECT id FROM erp.compras_itens WHERE compra_id=$1',[direct])).id),stockBefore=(await stock())[0]
+    await send('compras',`compras/${direct}/receber`,{items:[{item_id:purchaseItem,quantidade:2}]})
+    const kept=await payable(direct);assert.deepEqual([kept.parcela,kept.titulos,(await stock())[0]-stockBefore],['pago',1,2])
+
+    // Financeiro paga a comissão uma vez só: o lançamento (área de Vendas) fica quitado.
+    await db.exec("INSERT INTO erp.comissoes_regras(empresa_id,nome,percentual,vendedor_id,base) VALUES(1,'Regra dos perfis',10,960,'faturamento')")
+    const commissioned=await sale('owner-a',{vendedor_id:960});await act('owner-a',commissioned,'confirmar')
+    const pay={vendedor_id:960,ate:'2026-12-31',categoria_id:101,data_vencimento:'2026-11-10'}
+    // 10% desta venda (R$ 5) e a regra geral de 5% da venda própria confirmada acima (R$ 2,50).
+    assert.equal(Number((await send('financeiro','comissoes/pagar',pay,201)).valor),7.5)
+    assert.equal((await one('SELECT count(*)::int n FROM erp.comissoes_lancamentos WHERE vendedor_id=960 AND valor_pago<>valor')).n,0)
+    await send('financeiro','comissoes/pagar',pay,422)
+    // Financeiro lança e edita contas dos dois lados (cita cliente, fornecedor e categoria sem poder alterá-los).
+    for(const side of ['pagar','receber']){
+      const title=await call('/api/erp/titulos/'+side,{token:'financeiro',method:'POST',body:{values:financialValues(side)},headers:{'Idempotency-Key':'perfis-titulo-'+side}})
+      assert.equal(title.status,201,JSON.stringify(title.data))
+      const id=(await one(`SELECT id::text FROM erp.contas_${side} WHERE empresa_id=1 AND chave_idempotencia LIKE '%perfis-titulo-${side}'`)).id
+      const etag=(await call(`/api/erp/titulos/${side}/${id}`,{token:'financeiro'})).headers.get('etag')
+      const edited=await call(`/api/erp/titulos/${side}/${id}`,{token:'financeiro',method:'PATCH',body:{values:{...financialValues(side),descricao:'Editado pelo financeiro'}},headers:{'If-Match':etag}})
+      assert.equal(edited.status,200,JSON.stringify(edited.data))
+      assert.equal((await call('/api/erp/titulos/'+side,{token:'vendas',method:'POST',body:{values:financialValues(side)},headers:{'Idempotency-Key':'perfis-titulo-vendas-'+side}})).status,403)
+    }
+    // Financeiro usa o crédito de uma devolução (registrar baixas basta, CR-42); Compras e Vendas não.
+    const sold=await sale();await act('vendas',sold,'confirmar');await send('vendas',`vendas/${sold}/atender`,{})
+    const soldItem=Number((await one('SELECT id FROM erp.vendas_itens WHERE venda_id=$1',[sold])).id)
+    const returned=await send('owner-a',`vendas/${sold}/devolucoes`,{data_devolucao:'2026-10-07',tratamento:'credito',motivo:'Troca',itens:[{venda_item_id:soldItem,quantidade:2}]},201)
+    const use={parcela_id:Number((await receivable(sold)).parcela_id),valor:15,data:'2026-10-08'},creditPath=`devolucoes/${returned.record.id}/usar-credito`
+    await send('vendas',creditPath,use,403);await send('compras',creditPath,use,403)
+    assert.equal(Number((await send('financeiro',creditPath,use)).record.credito_disponivel),5)
+    assert.equal((await receivable(sold)).parcela,'parcial');await send('financeiro',creditPath,{...use,valor:6},409)
+    // Financeiro monta o orçamento com as categorias; quem não vê cadastro nem financeiro continua fora.
+    const options=await call('/api/erp/catalogos/categorias?tipo=despesa&identificador=id',{token:'financeiro'});assert.equal(options.status,200);assert(options.data.options.length>0)
+    return {passos:step}
+  })
+  await check('Importação recusa linha repetida no mesmo arquivo e o CSV exportado não leva fórmula para a planilha',async()=>{
+    const rows=[{nome:'=HYPERLINK("http://x.invalid";"abra")',telefone:'+55 (81) 99999-0000'},{nome:'Cliente importado',cidade:'Recife'},{Nome:' cliente  importado ',cidade:'recife'},{nome:'Cliente importado',cidade:'Olinda'}]
+    const imported=await call('/api/erp/importacoes/clientes',{method:'POST',body:{fileName:'repetidas.csv',rows}})
+    assert.equal(imported.status,201,JSON.stringify(imported.data));assert.deepEqual([Number(imported.data.imported),Number(imported.data.errors),imported.data.status],[3,1,'parcial'])
+    const lines=(await call('/api/erp/importacoes/lotes/'+imported.data.id)).data.rows
+    assert.deepEqual(lines.map(line=>line.status),['importada','importada','erro','importada']);assert.match(JSON.stringify(lines[2].erros),/igual à linha 3/)
+    const csv=await(await fetch(base+'/api/erp/importacoes/clientes',{headers:{'x-test-identity':'owner-a'}})).text()
+    assert(csv.includes(`"'=HYPERLINK(""http`),'fórmula neutralizada');assert(csv.includes('"+55 (81) 99999-0000"')||!csv.includes("'+55"),'telefone fica como está')
+    return {importadas:3,repetidas:1}
+  })
+  await check('Notas fiscais no perfil Vendas: emite e cancela a nota das vendas que vê (com retenção no título); dados fiscais só com quem administra',async()=>{
+    const one=async(sql,params)=>(await db.query(sql,params)).rows[0];let step=0
+    const serviceId=Number((await one("SELECT id FROM erp.servicos WHERE empresa_id=1 AND codigo_tributacao_nacional='010701' ORDER BY id LIMIT 1")).id)
+    const post=(token,path,body)=>call('/api/erp/'+path,{token,method:'POST',body,headers:{'Idempotency-Key':'nota-vendas-'+(++step)}})
+    const venda=async token=>{const r=await post(token,'vendas',{values:{cliente_id:401,data_venda:'2026-10-06',data_vencimento:'2026-10-20',categoria_id:102,conta_financeira_id:101,itens:[{tipo:'servico',item_id:serviceId,quantidade:1,valor_unitario:1000}]}});assert.equal(r.status,201,JSON.stringify(r.data));const id=Number(r.data.record.id)
+      const c=await post(token,`vendas/${id}/confirmar`,{values:{expectedVersion:Number((await one('SELECT versao FROM erp.vendas WHERE id=$1',[id])).versao)}});assert.equal(c.status,200,JSON.stringify(c.data));return id}
+    const dados=(venda_id,extra={})=>({cliente_id:401,...(venda_id?{venda_id}:{}),data_competencia:'2026-10-06',codigo_municipio_prestacao:'2304400',aliquota_iss:5,itens:[{item_id:serviceId,descricao:'Consultoria',quantidade:1,valor_unitario:1000}],...extra})
+    const criar=(token,values)=>post(token,'notas-servico',{chave_operacao:'nota-vendas-criar-'+(++step),dados:values})
+    const agir=async(token,id,acao,extra={})=>post(token,`notas-servico/${id}/${acao}`,{chave_operacao:'nota-vendas-agir-'+(++step),versao:Number((await one('SELECT versao FROM erp.notas_fiscais WHERE id=$1',[id])).versao),...extra})
+    const retido=async id=>Number((await one(`SELECT coalesce(sum(valor),0) v FROM erp.pagamentos WHERE nota_fiscal_id=$1 AND origem='retencao' AND estornado_em IS NULL AND estorno_de_pagamento_id IS NULL`,[id])).v)
+    const sale=await venda('vendas')
+    const created=await criar('vendas',dados(sale,{iss_retido:true,retencoes_federais:{irrf:1.5}}));assert.equal(created.status,201,JSON.stringify(created.data));const id=created.data.record.id
+    const issued=await agir('vendas',id,'emitir',{cenario:'sucesso'});assert.equal(issued.status,200,JSON.stringify(issued.data));assert.equal(issued.data.record.status,'emitida')
+    assert.equal(await retido(id),65)
+    for(const file of ['pdf','xml'])assert.equal((await fetch(base+`/api/erp/notas-servico/${id}/${file}`,{headers:{'x-test-identity':'vendas'}})).status,200,file)
+    const cancelled=await agir('vendas',id,'cancelar',{motivo:'Serviço não prestado no período',codigo_motivo:'2'});assert.equal(cancelled.status,200,JSON.stringify(cancelled.data))
+    assert.deepEqual([cancelled.data.record.status,await retido(id)],['cancelada',0])
+    // Quem não gerencia vendas não emite; quem vende não muda os dados fiscais, o certificado nem o provedor.
+    assert.equal((await criar('financeiro',dados(null))).status,403);assert.equal((await criar('compras',dados(null))).status,403)
+    const cfg=(await call('/api/erp/notas-servico/configuracao',{token:'vendas'})).data.record;assert.equal(cfg.cnpj,'11222333000181')
+    for(const path of ['notas-servico/configuracao','notas-servico/configuracao/provedor','notas-servico/configuracao/governo','notas-servico/configuracao/certificado'])assert.equal((await call('/api/erp/'+path,{token:'vendas',method:'PUT',body:{}})).status,403,path)
+    assert.equal((await call('/api/erp/notas-servico/configuracao/provedor',{token:'vendas',method:'POST',body:{}})).status,403)
+    // Só as próprias vendas: a nota da venda de outra pessoa some da lista e responde "não encontrada".
+    const other=await criar('owner-a',dados(null));assert.equal(other.status,201)
+    await db.exec("UPDATE shared.usuarios_empresas SET escopo_vendas='proprias',vendedor_id=960 WHERE empresa_id=1 AND usuario_id=5")
+    await db.query('UPDATE erp.vendas SET vendedor_id=960 WHERE id=$1',[sale])
+    const lista=(await call('/api/erp/notas-servico',{token:'vendas'})).data.records.map(r=>String(r.id));assert.deepEqual(lista,[String(id)])
+    for(const path of ['','/pdf','/xml','/validar'])assert.equal((await call('/api/erp/notas-servico/'+other.data.record.id+path,{token:'vendas'})).status,404,path||'detalhe')
+    for(const acao of ['emitir','excluir'])assert.equal((await agir('vendas',other.data.record.id,acao)).status,404,acao)
+    await db.exec("UPDATE shared.usuarios_empresas SET escopo_vendas='todas',vendedor_id=NULL WHERE empresa_id=1 AND usuario_id=5")
+    return {passos:step}
+  })
+  await check('Categorias: o filtro por tipo devolve só o tipo escolhido, nas financeiras e nas de cadastro',async()=>{
+    const evidence={}
+    await db.exec("INSERT INTO erp.categorias_cadastro(empresa_id,tipo,nome) SELECT 1,t,'Filtro '||t FROM unnest(ARRAY['produto','servico','cliente','fornecedor']) t")
+    for(const [path,types] of [['categorias',['receita','despesa']],['categorias-cadastro',['produto','servico','cliente','fornecedor']]]) for(const tipo of types){
+      const list=await call(`/api/erp/${path}?pageSize=100&filter.tipo=${tipo}`);assert.equal(list.status,200,JSON.stringify(list.data))
+      const table=path==='categorias'?'erp.categorias':'erp.categorias_cadastro'
+      const total=(await db.query(`SELECT count(*)::int n FROM ${table} WHERE empresa_id=1 AND excluido_em IS NULL AND tipo=$1`,[tipo])).rows[0].n
+      assert(total>0);assert.equal(list.data.records.length,total,path+' '+tipo);evidence[tipo]=total
+    }
+    // Clientes continuam filtrando por pessoa física/jurídica.
+    assert.equal((await call('/api/erp/clientes?filter.tipo=PJ')).status,200)
+    return evidence
   })
   await check('Baixa com juros, multa, desconto e taxa: líquido correto e parcela quitada',async()=>{
     const q=flow.q

@@ -7,7 +7,7 @@ import { conferirVersao, versaoMudou } from '../../regras/geral'
 import { validarParcelas } from '../../regras/geral'
 import { exigirRegra } from '../core/exigirRegra'
 import { validarPrevisao } from '../../regras/contas-receber'
-import { runQuery, runWithErpTransactionClient, withTransaction, type SQLClient } from '@/lib/postgres'
+import { runQuery, runWithErpTransactionClient, runErpSystemEffects, withTransaction, type SQLClient } from '@/lib/postgres'
 import { erpToday } from '@/products/erp/server/core/businessDate'
 import { nextDocumentNumber } from '@/products/erp/server/core/documentNumbers'
 import { assertErpPeriodOpen } from '@/products/erp/server/contabilidade/periodRepository'
@@ -18,6 +18,7 @@ import {
 import { parseNfeXml } from '@/products/erp/server/fiscal/nfe/nfeParser'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import type { ErpEntityRecord } from '@/products/erp/shared/types'
+import { limparDocumento } from '@/products/erp/shared/cpfCnpj'
 import { assertCommercialReplay as assertOperationReplay, commercialRequest } from '../vendas/commercialIdempotency'
 import { financialCompositionSql } from '../financeiro/financialComposition'
 import { FINANCIAL_CATEGORY_LEAF_SQL, paymentMethodId } from '../financeiro/receivablesPayablesRepository'
@@ -453,15 +454,15 @@ export async function importErpPurchaseInvoice(input: {
     await client.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [`erp:nfe-entrada:${input.tenantId}:${key}`])
     const supplierData = jsonObject(values.fornecedor) as Record<string, unknown>
     const supplierName = optionalText(supplierData.nome)
-    const supplierDocument = text(supplierData.documento).replace(/\D/g, '')
+    const supplierDocument = limparDocumento(supplierData.documento)
     if (!supplierName || !supplierDocument) throw new ErpDomainError('VALIDATION_ERROR', 'Fornecedor da NF-e inválido.')
     const total = money(values.valor_total)
     const issueDate = dateText(values.data_emissao) || erpToday()
-    const recipientDocument = text(values.destinatario_documento).replace(/\D/g, '')
+    const recipientDocument = limparDocumento(values.destinatario_documento)
     if (!recipientDocument) throw new ErpDomainError('VALIDATION_ERROR', 'Destinatario da NF-e não identificado.')
 
     const fiscalConfig = await client.query(
-      `SELECT regexp_replace(cnpj, '\\D', '', 'g') AS cnpj
+      `SELECT upper(regexp_replace(cnpj, '[^0-9A-Za-z]', '', 'g')) AS cnpj
        FROM erp.fiscal_issuer_for_operations($1,$2) AS config(empresa_id,id,cnpj,inscricao_estadual,endereco_codigo_municipio)
        WHERE empresa_id = $1
        ORDER BY id LIMIT 1`,
@@ -486,7 +487,7 @@ export async function importErpPurchaseInvoice(input: {
 
     let supplierResult = await client.query(
       `SELECT id, nome, documento, eh_fornecedor FROM erp.entidades
-       WHERE empresa_id = $1 AND regexp_replace(COALESCE(documento, ''), '\\D', '', 'g') = $2
+       WHERE empresa_id = $1 AND upper(regexp_replace(COALESCE(documento, ''), '[^0-9A-Za-z]', '', 'g')) = $2
          AND excluido_em IS NULL LIMIT 1`,
       [input.tenantId, supplierDocument],
     )
@@ -642,7 +643,8 @@ export async function importErpPurchaseInvoice(input: {
           WHERE empresa_id=$1 AND id=$2`, [input.tenantId,purchase.id,optionalNumericId(input.values.local_estoque_id)])
         await receiveStockForPurchase(client, {tenantId:input.tenantId,actorId:input.actorId,purchaseId:Number(purchase.id)})
       }
-      if (generateFinancial && purchase) await createOrUpdatePurchasePayable(client, purchase, input.actorId, 'efetivo')
+      const imported = purchase
+      if (generateFinancial && imported) await runErpSystemEffects(client, 'erp.compras.gerenciar', () => createOrUpdatePurchasePayable(client, imported, input.actorId, 'efetivo'))
     }
 
     const invoiceResult = await client.query(
@@ -812,84 +814,88 @@ export async function confirmErpPurchase(input: IdActionInput): Promise<ConfirmE
     )
     const purchase = purchaseResult.rows[0] as PurchaseRow | undefined
     if (!purchase) throw new ErpDomainError('VALIDATION_ERROR', 'Compra não encontrada.')
-    exigirRegra(validarConfirmacaoCompra({ cancelada: purchase.status === 'cancelada', temFornecedor: Boolean(purchase.fornecedor_id), total: money(purchase.total) }))
+    return runErpSystemEffects(client, 'erp.compras.gerenciar', () => confirmLockedPurchase(client, input, purchase))
+  })
+}
+/** Efeitos da confirmação sobre a compra já carregada e travada (gera a conta a pagar). */
+async function confirmLockedPurchase(client: SQLClient, input: IdActionInput, purchase: PurchaseRow): Promise<ConfirmErpPurchaseResult> {
+  exigirRegra(validarConfirmacaoCompra({ cancelada: purchase.status === 'cancelada', temFornecedor: Boolean(purchase.fornecedor_id), total: money(purchase.total) }))
 
-    const itemResult = await client.query(
-      `SELECT count(*)::int AS total,
-         count(*) FILTER (WHERE itens.produto_id IS NOT NULL AND produtos.controla_estoque)::int AS itens_estoque
-       FROM erp.compras_itens itens
-       LEFT JOIN erp.produtos produtos ON produtos.empresa_id = itens.empresa_id AND produtos.id = itens.produto_id
-       WHERE itens.empresa_id = $1
-         AND itens.compra_id = $2
-         AND itens.excluido_em IS NULL`,
-      [input.tenantId, purchase.id],
-    )
-    exigirRegra(validarConfirmacaoCompra({ quantidadeItens: Number(itemResult.rows[0]?.total || 0) }))
+  const itemResult = await client.query(
+    `SELECT count(*)::int AS total,
+       count(*) FILTER (WHERE itens.produto_id IS NOT NULL AND produtos.controla_estoque)::int AS itens_estoque
+     FROM erp.compras_itens itens
+     LEFT JOIN erp.produtos produtos ON produtos.empresa_id = itens.empresa_id AND produtos.id = itens.produto_id
+     WHERE itens.empresa_id = $1
+       AND itens.compra_id = $2
+       AND itens.excluido_em IS NULL`,
+    [input.tenantId, purchase.id],
+  )
+  exigirRegra(validarConfirmacaoCompra({ quantidadeItens: Number(itemResult.rows[0]?.total || 0) }))
 
-    const existingFinancial = await fetchPayableForPurchase(client, input.tenantId, purchase.id)
-    if (purchase.tipo_movimento === 'compra' && ['confirmada', 'parcialmente_recebida', 'recebida'].includes(String(purchase.status))
-      && (!purchase.gera_financeiro || existingFinancial?.payable.tipo_lancamento === 'efetivo')) {
-      return mapConfirmPurchaseResult(purchase, existingFinancial?.payable || null, existingFinancial?.installments || [])
-    }
+  const existingFinancial = await fetchPayableForPurchase(client, input.tenantId, purchase.id)
+  if (purchase.tipo_movimento === 'compra' && ['confirmada', 'parcialmente_recebida', 'recebida'].includes(String(purchase.status))
+    && (!purchase.gera_financeiro || existingFinancial?.payable.tipo_lancamento === 'efetivo')) {
+    return mapConfirmPurchaseResult(purchase, existingFinancial?.payable || null, existingFinancial?.installments || [])
+  }
 
-    const purchaseDateText=dateText(purchase.data_compra)
-    exigirRegra(validarConfirmacaoCompra({ dataValida: Boolean(purchaseDateText) }))
-    const purchaseDate = purchaseDateText as string
-    await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'compras', date: purchaseDate })
-    if (purchase.gera_financeiro) {
-      await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'financeiro', date: purchaseDate })
-    }
+  const purchaseDateText=dateText(purchase.data_compra)
+  exigirRegra(validarConfirmacaoCompra({ dataValida: Boolean(purchaseDateText) }))
+  const purchaseDate = purchaseDateText as string
+  await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'compras', date: purchaseDate })
+  if (purchase.gera_financeiro) {
+    await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'financeiro', date: purchaseDate })
+  }
 
-    const updatedPurchaseResult = await client.query(
-      `UPDATE erp.compras
-       SET status = CASE WHEN $4::int = 0 THEN 'recebida' ELSE 'confirmada' END,
-           tipo_movimento = 'compra',
-           confirmada_em = COALESCE(confirmada_em, now()),
-           recebida_em = CASE WHEN $4::int = 0 THEN COALESCE(recebida_em, now()) ELSE recebida_em END,
-           versao = versao + 1,
-           atualizado_por = $3
-       WHERE empresa_id = $1
-         AND id = $2
-       RETURNING
-         id,
-         empresa_id,
-         fornecedor_id,
-         numero,
-         data_compra,
-         data_competencia,
-         status,
-         tipo_compra,
-         tipo_movimento,
-         origem,
-         categoria_id,
-         centro_custo_id,
-         conta_financeira_id,
-         metodo_pagamento_id,
-         total,
-         condicao_pagamento,
-         gera_financeiro,
-         fornecedor_nome_snapshot,
-         fornecedor_documento_snapshot`,
-      [input.tenantId, purchase.id, input.actorId, Number(itemResult.rows[0]?.itens_estoque || 0)],
-    )
-    const updatedPurchase = updatedPurchaseResult.rows[0] as PurchaseRow
-    if (!updatedPurchase.gera_financeiro) {
-      await client.query(
-        `INSERT INTO erp.compras_eventos (empresa_id, compra_id, evento, dados, criado_por)
-         VALUES ($1, $2, 'confirmada_sem_financeiro', '{}'::jsonb, $3)`,
-        [input.tenantId, updatedPurchase.id, input.actorId],
-      )
-      return mapConfirmPurchaseResult(updatedPurchase, null, [])
-    }
-    const financial = await createOrUpdatePurchasePayable(client, updatedPurchase, input.actorId, 'efetivo')
-    if (!financial) return mapConfirmPurchaseResult(updatedPurchase, null, [])
+  const updatedPurchaseResult = await client.query(
+    `UPDATE erp.compras
+     SET status = CASE WHEN $4::int = 0 THEN 'recebida' ELSE 'confirmada' END,
+         tipo_movimento = 'compra',
+         confirmada_em = COALESCE(confirmada_em, now()),
+         recebida_em = CASE WHEN $4::int = 0 THEN COALESCE(recebida_em, now()) ELSE recebida_em END,
+         versao = versao + 1,
+         atualizado_por = $3
+     WHERE empresa_id = $1
+       AND id = $2
+     RETURNING
+       id,
+       empresa_id,
+       fornecedor_id,
+       numero,
+       data_compra,
+       data_competencia,
+       status,
+       tipo_compra,
+       tipo_movimento,
+       origem,
+       categoria_id,
+       centro_custo_id,
+       conta_financeira_id,
+       metodo_pagamento_id,
+       total,
+       condicao_pagamento,
+       gera_financeiro,
+       fornecedor_nome_snapshot,
+       fornecedor_documento_snapshot`,
+    [input.tenantId, purchase.id, input.actorId, Number(itemResult.rows[0]?.itens_estoque || 0)],
+  )
+  const updatedPurchase = updatedPurchaseResult.rows[0] as PurchaseRow
+  if (!updatedPurchase.gera_financeiro) {
     await client.query(
       `INSERT INTO erp.compras_eventos (empresa_id, compra_id, evento, dados, criado_por)
-       VALUES ($1, $2, 'confirmada', $3::jsonb, $4)`,
-      [input.tenantId, updatedPurchase.id, JSON.stringify({ conta_pagar_id: financial.payable.id }), input.actorId],
+       VALUES ($1, $2, 'confirmada_sem_financeiro', '{}'::jsonb, $3)`,
+      [input.tenantId, updatedPurchase.id, input.actorId],
     )
-    return mapConfirmPurchaseResult(updatedPurchase, financial.payable, financial.installments)
-  })
+    return mapConfirmPurchaseResult(updatedPurchase, null, [])
+  }
+  const financial = await createOrUpdatePurchasePayable(client, updatedPurchase, input.actorId, 'efetivo')
+  if (!financial) return mapConfirmPurchaseResult(updatedPurchase, null, [])
+  await client.query(
+    `INSERT INTO erp.compras_eventos (empresa_id, compra_id, evento, dados, criado_por)
+     VALUES ($1, $2, 'confirmada', $3::jsonb, $4)`,
+    [input.tenantId, updatedPurchase.id, JSON.stringify({ conta_pagar_id: financial.payable.id }), input.actorId],
+  )
+  return mapConfirmPurchaseResult(updatedPurchase, financial.payable, financial.installments)
 }
 export async function cancelErpPurchase(input: IdActionInput) {
   return reversePurchase(input)
@@ -943,87 +949,91 @@ async function reversePurchase(input: IdActionInput, supplierReturn = false) {
     const purchase = purchaseResult.rows[0] as { id: string | number; status: string } | undefined
     if (!purchase) throw new ErpDomainError('VALIDATION_ERROR', 'Compra não encontrada.')
     if (purchase.status === 'cancelada') return { id: String(purchase.id), status: 'cancelada' }
-
-    // CP-31: compra com mercadoria recebida se devolve ao fornecedor (CP-40); a devolução usa este mesmo caminho.
-    if (!supplierReturn) {
-      const receipts = await client.query(
-        "SELECT 1 FROM erp.movimentacoes_estoque WHERE empresa_id=$1 AND origem_tipo='compra' AND origem_id=$2 AND quantidade>0 LIMIT 1",
-        [input.tenantId, purchase.id])
-      exigirRegra(validarCancelamentoCompra({ temRecebimento: receipts.rows.length > 0 }))
-    }
-
-    const invoiceResult = await client.query(
-      `SELECT id
-       FROM erp.notas_fiscais
-       WHERE empresa_id = $1
-         AND compra_id = $2
-         AND excluido_em IS NULL
-         AND status NOT IN ('cancelada', 'falha')
-       LIMIT 1`,
-      [input.tenantId, purchase.id],
-    )
-    exigirRegra(validarCancelamentoCompra({ temNotaAtiva: Boolean(invoiceResult.rows[0]) && !supplierReturn }))
-
-    const paymentResult = await client.query(
-      `SELECT pagamentos.id
-       FROM erp.pagamentos AS pagamentos
-       JOIN erp.contas_pagar_parcelas AS parcelas
-         ON parcelas.empresa_id = pagamentos.empresa_id
-        AND parcelas.id = pagamentos.conta_pagar_parcela_id
-       JOIN erp.contas_pagar AS contas
-         ON contas.empresa_id = parcelas.empresa_id
-        AND contas.id = parcelas.conta_pagar_id
-       WHERE pagamentos.empresa_id = $1
-         AND contas.compra_id = $2
-         AND pagamentos.excluido_em IS NULL
-         AND pagamentos.estornado_em IS NULL
-         AND pagamentos.estorno_de_pagamento_id IS NULL
-       LIMIT 1`,
-      [input.tenantId, purchase.id],
-    )
-    exigirRegra(validarCancelamentoCompra({ temPagamento: Boolean(paymentResult.rows[0]) }))
-
-    await reverseStockForPurchase(client, {
-      tenantId: input.tenantId,
-      actorId: input.actorId,
-      purchaseId: Number(purchase.id),
-      originType: supplierReturn ? 'devolucao_fornecedor' : undefined,
-    })
-
-    await client.query(
-      `UPDATE erp.contas_pagar_parcelas AS parcelas
-       SET status = 'cancelado', atualizado_por = $3
-       FROM erp.contas_pagar AS contas
-       WHERE parcelas.empresa_id = contas.empresa_id
-         AND parcelas.conta_pagar_id = contas.id
-         AND contas.empresa_id = $1
-         AND contas.compra_id = $2
-         AND parcelas.excluido_em IS NULL`,
-      [input.tenantId, purchase.id, input.actorId],
-    )
-    await client.query(
-      `UPDATE erp.contas_pagar
-       SET status = 'cancelado', cancelado_em = COALESCE(cancelado_em, now()), atualizado_por = $3
-       WHERE empresa_id = $1
-         AND compra_id = $2
-         AND excluido_em IS NULL`,
-      [input.tenantId, purchase.id, input.actorId],
-    )
-    const updated = await client.query(
-      `UPDATE erp.compras
-       SET status = 'cancelada', tipo_movimento = 'cancelada', cancelada_em = COALESCE(cancelada_em, now()), versao = versao + 1, atualizado_por = $3
-       WHERE empresa_id = $1
-         AND id = $2
-       RETURNING id::text, status`,
-      [input.tenantId, purchase.id, input.actorId],
-    )
-    await client.query(
-      `INSERT INTO erp.compras_eventos (empresa_id, compra_id, evento, dados, criado_por)
-       VALUES ($1, $2, 'cancelada', '{}'::jsonb, $3)`,
-      [input.tenantId, purchase.id, input.actorId],
-    )
-    return updated.rows[0]
+    return runErpSystemEffects(client, 'erp.compras.gerenciar', () => reverseLockedPurchase(client, input, purchase, supplierReturn))
   })
+}
+/** Travas e efeitos do cancelamento (ou da devolução) sobre a compra já carregada e travada. */
+async function reverseLockedPurchase(client: SQLClient, input: IdActionInput, purchase: { id: string | number; status: string }, supplierReturn: boolean) {
+
+  // CP-31: compra com mercadoria recebida se devolve ao fornecedor (CP-40); a devolução usa este mesmo caminho.
+  if (!supplierReturn) {
+    const receipts = await client.query(
+      "SELECT 1 FROM erp.movimentacoes_estoque WHERE empresa_id=$1 AND origem_tipo='compra' AND origem_id=$2 AND quantidade>0 LIMIT 1",
+      [input.tenantId, purchase.id])
+    exigirRegra(validarCancelamentoCompra({ temRecebimento: receipts.rows.length > 0 }))
+  }
+
+  const invoiceResult = await client.query(
+    `SELECT id
+     FROM erp.notas_fiscais
+     WHERE empresa_id = $1
+       AND compra_id = $2
+       AND excluido_em IS NULL
+       AND status NOT IN ('cancelada', 'falha')
+     LIMIT 1`,
+    [input.tenantId, purchase.id],
+  )
+  exigirRegra(validarCancelamentoCompra({ temNotaAtiva: Boolean(invoiceResult.rows[0]) && !supplierReturn }))
+
+  const paymentResult = await client.query(
+    `SELECT pagamentos.id
+     FROM erp.pagamentos AS pagamentos
+     JOIN erp.contas_pagar_parcelas AS parcelas
+       ON parcelas.empresa_id = pagamentos.empresa_id
+      AND parcelas.id = pagamentos.conta_pagar_parcela_id
+     JOIN erp.contas_pagar AS contas
+       ON contas.empresa_id = parcelas.empresa_id
+      AND contas.id = parcelas.conta_pagar_id
+     WHERE pagamentos.empresa_id = $1
+       AND contas.compra_id = $2
+       AND pagamentos.excluido_em IS NULL
+       AND pagamentos.estornado_em IS NULL
+       AND pagamentos.estorno_de_pagamento_id IS NULL
+     LIMIT 1`,
+    [input.tenantId, purchase.id],
+  )
+  exigirRegra(validarCancelamentoCompra({ temPagamento: Boolean(paymentResult.rows[0]) }))
+
+  await reverseStockForPurchase(client, {
+    tenantId: input.tenantId,
+    actorId: input.actorId,
+    purchaseId: Number(purchase.id),
+    originType: supplierReturn ? 'devolucao_fornecedor' : undefined,
+  })
+
+  await client.query(
+    `UPDATE erp.contas_pagar_parcelas AS parcelas
+     SET status = 'cancelado', atualizado_por = $3
+     FROM erp.contas_pagar AS contas
+     WHERE parcelas.empresa_id = contas.empresa_id
+       AND parcelas.conta_pagar_id = contas.id
+       AND contas.empresa_id = $1
+       AND contas.compra_id = $2
+       AND parcelas.excluido_em IS NULL`,
+    [input.tenantId, purchase.id, input.actorId],
+  )
+  await client.query(
+    `UPDATE erp.contas_pagar
+     SET status = 'cancelado', cancelado_em = COALESCE(cancelado_em, now()), atualizado_por = $3
+     WHERE empresa_id = $1
+       AND compra_id = $2
+       AND excluido_em IS NULL`,
+    [input.tenantId, purchase.id, input.actorId],
+  )
+  const updated = await client.query(
+    `UPDATE erp.compras
+     SET status = 'cancelada', tipo_movimento = 'cancelada', cancelada_em = COALESCE(cancelada_em, now()), versao = versao + 1, atualizado_por = $3
+     WHERE empresa_id = $1
+       AND id = $2
+     RETURNING id::text, status`,
+    [input.tenantId, purchase.id, input.actorId],
+  )
+  await client.query(
+    `INSERT INTO erp.compras_eventos (empresa_id, compra_id, evento, dados, criado_por)
+     VALUES ($1, $2, 'cancelada', '{}'::jsonb, $3)`,
+    [input.tenantId, purchase.id, input.actorId],
+  )
+  return updated.rows[0]
 }
 export async function createPurchaseRecord(client: SQLClient, input: CreateInput) {
   const idempotencyKey = normalizedIdempotencyKey(input.idempotencyKey || input.values.chave_idempotencia)
@@ -1239,7 +1249,7 @@ export async function createPurchaseRecord(client: SQLClient, input: CreateInput
 
   // Orders retain commercial forecasts; the database accepts financial origins only after effectuation.
   if (generateFinancial && movement === 'compra' && total > 0) {
-    await createOrUpdatePurchasePayable(client, purchase, input.actorId, 'efetivo')
+    await runErpSystemEffects(client, 'erp.compras.gerenciar', () => createOrUpdatePurchasePayable(client, purchase, input.actorId, 'efetivo'))
   }
 
   return { id: String(purchaseId) }

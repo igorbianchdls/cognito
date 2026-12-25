@@ -203,6 +203,11 @@ Regras do Anexo I que o `xmlDps.ts` aplica para o prestador emitente (`tpEmit = 
   - `tpRetPisCofins` pela combinação retida (tabela em `tipoRetencaoPisCofins`).
   - `vRetCP` (INSS), `vRetIRRF` e `vRetCSLL` só quando maiores que zero.
 - **IBS/CBS**: o `CST` e o `cClassTrib` ficam direto em `IBSCBS/valores/trib`, diferente do objeto interno do ERP, que os guarda em `gIBSCBS`.
+  - Quando é obrigatório: `exigenciaIbsCbs` (NS-35 em `regras/notas-servico.md`). Com o grupo na nota, faltar NBS (E0322) ou indicador (E0860) impede a emissão.
+  - `cIndOp`: lista oficial em `shared/indicadorOperacao.ts`. Nos de local `cliente`, o endereço do tomador é obrigatório (E0239, E0243).
+  - MEI: o grupo só vai a partir de 2027 e só completo; a obrigação do MEI não está confirmada.
+  - Falta o Release 4 da NT 009 (`opSimpNac` 4, `regApIBSCBSSN`, `cAtvSN`): o governo ainda não publicou o XSD.
+- **CNPJ**: pode ter letras (`TSCNPJ`: `[0-9A-Z]{14}`). Use `limparDocumento`, nunca `/\D/g`.
 - **Formatos**:
   - `dhEmi` em `-03:00`, sem milissegundos e 30 s antes da hora real, porque o governo recusa data depois do processamento.
   - Decimais com duas casas.
@@ -341,6 +346,7 @@ Esses testes não substituem o teste real: a primeira nota de cada empresa em ho
 
 | Data | Mudança |
 |---|---|
+| 2026-12-25 | IBS/CBS obrigatório por data (Simples e regime normal), com NBS, indicador da operação e endereço do cliente conferidos antes do envio; CNPJ com letras; município do cliente achado pela cidade e UF. |
 | 2026-12-16 | Cancelamento aceita a chave de acesso real, que tem letras (`TSChaveNFSe`: `[0-9]{9}[0-9A-Z]{14}[0-9]{22}[0-9A-Z]{4}[0-9]`); antes exigia só dígitos e recusava toda nota real. E0014 de uma DPS que o governo autorizou (visto na produção restrita) resolve como emitida. |
 | 2026-12-16 | Consulta da DPS com o id de 42 dígitos (com o prefixo "DPS" o governo respondia E2400 e a checagem de reenvio não funcionava). Número de DPS já usado fora do ERP: a nota falha com `DPS_NUMERO_EM_USO` e a próxima emissão usa o número seguinte; E0014 no envio confere de novo a DPS. |
 | 2026-12-16 | MEI: a nota não destaca ISS (recolhido no DAS). Criar e editar gravam alíquota 0 e sem retenção, a emissão não exige alíquota de 2% a 5% e a tela troca o campo por um aviso. E-mail da NFS-e anexa o DANFSe montado do XML quando o PDF ainda não foi guardado. |

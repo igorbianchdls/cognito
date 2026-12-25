@@ -2,9 +2,11 @@ import {createCipheriv,createDecipheriv,createHash,randomBytes} from 'node:crypt
 import forge from 'node-forge'
 import {z} from 'zod'
 import {runQuery,withTransaction} from '@/lib/postgres'
+import {readFiscalConfig} from './acesso'
 import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
 import {isDryRun} from '@/lib/dryRun'
 import {ErpDomainError} from '../../shared/erpErrors'
+import {formatarDocumento} from '../../shared/cpfCnpj'
 import {FISCAL_PDF_BUCKET,fiscalStorageConfiguration} from './pdf/fiscalPdfStorage'
 
 // Certificado digital A1 (.pfx) da empresa. O arquivo é validado no upload, cifrado com AES-256-GCM e guardado no
@@ -52,16 +54,16 @@ export function decryptText(value:string,key:Buffer=encryptionKey()){
 }
 
 export type CertificateInfo={cnpj:string|null;titular:string;emissor:string|null;numeroSerie:string;impressaoDigital:string;validoDe:Date;validoAte:Date}
-// No e-CNPJ da ICP-Brasil o CNPJ vem no nome comum ("RAZAO SOCIAL:12345678000190") e no campo OID 2.16.76.1.3.3.
+// O CNPJ pode ter letras nas 12 primeiras posições. No e-CNPJ da ICP-Brasil ele vem no nome comum ("RAZAO SOCIAL:12345678000190") e no campo OID 2.16.76.1.3.3.
 const CNPJ_OID='2.16.76.1.3.3'
 function cnpjOf(cert:forge.pki.Certificate){
  const common=String(cert.subject.getField('CN')?.value||'')
- const fromName=common.match(/:(\d{14})$/)?.[1]
+ const fromName=common.match(/:([0-9A-Z]{12}\d{2})$/)?.[1]
  if(fromName)return fromName
  const der=forge.asn1.toDer(forge.pki.certificateToAsn1(cert)).getBytes()
  const oid=forge.asn1.toDer(forge.asn1.create(forge.asn1.Class.UNIVERSAL,forge.asn1.Type.OID,false,forge.asn1.oidToDer(CNPJ_OID).getBytes())).getBytes()
  const at=der.indexOf(oid)
- return at<0?null:der.slice(at+oid.length,at+oid.length+40).match(/\d{14}/)?.[0]??null
+ return at<0?null:der.slice(at+oid.length,at+oid.length+40).match(/[0-9A-Z]{12}\d{2}/)?.[0]??null
 }
 /** Abre o .pfx com a senha e devolve o certificado da chave privada. Erros saem como mensagens para o usuário. */
 export function readPfx(bytes:Buffer,senha:string):CertificateInfo{
@@ -117,7 +119,7 @@ async function storeEncrypted(path:string,bytes:Buffer,hash:string,configuration
 }
 
 const COLUMNS='id,configuracao_fiscal_id,cnpj,titular,emissor,numero_serie,impressao_digital,valido_de,valido_ate,criado_em'
-const cnpjMask=(cnpj:string)=>/^\d{14}$/.test(cnpj)?cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5'):cnpj
+const cnpjMask=formatarDocumento
 const asDate=(value:unknown)=>value instanceof Date?value:new Date(String(value))
 function publicCertificate(row:Row|undefined){
  if(!row)return {record:null,...certificateSituation(null)}
@@ -128,7 +130,7 @@ function publicCertificate(row:Row|undefined){
 }
 async function activeConfig(company:number,lock:boolean,client?:{query:(sql:string,params:unknown[])=>Promise<{rows:Row[]}>}){
  const sql=`SELECT id,cnpj FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1${lock?' FOR UPDATE':''}`
- return client?(await client.query(sql,[company])).rows[0]:(await runQuery<Row>(sql,[company]))[0]
+ return client?(await client.query(sql,[company])).rows[0]:(await readFiscalConfig(null,sql,[company]))[0]
 }
 
 /** Certificado ativo da configuração fiscal padrão, com a situação do vencimento. Não devolve nada secreto. */
