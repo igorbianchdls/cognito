@@ -7,6 +7,7 @@ import { ChevronDown } from 'lucide-react'
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { getErpPageCapabilities } from '@/products/erp/shared/moduleAccess'
 import { useErpAccess } from '@/products/erp/frontend/hooks/useErpAccess'
 import type { ErpModuleId, ErpSectionId } from '@/products/erp/shared/types'
 import { ERP_SUMMARY_TAB, getErpOpenTab, getErpSection, getErpTabGroup } from '@/products/erp/shared/navigation'
@@ -20,6 +21,9 @@ export function ErpSectionTabs({
 }) {
   const router = useRouter()
   const access = useErpAccess()
+  // O perfil só vê as abas que pode abrir; enquanto as permissões carregam, só as da própria área.
+  const canOpen = (section: string, module: string) => getErpPageCapabilities(section, module).every(capability =>
+    access.can(capability) || ((access.loading || access.error) && getErpPageCapabilities(sectionId)[0] === capability))
   const bar = useRef<HTMLDivElement>(null)
   // Com muitas abas (Estoque) a barra rola para o lado; a aba aberta fica sempre à vista.
   useEffect(() => { bar.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [sectionId, moduleId])
@@ -28,7 +32,7 @@ export function ErpSectionTabs({
   if (group) {
     const { tab: current, child } = getErpOpenTab(group, sectionId, moduleId)
     // O perfil só vê as abas que pode abrir (a aba aberta sempre aparece).
-    const visible = group.tabs.filter(tab => tab === current || !tab.capability || (!access.loading && access.can(tab.capability)))
+    const visible = group.tabs.filter(tab => tab === current || canOpen(tab.section, tab.module))
     const main = visible.filter(tab => !tab.more), more = visible.filter(tab => tab.more)
     const moreOpen = more.includes(current)
     return <div ref={bar} className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -50,7 +54,7 @@ export function ErpSectionTabs({
         </DropdownMenu> : null}
       </div>
       {current.children ? <nav aria-label={`Cadastros de ${current.label.toLowerCase()}`} className="flex w-max gap-1.5 pb-3">
-        {current.children.map(item => <button key={item.id} type="button" onClick={() => router.push(item.href)} aria-current={item === child ? 'page' : undefined}
+        {current.children.filter(item => item === child || canOpen(item.section, item.module)).map(item => <button key={item.id} type="button" onClick={() => router.push(item.href)} aria-current={item === child ? 'page' : undefined}
           className={`h-8 shrink-0 whitespace-nowrap rounded-full px-3 text-[13px] transition ${item === child ? 'bg-[#111] text-white' : 'bg-[#f2f2ef] text-[#444] hover:bg-[#e8e8e4]'}`}>{item.label}</button>)}
       </nav> : null}
     </div>
@@ -58,7 +62,7 @@ export function ErpSectionTabs({
   const section = getErpSection(sectionId)
   // The overview and the reports share one tab bar: Resumo first, then each report.
   const reports = sectionId === 'overview' || sectionId === 'relatorios'
-  const modules = reports ? [ERP_SUMMARY_TAB, ...getErpSection('relatorios').modules] : section.modules
+  const modules = reports ? [ERP_SUMMARY_TAB, ...getErpSection('relatorios').modules] : section.modules.filter(module => module.id === moduleId || canOpen(section.id, module.id))
 
   if (modules.length === 0) return null
 

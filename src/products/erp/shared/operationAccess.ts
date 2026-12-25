@@ -11,6 +11,8 @@ export function getErpOperationCapability(resource: string, write: boolean): Erp
   }
   if (ERP_FINANCE_RESOURCES.has(resource)) return write ? 'erp.financeiro.gerenciar' : 'erp.financeiro.visualizar'
   if (ERP_REPORT_RESOURCES.has(resource)) return 'erp.relatorios.visualizar'
+  // O histórico de importações é de quem usa os cadastros (importar já exige cadastros.gerenciar).
+  if (resource === 'importacoes' && !write) return 'erp.cadastros.visualizar'
   if (resource === 'contratos') return write ? 'erp.vendas.gerenciar' : 'erp.vendas.visualizar'
   return write ? 'erp.configuracoes.gerenciar' : 'erp.relatorios.visualizar'
 }
