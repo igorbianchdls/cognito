@@ -35,7 +35,7 @@ export default function Page() {
           {['Começando', 'Autenticação', 'Gravar com segurança', 'Webhooks de saída', 'Erros', 'CLI', ...grupos].map(g => <li key={g}><a className="block rounded px-2 py-1 text-[#333] hover:bg-[#f5f5f5]" href={`#${ancora(g)}`}>{g}</a></li>)}
         </ul>
       </nav>
-      <article className="grid min-w-0 gap-10">
+      <article className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-10 break-words">
         <section id="comecando" className="grid gap-3">
           <h1 className="text-[30px] font-semibold tracking-[-0.02em]">API do CRM <span className="text-[15px] font-normal text-[#888]">v{VERSAO_CRM}</span></h1>
           <p className="text-[15px] text-[#444]">Atendimento de WhatsApp, Instagram e Messenger, contatos, empresas, negócios, atividades, campos personalizados, pontuação, segmentos, ligação com o ERP e webhooks, por HTTP e JSON: {OPERACOES.length} operações,
@@ -67,7 +67,7 @@ curl -X PATCH -H "Authorization: Bearer $OTTO_API_KEY" -H "content-type: applica
         </section>
         <section id="webhooks-de-saida" className="grid gap-2 text-[14px] text-[#444]">
           <h2 className="text-[20px] font-semibold text-[#111]">Webhooks de saída</h2>
-          <p>Cadastre um endereço https (<code>POST {BASE_CRM}/webhooks</code>) para receber os eventos: {EVENTOS_CRM.map(e => <code key={e} className="mr-1">{e}</code>)}.
+          <p>Cadastre um endereço https (<code>POST {BASE_CRM}/webhooks</code>) para receber os eventos: {EVENTOS_CRM.map(e => <span key={e}><code>{e}</code> </span>)}.
             Cada entrega é um POST JSON <code>{`{ "evento", "empresa_id", "em", "dados" }`}</code> com o cabeçalho <code>X-Otto-Assinatura: t=&lt;segundos&gt;,v1=&lt;HMAC-SHA256 de &quot;t.corpo&quot; com o segredo&gt;</code>.
             Responda 2xx em até 10 s; senão tentamos de novo (1 min, 5 min, 30 min, 2 h, 6 h, 12 h, 24 h). O segredo aparece só ao criar.</p>
         </section>

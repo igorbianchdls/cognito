@@ -1,5 +1,6 @@
 // Todas as notas da empresa num lugar: lista única (NFS-e, NF-e, NFC-e, devoluções e notas de compra), pacote mensal
 // para o contador (zip com os XML oficiais + planilha CSV) e envio do DANFE/PDF e do XML por e-mail ao destinatário.
+import {csvText} from '../../shared/csv'
 import {zipSync,strToU8} from 'fflate'
 import {z} from 'zod'
 import {runQuery} from '@/lib/postgres'
@@ -52,7 +53,7 @@ export async function listFiscalDocuments(company:number,input:FiscalDocumentFil
   summary:{...summary,total_emitido:Number(summary?.total_emitido??0)}}
 }
 
-const csvCell=(value:unknown)=>{const text=value==null?'':String(value);return /[;"\n\r]/.test(text)?`"${text.replaceAll('"','""')}"`:text}
+const csvCell=(value:unknown)=>{const text=csvText(value);return /[;"\n\r]/.test(text)?`"${text.replaceAll('"','""')}"`:text}
 const money=(value:unknown)=>value==null?'':Number(value).toFixed(2).replace('.',',')
 
 /** Zip do mês para o contador: XML oficiais (autorização, cancelamento, cartas, inutilizações) e notas.csv com todas. */

@@ -70,8 +70,24 @@ const isPublicRoute = createRouteMatcher([
 // A API v1 do Analytics também responde 401 em JSON (aceita login ou chave de API).
 const isErpJsonReadRoute = createRouteMatcher(['/api/erp/dashboards(.*)', '/api/erp/acesso', '/api/contador(.*)', '/api/analytics/v1(.*)', '/api/erp/v1(.*)', '/api/notas/v1(.*)', '/api/crm/v1(.*)'])
 
+const isErpApiRoute = createRouteMatcher(['/api/erp(.*)'])
+
+// Cookie de sessão ilegível (cortado ou estragado): o Clerk lança erro e todas as páginas responderiam 500, até o login.
+const isCorruptedSession = (value: string) => {
+  try {
+    const parts = value.split('.')
+    if (parts.length !== 3) return true
+    for (const part of parts.slice(0, 2)) JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/')))
+    return false
+  } catch { return true }
+}
+
 const handleClerkMiddleware = clerkMiddleware(async (auth, request) => {
   if (!isPublicRoute(request) && !isErpJsonReadRoute(request)) {
+    // Sessão vencida numa tela aberta: o ERP recebe um 401 que sabe explicar, em vez da página 404 do Clerk.
+    if (isErpApiRoute(request) && !(await auth()).userId) return NextResponse.json({
+      error: { code: 'AUTH_REQUIRED', message: 'Sua sessão terminou. Entre de novo para continuar.', recovery: 'none' },
+    }, { status: 401, headers: { 'Cache-Control': 'no-store' } })
     await auth.protect()
   }
 
@@ -97,7 +113,13 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
   if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && isPublicRoute(request)) {
     return NextResponse.next()
   }
-  return handleClerkMiddleware(request, event)
+  // Sem o cookie estragado, a pessoa é tratada como quem não entrou, e o navegador o apaga.
+  const corrupted = request.cookies.getAll().filter(cookie => /^__session(_|$)/.test(cookie.name) && isCorruptedSession(cookie.value)).map(cookie => cookie.name)
+  if (!corrupted.length) return handleClerkMiddleware(request, event)
+  for (const name of corrupted) request.cookies.delete(name)
+  const response = await handleClerkMiddleware(request, event)
+  for (const name of corrupted) response?.headers.append('Set-Cookie', `${name}=; Path=/; Max-Age=0; Secure; SameSite=Lax`)
+  return response
 }
 
 export const config = {

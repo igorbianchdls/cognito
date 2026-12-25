@@ -898,9 +898,27 @@ try {
       assert.equal(edited.status,200,JSON.stringify(edited.data))
       assert.equal((await call('/api/erp/titulos/'+side,{token:'vendas',method:'POST',body:{values:financialValues(side)},headers:{'Idempotency-Key':'perfis-titulo-vendas-'+side}})).status,403)
     }
+    // Financeiro usa o crédito de uma devolução (registrar baixas basta, CR-42); Compras e Vendas não.
+    const sold=await sale();await act('vendas',sold,'confirmar');await send('vendas',`vendas/${sold}/atender`,{})
+    const soldItem=Number((await one('SELECT id FROM erp.vendas_itens WHERE venda_id=$1',[sold])).id)
+    const returned=await send('owner-a',`vendas/${sold}/devolucoes`,{data_devolucao:'2026-10-07',tratamento:'credito',motivo:'Troca',itens:[{venda_item_id:soldItem,quantidade:2}]},201)
+    const use={parcela_id:Number((await receivable(sold)).parcela_id),valor:15,data:'2026-10-08'},creditPath=`devolucoes/${returned.record.id}/usar-credito`
+    await send('vendas',creditPath,use,403);await send('compras',creditPath,use,403)
+    assert.equal(Number((await send('financeiro',creditPath,use)).record.credito_disponivel),5)
+    assert.equal((await receivable(sold)).parcela,'parcial');await send('financeiro',creditPath,{...use,valor:6},409)
     // Financeiro monta o orçamento com as categorias; quem não vê cadastro nem financeiro continua fora.
     const options=await call('/api/erp/catalogos/categorias?tipo=despesa&identificador=id',{token:'financeiro'});assert.equal(options.status,200);assert(options.data.options.length>0)
     return {passos:step}
+  })
+  await check('Importação recusa linha repetida no mesmo arquivo e o CSV exportado não leva fórmula para a planilha',async()=>{
+    const rows=[{nome:'=HYPERLINK("http://x.invalid";"abra")',telefone:'+55 (81) 99999-0000'},{nome:'Cliente importado',cidade:'Recife'},{Nome:' cliente  importado ',cidade:'recife'},{nome:'Cliente importado',cidade:'Olinda'}]
+    const imported=await call('/api/erp/importacoes/clientes',{method:'POST',body:{fileName:'repetidas.csv',rows}})
+    assert.equal(imported.status,201,JSON.stringify(imported.data));assert.deepEqual([Number(imported.data.imported),Number(imported.data.errors),imported.data.status],[3,1,'parcial'])
+    const lines=(await call('/api/erp/importacoes/lotes/'+imported.data.id)).data.rows
+    assert.deepEqual(lines.map(line=>line.status),['importada','importada','erro','importada']);assert.match(JSON.stringify(lines[2].erros),/igual à linha 3/)
+    const csv=await(await fetch(base+'/api/erp/importacoes/clientes',{headers:{'x-test-identity':'owner-a'}})).text()
+    assert(csv.includes(`"'=HYPERLINK(""http`),'fórmula neutralizada');assert(csv.includes('"+55 (81) 99999-0000"')||!csv.includes("'+55"),'telefone fica como está')
+    return {importadas:3,repetidas:1}
   })
   await check('Notas fiscais no perfil Vendas: emite e cancela a nota das vendas que vê (com retenção no título); dados fiscais só com quem administra',async()=>{
     const one=async(sql,params)=>(await db.query(sql,params)).rows[0];let step=0

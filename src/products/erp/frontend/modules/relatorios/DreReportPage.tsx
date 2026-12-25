@@ -1,5 +1,6 @@
 'use client'
 
+import { csvCell } from '@/products/erp/shared/csv'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { AlertTriangle, ChevronDown, ChevronRight, Download, Loader2, Printer, RefreshCw } from 'lucide-react'
@@ -78,7 +79,7 @@ export function DreReportPage() {
     if (!data) return
     const rows: string[][] = [['Linha', ...months.map(monthLabel), 'Total', '% receita líquida', 'Período anterior']]
     for (const line of data.linhas) {
-      if (line.tipo === 'subtotal') { rows.push([`= ${line.nome}`, ...months.map(m => String(line.mensal[m] || 0)), String(line.total), pct(line.total, base), String(line.anterior)]); continue }
+      if (line.tipo === 'subtotal') { rows.push([line.nome, ...months.map(m => String(line.mensal[m] || 0)), String(line.total), pct(line.total, base), String(line.anterior)]); continue }
       const group = groups.get(line.codigo)!
       rows.push([group.nome, ...months.map(m => String(group.mensal[m] || 0)), String(group.total), pct(group.total, base), String(group.anterior)])
       for (const category of group.categorias) {
@@ -86,7 +87,7 @@ export function DreReportPage() {
         for (const sub of category.subcategorias) rows.push([`    ${sub.nome}`, ...months.map(m => String(sub.mensal[m] || 0)), String(sub.total), pct(sub.total, base), ''])
       }
     }
-    const csv = rows.map(row => row.map(cell => `"${cell.replaceAll('"', '""')}"`).join(';')).join('\r\n')
+    const csv = rows.map(row => row.map(csvCell).join(';')).join('\r\n')
     const link = document.createElement('a')
     link.href = URL.createObjectURL(new Blob([`﻿${csv}`], { type: 'text/csv;charset=utf-8' }))
     link.download = `dre-${view}-${period.from}-${period.to}.csv`; link.click(); URL.revokeObjectURL(link.href)

@@ -44,7 +44,7 @@ function Previa({ midia, grande }: { midia?: Midia; grande?: boolean }) {
       onMouseEnter={e => { if (!grande) void e.currentTarget.play().catch(() => {}) }} onMouseLeave={e => { if (!grande) { e.currentTarget.pause(); e.currentTarget.currentTime = 0 } }} />
   }
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={midia.url} alt="" className={`w-full bg-[#f4f4f5] ${grande ? 'max-h-[70vh] object-contain' : 'aspect-[4/5] object-cover'}`} />
+  return <img src={midia.url} alt="" loading={grande ? 'eager' : 'lazy'} decoding="async" className={`w-full bg-[#f4f4f5] ${grande ? 'max-h-[70vh] object-contain' : 'aspect-[4/5] object-cover'}`} />
 }
 
 type Formulario = { plataforma: string; marca: string; titulo: string; texto: string; cta: string; link_destino: string; link_origem: string; iniciado_em: string; encerrado_em: string; anotacao: string; etiquetas: string; pastas: string[] }

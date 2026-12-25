@@ -6,6 +6,7 @@ import { Loader2, Undo2 } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ErpEmptyState, ErpRowActions } from '@/products/erp/frontend/components/ErpListControls'
+import { useErpAccess } from '@/products/erp/frontend/hooks/useErpAccess'
 import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone'
 import { sumMoney } from '@/products/erp/shared/erpMoney'
 import { SaleProductInvoiceDialog, type ReturnInvoiceSource } from './SaleProductInvoiceDialog'
@@ -32,6 +33,7 @@ const treatments: Record<Treatment, { label: string; help: string }> = {
 export function SaleReturnsDialog({ sale, canManage, onClose, onChanged, onRegister }: {
   sale: { id: string; numero: string }; canManage: boolean; onClose: () => void; onChanged: () => void; onRegister: () => void
 }) {
+  const access = useErpAccess(), canUseCredit = access.can('erp.financeiro.baixar')
   const [records, setRecords] = useState<SaleReturn[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [usingCredit, setUsingCredit] = useState<SaleReturn | null>(null)
@@ -59,7 +61,7 @@ export function SaleReturnsDialog({ sale, canManage, onClose, onChanged, onRegis
             <TableCell className="text-right tabular-nums">{currency(record.valor_total)}</TableCell>
             <TableCell className="text-right tabular-nums">{record.tratamento === 'credito' ? currency(record.credito_disponivel) : '—'}</TableCell>
             <TableCell className="text-right"><ErpRowActions items={[
-              canManage && Number(record.credito_disponivel) > 0 && { label: 'Usar crédito', onClick: () => setUsingCredit(record) },
+              canUseCredit && Number(record.credito_disponivel) > 0 && { label: 'Usar crédito', onClick: () => setUsingCredit(record) },
               { label: 'NF-e de devolução', onClick: () => setReturnInvoice({ tipo: 'devolucao_venda', id: record.id, numero: record.numero }) },
             ]} /></TableCell>
           </TableRow>)}
