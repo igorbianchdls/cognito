@@ -40,9 +40,9 @@ export function SettingsView() {
 
   // Os cartões do CRM completo vêm da API; enquanto as etiquetas e respostas carregam, eles já aparecem.
   if (!tags) return <Page title="Configurações"><Notice>Carregando etiquetas e respostas…</Notice>
-    <div className="mt-4 grid gap-4 lg:grid-cols-2"><RegrasCard /><FormulariosCard /><PreferenciasCard /><CamposCard /><PontuacaoCard /><MotivosCard /><WebhooksCard /></div></Page>
+    <div className="mt-4 grid gap-4 lg:grid-cols-2"><PreferenciasCard /></div><Avancado /></Page>
   return (
-    <Page title="Configurações" subtitle="Etiquetas, respostas rápidas, campos personalizados, pontuação, horário, times, motivos de perda, webhooks e IA.">
+    <Page title="Configurações" subtitle="Etiquetas, respostas rápidas, IA, horário, equipes e lembretes.">
       {message ? <div role="status" className="mb-4 rounded-xl border border-[#ececec] bg-white px-4 py-3 text-[14px]">{message}</div> : null}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Etiquetas">
@@ -106,17 +106,25 @@ export function SettingsView() {
             </div>
           </form>
         </Card>
-        <RegrasCard />
-        <FormulariosCard />
-        <PreferenciasCard />
-        <CamposCard />
-        <PontuacaoCard />
+        <AiCard />
         <BusinessHoursCard />
         <TeamsCard />
-        <MotivosCard />
-        <WebhooksCard />
-        <AiCard />
+        <PreferenciasCard />
       </div>
+      <Avancado />
     </Page>
+  )
+}
+
+/** O que a maioria das empresas pequenas não precisa abrir no começo: fica fechado no fim da página. */
+function Avancado() {
+  return (
+    <details className="group mt-6">
+      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl border border-[#ececec] bg-white px-4 py-3 text-[14px] font-semibold text-[#111]">
+        <span aria-hidden className="text-[#888] transition-transform group-open:rotate-90">›</span><span>Avançado</span>
+        <span className="text-[13px] font-normal text-[#777]">Regras automáticas, formulários, campos, pontuação, motivos de perda e webhooks</span>
+      </summary>
+      <div className="mt-4 grid gap-4 lg:grid-cols-2"><RegrasCard /><FormulariosCard /><CamposCard /><PontuacaoCard /><MotivosCard /><WebhooksCard /></div>
+    </details>
   )
 }

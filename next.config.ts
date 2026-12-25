@@ -35,6 +35,8 @@ const nextConfig: NextConfig = {
       { source: '/inbox', destination: '/atendimento', permanent: true },
       // A caixa de entrada virou o produto Atendimento (dezembro de 2026), em /atendimento; /crm?c=… continua abrindo a conversa.
       { source: '/crm', destination: '/atendimento', permanent: false },
+      // Atendimento, CRM e Automações voltaram a ser um produto só: uma tela de configurações.
+      { source: '/atendimento/configuracoes', destination: '/crm/configuracoes', permanent: false },
       { source: '/crm/canais', destination: '/atendimento/canais', permanent: true },
       { source: '/inbox/canais', destination: '/atendimento/canais', permanent: true },
       // Automações viraram produto próprio (dezembro de 2026), em /automacoes; antes ficavam em /marketing/automacoes.

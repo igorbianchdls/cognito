@@ -520,8 +520,8 @@ export default function SettingsPanel({
                   <ShortcutRow
                     href="/crm/configuracoes"
                     icon={Users}
-                    title="CRM e Atendimento"
-                    description="Etiquetas, respostas rápidas, horário, equipes e IA da caixa de entrada."
+                    title="CRM"
+                    description="Etiquetas, respostas rápidas, horário, equipes e IA do atendimento."
                   />
                 </div>
               </Card>

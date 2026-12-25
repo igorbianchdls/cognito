@@ -150,7 +150,7 @@ try {
     await page.getByLabel('Nome completo').waitFor(); await page.getByRole('heading', { name: 'Segurança e login' }).waitFor()
     await secoes.getByRole('button', { name: /^Empresa/ }).click()
     await page.getByLabel('Nome da empresa').waitFor(); await page.getByText('Categoria da empresa').waitFor()
-    assert.equal(await page.getByRole('link', { name: /CRM e Atendimento/ }).getAttribute('href'), '/crm/configuracoes')
+    assert.equal(await page.getByRole('link', { name: /^CRM/ }).getAttribute('href'), '/crm/configuracoes')
     // As configurações do ERP ficam na mesma página, como no Conta Azul.
     for (const nome of ['Tokens', 'Notas fiscais', 'Vendas', 'Estoque', 'Financeiro', 'Contabilidade', 'Importar e exportar']) await secoes.getByRole('button', { name: new RegExp('^' + nome) }).waitFor()
     await page.getByRole('link', { name: /WhatsApp, Instagram e Messenger/ }).waitFor()

@@ -130,6 +130,7 @@ test('funil: cartão com "sem próxima atividade", painel salva valor, arrastar 
 
 test('configurações e relatórios: regra automática, formulário de captura e metas; formulário público vira contato e negócio', async () => {
   await page.goto(`${BASE}/crm/configuracoes`)
+  await page.getByText('Avançado', { exact: true }).click()
   await page.getByRole('button', { name: 'Nova regra' }).click()
   await page.getByLabel('Quando', { exact: true }).selectOption('ganho')
   await page.getByRole('button', { name: 'Salvar regra' }).click()
@@ -173,4 +174,35 @@ test('celular: ficha do contato e empresas cabem na tela, sem rolagem lateral', 
   await page.goto(`${BASE}/crm/empresas`)
   await page.getByRole('link', { name: 'Padaria Sol' }).waitFor()
   await semRolagemLateral()
+})
+
+test('um produto só: o menu do CRM leva a conversas, contatos, vendas, automações, relatórios e configurações', async () => {
+  await page.setViewportSize({ width: 1360, height: 900 })
+  await page.goto(`${BASE}/atendimento`)
+  const menu = page.getByRole('navigation', { name: 'Menu do Otto' })
+  const item = nome => menu.getByRole('button', { name: nome, exact: true })
+  await item('Conversas').waitFor()
+  for (const antiga of ['Atendimento', 'Automações']) assert.equal(await menu.getByRole('tab', { name: antiga }).count(), 0, `sem a aba ${antiga}`)
+  assert.equal(await menu.getByRole('tab', { name: 'CRM' }).getAttribute('aria-selected'), 'true')
+  await foto('menu-conversas')
+  // A moldura é a mesma nos três endereços: o menu não é recriado ao navegar.
+  await menu.evaluate(n => { n.dataset.mesmo = 'sim' })
+  for (const [nome, endereco, sub] of [['Contatos', '/crm/contatos', 'Empresas'], ['Vendas', '/crm/negocios', 'Atividades'], ['Automações', '/automacoes/jornadas', 'Públicos'], ['Relatórios', '/crm/relatorios'], ['Configurações', '/crm/configuracoes', 'Canais'], ['Conversas', '/atendimento']]) {
+    await item(nome).click()
+    await page.waitForURL(`${BASE}${endereco}`)
+    assert.equal(await item(nome).getAttribute('aria-current'), 'page', nome)
+    if (sub) await item(sub).waitFor()
+    await foto(`menu-${nome}`)
+  }
+  assert.equal(await menu.getAttribute('data-mesmo'), 'sim', 'o menu continua o mesmo')
+})
+
+test('configurações: endereço antigo leva para a tela única, com o avançado fechado', async () => {
+  await page.goto(`${BASE}/atendimento/configuracoes`)
+  await page.waitForURL(`${BASE}/crm/configuracoes`)
+  const pontuacao = page.getByRole('heading', { name: 'Pontuação de contatos' })
+  await page.getByText('Avançado', { exact: true }).waitFor()
+  assert.equal(await pontuacao.isVisible(), false)
+  await page.getByText('Avançado', { exact: true }).click()
+  await pontuacao.waitFor()
 })

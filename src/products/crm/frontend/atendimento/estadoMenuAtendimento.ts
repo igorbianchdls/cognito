@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { Channel, Folder, Tag } from '../data'
 
-// O que o menu do Otto mostra na aba Atendimento (pastas, caixas, etiquetas e contagens). Quem carrega e mantém é a caixa de
+// O que o menu do Otto mostra na tela de Conversas (pastas, canais, etiquetas e contagens). Quem carrega e mantém é a caixa de
 // entrada (InboxView), que publica aqui; o menu (MenuAtendimento) lê. Fora da caixa de entrada fica o último estado, sem
 // as ações: clicar leva de volta a ela com o filtro no endereço.
 

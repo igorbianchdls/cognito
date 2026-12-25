@@ -3,12 +3,13 @@
 import Link from 'next/link'
 import { useState, type ReactNode } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { IconAdjustments, IconArrowsExchange, IconChevronDown, IconDots, IconFolder, IconInbox, IconPlus, IconTrash } from '@tabler/icons-react'
+import { IconChevronDown, IconDots, IconFolder, IconInbox, IconPlus, IconTrash } from '@tabler/icons-react'
 import { CORES_PASTA, ChannelIcon, Popover } from './pecas'
 import { enderecoDoFiltro, useMenuAtendimento, type Selecao } from './estadoMenuAtendimento'
 
-// A aba Atendimento do menu do Otto: todas as conversas, as pastas da pessoa (Visões), uma caixa por canal conectado,
-// as etiquetas e, no fim, canais e configurações. Usa o visual do menu (variáveis --n-* de sidebar.module.css).
+// Os filtros da caixa de entrada, abaixo dos itens do CRM no menu do Otto: todas as conversas, as pastas da pessoa, os canais
+// conectados e as etiquetas. Aparece só na tela de Conversas e depois de haver um canal (antes disso não há o que
+// filtrar). Usa o visual do menu (variáveis --n-* de sidebar.module.css).
 
 const ITEM = 'group/item relative flex h-[30px] w-full items-center gap-2 rounded-md px-2 text-left text-[14px] font-medium'
 const ligado = (on: boolean) => (on ? 'bg-[var(--n-active)] text-[var(--n-text)]' : 'text-[var(--n-muted)] hover:bg-[var(--n-hover)]')
@@ -60,16 +61,17 @@ export function MenuAtendimento({ aoNavegar }: { aoNavegar: () => void }) {
     else router.push(enderecoDoFiltro(s))
     aoNavegar()
   }
+  if (!estado?.canais.length) return null
   const vazio = 'px-2 py-1 text-left text-[12.5px] text-[var(--n-faint)] hover:text-[var(--n-muted)]'
   const campo = 'flex h-[30px] items-center gap-2 rounded-md bg-[var(--n-active)] px-2'
 
   return (
-    <div aria-label="Atendimento">
+    <div aria-label="Filtros das conversas" className="mt-3 border-t border-[var(--n-line)] pt-2">
       <ul>
         <Item on={naCaixa && !sel.canal && !sel.etiqueta && !sel.pasta} onClick={() => selecionar(nada)} icone={<IconInbox className="size-[18px]" stroke={1.75} />} nome="Todas as conversas" n={estado?.contagens?.abertas} />
       </ul>
 
-      <Grupo titulo="Visões" acao={podeEditar ? (
+      <Grupo titulo="Pastas" acao={podeEditar ? (
         <button type="button" onClick={() => setCriando(true)} title="Nova pasta" aria-label="Nova pasta" className="grid size-[26px] place-items-center rounded-md text-[var(--n-faint)] hover:bg-[var(--n-hover)] hover:text-[var(--n-muted)]"><IconPlus className="size-3.5" /></button>
       ) : null}>
         {(estado?.pastas ?? []).map(p => renomeando === p.id ? (
@@ -113,7 +115,7 @@ export function MenuAtendimento({ aoNavegar }: { aoNavegar: () => void }) {
         ) : null}
       </Grupo>
 
-      <Grupo titulo="Caixas">
+      <Grupo titulo="Canais">
         {(estado?.canais ?? []).map(ch => <Item key={ch.id} on={sel.canal === ch.id} onClick={() => selecionar({ ...nada, canal: sel.canal === ch.id ? null : ch.id })}
           icone={<ChannelIcon kind={ch.kind} />} nome={ch.name + (ch.status === 'desconectado' ? ' (desconectado)' : '')} n={estado?.contagens?.porCanal[ch.id]} />)}
         <li><Link href="/atendimento/canais" onClick={aoNavegar} className={`${ITEM} text-[13px] font-normal text-[var(--n-faint)] hover:bg-[var(--n-hover)] hover:text-[var(--n-muted)]`}>
@@ -121,15 +123,10 @@ export function MenuAtendimento({ aoNavegar }: { aoNavegar: () => void }) {
       </Grupo>
 
       <Grupo titulo="Etiquetas">
-        {estado && !estado.etiquetas.length ? <li><Link href="/atendimento/configuracoes" onClick={aoNavegar} className={vazio}>Criar etiquetas</Link></li> : null}
+        {estado && !estado.etiquetas.length ? <li><Link href="/crm/configuracoes" onClick={aoNavegar} className={vazio}>Criar etiquetas</Link></li> : null}
         {(estado?.etiquetas ?? []).map(t => <Item key={t.id} on={sel.etiqueta === t.id} onClick={() => selecionar({ ...nada, etiqueta: sel.etiqueta === t.id ? null : t.id })}
           icone={<span className="size-2 rounded-full" style={{ background: t.color }} />} nome={t.name} n={estado?.contagens?.porEtiqueta[t.id]} />)}
       </Grupo>
-
-      <ul className="mt-3.5">
-        <Item href="/atendimento/canais" onClick={aoNavegar} on={pathname.startsWith('/atendimento/canais')} icone={<IconArrowsExchange className="size-[18px]" stroke={1.75} />} nome="Canais" />
-        <Item href="/atendimento/configuracoes" onClick={aoNavegar} on={pathname.startsWith('/atendimento/configuracoes')} icone={<IconAdjustments className="size-[18px]" stroke={1.75} />} nome="Configurações" />
-      </ul>
     </div>
   )
 }

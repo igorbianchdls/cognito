@@ -4,12 +4,12 @@
 //   topo: recolher o menu | caixa de entrada e "Novo"
 //   "Buscar" com Ctrl+K
 //   abas dos produtos em ícones (ERP, Marketing, CRM, Notas, Analytics); a aberta mostra o nome, como "Home" no Notion
-//   a lista do produto aberto (na aba Notas, a árvore de páginas; no Atendimento, pastas, caixas e etiquetas)
+//   a lista do produto aberto (na aba Notas, a árvore de páginas; na caixa de entrada do CRM, também pastas, canais e etiquetas)
 //   rodapé: empresa | conta da pessoa, ajuda e configurações (as telas não têm barra no topo)
 import * as React from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { Building2, ChartLine, ChevronRight, FileText, Megaphone, MessagesSquare, PanelLeft, Search, Settings, SquarePen, Stethoscope, CircleHelp, Users, Workflow } from "lucide-react"
+import { Building2, ChartLine, ChevronRight, FileText, Megaphone, MessagesSquare, PanelLeft, Search, Settings, SquarePen, Stethoscope, CircleHelp } from "lucide-react"
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -38,7 +38,7 @@ function lerFechados(): Record<string, boolean> {
 }
 
 const ICONES: Record<ProdutoId, React.ComponentType<{ size?: number; strokeWidth?: number }>> = {
-  clinica: Stethoscope, erp: Building2, marketing: Megaphone, automacoes: Workflow, atendimento: MessagesSquare, crm: Users, notas: FileText, analytics: ChartLine,
+  clinica: Stethoscope, erp: Building2, marketing: Megaphone, crm: MessagesSquare, notas: FileText, analytics: ChartLine,
 }
 
 function Item({ item, pathname, onNavigate, count }: { item: NavigationItem; pathname: string; onNavigate: (url: string) => void; count?: number }) {
@@ -178,8 +178,7 @@ export function AppSidebar({ className, style, ...props }: React.ComponentProps<
             {compacto && aberta ? <div className={x.produto}>{aberta.nome}</div> : null}
             {access.error ? <p className={x.aviso} role="alert">Não foi possível carregar o menu. <button type="button" onClick={access.refresh}>Tentar de novo</button></p> : null}
             {aberta?.id === "notas" && notas ? <ArvoreNotas aoAbrir={fecharNoCelular} /> : null}
-            {aberta?.id === "atendimento" ? <MenuAtendimento aoNavegar={fecharNoCelular} /> : null}
-            {aberta && !(aberta.id === "notas" && notas) && aberta.id !== "atendimento" ? (access.loading && aberta.id === "erp"
+            {aberta && !(aberta.id === "notas" && notas) ? (access.loading && aberta.id === "erp"
               ? <p className={x.aviso} role="status">Carregando menu…</p>
               : grupos(aberta.secoes).map(({ section, items }, _i, todos) => {
                 const temAtual = items.some((item) => isActive(item, pathname))
@@ -197,6 +196,7 @@ export function AppSidebar({ className, style, ...props }: React.ComponentProps<
                     count={item.badge ? contadores[item.badge] : undefined} />)}</ul> : null}
                 </div>
               })) : null}
+            {aberta?.id === "crm" && pathname === "/atendimento" ? <MenuAtendimento aoNavegar={fecharNoCelular} /> : null}
           </div>
 
           <div className={x.rodape}>

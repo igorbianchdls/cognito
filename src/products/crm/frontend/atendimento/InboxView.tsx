@@ -259,7 +259,7 @@ export function InboxView() {
   const anterior = posicao > 0 ? visible[posicao - 1].id : null
   const proxima = posicao >= 0 && posicao < visible.length - 1 ? visible[posicao + 1].id : null
 
-  // O menu do Otto (aba Atendimento) mostra as pastas, caixas e etiquetas daqui. Ao sair, fica o último estado, sem as ações.
+  // O menu do Otto (CRM → Conversas) mostra as pastas, os canais e etiquetas daqui. Ao sair, fica o último estado, sem as ações.
   useEffect(() => {
     if (!channels) return
     publicarMenu({ ativo: true, canais: channels, etiquetas: tags, pastas, contagens, selecao: { canal: f.canal, etiqueta: f.etiqueta, pasta: f.pasta },
@@ -298,7 +298,7 @@ export function InboxView() {
         <h1 className="text-[24px] font-semibold text-[#111]">Atendimento em um lugar só</h1>
         <p className="mt-2 text-[15px] text-[#555]">Conecte o WhatsApp, o Instagram ou o Messenger da empresa e responda todos os clientes daqui, com a equipe.</p>
         <Link href="/atendimento/canais" className="mt-6 inline-flex h-10 items-center rounded-lg bg-[#111] px-5 text-[14px] font-medium text-white">Conectar um canal</Link>
-        <p className="mt-3 text-[13px] text-[#777]">Sem o app da Meta ainda? Crie um canal de teste para conhecer.</p>
+        <p className="mt-3 text-[13px] text-[#777]">Quer só conhecer? Crie um canal de teste.</p>
       </div>
     )
   }
