@@ -1,5 +1,5 @@
 'use client'
-// Chamadas às rotas /api/marketing/... das telas de Automações e Anúncios.
+// Chamadas às rotas /api/automacoes/... das telas de Automações.
 import { useCallback, useEffect, useState } from 'react'
 
 export async function chamar<T = Record<string, unknown>>(metodo: string, url: string, corpo?: unknown): Promise<{ ok: true; dados: T } | { ok: false; erro: string }> {

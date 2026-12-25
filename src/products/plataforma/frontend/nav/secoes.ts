@@ -1,12 +1,11 @@
 // The sections of the Otto menu and the shortcuts of "Novo". Each ERP item shows only to profiles with its capability.
 import {
-  IconActivity, IconAdjustments, IconChartPie, IconHome, IconReportAnalytics, IconTarget, IconApi, IconAppWindow, IconArchive, IconArrowsExchange, IconBasket, IconBrandInstagram, IconBrandWhatsapp, IconForms, IconMail, IconMessage2, IconPhoto, IconBellRinging, IconBolt, IconBriefcase, IconBug, IconBuildingSkyscraper, IconBulb, IconCalendar, IconCalendarDollar, IconCashBanknote, IconCategory, IconChartArea, IconChartAreaLine, IconCoin, IconCompass, IconCreditCard, IconDatabase, IconFileAnalytics, IconFileText, IconFilter, IconFlag, IconFlame, IconHeadphones, IconLayoutDashboard, IconMessageCircle, IconMessageQuestion, IconPlayerPlay, IconShoppingCart, IconSparkles2, IconSpeakerphone, IconTransfer, IconUser, IconUsers, IconUsersGroup, IconVideo, IconWorld,
+  IconAdjustments, IconChartPie, IconHome, IconReportAnalytics, IconTarget, IconArchive, IconArrowsExchange, IconBasket, IconBrandInstagram, IconBrandWhatsapp, IconMail, IconMessage2, IconBolt, IconBriefcase, IconBuildingSkyscraper, IconCalendar, IconCashBanknote, IconCategory, IconChartArea, IconCoin, IconCreditCard, IconFilter, IconLayoutDashboard, IconMessageCircle, IconShoppingCart, IconUser,
 } from "@tabler/icons-react"
 
 import type { ErpCapability } from "@/products/erp/shared/professionalContracts"
 import type { Categoria, SecaoId } from "../../shared/categorias"
 import { secoesPorCategoria } from "../../shared/categorias"
-import { RECURSOS } from "../../shared/recursos"
 
 export type IconComponent = React.ComponentType<{ className?: string; style?: React.CSSProperties }>
 export type NavigationItem = {
@@ -31,19 +30,6 @@ export type Section = { id: SecaoId; title: string; items: NavigationItem[]; alw
 /** The sections that open and close. Each ERP item shows only to profiles with its capability. */
 export const sections: Section[] = [
   {
-    id: "marketing", title: "Marketing", items: [
-      { title: "Editor", url: "/marketing/editor", icon: IconVideo },
-      ...(RECURSOS.videos ? [{ title: "Vídeos", url: "/marketing/videos", icon: IconSparkles2 }] : []),
-      { title: "Sound effects", url: "/marketing/sound-effects", icon: IconHeadphones },
-    ],
-  },
-  {
-    // Swipe (dezembro de 2026): anúncios guardados pela equipe para se inspirar. Concorrentes e Biblioteca entram aqui depois.
-    id: "swipe", title: "Swipe", items: [
-      { title: "Swipe File", url: "/marketing/swipe", icon: IconPhoto },
-    ],
-  },
-  {
     id: "automacoes", title: "Automações", items: [
       { title: "Jornadas", url: "/automacoes/jornadas", icon: IconBolt },
       { title: "E-mail", url: "/automacoes/email", icon: IconMail },
@@ -52,39 +38,6 @@ export const sections: Section[] = [
       { title: "Instagram", url: "/automacoes/instagram", icon: IconBrandInstagram },
       { title: "Públicos", url: "/automacoes/publicos", icon: IconFilter },
       { title: "Resultados", url: "/automacoes/resultados", icon: IconChartArea },
-    ],
-  },
-  {
-    id: "anuncios", title: "Anúncios", items: [
-      { title: "Campanhas", url: "/marketing/anuncios/campanhas", icon: IconSpeakerphone },
-      { title: "Criativos", url: "/marketing/anuncios/criativos", icon: IconPhoto },
-      { title: "Públicos de anúncio", url: "/marketing/anuncios/publicos", icon: IconUsersGroup },
-      { title: "Formulários de lead", url: "/marketing/anuncios/formularios", icon: IconForms },
-      { title: "Resultados", url: "/marketing/anuncios/resultados", icon: IconChartAreaLine },
-      { title: "Regras", url: "/marketing/anuncios/regras", icon: IconAdjustments },
-    ],
-  },
-  {
-    id: "analytics", title: "Analytics", items: [
-      { title: "Visão geral", url: "/analytics", icon: IconChartAreaLine, exactActive: true },
-      { title: "Tempo real", url: "/analytics/tempo-real", icon: IconActivity },
-      { title: "Insights", url: "/analytics/insights", icon: IconBulb },
-      { title: "Painéis", url: "/analytics/paineis", icon: IconLayoutDashboard },
-      { title: "Pessoas", url: "/analytics/pessoas", icon: IconUsers },
-      { title: "Coortes", url: "/analytics/coortes", icon: IconUsersGroup },
-      { title: "Contas", url: "/analytics/contas", icon: IconBuildingSkyscraper },
-      { title: "Explorações", url: "/analytics/exploracoes", icon: IconCompass },
-      { title: "Mapa de calor", url: "/analytics/mapa", icon: IconFlame },
-      { title: "Gravações", url: "/analytics/gravacoes", icon: IconPlayerPlay },
-      { title: "Flags e testes", url: "/analytics/flags", icon: IconFlag },
-      { title: "Pesquisas", url: "/analytics/pesquisas", icon: IconMessageQuestion },
-      { title: "Erros", url: "/analytics/erros", icon: IconBug },
-      { title: "SQL", url: "/analytics/sql", icon: IconDatabase },
-      { title: "Alertas", url: "/analytics/alertas", icon: IconBellRinging },
-      { title: "Relatório da semana", url: "/analytics/relatorio", icon: IconFileAnalytics },
-      { title: "Eventos", url: "/analytics/eventos", icon: IconBolt },
-      { title: "Sites e apps", url: "/analytics/sites", icon: IconWorld },
-      { title: "Tokens", url: "/configuracoes/api?produto=analytics", icon: IconApi },
     ],
   },
   {
@@ -204,12 +157,6 @@ export const sections: Section[] = [
       },
     ],
   },
-  ...(RECURSOS.notas ? [{
-    id: "notas" as const, title: "Notas", items: [
-      { title: "Notas", url: "/notas", icon: IconFileText },
-      { title: "Artefatos", url: "/artefatos", icon: IconAppWindow },
-    ],
-  }] : []),
   {
     // O menu do Atendimento mostra as pastas, caixas e etiquetas da caixa de entrada (MenuAtendimento); estes itens servem
     // para a busca do menu e para a aba aparecer.
@@ -242,9 +189,7 @@ export const createActions: { title: string; url: string; capability?: ErpCapabi
   { title: "Nova compra", url: "/erp/compras/pedidos-compra?novo=1", capability: "erp.compras.gerenciar", categorias: ["gestao", "completo"] },
   { title: "Novo cliente", url: "/erp/cadastros/clientes?novo=1", capability: "erp.cadastros.gerenciar", categorias: ["gestao", "completo"] },
   { title: "Novo produto", url: "/erp/cadastros/produtos?novo=1", capability: "erp.cadastros.gerenciar", categorias: ["gestao", "completo"] },
-  { title: "Novo vídeo", url: "/marketing/editor", categorias: ["marketing", "completo"] },
   { title: "Novo contato", url: "/crm/contatos", categorias: ["atendimento", "completo"] },
-  ...(RECURSOS.videos ? [{ title: "Gerar vídeo com IA", url: "/marketing/videos", categorias: ["marketing", "completo"] as Categoria[] }] : []),
 ]
 
 const matches = (pathname: string, path: string) => pathname === path || pathname.startsWith(path + "/")
@@ -259,16 +204,13 @@ export function isActive(item: NavigationItem, pathname: string): boolean {
  * Os produtos do Otto: as abas de ícones no alto do menu (como Home/Chat/Calendário no Notion). Cada um mostra as
  * suas seções; a aba aberta é a do produto da página atual. Produto sem seção na categoria da empresa não aparece.
  */
-export type ProdutoId = "erp" | "marketing" | "automacoes" | "atendimento" | "crm" | "notas" | "analytics"
+export type ProdutoId = "erp" | "automacoes" | "atendimento" | "crm"
 export type Produto = { id: ProdutoId; nome: string; inicio: string; secoes: SecaoId[]; caminhos: string[] }
 export const produtos: Produto[] = [
   { id: "erp", nome: "ERP", inicio: "/erp", secoes: ["inicio", "vendas", "financeiro", "compras", "estoque", "relatorios", "cadastros", "ajustes"], caminhos: ["/erp"] },
-  { id: "marketing", nome: "Marketing", inicio: "/marketing/editor", secoes: ["marketing", "swipe", "anuncios"], caminhos: ["/marketing", "/drive"] },
   { id: "automacoes", nome: "Automações", inicio: "/automacoes/jornadas", secoes: ["automacoes"], caminhos: ["/automacoes"] },
   { id: "atendimento", nome: "Atendimento", inicio: "/atendimento", secoes: ["atendimento"], caminhos: ["/atendimento"] },
   { id: "crm", nome: "CRM", inicio: "/crm/contatos", secoes: ["crm"], caminhos: ["/crm"] },
-  { id: "notas", nome: "Notas", inicio: "/notas", secoes: ["notas"], caminhos: ["/notas", "/artefatos"] },
-  { id: "analytics", nome: "Analytics", inicio: "/analytics", secoes: ["analytics"], caminhos: ["/analytics"] },
 ]
 /** Os produtos que a categoria da empresa usa, na ordem das abas. */
 export const produtosDaCategoria = (categoria: Categoria) =>

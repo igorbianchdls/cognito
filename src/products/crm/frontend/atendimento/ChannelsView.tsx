@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '@clerk/nextjs'
-import { Card, Notice, Page } from '@/products/analytics/frontend/ui'
+import { Card, Notice, Page } from '@/products/plataforma/frontend/ui'
 import { CHANNEL_LABEL } from '../../shared/rules'
 import { deniedMessage, post, supabase, type Channel } from '../data'
 import { ConfiguracaoCard } from './ConfiguracaoCard'

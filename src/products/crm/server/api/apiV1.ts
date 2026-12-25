@@ -1,5 +1,5 @@
-// API v1 do CRM: montar a entrada (caminho, consulta e corpo) e executar como a pessoa. A lista completa (CRM, Automações e
-// Anúncios), achar a operação pelo caminho e a especificação OpenAPI ficam em plataforma/server/apiV1.ts.
+// API v1 do CRM: montar a entrada (caminho, consulta e corpo) e executar como a pessoa. A lista completa (CRM e
+// Automações), achar a operação pelo caminho e a especificação OpenAPI ficam em plataforma/server/apiV1.ts.
 import { z } from 'zod'
 import { documentarTudo } from '@/lib/api/documentar'
 import { valoresDaUrl } from '@/lib/api/esquemas'

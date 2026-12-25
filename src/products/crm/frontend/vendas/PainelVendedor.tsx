@@ -3,7 +3,7 @@
 // atrasados) e, quando ela tem acesso ao ERP, as vendas de lá (vendido, meta, comissão prevista, orçamentos e o
 // ranking da equipe). Uma chamada só: crm_painel_vendedor, que busca o ERP como a própria pessoa.
 import { useState } from 'react'
-import { Card, Notice, campoCls } from '@/products/analytics/frontend/ui'
+import { Card, Notice, campoCls } from '@/products/plataforma/frontend/ui'
 import { dinheiro, data, useCrm, useMembros } from '../api'
 
 type Equipe = { posicao: number; vendedor_id: string; nome: string; vendido: number; vendas: number; meta: number | null; atingido_pct: number | null; comissao_prevista: number }

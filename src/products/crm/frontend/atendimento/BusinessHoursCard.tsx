@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useAuth } from '@clerk/nextjs'
-import { Card } from '@/products/analytics/frontend/ui'
+import { Card } from '@/products/plataforma/frontend/ui'
 import type { Hours } from '@/products/automacoes/shared/fluxos'
 import { deniedMessage, supabase } from '../data'
 

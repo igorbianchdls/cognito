@@ -1,7 +1,7 @@
 'use client'
 // Regras de envio (limite por pessoa e horário), marca e domínio do e-mail, e a situação do SMS.
 import { useState } from 'react'
-import { Card, Notice, campoCls, primario, secundario } from '@/products/analytics/frontend/ui'
+import { Card, Notice, campoCls, primario, secundario } from '@/products/plataforma/frontend/ui'
 import { chamar, useApi } from './api'
 
 type Registro = { tipo: string; nome: string; valor: string; para: string; ok: boolean }

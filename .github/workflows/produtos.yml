@@ -1,5 +1,5 @@
-# Produto: tipos, lint (tudo menos o marketing), smokes dos servidores MCP (ChatGPT e Claude) em bancos isolados (PGlite),
-# as regras de acesso de Drive, Analytics e Inbox num Postgres de verdade (migrações aplicadas do zero)
+# Produto: tipos, lint, smokes dos servidores MCP (ChatGPT e Claude) em bancos isolados (PGlite),
+# as regras de acesso de CRM e chaves de API num Postgres de verdade (migrações aplicadas do zero)
 # e o build de produção, para um erro de build aparecer aqui e não só na Vercel. Em paralelo, o job "telas" abre as
 # telas reais do ERP num Chromium (Playwright) com o servidor em modo de teste e banco em memória.
 # Nenhum teste acessa o banco de produção nem precisa de segredos.
@@ -36,7 +36,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Tipos
         run: pnpm typecheck
-      - name: Lint do produto (tudo menos marketing)
+      - name: Lint do produto
         run: pnpm lint:produtos
       - name: Testes de regras (sem banco)
         run: pnpm test:regras

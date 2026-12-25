@@ -2,16 +2,12 @@
 // ChatGPT, filtradas pelos escopos da chave (produto × leitura/escrita). Com OAuth nada muda: todas continuam visíveis.
 import { PluginError, type PluginPrincipal } from '../shared/contracts'
 
-export type ProdutoChave = 'erp' | 'crm' | 'notas' | 'analytics'
+export type ProdutoChave = 'erp' | 'crm'
 
-/** Produto cujo escopo libera a ferramenta; null = sempre liberada (meu_acesso); 'indisponivel' = não vale para chaves. */
-export function produtoDaFerramenta(name: string): ProdutoChave | null | 'indisponivel' {
+/** Produto cujo escopo libera a ferramenta; null = sempre liberada (meu_acesso). */
+export function produtoDaFerramenta(name: string): ProdutoChave | null {
   if (name === 'meu_acesso') return null
-  if (/^(crm|anuncios)_/.test(name)) return 'crm'
-  if (name.startsWith('notas_')) return 'notas'
-  if (name.startsWith('analytics_')) return 'analytics'
-  // Drive e Editor de vídeo ainda não têm escopo de chave: ficam só no conector com login.
-  if (/^(drive|video)_/.test(name)) return 'indisponivel'
+  if (name.startsWith('crm_')) return 'crm'
   return 'erp'
 }
 
@@ -19,13 +15,11 @@ export function ferramentaPermitida(principal: PluginPrincipal, name: string, wr
   if (!principal.chave) return true
   const produto = produtoDaFerramenta(name)
   if (produto === null) return true
-  if (produto === 'indisponivel') return false
   return principal.chave.escopos.includes(`${produto}:${write ? 'escrita' : 'leitura'}`)
 }
 
 export function exigirEscopoDaChave(principal: PluginPrincipal, name: string, write: boolean) {
   if (ferramentaPermitida(principal, name, write)) return
   const produto = produtoDaFerramenta(name)
-  throw new PluginError('INSUFFICIENT_SCOPE', produto === 'indisponivel' ? 'Esta ferramenta não está disponível com chave de API.'
-    : `Esta chave não tem o escopo ${produto}:${write ? 'escrita' : 'leitura'}. Crie uma chave com esse escopo em Configurações › Tokens.`, 403)
+  throw new PluginError('INSUFFICIENT_SCOPE', `Esta chave não tem o escopo ${produto}:${write ? 'escrita' : 'leitura'}. Crie uma chave com esse escopo em Configurações › Tokens.`, 403)
 }

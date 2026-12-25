@@ -1,7 +1,7 @@
 'use client'
 // Configurações do CRM completo: campos personalizados, motivos de perda, pontuação de contatos e webhooks de saída.
 import { useState } from 'react'
-import { Card } from '@/products/analytics/frontend/ui'
+import { Card } from '@/products/plataforma/frontend/ui'
 import { TIPO_ROTULO, TIPOS_CAMPO } from '../../shared/campos'
 import { crm, dataHora, useCrm } from '../api'
 

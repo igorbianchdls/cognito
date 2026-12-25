@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { useAuth } from '@clerk/nextjs'
-import { Card, Notice, Page } from '@/products/analytics/frontend/ui'
+import { Card, Notice, Page } from '@/products/plataforma/frontend/ui'
 import { deniedMessage, supabase, type Tag } from '@/products/crm/frontend/data'
 import { countSegment, SegmentEditor, type Segment, type StageOption } from './SegmentEditor'
 import { describeCondition, parseRules, type SegmentRules } from '@/products/crm/shared/segments'
@@ -59,7 +59,7 @@ export function SegmentsView({ extra }: { extra?: React.ReactNode } = {}) {
   const stageNames = new Map(stages.map(s => [s.id, s.label]))
   if (!segments) return <Page title="Públicos"><Notice>Carregando…</Notice></Page>
   return (
-    <Page title="Públicos" subtitle="Listas de contatos do CRM por regras, que se atualizam sozinhas. Use como público das campanhas, das jornadas e dos anúncios."
+    <Page title="Públicos" subtitle="Listas de contatos do CRM por regras, que se atualizam sozinhas. Use como público das campanhas e das jornadas."
       actions={<button type="button" onClick={() => setEditing({ name: '' })} className="h-9 rounded-lg bg-[#111] px-3 text-[13px] font-medium text-white">Novo público</button>}>
       {message ? <div role="status" className="mb-4 rounded-xl border border-[#ececec] bg-white px-4 py-3 text-[14px]">{message}</div> : null}
       {extra ? <div className="mb-4">{extra}</div> : null}

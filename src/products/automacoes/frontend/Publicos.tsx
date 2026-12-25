@@ -2,7 +2,7 @@
 // Públicos: importar uma lista (planilha CSV lida no navegador) e o alcance de um público em cada canal.
 import { useEffect, useState } from 'react'
 import { useAuth } from '@clerk/nextjs'
-import { Card, campoCls, primario } from '@/products/analytics/frontend/ui'
+import { Card, campoCls, primario } from '@/products/plataforma/frontend/ui'
 import { supabase } from '@/products/crm/frontend/data'
 import { chamar, num } from './api'
 

@@ -1,7 +1,7 @@
 'use client'
 // O que falta configurar no servidor (Vercel) para receber da Meta, mandar e-mail e rodar o relógio. Some quando está tudo pronto.
 import { useEffect, useState } from 'react'
-import { Card } from '@/products/analytics/frontend/ui'
+import { Card } from '@/products/plataforma/frontend/ui'
 import type { Configuracao } from '../../server/atendimento/saude'
 
 const NOMES = { meta: 'WhatsApp, Instagram e Messenger (app da Meta)', email: 'E-mail (Amazon SES)', relogio: 'Relógio de um minuto' } as const

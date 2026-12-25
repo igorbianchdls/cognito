@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Card } from '@/products/analytics/frontend/ui'
+import { Card } from '@/products/plataforma/frontend/ui'
 import { CHANNEL_LABEL, type ChannelKind } from '@/products/crm/shared/rules'
 import { EMPTY_RULES, OP_LABEL, SEGMENT_FIELDS, needsValue, type SegmentCondition, type SegmentField, type SegmentRules } from '@/products/crm/shared/segments'
 import type { Tag } from '@/products/crm/frontend/data'

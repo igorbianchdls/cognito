@@ -48,7 +48,7 @@ export const TRIGGER_LABEL = {
   palavra_chave: 'Palavra-chave', primeira_mensagem: 'Primeira mensagem', fora_do_horario: 'Fora do horário', link_ref: 'Link com código',
   comentario: 'Comentário em post', story: 'Resposta ou menção no story', compra: 'Compra aprovada', reembolso: 'Reembolso', carrinho_abandonado: 'Carrinho abandonado',
   segmento: 'Entrou no público', etiqueta: 'Etiqueta colocada', formulario: 'Formulário enviado', data: 'Data do contato (aniversário…)',
-  erp_compra: 'Compra no ERP', cliente_novo: 'Contato novo', lead_anuncio: 'Lead de anúncio', manual: 'Início manual',
+  erp_compra: 'Compra no ERP', cliente_novo: 'Contato novo', /* Sem origem desde a saída dos Anúncios (dezembro de 2026): só para jornadas antigas. */ lead_anuncio: 'Lead de anúncio', manual: 'Início manual',
 } as const
 /** Gatilhos de marketing: não interrompem a conversa em andamento do contato (só impedem repetir a mesma jornada). */
 export const MARKETING_TRIGGERS = ['segmento', 'etiqueta', 'formulario', 'data', 'erp_compra', 'cliente_novo', 'lead_anuncio', 'manual'] as const

@@ -17,8 +17,6 @@ type Part = { name: string; run: () => Promise<unknown> }
 const parts: Part[] = [
   { name: 'automacoes', run: () => wakeRuns({ service: appDb.service }) },
   { name: 'gatilhos_marketing', run: () => runMarketingTriggers({ service: appDb.service }) },
-  // Anúncios: números da Meta (de hora em hora), regras automáticas, públicos e API de Conversões.
-  { name: 'anuncios', run: async () => (await import('@/products/marketing/server/anuncios/otimizacao')).tickAnuncios(appDb.service) },
   // Notas fiscais reais paradas no provedor (rede de segurança do aviso; consulta só as paradas há mais de 10 minutos).
   { name: 'notas_fiscais', run: async () => {
     const erp = await import('@/products/erp/server/automacoes/automationSchedule')

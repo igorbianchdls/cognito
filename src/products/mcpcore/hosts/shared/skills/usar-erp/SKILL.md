@@ -1,6 +1,6 @@
 ---
 name: usar-erp
-description: Consultar e operar o Cognito ERP, o Drive e o Analytics. Use quando o usuário perguntar sobre arquivos do Drive, visitas, campanhas ou eventos do site, ou sobre vendas, orçamentos, compras, contas a pagar ou a receber, vencimentos, estoque, clientes, fornecedores, produtos, fluxo de caixa ou relatórios da empresa, ou pedir para criar, editar, confirmar, cancelar ou excluir esses registros ou registrar um pagamento.
+description: Consultar e operar o Cognito ERP e o CRM. Use quando o usuário perguntar sobre conversas, contatos ou negócios do CRM, ou sobre vendas, orçamentos, compras, contas a pagar ou a receber, vencimentos, estoque, clientes, fornecedores, produtos, fluxo de caixa ou relatórios da empresa, ou pedir para criar, editar, confirmar, cancelar ou excluir esses registros ou registrar um pagamento.
 ---
 
 ## Empresa
@@ -117,14 +117,6 @@ Cobrança (boleto e PIX) e integração bancária ainda não estão disponíveis
 
 O atendimento fica no CRM: use as ferramentas `crm_` (`crm_listar_conversas`, `crm_ler_conversa`, `crm_responder` com confirmação e dentro da janela de 24 h da Meta). Os canais são conectados em CRM → Canais.
 
-## Drive
-
-Arquivos da empresa (vídeos, imagens, áudios), organizados em drives e pastas. Ache com `drive_buscar` ou navegue com `drive_listar_drives` e `drive_listar_pasta`; `drive_ver_arquivo` dá um link temporário de 1 hora. Organize com `drive_criar_pasta` e `drive_organizar` (mover, renomear, etiquetas e favoritos, vários de uma vez). Arquivos de links públicos entram com `drive_trazer_de_link` (até 50 MB). `drive_lixeira` e `drive_esvaziar_lixeira` só depois de mostrar o que será afetado e a pessoa confirmar (`confirmado: true`); esvaziar a lixeira não tem volta.
-
-## Analytics
-
-Visitas e eventos dos sites que a empresa mede (as mesmas operações da API v1 e do CLI). Comece por `analytics_listar_sites` (o site_id vai em tudo). Para "como foi": `analytics_relatorio` (totais, resumo por dia, canais, origens, campanhas, páginas, aparelhos, cidades, loja, atribuição…, com segmento) e `analytics_comparar_periodos`; agora: `analytics_tempo_real`. Perguntas específicas: `analytics_tendencia` (séries de eventos, quebra, filtros), `analytics_funil`, `analytics_retencao`, `analytics_caminhos`, `analytics_ciclo_de_vida`, `analytics_frequencia`, `analytics_correlacao_funil`; para ver quem está por trás de um número, `analytics_quem_fez` e `analytics_quem_no_funil`. Antes de filtrar por prop:<nome>, veja os nomes com `analytics_eventos_e_propriedades` e os valores com `analytics_valores_de_campo`; o resto, `analytics_sql`. Pessoas e empresas-clientes: `analytics_listar_pessoas`, `analytics_ver_pessoa`, `analytics_listar_contas`, `analytics_ver_conta`; grupos: `analytics_criar_coorte`. Salvar: `analytics_criar_insight`, `analytics_criar_painel`, `analytics_rodar_painel`. Flags e testes A/B, pesquisas, gravações (`analytics_ver_gravacao` traz console e rede), mapa de calor, erros, alertas, anotações, metas e ações também têm ferramentas próprias. Instalar: `analytics_criar_site` devolve o código; `analytics_verificar_instalacao` confere; `analytics_gerar_codigo_eventos` e `analytics_criar_link_campanha`. Ligar flag para muita gente, ligar pesquisa, começar/encerrar experimento e apagar devolvem `precisa_confirmar` com uma prévia: mostre à pessoa e só repita com `confirmado: true` depois do sim. Site sem eventos: diga que ainda não há números, sem estimar.
-
 ## CRM
 
 Atendimento de WhatsApp, Instagram e Messenger, contatos, empresas, negócios e atividades (as mesmas operações da API v1 do CRM e do CLI). Para "como está", use `crm_resumo` (conversas, negócios abertos e valor, atividades de hoje e atrasadas).
@@ -138,24 +130,3 @@ Negócios: `crm_listar_funis` mostra etapas e probabilidades; `crm_listar_negoci
 Vendas no dia a dia: `crm_listar_negocios` aceita `parados` (sem atividade há mais dias que o limite do funil) e `sem_proxima_atividade`; cada negócio traz a próxima atividade. Ações em vários contatos de uma vez (etiquetar, responsável, fase, excluir): `crm_contatos_em_massa` com os ids ou com um filtro da busca (pede confirmação para excluir ou para um filtro inteiro). Regras automáticas (negócio entrou numa etapa, ganho, perdido ou parado → agendar atividade, etiquetar, iniciar automação): `crm_listar_regras` e `crm_salvar_regra`. Formulários de captura (página pública que vira contato e negócio, com UTM): `crm_listar_formularios` e `crm_salvar_formulario`. Lembretes e quem vê o quê: `crm_preferencias`. Metas do mês e realizado: `crm_metas` e `crm_definir_metas`; desempenho do time (conversão por etapa, taxa de ganho, ciclo, por vendedor): `crm_relatorio_vendas`.
 
 ERP: `crm_produtos_do_erp` busca produtos e serviços do ERP (com preço) para os itens do negócio; `crm_contato_no_erp` e `crm_empresa_no_erp` ligam a um cliente do ERP (existente ou novo, com CPF/CNPJ); `crm_negocio_no_erp` cria o orçamento ou a venda no ERP com os produtos do negócio (pede confirmação; cada item precisa do produto do ERP).
-
-## Vídeos: refazer seguindo os comentários
-
-No Editor de vídeo do Otto a equipe comenta momentos do vídeo ("0:37 corta essa pausa", "1:09 zoom nos dois"). Quando pedirem para refazer ou ajustar o vídeo seguindo os comentários: ache o projeto com `video_listar_projetos` (mostra quantos comentários abertos cada um tem), leia com `video_ler_projeto` (clipes com ids e tempos em segundos, e os comentários abertos com o segundo de cada um) e aplique tudo de uma vez com `video_editar_projeto`: as `acoes` que atendem cada comentário e os ids em `comentarios_resolvidos`. "Corta essa pausa" é `cortar_trecho` em volta do segundo do comentário (veja o clipe e a fala para achar o começo e o fim); "zoom" e "pan" são `zoom` e `panoramica` no clipe daquele momento. Aplique os cortes do fim para o começo (cortar puxa o que vem depois). Não marque como resolvido o que não conseguiu fazer: explique o que ficou. O estado anterior fica como versão no editor e o resultado vira a versão "Seguindo N comentários"; mande o link do projeto.
-
-## Notas: páginas e bases de dados
-
-As Notas são as páginas e bases de dados do Otto (como o Notion). O conteúdo entra e sai em Markdown; as gravações entram no documento que os editores abertos usam, então ninguém perde o que está escrevendo.
-
-- Achar: `notas_buscar` (palavras no título e no texto), `notas_arvore` (a estrutura, para achar onde criar), `notas_recentes_favoritos`, `notas_notificacoes`, `notas_pessoas` (ids para mencionar e convidar).
-- Ler: `notas_ler_pagina` (Markdown, subpáginas, propriedades dos itens; `formato: blocos` traz os ids dos blocos).
-- Escrever: `notas_criar_pagina` (Markdown ou modelo; dentro de outra página com `pagina_mae_id`), `notas_acrescentar` (no fim, no início ou depois de um bloco), `notas_substituir_trecho` (troca os blocos que contêm um trecho; não reescreva a página inteira para mudar uma parte), `notas_editar_pagina` (título, ícone, bloqueio), `notas_mover`, `notas_duplicar`.
-- Bases: `notas_consultar_base` (filtros, ordem, visão salva, agrupamento, pelos nomes das propriedades e opções), `notas_criar_itens`, `notas_editar_itens`, `notas_criar_base`, `notas_alterar_base`.
-- Colaboração: `notas_comentarios`, `notas_comentar`, `notas_resolver_comentario`, `notas_historico`, `notas_restaurar_versao`, `notas_compartilhar`.
-- Menções no Markdown: página `[Título](/notas/<id>)`, pessoa `@[Nome](otto://pessoa/<id>)`. Blocos próprios: `<aside icone="💡" cor="cinza">…</aside>`, `<details><summary>…</summary>…</details>`, `<colunas><coluna>…</coluna></colunas>`.
-- `notas_lixeira`, `notas_restaurar_versao`, `notas_compartilhar` (link público ou abrir para a empresa), remover propriedades em `notas_alterar_base` e editar mais de 50 itens devolvem `precisa_confirmar` com a prévia: mostre e só repita com `confirmado: true` depois do sim.
-- Entregue sempre o `link` da página criada ou alterada.
-
-## Artefatos nas Notas
-
-Quando pedirem um painel, relatório visual, calculadora, apresentação ou protótipo para a equipe ver no Otto, crie um artefato com `notas_criar_artefato` (para ler ou editar: `notas_ler_artefato` e `notas_atualizar_artefato` com o `id`): um documento HTML completo, com CSS e JS inline, que aparece nas Notas. Ele roda isolado e sem rede (fetch e XHR são bloqueados), então escreva os dados no próprio HTML; bibliotecas só de cdnjs.cloudflare.com, cdn.jsdelivr.net ou unpkg.com. Até 1 MB. Mande o link devolvido. Para mudar um artefato, leia com `notas_ler_artefato` (HTML grande vem em partes: continue com `inicio` = `proximo_inicio`), e grave com `notas_atualizar_artefato`: `substituicoes` para trechos pequenos ou `html` inteiro, sempre com `versao_base` (a versão lida) e um `resumo` do que mudou. Cada gravação vira uma versão que a pessoa pode restaurar nas Notas. Ache artefatos existentes com `notas_listar_artefatos`.

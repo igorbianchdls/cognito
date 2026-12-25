@@ -20,7 +20,7 @@ Produto próprio desde dezembro de 2026. Antes ficava metade no CRM (motor, disp
 
 ## Quem importa quem
 
-- As Automações importam o CRM (contatos, canais, envio, segmentos) e nunca o Marketing.
+- As Automações importam o CRM (contatos, canais, envio, segmentos).
 - O CRM chama as Automações só por `server/motor`, `server/disparos`, `server/gatilhos`, `server/email` e `shared/fluxos`. O teste `tests/base/dependencias.test.ts` confere.
 - O relógio de minuto (`src/products/plataforma/server/relogio.ts`) acorda as execuções que esperam tempo e manda os disparos.
 

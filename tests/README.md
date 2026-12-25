@@ -1,18 +1,16 @@
 # Testes do Otto
 
-Todos os testes que não são de uma função só. Os testes pequenos de uma função continuam ao lado do código, em `src/products/**/*.test.ts` (ex.: `erp/regras`, `notas/shared`, `marketing/shared/videoModels.test.ts`). Em `scripts/` ficam só ferramentas: seeds, manutenção, CLIs e aplicação de migrações.
+Todos os testes que não são de uma função só. Os testes pequenos de uma função continuam ao lado do código, em `src/products/**/*.test.ts` (ex.: `erp/regras`). Em `scripts/` ficam só ferramentas: seeds, manutenção, CLIs e aplicação de migrações.
 
 ## Pastas
 
 | Pasta | O que tem |
 |---|---|
-| `base/` | O que vale para o Otto todo: banco de teste (`test-db.sh`, `banco-local.sh`), migrações, rotas abertas sem login e isolamento entre empresas |
+| `base/` | O que vale para o Otto todo: banco de teste (`test-db.sh`), migrações, rotas abertas sem login e isolamento entre empresas |
 | `erp/` | ERP: regras de negócio, documentos, financeiro, estoque, dashboards, NFS-e simulada, telas e API |
 | `crm/` | CRM: atendimento, API v1, regras de vendas, metas, volume e telas |
-| `marketing/` | Marketing: editor de vídeo (regras e telas) e ferramentas `video_` |
-| `notas/` | Telas das Notas (os testes de servidor ficam em `src/products/notas/server`) |
-| `analytics/` | Analytics: captura, consultas e telas |
-| `plugins/` | Conectores do ChatGPT e do Claude, e as ferramentas do workspace (Drive, Analytics, CRM, vídeo) no banco |
+| `plugins/` | Conectores do ChatGPT e do Claude, e as ferramentas do workspace (CRM) no banco |
+| `plataforma/` | O que é comum aos produtos: o sino |
 | `shared/` | Banco compartilhado (empresas, usuários, concorrência) |
 | `auth/` | Entrada e criação de empresa |
 | `portaldocontador/` | Portal do Contador (veja o README da pasta) |
@@ -23,8 +21,7 @@ Todos os testes que não são de uma função só. Os testes pequenos de uma fun
 - `npm run test:banco`: cria o banco de teste (precisa de `PGHOST`, `PGUSER`, `PGPASSWORD`, `INBOX_TEST_DB_URL` e `WORKSPACE_TEST_DB_URL`), roda os testes de banco e, por último, o de isolamento entre empresas.
 - `npm run test:tela`: telas no navegador (Playwright), um produto por vez. Precisa de `.next` sem compilação de produção.
 - `npm test`: regras + banco, como o CI.
-- `npm run produtos:integracao`: Notas, Vídeos e Analytics num Postgres local próprio (`base/banco-local.sh`).
-- Cada produto tem os seus (`crm:api-smoke`, `marketing:editor-ui`, `erp:regras`…); veja `package.json`.
+- Cada produto tem os seus (`crm:api-smoke`, `erp:regras`…); veja `package.json`.
 
 ## ERP
 

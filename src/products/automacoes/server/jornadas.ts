@@ -37,13 +37,6 @@ export const MODELOS_JORNADA: Record<string, Modelo> = {
     nos: async email => [
       { id: 'n1', type: 'esperar', minutos: 3 * 1440, next: 'n2' },
       { id: 'n2', type: 'email', modelo: await email('Obrigado pela compra'), next: null }] },
-  lead_anuncio: { nome: 'Lead de anúncio', descricao: 'Lead do formulário da Meta: boas-vindas na hora e teste A/B entre e-mail e SMS no dia seguinte.', canal: 'email', gatilho: { kind: 'lead_anuncio', config: {} },
-    nos: async email => [
-      { id: 'n1', type: 'email', modelo: await email('Boas-vindas'), next: 'n2' },
-      { id: 'n2', type: 'esperar', minutos: 1440, next: 'n3' },
-      { id: 'n3', type: 'ab', percentual: 50, a: 'n4', b: 'n5' },
-      { id: 'n4', type: 'email', modelo: await email('Oferta'), next: null },
-      { id: 'n5', type: 'sms', texto: '{{primeiro_nome}}, separamos uma oferta para você. Fale com a gente!', next: null }] },
   reengajamento: { nome: 'Reengajamento', descricao: 'Quem entrar no público escolhido recebe um "sentimos sua falta".', canal: 'email', gatilho: null,
     nos: async email => [{ id: 'n1', type: 'email', modelo: await email('Sentimos sua falta'), next: null }] },
   instagram_comentario: { nome: 'Comentou, recebe no Direct', descricao: 'Quem comentar "quero" no post recebe o link no Direct e uma resposta pública.', canal: 'instagram',

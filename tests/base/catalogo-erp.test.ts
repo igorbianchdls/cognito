@@ -17,7 +17,9 @@ test('o catálogo do ERP é só estrutura, sem dados de empresas', () => {
 })
 
 /** Migrações de propósito ainda não aplicadas em produção (com o motivo). */
-const PENDENTES: Record<string, string> = {}
+const PENDENTES: Record<string, string> = {
+  20261225100000: 'sino em shared.notificacoes: aplicar junto com a publicação da retirada do Marketing (docs/retirada-marketing)',
+}
 
 test('o catálogo do ERP está em dia com as migrações do ERP e do shared', () => {
   assert.ok(catalogo.migracoes?.length, 'catálogo sem a lista de migrações: gere de novo')

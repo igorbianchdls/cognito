@@ -6,31 +6,18 @@ const isPublicRoute = createRouteMatcher([
   '/',
   '/login(.*)',
   '/sign-in(.*)',
-  '/api/analytics/eventos',
-  // Também do otto.js nos sites: flags e gravações (a leitura das gravações confere a sessão no handler).
-  '/api/analytics/decidir',
-  '/api/analytics/gravacoes',
-  '/api/analytics/barra',
-  '/otto-barra.js',
-  // SDK para apps (arquivo estático .mjs, que o filtro de arquivos do matcher não pega).
-  '/sdk/(.*)',
-  '/otto-replay.js',
   '/api/crm/webhook/(.*)',
   '/api/crm/vendas/(.*)',
   '/api/crm/sair',
-  // Marketing: rastreio de aberturas e cliques do e-mail (token assinado), avisos do Amazon SES (segredo no endereço) e
-  // avisos da Meta (leads de anúncios; assinatura conferida no handler).
+  // Automações: rastreio de aberturas e cliques do e-mail (token assinado) e avisos do Amazon SES (segredo no endereço).
+  // Os endereços continuam em /api/marketing por causa dos e-mails já enviados e da configuração no SES.
   '/api/marketing/e/(.*)',
   '/api/marketing/ses/eventos',
-  '/api/marketing/anuncios/webhook',
   '/api/crm/formulario/(.*)',
   '/f/(.*)',
   '/api/inbox/webhook/(.*)',
   '/api/inbox/vendas/(.*)',
   '/api/inbox/sair',
-  '/otto.js',
-  // Clipes do provedor de demonstração de Marketing → Vídeos: o servidor os baixa sem sessão.
-  '/marketing/videos-demo/(.*)',
   '/sign-up(.*)',
   '/sso-callback(.*)',
   '/entrando',
@@ -56,9 +43,6 @@ const isPublicRoute = createRouteMatcher([
   '/ottogestao(.*)',
   '/emissor-nota-fiscal(.*)',
   '/p/(.*)',
-  // Notas publicadas na web: o token do link é a credencial (conferido no servidor).
-  '/n/(.*)',
-  '/api/notas/publico/(.*)',
   '/__clerk/:path*',
   '/api/clerk/webhooks(.*)',
   // Documentação da API (página pública).
@@ -67,8 +51,8 @@ const isPublicRoute = createRouteMatcher([
 
 // These read endpoints authenticate through withErpHttp and return its JSON
 // 401/403 envelope. Keep Clerk middleware active so auth() has its context.
-// A API v1 do Analytics também responde 401 em JSON (aceita login ou chave de API).
-const isErpJsonReadRoute = createRouteMatcher(['/api/erp/dashboards(.*)', '/api/erp/acesso', '/api/contador(.*)', '/api/analytics/v1(.*)', '/api/erp/v1(.*)', '/api/notas/v1(.*)', '/api/crm/v1(.*)'])
+// As APIs v1 também respondem 401 em JSON (aceitam login ou chave de API).
+const isErpJsonReadRoute = createRouteMatcher(['/api/erp/dashboards(.*)', '/api/erp/acesso', '/api/contador(.*)', '/api/erp/v1(.*)', '/api/crm/v1(.*)'])
 
 const isErpApiRoute = createRouteMatcher(['/api/erp(.*)'])
 
@@ -98,18 +82,18 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
   // MCP verifies OAuth (or the API key, in /api/agentes/mcp); internal jobs verify CRON_SECRET in their own handlers.
   if (['/api/mcp', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/api/mcp',
     '/api/claude/mcp', '/.well-known/oauth-protected-resource/api/claude/mcp', '/api/agentes/mcp',
-    '/api/clerk/reconcile', '/api/chatgptplugin/internal/maintenance', '/api/erp/internal/automacoes', '/api/crm/internal/tick', '/api/inbox/internal/tick', '/api/notas/internal/tarefas', '/api/analytics/internal/limpeza']
+    '/api/clerk/reconcile', '/api/chatgptplugin/internal/maintenance', '/api/erp/internal/automacoes', '/api/crm/internal/tick', '/api/inbox/internal/tick']
     .includes(request.nextUrl.pathname)) return NextResponse.next()
-  // API v1 do Analytics com chave de API (Bearer otto_sk_…) ou a especificação: o handler confere a chave.
-  if (/^\/api\/(analytics|erp|notas|crm)\/v1(\/|$)/.test(request.nextUrl.pathname)
+  // API v1 com chave de API (Bearer otto_sk_…) ou a especificação: o handler confere a chave.
+  if (/^\/api\/(erp|crm)\/v1(\/|$)/.test(request.nextUrl.pathname)
     && (/\/v1\/openapi\.json$/.test(request.nextUrl.pathname) || /^bearer\s+otto_sk_/i.test(request.headers.get('authorization') ?? ''))) return NextResponse.next()
   // Link temporário do DANFSe/XML: o token assinado é a credencial (validado no handler).
   if (request.nextUrl.pathname.startsWith('/api/public/nfse/') || request.nextUrl.pathname.startsWith('/api/public/documentos-comerciais/') || request.nextUrl.pathname.startsWith('/api/public/pacote-contador/')) return NextResponse.next()
   // Notificações dos provedores fiscais: a assinatura do provedor é conferida pelo adapter, no handler.
   if (request.nextUrl.pathname.startsWith('/api/public/fiscal/webhooks/')) return NextResponse.next()
-  // Testes de tela (npm run notas:ui, marketing:editor-ui): só fora de produção e com NOTAS_TESTE_USUARIO definido.
+  // Testes de tela (npm run crm:ui): só fora de produção e com NOTAS_TESTE_USUARIO definido.
   if (process.env.NODE_ENV !== 'production' && process.env.NOTAS_TESTE_USUARIO
-    && (request.nextUrl.pathname.startsWith('/api/notas/') || request.nextUrl.pathname.startsWith('/api/marketing/') || request.nextUrl.pathname.startsWith('/api/analytics/') || request.nextUrl.pathname.startsWith('/api/crm/v1') || /^\/(notas|artefatos|marketing|drive|analytics|crm|atendimento|configuracoes\/api)(\/|$)/.test(request.nextUrl.pathname))) return NextResponse.next()
+    && (request.nextUrl.pathname.startsWith('/api/plataforma/chaves') || request.nextUrl.pathname.startsWith('/api/plataforma/avisos') || request.nextUrl.pathname.startsWith('/api/crm/v1') || /^\/(crm|atendimento|automacoes|configuracoes\/api)(\/|$)/.test(request.nextUrl.pathname))) return NextResponse.next()
   if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && isPublicRoute(request)) {
     return NextResponse.next()
   }

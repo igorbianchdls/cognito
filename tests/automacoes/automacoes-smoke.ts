@@ -223,10 +223,10 @@ async function database(url: string) {
     })
 
     await check('modelos de jornada nascem em rascunho com os e-mails criados', async () => {
-      const { id } = await criarJornada(owner, 'lead_anuncio', db)
+      const { id } = await criarJornada(owner, 'pos_compra', db)
       const [f] = await sql('SELECT status, draft, graph FROM crm.flows WHERE id = $1', [id])
       assert.equal(f.status, 'rascunho'); assert.equal(f.graph, null); assert.deepEqual(validate(f.draft), [])
-      assert.equal((await sql(`SELECT kind::text FROM crm.triggers WHERE flow_id = $1`, [id]))[0].kind, 'lead_anuncio')
+      assert.equal((await sql(`SELECT kind::text FROM crm.triggers WHERE flow_id = $1`, [id]))[0].kind, 'erp_compra')
       await assert.rejects(criarJornada(viewer, 'boas_vindas', db))
     })
 

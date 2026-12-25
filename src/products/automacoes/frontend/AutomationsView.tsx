@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '@clerk/nextjs'
-import { Card, Notice, Page } from '@/products/analytics/frontend/ui'
+import { Card, Notice, Page } from '@/products/plataforma/frontend/ui'
 import { TRIGGER_LABEL, type Graph, type TriggerKind } from '../shared/fluxos'
 import { deniedMessage, supabase } from '@/products/crm/frontend/data'
 
@@ -81,7 +81,7 @@ export function AutomationsView() {
   if (!flows) return <Page title="Jornadas"><Notice>Carregando…</Notice></Page>
   const CANAL: Record<string, string> = { email: 'E-mail', sms: 'SMS', whatsapp: 'WhatsApp', instagram: 'Instagram', chat: 'Chat' }
   return (
-    <Page title="Jornadas" subtitle="O caminho de cada contato: e-mails, SMS, WhatsApp e Instagram disparados por público, etiqueta, formulário, data, compra no ERP, lead de anúncio e mais."
+    <Page title="Jornadas" subtitle="O caminho de cada contato: e-mails, SMS, WhatsApp e Instagram disparados por público, etiqueta, formulário, data, compra no ERP e mais."
       actions={<div className="flex gap-2">
         <button type="button" onClick={() => setEscolher(e => !e)} className="h-9 rounded-lg border border-[#e2e2e2] bg-white px-3 text-[13px]">Usar um modelo</button>
         <button type="button" onClick={() => void create('vazia')} className="h-9 rounded-lg bg-[#111] px-3 text-[13px] font-medium text-white">Nova jornada</button>
@@ -99,7 +99,7 @@ export function AutomationsView() {
           </div>
         </Card>) : null}
       {iniciar ? <IniciarManual flow={iniciar} onFechar={msg => { setIniciar(null); if (msg) { setMessage(msg); setVersion(v => v + 1) } }} /> : null}
-      {!flows.length ? <Notice>Nenhuma jornada ainda. Use um modelo (boas-vindas, aniversário, carrinho abandonado, pós-compra, lead de anúncio…) ou comece do zero.</Notice> : (
+      {!flows.length ? <Notice>Nenhuma jornada ainda. Use um modelo (boas-vindas, aniversário, carrinho abandonado, pós-compra…) ou comece do zero.</Notice> : (
         <Card className="overflow-x-auto p-0">
           <table className="w-full text-left text-[14px]">
             <thead className="border-b border-[#ececec] text-[12px] uppercase tracking-wide text-[#888]">

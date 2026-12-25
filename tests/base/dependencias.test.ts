@@ -1,6 +1,5 @@
-// Quem pode importar quem entre CRM, Automações e Marketing (dezembro de 2026). As Automações usam o CRM (contatos,
-// canais, envio); o CRM chama as Automações só pelos pontos de entrada; o Marketing (vídeo e anúncios) usa os dois. O CRM
-// e as Automações nunca importam o Marketing. Dentro do CRM, o atendimento não importa vendas.
+// Quem pode importar quem entre CRM e Automações. As Automações usam o CRM (contatos, canais, envio); o CRM chama as
+// Automações só pelos pontos de entrada. Dentro do CRM, o atendimento não importa vendas.
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, normalize, dirname } from 'node:path'
@@ -19,11 +18,9 @@ function importsDe(produto: string) {
   }))
 }
 
-test('CRM e Automações não importam o Marketing', () => {
-  for (const produto of ['crm', 'automacoes']) {
-    const errados = importsDe(produto).filter(i => i.alvo.startsWith('products/marketing/'))
-    assert.deepEqual(errados, [], `${produto} importa o Marketing`)
-  }
+test('nada importa os produtos que saíram (Marketing, Analytics, Drive e Notas)', () => {
+  const errados = readdirSync('src/products').flatMap(importsDe).filter(i => /^products\/(marketing|analytics|drive|notas)\//.test(i.alvo))
+  assert.deepEqual(errados, [])
 })
 
 test('o CRM chama as Automações só pelos pontos de entrada', () => {
@@ -39,9 +36,4 @@ test('no CRM, o atendimento não depende de vendas e o core não depende de ning
   assert.deepEqual(doAtendimento, [], 'o atendimento importa vendas: quem só usa o atendimento não deve carregar o pacote de vendas')
   const doCore = crm.filter(i => i.arquivo.startsWith('src/products/crm/server/core/') && i.alvo.startsWith('products/crm/server/') && !i.alvo.startsWith('products/crm/server/core/'))
   assert.deepEqual(doCore, [], 'o core importa um domínio')
-})
-
-test('o Marketing não usa telas do CRM', () => {
-  const errados = importsDe('marketing').filter(i => i.alvo.startsWith('products/crm/frontend/'))
-  assert.deepEqual(errados, [])
 })

@@ -1,19 +1,17 @@
 #!/usr/bin/env node
-// CLI do Otto Analytics. Um arquivo, Node 18+, sem dependências. Os comandos saem da especificação da API
-// (/api/analytics/v1/openapi.json), então ficam sempre iguais à API e às ferramentas do conector.
-//   export OTTO_API_KEY=otto_sk_…        (Analytics → API e chaves)
-//   node otto-cli.mjs ajuda
-//   node otto-cli.mjs relatorio --site SITE_ID --nome canais --de 2026-11-01      (Analytics)
+// CLI do Otto. Um arquivo, Node 18+, sem dependências. Os comandos saem da especificação da API
+// (/api/erp/v1/openapi.json e /api/crm/v1/openapi.json), então ficam sempre iguais à API e às ferramentas do conector.
+//   export OTTO_API_KEY=otto_sk_…        (Configurações › Tokens)
+//   node otto-cli.mjs erp ajuda
 //   node otto-cli.mjs erp clientes-listar --query silva --tabela                  (ERP)
-//   node otto-cli.mjs notas buscar --q reunião                                     (Notas)
 //   node otto-cli.mjs crm buscar-contatos --busca maria --tabela                   (CRM)
 // Opções gerais: --tabela (listas como tabela), --url https://… (outro endereço; ou OTTO_API_URL).
 import process from 'node:process'
 import { randomUUID } from 'node:crypto'
 
 const argv = process.argv.slice(2)
-// Produto: analytics (padrão), erp, notas ou crm, como primeiro argumento.
-const produto = ['erp', 'analytics', 'notas', 'crm'].includes(argv[0]) ? argv.shift() : 'analytics'
+// Produto: erp (padrão) ou crm, como primeiro argumento.
+const produto = ['erp', 'crm'].includes(argv[0]) ? argv.shift() : 'erp'
 const pegar = (nome) => { const i = argv.indexOf(nome); if (i < 0) return undefined; const v = argv[i + 1]; argv.splice(i, 2); return v }
 const origem = (pegar('--url') ?? process.env.OTTO_API_URL ?? 'https://ottogestao.com.br').replace(/\/$/, '')
 const tabela = argv.includes('--tabela'); if (tabela) argv.splice(argv.indexOf('--tabela'), 1)
@@ -53,22 +51,22 @@ function ajuda(lista, nome) {
   }
   const grupos = {}
   for (const c of lista) (grupos[c.grupo] ??= []).push(c)
-  const p = produto === 'analytics' ? '' : `${produto} `
-  console.log(`Otto ${{ erp: 'ERP', notas: 'Notas', crm: 'CRM', analytics: 'Analytics' }[produto]} CLI. Uso: node otto-cli.mjs ${p}<comando> [--campo valor …] [--tabela]\nDetalhes de um comando: node otto-cli.mjs ${p}ajuda <comando>\n${produto === 'analytics' ? 'Comandos do ERP, das Notas e do CRM: node otto-cli.mjs erp ajuda · notas ajuda · crm ajuda\n' : ''}`)
+  const p = `${produto} `
+  console.log(`Otto ${{ erp: 'ERP', crm: 'CRM' }[produto]} CLI. Uso: node otto-cli.mjs ${p}<comando> [--campo valor …] [--tabela]\nDetalhes de um comando: node otto-cli.mjs ${p}ajuda <comando>\n`)
   for (const [g, cs] of Object.entries(grupos)) { console.log(g); for (const c of cs) console.log(`  ${c.nome.padEnd(28)} ${c.titulo}`); console.log('') }
-  if (!chave) console.log('Defina OTTO_API_KEY com uma chave de Analytics → API e chaves.')
+  if (!chave) console.log('Defina OTTO_API_KEY com um token de Configurações › Tokens.')
 }
 
 function converter(s, v, k) {
   if (v === undefined) return true
   if (s.type === 'integer' || s.type === 'number') { const n = Number(v); if (!Number.isFinite(n)) sair(`--${k} precisa ser um número.`); return n }
   if (s.type === 'boolean') return v === 'true' || v === '1' || v === 'sim'
-  if (s.type === 'array' || s.type === 'object' || (!s.type && /^[[{]/.test(v))) { try { return JSON.parse(v) } catch { sair(`--${k} precisa ser JSON, ex.: '[{"evento":"compra"}]'.`) } }
+  if (s.type === 'array' || s.type === 'object' || (!s.type && /^[[{]/.test(v))) { try { return JSON.parse(v) } catch { sair(`--${k} precisa ser JSON, ex.: '{"nome":"Maria"}'.`) } }
   return v
 }
 
 async function rodar(c, args) {
-  if (!chave) sair('Defina OTTO_API_KEY (crie em Analytics → API e chaves).')
+  if (!chave) sair('Defina OTTO_API_KEY (crie em Configurações › Tokens).')
   const valores = {}
   for (let i = 0; i < args.length; i++) {
     if (!args[i].startsWith('--')) sair(`Não entendi "${args[i]}". Use --campo valor.`)

@@ -5,7 +5,7 @@
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
-import { Notice, Page } from '@/products/analytics/frontend/ui'
+import { Notice, Page } from '@/products/plataforma/frontend/ui'
 import { formatPhone, parseContactsCsv } from '../data'
 import { CICLO_ROTULO, crm, data, useCampos, useCrm, useMembros } from '../api'
 import { Duplicados } from './Duplicados'

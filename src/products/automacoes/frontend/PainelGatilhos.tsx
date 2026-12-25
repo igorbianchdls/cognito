@@ -27,7 +27,7 @@ export function TriggersPanel({ flowId, channels, ctx, onMessage }: { flowId: st
           : kind === 'segmento' ? { segmento: form.segmento, incluir_atuais: form.incluir_atuais || undefined } : kind === 'etiqueta' ? { etiqueta: form.etiqueta }
             : kind === 'formulario' ? { formulario: form.formulario || undefined } : kind === 'data' ? { campo: form.campo.trim(), hora: form.hora }
               : kind === 'erp_compra' ? { valor_minimo: Number(form.valor_minimo) || undefined } : kind === 'cliente_novo' ? { origem: form.origem.trim() || undefined }
-                : kind === 'lead_anuncio' ? { formulario: form.formulario.trim() || undefined } : {}
+                : {}
     if (kind === 'segmento' && !form.segmento) return onMessage({ text: 'Escolha o público.', error: true })
     if (kind === 'etiqueta' && !form.etiqueta) return onMessage({ text: 'Escolha a etiqueta.', error: true })
     if (kind === 'data' && !/^[a-z][a-z0-9_]{0,39}$/.test(form.campo.trim())) return onMessage({ text: 'Escreva o nome do campo com a data (ex.: aniversario).', error: true })
@@ -66,7 +66,7 @@ export function TriggersPanel({ flowId, channels, ctx, onMessage }: { flowId: st
         {!list.length ? <li className="text-[12px] text-[#a33]">Sem gatilho: a automação só roda se outra a chamar.</li> : null}
       </ul>
       <div className="grid gap-2 rounded-xl bg-[#f7f7f8] p-3">
-        <label className="text-[#555]">Novo gatilho<select value={kind} onChange={e => setKind(e.target.value as TriggerKind)} className={input}>{Object.entries(TRIGGER_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+        <label className="text-[#555]">Novo gatilho<select value={kind} onChange={e => setKind(e.target.value as TriggerKind)} className={input}>{Object.entries(TRIGGER_LABEL).filter(([k]) => k !== 'lead_anuncio').map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         {kind === 'palavra_chave' || kind === 'comentario' || kind === 'story' ? (
           <label className="text-[#555]">Palavras (separadas por vírgula){kind !== 'palavra_chave' ? ' — vazio = qualquer' : ''}<input value={form.palavras} onChange={e => setForm({ ...form, palavras: e.target.value })} className={input} placeholder="preço, quero, link" /></label>
         ) : null}
@@ -92,7 +92,6 @@ export function TriggersPanel({ flowId, channels, ctx, onMessage }: { flowId: st
         {kind === 'erp_compra' ? <label className="text-[#555]">Valor mínimo da venda (opcional)<input type="number" min={0} value={form.valor_minimo} onChange={e => setForm({ ...form, valor_minimo: e.target.value })} className={input} placeholder="0" /></label> : null}
         {kind === 'erp_compra' ? <p className="text-[12px] text-[#8e8e93]">Venda confirmada no ERP de um cliente ligado a um contato do CRM.</p> : null}
         {kind === 'cliente_novo' ? <label className="text-[#555]">Só desta origem (opcional)<input value={form.origem} onChange={e => setForm({ ...form, origem: e.target.value })} className={input} placeholder="site, anúncio, importação…" /></label> : null}
-        {kind === 'lead_anuncio' ? <label className="text-[#555]">Só deste formulário da Meta (id, opcional)<input value={form.formulario} onChange={e => setForm({ ...form, formulario: e.target.value })} className={input} /></label> : null}
         {kind === 'manual' ? <p className="text-[12px] text-[#8e8e93]">Aparece o botão Iniciar na lista de jornadas: você escolhe o público, vê quantos contatos e confirma.</p> : null}
         {!marketing && kind !== 'compra' && kind !== 'reembolso' && kind !== 'carrinho_abandonado' ? (
           <label className="text-[#555]">Canal<select value={form.canal} onChange={e => setForm({ ...form, canal: e.target.value })} className={input}><option value="">Todos</option>{channels.map(c => <option key={c.id} value={c.id}>{c.name} ({CHANNEL_LABEL[c.kind]})</option>)}</select></label>

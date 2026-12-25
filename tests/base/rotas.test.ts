@@ -7,10 +7,6 @@ import { test } from 'node:test'
 
 /** Rota → o que o código da rota precisa conferir (todos os trechos têm que aparecer). */
 const ABERTAS: Record<string, { confere: string[]; por: string }> = {
-  '/api/analytics/eventos': { confere: ['originAllowed'], por: 'eventos dos sites: só de domínios cadastrados, com limite por lote' },
-  '/api/analytics/decidir': { confere: ['entrada('], por: 'flags e pesquisas do otto.js: chave do site e domínio' },
-  '/api/analytics/gravacoes': { confere: ['entrada(', 'comPropriedade('], por: 'envio pelo otto.js (chave do site); leitura confere a sessão' },
-  '/api/analytics/barra': { confere: ['token'], por: 'barra do Otto nos sites: token assinado' },
   '/api/clerk/webhooks': { confere: ['verifyWebhook'], por: 'webhook do Clerk: assinatura svix' },
   '/api/crm/webhook/meta': { confere: ['signature'], por: 'webhook do Meta: assinatura X-Hub-Signature-256' },
   '/api/crm/vendas/x': { confere: ['token'], por: 'webhooks de plataformas de venda: token do link' },
@@ -19,16 +15,11 @@ const ABERTAS: Record<string, { confere: string[]; por: string }> = {
   '/api/marketing/e/a': { confere: ['verifyTrackToken'], por: 'pixel de abertura do e-mail: token assinado do envio' },
   '/api/marketing/e/c': { confere: ['verifyClick'], por: 'clique no e-mail: token e destino assinados (sem redirecionamento aberto)' },
   '/api/marketing/ses/eventos': { confere: ['SES_EVENTOS_SEGREDO', 'timingSafeEqual'], por: 'avisos do Amazon SES pelo SNS: segredo no endereço' },
-  '/api/marketing/anuncios/webhook': { confere: ['validSignature', 'INBOX_META_VERIFY_TOKEN'], por: 'leads dos formulários da Meta: assinatura X-Hub-Signature-256' },
-  '/api/notas/publico/x': { confere: ['token'], por: 'página publicada: token do link' },
-  '/api/notas/publico/x/arquivos/x/y': { confere: ['arquivoPublico(token'], por: 'arquivo de página publicada: token do link' },
   // Internas (relógios e manutenção): o segredo do cron no cabeçalho Authorization.
   '/api/clerk/reconcile': { confere: ['CRON_SECRET'], por: 'relógio' },
   '/api/chatgptplugin/internal/maintenance': { confere: ['CRON_SECRET'], por: 'relógio' },
   '/api/erp/internal/automacoes': { confere: ['CRON_SECRET'], por: 'relógio' },
   '/api/crm/internal/tick': { confere: ['tickAllowed'], por: 'relógio de um minuto' },
-  '/api/notas/internal/tarefas': { confere: ['CRON_SECRET'], por: 'relógio' },
-  '/api/analytics/internal/limpeza': { confere: ['CRON_SECRET'], por: 'relógio' },
   // MCP: o handler confere o token OAuth.
   '/api/mcp': { confere: ['handlePluginRequest'], por: 'conector do ChatGPT: OAuth' },
   '/api/claude/mcp': { confere: ['handleClaudeRequest'], por: 'conector do Claude: OAuth' },

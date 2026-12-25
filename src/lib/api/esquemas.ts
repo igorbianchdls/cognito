@@ -1,4 +1,4 @@
-// Esquemas das APIs (Analytics, ERP): os valores da URL no tipo que cada campo pede e a conversão dos esquemas zod em
+// Esquemas das APIs (ERP, CRM): os valores da URL no tipo que cada campo pede e a conversão dos esquemas zod em
 // JSON Schema para as especificações OpenAPI. Os esquemas são os mesmos que validam os pedidos: a documentação não se
 // separa do que a API aceita.
 import { z } from 'zod'

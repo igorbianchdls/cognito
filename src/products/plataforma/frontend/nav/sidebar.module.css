@@ -22,6 +22,7 @@
 .topo { display: flex; align-items: center; gap: 2px; height: 44px; padding: 0 8px; flex-shrink: 0; }
 .topo .espaco { flex: 1; }
 .icone { position: relative; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; color: var(--n-muted); }
+.sinoNumero { position: absolute; top: -1px; right: -3px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: #e5484d; color: #fff; font-size: 9.5px; font-weight: 600; line-height: 14px; text-align: center; }
 .icone:hover, .iconeOn { background: var(--n-hover); color: var(--n-text); }
 
 /* ------------------------------------------------------------ busca ("Search or ask") */
