@@ -653,6 +653,18 @@ try {
     await page.keyboard.press('Escape')
   })
 
+  await check('Vendedor também fornecedor: marcado na tela, o cadastro guarda os dois papéis (necessário para pagar comissões)', async () => {
+    await abrir('/erp/cadastros/vendedores')
+    await page.getByRole('button', { name: 'Novo vendedor' }).first().click()
+    const tela = page.getByRole('dialog')
+    await tela.getByLabel('Nome', { exact: false }).first().fill('Vendedora Comissionada')
+    await tela.getByRole('checkbox', { name: 'Fornecedor' }).check()
+    await tela.getByRole('button', { name: /^Salvar|^Criar|^Cadastrar/ }).first().click()
+    await tela.waitFor({ state: 'detached' })
+    const achar = async lista => (await api(`/api/erp/${lista}?pageSize=50&query=Vendedora Comissionada`)).data.records.length
+    assert.deepEqual([await achar('vendedores'), await achar('fornecedores'), await achar('clientes')], [1, 1, 0])
+  })
+
   // ---------------------------------------------------------------- Terceira leva: perfis de acesso e celular
   await api('/api/erp/titulos/pagar', { method: 'POST', headers: { 'Idempotency-Key': 'telas-perfis' }, body: JSON.stringify({ values: { fornecedor_id: 101, descricao: 'Despesa para os perfis', valor_total: 90,
     data_competencia: new Date().toLocaleDateString('en-CA'), data_emissao: new Date().toLocaleDateString('en-CA'), categoria_id: 101, conta_financeira_id: 101, parcelas: [{ data_vencimento: new Date().toLocaleDateString('en-CA'), valor: 90 }] } }) })
