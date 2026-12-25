@@ -184,3 +184,7 @@ export async function finalizarAtendimento(b: Banco, s: Sessao, id: string) {
     return { id, status: 'finalizado' }
   })
 }
+
+export async function listarEspera(b: Banco, s: Sessao) {
+  return b.em(s, async q => ({ itens: await q(`SELECT e.*, coalesce(p.nome_social, p.nome) AS paciente, p.telefone FROM clinica.lista_espera e JOIN clinica.pacientes p ON p.empresa_id = e.empresa_id AND p.id = e.paciente_id WHERE e.empresa_id = $1 AND e.situacao IN ('aguardando', 'avisado') ORDER BY e.criado_em LIMIT 500`, [s.empresaId]) }))
+}

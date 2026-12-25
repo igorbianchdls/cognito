@@ -27,6 +27,8 @@ export async function criarBanco(nome) {
   await restoreCatalog(undefined, { exec, query: (sql, p) => c.query(sql, p) })
   await c.query(`CREATE SCHEMA IF NOT EXISTS storage;
     CREATE TABLE IF NOT EXISTS storage.buckets (id text PRIMARY KEY, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+    CREATE SCHEMA IF NOT EXISTS crm;
+    CREATE TABLE IF NOT EXISTS crm.wa_templates (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), workspace_id text, name text, body text, variables jsonb, status text);
     GRANT erp_runtime TO CURRENT_USER`)
   // A memória das operações repetidas da API do ERP (migração 20261129210000_erp_api), que o catálogo não traz.
   await c.query('CREATE SCHEMA IF NOT EXISTS chaves; ' + /CREATE TABLE chaves\.repeticoes \([\s\S]*?\n\);/.exec(readFileSync(new URL('supabase/migrations/20261129210000_erp_api.sql', raiz), 'utf8'))[0])

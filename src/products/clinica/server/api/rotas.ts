@@ -27,6 +27,7 @@ export const ROTAS: Rota[] = [
 
   ['GET', 'agenda', p => agenda.agenda(p.b, p.s, p.query)],
   ['GET', 'agenda/livres', p => agenda.consultarLivres(p.b, p.s, p.query)],
+  ['GET', 'espera', p => agenda.listarEspera(p.b, p.s)],
   ['POST', 'agendamentos', p => agenda.criarAgendamento(p.b, p.s, p.corpo)],
   ['GET', 'agendamentos/:id', p => agenda.verAgendamento(p.b, p.s, p.id)],
   ['PATCH', 'agendamentos/:id', p => agenda.alterarAgendamento(p.b, p.s, p.id, p.corpo)],

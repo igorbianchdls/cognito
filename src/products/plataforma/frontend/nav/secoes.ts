@@ -31,6 +31,17 @@ export type Section = { id: SecaoId; title: string; items: NavigationItem[]; alw
 /** The sections that open and close. Each ERP item shows only to profiles with its capability. */
 export const sections: Section[] = [
   {
+    // Clínica (dezembro de 2026): só aparece para empresas da categoria "clinica".
+    id: "clinica", title: "Clínica", items: [
+      { title: "Agenda", url: "/clinica/agenda", icon: IconCalendar },
+      { title: "Pacientes", url: "/clinica/pacientes", icon: IconUsers },
+      { title: "Lista de espera", url: "/clinica/espera", icon: IconBellRinging },
+      { title: "Cobranças", url: "/clinica/financeiro", icon: IconCoin },
+      { title: "Convênios", url: "/clinica/convenios", icon: IconFileText },
+      { title: "Configurações", url: "/clinica/configuracoes", icon: IconAdjustments },
+    ],
+  },
+  {
     id: "marketing", title: "Marketing", items: [
       { title: "Editor", url: "/marketing/editor", icon: IconVideo },
       ...(RECURSOS.videos ? [{ title: "Vídeos", url: "/marketing/videos", icon: IconSparkles2 }] : []),
@@ -234,14 +245,16 @@ export const sections: Section[] = [
 
 /** "Novo" in the header: the most common records, for the categories that have them. */
 export const createActions: { title: string; url: string; capability?: ErpCapability; categorias: Categoria[] }[] = [
-  { title: "Nova venda de produto", url: "/erp/vendas/pedidos?novo=venda", capability: "erp.vendas.gerenciar", categorias: ["gestao", "completo"] },
-  { title: "Nova venda de serviço", url: "/erp/vendas/vendas-servicos?novo=venda", capability: "erp.vendas.gerenciar", categorias: ["gestao", "completo"] },
-  { title: "Novo orçamento", url: "/erp/vendas/orcamentos?novo=orcamento", capability: "erp.vendas.gerenciar", categorias: ["gestao", "completo"] },
-  { title: "Nova receita", url: "/erp/financeiro/contas-a-receber?novo=1", capability: "erp.financeiro.gerenciar", categorias: ["gestao", "completo"] },
-  { title: "Nova despesa", url: "/erp/financeiro/contas-a-pagar?novo=1", capability: "erp.financeiro.gerenciar", categorias: ["gestao", "completo"] },
-  { title: "Nova compra", url: "/erp/compras/pedidos-compra?novo=1", capability: "erp.compras.gerenciar", categorias: ["gestao", "completo"] },
-  { title: "Novo cliente", url: "/erp/cadastros/clientes?novo=1", capability: "erp.cadastros.gerenciar", categorias: ["gestao", "completo"] },
-  { title: "Novo produto", url: "/erp/cadastros/produtos?novo=1", capability: "erp.cadastros.gerenciar", categorias: ["gestao", "completo"] },
+  { title: "Novo agendamento", url: "/clinica/agenda?novo=1", categorias: ["clinica"] },
+  { title: "Novo paciente", url: "/clinica/pacientes?novo=1", categorias: ["clinica"] },
+  { title: "Nova venda de produto", url: "/erp/vendas/pedidos?novo=venda", capability: "erp.vendas.gerenciar", categorias: ["gestao", "clinica", "completo"] },
+  { title: "Nova venda de serviço", url: "/erp/vendas/vendas-servicos?novo=venda", capability: "erp.vendas.gerenciar", categorias: ["gestao", "clinica", "completo"] },
+  { title: "Novo orçamento", url: "/erp/vendas/orcamentos?novo=orcamento", capability: "erp.vendas.gerenciar", categorias: ["gestao", "clinica", "completo"] },
+  { title: "Nova receita", url: "/erp/financeiro/contas-a-receber?novo=1", capability: "erp.financeiro.gerenciar", categorias: ["gestao", "clinica", "completo"] },
+  { title: "Nova despesa", url: "/erp/financeiro/contas-a-pagar?novo=1", capability: "erp.financeiro.gerenciar", categorias: ["gestao", "clinica", "completo"] },
+  { title: "Nova compra", url: "/erp/compras/pedidos-compra?novo=1", capability: "erp.compras.gerenciar", categorias: ["gestao", "clinica", "completo"] },
+  { title: "Novo cliente", url: "/erp/cadastros/clientes?novo=1", capability: "erp.cadastros.gerenciar", categorias: ["gestao", "clinica", "completo"] },
+  { title: "Novo produto", url: "/erp/cadastros/produtos?novo=1", capability: "erp.cadastros.gerenciar", categorias: ["gestao", "clinica", "completo"] },
   { title: "Novo vídeo", url: "/marketing/editor", categorias: ["marketing", "completo"] },
   { title: "Novo contato", url: "/crm/contatos", categorias: ["atendimento", "completo"] },
   ...(RECURSOS.videos ? [{ title: "Gerar vídeo com IA", url: "/marketing/videos", categorias: ["marketing", "completo"] as Categoria[] }] : []),
@@ -259,9 +272,10 @@ export function isActive(item: NavigationItem, pathname: string): boolean {
  * Os produtos do Otto: as abas de ícones no alto do menu (como Home/Chat/Calendário no Notion). Cada um mostra as
  * suas seções; a aba aberta é a do produto da página atual. Produto sem seção na categoria da empresa não aparece.
  */
-export type ProdutoId = "erp" | "marketing" | "automacoes" | "atendimento" | "crm" | "notas" | "analytics"
+export type ProdutoId = "clinica" | "erp" | "marketing" | "automacoes" | "atendimento" | "crm" | "notas" | "analytics"
 export type Produto = { id: ProdutoId; nome: string; inicio: string; secoes: SecaoId[]; caminhos: string[] }
 export const produtos: Produto[] = [
+  { id: "clinica", nome: "Clínica", inicio: "/clinica/agenda", secoes: ["clinica"], caminhos: ["/clinica"] },
   { id: "erp", nome: "ERP", inicio: "/erp", secoes: ["inicio", "vendas", "financeiro", "compras", "estoque", "relatorios", "cadastros", "ajustes"], caminhos: ["/erp"] },
   { id: "marketing", nome: "Marketing", inicio: "/marketing/editor", secoes: ["marketing", "swipe", "anuncios"], caminhos: ["/marketing", "/drive"] },
   { id: "automacoes", nome: "Automações", inicio: "/automacoes/jornadas", secoes: ["automacoes"], caminhos: ["/automacoes"] },
