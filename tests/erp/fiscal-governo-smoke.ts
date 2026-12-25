@@ -10,9 +10,10 @@ import {buildDps,type DpsInput} from '../../src/products/erp/server/fiscal/nfse/
 import {montarXmlDps,idDps,dataHoraBrasilia,tipoRetencaoPisCofins} from '../../src/products/erp/server/fiscal/governo/xmlDps'
 import {CHAVE_NFSE,montarXmlCancelamento,cnpjDaChave,lerNfse} from '../../src/products/erp/server/fiscal/governo/eventos'
 import {abrirCertificado,assinarXml,conferirAssinatura} from '../../src/products/erp/server/fiscal/governo/assinatura'
+import {readPfx} from '../../src/products/erp/server/fiscal/certificados'
 import {decidirRota} from '../../src/products/erp/server/fiscal/nfse/rotaEmissao'
 import {lerNfseXml,NfseXmlInvalido} from '../../src/products/erp/server/fiscal/governo/nfseXml'
-import {municipioIbge} from '../../src/products/erp/server/fiscal/governo/municipiosIbge'
+import {codigoMunicipioIbge,municipioIbge} from '../../src/products/erp/server/fiscal/governo/municipiosIbge'
 import {renderDanfsePdf} from '../../src/products/erp/server/fiscal/pdf/danfse'
 
 const CNPJ='11222333000181'
@@ -30,7 +31,7 @@ const config={cnpj:CNPJ,razao_social:'Empresa Teste Ltda',inscricao_municipal:'1
 const customer={documento:'11444777000161',nome:'Cliente & Filhos <Ltda>',email:'cliente@teste.com.br',codigo_municipio:'2611606',cep:'50010000',logradouro:'Av. B',numero:'200',bairro:'Boa Vista'}
 const base=(over:Partial<DpsInput>={}):DpsInput=>({ambiente:'homologacao',serie:'901',numero:7,competencia:'2026-12-10',emitidaEm:'2026-12-13T15:00:00.000Z',hoje:'2026-12-13',
  municipioPrestacao:'2611606',config,customer,items:[{descricao:'Manutenção preventiva',quantidade:2,valor_unitario:500,desconto:0,total:1000,
-  servico:{id:1,nome:'Manutenção',codigo_tributacao_nacional:'140101',codigo_servico_municipal:'001',codigo_nbs:'120012000',ibscbs_cst:'000',ibscbs_classificacao:'000001'}}],
+  servico:{id:1,nome:'Manutenção',codigo_tributacao_nacional:'140101',codigo_servico_municipal:'001',codigo_nbs:'120012000',ibscbs_cst:'000',ibscbs_classificacao:'000001',ibscbs_indicador_operacao:'050101'}}],
  totals:{total:1000,valor_iss:50,retencao_iss:0},aliquotaIss:5,issRetido:false,retencoesFederais:{},...over})
 const dpsDe=(over:Partial<DpsInput>={})=>{const built=buildDps(base(over));assert.deepEqual(built.issues,[]);return built.dps as unknown as {infDPS:Record<string,unknown>}}
 
@@ -57,7 +58,7 @@ assert.doesNotMatch(simples.xml,/<pAliq>/)
 assert.match(simples.xml,/<totTrib><pTotTribSN>6.00<\/pTotTribSN><\/totTrib>/)
 assert.match(simples.xml,/<xNome>Cliente &amp; Filhos &lt;Ltda&gt;<\/xNome>/)
 assert.match(simples.xml,/<dhEmi>2026-12-13T11:59:30-03:00<\/dhEmi>/)
-assert.match(simples.xml,/<IBSCBS><indFinal>0<\/indFinal><valores><trib><CST>000<\/CST><cClassTrib>000001<\/cClassTrib><\/trib><\/valores><\/IBSCBS>/)
+assert.match(simples.xml,/<IBSCBS><indFinal>0<\/indFinal><cIndOp>050101<\/cIndOp><valores><trib><CST>000<\/CST><cClassTrib>000001<\/cClassTrib><\/trib><\/valores><\/IBSCBS>/)
 validarXsd(simples.xml,'DPS_v1.02.xsd')
 const assinado=assinarXml(simples.xml,'infDPS',cert)
 assert.match(assinado,/<\/infDPS><Signature xmlns="http:\/\/www.w3.org\/2000\/09\/xmldsig#">/)
@@ -100,6 +101,56 @@ assert.match(montarXmlDps(meiRetido.dps as never,{regime:'mei',informarIm:false,
 const pf=montarXmlDps(dpsDe({ambiente:'producao',customer:{documento:'52998224725',nome:'Maria'}}),{regime:'simples_nacional',informarIm:false,percentualTributos:6})
 assert.match(pf.xml,/<tpAmb>1<\/tpAmb>/);assert.match(pf.xml,/<toma><CPF>52998224725<\/CPF><xNome>Maria<\/xNome><\/toma>/)
 validarXsd(pf.xml,'DPS_v1.02.xsd')
+
+// 5b. IBS/CBS pela data (NS-35), dados que o grupo exige e endereço do cliente (NS-37).
+{
+ const opcoes={regime:'simples_nacional',informarIm:false,percentualTributos:6},doMei={regime:'mei',informarIm:false,percentualTributos:null},mei={...config,regime_tributario:'mei'}
+ const servico=(over:Record<string,unknown>)=>{const item=base().items[0];return [{...item,servico:{...item.servico,...over}}]}
+ const semClasse=servico({ibscbs_cst:null,ibscbs_classificacao:null,ibscbs_indicador_operacao:null}),janeiro={competencia:'2027-01-02',emitidaEm:'2027-01-02T15:00:00.000Z',hoje:'2027-01-02'}
+ const campos=(over:Partial<DpsInput>,o:Parameters<typeof montarXmlDps>[1]=opcoes)=>montarXmlDps(dpsDe(over),o).problemas.map(p=>p.campo)
+ // Sem classificação: em 2026 sai com aviso; em janeiro não sai; software (1.05) ganha prazo até março; MEI só é avisado.
+ const dezembro=montarXmlDps(dpsDe({items:semClasse}),opcoes)
+ assert.deepEqual(dezembro.problemas,[]);assert.match(dezembro.avisos.join(' '),/A partir de 01\/01\/2027/)
+ assert.deepEqual(campos({items:semClasse,...janeiro}),['IBSCBS'])
+ const software=montarXmlDps(dpsDe({items:servico({codigo_tributacao_nacional:'010501',ibscbs_cst:null,ibscbs_classificacao:null,ibscbs_indicador_operacao:null}),...janeiro}),opcoes)
+ assert.deepEqual(software.problemas,[]);assert.match(software.avisos.join(' '),/01\/03\/2027/)
+ const meiSem=montarXmlDps(dpsDe({config:mei,items:semClasse,governo:true,...janeiro}),doMei)
+ assert.deepEqual(meiSem.problemas,[]);assert.match(meiSem.avisos.join(' '),/MEI precisa informar/)
+ // Com classificação: NBS e indicador obrigatórios; indicador fora da tabela da NFS-e recusado; CST 410 dispensa indicador.
+ assert.deepEqual(campos({items:servico({codigo_nbs:null,ibscbs_indicador_operacao:null})}),['serv.cServ.cNBS','IBSCBS.cIndOp'])
+ assert.deepEqual(campos({items:servico({ibscbs_indicador_operacao:'110101'})}),['IBSCBS.cIndOp'])
+ assert.deepEqual(campos({items:servico({ibscbs_cst:'410',ibscbs_classificacao:'410999',ibscbs_indicador_operacao:null})}),[])
+ // MEI em 2027: completo leva o grupo; incompleto sai sem ele, com aviso.
+ const meiCompleto=montarXmlDps(dpsDe({config:mei,governo:true,...janeiro}),doMei)
+ assert.deepEqual(meiCompleto.problemas,[]);assert.match(meiCompleto.xml,/<IBSCBS>/);validarXsd(meiCompleto.xml,'DPS_v1.02.xsd')
+ const meiFalta=montarXmlDps(dpsDe({config:mei,governo:true,items:servico({codigo_nbs:null}),...janeiro}),doMei)
+ assert.deepEqual(meiFalta.problemas,[]);assert.doesNotMatch(meiFalta.xml,/<IBSCBS>/);assert.match(meiFalta.avisos.join(' '),/código NBS/)
+ // Fora do governo (Notaas), o MEI continua sem o grupo.
+ assert.equal(dpsDe({config:mei,...janeiro}).infDPS.IBSCBS,undefined)
+ // Endereço: exigido quando o consumo é no domicílio do cliente ou o ISS é retido; senão, só aviso.
+ const semEndereco={...customer,cep:null},noCliente=servico({ibscbs_indicador_operacao:'100301'})
+ assert.deepEqual(campos({items:noCliente,customer:semEndereco}),['toma.end']);assert.deepEqual(campos({items:noCliente}),[])
+ assert.deepEqual(campos({customer:semEndereco,issRetido:true,totals:{total:1000,valor_iss:50,retencao_iss:50}}),['toma.end'])
+ const avisado=montarXmlDps(dpsDe({customer:semEndereco}),opcoes)
+ assert.deepEqual(avisado.problemas,[]);assert.match(avisado.avisos.join(' '),/sem o endereço do cliente/)
+ // Sem código IBGE no cadastro, vale a cidade e a UF (com ou sem acento).
+ const pelaCidade=montarXmlDps(dpsDe({customer:{...customer,codigo_municipio:null,cidade:'JABOATAO DOS GUARARAPES',uf:'pe'}}),opcoes)
+ assert.match(pelaCidade.xml,/<endNac><cMun>2607901<\/cMun>/);assert.deepEqual(pelaCidade.avisos,[])
+ assert.equal(codigoMunicipioIbge('Bom Jesus','RS'),'4302303');assert.equal(codigoMunicipioIbge('Bom Jesus','PB'),'2502201');assert.equal(codigoMunicipioIbge('Cidade Inventada','SP'),'')
+}
+
+// 5c. CNPJ com letras (NS-36) no prestador, no cliente, no Id da DPS, no certificado e no cancelamento, válido no XSD.
+{
+ const LETRAS='12ABC34501DE35'
+ const nota=montarXmlDps(dpsDe({config:{...config,cnpj:'12.ABC.345/01DE-35'},customer:{...customer,documento:'12.abc.345/01de-35'}}),{regime:'simples_nacional',informarIm:false,percentualTributos:6})
+ assert.deepEqual(nota.problemas,[]);assert.equal(nota.id,'DPS26116062'+LETRAS+'00901000000000000007')
+ assert.equal(nota.xml.split(`<CNPJ>${LETRAS}</CNPJ>`).length,3)
+ validarXsd(nota.xml,'DPS_v1.02.xsd')
+ assert.equal(readPfx(pfxDeTeste(LETRAS),'segredo').cnpj,LETRAS)
+ const chaveLetras='2611606'+'2'+'2'+LETRAS+'0000000000007'+'2612'+'00000'+'TZ5Y'+'6'
+ const pedido=montarXmlCancelamento({chave:chaveLetras,cnpj:cnpjDaChave(chaveLetras),ambiente:'homologacao',codigoMotivo:1,motivo:'Erro no valor do serviço informado',agora:'2026-12-13T15:00:00.000Z'})
+ assert.match(pedido.xml,new RegExp(`<CNPJAutor>${LETRAS}</CNPJAutor>`));validarXsd(assinarXml(pedido.xml,'infPedReg',cert),'pedRegEvento_v1.02.xsd')
+}
 
 // 6. Cancelamento (evento 101101) assinado e válido no XSD.
 // Chave no formato real do governo, com letras no fim (TSChaveNFSe), como 260790122594415810001400000000000002261200901G6W04.

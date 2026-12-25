@@ -1,3 +1,4 @@
+import {limparDocumento} from '../../../shared/cpfCnpj'
 import {NAMESPACE_NFSE,VERSAO_APLICATIVO,VERSAO_LEIAUTE,dataHoraBrasilia,xml,type No} from './xmlDps'
 
 // Eventos da NFS-e na API do governo (Anexo II, pedRegEvento 1.02). Por enquanto só o cancelamento (101101).
@@ -13,7 +14,7 @@ export const CHAVE_NFSE=/^[0-9]{9}[0-9A-Z]{14}[0-9]{22}[0-9A-Z]{4}[0-9]$/
 export function montarXmlCancelamento(input:{chave:string;cnpj:string;ambiente:'homologacao'|'producao';codigoMotivo:MotivoCancelamento;motivo:string;agora?:string}){
  const id='PRE'+input.chave+EVENTO_CANCELAMENTO
  const corpo:No[]=[['tpAmb',input.ambiente==='producao'?1:2],['verAplic',VERSAO_APLICATIVO],['dhEvento',dataHoraBrasilia(input.agora??new Date().toISOString())],
-  ['CNPJAutor',input.cnpj.replace(/\D/g,'')],['chNFSe',input.chave],
+  ['CNPJAutor',limparDocumento(input.cnpj)],['chNFSe',input.chave],
   ['e101101',[['xDesc','Cancelamento de NFS-e'],['cMotivo',input.codigoMotivo],['xMotivo',input.motivo.trim().slice(0,255)]]]]
  return {xml:`<?xml version="1.0" encoding="UTF-8"?><pedRegEvento xmlns="${NAMESPACE_NFSE}" versao="${VERSAO_LEIAUTE}"><infPedReg Id="${id}">${xml(corpo)}</infPedReg></pedRegEvento>`,id}
 }

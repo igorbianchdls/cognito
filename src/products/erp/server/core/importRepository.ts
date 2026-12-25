@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 
+import { limparDocumento } from '@/products/erp/shared/cpfCnpj'
 import { runQuery, withTransaction, runWithErpReadSnapshot } from '@/lib/postgres'
 import { createErpEntityWithClient, listErpEntityRecords } from '@/products/erp/server/core/repository'
 import { ErpDomainError } from '../../shared/erpErrors'
@@ -41,7 +42,7 @@ function decimal(value: unknown) {
 function mapImportValues(type: ImportType, original: Record<string, unknown>) {
   const row = normalizeRow(original)
   if (type === 'clientes') {
-    const document = String(first(row, ['documento', 'cpf_cnpj', 'cpf', 'cnpj'])).replace(/\D/g, '')
+    const document = limparDocumento(first(row, ['documento', 'cpf_cnpj', 'cpf', 'cnpj']))
     return {
       nome: first(row, ['nome', 'razao_social', 'cliente']),
       tipo: first(row, ['tipo'], document.length > 11 ? 'PJ' : 'PF'),
@@ -54,7 +55,7 @@ function mapImportValues(type: ImportType, original: Record<string, unknown>) {
   if (type === 'fornecedores') {
     return {
       nome: first(row, ['nome', 'razao_social', 'fornecedor']),
-      documento: String(first(row, ['documento', 'cpf_cnpj', 'cnpj', 'cpf'])).replace(/\D/g, ''),
+      documento: limparDocumento(first(row, ['documento', 'cpf_cnpj', 'cnpj', 'cpf'])),
       categoria: first(row, ['categoria']),
       telefone: first(row, ['telefone', 'celular']),
       email: first(row, ['email', 'e_mail']),

@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useErpConfirmation, useErpPrompt } from '@/products/erp/frontend/components/ErpConfirmation'
 import { ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { ErpActionBar, ErpEmptyState, ErpFilterBar, ErpRowActions, ErpSelectField } from '@/products/erp/frontend/components/ErpListControls'
+import { formatarDocumento } from '@/products/erp/shared/cpfCnpj'
 import { ErpListPagination } from '@/products/erp/frontend/components/ErpListPagination'
 import { ErrorBanner, currency, dateLabel, erpJson, errorMessage } from '@/products/erp/frontend/modules/vendas/commercialUi'
 
@@ -22,7 +23,7 @@ type ListResult = { records: Received[]; total: number; sincronizacao: { sincron
 const FILTERS: Array<[string, string]> = [['pendentes', 'Sem manifestação'], ['nao_importadas', 'Não importadas'], ['importadas', 'Importadas']]
 const MANIFESTATION: Record<Manifestation, string> = { ciencia: 'Ciência', confirmada: 'Confirmada', desconhecida: 'Desconhecida', nao_realizada: 'Não realizada' }
 const HOUR = 60 * 60 * 1000
-const document = (value: string | null) => !value ? '—' : value.length === 14 ? value.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : value.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4')
+const document = (value: string | null) => value ? formatarDocumento(value) : '—'
 
 function manifestationBadge(row: Received) {
   if (!row.manifestacao) return <span className="text-sm text-gray-500">Pendente</span>

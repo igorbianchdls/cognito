@@ -2,7 +2,7 @@ import {z} from 'zod'
 import {runQuery,withTransaction} from '@/lib/postgres'
 import {readFiscalConfig} from './acesso'
 import {ErpDomainError} from '../../shared/erpErrors'
-import {validCnpj} from './nfse/dps'
+import {limparDocumento,validCnpj} from '../../shared/cpfCnpj'
 import {credentialStatus,PROVEDORES_REAIS} from './credenciais'
 import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
 import {findIbsCbsClassification} from '../../shared/ibsCbs'
@@ -16,7 +16,7 @@ const rate=z.number().min(0).max(100).nullable().optional()
 const RTC_COLUMNS=['codigo_atividade_simples_padrao','ibscbs_regime_regular','aliquota_cbs','aliquota_ibs_estadual','aliquota_ibs_municipal','aliquota_ibs_simples','aliquota_cbs_simples'] as const
 const RATE_COLUMNS=['aliquota_cbs','aliquota_ibs_estadual','aliquota_ibs_municipal','aliquota_ibs_simples','aliquota_cbs_simples']
 export const fiscalSettingsSchema=z.object({
- cnpj:z.string().trim().transform(digits).refine(validCnpj,'CNPJ inválido.'),
+ cnpj:z.string().trim().transform(limparDocumento).refine(validCnpj,'CNPJ inválido.'),
  razao_social:z.string().trim().min(2).max(150),
  nome_fantasia:z.string().trim().max(150).optional().default(''),
  // Opcional: MEI e muitas prefeituras não têm (a API do governo dispensa). Quem emite pelo provedor é cobrado na prontidão.
