@@ -22,6 +22,7 @@ const ABERTAS: Record<string, { confere: string[]; por: string }> = {
   '/api/marketing/anuncios/webhook': { confere: ['validSignature', 'INBOX_META_VERIFY_TOKEN'], por: 'leads dos formulários da Meta: assinatura X-Hub-Signature-256' },
   '/api/notas/publico/x': { confere: ['token'], por: 'página publicada: token do link' },
   '/api/notas/publico/x/arquivos/x/y': { confere: ['arquivoPublico(token'], por: 'arquivo de página publicada: token do link' },
+  '/api/clinica/publico/x/y': { confere: ['demais(', 'verConfirmacao(', 'agendarPublico('], por: 'agendamento da clínica: página publicada (limite por endereço) e link com token aleatório' },
   // Internas (relógios e manutenção): o segredo do cron no cabeçalho Authorization.
   '/api/clerk/reconcile': { confere: ['CRON_SECRET'], por: 'relógio' },
   '/api/chatgptplugin/internal/maintenance': { confere: ['CRON_SECRET'], por: 'relógio' },

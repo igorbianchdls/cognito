@@ -33,6 +33,8 @@ const parts: Part[] = [
   { name: 'pontuacao', run: () => pontuarPendentes(appDb.service) },
   { name: 'regras_vendas', run: () => rodarRegrasVendas(appDb.service) },
   { name: 'lembretes', run: () => enviarLembretes({ service: appDb.service, baseUrl: process.env.NEXT_PUBLIC_APP_URL }) },
+  // Clínica: lembrete de consulta pelo WhatsApp, com o link de confirmação.
+  { name: 'clinica_lembretes', run: async () => (await import('@/products/clinica/server/agenda/lembretes')).enviarLembretesClinica(appDb.service, { baseUrl: process.env.NEXT_PUBLIC_APP_URL }) },
   // Uma vez por hora: o que parou de funcionar vira aviso no sino de donos e administradores.
   { name: 'saude', run: () => (new Date().getUTCMinutes() === 7 ? avisarProblemas(appDb.service) : Promise.resolve(null)) },
 ]

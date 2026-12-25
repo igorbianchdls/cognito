@@ -22,7 +22,9 @@ const STATUS: Record<string, [string, string]> = {
 }
 const Badge = ({ s }: { s: string }) => { const [l, c] = STATUS[s] ?? [s, '#888']; return <span className="inline-block rounded-full px-2 py-0.5 text-[11px] font-medium" style={{ color: c, background: c + '18' }}>{l}</span> }
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '')
-const VARS = [['primeiro_nome', 'Primeiro nome'], ['nome', 'Nome completo'], ['email', 'E-mail'], ['telefone', 'Telefone'], ['origem', 'Origem']]
+const VARS = [['primeiro_nome', 'Primeiro nome'], ['nome', 'Nome completo'], ['email', 'E-mail'], ['telefone', 'Telefone'], ['origem', 'Origem'],
+  // Só os lembretes de consulta da Clínica preenchem estas (num disparo comum elas saem vazias).
+  ['consulta_data', 'Consulta: data'], ['consulta_hora', 'Consulta: hora'], ['consulta_profissional', 'Consulta: profissional'], ['consulta_link', 'Consulta: link para confirmar'], ['clinica', 'Consulta: nome da clínica']]
 const fillExample = (body: string, vars: string[]) => body.replace(/\{\{\s*(\d+)\s*\}\}/g, (_, n) => { const v = vars[Number(n) - 1]; return v ? `[${VARS.find(x => x[0] === v)?.[1] ?? v}]` : `{{${n}}}` })
 
 async function post(url: string, body?: object) {

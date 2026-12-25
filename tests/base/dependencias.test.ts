@@ -45,3 +45,10 @@ test('o Marketing não usa telas do CRM', () => {
   const errados = importsDe('marketing').filter(i => i.alvo.startsWith('products/crm/frontend/'))
   assert.deepEqual(errados, [])
 })
+
+test('ninguém importa a Clínica (só o relógio da plataforma), e ela não usa telas dos outros produtos de dados', () => {
+  for (const produto of ['erp', 'crm', 'automacoes', 'marketing', 'analytics', 'notas']) {
+    assert.deepEqual(importsDe(produto).filter(i => i.alvo.startsWith('products/clinica/')), [], `${produto} importa a Clínica`)
+  }
+  assert.deepEqual(importsDe('clinica').filter(i => /^products\/(erp|crm|automacoes|marketing|notas|analytics)\/frontend\//.test(i.alvo)), [])
+})

@@ -33,8 +33,9 @@ export function valoresDaVenda(v: VendaErp, hoje: string) {
 // Endereço do app: a operação do ERP monta a URL da rota (e os links que devolve) a partir dele; vazio, a URL é inválida.
 const origemDoApp = () => (process.env.NEXT_PUBLIC_APP_URL ?? 'https://cognito-seven.vercel.app').replace(/\/+$/, '')
 
+/** Uma operação da API v1 do ERP, como a pessoa (usada também pela Clínica). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function chamar(p: Person, opId: string, caminho: Record<string, string>, corpo: unknown, chave?: string, query?: Record<string, string>): Promise<any> {
+export async function chamar(p: Person, opId: string, caminho: Record<string, string>, corpo: unknown, chave?: string, query?: Record<string, string>): Promise<any> {
   const [{ OPERACOES_ERP }, { executarOperacaoErp }, { sessaoErpDaPessoa }] = await Promise.all([
     import('@/products/erp/api/v1/operacoes'), import('@/products/erp/api/v1/executar'), import('@/products/erp/server/core/sessaoDaPessoa')])
   const op = OPERACOES_ERP.find(o => o.id === opId)

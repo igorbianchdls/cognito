@@ -25,7 +25,9 @@ async function isolated(sql, expectedCode, { role, tenant = 1, user = 1 } = {}) 
   } finally { await db.exec('ROLLBACK'); }
 }
 
-async function restoreCatalog(catalog = baseCatalog) {
+/** alvo: o banco em memória (padrão) ou um Postgres de verdade com exec/query (testes da Clínica). */
+async function restoreCatalog(catalog = baseCatalog, alvo = db) {
+  const db = alvo;
   await db.exec(`CREATE SCHEMA erp; CREATE SCHEMA shared; CREATE SCHEMA auth;
     CREATE TABLE auth.users(id uuid PRIMARY KEY);
     CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;

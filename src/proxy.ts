@@ -61,6 +61,9 @@ const isPublicRoute = createRouteMatcher([
   '/api/notas/publico/(.*)',
   '/__clerk/:path*',
   '/api/clerk/webhooks(.*)',
+  // Clínica: página de agendamento e link de confirmação do paciente (limite por endereço e token conferidos no servidor).
+  '/agendar/(.*)',
+  '/api/clinica/publico/(.*)',
   // Documentação da API (página pública).
   '/desenvolvedores(.*)',
 ])
@@ -93,7 +96,7 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
   if (request.nextUrl.pathname.startsWith('/api/public/fiscal/webhooks/')) return NextResponse.next()
   // Testes de tela (npm run notas:ui, marketing:editor-ui): só fora de produção e com NOTAS_TESTE_USUARIO definido.
   if (process.env.NODE_ENV !== 'production' && process.env.NOTAS_TESTE_USUARIO
-    && (request.nextUrl.pathname.startsWith('/api/notas/') || request.nextUrl.pathname.startsWith('/api/marketing/') || request.nextUrl.pathname.startsWith('/api/analytics/') || request.nextUrl.pathname.startsWith('/api/crm/v1') || /^\/(notas|artefatos|marketing|drive|analytics|crm|atendimento|configuracoes\/api)(\/|$)/.test(request.nextUrl.pathname))) return NextResponse.next()
+    && (request.nextUrl.pathname.startsWith('/api/notas/') || request.nextUrl.pathname.startsWith('/api/marketing/') || request.nextUrl.pathname.startsWith('/api/analytics/') || request.nextUrl.pathname.startsWith('/api/crm/v1') || request.nextUrl.pathname.startsWith('/api/clinica/') || /^\/(clinica|agendar|notas|artefatos|marketing|drive|analytics|crm|atendimento|configuracoes\/api)(\/|$)/.test(request.nextUrl.pathname))) return NextResponse.next()
   if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && isPublicRoute(request)) {
     return NextResponse.next()
   }

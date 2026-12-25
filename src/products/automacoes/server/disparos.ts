@@ -83,7 +83,8 @@ export async function handleOptOutWord(d: { service: Query; send?: typeof fetch 
 
 // ---- WhatsApp templates ----
 const VAR = /^[\p{L}_][\p{L}\p{N}_]{0,39}$/u
-const EXAMPLES: Record<string, string> = { primeiro_nome: 'Maria', nome: 'Maria Souza', email: 'maria@exemplo.com', telefone: '+5511999999999', origem: 'instagram' }
+const EXAMPLES: Record<string, string> = { primeiro_nome: 'Maria', nome: 'Maria Souza', email: 'maria@exemplo.com', telefone: '+5511999999999', origem: 'instagram',
+  consulta_data: '12/03', consulta_hora: '14:30', consulta_profissional: 'Dra. Ana', consulta_link: 'https://ottogestao.com.br/agendar/c/exemplo', clinica: 'Clínica Exemplo' }
 /** Problems that Meta would reject anyway, in Portuguese; empty when fine. */
 export function templateProblems(t: Pick<Template, 'body' | 'variables' | 'buttons' | 'header' | 'footer'>) {
   const out: string[] = []
