@@ -1,24 +1,28 @@
-// Meta webhooks are stored before Meta hears "received", then processed. A failure leaves the event pending: it is
+// (Também os da Evolution, com source = 'evolution'.) Meta webhooks are stored before Meta hears "received", then processed. A failure leaves the event pending: it is
 // tried again on the next webhook and by the daily job, instead of being lost (Meta does not resend after a 200).
 import type { Query } from '../core/db'
 import { ingest, type IngestDeps } from './ingest'
-import { parseWebhook } from './meta'
+import { lerAviso } from './evolution'
+import { parseWebhook, type MetaEvent } from './meta'
+import { aplicarConexao } from './qrcode'
 
 export const MAX_ATTEMPTS = 8
 
-export async function storeWebhook(service: Query, payload: unknown) {
-  const [row] = await service<{ id: string }>(`INSERT INTO crm_private.webhook_events (payload) VALUES ($1) RETURNING id::text`, [JSON.stringify(payload)])
+export async function storeWebhook(service: Query, payload: unknown, source: 'meta' | 'evolution' = 'meta') {
+  const [row] = await service<{ id: string }>(`INSERT INTO crm_private.webhook_events (payload, source) VALUES ($1, $2) RETURNING id::text`, [JSON.stringify(payload), source])
   return row.id
 }
 
 /** Processes one stored event if nobody else is on it. Returns false when it failed (it stays pending). */
 export async function processWebhook(id: string, deps: IngestDeps) {
   // Claim: one processor at a time; a claim older than 5 minutes is considered abandoned.
-  const [claimed] = await deps.service<{ payload: unknown }>(`UPDATE crm_private.webhook_events SET claimed_at = now(), attempts = attempts + 1
-    WHERE id = $1 AND processed_at IS NULL AND (claimed_at IS NULL OR claimed_at < now() - interval '5 minutes') RETURNING payload`, [id])
+  const [claimed] = await deps.service<{ payload: unknown; source: string }>(`UPDATE crm_private.webhook_events SET claimed_at = now(), attempts = attempts + 1
+    WHERE id = $1 AND processed_at IS NULL AND (claimed_at IS NULL OR claimed_at < now() - interval '5 minutes') RETURNING payload, source`, [id])
   if (!claimed) return true
   try {
-    const result = await ingest(parseWebhook(claimed.payload), deps)
+    const avisos = claimed.source === 'evolution' ? lerAviso(claimed.payload) : parseWebhook(claimed.payload), eventos: MetaEvent[] = []
+    for (const a of avisos) if (a.type === 'conexao') await aplicarConexao(deps.service, a); else eventos.push(a)
+    const result = await ingest(eventos, deps)
     await deps.service(`UPDATE crm_private.webhook_events SET processed_at = now(), claimed_at = NULL, last_error = NULL WHERE id = $1`, [id])
     if (result.ignored) console.log(JSON.stringify({ scope: 'crm', code: 'WEBHOOK_IGNORED', id, ...result }))
     return true

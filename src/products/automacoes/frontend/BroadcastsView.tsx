@@ -65,7 +65,7 @@ function useBasics(version: number) {
     if (!orgId) return
     let live = true
     void Promise.all([
-      supabase().from('channels').select('id, name, kind, status').eq('workspace_id', orgId).in('kind', ['whatsapp', 'teste']).order('name'),
+      supabase().from('channels').select('id, name, kind, status').eq('workspace_id', orgId).in('kind', ['whatsapp', 'teste']).neq('provider', 'evolution').order('name'),
       supabase().from('wa_templates').select('id, channel_id, name, language, category, header, body, footer, buttons, variables, status, reason').eq('workspace_id', orgId).order('created_at', { ascending: false }),
       supabase().from('segments').select('id, name').eq('workspace_id', orgId).order('name'),
       supabase().from('email_templates').select('id, name, subject').eq('workspace_id', orgId).order('updated_at', { ascending: false }),
@@ -182,7 +182,7 @@ function Draft({ b, basics, onMessage, onChanged, onClose }: { b: Partial<Broadc
         {f.kind === 'whatsapp' ? (<>
           <label>Número
             <select value={f.channel_id} onChange={e => setF({ ...f, channel_id: e.target.value, template_id: '' })} className={input}>
-              {!basics.channels.length ? <option value="">Nenhum WhatsApp conectado</option> : null}{basics.channels.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+              {!basics.channels.length ? <option value="">Nenhum WhatsApp oficial conectado</option> : null}{basics.channels.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </label>
           <label>Modelo aprovado
@@ -296,7 +296,7 @@ function Templates() {
             <button type="button" onClick={() => void sync().then(reload)} className="h-8 rounded-lg border border-[#e2e2e2] px-3 text-[13px]">Atualizar situação</button>
             <button type="button" disabled={!basics.channels.length} onClick={() => setEditing({ channel_id: basics.channels[0]?.id, language: 'pt_BR', category: 'MARKETING', body: '', buttons: [], variables: [] })} className="h-8 rounded-lg bg-[#111] px-3 text-[13px] font-medium text-white disabled:opacity-40">Novo modelo</button>
           </div>
-          {!basics.channels.length ? <p className="p-6 text-[14px] text-[#777]">Conecte um número de WhatsApp em Canais (ou crie o canal de teste) para criar modelos.</p>
+          {!basics.channels.length ? <p className="p-6 text-[14px] text-[#777]">Conecte um número de WhatsApp oficial em Canais (números por QR Code não fazem disparos; ou crie o canal de teste) para criar modelos.</p>
             : !basics.templates.length ? <p className="p-6 text-[14px] text-[#777]">Nenhum modelo ainda. Modelos são mensagens pré-aprovadas pela Meta, necessárias para falar com quem não escreveu nas últimas 24 h.</p> : (
               <table className="w-full text-left text-[14px]">
                 <tbody>{basics.templates.map(t => (

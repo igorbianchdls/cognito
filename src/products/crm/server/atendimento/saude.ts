@@ -3,13 +3,14 @@
 // saíram, anexos que não baixaram, automações com erro e avisos da Meta que desistimos de processar. Parte do relógio
 // de um minuto; cada aviso sai uma vez (por dia, ou uma vez só no caso dos avisos da Meta).
 import type { Query } from '../core/db'
-import { parseWebhook } from './meta'
+import { evolutionPronta, lerAviso } from './evolution'
+import { parseWebhook, type MetaEvent } from './meta'
 import { avisarNoSino } from '../core/sino'
 import { MAX_ATTEMPTS } from './webhooks'
 
 type Item = { variavel: string; para: string; ok: boolean }
 type Grupo = { pronto: boolean; itens: Item[] }
-export type Configuracao = { meta: Grupo & { webhook: string }; email: Grupo; relogio: Grupo }
+export type Configuracao = { meta: Grupo & { webhook: string }; evolution: Grupo; email: Grupo; relogio: Grupo }
 
 const item = (variavel: string, para: string, ok = !!process.env[variavel]): Item => ({ variavel, para, ok })
 const grupo = (itens: Item[]): Grupo => ({ pronto: itens.every(i => i.ok), itens })
@@ -26,6 +27,10 @@ export function configuracao(origem: string): Configuracao {
       ]),
       webhook: `${origem}/api/crm/webhook/meta`,
     },
+    evolution: { ...grupo([
+      item('INBOX_EVOLUTION_URL', 'endereço do servidor da Evolution API (WhatsApp por QR Code)'),
+      item('INBOX_EVOLUTION_KEY', 'chave geral desse servidor (AUTHENTICATION_API_KEY)'),
+    ]), pronto: evolutionPronta() },
     email: grupo([
       item('INBOX_SES_REGION', 'região do Amazon SES (ex.: us-east-1)'),
       item('INBOX_SES_ACCESS_KEY_ID', 'chave de acesso do Amazon SES'),
@@ -46,13 +51,20 @@ async function quemResolve(service: Query, ws: string) {
     WHERE e.clerk_organization_id = $1 AND ue.status = 'active' AND ue.role IN ('owner', 'admin') AND u.clerk_user_id IS NOT NULL`, [ws])).map(r => r.user_id)
 }
 
-export async function problemas(service: Query, agora = new Date()): Promise<Problema[]> {
-  const hoje = dia(agora), out: Problema[] = []
-  for (const c of await service<{ id: string; workspace_id: string; name: string; last_error: string | null }>(
-    `SELECT id, workspace_id, name, last_error FROM crm.channels WHERE status = 'erro'`)) {
-    out.push({ ws: c.workspace_id, chave: `crm-saude:canal:${c.id}:${hoje}`, link: '/atendimento/canais',
+/** Canais com erro. O número por QR Code cai mais: cada queda avisa de novo, mesmo no mesmo dia. */
+async function canaisParados(service: Query, agora: Date) {
+  const out: Problema[] = []
+  for (const c of await service<{ id: string; workspace_id: string; name: string; last_error: string | null; provider: string; desde: string }>(
+    `SELECT id, workspace_id, name, last_error, provider, (extract(epoch FROM updated_at) * 1000)::bigint::text AS desde FROM crm.channels WHERE status = 'erro'`)) {
+    out.push({ ws: c.workspace_id, chave: `crm-saude:canal:${c.id}:${c.provider === 'evolution' ? c.desde : dia(agora)}`, link: '/atendimento/canais',
       texto: `O canal "${c.name}" parou de enviar e receber${c.last_error ? ` (${c.last_error.slice(0, 160)})` : ''}. Conecte de novo em Canais.` })
   }
+  return out
+}
+
+export async function problemas(service: Query, agora = new Date()): Promise<Problema[]> {
+  const hoje = dia(agora), out: Problema[] = []
+  out.push(...await canaisParados(service, agora))
   for (const r of await service<{ workspace_id: string; n: number }>(`SELECT workspace_id, count(*)::int AS n FROM crm.messages
     WHERE direction = 'saida' AND status = 'falhou' AND created_at > $1::timestamptz - interval '1 day' GROUP BY workspace_id`, [agora])) {
     out.push({ ws: r.workspace_id, chave: `crm-saude:envio:${r.workspace_id}:${hoje}`, link: '/atendimento',
@@ -71,25 +83,28 @@ export async function problemas(service: Query, agora = new Date()): Promise<Pro
       texto: `${r.n === 1 ? '1 automação parou' : `${r.n} automações pararam`} com erro nas últimas 24 h (ex.: "${r.flow}").` })
   }
   // Avisos da Meta que desistimos de processar: a empresa sai do número/conta que está no próprio aviso.
-  const desistidos = await service<{ id: string; payload: unknown }>(`SELECT id::text, payload FROM crm_private.webhook_events
+  const desistidos = await service<{ id: string; payload: unknown; source: string }>(`SELECT id::text, payload, source FROM crm_private.webhook_events
     WHERE processed_at IS NULL AND attempts >= $1 ORDER BY id DESC LIMIT 50`, [MAX_ATTEMPTS])
   for (const e of desistidos) {
-    let eventos: ReturnType<typeof parseWebhook> = []
-    try { eventos = parseWebhook(e.payload) } catch { /* aviso ilegível: fica só no log */ }
+    let eventos: MetaEvent[] = []
+    try { eventos = e.source === 'evolution' ? lerAviso(e.payload).filter(x => x.type !== 'conexao') : parseWebhook(e.payload) } catch { /* aviso ilegível: fica só no log */ }
     const canais = [...new Set(eventos.map(x => `${x.channelKind}:${x.channelId}`))]
     for (const k of canais) {
       const [kind, externo] = [k.slice(0, k.indexOf(':')), k.slice(k.indexOf(':') + 1)]
       const [c] = await service<{ workspace_id: string; name: string }>('SELECT workspace_id, name FROM crm.channels WHERE kind::text = $1 AND external_id = $2', [kind, externo])
       if (c) out.push({ ws: c.workspace_id, chave: `crm-saude:aviso:${e.id}:${c.workspace_id}`, link: '/atendimento/canais',
-        texto: `Um aviso da Meta do canal "${c.name}" não pôde ser processado depois de ${MAX_ATTEMPTS} tentativas: alguma mensagem pode não ter entrado.` })
+        texto: `Um aviso do canal "${c.name}" não pôde ser processado depois de ${MAX_ATTEMPTS} tentativas: alguma mensagem pode não ter entrado.` })
     }
   }
   return out
 }
 
 /** Cada problema vira um aviso no sino de quem pode resolver. */
-export async function avisarProblemas(service: Query, agora = new Date()) {
-  const lista = await problemas(service, agora)
+export async function avisarProblemas(service: Query, agora = new Date()) { return avisar(service, await problemas(service, agora)) }
+/** Só os canais parados: roda junto com a conferência dos números por QR Code, sem esperar o aviso de hora em hora. */
+export async function avisarCanaisParados(service: Query, agora = new Date()) { return avisar(service, await canaisParados(service, agora)) }
+
+async function avisar(service: Query, lista: Problema[]) {
   const pessoas = new Map<string, string[]>()
   let avisos = 0
   for (const p of lista) {

@@ -5,7 +5,7 @@ import { useAuth } from '@clerk/nextjs'
 import {
   IconArrowLeft, IconCheck, IconChevronDown, IconChevronUp, IconLayoutSidebarRight, IconLayoutSidebarRightFilled, IconLink, IconNotes, IconPaperclip, IconRotate, IconSparkles,
 } from '@tabler/icons-react'
-import { CHANNEL_LABEL, windowLeft, windowOpen, type ChannelKind } from '../../shared/rules'
+import { canReply, CHANNEL_LABEL, replyTimeLeft, type ChannelKind } from '../../shared/rules'
 import { deniedMessage, post, supabase, type Conversation, type Folder, type Message, type Note, type QuickReply, type Tag } from '../data'
 import {
   chaveDoItem, colocarMensagem, juntarAnteriores, linhaDoTempo, PAGINA_MENSAGENS, trocarRecentes, type Item, type Linha,
@@ -131,8 +131,9 @@ export function Chat({ conversation: c, versao, onChange, onBack, members, membe
   // Opening the conversation marks it read (for people who can write; viewers just don't change it).
   useEffect(() => { if (c.unread) void supabase().from('conversations').update({ unread: 0 }).eq('id', c.id).then(() => undefined) }, [c.id, c.unread])
 
-  const open = windowOpen(kind, c.last_inbound_at)
-  const left = windowLeft(kind, c.last_inbound_at)
+  const canal = { kind, provider: c.channel?.provider }
+  const open = canReply(canal, c.last_inbound_at)
+  const left = replyTimeLeft(canal, c.last_inbound_at)
   const suggestions = !noteMode && text.startsWith('/') ? quick.filter(q => q.shortcut.startsWith(text.slice(1).toLowerCase())).slice(0, 6) : []
 
   /** Abre a caixa de resposta (ou de nota) e põe o cursor nela. */

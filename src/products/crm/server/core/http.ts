@@ -6,6 +6,9 @@ export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 export const json = (status: number, body: object) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } })
 
 export async function person(): Promise<Person | null> {
+  // Testes de tela (npm run crm:ui): só fora de produção e com a variável definida, como nos outros produtos.
+  const teste = process.env.NODE_ENV !== 'production' ? process.env.CRM_TESTE_USUARIO : undefined
+  if (teste) { const [userId, orgId] = teste.split(':'); return { userId, orgId } }
   const { userId, orgId } = await auth()
   return userId && orgId ? { userId, orgId } : null
 }

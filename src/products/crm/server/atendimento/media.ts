@@ -2,6 +2,7 @@
 import { uploadObject } from '@/products/mcpcore/domains/workspace/server/media'
 import type { Query } from '../core/db'
 import { unseal } from '../core/crypto'
+import { baixarArquivo } from './evolution'
 import type { IngestDeps } from './ingest'
 import { downloadMedia } from './meta'
 
@@ -17,7 +18,7 @@ export function mediaStore(service: Query, send: typeof fetch = fetch): NonNulla
       if (!cred) return null
       token = unseal(cred.token_sealed)
     }
-    const { bytes, mime } = await downloadMedia(send, message.media, token)
+    const { bytes, mime } = channel.provider === 'evolution' ? await baixarArquivo(send, channel.external_id, token!, message.messageId) : await downloadMedia(send, message.media, token)
     const clean = mime.split(';')[0].trim().toLowerCase()
     const name = message.media.name ?? `${message.kind}.${EXT[clean] ?? 'bin'}`
     const target = path(name)

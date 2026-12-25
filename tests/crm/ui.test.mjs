@@ -3,6 +3,9 @@
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
+import { createServer } from 'node:http'
+import pg from 'pg'
+import { navegadorFalso } from './navegador-falso.mjs'
 
 const require = createRequire(import.meta.url)
 let chromium, executablePath
@@ -205,4 +208,62 @@ test('configurações: endereço antigo leva para a tela única, com o avançado
   assert.equal(await pontuacao.isVisible(), false)
   await page.getByText('Avançado', { exact: true }).click()
   await pontuacao.waitFor()
+})
+
+/** Evolution de mentira: devolve um QR Code e, quando o "celular lê", avisa o Otto como a de verdade. */
+function evolutionFalsa(qr) {
+  const estado = { canal: null, conexao: 'close', enviados: [] }
+  const servidor = createServer(async (req, res) => {
+    let texto = ''; for await (const p of req) texto += p
+    const corpo = texto ? JSON.parse(texto) : {}, json = d => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(d)) }
+    if (req.url === '/instance/create') { estado.canal = corpo; estado.conexao = 'connecting'; return json({ hash: corpo.token, qrcode: { base64: qr } }) }
+    if (req.url.startsWith('/instance/connectionState/')) return json({ instance: { state: estado.conexao } })
+    if (req.url.startsWith('/instance/connect/')) return json({ base64: qr })
+    if (req.url.startsWith('/message/sendText/')) { estado.enviados.push(corpo.text); return json({ key: { id: 'ENV' + estado.enviados.length } }) }
+    json({ status: 'SUCCESS' })
+  })
+  const avisar = async (event, data, headers = estado.canal.webhook.headers) => (await fetch(estado.canal.webhook.url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify({ event, instance: estado.canal.instanceName, data }) })).status
+  return { estado, servidor, avisar }
+}
+
+test('canais: conectar por QR Code pede o aceite, conecta, recebe e responde', async () => {
+  const falsa = evolutionFalsa(await require('qrcode').toDataURL('codigo-de-teste-do-otto', { width: 512, margin: 1 }))
+  await new Promise(ok => falsa.servidor.listen(Number(process.env.CRM_UI_EVOLUTION ?? 3111), '127.0.0.1', ok))
+  const banco = new pg.Pool({ connectionString: process.env.CRM_UI_BANCO, max: 2 }), anterior = page
+  const contexto = await browser.newContext({ viewport: { width: 1360, height: 900 }, locale: 'pt-BR' })
+  await navegadorFalso(contexto, async q => (await banco.query(q)).rows)
+  page = await contexto.newPage(); page.setDefaultTimeout(15000)
+  try {
+    await page.goto(`${BASE}/atendimento/canais`)
+    await page.getByRole('button', { name: 'Conectar por QR Code' }).click()
+    const mostrar = page.getByRole('button', { name: 'Mostrar QR Code' })
+    assert.equal(await mostrar.isDisabled(), true, 'sem aceitar o risco não conecta')
+    await page.getByPlaceholder('Atendimento', { exact: true }).fill('Loja')
+    await page.getByLabel(/Entendi que o número pode ser bloqueado/).check()
+    await foto('qr-aviso')
+    await mostrar.click()
+    const janela = page.getByRole('dialog', { name: 'Leia o código com o celular' })
+    await janela.getByAltText('QR Code para conectar o WhatsApp').waitFor()
+    await foto('qr-codigo')
+    await page.setViewportSize({ width: 390, height: 844 }); await semRolagemLateral(); await foto('qr-celular'); await page.setViewportSize({ width: 1360, height: 900 })
+    falsa.estado.conexao = 'open'
+    assert.equal(await falsa.avisar('connection.update', { state: 'open', wuid: '5511977776666@s.whatsapp.net' }, { 'x-otto-assinatura': 'errada' }), 401)
+    assert.equal(await falsa.avisar('connection.update', { state: 'open', wuid: '5511977776666@s.whatsapp.net' }), 200)
+    await janela.waitFor({ state: 'detached' })
+    await page.getByText('WhatsApp por QR Code · +55 11 97777-6666').waitFor()
+    await foto('qr-conectado')
+    const tresDias = Math.floor(Date.now() / 1000) - 3 * 86400
+    assert.equal(await falsa.avisar('messages.upsert', { key: { remoteJid: '5511955554444@s.whatsapp.net', fromMe: false, id: 'UI1' }, pushName: 'Carla Dias', message: { conversation: 'Vocês abrem sábado?' }, messageTimestamp: tresDias }), 200)
+    let conversa
+    for (let i = 0; i < 20 && !conversa; i++) { conversa = (await api('GET', '/conversas')).conversas.find(c => c.contato === 'Carla Dias'); if (!conversa) await new Promise(r => setTimeout(r, 500)) }
+    assert.equal(conversa.pode_responder, true, 'por QR Code não há janela de 24 horas')
+    await page.goto(`${BASE}/atendimento?c=${conversa.id}`)
+    await page.getByRole('button', { name: /Responder Carla/ }).first().click()
+    await page.getByPlaceholder(/Responder Carla/).fill('Abrimos, das 9 às 13.')
+    await foto('qr-conversa')
+    await page.keyboard.press('Enter')
+    for (let i = 0; i < 20 && !falsa.estado.enviados.length; i++) await new Promise(r => setTimeout(r, 500))
+    assert.deepEqual(falsa.estado.enviados, ['Abrimos, das 9 às 13.'])
+  } catch (erro) { await foto('qr-falha'); throw erro } finally { page = anterior; await contexto.close(); await banco.end(); falsa.servidor.closeAllConnections(); falsa.servidor.close() }
 })

@@ -13,6 +13,7 @@ const ABERTAS: Record<string, { confere: string[]; por: string }> = {
   '/api/analytics/barra': { confere: ['token'], por: 'barra do Otto nos sites: token assinado' },
   '/api/clerk/webhooks': { confere: ['verifyWebhook'], por: 'webhook do Clerk: assinatura svix' },
   '/api/crm/webhook/meta': { confere: ['signature'], por: 'webhook do Meta: assinatura X-Hub-Signature-256' },
+  '/api/crm/webhook/evolution': { confere: ['assinaturaValida'], por: 'webhook da Evolution API: assinatura HMAC por número, posta pelo Otto' },
   '/api/crm/vendas/x': { confere: ['token'], por: 'webhooks de plataformas de venda: token do link' },
   '/api/crm/formulario/x': { confere: ['token'], por: 'formulário público: token do formulário' },
   '/api/crm/sair': { confere: ['verifyOptoutToken'], por: 'descadastro de e-mail: token assinado' },

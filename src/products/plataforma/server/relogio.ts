@@ -2,6 +2,7 @@
 // Each part is independent: one failing does not stop the others.
 import { appDb } from '@/products/crm/server/core/db'
 import { mediaStore } from '@/products/crm/server/atendimento/media'
+import { conferirConexoes } from '@/products/crm/server/atendimento/qrcode'
 import { retryPending } from '@/products/crm/server/atendimento/webhooks'
 import { wakeRuns } from '@/products/automacoes/server/motor'
 import { runBroadcasts } from '@/products/automacoes/server/disparos'
@@ -11,7 +12,7 @@ import { pontuarPendentes } from '@/products/crm/server/contatos/pontuacao'
 import { rodarRegrasVendas } from '@/products/crm/server/vendas/regrasVendas'
 import { enviarLembretes } from '@/products/crm/server/vendas/lembretes'
 import { runMarketingTriggers } from '@/products/automacoes/server/gatilhos'
-import { avisarProblemas } from '@/products/crm/server/atendimento/saude'
+import { avisarCanaisParados, avisarProblemas } from '@/products/crm/server/atendimento/saude'
 
 type Part = { name: string; run: () => Promise<unknown> }
 const parts: Part[] = [
@@ -26,6 +27,8 @@ const parts: Part[] = [
     return erp.runPendingFiscalNotes(rows.map(row => Number(row.empresa_id)))
   } },
   { name: 'avisos_meta', run: () => retryPending({ service: appDb.service, storeMedia: mediaStore(appDb.service) }, 20) },
+  // Números por QR Code: a cada 5 minutos confere se continuam ligados e avisa quem resolve se algum caiu.
+  { name: 'canais_qrcode', run: async () => (new Date().getUTCMinutes() % 5 === 0 ? { ...await conferirConexoes(appDb.service), ...await avisarCanaisParados(appDb.service) } : null) },
   { name: 'prazos', run: () => slaAlerts(appDb.service) },
   { name: 'avaliacoes', run: () => askRatings({ service: appDb.service }) },
   { name: 'disparos', run: () => runBroadcasts({ service: appDb.service }, { budgetMs: 30000 }) },

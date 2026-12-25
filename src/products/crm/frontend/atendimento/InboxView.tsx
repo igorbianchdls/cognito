@@ -15,7 +15,7 @@ import { CartaoConversa } from './CartaoConversa'
 import { alterarPasta, carregarPastas, criarPasta, excluirPasta, marcarPasta, pastasDasConversas } from './pastas'
 import { Chat } from './Chat'
 
-const SELECT_CONVERSA = 'id, number, priority, status, assignee, last_message_at, last_inbound_at, last_preview, unread, contact_id, channel_id, sla_alerted_at, team_id, contact:contacts(id, name, phone, email), channel:channels(id, kind, name, status)'
+const SELECT_CONVERSA = 'id, number, priority, status, assignee, last_message_at, last_inbound_at, last_preview, unread, contact_id, channel_id, sla_alerted_at, team_id, contact:contacts(id, name, phone, email), channel:channels(id, kind, name, status, provider)'
 
 /** Contatos cujo nome ou telefone batem com a busca (a busca da lista também olha a última mensagem). */
 async function contatosDaBusca(orgId: string, busca: string) {
@@ -151,7 +151,7 @@ export function InboxView() {
     if (!isLoaded || !orgId) return
     let live = true
     void Promise.all([
-      supabase().from('channels').select('id, kind, name, external_id, display, status, last_error, created_at').eq('workspace_id', orgId).order('created_at'),
+      supabase().from('channels').select('id, kind, name, external_id, display, status, provider, last_error, created_at').eq('workspace_id', orgId).order('created_at'),
       supabase().from('tags').select('id, name, color').eq('workspace_id', orgId).order('name'),
       carregarPastas(orgId),
     ]).then(([ch, t, p]) => { if (live) { setChannels((ch.data ?? []) as Channel[]); setTags((t.data ?? []) as Tag[]); setPastas(p) } })

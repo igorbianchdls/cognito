@@ -2,14 +2,14 @@
 // Runs with the service connection: the webhook has no person, the channel's external id says which company it is.
 import { randomUUID } from 'node:crypto'
 import { safeName } from '@/products/mcpcore/domains/workspace/server/media'
-import { previewOf, type ChannelKind } from '../../shared/rules'
+import { previewOf, type ChannelKind, type Provider } from '../../shared/rules'
 import type { Query } from '../core/db'
 import type { CommentEvent, InboundMessage, MetaEvent, StatusUpdate } from './meta'
 import { onComment, onInbound } from '@/products/automacoes/server/motor'
 import { handleOptOutWord } from '@/products/automacoes/server/disparos'
 import { handleRating, routeConversation } from './teams'
 
-type Channel = { id: string; workspace_id: string; kind: ChannelKind }
+type Channel = { id: string; workspace_id: string; kind: ChannelKind; provider: Provider }
 export type StoredMedia = { path: string; mime: string; name: string | null }
 export type IngestDeps = {
   service: Query
@@ -29,7 +29,7 @@ export async function ingest(events: MetaEvent[], deps: IngestDeps): Promise<Ing
     const key = `${event.channelKind}:${event.channelId}`
     if (!channels.has(key)) {
       const [row] = await deps.service<Channel & { external_id: string }>(
-        `SELECT id, workspace_id, kind, external_id FROM crm.channels WHERE kind = $1 AND external_id = $2 AND status <> 'desconectado'`, [event.channelKind, event.channelId])
+        `SELECT id, workspace_id, kind, provider, external_id FROM crm.channels WHERE kind = $1 AND external_id = $2 AND status <> 'desconectado'`, [event.channelKind, event.channelId])
       channels.set(key, row ?? null)
     }
     const channel = channels.get(key)
@@ -113,6 +113,20 @@ async function countMessage(service: Query, conversationId: string, m: { at: Dat
     WHERE id = $1`, [conversationId, m.at, m.inbound, m.inbound && m.opensWindow, m.preview, m.inbound && m.reopens])
 }
 
+/**
+ * Por QR Code, o que o Otto envia volta como aviso, às vezes antes de a resposta do envio dizer o id: é a mesma
+ * mensagem, não uma nova escrita no celular.
+ */
+async function adoptOwn(service: Query, conversationId: string, m: InboundMessage) {
+  const rows = await service(`UPDATE crm.messages SET external_id = $2 WHERE id = (SELECT id FROM crm.messages WHERE conversation_id = $1 AND direction = 'saida'
+      AND status = 'enviando' AND external_id IS NULL AND kind = $3 AND created_at > now() - interval '2 minutes' AND starts_with(coalesce($4, ''), coalesce(body, ''))
+      ORDER BY created_at LIMIT 1) RETURNING id`, [conversationId, m.messageId, m.kind, m.text])
+  return rows.length > 0
+}
+
+/** Depois de uma queda chegam juntas as mensagens perdidas: entram na conversa, mas o robô não responde atrasado. */
+const ATRASADA_MS = 15 * 60 * 1000
+
 async function addMessage(deps: IngestDeps, channel: Channel & { external_id: string }, m: InboundMessage) {
   const { service } = deps
   // Meta delivers at least once: the same message id is stored once (our own sends come back as echoes too).
@@ -121,6 +135,7 @@ async function addMessage(deps: IngestDeps, channel: Channel & { external_id: st
   const contactId = await contactFor(service, channel, m)
   const inbound = m.direction === 'entrada', preview = previewOf(m.kind, m.text)
   const conversation = await conversationFor(service, channel, contactId, { at: m.at, preview, opensWindow: inbound })
+  if (channel.provider === 'evolution' && !inbound && await adoptOwn(service, conversation.id, m)) return false
   // The message goes in first: if another delivery of it got here at the same time, only one of them goes on.
   const [stored] = await service<{ id: string }>(`INSERT INTO crm.messages (workspace_id, conversation_id, direction, kind, body, media_mime, media_name, external_id, status, created_at)
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT DO NOTHING RETURNING id`,
@@ -135,6 +150,10 @@ async function addMessage(deps: IngestDeps, channel: Channel & { external_id: st
     if (media) await service('UPDATE crm.messages SET media_path = $2, media_mime = $3, media_name = $4 WHERE id = $1', [stored.id, media.path, media.mime, media.name ?? m.media.name ?? null])
   }
   if (!inbound || deps.automations === false) return true
+  if (channel.provider === 'evolution' && Date.now() - m.at.getTime() > ATRASADA_MS) {
+    await routeConversation(service, conversation.id).catch(() => undefined)
+    return true
+  }
   const automation = { service, send: deps.automations?.send }
   // SAIR / VOLTAR first: answered here, and the conversation neither goes to a person nor to the automations.
   if (m.text && await handleOptOutWord(automation, { workspaceId: channel.workspace_id, contactId, conversationId: conversation.id, channelKind: channel.kind, text: m.text }).catch(() => false)) return true

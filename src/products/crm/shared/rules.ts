@@ -5,6 +5,9 @@ export type MessageKind = 'texto' | 'imagem' | 'audio' | 'video' | 'documento' |
 
 export const CHANNEL_LABEL: Record<ChannelKind, string> = { whatsapp: 'WhatsApp', instagram: 'Instagram', messenger: 'Messenger', teste: 'Canal de teste' }
 
+/** Por onde o canal conecta: a API oficial da Meta ou o WhatsApp por QR Code (Evolution API, não oficial). */
+export type Provider = 'meta' | 'evolution'
+
 /** Meta lets a business answer freely for 24 h after the customer's last message; after that, only approved templates. */
 export const WINDOW_MS = 24 * 3600 * 1000
 export function windowOpen(kind: ChannelKind, lastInboundAt: string | Date | null | undefined, now = Date.now()) {
@@ -18,6 +21,11 @@ export function windowLeft(kind: ChannelKind, lastInboundAt: string | null | und
   const ms = WINDOW_MS - (now - new Date(lastInboundAt!).getTime())
   return ms >= 3600000 ? `${Math.floor(ms / 3600000)} h` : `${Math.max(1, Math.floor(ms / 60000))} min`
 }
+
+type ChannelRef = { kind: ChannelKind; provider?: Provider | null }
+/** A equipe pode responder? A janela de 24 horas é regra da API oficial: por QR Code não existe. */
+export const canReply = (ch: ChannelRef, lastInboundAt: string | null | undefined, now = Date.now()) => ch.provider === 'evolution' || windowOpen(ch.kind, lastInboundAt, now)
+export const replyTimeLeft = (ch: ChannelRef, lastInboundAt: string | null | undefined, now = Date.now()) => (ch.provider === 'evolution' ? null : windowLeft(ch.kind, lastInboundAt, now))
 
 const LABEL: Record<MessageKind, string> = { texto: '', imagem: '📷 Imagem', audio: '🎤 Áudio', video: '🎬 Vídeo', documento: '📄 Documento', figurinha: 'Figurinha', localizacao: '📍 Localização', reacao: 'Reação', outro: 'Mensagem' }
 /** One line for the conversation list. */

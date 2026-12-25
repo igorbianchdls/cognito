@@ -3,7 +3,7 @@
 // contato, empresas, atividades, previsão). Tudo roda como a pessoa: as regras de acesso do banco decidem o que ela vê e
 // muda. Envios ao cliente (WhatsApp, Instagram, Messenger) passam pelo servidor do atendimento, com a janela de 24 h.
 import { z } from 'zod'
-import { CHANNEL_LABEL, windowLeft, windowOpen, type ChannelKind } from '../../shared/rules'
+import { canReply, CHANNEL_LABEL, replyTimeLeft, type ChannelKind, type Provider } from '../../shared/rules'
 import { juntarCampos, type DefCampo, type Entidade } from '../../shared/campos'
 import { type RemoveMedia } from '../atendimento/actions'
 import { InboxError, requireWriter, type Db, type Person, type Query } from '../core/db'
@@ -92,15 +92,15 @@ export const linkNegocio = (o: string, id: string) => `${o}/crm/negocios?negocio
 // ---------------------------------------------------------------- conversas e contatos (usados em mais de um domínio)
 
 export type ConvRow = { id: string; status: string; assignee: string | null; last_message_at: string; last_inbound_at: string | null; last_preview: string | null; unread: number
-  number: string | number; priority: string; contact_id: string; name: string; phone: string | null; kind: ChannelKind; channel_name: string; tags: string[] | null }
-export const CONV_SQL = `SELECT c.id, c.number, c.priority::text, c.status, c.assignee, c.last_message_at, c.last_inbound_at, c.last_preview, c.unread, c.contact_id, k.name, k.phone, ch.kind, ch.name AS channel_name,
+  number: string | number; priority: string; contact_id: string; name: string; phone: string | null; kind: ChannelKind; provider: Provider; channel_name: string; tags: string[] | null }
+export const CONV_SQL = `SELECT c.id, c.number, c.priority::text, c.status, c.assignee, c.last_message_at, c.last_inbound_at, c.last_preview, c.unread, c.contact_id, k.name, k.phone, ch.kind, ch.provider, ch.name AS channel_name,
     (SELECT array_agg(t.name ORDER BY t.name) FROM crm.contact_tags x JOIN crm.tags t ON t.id = x.tag_id WHERE x.contact_id = c.contact_id) AS tags
   FROM crm.conversations c JOIN crm.contacts k ON k.id = c.contact_id JOIN crm.channels ch ON ch.id = c.channel_id`
 export const conversa = (c: ConvRow, p: Person, o: string) => semVazios({
   id: c.id, numero: Number(c.number), prioridade: c.priority === 'nenhuma' ? undefined : c.priority, contato: c.name, contato_id: c.contact_id, telefone: c.phone, canal: `${CHANNEL_LABEL[c.kind]} · ${c.channel_name}`,
   situacao: situacaoDe(c.status), responsavel_id: c.assignee, responsavel_e_voce: c.assignee ? c.assignee === p.userId : undefined,
   nao_lidas: c.unread || undefined, ultima_mensagem: c.last_preview, ultima_em: c.last_message_at,
-  pode_responder: windowOpen(c.kind, c.last_inbound_at), janela_fecha_em: windowLeft(c.kind, c.last_inbound_at), etiquetas: c.tags, link: `${o}/atendimento?c=${c.id}`,
+  pode_responder: canReply(c, c.last_inbound_at), janela_fecha_em: replyTimeLeft(c, c.last_inbound_at), etiquetas: c.tags, link: `${o}/atendimento?c=${c.id}`,
 })
 export async function precisaConversa(q: Query, ws: string, id: string) {
   const [c] = await q<{ id: string }>('SELECT id FROM crm.conversations WHERE id = $1 AND workspace_id = $2', [id, ws])
