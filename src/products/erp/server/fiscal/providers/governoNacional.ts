@@ -173,9 +173,9 @@ export const governoNacionalProvider:FiscalProviderAdapter={
  async validate(request):Promise<FiscalValidation>{
   const certificado=certificadoDe(request)
   const dps=request.payload.dps as {infDPS:Row}|undefined
-  const problemas=dps?.infDPS?montarXmlDps(dps,opcoesDe(request.payload)).problemas:[{campo:'DPS',mensagem:'A nota não tem DPS montado.'}]
+  const {problemas,avisos}=dps?.infDPS?montarXmlDps(dps,opcoesDe(request.payload)):{problemas:[{campo:'DPS',mensagem:'A nota não tem DPS montado.'}],avisos:[]}
   const erros=[...(ehResultado(certificado)?certificado.erros??[]:[]),...problemas.map(p=>({codigo:'VALIDACAO',campo:p.campo,mensagem:p.mensagem}))]
   return {valida:!erros.length,pronta_para_emitir:!erros.length,certificado_configurado:!ehResultado(certificado),ambiente:request.ambiente,sistema:'Emissor Nacional (API do governo)',
-   avisos:['Conferência local do leiaute 1.02 e das regras do governo. A validação final é feita pelo governo na emissão.'],erros}
+   avisos:[...avisos,'Conferência local do leiaute 1.02 e das regras do governo. A validação final é feita pelo governo na emissão.'],erros}
  },
 }

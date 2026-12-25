@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto'
 import {withTransaction,runQuery,runErpSystemEffects,type SQLClient} from '@/lib/postgres'
 import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
 import {ErpDomainError} from '../../../shared/erpErrors'
+import {limparDocumento} from '../../../shared/cpfCnpj'
 import {canonicalRequest} from '../../../shared/commercialContracts'
 import type {FiscalProductInvoiceAdapter,FiscalProductInvoiceFile,FiscalProviderResult,FiscalValidation} from '../../../shared/fiscalContracts'
 import {productInvoiceActionSchema,productInvoiceCreateSchema,returnInvoiceCreateSchema,returnInvoiceOriginSchema,type ProductInvoiceAction,type ProductInvoiceCreate,type ReturnInvoiceCreate,type ReturnInvoiceOrigin} from '../../../shared/productInvoiceContracts'
@@ -205,7 +206,7 @@ export async function createProductInvoice(company:number,actor:number,input:Pro
    valor_produtos,valor_total,destinatario_documento,emitente_snapshot,destinatario_snapshot,integracao_snapshot,metadata,criado_por,atualizado_por)
    VALUES($1,$2,$3,$4,$5,'saida','rascunho',$6,$7,$8,$9,$5,$10,$11,$12,$13::jsonb,$14::jsonb,$15::jsonb,$16::jsonb,$17,$17) RETURNING *`,
    [company,sale.sale.cliente_id,data.venda_id,config!.id,tipo,(built.payload as Row).naturezaOperacao,external,config!.provedor,config!.ambiente==='producao'?'producao':'homologacao',
-    built.totais.produtos,built.totais.total,String(sale.customer.documento||'').replace(/\D/g,'')||null,JSON.stringify(issuer(config)),JSON.stringify(sale.customer),
+    built.totais.produtos,built.totais.total,limparDocumento(sale.customer.documento)||null,JSON.stringify(issuer(config)),JSON.stringify(sale.customer),
     JSON.stringify({numeracao:'provedor',payload:built.payload}),JSON.stringify({observacoes:data.observacoes??null,natureza_operacao:data.natureza_operacao??null}),actor]))[0]
   await children(client,company,actor,created,saleLines(sale),built.payload as Row)
   await history(client,company,actor,created,'criada',null,'rascunho')
@@ -581,7 +582,7 @@ export async function createReturnInvoice(company:number,actor:number,input:Retu
    valor_produtos,valor_total,destinatario_documento,emitente_snapshot,destinatario_snapshot,integracao_snapshot,metadata,criado_por,atualizado_por)
    VALUES($1,$2,$3,$4,$5,'nfe','saida','devolucao','rascunho',$6,$7,$8,$9,'nfe',$10,$11,$12,$13::jsonb,$14::jsonb,$15::jsonb,$16::jsonb,$17,$17) RETURNING *`,
    [company,source.entidade_id,source.venda_id,source.compra_id,config!.id,(built.payload as Row).naturezaOperacao,external,config!.provedor,config!.ambiente==='producao'?'producao':'homologacao',
-    built.totais.produtos,built.totais.total,String(source.customer.documento||'').replace(/\D/g,'')||null,JSON.stringify(issuer(config)),JSON.stringify(source.customer),
+    built.totais.produtos,built.totais.total,limparDocumento(source.customer.documento)||null,JSON.stringify(issuer(config)),JSON.stringify(source.customer),
     JSON.stringify({numeracao:'provedor',payload:built.payload}),JSON.stringify({origem:data.origem,observacoes:data.observacoes??null}),actor]))[0]
   await children(client,company,actor,created,source.lines as Row[],built.payload as Row)
   await history(client,company,actor,created,'criada',null,'rascunho',{origem:data.origem})

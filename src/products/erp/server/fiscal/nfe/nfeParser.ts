@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 
 import { XMLParser } from 'fast-xml-parser'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
+import { limparDocumento } from '@/products/erp/shared/cpfCnpj'
 
 // Problemas no XML enviado são do pedido (422 com a mensagem), não falha do servidor.
 const invalida = (mensagem: string) => new ErpDomainError('VALIDATION_ERROR', mensagem, 422)
@@ -84,7 +85,7 @@ function number(value: unknown) {
 }
 
 function documentOf(node: XmlNode) {
-  return string(node.CNPJ || node.CPF).replace(/\D/g, '')
+  return limparDocumento(node.CNPJ || node.CPF)
 }
 
 function dateOf(value: unknown) {
@@ -127,7 +128,7 @@ export function parseNfeXml(xmlValue: unknown): ParsedNfe {
   const firstInstallment = object(array(billing.dup)[0])
   const accessKey = string(info['@_Id'] || protocolInfo.chNFe)
     .replace(/^NFe/, '')
-    .replace(/\D/g, '')
+    .replace(/[^0-9A-Z]/g, '') // a chave leva o CNPJ do emitente, que pode ter letras
 
   if (accessKey.length !== 44) throw invalida('Chave de acesso da NF-e inválida.')
 

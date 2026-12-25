@@ -18,6 +18,7 @@ import {
 import { parseNfeXml } from '@/products/erp/server/fiscal/nfe/nfeParser'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import type { ErpEntityRecord } from '@/products/erp/shared/types'
+import { limparDocumento } from '@/products/erp/shared/cpfCnpj'
 import { assertCommercialReplay as assertOperationReplay, commercialRequest } from '../vendas/commercialIdempotency'
 import { financialCompositionSql } from '../financeiro/financialComposition'
 import { FINANCIAL_CATEGORY_LEAF_SQL, paymentMethodId } from '../financeiro/receivablesPayablesRepository'
@@ -453,15 +454,15 @@ export async function importErpPurchaseInvoice(input: {
     await client.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [`erp:nfe-entrada:${input.tenantId}:${key}`])
     const supplierData = jsonObject(values.fornecedor) as Record<string, unknown>
     const supplierName = optionalText(supplierData.nome)
-    const supplierDocument = text(supplierData.documento).replace(/\D/g, '')
+    const supplierDocument = limparDocumento(supplierData.documento)
     if (!supplierName || !supplierDocument) throw new ErpDomainError('VALIDATION_ERROR', 'Fornecedor da NF-e inválido.')
     const total = money(values.valor_total)
     const issueDate = dateText(values.data_emissao) || erpToday()
-    const recipientDocument = text(values.destinatario_documento).replace(/\D/g, '')
+    const recipientDocument = limparDocumento(values.destinatario_documento)
     if (!recipientDocument) throw new ErpDomainError('VALIDATION_ERROR', 'Destinatario da NF-e não identificado.')
 
     const fiscalConfig = await client.query(
-      `SELECT regexp_replace(cnpj, '\\D', '', 'g') AS cnpj
+      `SELECT upper(regexp_replace(cnpj, '[^0-9A-Za-z]', '', 'g')) AS cnpj
        FROM erp.fiscal_issuer_for_operations($1,$2) AS config(empresa_id,id,cnpj,inscricao_estadual,endereco_codigo_municipio)
        WHERE empresa_id = $1
        ORDER BY id LIMIT 1`,
@@ -486,7 +487,7 @@ export async function importErpPurchaseInvoice(input: {
 
     let supplierResult = await client.query(
       `SELECT id, nome, documento, eh_fornecedor FROM erp.entidades
-       WHERE empresa_id = $1 AND regexp_replace(COALESCE(documento, ''), '\\D', '', 'g') = $2
+       WHERE empresa_id = $1 AND upper(regexp_replace(COALESCE(documento, ''), '[^0-9A-Za-z]', '', 'g')) = $2
          AND excluido_em IS NULL LIMIT 1`,
       [input.tenantId, supplierDocument],
     )

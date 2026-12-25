@@ -3,6 +3,7 @@
 // O emitente (CNPJ, IE, endereço, certificado, CSC) fica na conta da empresa no provedor; aqui só se confere o mínimo.
 // Os nomes dos campos são os do provedor atual (Notaas), mas o pedido só sai pelo adaptador.
 
+import {limparDocumento} from '../../../shared/cpfCnpj'
 import {findIbsCbsClassification,ibsCbsRates,IBSCBS_TAXED_CST} from '../../../shared/ibsCbs'
 import {matchFiscalRule,productWithRule,ruleItemFields} from './fiscalRules'
 
@@ -80,7 +81,7 @@ export function buildNfePayload(input:NfeInput){
  // Emitente: o provedor tem o cadastro completo; conferimos o que muda a nota.
  if(!input.config)error('emitente','Cadastre os dados fiscais da empresa (CNPJ, inscrição estadual, regime e endereço).')
  else{
-  if(digits(config.cnpj).length!==14)error('emitente.cnpj','CNPJ da empresa ausente nos dados fiscais.')
+  if(limparDocumento(config.cnpj).length!==14)error('emitente.cnpj','CNPJ da empresa ausente nos dados fiscais.')
   if(!digits(config.inscricao_estadual))error('emitente.ie','Informe a inscrição estadual da empresa nos dados fiscais (obrigatória na NF-e).')
   if(!/^[A-Z]{2}$/.test(str(config.endereco_uf).toUpperCase()))error('emitente.uf','Informe a UF da empresa nos dados fiscais.')
   if(!regime||regime==='outro')error('emitente.regime','Informe o regime tributário da empresa.')
@@ -88,7 +89,7 @@ export function buildNfePayload(input:NfeInput){
  const emitterUf=str(config.endereco_uf).toUpperCase()
 
  // Destinatário. Na NFC-e é opcional (consumidor sem identificação); se houver documento, vai.
- const customer=input.customer,document=digits(customer.documento),isCompany=document.length===14
+ const customer=input.customer,document=limparDocumento(customer.documento),isCompany=document.length===14
  const docOk=document.length===11||document.length===14
  const address=customer,uf=str(address.uf).toUpperCase(),cMun=digits(address.codigo_municipio)
  const fullAddress=Boolean(str(address.logradouro)&&str(address.bairro)&&/^\d{7}$/.test(cMun)&&str(address.cidade)&&/^[A-Z]{2}$/.test(uf))
@@ -202,7 +203,7 @@ export function buildNfePayload(input:NfeInput){
 
  // Transporte (só NF-e).
  const freightMode=FREIGHT[str(input.sale.modalidade_frete)]??(Number(input.sale.frete||0)>0?0:9)
- const carrier=input.carrier,carrierDoc=digits(carrier?.documento)
+ const carrier=input.carrier,carrierDoc=limparDocumento(carrier?.documento)
  const volumes=Number(input.sale.volumes||0)
  const transporte={modalidadeFrete:nfce?9:freightMode,
   ...(!nfce&&carrier&&(carrierDoc.length===11||carrierDoc.length===14)?{transportadora:{...(carrierDoc.length===14?{cnpj:carrierDoc}:{cpf:carrierDoc}),nome:str(carrier.nome).slice(0,60),

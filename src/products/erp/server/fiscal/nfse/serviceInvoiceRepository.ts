@@ -14,7 +14,8 @@ import type {FiscalProviderResult} from '../../../shared/fiscalContracts'
 import {noteScope,readFiscalConfig} from '../acesso'
 import {providerCredential,recordCredentialTest} from '../credenciais'
 import {danfseName,readOfficialDocument,renderStoredDanfse,storeOfficialDocuments} from '../documentosOficiais'
-import {buildDps,nfseAccessKey,simulatedNfseXml} from './dps'
+import {limparDocumento} from '../../../shared/cpfCnpj'
+import {buildDps,municipioDoCliente,nfseAccessKey,simulatedNfseXml,tomadorAddress} from './dps'
 import {PROVEDOR_GOVERNO,rotaDaEmpresa} from './rotaEmissao'
 import {openFiscalCertificate} from '../certificados'
 import {montarXmlDps,type OpcoesGoverno} from '../governo/xmlDps'
@@ -248,7 +249,7 @@ async function prepareDps(client:SQLClient,company:number,row:Row,detail:Awaited
  }
  const built=buildDps({ambiente:ambienteOf(row),serie,numero,competencia:data.data_competencia,emitidaEm:new Date().toISOString(),hoje:erpToday(),
   municipioPrestacao:data.codigo_municipio_prestacao,config,customer,items:totals.items.map(item=>({...item,servico:services.find(s=>Number(s.id)===item.item_id)||{}})),
-  totals,aliquotaIss:data.aliquota_iss,issRetido:data.iss_retido,retencoesFederais:totals.retencoes_federais,observacoes:data.observacoes})
+  totals,aliquotaIss:data.aliquota_iss,issRetido:data.iss_retido,retencoesFederais:totals.retencoes_federais,observacoes:data.observacoes,governo})
  if(built.issues.length)throw new ErpDomainError('VALIDATION_ERROR',`A nota tem ${built.issues.length} campo(s) que o provedor recusaria: ${built.issues.map(i=>i.mensagem).join(' ')}`,422,{campos:built.issues})
  // Regras do governo além das do ERP (ex.: percentual de tributos, MEI sem retenção): recusadas antes do envio.
  const governoOpcoes=governo?opcoesGoverno(config):null
@@ -601,12 +602,13 @@ export async function suggestServiceInvoiceFields(company:number,clienteId:numbe
  return withTransaction(async client=>{
   const [config,customer]=await Promise.all([fiscalConfig(client,company),fiscalCustomer(client,company,clienteId,false)])
   if(!customer)throw new ErpDomainError('NOT_FOUND','Cliente não encontrado nesta empresa.',404)
-  const avisos:string[]=[],documento=String(customer.documento||'').replace(/\D/g,'')
+  const avisos:string[]=[],documento=limparDocumento(customer.documento)
   if(![11,14].includes(documento.length))avisos.push('O cliente está sem CPF/CNPJ no cadastro; a nota exige o documento do tomador.')
-  const doCliente=/^\d{7}$/.test(String(customer.codigo_municipio||''))
-  if(!doCliente)avisos.push(customer.cidade?`O endereço do cliente (${customer.cidade}${customer.uf?'/'+customer.uf:''}) está sem o código do município: confira o CEP no cadastro. Usamos o município da empresa.`
+  const codigoCliente=municipioDoCliente(customer),doCliente=Boolean(codigoCliente)
+  if(!doCliente)avisos.push(customer.cidade?`O endereço do cliente (${customer.cidade}${customer.uf?'/'+customer.uf:''}) não corresponde a um município: confira a cidade e a UF no cadastro. Usamos o município da empresa.`
    :'O cliente está sem endereço no cadastro. Usamos o município da empresa como local da prestação.')
-  const municipio=doCliente?{codigo:String(customer.codigo_municipio),nome:String(customer.cidade||''),uf:String(customer.uf||''),origem:'cliente' as const}
+  else if(!tomadorAddress(customer))avisos.push('O endereço do cliente está incompleto: sem CEP e logradouro, a nota sai sem o endereço dele.')
+  const municipio=doCliente?{codigo:codigoCliente,nome:String(customer.cidade||''),uf:String(customer.uf||''),origem:'cliente' as const}
    :/^\d{7}$/.test(String(config?.endereco_codigo_municipio||''))?{codigo:String(config!.endereco_codigo_municipio),nome:String(config!.endereco_municipio||''),uf:String(config!.endereco_uf||''),origem:'empresa' as const}:null
   if(!municipio)avisos.push('Cadastre o município da empresa nos dados fiscais.')
   // MEI: sem alíquota (o ISS vai no DAS).

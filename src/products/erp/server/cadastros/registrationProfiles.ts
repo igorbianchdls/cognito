@@ -1,5 +1,6 @@
 // Campos completos dos cadastros (padrão de mercado): pessoa (fiscal, endereço, cobrança, papéis), produto (fiscal,
 // pesos e dimensões, estoque máximo, centro de custo) e serviço (tipo e centro de custo). Grava só as chaves enviadas,
+import { indicadorNfse } from '@/products/erp/shared/indicadorOperacao'
 import { findIbsCbsClassification, SIMPLES_ACTIVITY_CODES } from '@/products/erp/shared/ibsCbs'
 // então clientes da API que mandam apenas os campos básicos não apagam o resto.
 import type { SQLClient } from '@/lib/postgres'
@@ -171,6 +172,10 @@ export async function saveServiceProfile(client: Query, tenantId: number, id: nu
   if (has(values, 'centro_custo_id')) sets.push(['centro_custo_id', await costCenter(client, tenantId, values.centro_custo_id)])
   // NFS-e: IBS/CBS e o indicador da operação (cIndOp).
   ibsCbs(values, sets)
-  fixedDigits(values, sets, 'ibscbs_indicador_operacao', 6, 'Indicador da operação do IBS/CBS')
+  if (has(values, 'ibscbs_indicador_operacao')) {
+    const code = String(values.ibscbs_indicador_operacao ?? '').replace(/\D/g, '')
+    if (code && !indicadorNfse(code)) fail('Indicador da operação do IBS/CBS não aceito na NFS-e: escolha um da tabela oficial.')
+    sets.push(['ibscbs_indicador_operacao', code || null])
+  }
   await applyUpdate(client, 'servicos', tenantId, id, sets)
 }

@@ -9,6 +9,7 @@ import {ErpWorkspaceHeader} from '../../components/ErpWorkspaceChrome'
 import {ErpChoice} from '../../components/ErpChoice'
 import {ErpTaxClassificationSelect} from '../../components/ErpTaxClassificationSelect'
 import {parseErpResponse,ErpRequestError} from '../../services/erpProfessionalClient'
+import {limparDocumento} from '../../../shared/cpfCnpj'
 import {SIMPLES_ACTIVITY_CODES} from '../../../shared/ibsCbs'
 import {FiscalCertificateSection} from './FiscalCertificateSection'
 import {FiscalProviderSection} from './FiscalProviderSection'
@@ -136,7 +137,7 @@ export function FiscalSettingsPage(){
     <fieldset disabled={busy||loading} className="grid gap-4 sm:grid-cols-2">
      <div className="grid content-start gap-1.5">
       {field('cnpj','CNPJ',{placeholder:'00.000.000/0000-00'})}
-      <Button type="button" variant="outline" size="sm" className="justify-self-start" disabled={lookingUp||form.cnpj.replace(/\D/g,'').length!==14} onClick={()=>void fillFromCnpj()}>
+      <Button type="button" variant="outline" size="sm" className="justify-self-start" disabled={lookingUp||limparDocumento(form.cnpj).length!==14} onClick={()=>void fillFromCnpj()}>
        {lookingUp?<Loader2 className="size-4 animate-spin"/>:null}Buscar na Receita</Button>
      </div>
      {field('razao_social','Razão social')}{field('nome_fantasia','Nome fantasia')}

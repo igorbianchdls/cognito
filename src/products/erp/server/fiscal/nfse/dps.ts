@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto'
 import { validarCompetencia } from '../../../regras/notas-servico'
 import { findIbsCbsClassification } from '../../../shared/ibsCbs'
+import { CST_SEM_INDICADOR } from '../../../shared/indicadorOperacao'
+import { limparDocumento, validCnpj, validCpf } from '../../../shared/cpfCnpj'
+import { codigoMunicipioIbge } from '../governo/municipiosIbge'
 
 // DPS (Declaração de Prestação de Serviço) no formato da NFS-e Nacional. É o pedido que um provedor real recebe:
 // a simulação monta e valida exatamente este conteúdo; ligar o provedor real passa a ser só trocar o adaptador.
@@ -13,33 +16,13 @@ export type FederalRetentions = { irrf?: number; inss?: number; pis?: number; co
 const digits = (value: unknown) => String(value ?? '').replace(/\D/g, '')
 const money = (value: number) => Math.round(value * 100) / 100
 
-export function validCnpj(value: unknown) {
-  const cnpj = digits(value)
-  if (cnpj.length !== 14 || /^(\d)\1+$/.test(cnpj)) return false
-  const check = (size: number) => {
-    let sum = 0, weight = size - 7
-    for (let i = 0; i < size; i++) { sum += Number(cnpj[i]) * weight--; if (weight < 2) weight = 9 }
-    const rest = sum % 11
-    return rest < 2 ? 0 : 11 - rest
-  }
-  return check(12) === Number(cnpj[12]) && check(13) === Number(cnpj[13])
-}
+/** Código IBGE do município do cliente: o do cadastro ou, sem ele, o da cidade e UF. '' se não achar. */
+export const municipioDoCliente = (customer: Row) => /^\d{7}$/.test(String(customer.codigo_municipio || '')) ? String(customer.codigo_municipio)
+  : codigoMunicipioIbge(customer.cidade, customer.uf)
 
-export function validCpf(value: unknown) {
-  const cpf = digits(value)
-  if (cpf.length !== 11 || /^(\d)\1+$/.test(cpf)) return false
-  const check = (size: number) => {
-    let sum = 0
-    for (let i = 0; i < size; i++) sum += Number(cpf[i]) * (size + 1 - i)
-    const rest = (sum * 10) % 11
-    return rest === 10 ? 0 : rest
-  }
-  return check(9) === Number(cpf[9]) && check(10) === Number(cpf[10])
-}
-
-// Endereço nacional do tomador (opcional no leiaute): só vai quando há código IBGE, CEP e logradouro.
-function tomadorAddress(customer: Row) {
-  const cMun = String(customer.codigo_municipio || ''), cep = digits(customer.cep), xLgr = String(customer.logradouro || '').trim()
+/** Endereço nacional do tomador (opcional no leiaute): só vai quando há município, CEP e logradouro. */
+export function tomadorAddress(customer: Row) {
+  const cMun = municipioDoCliente(customer), cep = digits(customer.cep), xLgr = String(customer.logradouro || '').trim()
   if (!/^\d{7}$/.test(cMun) || cep.length !== 8 || !xLgr) return null
   return { endNac: { cMun, CEP: cep }, xLgr: xLgr.slice(0, 255), nro: String(customer.numero || 'S/N').trim().slice(0, 60) || 'S/N',
     ...(customer.complemento ? { xCpl: String(customer.complemento).trim().slice(0, 156) } : {}), xBairro: String(customer.bairro || '-').trim().slice(0, 60) || '-' }
@@ -49,17 +32,15 @@ const SIMPLES = ['simples_nacional', 'simples_nacional_excesso', 'mei']
 // opSimpNac do leiaute: 1 não optante, 2 MEI, 3 ME/EPP optante.
 const simplesOption = (regime: unknown) => regime === 'mei' ? 2 : SIMPLES.includes(String(regime)) ? 3 : 1
 
-// CST do IBS/CBS em que o indicador da operação (cIndOp) não vai (regra E0859 da NT-009).
-const CST_SEM_INDICADOR = ['400', '410', '820']
 /** Grupo IBSCBS do DPS (NT-009): com a classificação do serviço ou, sem ela, a padrão dos dados fiscais da empresa; sem
  * nenhuma das duas, o provedor usa o padrão configurado nele ou a tabela oficial (Anexo VIII). */
-export function ibsCbsGroup(rawServices: Row[], regime: unknown, consumidorFinal: boolean, defaults: { cst?: unknown; classificacao?: unknown } = {}) {
+export function ibsCbsGroup(rawServices: Row[], regime: unknown, consumidorFinal: boolean, defaults: { cst?: unknown; classificacao?: unknown } = {}, incluirMei = false) {
   const issues: DpsIssue[] = []
   const hasDefault = Boolean(defaults.cst && defaults.classificacao)
   const services = rawServices.map(service => service.ibscbs_cst || service.ibscbs_classificacao || !hasDefault ? service
     : { ...service, ibscbs_cst: defaults.cst, ibscbs_classificacao: defaults.classificacao })
   const filled = services.filter(service => service.ibscbs_cst || service.ibscbs_classificacao || service.ibscbs_indicador_operacao)
-  if (!filled.length || regime === 'mei') return { group: null, issues }
+  if (!filled.length || (regime === 'mei' && !incluirMei)) return { group: null, issues }
   const signature = (service: Row) => [service.ibscbs_cst, service.ibscbs_classificacao, service.ibscbs_indicador_operacao].map(value => String(value || '')).join('|')
   if (filled.length !== services.length || new Set(services.map(signature)).size > 1)
     issues.push({ campo: 'IBSCBS', mensagem: 'Todos os serviços da nota precisam ter a mesma classificação de IBS/CBS no cadastro (ou nenhum).' })
@@ -85,6 +66,8 @@ export type DpsInput = {
   items: Array<{ descricao: string; quantidade: number; valor_unitario: number; desconto: number; total: number; servico: Row }>
   totals: { total: number; valor_iss: number; retencao_iss: number }; aliquotaIss: number; issRetido: boolean
   retencoesFederais: FederalRetentions; observacoes?: string
+  /** Nota pela API do governo: a partir de 2027 o IBS/CBS vai também na nota do MEI, se o serviço tiver classificação. */
+  governo?: boolean
 }
 
 // Monta o DPS e devolve todos os problemas que um provedor real recusaria (por campo do leiaute).
@@ -104,7 +87,7 @@ export function buildDps(input: DpsInput) {
     require(/^\d{7}$/.test(String(config.endereco_codigo_municipio || '')), 'prest.end.cMun', 'Código IBGE do município da empresa deve ter 7 dígitos.')
   }
   // Tomador.
-  const document = digits(input.customer.documento)
+  const document = limparDocumento(input.customer.documento)
   const isCompany = document.length === 14
   require(isCompany ? validCnpj(document) : validCpf(document), isCompany ? 'toma.CNPJ' : 'toma.CPF', 'CPF/CNPJ do cliente ausente ou inválido. Se o cadastro foi corrigido depois de criar o rascunho, edite a nota para atualizar o cliente.')
   require(Boolean(String(input.customer.nome || '').trim()), 'toma.xNome', 'Informe o nome do cliente.')
@@ -128,8 +111,10 @@ export function buildDps(input: DpsInput) {
   if (federalTotal > 0) require(isCompany, 'valores.trib.tribFed', 'Retenções federais só se aplicam a tomador pessoa jurídica.')
   const retained = money(input.totals.retencao_iss + federalTotal)
   require(retained < input.totals.total, 'valores', 'As retenções não podem ser maiores que o valor dos serviços.')
-  // IBS/CBS (LC 214/2025): classificação do cadastro do serviço. Todos os serviços da nota com a mesma; MEI fica fora.
-  const ibsCbs = ibsCbsGroup(services, config.regime_tributario, !isCompany, { cst: config.ibscbs_cst_padrao, classificacao: config.ibscbs_classificacao_padrao })
+  // IBS/CBS (LC 214/2025): classificação do cadastro do serviço. Todos os serviços da nota com a mesma; MEI fica fora,
+  // menos na API do governo a partir de 2027 (o que falta completar é conferido em governo/xmlDps.ts).
+  const ibsCbs = ibsCbsGroup(services, config.regime_tributario, !isCompany, { cst: config.ibscbs_cst_padrao, classificacao: config.ibscbs_classificacao_padrao },
+    Boolean(input.governo) && input.competencia >= '2027-01-01')
   for (const issue of ibsCbs.issues) issues.push(issue)
 
   const description = input.items.map(item => `${item.descricao} — ${item.quantidade} x ${item.valor_unitario.toFixed(2)}${item.desconto ? ` (desconto ${item.desconto.toFixed(2)})` : ''}`).join('; ')
@@ -139,7 +124,7 @@ export function buildDps(input: DpsInput) {
       tpAmb: input.ambiente === 'producao' ? 1 : 2, dhEmi: input.emitidaEm, verAplic: 'cognito-erp', serie: input.serie, nDPS: input.numero,
       dCompet: input.competencia, tpEmit: 1, cLocEmi: String(config.endereco_codigo_municipio || ''),
       prest: {
-        CNPJ: digits(config.cnpj), IM: digits(config.inscricao_municipal) || undefined, xNome: config.razao_social,
+        CNPJ: limparDocumento(config.cnpj), IM: digits(config.inscricao_municipal) || undefined, xNome: config.razao_social,
         end: { endNac: { cMun: config.endereco_codigo_municipio, CEP: digits(config.endereco_cep) }, xLgr: config.endereco_logradouro, nro: config.endereco_numero, xBairro: config.endereco_bairro },
         regTrib: { opSimpNac: simplesOption(config.regime_tributario), regEspTrib: 0 },
       },
@@ -171,7 +156,7 @@ export function buildDps(input: DpsInput) {
 // código numérico e dígito verificador. Na simulação o código numérico vem de um hash estável.
 export function nfseAccessKey(input: { municipio: string; ambiente: 'homologacao' | 'producao'; cnpj: string; numero: number; competencia: string; semente: string }) {
   const code = String(parseInt(createHash('sha256').update(input.semente).digest('hex').slice(0, 8), 16) % 1e9).padStart(9, '0')
-  const base = `${input.municipio.padStart(7, '0')}${input.ambiente === 'producao' ? 1 : 2}2${digits(input.cnpj).padStart(14, '0')}${String(input.numero).padStart(13, '0')}${input.competencia.slice(2, 4)}${input.competencia.slice(5, 7)}${code}`
+  const base = `${input.municipio.padStart(7, '0')}${input.ambiente === 'producao' ? 1 : 2}2${limparDocumento(input.cnpj).padStart(14, '0')}${String(input.numero).padStart(13, '0')}${input.competencia.slice(2, 4)}${input.competencia.slice(5, 7)}${code}`
   let sum = 0, weight = 2
   for (let i = base.length - 1; i >= 0; i--) { sum += Number(base[i]) * weight; weight = weight === 9 ? 2 : weight + 1 }
   const dv = sum % 11 < 2 ? 0 : 11 - (sum % 11)
