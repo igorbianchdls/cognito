@@ -17,6 +17,7 @@ Um produto só com o atendimento (WhatsApp, Instagram e Messenger, com a equipe)
   - A lista carrega 50 conversas por vez (filtros, busca e ordem feitos no banco) e o chat as 50 mensagens mais recentes, com "Carregar mensagens anteriores" ao rolar para cima. As regras ficam em `frontend/atendimento/caixaDeEntrada.ts` (teste: `pnpm crm:caixa-de-entrada`).
 - **Servidor** (`server/`, organizado por domínio; mapa em `server/README.md`):
   - `atendimento/meta.ts`: lê os webhooks da Meta (WhatsApp Cloud API, Instagram, Messenger), confere a assinatura, envia texto e baixa anexos pela Graph API.
+  - `atendimento/evolution.ts` e `qrcode.ts`: WhatsApp por QR Code pela Evolution API (não oficial). O canal tem `provider = 'evolution'` e guarda quem aceitou o risco e quando; o código nunca vai para o banco. Sem janela de 24 h para a equipe; disparos e modelos são recusados; automações só respondem quem escreveu nas últimas 24 h, com limite (`LIMITE_AUTOMATICO` em `send.ts`). O relógio confere as conexões a cada 5 minutos e avisa no sino quem resolve.
   - `atendimento/ingest.ts`: transforma o webhook em contato, conversa e mensagem (sem duplicar entregas repetidas); status só avança.
   - `atendimento/actions.ts`: responder (com a janela de 24 h da Meta), conectar WhatsApp, canal de teste.
   - `core/crypto.ts`: AES-256-GCM para os tokens.
@@ -36,6 +37,7 @@ Um produto só com o atendimento (WhatsApp, Instagram e Messenger, com a equipe)
 - `INBOX_META_APP_SECRET`: chave secreta do app da Meta (confere a assinatura do webhook). Sem ela, o webhook recusa tudo.
 - `INBOX_META_VERIFY_TOKEN`: texto qualquer, o mesmo cadastrado no app da Meta em Webhooks. O endereço do webhook é `https://<domínio>/api/crm/webhook/meta`; assine `messages` no WhatsApp e `messages` e `messaging_postbacks` no Instagram e no Messenger.
 - Opcional: `INBOX_META_GRAPH_URL` (padrão `https://graph.facebook.com/v23.0`).
+- `INBOX_EVOLUTION_URL` e `INBOX_EVOLUTION_KEY`: endereço (HTTPS) e chave geral (`AUTHENTICATION_API_KEY`) do servidor da Evolution API. Sem elas, "WhatsApp por QR Code" aparece como "Em breve".
 
 Enquanto não houver app da Meta, o **canal de teste** permite usar tudo: cria uma conversa de exemplo e simula mensagens de clientes.
 
@@ -55,3 +57,14 @@ Enquanto não houver app da Meta, o **canal de teste** permite usar tudo: cria u
 - Regras automáticas de vendas (`server/vendas/regrasVendas.ts`), lembretes no sino e por e-mail com resumo diário (`server/vendas/lembretes.ts`) e formulários de captura (`server/vendas/formularios.ts`, página pública `/f/<token>`, envio em `/api/crm/formulario/<token>`), todos no relógio de um minuto.
 - Visibilidade "proprios" (cada vendedor vê os seus negócios e atividades; donos e administradores veem tudo), metas e relatório de vendas (`server/vendas/operacoesPacote.ts`).
 - Testes: `crm:api-smoke`, `crm:vendas-smoke`, `crm:volume` (50 mil contatos) e `crm:ui` (Playwright).
+
+## Servidor da Evolution API (WhatsApp por QR Code)
+
+A Evolution precisa ficar ligada o tempo todo, então não roda na Vercel: é um servidor à parte com Docker (imagem `evoapicloud/evolution-api`), Postgres e Redis próprios e HTTPS na frente. Fixe uma versão testada em vez de `latest`.
+
+1. No servidor: `AUTHENTICATION_API_KEY` longa e aleatória, `SERVER_URL` com o endereço HTTPS, `DATABASE_SAVE_DATA_NEW_MESSAGE=true` (o Otto baixa os arquivos recebidos pelo id da mensagem) e `CACHE_REDIS_ENABLED=true`. Não exponha Postgres nem Redis, e faça cópia do banco: ele tem as sessões dos números.
+2. Da versão 2.4.0 em diante, ative a instalação no servidor de licenças da Evolution (`/manager/login`); antes disso ela responde 503.
+3. Na Vercel: `INBOX_EVOLUTION_URL` e `INBOX_EVOLUTION_KEY`. O endereço dos avisos (`/api/crm/webhook/evolution`) e a assinatura são configurados pelo Otto em cada número. Trocar `INBOX_CREDENTIAL_KEY` invalida essas assinaturas: os números precisam ser desconectados e lidos de novo.
+4. A licença pede que o uso da Evolution API seja visível: o aviso está no cartão de Canais; não remova.
+
+`pnpm crm:qrcode-smoke` testa o caminho com um servidor de mentira, montado a partir do código-fonte da Evolution. Antes de liberar para clientes, confira com um servidor e um número de verdade.

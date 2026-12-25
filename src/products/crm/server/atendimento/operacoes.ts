@@ -125,9 +125,9 @@ export const OPERACOES_ATENDIMENTO: OperacaoCrm[] = [
     descricao: 'Números de WhatsApp, contas do Instagram, páginas do Messenger e canais de teste conectados, com a situação de cada um.',
     entrada: () => z.object({}).strict(),
     executar: x => comoPessoa(x, async q => {
-      const rows = await q<{ id: string; kind: ChannelKind; name: string; display: string | null; status: string; last_error: string | null }>(
-        'SELECT id, kind, name, display, status, last_error FROM crm.channels WHERE workspace_id = $1 ORDER BY created_at', [x.p.orgId])
-      return { canais: rows.map(c => semVazios({ id: c.id, tipo: CHANNEL_LABEL[c.kind], nome: c.name, numero_ou_conta: c.display, situacao: c.status, erro: c.status !== 'conectado' ? c.last_error : undefined })), link: `${x.origem}/atendimento/canais` }
+      const rows = await q<{ id: string; kind: ChannelKind; name: string; display: string | null; status: string; last_error: string | null; provider: string }>(
+        'SELECT id, kind, name, display, status, last_error, provider FROM crm.channels WHERE workspace_id = $1 ORDER BY created_at', [x.p.orgId])
+      return { canais: rows.map(c => semVazios({ id: c.id, tipo: CHANNEL_LABEL[c.kind], nome: c.name, numero_ou_conta: c.display, conexao: c.kind === 'teste' ? undefined : c.provider === 'evolution' ? 'QR Code (não oficial)' : 'oficial da Meta', situacao: c.status, erro: c.status !== 'conectado' ? c.last_error : undefined })), link: `${x.origem}/atendimento/canais` }
     }) }),
 
   op({ id: 'canais.simular', ferramenta: 'crm_simular_mensagem', grupo: 'Atendimento', titulo: 'Simular mensagem de cliente', metodo: 'POST', caminho: '/canais/{id}/simular', escopo: 'escrita',

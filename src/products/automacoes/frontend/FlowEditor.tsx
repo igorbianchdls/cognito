@@ -133,7 +133,7 @@ function Editor({ flowId }: { flowId: string }) {
       supabase().from('flows').select('id, name, status, draft, graph, version').eq('id', flowId).maybeSingle(),
       supabase().from('tags').select('id, name, color').eq('workspace_id', orgId).order('name'),
       supabase().from('flows').select('id, name').eq('workspace_id', orgId).neq('id', flowId).order('name'),
-      supabase().from('channels').select('id, kind, name, external_id, display, status, last_error, created_at').eq('workspace_id', orgId).order('created_at'),
+      supabase().from('channels').select('id, kind, name, external_id, display, status, provider, last_error, created_at').eq('workspace_id', orgId).order('created_at'),
       supabase().from('flow_events').select('node_id, kind, detail').eq('flow_id', flowId).gte('created_at', since).limit(20000),
       supabase().from('pipelines').select('id, name, pipeline_stages(id, name, position)').eq('workspace_id', orgId).order('position'),
       supabase().from('email_templates').select('id, name, subject').eq('workspace_id', orgId).order('name'),
@@ -146,7 +146,8 @@ function Editor({ flowId }: { flowId: string }) {
       if (!row) { setMessage({ text: 'Automação não encontrada.', error: true }); return }
       setFlow(row); setGraph(row.draft); setName(row.name)
       setCtx({ tags: (t.data ?? []) as Tag[], flows: (fl.data ?? []) as Ctx['flows'], emails: (em.data ?? []) as Ctx['emails'], waTemplates: (wt.data ?? []) as Ctx['waTemplates'],
-        channels: (ch.data ?? []) as Channel[], segments: (sg.data ?? []) as Ctx['segments'], forms: (fo.data ?? []) as Ctx['forms'],
+        // Os blocos de modelo aprovado só saem pelo número oficial; os gatilhos usam a lista completa.
+        channels: ((ch.data ?? []) as Channel[]).filter(c => c.provider !== 'evolution'), segments: (sg.data ?? []) as Ctx['segments'], forms: (fo.data ?? []) as Ctx['forms'],
         pipelines: ((pl.data ?? []) as { id: string; name: string; pipeline_stages: { id: string; name: string; position: number }[] }[]).map(p => ({ id: p.id, name: p.name, stages: [...p.pipeline_stages].sort((a, b) => a.position - b.position) })) })
       setChannels((ch.data ?? []) as Channel[])
       const s: Stats = {}

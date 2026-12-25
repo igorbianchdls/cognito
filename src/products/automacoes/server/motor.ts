@@ -216,6 +216,8 @@ async function resume(d: EngineDeps, run: Run, text: string) {
   if (!graph || !node) { await save(d, run, { status: 'cancelado' }); return false }
   if (node.type === 'mensagem' && node.botoes?.length) {
     const hit = node.botoes.find(b => norm(b.label) === norm(text)) ?? node.botoes.find(b => norm(text).startsWith(norm(b.label)))
+      // Sem botões de verdade (WhatsApp por QR Code) as opções vão numeradas: "2" é a segunda.
+      ?? (/^\d{1,2}$/.test(text.trim()) ? node.botoes[Number(text.trim()) - 1] : undefined)
     if (!hit) { await save(d, run, { status: 'concluido' }); await event(d, run, node.id, 'saiu', text); return false }
     await event(d, run, node.id, 'clicou', hit.label)
     run.node_id = hit.next ?? null

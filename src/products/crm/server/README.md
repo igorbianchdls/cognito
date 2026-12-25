@@ -5,7 +5,7 @@ Organizado por domínio desde dezembro de 2026. Antes de criar um arquivo, veja 
 | Pasta | O que tem |
 | --- | --- |
 | `core/` | Base usada por todos: conexão com o banco e transações como a pessoa (`db.ts`), erros e quem pede nas rotas (`http.ts`), cifra dos tokens dos canais (`crypto.ts`), aviso no sino do Otto (`sino.ts`). Não importa nenhuma outra pasta. |
-| `atendimento/` | WhatsApp, Instagram e Messenger: webhooks da Meta (`meta.ts`, `webhooks.ts`), entrada de mensagens e comentários (`ingest.ts`), envio (`send.ts`), ações da caixa de entrada (`actions.ts`), anexos (`media.ts`), equipes e distribuição (`teams.ts`), IA (`ai.ts`), saúde e configuração (`saude.ts`). Não importa `vendas/`: uma empresa que só usa o atendimento não carrega o pacote de vendas. |
+| `atendimento/` | WhatsApp, Instagram e Messenger: webhooks da Meta (`meta.ts`, `webhooks.ts`), WhatsApp por QR Code (`evolution.ts`, `qrcode.ts`), entrada de mensagens e comentários (`ingest.ts`), envio (`send.ts`), ações da caixa de entrada (`actions.ts`), anexos (`media.ts`), equipes e distribuição (`teams.ts`), IA (`ai.ts`), saúde e configuração (`saude.ts`). Não importa `vendas/`: uma empresa que só usa o atendimento não carrega o pacote de vendas. |
 | `contatos/` | Segmentos (`segments.ts`, o filtro dos contatos, usado também pelas Automações como públicos) e pontuação (`pontuacao.ts`). |
 | `vendas/` | Negócios mexidos pelo sistema (`deals.ts`), regras automáticas (`regrasVendas.ts`), formulários de captura (`formularios.ts`), lembretes das atividades (`lembretes.ts`). |
 | `integracoes/` | Vendas das plataformas (Hotmart, Kiwify, Eduzz, Stripe: `sales.ts`), ponte com o ERP (`erp.ts`), webhooks de saída (`webhooksSaida.ts`). |

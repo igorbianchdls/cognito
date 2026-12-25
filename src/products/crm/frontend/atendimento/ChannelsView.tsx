@@ -5,10 +5,11 @@ import { useAuth } from '@clerk/nextjs'
 import { Card, Notice, Page } from '@/products/analytics/frontend/ui'
 import { CHANNEL_LABEL } from '../../shared/rules'
 import { deniedMessage, post, supabase, type Channel } from '../data'
+import { CartaoQr, JanelaQr } from './ConectarQr'
 import { IntegrationsCard } from '../integracoes/IntegrationsCard'
 
 const STATUS: Record<Channel['status'], { label: string; cls: string }> = {
-  conectado: { label: 'Conectado', cls: 'bg-[#e8f7ee] text-[#166534]' }, erro: { label: 'Com erro', cls: 'bg-[#fdf2f2] text-[#8a2b2b]' }, desconectado: { label: 'Desconectado', cls: 'bg-[#f3f3f3] text-[#555]' },
+  conectado: { label: 'Conectado', cls: 'bg-[#e8f7ee] text-[#166534]' }, conectando: { label: 'Falta ler o código', cls: 'bg-[#fff6e0] text-[#7a5a10]' }, erro: { label: 'Com erro', cls: 'bg-[#fdf2f2] text-[#8a2b2b]' }, desconectado: { label: 'Desconectado', cls: 'bg-[#f3f3f3] text-[#555]' },
 }
 const input = 'mt-1 h-9 w-full rounded-lg border border-[#e2e2e2] px-3 text-[14px] text-[#111]'
 
@@ -23,15 +24,18 @@ export function ChannelsView() {
   const [showWa, setShowWa] = useState(false)
   // null enquanto carrega ou se não deu para saber; false = o Otto ainda não recebe mensagens da Meta.
   const [metaPronta, setMetaPronta] = useState<boolean | null>(null)
+  // O mesmo para o servidor do WhatsApp por QR Code.
+  const [qrPronto, setQrPronto] = useState<boolean | null>(null)
+  const [qr, setQr] = useState<Omit<Parameters<typeof JanelaQr>[0], 'onConectado' | 'onFechar'> | null>(null)
   useEffect(() => {
     let live = true
-    void fetch('/api/crm/configuracao').then(r => (r.ok ? r.json() : null)).then((d: { meta: boolean } | null) => { if (live && d) setMetaPronta(d.meta) }).catch(() => undefined)
+    void fetch('/api/crm/configuracao').then(r => (r.ok ? r.json() : null)).then((d: { meta: boolean; qrcode: boolean } | null) => { if (live && d) { setMetaPronta(d.meta); setQrPronto(d.qrcode) } }).catch(() => undefined)
     return () => { live = false }
   }, [])
 
   const fetchAll = useCallback(async () => {
     if (!orgId) return null
-    const { data } = await supabase().from('channels').select('id, kind, name, external_id, display, status, last_error, created_at').eq('workspace_id', orgId).order('created_at')
+    const { data } = await supabase().from('channels').select('id, kind, name, external_id, display, status, provider, last_error, created_at').eq('workspace_id', orgId).order('created_at')
     return (data ?? []) as Channel[]
   }, [orgId])
   useEffect(() => {
@@ -53,15 +57,17 @@ export function ChannelsView() {
       {message ? <div role={message.error ? 'alert' : 'status'} className={`mb-4 rounded-xl border px-4 py-3 text-[14px] ${message.error ? 'border-[#f3d2d2] bg-[#fdf6f6] text-[#8a2b2b]' : 'border-[#ececec] bg-white'}`}>{message.text}</div> : null}
 
       <div className="grid gap-3">
-        {!channels.length ? <Notice>{metaPronta === false ? 'Nenhum canal ainda. Crie um canal de teste para conhecer o atendimento.' : 'Nenhum canal ainda. Conecte um número de WhatsApp ou comece por um canal de teste.'}</Notice> : null}
-        {channels.map(ch => <ChannelCard key={ch.id} channel={ch} onChanged={reload} onMessage={setMessage} />)}
+        {!channels.length ? <Notice>{metaPronta === false && !qrPronto ? 'Nenhum canal ainda. Crie um canal de teste para conhecer o atendimento.' : 'Nenhum canal ainda. Conecte um número de WhatsApp ou comece por um canal de teste.'}</Notice> : null}
+        {channels.map(ch => <ChannelCard key={ch.id} channel={ch} onChanged={reload} onMessage={setMessage} onLerQr={() => setQr({ canalId: ch.id, inicial: null })} />)}
       </div>
 
       <h2 className="mb-3 mt-8 text-[16px] font-semibold text-[#111]">Conectar</h2>
       <div className="grid gap-4 md:grid-cols-2">
-        <Card title="WhatsApp">
+        {qrPronto ? <CartaoQr onAberto={e => { setMessage(null); reload(); setQr({ canalId: e.id, inicial: e }) }} />
+          : <Card title="WhatsApp por QR Code"><EmBreve texto="Conecta em um minuto, lendo um código com o celular, como no WhatsApp Web." /></Card>}
+        <Card title="WhatsApp oficial">
           {metaPronta === false ? <EmBreve texto="Responda aqui as mensagens do WhatsApp da empresa, com a equipe. Estamos terminando a ligação com a Meta." /> : <>
-          <p className="text-[13px] text-[#555]">API oficial da Meta (WhatsApp Cloud API). Use os dados do número no painel do app da Meta.</p>
+          <p className="text-[13px] text-[#555]">Conexão oficial da Meta: sem risco de bloqueio pela conexão e com disparos. Use os dados do número no painel do app da Meta.</p>
           {!showWa ? <button type="button" onClick={() => setShowWa(true)} className="mt-3 h-9 rounded-lg bg-[#111] px-4 text-[14px] font-medium text-white">Conectar número</button> : (
             <form className="mt-3 grid gap-2" onSubmit={e => { e.preventDefault(); void run(async () => {
               const r = await post<{ numero: string; aviso: string | null }>('/api/crm/canais', { tipo: 'whatsapp', ...wa })
@@ -91,6 +97,9 @@ export function ChannelsView() {
         </Card>
       </div>
       <div className="mt-8"><IntegrationsCard /></div>
+      {/* O número chega num aviso à parte, às vezes segundos depois da conexão: por isso a segunda leitura. */}
+      {qr ? <JanelaQr {...qr} onFechar={() => { setQr(null); reload() }}
+        onConectado={numero => { setQr(null); setMessage({ text: `WhatsApp${numero ? ` ${numero}` : ''} conectado. As próximas mensagens aparecem em Conversas.` }); reload(); setTimeout(reload, 3000) }} /> : null}
     </Page>
   )
 }
@@ -102,7 +111,8 @@ function EmBreve({ texto }: { texto: string }) {
   </>
 }
 
-function ChannelCard({ channel: ch, onChanged, onMessage }: { channel: Channel; onChanged: () => void; onMessage: (m: { text: string; error?: boolean }) => void }) {
+function ChannelCard({ channel: ch, onChanged, onMessage, onLerQr }: { channel: Channel; onChanged: () => void; onLerQr: () => void; onMessage: (m: { text: string; error?: boolean }) => void }) {
+  const porQr = ch.provider === 'evolution'
   const [name, setName] = useState(ch.name)
   const [sim, setSim] = useState({ nome: 'Cliente de exemplo', texto: '' })
   const [busy, setBusy] = useState(false)
@@ -113,16 +123,16 @@ function ChannelCard({ channel: ch, onChanged, onMessage }: { channel: Channel; 
     if (error) setName(ch.name); else onChanged()
   }
   async function act(acao: 'desconectar' | 'reconectar') {
-    if (acao === 'desconectar' && !window.confirm(`Desconectar "${ch.name}"? Ele para de receber e enviar mensagens, e o token é esquecido. O histórico de conversas fica guardado.`)) return
-    try { await post(`/api/crm/canais/${ch.id}`, { acao }); onMessage({ text: acao === 'desconectar' ? 'Canal desconectado. O histórico continua na caixa de entrada.' : 'Canal reconectado.' }); onChanged() }
+    if (acao === 'desconectar' && !window.confirm(`Desconectar "${ch.name}"? Ele para de receber e enviar mensagens${porQr ? ' e sai dos aparelhos conectados do celular' : ', e o token é esquecido'}. O histórico de conversas fica guardado.`)) return
+    try { const r = await post<{ aviso?: string | null }>(`/api/crm/canais/${ch.id}`, { acao }); onMessage({ text: r.aviso ? r.aviso : acao === 'desconectar' ? 'Canal desconectado. O histórico continua na caixa de entrada.' : 'Canal reconectado.' }); onChanged() }
     catch (error) { onMessage({ text: (error as Error).message, error: true }) }
   }
   async function remove() {
-    const typed = window.prompt(`Excluir "${ch.name}" DE VEZ? Todas as conversas, mensagens e arquivos recebidos por ele serão apagados do Otto, sem volta. ${ch.kind === 'teste' ? '' : 'O número continua funcionando na Meta. '}Para confirmar, digite EXCLUIR.`)
+    const typed = window.prompt(`Excluir "${ch.name}" DE VEZ? Todas as conversas, mensagens e arquivos recebidos por ele serão apagados do Otto, sem volta. ${ch.kind === 'teste' ? '' : porQr ? 'O número continua funcionando no celular. ' : 'O número continua funcionando na Meta. '}Para confirmar, digite EXCLUIR.`)
     if (typed?.trim().toUpperCase() !== 'EXCLUIR') return
     const response = await fetch(`/api/crm/canais/${ch.id}`, { method: 'DELETE' })
-    const data = await response.json().catch(() => ({})) as { erro?: string }
-    onMessage(response.ok ? { text: 'Canal excluído.' } : { text: data.erro ?? 'Não foi possível excluir.', error: true })
+    const data = await response.json().catch(() => ({})) as { erro?: string; aviso?: string | null }
+    onMessage(response.ok ? { text: ['Canal excluído.', data.aviso].filter(Boolean).join(' ') } : { text: data.erro ?? 'Não foi possível excluir.', error: true })
     if (response.ok) onChanged()
   }
   return (
@@ -131,12 +141,13 @@ function ChannelCard({ channel: ch, onChanged, onMessage }: { channel: Channel; 
         <div className="min-w-0 flex-1">
           <input value={name} onChange={e => setName(e.target.value)} onBlur={() => void rename()} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
             aria-label="Nome do canal" className="w-full max-w-sm rounded-md border border-transparent px-1 text-[15px] font-semibold text-[#111] hover:border-[#e2e2e2] focus:border-[#e2e2e2]" />
-          <p className="px-1 text-[13px] text-[#666]">{CHANNEL_LABEL[ch.kind]}{ch.display ? ` · ${ch.display}` : ''}</p>
+          <p className="px-1 text-[13px] text-[#666]">{CHANNEL_LABEL[ch.kind]}{porQr ? ' por QR Code' : ''}{ch.display ? ` · ${ch.display}` : ''}</p>
           {ch.last_error && ch.status !== 'conectado' ? <p className="px-1 text-[13px] text-[#8a2b2b]">{ch.last_error}</p> : null}
         </div>
         <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${STATUS[ch.status].cls}`}>{STATUS[ch.status].label}</span>
+        {porQr && ch.status !== 'conectado' ? <button type="button" onClick={onLerQr} className="h-8 rounded-lg bg-[#111] px-3 text-[13px] font-medium text-white">Ler QR Code</button> : null}
         {ch.status === 'desconectado'
-          ? (ch.kind === 'teste' ? <button type="button" onClick={() => void act('reconectar')} className="text-[13px] text-[#2563eb] underline">Reconectar</button> : <span className="text-[12px] text-[#777]">Para reconectar, use Conectar número</span>)
+          ? (porQr ? null : ch.kind === 'teste' ? <button type="button" onClick={() => void act('reconectar')} className="text-[13px] text-[#2563eb] underline">Reconectar</button> : <span className="text-[12px] text-[#777]">Para reconectar, use Conectar número</span>)
           : <button type="button" onClick={() => void act('desconectar')} className="text-[13px] text-[#555] underline">Desconectar</button>}
         <button type="button" onClick={() => void remove()} className="text-[13px] text-[#a33] underline">Excluir</button>
       </div>

@@ -82,6 +82,8 @@ export async function handleOptOutWord(d: { service: Query; send?: typeof fetch 
 }
 
 // ---- WhatsApp templates ----
+/** Por QR Code o WhatsApp bloqueia o número que manda em massa. */
+const SO_OFICIAL = 'Este número é conectado por QR Code: campanhas e modelos só saem pela conexão oficial da Meta.'
 const VAR = /^[\p{L}_][\p{L}\p{N}_]{0,39}$/u
 const EXAMPLES: Record<string, string> = { primeiro_nome: 'Maria', nome: 'Maria Souza', email: 'maria@exemplo.com', telefone: '+5511999999999', origem: 'instagram',
   consulta_data: '12/03', consulta_hora: '14:30', consulta_profissional: 'Dra. Ana', consulta_link: 'https://ottogestao.com.br/agendar/c/exemplo', clinica: 'Clínica Exemplo' }
@@ -111,10 +113,11 @@ export async function submitTemplateFor(who: Person, id: string, db: Db, deps: {
   if (!UUID.test(id)) throw new InboxError('INVALID', 'Modelo inválido.')
   const t = await db.asPerson(who, async q => {
     await requireWriter(q, who.orgId)
-    const [row] = await q<Template & { kind: string }>(`SELECT t.*, c.kind FROM crm.wa_templates t JOIN crm.channels c ON c.id = t.channel_id WHERE t.id = $1 AND t.workspace_id = $2`, [id, who.orgId])
+    const [row] = await q<Template & { kind: string; provider: string }>(`SELECT t.*, c.kind, c.provider FROM crm.wa_templates t JOIN crm.channels c ON c.id = t.channel_id WHERE t.id = $1 AND t.workspace_id = $2`, [id, who.orgId])
     return row
   })
   if (!t) throw new InboxError('NOT_FOUND', 'Modelo não encontrado.', 404)
+  if (t.provider === 'evolution') throw new InboxError('NOT_OFFICIAL', SO_OFICIAL, 409)
   if (!['rascunho', 'rejeitado'].includes(t.status)) throw new InboxError('INVALID_STATE', 'Este modelo já foi enviado para a Meta.', 409)
   const problems = templateProblems(t)
   if (problems.length) throw new InboxError('INVALID', problems.join(' '))
@@ -138,9 +141,9 @@ export async function submitTemplateFor(who: Person, id: string, db: Db, deps: {
 /** POST /api/automacoes/modelos/sincronizar { canal_id }: brings Meta's review results. */
 export async function syncTemplatesFor(who: Person, channelId: string, db: Db, deps: { service: Query; send?: typeof fetch }) {
   if (!UUID.test(channelId)) throw new InboxError('INVALID', 'Canal inválido.')
-  const [ch] = await db.asPerson(who, q => q<{ kind: string }>('SELECT kind FROM crm.channels WHERE id = $1 AND workspace_id = $2', [channelId, who.orgId]))
+  const [ch] = await db.asPerson(who, q => q<{ kind: string; provider: string }>('SELECT kind, provider FROM crm.channels WHERE id = $1 AND workspace_id = $2', [channelId, who.orgId]))
   if (!ch) throw new InboxError('NOT_FOUND', 'Canal não encontrado.', 404)
-  if (ch.kind !== 'whatsapp') return { atualizados: 0 }
+  if (ch.kind !== 'whatsapp' || ch.provider === 'evolution') return { atualizados: 0 }
   const { token, waba } = await channelToken(deps.service, channelId)
   if (!waba) return { atualizados: 0 }
   let n = 0
@@ -160,9 +163,10 @@ async function checkReady(service: Query, b: Broadcast, ses: SesConfig | null): 
   if (!seg) throw new InboxError('INVALID', 'O segmento escolhido não existe mais.')
   if (b.kind === 'whatsapp') {
     if (!b.channel_id || !b.template_id) throw new InboxError('INVALID', 'Escolha o número de WhatsApp e o modelo aprovado.')
-    const [t] = await service<{ status: string; channel_id: string; kind: string; channel_status: string }>(`SELECT t.status, t.channel_id, c.kind, c.status AS channel_status
+    const [t] = await service<{ status: string; channel_id: string; kind: string; provider: string; channel_status: string }>(`SELECT t.status, t.channel_id, c.kind, c.provider, c.status AS channel_status
       FROM crm.wa_templates t JOIN crm.channels c ON c.id = t.channel_id WHERE t.id = $1 AND t.workspace_id = $2`, [b.template_id, b.workspace_id])
     if (!t || t.channel_id !== b.channel_id) throw new InboxError('INVALID', 'O modelo não é deste número.')
+    if (t.provider === 'evolution') throw new InboxError('NOT_OFFICIAL', SO_OFICIAL, 409)
     if (t.status !== 'aprovado') throw new InboxError('INVALID', 'O modelo ainda não foi aprovado pela Meta.')
     if (t.channel_status === 'desconectado') throw new InboxError('INVALID', 'Este número foi desconectado. Conecte de novo em Canais.')
   } else if (b.kind === 'sms') {
@@ -265,8 +269,9 @@ export async function cancelBroadcast(who: Person, id: string, db: Db, deps: { s
 // ---- Sending (tick) ----
 /** Envia um modelo aprovado do WhatsApp a um contato (disparos e o bloco "Enviar WhatsApp" das jornadas). */
 export async function sendWhatsApp(d: Pick<BroadcastDeps, 'service' | 'send'>, b: Pick<Broadcast, 'workspace_id' | 'channel_id'>, t: Template, c: ContactRow) {
-  const [ch] = await d.service<{ kind: string; external_id: string; status: string }>('SELECT kind, external_id, status FROM crm.channels WHERE id = $1', [b.channel_id])
+  const [ch] = await d.service<{ kind: string; provider: string; external_id: string; status: string }>('SELECT kind, provider, external_id, status FROM crm.channels WHERE id = $1', [b.channel_id])
   if (!ch || ch.status === 'desconectado') throw new InboxError('CHANNEL_OFF', 'Número desconectado.')
+  if (ch.provider === 'evolution') throw new InboxError('NOT_OFFICIAL', SO_OFICIAL, 409)
   let [identity] = await d.service<{ external_id: string }>('SELECT external_id FROM crm.contact_identities WHERE contact_id = $1 AND channel_id = $2 ORDER BY created_at LIMIT 1', [c.id, b.channel_id])
   if (!identity) {
     const external = c.phone ? c.phone.replace(/\D/g, '') : 'contato-' + c.id

@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { ChannelKind, MessageKind } from '../shared/rules'
+import type { ChannelKind, MessageKind, Provider } from '../shared/rules'
 
 type ClerkGlobal = { session?: { getToken: () => Promise<string | null> } | null }
 let client: SupabaseClient<any, 'crm'> | undefined // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -27,7 +27,7 @@ export async function post<T = Record<string, unknown>>(path: string, body: obje
   return data
 }
 
-export type Channel = { id: string; kind: ChannelKind; name: string; external_id: string; display: string | null; status: 'conectado' | 'erro' | 'desconectado'; last_error: string | null; created_at: string }
+export type Channel = { id: string; kind: ChannelKind; name: string; external_id: string; display: string | null; status: 'conectado' | 'conectando' | 'erro' | 'desconectado'; provider: Provider; last_error: string | null; created_at: string }
 export type Contact = { id: string; name: string; phone: string | null; email: string | null; created_at: string; source?: string | null }
 export type Tag = { id: string; name: string; color: string }
 /** Prioridade da conversa (crm.conversation_priority), da menor para a maior. */
@@ -35,7 +35,7 @@ export type Prioridade = 'nenhuma' | 'baixa' | 'media' | 'alta' | 'urgente'
 export type Conversation = {
   id: string; number: number; priority: Prioridade; status: 'aberta' | 'pendente' | 'fechada'; assignee: string | null; last_message_at: string; last_inbound_at: string | null
   last_preview: string | null; unread: number; contact_id: string; channel_id: string; sla_alerted_at?: string | null; team_id?: string | null
-  contact: Pick<Contact, 'id' | 'name' | 'phone' | 'email'> | null; channel: Pick<Channel, 'id' | 'kind' | 'name' | 'status'> | null
+  contact: Pick<Contact, 'id' | 'name' | 'phone' | 'email'> | null; channel: Pick<Channel, 'id' | 'kind' | 'name' | 'status' | 'provider'> | null
 }
 export type Message = {
   id: string; direction: 'entrada' | 'saida'; kind: MessageKind; body: string | null; media_path: string | null; media_mime: string | null; media_name: string | null

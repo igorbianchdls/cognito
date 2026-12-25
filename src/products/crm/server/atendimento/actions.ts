@@ -5,6 +5,7 @@ import { MAX_TEXT, type ChannelKind } from '../../shared/rules'
 import { requireWriter, InboxError, type Db, type Person } from '../core/db'
 import { seal } from '../core/crypto'
 import { ingest, type IngestDeps } from './ingest'
+import { apagarInstancia } from './evolution'
 import { subscribeWhatsApp, whatsappNumber } from './meta'
 import { deliver, deliverMedia, TARGET_SQL, type MediaPayload, type SendTarget } from './send'
 import { safeName, uploadObject } from '@/products/mcpcore/domains/workspace/server/media'
@@ -96,22 +97,32 @@ export async function mediaPath(person: Person, messageId: string, db: Db) {
 
 export type RemoveMedia = (paths: string[]) => Promise<void>
 
+/** Desliga o número por QR Code no servidor da Evolution. Se ele não responder, a pessoa ainda pode tirar o aparelho pelo celular. */
+async function sairDoWhatsApp(channel: { provider: string; external_id: string }, deps: ActionDeps) {
+  if (channel.provider !== 'evolution') return null
+  try { await apagarInstancia(deps.send ?? fetch, channel.external_id); return null } catch (error) {
+    console.error(JSON.stringify({ scope: 'crm', code: 'EVOLUTION_NAO_APAGOU', message: (error as Error).message }))
+    return 'O Otto parou de usar este número, mas o aparelho pode continuar ligado. No celular, abra WhatsApp › Aparelhos conectados e remova o Otto.'
+  }
+}
+
 /** Stops a channel without losing its history: no more sending or receiving, the token is forgotten. */
 export async function setChannelState(person: Person, channelId: string, action: 'desconectar' | 'reconectar', deps: ActionDeps) {
   const channel = await deps.db.asPerson(person, async q => {
-    const [row] = await q<{ id: string; kind: ChannelKind }>('SELECT id, kind FROM crm.channels WHERE id = $1 AND workspace_id = $2', [channelId, person.orgId])
+    const [row] = await q<{ id: string; kind: ChannelKind; provider: string; external_id: string }>('SELECT id, kind, provider, external_id FROM crm.channels WHERE id = $1 AND workspace_id = $2', [channelId, person.orgId])
     if (!row) throw new InboxError('NOT_FOUND', 'Canal não encontrado nesta empresa.', 404)
     await requireWriter(q, person.orgId)
     return row
   })
   if (action === 'reconectar') {
+    if (channel.provider === 'evolution') throw new InboxError('RECONNECT', 'Para reconectar, leia o QR Code de novo.', 409)
     if (channel.kind !== 'teste') throw new InboxError('RECONNECT', 'Para reconectar, conecte o número de novo com o token da Meta.', 409)
     await deps.db.service(`UPDATE crm.channels SET status = 'conectado', last_error = NULL WHERE id = $1`, [channelId])
     return { status: 'conectado' as const }
   }
   await deps.db.service(`UPDATE crm.channels SET status = 'desconectado', last_error = NULL WHERE id = $1`, [channelId])
   await deps.db.service('DELETE FROM crm_private.channel_credentials WHERE channel_id = $1', [channelId])
-  return { status: 'desconectado' as const }
+  return { status: 'desconectado' as const, aviso: await sairDoWhatsApp(channel, deps) }
 }
 
 async function removeFiles(paths: string[], orgId: string, remove: RemoveMedia | undefined) {
@@ -124,15 +135,17 @@ async function removeFiles(paths: string[], orgId: string, remove: RemoveMedia |
 
 /** Deletes a channel with its conversations and messages, and the files received through it. */
 export async function deleteChannel(person: Person, channelId: string, deps: ActionDeps & { removeMedia?: RemoveMedia }) {
-  await deps.db.asPerson(person, async q => {
-    const [row] = await q('SELECT id FROM crm.channels WHERE id = $1 AND workspace_id = $2', [channelId, person.orgId])
+  const channel = await deps.db.asPerson(person, async q => {
+    const [row] = await q<{ provider: string; external_id: string }>('SELECT provider, external_id FROM crm.channels WHERE id = $1 AND workspace_id = $2', [channelId, person.orgId])
     if (!row) throw new InboxError('NOT_FOUND', 'Canal não encontrado nesta empresa.', 404)
     await requireWriter(q, person.orgId)
+    return row
   })
   const files = await deps.db.service<{ media_path: string }>(`SELECT m.media_path FROM crm.messages m JOIN crm.conversations c ON c.id = m.conversation_id
     WHERE c.channel_id = $1 AND m.media_path IS NOT NULL`, [channelId])
   await deps.db.service('DELETE FROM crm.channels WHERE id = $1 AND workspace_id = $2', [channelId, person.orgId])
-  return { arquivos_apagados: await removeFiles(files.map(f => f.media_path), person.orgId, deps.removeMedia) }
+  const aviso = await sairDoWhatsApp(channel, deps)
+  return { arquivos_apagados: await removeFiles(files.map(f => f.media_path), person.orgId, deps.removeMedia), aviso }
 }
 
 /** Deletes a contact with all their conversations, notes and the files they sent (LGPD: nothing of theirs is left). */
