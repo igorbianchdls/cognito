@@ -23,7 +23,7 @@ export function NegociosView() {
   const aba = params.get('aba') === 'previsao' ? 'previsao' : 'funil'
   return <div className="flex h-[calc(100dvh-var(--app-header-h))] min-h-0 flex-col bg-[#fafafa]">
     <header className="flex items-center gap-3 border-b border-[#ececef] bg-white px-4 py-2.5">
-      <h1 className="text-[17px] font-semibold">Negócios</h1>
+      <h1 className="text-[17px] font-semibold">Vendas</h1>
       <div role="tablist" className="flex rounded-lg bg-[#f2f2f4] p-0.5 text-[13px]">
         {(['funil', 'previsao'] as const).map(t => <button key={t} type="button" role="tab" aria-selected={aba === t} onClick={() => router.replace(t === 'funil' ? pathname : `${pathname}?aba=${t}`)}
           className={`rounded-md px-3 py-1 ${aba === t ? 'bg-white font-medium shadow-sm' : 'text-[#636366]'}`}>{t === 'funil' ? 'Funil' : 'Previsão'}</button>)}

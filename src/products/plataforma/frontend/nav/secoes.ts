@@ -1,6 +1,6 @@
 // The sections of the Otto menu and the shortcuts of "Novo". Each ERP item shows only to profiles with its capability.
 import {
-  IconActivity, IconAdjustments, IconChartPie, IconHome, IconReportAnalytics, IconTarget, IconApi, IconAppWindow, IconArchive, IconArrowsExchange, IconBasket, IconBrandInstagram, IconBrandWhatsapp, IconForms, IconMail, IconMessage2, IconPhoto, IconBellRinging, IconBolt, IconBriefcase, IconBug, IconBuildingSkyscraper, IconBulb, IconCalendar, IconCalendarDollar, IconCashBanknote, IconCategory, IconChartArea, IconChartAreaLine, IconCoin, IconCompass, IconCreditCard, IconDatabase, IconFileAnalytics, IconFileText, IconFilter, IconFlag, IconFlame, IconHeadphones, IconLayoutDashboard, IconMessageCircle, IconMessageQuestion, IconPlayerPlay, IconShoppingCart, IconSparkles2, IconSpeakerphone, IconTransfer, IconUser, IconUsers, IconUsersGroup, IconVideo, IconWorld,
+  IconActivity, IconAdjustments, IconChartPie, IconHome, IconReportAnalytics, IconTarget, IconApi, IconAppWindow, IconArchive, IconArrowsExchange, IconBasket, IconForms, IconPhoto, IconBellRinging, IconBolt, IconBriefcase, IconBug, IconBuildingSkyscraper, IconBulb, IconCalendar, IconCashBanknote, IconCategory, IconChartArea, IconChartAreaLine, IconCoin, IconCompass, IconCreditCard, IconDatabase, IconFileAnalytics, IconFileText, IconFlag, IconFlame, IconHeadphones, IconLayoutDashboard, IconMessageCircle, IconMessageQuestion, IconPlayerPlay, IconShoppingCart, IconSparkles2, IconSpeakerphone, IconUser, IconUsers, IconUsersGroup, IconVideo, IconWorld,
 } from "@tabler/icons-react"
 
 import type { ErpCapability } from "@/products/erp/shared/professionalContracts"
@@ -52,17 +52,6 @@ export const sections: Section[] = [
     // Swipe (dezembro de 2026): anúncios guardados pela equipe para se inspirar. Concorrentes e Biblioteca entram aqui depois.
     id: "swipe", title: "Swipe", items: [
       { title: "Swipe File", url: "/marketing/swipe", icon: IconPhoto },
-    ],
-  },
-  {
-    id: "automacoes", title: "Automações", items: [
-      { title: "Jornadas", url: "/automacoes/jornadas", icon: IconBolt },
-      { title: "E-mail", url: "/automacoes/email", icon: IconMail },
-      { title: "SMS", url: "/automacoes/sms", icon: IconMessage2 },
-      { title: "WhatsApp", url: "/automacoes/whatsapp", icon: IconBrandWhatsapp },
-      { title: "Instagram", url: "/automacoes/instagram", icon: IconBrandInstagram },
-      { title: "Públicos", url: "/automacoes/publicos", icon: IconFilter },
-      { title: "Resultados", url: "/automacoes/resultados", icon: IconChartArea },
     ],
   },
   {
@@ -222,23 +211,34 @@ export const sections: Section[] = [
     ],
   }] : []),
   {
-    // O menu do Atendimento mostra as pastas, caixas e etiquetas da caixa de entrada (MenuAtendimento); estes itens servem
-    // para a busca do menu e para a aba aparecer.
-    id: "atendimento", title: "Atendimento", items: [
-      { title: "Caixa de entrada", url: "/atendimento", icon: IconMessageCircle, exactActive: true },
-      { title: "Canais", url: "/atendimento/canais", icon: IconArrowsExchange },
-      { title: "Configurações", url: "/atendimento/configuracoes", icon: IconAdjustments },
-    ],
-  },
-  {
+    // O CRM é um produto só (dezembro de 2026): conversas, contatos, vendas e automações. Os endereços continuam os de
+    // quando eram três (/atendimento, /crm e /automacoes). Na caixa de entrada, o menu mostra também pastas, canais e
+    // etiquetas (MenuAtendimento).
     id: "crm", title: "CRM", items: [
-      { title: "Contatos", url: "/crm/contatos", icon: IconUser },
-      { title: "Empresas", url: "/crm/empresas", icon: IconBuildingSkyscraper },
-      { title: "Negócios", url: "/crm/negocios", icon: IconBriefcase },
-      { title: "Atividades", url: "/crm/atividades", icon: IconCalendar },
-      { title: "Painel do vendedor", url: "/crm/painel-vendedor", icon: IconTarget },
+      { title: "Conversas", url: "/atendimento", icon: IconMessageCircle, exactActive: true },
+      { title: "Contatos", url: "/crm/contatos", icon: IconUser, children: [
+        { title: "Pessoas", url: "/crm/contatos" },
+        { title: "Empresas", url: "/crm/empresas" },
+      ] },
+      { title: "Vendas", url: "/crm/negocios", icon: IconBriefcase, children: [
+        { title: "Funil", url: "/crm/negocios" },
+        { title: "Atividades", url: "/crm/atividades" },
+        { title: "Painel do vendedor", url: "/crm/painel-vendedor" },
+      ] },
+      { title: "Automações", url: "/automacoes/jornadas", icon: IconBolt, children: [
+        { title: "Jornadas", url: "/automacoes/jornadas" },
+        { title: "WhatsApp", url: "/automacoes/whatsapp" },
+        { title: "Instagram", url: "/automacoes/instagram" },
+        { title: "E-mail", url: "/automacoes/email" },
+        { title: "SMS", url: "/automacoes/sms" },
+        { title: "Públicos", url: "/automacoes/publicos" },
+        { title: "Resultados", url: "/automacoes/resultados" },
+      ] },
       { title: "Relatórios", url: "/crm/relatorios", icon: IconChartArea },
-      { title: "Configurações", url: "/crm/configuracoes", icon: IconAdjustments },
+      { title: "Configurações", url: "/crm/configuracoes", icon: IconAdjustments, children: [
+        { title: "Geral", url: "/crm/configuracoes" },
+        { title: "Canais", url: "/atendimento/canais" },
+      ] },
     ],
   },
 ]
@@ -272,15 +272,13 @@ export function isActive(item: NavigationItem, pathname: string): boolean {
  * Os produtos do Otto: as abas de ícones no alto do menu (como Home/Chat/Calendário no Notion). Cada um mostra as
  * suas seções; a aba aberta é a do produto da página atual. Produto sem seção na categoria da empresa não aparece.
  */
-export type ProdutoId = "clinica" | "erp" | "marketing" | "automacoes" | "atendimento" | "crm" | "notas" | "analytics"
+export type ProdutoId = "clinica" | "erp" | "marketing" | "crm" | "notas" | "analytics"
 export type Produto = { id: ProdutoId; nome: string; inicio: string; secoes: SecaoId[]; caminhos: string[] }
 export const produtos: Produto[] = [
   { id: "clinica", nome: "Clínica", inicio: "/clinica/agenda", secoes: ["clinica"], caminhos: ["/clinica"] },
   { id: "erp", nome: "ERP", inicio: "/erp", secoes: ["inicio", "vendas", "financeiro", "compras", "estoque", "relatorios", "cadastros", "ajustes"], caminhos: ["/erp"] },
   { id: "marketing", nome: "Marketing", inicio: "/marketing/editor", secoes: ["marketing", "swipe", "anuncios"], caminhos: ["/marketing", "/drive"] },
-  { id: "automacoes", nome: "Automações", inicio: "/automacoes/jornadas", secoes: ["automacoes"], caminhos: ["/automacoes"] },
-  { id: "atendimento", nome: "Atendimento", inicio: "/atendimento", secoes: ["atendimento"], caminhos: ["/atendimento"] },
-  { id: "crm", nome: "CRM", inicio: "/crm/contatos", secoes: ["crm"], caminhos: ["/crm"] },
+  { id: "crm", nome: "CRM", inicio: "/atendimento", secoes: ["crm"], caminhos: ["/atendimento", "/crm", "/automacoes"] },
   { id: "notas", nome: "Notas", inicio: "/notas", secoes: ["notas"], caminhos: ["/notas", "/artefatos"] },
   { id: "analytics", nome: "Analytics", inicio: "/analytics", secoes: ["analytics"], caminhos: ["/analytics"] },
 ]

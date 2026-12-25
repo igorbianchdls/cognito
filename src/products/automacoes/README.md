@@ -1,10 +1,10 @@
 # Automações
 
-Produto próprio desde dezembro de 2026. Antes ficava metade no CRM (motor, disparos, envio de e-mail e SMS) e metade no Marketing (telas e rotas). Reúne jornadas (estilo ManyChat), disparos de WhatsApp com modelos aprovados, e-mail pelo Amazon SES, SMS, respostas automáticas no Instagram, públicos e resultados. Usa os contatos, os canais e o envio do CRM; não tem contatos próprios.
+Código próprio desde dezembro de 2026; para quem usa, é o item **Automações** do CRM, não um produto separado. Antes ficava metade no CRM (motor, disparos, envio de e-mail e SMS) e metade no Marketing (telas e rotas). Reúne jornadas (estilo ManyChat), disparos de WhatsApp com modelos aprovados, e-mail pelo Amazon SES, SMS, respostas automáticas no Instagram, públicos e resultados. Usa os contatos, os canais e o envio do CRM; não tem contatos próprios.
 
 ## Onde fica
 
-- **Telas:** `src/app/automacoes` (seção Automações do menu do Otto): `/automacoes/jornadas` (e `/jornadas/[id]`, o editor), `/whatsapp`, `/email`, `/sms`, `/instagram`, `/publicos`, `/resultados`. `/automacoes` leva a Jornadas. Os endereços antigos redirecionam (`next.config.ts`): `/marketing/automacoes/...`, `/crm/automacoes`, `/crm/disparos`, `/crm/segmentos`.
+- **Telas:** `src/app/(crm)/automacoes` (item Automações do CRM no menu do Otto): `/automacoes/jornadas` (e `/jornadas/[id]`, o editor), `/whatsapp`, `/email`, `/sms`, `/instagram`, `/publicos`, `/resultados`. `/automacoes` leva a Jornadas. Os endereços antigos redirecionam (`next.config.ts`): `/marketing/automacoes/...`, `/crm/automacoes`, `/crm/disparos`, `/crm/segmentos`.
 - **Componentes:** `frontend/` (editor de jornada `FlowEditor.tsx`, listas, públicos com `SegmentEditor.tsx`, modelos de e-mail, resultados). `frontend/api.ts` chama as rotas.
 - **Servidor** (`server/`):
   - `motor.ts`: o motor. Gatilhos (mensagem recebida, comentário, compra, formulário) começam uma execução, que anda pelo grafo publicado bloco a bloco e para esperando resposta ou tempo (o relógio acorda). Roda com a conexão de serviço. O bloco "Prioridade da conversa" muda a prioridade da conversa que começou a jornada (por exemplo, "urgente" quando a mensagem fala em reembolso), e a caixa de entrada pode ordenar por ela.

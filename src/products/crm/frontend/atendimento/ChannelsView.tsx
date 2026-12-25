@@ -5,7 +5,6 @@ import { useAuth } from '@clerk/nextjs'
 import { Card, Notice, Page } from '@/products/analytics/frontend/ui'
 import { CHANNEL_LABEL } from '../../shared/rules'
 import { deniedMessage, post, supabase, type Channel } from '../data'
-import { ConfiguracaoCard } from './ConfiguracaoCard'
 import { IntegrationsCard } from '../integracoes/IntegrationsCard'
 
 const STATUS: Record<Channel['status'], { label: string; cls: string }> = {
@@ -22,7 +21,13 @@ export function ChannelsView() {
   const [busy, setBusy] = useState(false)
   const [wa, setWa] = useState({ nome: '', phoneNumberId: '', businessAccountId: '', token: '' })
   const [showWa, setShowWa] = useState(false)
-  const [origin, setOrigin] = useState('')
+  // null enquanto carrega ou se não deu para saber; false = o Otto ainda não recebe mensagens da Meta.
+  const [metaPronta, setMetaPronta] = useState<boolean | null>(null)
+  useEffect(() => {
+    let live = true
+    void fetch('/api/crm/configuracao').then(r => (r.ok ? r.json() : null)).then((d: { meta: boolean } | null) => { if (live && d) setMetaPronta(d.meta) }).catch(() => undefined)
+    return () => { live = false }
+  }, [])
 
   const fetchAll = useCallback(async () => {
     if (!orgId) return null
@@ -32,7 +37,7 @@ export function ChannelsView() {
   useEffect(() => {
     if (!isLoaded) return
     let live = true
-    void fetchAll().then(r => { if (live && r) { setChannels(r); setOrigin(window.location.origin) } })
+    void fetchAll().then(r => { if (live && r) { setChannels(r) } })
     return () => { live = false }
   }, [isLoaded, fetchAll, version])
   const reload = () => setVersion(v => v + 1)
@@ -44,19 +49,19 @@ export function ChannelsView() {
 
   if (!channels) return <Page title="Canais"><Notice>Carregando…</Notice></Page>
   return (
-    <Page title="Canais" subtitle="Os números e contas que a equipe atende pelo Inbox.">
-      <ConfiguracaoCard />
+    <Page title="Canais" subtitle="Os números e contas que a equipe atende por aqui.">
       {message ? <div role={message.error ? 'alert' : 'status'} className={`mb-4 rounded-xl border px-4 py-3 text-[14px] ${message.error ? 'border-[#f3d2d2] bg-[#fdf6f6] text-[#8a2b2b]' : 'border-[#ececec] bg-white'}`}>{message.text}</div> : null}
 
       <div className="grid gap-3">
-        {!channels.length ? <Notice>Nenhum canal ainda. Comece por um canal de teste ou conecte um número de WhatsApp abaixo.</Notice> : null}
+        {!channels.length ? <Notice>{metaPronta === false ? 'Nenhum canal ainda. Crie um canal de teste para conhecer o atendimento.' : 'Nenhum canal ainda. Conecte um número de WhatsApp ou comece por um canal de teste.'}</Notice> : null}
         {channels.map(ch => <ChannelCard key={ch.id} channel={ch} onChanged={reload} onMessage={setMessage} />)}
       </div>
 
       <h2 className="mb-3 mt-8 text-[16px] font-semibold text-[#111]">Conectar</h2>
       <div className="grid gap-4 md:grid-cols-2">
         <Card title="WhatsApp">
-          <p className="text-[13px] text-[#555]">API oficial da Meta (WhatsApp Cloud API). A conexão em um clique chega quando o app da Meta for aprovado; até lá, use os dados do painel do app.</p>
+          {metaPronta === false ? <EmBreve texto="Responda aqui as mensagens do WhatsApp da empresa, com a equipe. Estamos terminando a ligação com a Meta." /> : <>
+          <p className="text-[13px] text-[#555]">API oficial da Meta (WhatsApp Cloud API). Use os dados do número no painel do app da Meta.</p>
           {!showWa ? <button type="button" onClick={() => setShowWa(true)} className="mt-3 h-9 rounded-lg bg-[#111] px-4 text-[14px] font-medium text-white">Conectar número</button> : (
             <form className="mt-3 grid gap-2" onSubmit={e => { e.preventDefault(); void run(async () => {
               const r = await post<{ numero: string; aviso: string | null }>('/api/crm/canais', { tipo: 'whatsapp', ...wa })
@@ -74,24 +79,27 @@ export function ChannelsView() {
               </div>
             </form>
           )}
+          </>}
         </Card>
         <Card title="Canal de teste">
-          <p className="text-[13px] text-[#555]">Simula um canal para conhecer o Inbox sem a Meta: você escreve como se fosse o cliente e responde pela caixa de entrada.</p>
+          <p className="text-[13px] text-[#555]">Simula um canal para conhecer o atendimento antes de conectar: você escreve como se fosse o cliente e responde pela caixa de entrada.</p>
           <button type="button" disabled={busy} onClick={() => void run(async () => { await post('/api/crm/canais', { tipo: 'teste', nome: 'Canal de teste' }); return 'Canal de teste criado, com uma conversa de exemplo na caixa de entrada.' })}
             className="mt-3 h-9 rounded-lg border border-[#e2e2e2] px-4 text-[14px] disabled:opacity-50">Criar canal de teste</button>
         </Card>
         <Card title="Instagram e Messenger">
-          <p className="text-[13px] text-[#555]">Mensagens do Direct e da página do Facebook. A conexão precisa do app da Meta aprovado com as permissões de mensagens; o Inbox já recebe e responde por esses canais quando eles forem conectados.</p>
-          <span className="mt-3 inline-block rounded-full bg-[#f3f3f3] px-3 py-1 text-[12px] text-[#555]">Aguardando o app da Meta</span>
-        </Card>
-        <Card title="Webhook da Meta">
-          <p className="text-[13px] text-[#555]">No app da Meta, em Webhooks, use este endereço e o token de verificação configurado no servidor (INBOX_META_VERIFY_TOKEN). Assine <b>messages</b> no WhatsApp e <b>messages</b> e <b>messaging_postbacks</b> no Instagram e na página.</p>
-          <code className="mt-3 block break-all rounded-lg bg-[#f6f6f6] px-3 py-2 text-[12px]">{origin}/api/crm/webhook/meta</code>
+          <EmBreve texto="Responda aqui as mensagens do Direct e da página do Facebook. Estamos terminando a ligação com a Meta." />
         </Card>
       </div>
       <div className="mt-8"><IntegrationsCard /></div>
     </Page>
   )
+}
+
+function EmBreve({ texto }: { texto: string }) {
+  return <>
+    <p className="text-[13px] text-[#555]">{texto}</p>
+    <span className="mt-3 inline-block rounded-full bg-[#f3f3f3] px-3 py-1 text-[12px] text-[#555]">Em breve</span>
+  </>
 }
 
 function ChannelCard({ channel: ch, onChanged, onMessage }: { channel: Channel; onChanged: () => void; onMessage: (m: { text: string; error?: boolean }) => void }) {
