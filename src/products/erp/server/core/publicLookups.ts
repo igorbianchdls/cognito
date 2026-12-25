@@ -1,23 +1,39 @@
-// Consultas públicas para preencher cadastros: CNPJ (dados da Receita) e CEP, pela BrasilAPI.
+// Consultas públicas para preencher cadastros: CNPJ (dados da Receita) e CEP, pela BrasilAPI. Se ela falhar, o CNPJ é
+// buscado na Minha Receita, projeto aberto com os mesmos dados e os mesmos nomes de campo.
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { limparDocumento, validCnpj } from '@/products/erp/shared/cpfCnpj'
 
-const BASE = 'https://brasilapi.com.br/api'
+const BRASIL_API = 'https://brasilapi.com.br/api'
+const MINHA_RECEITA = 'https://minhareceita.org'
+// Sem User-Agent próprio o fetch se identifica como "node", e a proteção contra robôs da BrasilAPI responde 403
+// (BrasilAPI/BrasilAPI, issue 826). O nome é genérico de propósito.
+const HEADERS = { Accept: 'application/json', 'User-Agent': 'erp-cadastro/1.0' }
 
-async function get(path: string, notFound: string) {
-  let response: Response
-  try { response = await fetch(`${BASE}${path}`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000), cache: 'no-store' }) }
-  catch { throw new ErpDomainError('LOOKUP_UNAVAILABLE', 'A consulta pública não respondeu. Tente de novo ou preencha à mão.', 503) }
-  if (response.status === 404 || response.status === 400) throw new ErpDomainError('NOT_FOUND', notFound, 404)
-  if (!response.ok) throw new ErpDomainError('LOOKUP_UNAVAILABLE', 'A consulta pública está indisponível agora. Preencha à mão.', 503)
-  return response.json() as Promise<Record<string, unknown>>
+/** Tenta os endereços em ordem. "Não encontrado" é resposta válida e encerra; outra falha passa para o próximo. */
+async function get(urls: string[], notFound: string) {
+  let semResposta = true
+  for (const url of urls) {
+    const host = new URL(url).hostname
+    try {
+      const response = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(7000), cache: 'no-store' })
+      if (response.status === 404 || response.status === 400) throw new ErpDomainError('NOT_FOUND', notFound, 404)
+      if (response.ok) return await response.json() as Record<string, unknown>
+      semResposta = false
+      console.warn(JSON.stringify({ scope: 'erp.consulta_publica', host, status: response.status }))
+    } catch (error) {
+      if (error instanceof ErpDomainError) throw error
+      console.warn(JSON.stringify({ scope: 'erp.consulta_publica', host, erro: error instanceof Error ? error.name : 'desconhecido' }))
+    }
+  }
+  throw new ErpDomainError('LOOKUP_UNAVAILABLE', semResposta ? 'A consulta pública não respondeu. Tente de novo ou preencha à mão.'
+    : 'A consulta pública está indisponível agora. Preencha à mão.', 503)
 }
 const str = (value: unknown) => (value == null ? '' : String(value).trim())
 
 export async function lookupCnpj(raw: string) {
   const cnpj = limparDocumento(raw)
   if (!validCnpj(cnpj)) throw new ErpDomainError('VALIDATION_ERROR', 'CNPJ inválido.', 422)
-  const data = await get(`/cnpj/v1/${cnpj}`, 'CNPJ não encontrado na Receita.')
+  const data = await get([`${BRASIL_API}/cnpj/v1/${cnpj}`, `${MINHA_RECEITA}/${cnpj}`], 'CNPJ não encontrado na Receita.')
   const phone = str(data.ddd_telefone_1).replace(/\D/g, '')
   return {
     documento: cnpj,
@@ -43,7 +59,7 @@ export async function lookupCnpj(raw: string) {
 export async function lookupCep(raw: string) {
   const cep = raw.replace(/\D/g, '')
   if (!/^\d{8}$/.test(cep)) throw new ErpDomainError('VALIDATION_ERROR', 'CEP deve ter 8 dígitos.', 422)
-  const data = await get(`/cep/v2/${cep}`, 'CEP não encontrado.')
+  const data = await get([`${BRASIL_API}/cep/v2/${cep}`], 'CEP não encontrado.')
   return { cep, logradouro: str(data.street), bairro: str(data.neighborhood), cidade: str(data.city), uf: str(data.state).toUpperCase() }
 }
 
@@ -52,7 +68,7 @@ const plain = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]
 /** Código IBGE (7 dígitos) do município pelo nome e UF, para quem não sabe o código. Devolve '' se não achar. */
 export async function lookupIbgeCode(municipio: string, uf: string) {
   if (!/^[A-Z]{2}$/.test(uf) || !municipio.trim()) return ''
-  const list = await get(`/ibge/municipios/v1/${uf}?providers=dados-abertos-br,gov,wikipedia`, 'UF não encontrada.') as unknown as Array<{ nome?: string; codigo_ibge?: string | number }>
+  const list = await get([`${BRASIL_API}/ibge/municipios/v1/${uf}?providers=dados-abertos-br,gov,wikipedia`], 'UF não encontrada.') as unknown as Array<{ nome?: string; codigo_ibge?: string | number }>
   const wanted = plain(municipio)
   const found = Array.isArray(list) ? list.find(item => plain(String(item.nome ?? '')) === wanted) : undefined
   const code = String(found?.codigo_ibge ?? '').slice(0, 7)
