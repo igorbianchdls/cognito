@@ -34,7 +34,7 @@ export const erpPadrao: ErpClinica = {
       if (!v) return { confirmada: false, aviso: 'A venda não está mais no ERP.' }
       if (v.status === 'rascunho') await chamar(pessoa(s), 'vendas.confirmar', { id: String(id) }, { values: { expectedVersion: Number(v.versao) } })
       return { confirmada: true }
-    } catch (e) { if (!(e instanceof InboxError)) throw e; return { confirmada: false, aviso: e.status === 403 ? 'A venda ficou em rascunho: o seu perfil no ERP não pode gerar a conta a receber. Peça a alguém com acesso ao financeiro para confirmar.' : e.message } }
+    } catch (e) { if (!(e instanceof InboxError)) throw e; return { confirmada: false, aviso: e.status === 403 ? 'A venda ficou em rascunho: o seu perfil no ERP não pode confirmar vendas. Peça a alguém que possa.' : e.message } }
   },
 }
 

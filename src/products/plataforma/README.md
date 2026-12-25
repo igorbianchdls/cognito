@@ -11,7 +11,7 @@ O que é comum a todos os produtos do Otto: a moldura das telas (menu lateral, c
 - `server/empresa.ts` e `/api/plataforma/empresas`: lista as empresas da pessoa com a categoria (GET) e muda a categoria da empresa ativa (PATCH, só owner e admin).
 - `server/relogio.ts`: o relógio de um minuto (rota `/api/crm/internal/tick`, com `CRON_SECRET` ou `INBOX_TICK_SECRET`). Acorda as jornadas que esperam tempo, roda os gatilhos de marketing e a otimização de anúncios, manda disparos agendados, reprocessa avisos da Meta, prazos e avaliações do atendimento, lembretes (do CRM e das consultas da Clínica), regras de vendas, webhooks de saída, pontuação, notas fiscais e, uma vez por hora, a saúde do atendimento (aviso no sino). Saiu do CRM em dezembro de 2026, porque serve a vários produtos.
 - `server/apiV1.ts`: junta as operações do CRM, das Automações e dos Anúncios numa lista só (`OPERACOES`), que vira a API v1 (`/api/crm/v1`), a especificação OpenAPI, a documentação em `/desenvolvedores/crm`, o CLI e as ferramentas do conector. Cada produto mantém as suas operações.
-- Banco: `shared.empresas.categoria` (`supabase/migrations/20261125190000_plataforma_categoria_empresa.sql`), padrão `completo`; a categoria `clinica` entrou em `20261225100000_clinica_agenda.sql`.
+- Banco: `shared.empresas.categoria` (`supabase/migrations/20261125190000_plataforma_categoria_empresa.sql`), padrão `completo`; a categoria `clinica` entrou em `20261225150000_clinica_agenda.sql`.
 
 ## Estado atual
 

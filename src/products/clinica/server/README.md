@@ -20,11 +20,11 @@ Produto para clínicas e consultórios (dezembro de 2026): agenda, pacientes, pr
 - **Registro assinado não muda** (gatilho no banco). Correção é adendo. A assinatura é interna (hash); não é ICP-Brasil.
 - **ERP e WhatsApp não recebem dado clínico**: a venda leva o texto neutro das configurações, no nome de quem paga, e o CID não vai para guia nem cobrança.
 - **Nada se apaga**: "excluir" é `ativo = false`.
-- A venda é criada com o acesso da pessoa. Quem tem o perfil de vendas cria o rascunho; confirmar gera conta a receber e exige acesso ao financeiro.
+- A venda é criada com o acesso da pessoa no ERP. Se o ERP recusar a confirmação (limite de crédito, período fechado, perfil), ela fica em rascunho, com o aviso, e pode ser confirmada depois em Cobranças.
 
 ## Tabelas (schema `clinica`, 45)
 
-- Agenda e cadastros: `supabase/migrations/20261225100000_clinica_agenda.sql`. Prontuário: `…110000_clinica_prontuario.sql`. Cobrança: `…120000_clinica_financeiro.sql`. Online: `…130000_clinica_online.sql`. Convênios: `…140000_clinica_convenios.sql`.
+- Agenda e cadastros: `supabase/migrations/20261225150000_clinica_agenda.sql`. Prontuário: `…160000_clinica_prontuario.sql`. Cobrança: `…170000_clinica_financeiro.sql`. Online: `…180000_clinica_online.sql`. Convênios: `…190000_clinica_convenios.sql`.
 - Tabela nova: criar, chamar `clinica.preparar(tabela, tipo)` (regras, gatilhos e permissões) e testar o isolamento em `tests/clinica/fluxo.test.ts`.
 
 ## Ainda não tem

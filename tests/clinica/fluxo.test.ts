@@ -137,9 +137,9 @@ test('cobrança: uma venda no ERP, sem dado clínico, uma vez só', async () => 
   await falha(api(medica, 'POST', 'cobrancas', { itens: [item.id] }), 403); await falha(api(recepcao, 'POST', 'cobrancas', { itens: [item.id] }), 409, /serviço do ERP/)
   assert.equal((await api(dona, 'POST', 'erp/servico-padrao')).ligados, 2)
   const c = await api(recepcao, 'POST', 'cobrancas', { itens: [item.id], vencimento: segunda })
-  // O perfil de vendas do ERP cria a venda, mas não gera conta a receber: fica em rascunho até quem pode confirmar.
-  assert.equal(c.confirmada, false); assert.match(c.aviso, /rascunho/); await falha(api(donoB, 'POST', `cobrancas/${c.venda_id}/confirmar`), 404)
-  const conf = await api(dona, 'POST', `cobrancas/${c.venda_id}/confirmar`); assert.equal(conf.confirmada, true, conf.aviso)
+  // A recepção (perfil Vendas do ERP) cobra sozinha; confirmar de novo não muda nada, e outra empresa não enxerga a venda.
+  assert.equal(c.confirmada, true, c.aviso); await falha(api(donoB, 'POST', `cobrancas/${c.venda_id}/confirmar`), 404)
+  assert.equal((await api(recepcao, 'POST', `cobrancas/${c.venda_id}/confirmar`)).confirmada, true)
   const [v] = await sql(`SELECT v.*, e.documento, (SELECT jsonb_agg(to_jsonb(i)) FROM erp.vendas_itens i WHERE i.venda_id = v.id) AS itens FROM erp.vendas v JOIN erp.entidades e ON e.id = v.cliente_id WHERE v.id = $1`, [c.venda_id])
   assert.equal(v.status, 'confirmada'); assert.equal(Number(v.total), 200); assert.equal(v.documento.replace(/\D/g, ''), '52998224725'); assert.doesNotMatch(JSON.stringify(v), /Consulta/); assert.match(v.itens[0].descricao, /Serviços de saúde/)
   const [cr] = await sql('SELECT p.data_vencimento::text AS venc, p.valor FROM erp.contas_receber c JOIN erp.contas_receber_parcelas p ON p.conta_receber_id = c.id WHERE c.venda_id = $1', [c.venda_id]); assert.equal(cr.venc, segunda); assert.equal(Number(cr.valor), 200)
@@ -156,7 +156,7 @@ test('responsável financeiro paga; sem CPF não cobra; pacotes têm limite de s
   await falha(api(recepcao, 'POST', `pacientes/${ids.bia}/pacotes`, { pacote_id: pac.id, chave }), 409, /CPF/)
   await api(recepcao, 'POST', 'responsaveis', { paciente_id: ids.bia, nome: 'Carla Lima', cpf: '390.533.447-05', financeiro: true })
   await falha(api(recepcao, 'POST', 'responsaveis', { paciente_id: ids.bia, nome: 'Outro Pai', financeiro: true }), 409)
-  const v = await api(dona, 'POST', `pacientes/${ids.bia}/pacotes`, { pacote_id: pac.id, chave }); assert.equal(v.confirmada, true, v.aviso); assert.equal((await api(dona, 'POST', `pacientes/${ids.bia}/pacotes`, { pacote_id: pac.id, chave })).venda_id, v.venda_id)
+  const v = await api(recepcao, 'POST', `pacientes/${ids.bia}/pacotes`, { pacote_id: pac.id, chave }); assert.equal(v.confirmada, true, v.aviso); assert.equal((await api(recepcao, 'POST', `pacientes/${ids.bia}/pacotes`, { pacote_id: pac.id, chave })).venda_id, v.venda_id)
   const [cli] = await sql('SELECT e.nome, v.total FROM erp.vendas v JOIN erp.entidades e ON e.id = v.cliente_id WHERE v.id = $1', [v.venda_id]); assert.equal(cli.nome, 'Carla Lima'); assert.equal(Number(cli.total), 200)
   const [at] = await sql('SELECT id FROM clinica.atendimentos WHERE paciente_id = $1', [ids.bia]); const usar = () => api(recepcao, 'POST', 'itens', { atendimento_id: at.id, procedimento_id: ids.sessao, paciente_pacote_id: v.id })
   const usos = await Promise.allSettled([1, 2, 3, 4].map(usar)); assert.equal(usos.filter(u => u.status === 'fulfilled').length, 3); const um = usos.find(u => u.status === 'fulfilled') as PromiseFulfilledResult<R>
