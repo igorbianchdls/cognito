@@ -111,6 +111,16 @@ export async function importErpRows(input: {
     return importId
   })
 
+  // Linha igual a outra do mesmo arquivo vira erro, e não um segundo cadastro. Os índices do banco só pegam documento, SKU
+  // e código repetidos; quem importa sem eles recebia tudo em dobro.
+  const seen = new Map<string, number>()
+  const repeated = new Map<number, number>()
+  input.rows.forEach((row, index) => {
+    const key = JSON.stringify(Object.entries(normalizeRow(row)).map(([field, value]) => [field, String(value ?? '').trim().replace(/\s+/g, ' ').toLowerCase()]).filter(([, value]) => value).sort())
+    const first = seen.get(key)
+    if (first === undefined) seen.set(key, index + 2); else repeated.set(index + 2, first)
+  })
+
   // Each line, its destination and the aggregate counters commit together.
   // A lost response can resume the same durable batch without recreating destinations.
   for (const [index, row] of input.rows.entries()) {
@@ -122,6 +132,8 @@ export async function importErpRows(input: {
       await client.query('SAVEPOINT import_line')
       try {
         normalized = mapImportValues(input.type,row)
+        const original = repeated.get(index+2)
+        if (original) throw new ErpDomainError('VALIDATION_ERROR',`Linha repetida: igual à linha ${original} do arquivo.`,422)
         const record = await createErpEntityWithClient(client,{tenantId:input.tenantId,actorId:input.actorId,entityId:input.type,values:normalized,idempotencyKey:`importacao:${importRecord}:linha:${index+2}`})
         await client.query(`UPDATE erp.importacoes_dados_linhas SET dados_normalizados=$4::jsonb,status='importada',registro_id=$5,erros='[]'::jsonb,processado_em=now() WHERE empresa_id=$1 AND importacao_id=$2 AND numero_linha=$3`,[input.tenantId,importRecord,index+2,JSON.stringify(normalized),Number(record.id)])
       } catch (error) {
