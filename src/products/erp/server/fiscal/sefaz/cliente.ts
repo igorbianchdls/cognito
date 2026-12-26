@@ -2,6 +2,7 @@ import http from 'node:http'
 import https from 'node:https'
 import {XMLParser} from 'fast-xml-parser'
 import type {CertificadoAberto} from '../governo/assinatura'
+import {isDryRun} from '@/lib/dryRun'
 import {autoridadesConfiaveis} from './autoridades'
 import {OPERACOES,enderecoServico,type AmbienteSefaz,type Autorizador,type ServicoSefaz} from './enderecos'
 
@@ -38,6 +39,8 @@ export type RespostaSefaz={xml:string;corpo:No;tag:string}
 
 /** Chama o serviço e devolve o corpo da resposta. `resposta` é o nome do elemento esperado (ex.: retEnviNFe). */
 export async function chamarSefaz(input:{autorizador:Autorizador;servico:ServicoSefaz;ambiente:AmbienteSefaz;dados:string;resposta:string;certificado:Certificado;tempoLimiteMs?:number}):Promise<RespostaSefaz>{
+ // Trava final: numa prévia (dry run) nada vai à SEFAZ (autorização, evento, inutilização); "fora do ar" diz que não foi recebido.
+ if(isDryRun())throw new SefazForaDoAr('Envio à SEFAZ bloqueado durante a prévia (nada foi enviado).')
  const {wsdl,operacao}=OPERACOES[input.servico],ns=`${NFE_NS}/wsdl/${wsdl}`
  // No Ambiente Nacional a operação de evento tem outro nome.
  const nome=input.autorizador==='an'&&input.servico==='evento'?'nfeRecepcaoEventoNF':operacao
