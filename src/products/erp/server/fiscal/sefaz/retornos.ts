@@ -35,7 +35,16 @@ const EXPLICACAO:Record<string,string>={
  '745':'Falta o PIS em um dos produtos.',
  '805':'O estado do cliente não aceita "contribuinte isento". No cadastro do cliente, marque como não contribuinte.',
  '878':'O endereço de consulta da NFC-e não é o que a SEFAZ do estado usa. Fale com o suporte do ERP.',
+ '928':'O produto tem código de benefício fiscal, mas o CST dele não é de benefício neste estado. Tire o código do produto ou da regra fiscal, ou confira o CST com o contador.',
+ '929':'O produto está com ICMS diferido (CST 51) e faltam os valores do diferimento. Informe a alíquota de ICMS no produto ou na regra fiscal.',
+ '930':'A SEFAZ deste estado exige o código de benefício fiscal para o CST do produto. Peça o código ao contador e preencha no produto ou na regra fiscal.',
+ '931':'O código de benefício fiscal não combina com o CST do produto neste estado. Confira os dois com o contador.',
+ '934':'A SEFAZ deste estado exige o valor do ICMS desonerado neste produto, que o ERP ainda não calcula. Fale com o contador e com o suporte do ERP.',
  '972':'A SEFAZ deste estado exige os dados da empresa responsável pelo sistema. Fale com o suporte do ERP.',
+ '975':'O código de segurança do responsável pelo sistema (CSRT) falta ou não foi aceito pela SEFAZ deste estado. Fale com o suporte do ERP.',
+ '976':'O código de segurança do responsável pelo sistema (CSRT) falta ou não foi aceito pela SEFAZ deste estado. Fale com o suporte do ERP.',
+ '977':'O código de segurança do responsável pelo sistema (CSRT) falta ou não foi aceito pela SEFAZ deste estado. Fale com o suporte do ERP.',
+ '978':'O código de segurança do responsável pelo sistema (CSRT) falta ou não foi aceito pela SEFAZ deste estado. Fale com o suporte do ERP.',
 }
 /** Mensagem para a tela: a explicação simples e, entre parênteses, o que a SEFAZ respondeu. */
 export function mensagemSefaz(cStat:string,motivo:string){

@@ -22,11 +22,11 @@ export async function formularios({ check, call, db, assert }) {
 
   await check('Cadastro de produto e serviço: código de barras, NCM, CEST, origem, pesos e centro de custo; formatos inválidos recusados', async () => {
     const criado = await call('/api/erp/produtos', { method: 'POST', body: { values: { nome: 'Produto fiscal', sku: 'FISCAL-1', preco: 10, unidade_medida: 'UN', categoria: '',
-      codigo_barras: '7891234567895', ncm: '2202.10.00', cest: '03.007.00', origem: '0', peso_bruto: '1,5', estoque_maximo: 40, observacoes: 'Frágil' } } })
+      codigo_barras: '7891234567895', ncm: '2202.10.00', cest: '03.007.00', reducao_base_icms: '33,33', codigo_beneficio_fiscal: 'sp010101', origem: '0', peso_bruto: '1,5', estoque_maximo: 40, observacoes: 'Frágil' } } })
     assert.ok([200, 201].includes(criado.status), JSON.stringify(criado.data))
-    const [p] = await q("SELECT codigo_barras, ncm, cest, origem, peso_bruto::float8 AS peso, estoque_maximo::float8 AS maximo, descricao FROM erp.produtos WHERE empresa_id=1 AND sku='FISCAL-1'")
-    assert.deepEqual(p, { codigo_barras: '7891234567895', ncm: '22021000', cest: '0300700', origem: '0', peso: 1.5, maximo: 40, descricao: 'Frágil' })
-    for (const values of [{ ncm: '123' }, { codigo_barras: '12345' }, { origem: '9' }, { peso_bruto: '-1' }, { centro_custo_id: 999999 }])
+    const [p] = await q("SELECT codigo_barras, ncm, cest, reducao_base_icms::float8 AS reducao, codigo_beneficio_fiscal AS beneficio, origem, peso_bruto::float8 AS peso, estoque_maximo::float8 AS maximo, descricao FROM erp.produtos WHERE empresa_id=1 AND sku='FISCAL-1'")
+    assert.deepEqual(p, { codigo_barras: '7891234567895', ncm: '22021000', cest: '0300700', reducao: 33.33, beneficio: 'SP010101', origem: '0', peso: 1.5, maximo: 40, descricao: 'Frágil' })
+    for (const values of [{ ncm: '123' }, { codigo_barras: '12345' }, { origem: '9' }, { reducao_base_icms: 100 }, { codigo_beneficio_fiscal: 'SP1' }, { peso_bruto: '-1' }, { centro_custo_id: 999999 }])
       assert.equal((await call('/api/erp/produtos', { method: 'POST', body: { values: { nome: 'Produto ruim', sku: `RUIM-${Object.keys(values)[0]}`, preco: 1, unidade_medida: 'UN', categoria: '', ...values } } })).status, 422, JSON.stringify(values))
     assert.equal((await call('/api/erp/servicos', { method: 'POST', body: { values: { nome: 'Serviço tomado', preco: 1, tipo_servico: 'qualquer' } } })).status, 422)
   })

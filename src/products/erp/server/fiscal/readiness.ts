@@ -11,8 +11,8 @@ import { CST_SEM_INDICADOR } from '../../shared/indicadorOperacao'
 import { erpToday } from '../core/businessDate'
 import { validCnpj } from '../../shared/cpfCnpj'
 import { getGovernoConfig } from './governo/configuracao'
-import { ESTADO_NAO_ATENDIDO, estadoAtendido, EXIGE_RESPONSAVEL_TECNICO } from './sefaz/enderecos'
-import { responsavelTecnico } from './sefaz/xmlNfe'
+import { ESTADO_INVALIDO, ESTADOS, estadoValido } from './sefaz/estados'
+import { csrtDo, responsavelTecnico } from './sefaz/xmlNfe'
 import { preflightSaleFiscal } from '../servicos/ordensServicoRepository'
 
 type Row = Record<string, unknown>
@@ -61,10 +61,11 @@ export async function fiscalReadiness(company: number, input: z.infer<typeof fis
   else if (situation.provedor.ambiente === 'homologacao') add('provedor', 'todas', 'conferir', 'Emissão em homologação: as notas são de teste. Troque para produção quando os testes passarem.')
   const gov = situation.nfse_governo
   if (gov?.notas_novas === 'bloqueada') add('provedor', 'nfse', 'bloqueia', `NFS-e pelo governo: ${gov.motivo}`)
-  // NF-e e NFC-e saem direto na SEFAZ, nos estados do servidor compartilhado e em Pernambuco (sefaz/README.md).
+  // NF-e e NFC-e saem direto na SEFAZ do estado; as exigências de cada um estão em sefaz/estados.ts.
   const uf = String(d.endereco_uf ?? '').toUpperCase()
-  if (situation.dados && !estadoAtendido(uf)) add('empresa', 'nfe', 'bloqueia', ESTADO_NAO_ATENDIDO(uf))
-  else if (situation.provedor.real && EXIGE_RESPONSAVEL_TECNICO.includes(uf) && !responsavelTecnico()) add('provedor', 'nfe', 'bloqueia', `A SEFAZ de ${uf} exige os dados do responsável técnico pelo sistema. Fale com o suporte do Otto: é uma configuração nossa.`)
+  if (situation.dados && !estadoValido(uf)) add('empresa', 'nfe', 'bloqueia', ESTADO_INVALIDO)
+  else if (situation.provedor.real && ESTADOS[uf].responsavelTecnico && !responsavelTecnico()) add('provedor', 'nfe', 'bloqueia', `A SEFAZ de ${uf} exige os dados do responsável técnico pelo sistema. Fale com o suporte do Otto: é uma configuração nossa.`)
+  else if (situation.provedor.real && ESTADOS[uf].csrt && !csrtDo(uf)) add('provedor', 'nfe', 'bloqueia', `A SEFAZ de ${uf} exige o código de segurança do responsável pelo sistema (CSRT). Fale com o suporte do Otto: é uma configuração nossa.`)
 
   const [counts] = await runQuery<Row>(`SELECT
       (SELECT count(*) FROM erp.servicos s WHERE s.empresa_id = e.empresa_id AND s.ativo AND s.excluido_em IS NULL)::int AS servicos,

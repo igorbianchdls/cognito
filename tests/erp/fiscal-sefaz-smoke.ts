@@ -2,7 +2,7 @@
 // instalado), chave, assinatura, QR Code da NFC-e, eventos e leitura das respostas.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
-import {createVerify,X509Certificate} from 'node:crypto'
+import {createHash,createVerify,X509Certificate} from 'node:crypto'
 import {mkdtempSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
@@ -10,9 +10,10 @@ import {SignedXml} from 'xml-crypto'
 import {abrirCertificado} from '../../src/products/erp/server/fiscal/governo/assinatura'
 import {buildNfePayload,type NfeInput} from '../../src/products/erp/server/fiscal/nfe/nfePayload'
 import {chaveValida,digitoVerificador,lerChave} from '../../src/products/erp/server/fiscal/sefaz/chave'
-import {ESTADOS,EXIGE_RESPONSAVEL_TECNICO,autorizadorDaChave,contingenciaDe,enderecoServico} from '../../src/products/erp/server/fiscal/sefaz/enderecos'
+import {enderecoServico} from '../../src/products/erp/server/fiscal/sefaz/enderecos'
+import {ESTADOS,autorizadorDaChave,autorizadorDe,contingenciaDe} from '../../src/products/erp/server/fiscal/sefaz/estados'
 import {calcularNota} from '../../src/products/erp/server/fiscal/sefaz/impostos'
-import {prepararNota,responsavelTecnico,type EntradaXml} from '../../src/products/erp/server/fiscal/sefaz/xmlNfe'
+import {csrtDo,prepararNota,responsavelTecnico,type EntradaXml} from '../../src/products/erp/server/fiscal/sefaz/xmlNfe'
 import {montarDistribuicao,montarEvento,montarInutilizacao} from '../../src/products/erp/server/fiscal/sefaz/eventos'
 import {notasProdutoSefaz as sefaz} from '../../src/products/erp/server/fiscal/sefaz/notaProduto'
 import type {ProductInvoiceContext} from '../../src/products/erp/shared/fiscalContracts'
@@ -101,16 +102,16 @@ check('Simples Nacional e MEI: só CSOSN, sem ICMS destacado; IBS/CBS do Simples
  assert.match(regular.xml,/<tpRegimeIBSCBS>1<\/tpRegimeIBSCBS>/);assert.doesNotMatch(regular.xml,/gTribSN/)
 })
 check('CSTs e CSOSN: cada um sai no grupo certo e passa no XSD',()=>{
- for(const cst of ['00','10','30','40','41','50','51','60','90'])for(const pis of ['01','04','06','49','99']){
+ for(const cst of ['00','10','20','30','40','41','50','51','60','70','90'])for(const pis of ['01','04','06','49','99']){
   const built=buildNfePayload(entrada({items:[{descricao:'Cadeira',quantidade:3,valor_unitario:96.6667,desconto:0,produto:{...product,cst_icms:cst,cst_pis_cofins:pis}}],sale:{numero:'V-1',total:290,frete:0},parcels:[]}))
-  const item=(built.payload.items as Row[])[0];if(['10','30','90'].includes(cst))Object.assign(item,{percentualMvaSt:40,aliquotaIcmsSt:18})
+  const item=(built.payload.items as Row[])[0];if(['10','30','70','90'].includes(cst))Object.assign(item,{percentualMvaSt:40,aliquotaIcmsSt:18});if(['20','70','90'].includes(cst))item.percentualReducaoBc=33.33
   Object.assign(item,{ipi:{cst:'50',codigoEnquadramento:'999',aliquota:5}})
   const p=prepararNota({payload:built.payload,emitente,ambiente:'homologacao',serie:1,numero:1,emissao:EMISSAO,responsavelTecnico:TECNICO},cert);validarXsd(p.xml,'nfe_v4.00.xsd')
   assert.ok(p.xml.includes(cst==='41'||cst==='50'?`<ICMS40><orig>0</orig><CST>${cst}`:`<ICMS${cst}>`),cst)
  }
  for(const csosn of ['101','102','103','202','203','300','400','500','900']){
   const built=buildNfePayload(entrada({config:{...emitente,regime_tributario:'simples_nacional'},items:[{descricao:'Cadeira',quantidade:1,valor_unitario:290,desconto:0,produto:{...product,csosn,cst_pis_cofins:null}}],sale:{numero:'V-1',total:290,frete:0},parcels:[]}))
-  const item=(built.payload.items as Row[])[0];if(csosn==='101')item.aliquotaIcms=2.5;if(csosn[0]==='2')Object.assign(item,{percentualMvaSt:40,aliquotaIcmsSt:18})
+  const item=(built.payload.items as Row[])[0];if(csosn==='101')item.aliquotaIcms=2.5;if(csosn==='900')Object.assign(item,{aliquotaIcms:18,percentualReducaoBc:10});if(csosn[0]==='2')Object.assign(item,{percentualMvaSt:40,aliquotaIcmsSt:18})
   const p=prepararNota({payload:built.payload,emitente:{...emitente,regime_tributario:'simples_nacional'},ambiente:'homologacao',serie:1,numero:1,emissao:EMISSAO,responsavelTecnico:null},cert);validarXsd(p.xml,'nfe_v4.00.xsd')
   if(csosn==='101')assert.match(p.xml,/<pCredSN>2.5000<\/pCredSN><vCredICMSSN>7.25</)
  }
@@ -125,7 +126,7 @@ check('o que o ERP não calcula vira problema claro, sem nota errada',()=>{
  const problemas=(mudar:Row,regime='lucro_presumido')=>{const built=buildNfePayload(entrada());Object.assign((built.payload.items as Row[])[0],mudar);return calcularNota(built.payload,{regime,dia:'2026-12-26'}).problemas.map(p=>p.mensagem).join(' ')}
  assert.match(problemas({cst:'20'}),/base reduzida/);assert.match(problemas({cst:'10'}),/substituição tributária/);assert.match(problemas({csosn:'101',cst:undefined,aliquotaIcms:18},'simples_nacional'),/percentual de crédito/)
  assert.match(problemas({cstPis:undefined}),/CST de PIS\/COFINS/);assert.match(problemas({cstPis:'02'}),/alíquota de PIS/)
- assert.throws(()=>prepararNota({payload:buildNfePayload(entrada()).payload,emitente:{...emitente,endereco_uf:'SP'},ambiente:'homologacao',serie:1,numero:1,emissao:EMISSAO},cert),/SP ainda não é atendido/)
+ assert.throws(()=>prepararNota({payload:buildNfePayload(entrada()).payload,emitente:{...emitente,endereco_uf:'XX'},ambiente:'homologacao',serie:1,numero:1,emissao:EMISSAO},cert),/Informe o estado/)
 })
 check('devolução: nota citada no cabeçalho sem IBS/CBS e por item com IBS/CBS, nunca nos dois',()=>{
  const chave='26261211222333000181550010000012341123456780',devolucao={tipo:'venda' as const,chaves:[chave],referencias:[{chaveAcesso:chave,nItem:1}]}
@@ -149,8 +150,53 @@ check('contingência da NF-e e endereços: servidor reserva certo por estado',()
  assert.equal(enderecoServico('pe','autorizacao','producao'),'https://nfe.sefaz.pe.gov.br/nfe-service/services/NFeAutorizacao4')
  assert.equal(enderecoServico('svrsNfce','autorizacao','homologacao'),'https://nfce-homologacao.svrs.rs.gov.br/ws/NfeAutorizacao/NFeAutorizacao4.asmx')
  assert.equal(enderecoServico('an','distribuicao','producao'),'https://www1.nfe.fazenda.gov.br/NFeDistribuicaoDFe/NFeDistribuicaoDFe.asmx')
- assert.equal(Object.keys(ESTADOS).length,17);assert.ok(EXIGE_RESPONSAVEL_TECNICO.every(uf=>ESTADOS[uf]))
  assert.equal(responsavelTecnico({}),null);assert.deepEqual(responsavelTecnico({ERP_RESPONSAVEL_TECNICO_CNPJ:'11.444.777/0001-61',ERP_RESPONSAVEL_TECNICO_CONTATO:'Suporte',ERP_RESPONSAVEL_TECNICO_EMAIL:'suporte@teste.com.br',ERP_RESPONSAVEL_TECNICO_TELEFONE:'(81) 3333-0000'}),TECNICO)
+})
+check('os 27 estados: nota e cupom válidos no XSD, código da UF na chave, hora local, autorizador e servidor reserva',()=>{
+ const IBGE:Record<string,string>={RO:'11',AC:'12',AM:'13',RR:'14',PA:'15',AP:'16',TO:'17',MA:'21',PI:'22',CE:'23',RN:'24',PB:'25',PE:'26',AL:'27',SE:'28',BA:'29',MG:'31',ES:'32',RJ:'33',SP:'35',PR:'41',SC:'42',RS:'43',MS:'50',MT:'51',GO:'52',DF:'53'}
+ assert.deepEqual(Object.fromEntries(Object.entries(ESTADOS).map(([uf,e])=>[uf,e.codigo]).sort()),Object.fromEntries(Object.entries(IBGE).sort()))
+ const COM_RS=['AM','BA','GO','MA','MS','MT','PE','PR'],hosts=new Set<string>()
+ for(const [uf,estado] of Object.entries(ESTADOS)){
+  const config={...emitente,endereco_uf:uf,endereco_codigo_municipio:`${estado.codigo}00000`}
+  for(const modelo of [55,65] as const)for(const ambiente of ['homologacao','producao'] as const){
+   const p=nota(entrada({modelo,config,...(modelo===65?{customer:{nome:''},sale:{numero:'V-1',total:290,frete:0},parcels:[]}:{})}),{ambiente})
+   assert.equal(p.chave.slice(0,2),IBGE[uf]);assert.ok(tag(p.xml,'dhEmi')!.endsWith(estado.fuso),uf);assert.equal(autorizadorDaChave(uf,p.chave),autorizadorDe(uf,modelo))
+   if(modelo===65){assert.ok(p.qrCode!.startsWith(`${estado.cupom.qr[ambiente]}?p=${p.chave}|3|`),uf);assert.equal(tag(p.xml,'urlChave'),estado.cupom.consulta[ambiente])}
+   for(const servico of ['autorizacao','consulta','status','inutilizacao','evento'] as const){
+    const url=new URL(enderecoServico(autorizadorDe(uf,modelo),servico,ambiente));assert.equal(url.protocol,'https:');hosts.add(url.host)
+    assert.notEqual(url.href,enderecoServico(autorizadorDe(uf,modelo),servico,ambiente==='producao'?'homologacao':'producao'))
+   }
+  }
+  const reserva=contingenciaDe(uf);assert.deepEqual(reserva,COM_RS.includes(uf)?{autorizador:'svcRs',tpEmis:7}:{autorizador:'svcAn',tpEmis:6},uf)
+  // O servidor reserva nunca é o mesmo que saiu do ar.
+  assert.notEqual(new URL(enderecoServico(reserva.autorizador,'autorizacao','producao')).host,new URL(enderecoServico(autorizadorDe(uf,55),'autorizacao','producao')).host,uf)
+ }
+ assert.ok(hosts.size>30)
+ assert.equal(enderecoServico('sp','autorizacao','producao'),'https://nfe.fazenda.sp.gov.br/ws/nfeautorizacao4.asmx');assert.equal(enderecoServico('spNfce','evento','homologacao'),'https://homologacao.nfce.fazenda.sp.gov.br/ws/NFeRecepcaoEvento4.asmx')
+ assert.equal(enderecoServico('mg','consulta','producao'),'https://nfe.fazenda.mg.gov.br/nfe2/services/NFeConsultaProtocolo4');assert.equal(enderecoServico('mt','evento','producao'),'https://nfe.sefaz.mt.gov.br/nfews/v2/services/RecepcaoEvento4')
+})
+check('Paraná: o código de segurança do sistema (CSRT) vai só como hash, e só lá',()=>{
+ const env={ERP_CSRT_PR_ID:'1',ERP_CSRT_PR:'G8063VRTNDMO886SFNK5LDUDEI24XJ22YIPO',ERP_CSRT_SP_ID:'01',ERP_CSRT_SP:'X'},csrt=csrtDo('PR',env)
+ assert.deepEqual(csrt,{id:'01',codigo:env.ERP_CSRT_PR});assert.equal(csrtDo('SP',env),null);assert.equal(csrtDo('PR',{}),null)
+ const p=nota(entrada({config:{...emitente,endereco_uf:'PR',endereco_codigo_municipio:'4106902'}}),{csrt})
+ assert.match(p.xml,/<fone>8133330000<\/fone><idCSRT>01<\/idCSRT><hashCSRT>/);assert.equal(tag(p.xml,'hashCSRT'),createHash('sha1').update(env.ERP_CSRT_PR+p.chave).digest('base64'));assert.ok(!p.xml.includes(env.ERP_CSRT_PR))
+})
+check('base reduzida (CST 20 e 70), diferimento e código de benefício: cadastro, regra fiscal, conta e avisos',()=>{
+ const itens=(extra:Row)=>[{descricao:'Cadeira',quantidade:1,valor_unitario:300,desconto:0,produto:{...product,...extra}}],sale={numero:'V-1',total:300,frete:0},sp={...emitente,endereco_uf:'SP',endereco_codigo_municipio:'3550308'}
+ const base=(extra:Row,config:Row=sp,rules?:Row[])=>entrada({config,items:itens(extra),sale,parcels:[],rules})
+ const p=nota(base({cst_icms:'20',reducao_base_icms:'33.33',codigo_beneficio_fiscal:'SP010101'}))
+ // 300 − 33,33% = 200,01; 18% = 36,00. O DIFAL e a nota continuam pelo valor cheio.
+ assert.match(p.xml,/<NCM>94013010<\/NCM><cBenef>SP010101<\/cBenef><CFOP>/);assert.match(p.xml,/<ICMS20><orig>0<\/orig><CST>20<\/CST><modBC>3<\/modBC><pRedBC>33.3300<\/pRedBC><vBC>200.01<\/vBC><pICMS>18.0000<\/pICMS><vICMS>36.00</)
+ assert.equal(p.totais.baseIcms,200.01);assert.equal(p.totais.icms,36);assert.equal(p.totais.nota,300)
+ const regra={id:1,nome:'ST reduzida',ativo:true,operacao:'venda',cst_icms:'70',reducao_base_icms:50,codigo_beneficio_fiscal:'RJ802143',st_mva:40,st_aliquota:18},comSt=buildNfePayload(base({},{...sp,endereco_uf:'RJ',endereco_codigo_municipio:'3304557'},[regra]))
+ // ST: 300 × 1,4 × 18% = 75,60, menos o ICMS próprio sobre a base reduzida (27,00) = 48,60, na prévia e na conta da nota.
+ const conta=calcularNota(comSt.payload,{regime:'lucro_presumido',dia:'2026-12-26'});assert.deepEqual(conta.problemas,[]);assert.equal(conta.itens[0].st!.valor,48.6);assert.equal(conta.totais.nota,348.6);assert.equal((comSt.payload.pagamentos as Row[])[0].valor,348.6)
+ assert.match(nota(base({},{...sp,endereco_uf:'RJ'},[regra])).xml,/<cBenef>RJ802143<.*<ICMS70>/)
+ const dif=nota(base({cst_icms:'51',codigo_beneficio_fiscal:'PR830001'}));assert.match(dif.xml,/<ICMS51>.*<vBC>300.00<\/vBC><pICMS>18.0000<\/pICMS><vICMSOp>54.00<\/vICMSOp><pDif>100.0000<\/pDif><vICMSDif>54.00<\/vICMSDif><vICMS>0.00</);assert.equal(dif.totais.icms,0);assert.equal(dif.totais.baseIcms,300)
+ const avisos=(extra:Row,config:Row=sp)=>buildNfePayload(base(extra,config)).issues.map(i=>`${i.gravidade}: ${i.mensagem}`).join(' ')
+ assert.match(avisos({cst_icms:'40'}),/aviso: .*sem código de benefício fiscal: a SEFAZ de SP/);assert.doesNotMatch(avisos({cst_icms:'40'},emitente),/benefício/);assert.doesNotMatch(avisos({cst_icms:'40',codigo_beneficio_fiscal:'SEM CBENEF'}),/benefício/)
+ // CST 00 não leva benefício nem redução: a nota sai sem eles e o ERP avisa.
+ assert.match(avisos({codigo_beneficio_fiscal:'SP010101'}),/tributação integral/);assert.doesNotMatch(nota(base({codigo_beneficio_fiscal:'SP010101',reducao_base_icms:10})).xml,/cBenef|pRedBC/)
 })
 check('eventos e pedidos assinados passam no XSD oficial',()=>{
  const {chave}=nota(entrada()),base={ambiente:'homologacao' as const,uf:'PE',cnpj:CNPJ_TESTE,chave}

@@ -6,7 +6,7 @@ import {withTransaction,runQuery,type SQLClient} from '@/lib/postgres'
 import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
 import {ErpDomainError} from '../../../shared/erpErrors'
 import {erpToday} from '../../core/businessDate'
-import {SEM_INUTILIZACAO} from '../sefaz/enderecos'
+import {ESTADOS} from '../sefaz/estados'
 import {ambienteDe,configEmissor,contextoSefaz,emissorDeProdutos} from './emissorSefaz'
 import {serieDe} from './numeracao'
 
@@ -56,7 +56,7 @@ export async function disableNumbers(company:number,actor:number,input:NumberDis
   }
   const config=await configEmissor(client,company)
   emissorDeProdutos(config?.provedor)
-  if(SEM_INUTILIZACAO.includes(String(config!.endereco_uf)))throw new ErpDomainError('INVALID_STATE',`A SEFAZ de ${config!.endereco_uf} não usa inutilização: os números pulados não precisam ser informados.`,409)
+  if(ESTADOS[String(config!.endereco_uf)]?.semInutilizacao)throw new ErpDomainError('INVALID_STATE',`A SEFAZ de ${config!.endereco_uf} não usa inutilização: os números pulados não precisam ser informados.`,409)
   const serie=data.serie??serieDe(config!,data.modelo),ambiente=ambienteDe(config!)
   await conflicts(client,company,ambiente,data.modelo,serie,data.numero_inicial,fim)
   return (await client.query(`INSERT INTO erp.inutilizacoes_nfe(empresa_id,configuracao_fiscal_id,provedor,ambiente,modelo,serie,ano,numero_inicial,numero_final,justificativa,chave_operacao,tentativas,criado_por,atualizado_por)
