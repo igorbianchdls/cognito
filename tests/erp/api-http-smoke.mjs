@@ -475,6 +475,8 @@ try {
     const g=(report,code)=>report.grupos.find(x=>x.codigo===code)
     assert(!g(before,1).categorias.some(c=>c.nome==='Empréstimo recebido'));assert.equal(before.fora_dre,5000)
     assert.equal((await call('/api/erp/financeiro/efetivar-previsao',{method:'POST',body:{values:{conta_id:forecastId,lado:'receber'}}})).status,200)
+    // Como no contas a pagar, a efetivação da receita fica registrada com a hora (efetivado_em).
+    assert.ok((await db.query('SELECT efetivado_em FROM erp.contas_receber WHERE id=$1',[forecastId])).rows[0].efetivado_em,'efetivado_em gravado na receita efetivada')
     assert.equal((await call('/api/erp/contas-receber-parcelas/'+parcel+'/baixar',{method:'POST',body:{values:{valor:800,conta_financeira_id:101,data_pagamento:'2026-10-25'}},headers:{'Idempotency-Key':'fase2a-previsao-baixa-2'}})).status,200)
     const after=await dre()
     assert.equal(Math.round((g(after,1).total-g(before,1).total)*100)/100,800)
