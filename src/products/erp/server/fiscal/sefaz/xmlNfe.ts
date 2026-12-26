@@ -1,8 +1,10 @@
+import {createHash} from 'node:crypto'
 import {limparDocumento} from '../../../shared/cpfCnpj'
 import {assinarNota,assinarTexto} from './assinatura'
 import {codigoNumerico,montarChave} from './chave'
 import type {Certificado} from './cliente'
-import {ESTADO_NAO_ATENDIDO,ESTADOS,estadoAtendido,type AmbienteSefaz,type ModeloNota} from './enderecos'
+import type {AmbienteSefaz,ModeloNota} from './enderecos'
+import {ESTADO_INVALIDO,ESTADOS,estadoValido} from './estados'
 import {calcularNota,totalComIbsCbs,type IbsCbsItem,type ItemCalculado,type Problema,type TotaisNota} from './impostos'
 import {aliquota4,dataHora,decimal,el,escapar,grupo,limpar,valor2} from './xml'
 
@@ -23,20 +25,28 @@ const TOTAIS_IBSCBS_DESDE:Record<AmbienteSefaz,string>={homologacao:'2027-03-29'
 /** Emitente como está nos dados fiscais da empresa (colunas de erp.configuracoes_fiscais). */
 export type EmitenteNota=Row
 export type ContingenciaNota={/** 6 e 7: servidor reserva da SEFAZ; 9: NFC-e emitida sem a SEFAZ e enviada depois. */tpEmis:6|7|9;desde:Date;motivo:string}
-export type EntradaXml={payload:Row;emitente:EmitenteNota;ambiente:AmbienteSefaz;serie:number;numero:number;emissao:Date;contingencia?:ContingenciaNota|null;codigo?:string;responsavelTecnico?:ResponsavelTecnico|null}
+export type EntradaXml={payload:Row;emitente:EmitenteNota;ambiente:AmbienteSefaz;serie:number;numero:number;emissao:Date;contingencia?:ContingenciaNota|null;codigo?:string;responsavelTecnico?:ResponsavelTecnico|null;csrt?:Csrt|null}
 export type ResponsavelTecnico={cnpj:string;contato:string;email:string;telefone:string}
+/** Código de segurança do responsável técnico (CSRT), dado pela SEFAZ de cada estado que o usa. */
+export type Csrt={id:string;codigo:string}
 export type XmlMontado={chave:string;xml:string;totais:TotaisNota;itens:ItemCalculado[]}
 
-/** Empresa que desenvolve o sistema (grupo infRespTec), exigida por PE, SC e TO. Vem do ambiente do servidor. */
+/** Empresa que desenvolve o sistema (grupo infRespTec), exigida em parte dos estados (estados.ts). Vem do ambiente do servidor. */
 export function responsavelTecnico(env:Record<string,string|undefined>=process.env):ResponsavelTecnico|null{
  const cnpj=limparDocumento(env.ERP_RESPONSAVEL_TECNICO_CNPJ),contato=limpar(env.ERP_RESPONSAVEL_TECNICO_CONTATO,60),email=s(env.ERP_RESPONSAVEL_TECNICO_EMAIL).slice(0,60),telefone=digits(env.ERP_RESPONSAVEL_TECNICO_TELEFONE).slice(0,14)
  return cnpj.length===14&&contato.length>=2&&email.length>=6&&telefone.length>=6?{cnpj,contato,email,telefone}:null
 }
 
+/** CSRT do estado, em ERP_CSRT_<UF>_ID (dois dígitos) e ERP_CSRT_<UF>. É segredo: no XML vai só o hash dele com a chave da nota. */
+export function csrtDo(uf:string,env:Record<string,string|undefined>=process.env):Csrt|null{
+ const id=digits(env[`ERP_CSRT_${uf}_ID`]).padStart(2,'0'),codigo=s(env[`ERP_CSRT_${uf}`])
+ return ESTADOS[uf]?.csrt&&/^\d{2}$/.test(id)&&id!=='00'&&codigo?{id,codigo}:null
+}
+
 /** O que falta no emitente para a SEFAZ aceitar a nota. */
 export function conferirEmitente(emitente:EmitenteNota):Problema[]{
  const problemas:Problema[]=[],falta=(campo:string,mensagem:string)=>problemas.push({campo:`emitente.${campo}`,mensagem})
- if(!estadoAtendido(emitente.endereco_uf))falta('uf',ESTADO_NAO_ATENDIDO(emitente.endereco_uf))
+ if(!estadoValido(emitente.endereco_uf))falta('uf',ESTADO_INVALIDO)
  if(limpar(emitente.razao_social).length<2)falta('razao_social','Informe a razão social da empresa nos dados fiscais.')
  if(limpar(emitente.endereco_logradouro).length<2)falta('logradouro','Informe a rua do endereço da empresa nos dados fiscais.')
  if(limpar(emitente.endereco_bairro).length<2)falta('bairro','Informe o bairro da empresa nos dados fiscais.')
@@ -55,7 +65,7 @@ export function conferirNota(payload:Row,emitente:EmitenteNota,emissao:Date){
 export function montarXmlNfe(e:EntradaXml):XmlMontado{
  const {payload,emitente,ambiente}=e,uf=s(emitente.endereco_uf).toUpperCase(),estado=ESTADOS[uf]
  const conta=conferirNota(payload,emitente,e.emissao)
- if(conta.problemas.length||!estado)throw new Error(conta.problemas.map(p=>p.mensagem).join(' ')||ESTADO_NAO_ATENDIDO(uf))
+ if(conta.problemas.length||!estado)throw new Error(conta.problemas.map(p=>p.mensagem).join(' ')||ESTADO_INVALIDO)
  const {itens,totais}=conta,modelo=(n(payload.modelo)===65?65:55) as ModeloNota,nfce=modelo===65
  const dhEmi=dataHora(e.emissao,estado.fuso),dia=dhEmi.slice(0,10),cnpj=limparDocumento(emitente.cnpj),tpEmis=e.contingencia?.tpEmis??1
  const codigo=e.codigo??codigoNumerico(e.numero)
@@ -88,7 +98,7 @@ export function montarXmlNfe(e:EntradaXml):XmlMontado{
  const det=itens.map(item=>{
   const d=item.dados,ean=s(d.ean)||'SEM GTIN',referencia=d.nfeReferenciada as Row|undefined
   const quantidade=decimal(n(d.quantidade),4),unitario=decimal(n(d.valorUnitario),10),unidade=limpar(d.unidade,6)||'UN'
-  return `<det nItem="${item.numero}">`+grupo('prod',el('cProd',limpar(d.codigo,60)||String(item.numero)),el('cEAN',ean),el('xProd',teste&&nfce&&item.numero===1?ITEM_HOMOLOGACAO_NFCE:limpar(d.descricao,120)),el('NCM',s(d.ncm)),el('CEST',s(d.cest)),
+  return `<det nItem="${item.numero}">`+grupo('prod',el('cProd',limpar(d.codigo,60)||String(item.numero)),el('cEAN',ean),el('xProd',teste&&nfce&&item.numero===1?ITEM_HOMOLOGACAO_NFCE:limpar(d.descricao,120)),el('NCM',s(d.ncm)),el('CEST',s(d.cest)),el('cBenef',s(d.codigoBeneficio)),
     el('CFOP',s(d.cfop)),el('uCom',unidade),el('qCom',quantidade),el('vUnCom',unitario),el('vProd',valor2(n(d.valorTotal))),el('cEANTrib',ean),el('uTrib',unidade),el('qTrib',quantidade),el('vUnTrib',unitario),
     item.frete>0?el('vFrete',valor2(item.frete)):'',item.desconto>0?el('vDesc',valor2(item.desconto)):'',el('indTot',1),el('cAtivSN',s(d.codigoAtividadeSimples)))
    +grupo('imposto',item.tributos!==null?el('vTotTrib',valor2(item.tributos)):'',xmlIcms(item),xmlIpi(item),xmlContribuicao('PIS',item.pis),xmlContribuicao('COFINS',item.cofins),xmlDifal(item),xmlIbsCbs(item.ibscbs))
@@ -116,16 +126,19 @@ export function montarXmlNfe(e:EntradaXml):XmlMontado{
  const pag=grupo('pag',((payload.pagamentos as Row[])??[]).map(p=>{const tipo=s(p.tipoPagamento);return grupo('detPag',tipo!=='90'?el('indPag',cobranca||tipo==='05'||tipo==='14'?1:0):'',el('tPag',tipo),tipo==='99'?el('xPag',limpar(p.descricaoPagamento,60)||'Outros'):'',
   el('vPag',valor2(tipo==='90'?0:t.nota)),['03','04','17'].includes(tipo)?grupo('card',el('tpIntegra',2)):'')}).join(''))
 
- const infCpl=limpar(payload.infCpl,5000),tecnico=e.responsavelTecnico===undefined?responsavelTecnico():e.responsavelTecnico
+ const infCpl=limpar(payload.infCpl,5000),tecnico=e.responsavelTecnico===undefined?responsavelTecnico():e.responsavelTecnico,csrt=e.csrt===undefined?csrtDo(uf):e.csrt
  const xml=`<NFe xmlns="${NS}"><infNFe versao="4.00" Id="NFe${chave}">${ide}${emit}${destinatario}${det}${total}${transp}${cobr}${pag}`
-  +(infCpl?grupo('infAdic',el('infCpl',infCpl)):'')+(tecnico?grupo('infRespTec',el('CNPJ',tecnico.cnpj),el('xContato',tecnico.contato),el('email',tecnico.email),el('fone',tecnico.telefone)):'')+'</infNFe></NFe>'
+  +(infCpl?grupo('infAdic',el('infCpl',infCpl)):'')+(tecnico?grupo('infRespTec',el('CNPJ',tecnico.cnpj),el('xContato',tecnico.contato),el('email',tecnico.email),el('fone',tecnico.telefone),
+   csrt?el('idCSRT',csrt.id)+el('hashCSRT',createHash('sha1').update(csrt.codigo+chave).digest('base64')):''):'')+'</infNFe></NFe>'
  return {chave,xml,totais,itens}
 }
 
 const st=(item:ItemCalculado)=>item.st?el('modBCST',4)+(item.st.mva>0?el('pMVAST',aliquota4(item.st.mva)):'')+(item.st.reducao>0?el('pRedBCST',aliquota4(item.st.reducao)):'')+el('vBCST',valor2(item.st.base))+el('pICMSST',aliquota4(item.st.aliquota))+el('vICMSST',valor2(item.st.valor)):''
 function xmlIcms(item:ItemCalculado){
  const orig=el('orig',n(item.dados.origem)),cst=s(item.dados.cst),csosn=s(item.dados.csosn),icms=item.icms
- const proprio=icms?el('modBC',3)+el('vBC',valor2(icms.base))+el('pICMS',aliquota4(icms.aliquota))+el('vICMS',valor2(icms.valor)):''
+ const reduz=icms&&icms.reducao>0?el('pRedBC',aliquota4(icms.reducao)):''
+ const reduzida=['20','70'].includes(cst) // nesses grupos o percentual de redução vem antes da base
+ const proprio=icms?el('modBC',3)+(reduzida?reduz:'')+el('vBC',valor2(icms.base))+(reduzida?'':reduz)+el('pICMS',aliquota4(icms.aliquota))+el('vICMS',valor2(icms.valor)):''
  const credito=()=>el('pCredSN',aliquota4(n(item.dados.aliquotaIcms)))+el('vCredICMSSN',valor2(Math.round(item.valor*n(item.dados.aliquotaIcms))/100))
  if(csosn){
   const c=el('CSOSN',csosn)
@@ -139,9 +152,11 @@ function xmlIcms(item:ItemCalculado){
  const c=el('CST',cst)
  if(cst==='00')return grupo('ICMS',grupo('ICMS00',orig,c,proprio))
  if(cst==='10')return grupo('ICMS',grupo('ICMS10',orig,c,proprio,st(item)))
+ if(cst==='20')return grupo('ICMS',grupo('ICMS20',orig,c,proprio))
+ if(cst==='70')return grupo('ICMS',grupo('ICMS70',orig,c,proprio,st(item)))
  if(cst==='30')return grupo('ICMS',grupo('ICMS30',orig,c,st(item)))
  if(['40','41','50'].includes(cst))return grupo('ICMS',grupo('ICMS40',orig,c))
- if(cst==='51')return grupo('ICMS',grupo('ICMS51',orig,c))
+ if(cst==='51')return grupo('ICMS',grupo('ICMS51',orig,c,item.diferido?el('modBC',3)+el('vBC',valor2(item.diferido.base))+el('pICMS',aliquota4(item.diferido.aliquota))+el('vICMSOp',valor2(item.diferido.valor))+el('pDif','100.0000')+el('vICMSDif',valor2(item.diferido.valor))+el('vICMS','0.00'):''))
  if(cst==='60')return grupo('ICMS',grupo('ICMS60',orig,c))
  return grupo('ICMS',grupo('ICMS90',orig,c,proprio,st(item)))
 }
@@ -181,7 +196,7 @@ function xmlTotalIbsCbs(t:TotaisNota){
 // ---------------------------------------------------------------- NFC-e: QR Code versão 3 (NT 2025.001), sem CSC
 /** Endereço do QR Code. Emitida com a SEFAZ no ar: chave e ambiente. Sem a SEFAZ (tpEmis 9): leva dia, valor, cliente e assinatura. */
 export function montarQrCode(input:{uf:string;chave:string;ambiente:AmbienteSefaz;certificado:Pick<Certificado,'chavePem'>;dia:string;valor:number;dest?:Row}){
- const base=`${input.chave}|3|${input.ambiente==='producao'?1:2}`,endereco=ESTADOS[input.uf].nfce.qr[input.ambiente]
+ const base=`${input.chave}|3|${input.ambiente==='producao'?1:2}`,endereco=ESTADOS[input.uf].cupom.qr[input.ambiente]
  if(input.chave[34]!=='9')return `${endereco}?p=${base}`
  const documento=s(input.dest?.cnpj)||s(input.dest?.cpf),tipo=input.dest?.cnpj?'1':input.dest?.cpf?'2':''
  const parametros=`${base}|${input.dia.slice(8,10)}|${valor2(input.valor)}|${tipo}|${documento}`
@@ -195,7 +210,7 @@ export function prepararNota(e:EntradaXml,certificado:Certificado):XmlMontado&{q
  if(n(e.payload.modelo)===65){
   qrCode=montarQrCode({uf,chave:montado.chave,ambiente:e.ambiente,certificado,dia:diaNoEstado(e.emissao,uf),valor:montado.totais.nota,dest:e.payload.dest as Row|undefined})
   // infNFeSupl fica fora da assinatura, entre infNFe e Signature.
-  xml=xml.replace('</infNFe>',`</infNFe><infNFeSupl><qrCode>${escapar(qrCode)}</qrCode><urlChave>${escapar(ESTADOS[uf].nfce.consulta[e.ambiente])}</urlChave></infNFeSupl>`)
+  xml=xml.replace('</infNFe>',`</infNFe><infNFeSupl><qrCode>${escapar(qrCode)}</qrCode><urlChave>${escapar(ESTADOS[uf].cupom.consulta[e.ambiente])}</urlChave></infNFeSupl>`)
  }
  return {...montado,xml,qrCode}
 }

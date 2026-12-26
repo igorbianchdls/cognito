@@ -4,9 +4,22 @@ O ERP monta, assina e envia a nota de produto à SEFAZ do estado, com o certific
 
 ## Estados
 
-Atendidos: AC, AL, AP, CE, DF, ES, PA, PB, PI, RJ, RN, RO, RR, SC, SE e TO (autorizam na SEFAZ Virtual do RS, a SVRS) e PE (servidor próprio na NF-e; NFC-e na SVRS). Os endereços estão em `enderecos.ts`.
+Os 27 são atendidos. A ficha de cada um está em `estados.ts` (código, hora local, quem autoriza, servidor reserva, endereços do cupom e exigências); o endereço de cada serviço, em `enderecos.ts`. Não há pasta nem arquivo por estado: XML, assinatura, impostos e DANFE são iguais para todos.
 
-Os outros estados têm servidor próprio ou outra SEFAZ virtual: a prévia da nota recusa e diz quais são atendidos. Para incluir um, acrescente o autorizador e o estado em `enderecos.ts`, depois teste em homologação com uma empresa de lá.
+| Quem autoriza | NF-e | NFC-e |
+|---|---|---|
+| Servidor do estado | AM, BA, GO, MG, MS, MT, PE, PR, RS, SP | AM, GO, MG, MS, MT, PR, RS, SP |
+| SEFAZ Virtual do Ambiente Nacional (SVAN) | MA | |
+| SEFAZ Virtual do RS (SVRS) | os outros 16 | os outros 19 |
+
+Exigências próprias, em `estados.ts`:
+
+- `responsavelTecnico`: AM, MS, PE, PR, SC e TO recusam a nota sem os dados de quem faz o sistema (972). Variáveis `ERP_RESPONSAVEL_TECNICO_CNPJ`, `_CONTATO`, `_EMAIL` e `_TELEFONE`; preenchidas, vão em todos os estados.
+- `csrt`: PR pede também o código de segurança que a SEFAZ dá a quem faz o sistema (975). Variáveis `ERP_CSRT_PR_ID` e `ERP_CSRT_PR`. É segredo: no XML vai só o hash.
+- `beneficioFiscal`: DF, ES, GO, PR, RJ, RS, SC e SP têm tabela de código de benefício (cBenef) para isenção, redução ou diferimento. Sem ele a prévia avisa, mas não impede: a SEFAZ decide (930).
+- `semInutilizacao`: AC.
+
+Fontes: serviços conferidos em dezembro de 2026 na relação de serviços do portal da SVRS; a NFC-e de MG, que não está lá, e os endereços do cupom, nas listas dos projetos sped-nfe e ACBr. As listas de exigências vêm de fontes secundárias. **Nenhum estado foi testado com a SEFAZ de verdade ainda**: a primeira empresa de cada autorizador faz o teste em homologação. Nele, 395 ou 878 dizem que o endereço do cupom mudou.
 
 ## Arquivos
 
@@ -17,6 +30,7 @@ Os outros estados têm servidor próprio ou outra SEFAZ virtual: a prévia da no
 | `xmlNfe.ts` | XML da NF-e e da NFC-e (leiaute 4.00), QR Code da NFC-e e responsável técnico. |
 | `chave.ts`, `assinatura.ts`, `xml.ts` | Chave de acesso, assinatura e escrita e leitura de XML. |
 | `eventos.ts` | XML do cancelamento, carta de correção, manifestação, inutilização e distribuição. |
+| `estados.ts` | Ficha dos 27 estados: autorizador, servidor reserva, cupom e exigências. |
 | `enderecos.ts`, `cliente.ts`, `autoridades.ts` | Endereço de cada serviço, chamada SOAP com o certificado (mTLS) e autoridades certificadoras da ICP-Brasil. |
 | `retornos.ts` | Leitura das respostas e tradução dos códigos (`cStat`) para mensagens que dizem o que fazer. |
 | `distribuicao.ts` | Leitura dos documentos recebidos (resumo, XML completo, eventos). |
@@ -42,8 +56,8 @@ Sem resposta, a nota nunca é reenviada às cegas. A consulta pela chave diz se 
 - Série de 0 a 889.
 - NFC-e: a data de emissão não pode ter mais de 5 minutos no envio normal.
 - Cliente "contribuinte isento de IE" de outro estado é recusado em 17 estados (805): o cadastro precisa dizer "não contribuinte" (`../nfe/nfePayload.ts`).
-- PE, SC e TO exigem o responsável técnico (972), nas variáveis `ERP_RESPONSAVEL_TECNICO_CNPJ`, `_CONTATO`, `_EMAIL` e `_TELEFONE`.
-- Ainda não calculados: CST 20 e 70 (base reduzida) e CSOSN 201.
+- CST 20 e 70 pedem a redução da base (%) no produto ou na regra fiscal. No CST 51, com a alíquota preenchida, a nota leva o diferimento total.
+- Ainda não calculados: CSOSN 201, diferimento parcial e ICMS desonerado (alguns estados pedem, 934; a conta varia por estado).
 
 ## Notas recebidas
 

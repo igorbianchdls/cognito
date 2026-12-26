@@ -135,6 +135,15 @@ try{
   await dialog().getByText(/CFOP/).last().waitFor({timeout:10000});await shot('regras-erro')
   await page.keyboard.press('Escape')
  })
+ await passo('regras fiscais: base reduzida e código de benefício fiscal',async()=>{
+  await page.getByRole('button',{name:'Usar um modelo'}).click()
+  await dialog().getByRole('button',{name:/ICMS com base reduzida/}).click()
+  await dialog().getByLabel('Código de benefício fiscal',{exact:true}).fill('sp010101');await dialog().getByLabel('Redução da base do ICMS (%)',{exact:true}).fill('41,67');await shot('regras-base-reduzida')
+  await dialog().getByRole('button',{name:'Salvar regra'}).click()
+  await linha('ICMS com base reduzida').getByText(/Base reduzida em 41,67%/).waitFor({timeout:15000})
+  await acao('ICMS com base reduzida','Alterar');if(await dialog().getByLabel('Código de benefício fiscal',{exact:true}).inputValue()!=='SP010101')throw new Error('código não gravado');await page.keyboard.press('Escape')
+  await acao('ICMS com base reduzida','Excluir');await confirmar();await linha('ICMS com base reduzida').waitFor({state:'detached',timeout:15000})
+ })
  await passo('regras fiscais: excluir com confirmação',async()=>{
   await acao('Revenda alterada pelo teste','Excluir');await confirmar()
   await page.getByText('Nenhuma regra fiscal').waitFor({timeout:15000})

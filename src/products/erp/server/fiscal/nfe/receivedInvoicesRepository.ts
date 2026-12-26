@@ -12,7 +12,7 @@ import {importErpPurchaseInvoice} from '../../compras/purchasesRepository'
 import {readFiscalConfig} from '../acesso'
 import {findFiscalProvider} from '../providers/registry'
 import {manifestacaoDoEvento} from '../sefaz/distribuicao'
-import {estadoAtendido,ESTADO_NAO_ATENDIDO} from '../sefaz/enderecos'
+import {estadoValido,ESTADO_INVALIDO} from '../sefaz/estados'
 import {ambienteDe,contextoSefaz,emissorDeProdutos} from './emissorSefaz'
 
 type Row=Record<string,unknown>
@@ -38,7 +38,7 @@ function context(company:number,actor?:number){
 async function servico(company:number){
  const {contexto,config}=await contextoSefaz(company,'erp.compras.gerenciar')
  if(!findFiscalProvider(String(config.provedor))?.productInvoices)throw new ErpDomainError('INVALID_STATE','Para ver as notas recebidas, ligue a emissão pelo governo em Configurações › Fiscal e certificado, passo 3.',409)
- if(!estadoAtendido(contexto.uf))throw new ErpDomainError('INVALID_STATE',ESTADO_NAO_ATENDIDO(contexto.uf),409)
+ if(!estadoValido(contexto.uf))throw new ErpDomainError('INVALID_STATE',ESTADO_INVALIDO,409)
  return {adapter:emissorDeProdutos(config.provedor),contexto,provedor:String(config.provedor),ambiente:ambienteDe(config)}
 }
 
@@ -54,7 +54,7 @@ export async function listReceivedInvoices(company:number,filters:{situacao?:str
  ])
  // A tela só sincroniza sozinha (e só oferece o botão) com a emissão real ligada, num estado atendido.
  const [config]=await readFiscalConfig<Row>(null,`SELECT provedor,endereco_uf FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1`,[company])
- const provedorReal=Boolean(config?.provedor&&findFiscalProvider(String(config.provedor))?.productInvoices&&estadoAtendido(config.endereco_uf))
+ const provedorReal=Boolean(config?.provedor&&findFiscalProvider(String(config.provedor))?.productInvoices&&estadoValido(config.endereco_uf))
  return {records:records.map(publicRow),total:Number(count?.total??0),pagina:page,sincronizacao:sync??null,provedor_real:provedorReal}
 }
 
