@@ -36,11 +36,10 @@ export function FiscalCertificateSection({enabled,onChanged}:{enabled:boolean;on
  async function send(){
   if(!file||!senha)return;setBusy(true);setError('');setMessage('')
   try{
-   const result=await parseErpResponse<Certificate&{reused:boolean;aviso_notaas?:string}>(await fetch(URL_CERTIFICADO,{method:'PUT',cache:'no-store',headers:{'Content-Type':'application/json'},
+   const result=await parseErpResponse<Certificate&{reused:boolean}>(await fetch(URL_CERTIFICADO,{method:'PUT',cache:'no-store',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({arquivo_base64:await toBase64(file),senha})}))
    setData(result);setFile(null);setSenha('');onChanged?.()
    setMessage(result.reused?'Este certificado já estava cadastrado.':'Certificado salvo. O arquivo e a senha ficam guardados de forma cifrada.')
-   if(result.aviso_notaas)setError(`O certificado foi salvo no Otto, mas não chegou à Notaas: ${result.aviso_notaas} Ele será enviado de novo ao ligar a emissão no passo 3.`)
   }catch(e){setError(e instanceof Error?e.message:'Não foi possível enviar o certificado.')}finally{setBusy(false)}
  }
  if(!enabled)return <section className="rounded-lg border p-4 text-sm text-gray-600">Salve os dados fiscais para enviar o certificado digital.</section>

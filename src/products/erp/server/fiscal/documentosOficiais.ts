@@ -43,7 +43,7 @@ export async function renderStoredDanfse(company:number,note:Row,configuration:C
 }
 
 /** Baixa do provedor e guarda os arquivos que ainda faltam. Idempotente; falha de um arquivo não impede o outro. */
-export async function storeOfficialDocuments(input:{company:number;note:Row;provider:FiscalProviderAdapter;credencial:string;certificado?:{pfx:Buffer;senha:string}},configuration:Configuration={}){
+export async function storeOfficialDocuments(input:{company:number;note:Row;provider:FiscalProviderAdapter;certificado?:{pfx:Buffer;senha:string}},configuration:Configuration={}){
  const {company,note,provider}=input
  if(!provider.download||!note.provedor_documento_id||isDryRun())return {guardados:[] as string[],falhas:[] as string[]}
  const stored=await listOfficialFiles(company,Number(note.id))
@@ -57,8 +57,8 @@ export async function storeOfficialDocuments(input:{company:number;note:Row;prov
    if(local)xml??=(await readOfficialFile(company,Number(note.id),'xml_autorizado',undefined,configuration))?.bytes??null
    if(local&&!xml)throw new Error('XML autorizado ainda não guardado.')
    const file:{bytes:Buffer}=local?{bytes:renderDanfsePdf(lerNfseXml(xml!.toString('utf8')),{situacao:note.status==='cancelada'?'cancelada':'valida'})}
-    :await provider.download({ambiente:note.ambiente==='producao'?'producao':'homologacao',referencia_externa:String(note.referencia_externa),token_secret_ref:'',
-     credencial:input.credencial,...(input.certificado?{certificado:input.certificado}:{}),documento_provedor:String(note.provedor_documento_id)},tipo)
+    :await provider.download({ambiente:note.ambiente==='producao'?'producao':'homologacao',referencia_externa:String(note.referencia_externa),
+     ...(input.certificado?{certificado:input.certificado}:{}),documento_provedor:String(note.provedor_documento_id)},tipo)
    if(tipo==='xml')xml=file.bytes
    const name=local?danfseName(note):`NFSe-${String(note.numero||note.id).replace(/[^A-Za-z0-9-]/g,'')}.${tipo}`
    await storeOfficialFile({company,noteId:Number(note.id),finalidade,nome:name,bytes:file.bytes,

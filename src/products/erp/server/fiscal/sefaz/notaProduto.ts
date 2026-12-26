@@ -101,7 +101,7 @@ export const notasProdutoSefaz:FiscalProductInvoiceAdapter={
  check({payload,emitente,emissao}){const conta=conferirNota(payload,emitente,emissao);return {problemas:conta.problemas,totais:conta.totais}},
 
  prepare(input){
-  const pronta=prepararNota({payload:input.payload,emitente:input.emitente,ambiente:input.contexto.ambiente,serie:input.serie,numero:input.numero,emissao:input.emissao,
+  const pronta=prepararNota({payload:input.payload,emitente:input.emitente,ambiente:input.contexto.ambiente,serie:input.serie,numero:input.numero,emissao:input.emissao,codigo:input.codigo,
    contingencia:input.contingencia?{...input.contingencia,tpEmis:input.contingencia.offline?9:contingenciaDe(input.contexto.uf).tpEmis}:null},abrir(input.contexto))
   return {chave:pronta.chave,xml:pronta.xml,total:pronta.totais.nota,qr_code:pronta.qrCode}
  },

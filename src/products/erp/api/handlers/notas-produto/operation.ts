@@ -4,7 +4,8 @@ import {withErpHttp} from '../../http/handler'
 import {resolveErpApiAccess} from '../../http/access'
 import {parseErpBody,erpFailure} from '../../http/responses'
 import {productInvoiceActionSchema} from '../../../shared/productInvoiceContracts'
-import {actOnProductInvoice,getProductInvoiceFile} from '../../../server/fiscal/nfe/productInvoiceRepository'
+import {getProductInvoiceFile} from '../../../server/fiscal/nfe/arquivosNota'
+import {actOnProductInvoice} from '../../../server/fiscal/nfe/productInvoiceRepository'
 
 type RouteContext={params:Promise<{id:string;operation?:string}>}
 const FILES={danfe:'danfe','xml':'xml','xml-cancelamento':'xml-cancelamento','xml-correcao':'xml-correcao'} as const

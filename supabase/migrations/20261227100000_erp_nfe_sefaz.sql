@@ -22,7 +22,7 @@ CREATE TABLE erp.notas_fiscais_xml(
  empresa_id bigint NOT NULL REFERENCES shared.empresas(id) ON DELETE RESTRICT,
  nota_fiscal_id bigint NOT NULL,
  tipo text NOT NULL CHECK(tipo IN ('nfe_assinada','nfe_autorizada','cancelamento','carta_correcao')),
- sequencial smallint NOT NULL DEFAULT 1 CHECK(sequencial BETWEEN 1 AND 99),
+ sequencial smallint NOT NULL DEFAULT 1 CHECK(sequencial BETWEEN 1 AND 999),
  chave_acesso text NOT NULL CHECK(chave_acesso ~ '^[0-9]{6}[0-9A-Z]{12}[0-9]{26}$'),
  xml text NOT NULL CHECK(length(xml) BETWEEN 50 AND 5000000),
  criado_em timestamptz NOT NULL DEFAULT now(),

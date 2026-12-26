@@ -1,6 +1,7 @@
 // SEFAZ de mentira para os testes: um servidor HTTP local que guarda notas, eventos, inutilizações e notas recebidas.
 // Use com ERP_SEFAZ_URL. `proxima` manda na próxima resposta de cada serviço:
 //  'queda' (recebe e cai sem responder), 'perdida' (cai sem receber), 'fora' (HTTP 503) ou {cStat,xMotivo} (rejeição).
+// `recusar(xml)` decide nota a nota.
 import http from 'node:http'
 import {gzipSync} from 'node:zlib'
 
@@ -9,6 +10,7 @@ const tag=(xml,nome)=>new RegExp(`<${nome}>([^<]*)</${nome}>`).exec(xml)?.[1]
 const agora=()=>new Date().toISOString().slice(0,19)+'-03:00'
 
 export async function sefazFalsa(){
+ /** @type {any} */
  const s={notas:new Map(),numeros:new Map(),inutilizadas:new Set(),eventos:new Map(),distribuicao:[],completas:new Map(),pedidos:[],proxima:{},protocolo:100}
  const protocolo=()=>'1262600000'+String(++s.protocolo).padStart(5,'0')
  const partes=chave=>({modelo:chave.slice(20,22),numero:chave.slice(6,20)+chave.slice(20,22)+chave.slice(22,34)})
@@ -20,7 +22,7 @@ export async function sefazFalsa(){
    if(s.notas.has(chave))return rejeita('204',`Rejeição: Duplicidade de NF-e [nRec:0]`)
    if(s.numeros.has(numero))return rejeita('539',`Rejeição: Duplicidade de NF-e com diferença na Chave de Acesso [chNFe: ${s.numeros.get(numero)}]`)
    if(s.inutilizadas.has(numero))return rejeita('206','Rejeição: NF-e já está inutilizada na Base de Dados da SEFAZ')
-   const forcada=s.proxima.rejeicao;if(forcada){delete s.proxima.rejeicao;return forcada.lote?ret(forcada.cStat,forcada.xMotivo):rejeita(forcada.cStat,forcada.xMotivo)}
+   const forcada=s.proxima.rejeicao??s.recusar?.(nota);if(forcada){delete s.proxima.rejeicao;return forcada.lote?ret(forcada.cStat,forcada.xMotivo):rejeita(forcada.cStat,forcada.xMotivo)}
    const guardada={chave,xml:nota,digest:tag(nota,'DigestValue'),protocolo:protocolo(),em:agora(),onde,cancelada:false};s.notas.set(chave,guardada);s.numeros.set(numero,chave)
    return ret('104','',protNFe(guardada))
   },
@@ -87,6 +89,6 @@ export async function sefazFalsa(){
 /** NF-e de fornecedor (XML completo e resumo) para a distribuição de notas recebidas. */
 export function notaDeFornecedor({chave,emitente='11222333000181',destinatario,nome='Fornecedor Ltda',numero=1,valor=100,emissao='2026-12-20T10:00:00-03:00',itens=''}){
  const resumo=`<resNFe xmlns="${NS}" versao="1.01"><chNFe>${chave}</chNFe><CNPJ>${emitente}</CNPJ><xNome>${nome}</xNome><IE>123456</IE><dhEmi>${emissao}</dhEmi><tpNF>1</tpNF><vNF>${valor.toFixed(2)}</vNF><digVal>x</digVal><dhRecbto>${emissao}</dhRecbto><nProt>126260000000001</nProt><cSitNFe>1</cSitNFe></resNFe>`
- const xml=`<nfeProc xmlns="${NS}" versao="4.00"><NFe><infNFe Id="NFe${chave}" versao="4.00"><ide><mod>55</mod><serie>1</serie><nNF>${numero}</nNF><dhEmi>${emissao}</dhEmi><tpNF>1</tpNF><finNFe>1</finNFe></ide><emit><CNPJ>${emitente}</CNPJ><xNome>${nome}</xNome></emit><dest><CNPJ>${destinatario}</CNPJ></dest>${itens}<total><ICMSTot><vNF>${valor.toFixed(2)}</vNF></ICMSTot></total></infNFe></NFe><protNFe versao="4.00"><infProt><cStat>100</cStat></infProt></protNFe></nfeProc>`
+ const xml=`<nfeProc xmlns="${NS}" versao="4.00"><NFe><infNFe Id="NFe${chave}" versao="4.00"><ide><mod>55</mod><serie>1</serie><nNF>${numero}</nNF><dhEmi>${emissao}</dhEmi><tpNF>1</tpNF><tpAmb>2</tpAmb><finNFe>1</finNFe></ide><emit><CNPJ>${emitente}</CNPJ><xNome>${nome}</xNome></emit><dest><CNPJ>${destinatario}</CNPJ></dest>${itens}<total><ICMSTot><vProd>${valor.toFixed(2)}</vProd><vNF>${valor.toFixed(2)}</vNF></ICMSTot></total></infNFe></NFe><protNFe versao="4.00"><infProt><cStat>100</cStat></infProt></protNFe></nfeProc>`
  return {resumo,xml}
 }

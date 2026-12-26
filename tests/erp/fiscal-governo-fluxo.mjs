@@ -1,29 +1,25 @@
 // NFS-e pela API do governo, ponta a ponta, sobre a estrutura da produção (tests/base/erp-catalogo.json) num Postgres em
-// memória com as migrações novas por cima. O governo (Sefin e ADN) é um servidor HTTP falso e local; a Notaas e o
-// armazenamento são falsos; nada sai da máquina. Cobre: rota automática (e por que não vai ao governo), certificado,
+// memória com as migrações novas por cima. O governo (Sefin e ADN) é um servidor HTTP falso e local; o armazenamento
+// também; nada sai da máquina. Cobre: quem pode emitir (e por que não), certificado,
 // município pelo ADN, emissão síncrona com DPS assinada (série de teste, número do ERP), XML oficial e DANFSe gerado do XML, governo fora do
 // ar (fica aguardando e a consulta acha a nota sem reenviar), recusa e reenvio, cancelamento, chave geral desligada,
-// rota "sempre provedor", troca de rota antes do envio e as pendências do conector.
+// rascunho do simulador que passa ao governo e as pendências do conector.
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {resolve,dirname} from 'node:path'
 import {createRequire} from 'node:module'
 import {randomBytes} from 'node:crypto'
-import {createServer} from 'node:http'
-import {gunzipSync,gzipSync} from 'node:zlib'
 import vm from 'node:vm'
 import ts from 'typescript'
 import forge from 'node-forge'
 import {db,restoreCatalog} from './evolution-fixture.mjs'
+import {governoFalso} from './governo-falso.mjs'
 
 const root=resolve('.'),require=createRequire(import.meta.url),modules=new Map()
 let tail=Promise.resolve()
 process.env.SUPABASE_DB_URL='postgresql://postgres.abcdefghijklmnopqrst:local@127.0.0.1:5432/fictitious_only'
 process.env.ERP_FISCAL_SUPABASE_URL='https://abcdefghijklmnopqrst.supabase.co';process.env.ERP_FISCAL_SUPABASE_SERVICE_ROLE_KEY='sb_secret_fixture'
 process.env.ERP_FISCAL_CERT_KEY=randomBytes(32).toString('base64')
-process.env.NOTAAS_API_URL='https://notaas.test/api/v1'
-process.env.ERP_FISCAL_WEBHOOK_BASE_URL='https://app.test'
-process.env.ERP_NFSE_CUSTO_PROVEDOR='0,50'
 const CNPJ='11444777000161',MUNICIPIO='2611606'
 
 // ---------------- certificado A1 de teste (do CNPJ da empresa)
@@ -37,58 +33,13 @@ function pfx(senha){
 }
 const certificado=pfx('senha-teste')
 
-// ---------------- governo falso (Sefin em /sefin, ADN em /adn)
-const gov={dps:new Map(),nfse:new Map(),eventos:new Map(),posts:[],next:null,adn:{aderenteAmbienteNacional:1,aderenteEmissorNacional:1},consultasAdn:0,numero:0,chamadasDanfse:0}
+// ---------------- governo falso (governo-falso.mjs), que confere a assinatura de cada pedido
 let conferirAssinatura
-const server=createServer((req,res)=>{
- let body='';req.on('data',c=>{body+=c});req.on('end',()=>{
-  const send=(status,json,type='application/json')=>{res.writeHead(status,{'content-type':type});res.end(type==='application/json'?JSON.stringify(json):json)}
-  const url=new URL(req.url,'http://x'),path=url.pathname
-  if(path===`/adn/parametrizacao/${MUNICIPIO}/convenio`){gov.consultasAdn++;return send(200,{parametrosConvenio:gov.adn})}
-  // Como o governo real: o id da consulta tem só os 42 dígitos; com o prefixo "DPS" a resposta é 400 (E2400).
-  let m=path.match(/^\/sefin\/dps\/(DPS)?(\d{42})$/)
-  if(m&&m[1])return send(400,{erros:[{Codigo:'E2400',Descricao:'Identificador mal formado. O ID da DPS deve conter 42 números.'}]})
-  if(m&&gov.consulta400){gov.consulta400=false;return send(400,{erros:[{Codigo:'E9999',Descricao:'Consulta recusada'}]})}
-  if(m){const chave=gov.dps.get('DPS'+m[2]);return chave?send(200,{idDps:'DPS'+m[2],chaveAcesso:chave}):send(404,{erro:[{Codigo:'E404',Descricao:'DPS não encontrada'}]})}
-  if(path==='/sefin/nfse'&&req.method==='POST'){
-   const xml=gunzipSync(Buffer.from(JSON.parse(body).dpsXmlGZipB64,'base64')).toString('utf8')
-   gov.posts.push(xml)
-   assert.equal(conferirAssinatura(xml,certificado.pem),true,'o governo recebe a DPS assinada pelo certificado da empresa')
-   const id=/<infDPS Id="([^"]+)"/.exec(xml)[1],next=gov.next;gov.next=null
-   if(gov.dps.has(id))return send(400,{idDPS:id,erros:[{Codigo:'E0014',Descricao:'Conjunto de Série, Número, Código do Município Emissor e CNPJ/CPF informado nesta DPS já existe em uma NFS-e gerada a partir de uma DPS enviada anteriormente.'}]})
-   // Endereço do tomador diferente do cadastro do CNPJ (visto na produção restrita em 25/12/2026).
-   if(gov.enderecoDiverge&&/<toma>[\s\S]*<end>[\s\S]*<\/toma>/.test(xml))return send(400,{idDPS:id,erros:[{Codigo:'E0244',Descricao:'O código do município informado na DPS para o endereço do tomador não corresponde ao município registrado em seus cadastros.'}]})
-   if(gov.enderecoDiverge==='exige')return send(400,{idDPS:id,erros:[{Codigo:'E0241',Descricao:'O tomador deve ser identificado e seu endereço nacional informado.'}]})
-   if(next==='E0312')return send(400,{idDPS:id,erros:[{Codigo:'E0312',Descricao:'Código de tributação nacional não administrado pelo município.',Complemento:'cTribNac'}]})
-   const numero=++gov.numero,chave=MUNICIPIO+'2'+'2'+CNPJ+String(numero).padStart(13,'0')+'2612'+'00000'+'G6W0'+'4'
-   const nfse=`<?xml version="1.0" encoding="UTF-8"?><NFSe xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.02"><infNFSe Id="NFS${chave}"><nNFSe>${numero}</nNFSe><dhProc>2026-12-13T12:00:00-03:00</dhProc>${xml.replace(/^<\?xml[^>]*>/,'')}</infNFSe></NFSe>`
-   gov.dps.set(id,chave);gov.nfse.set(chave,nfse)
-   // Governo autorizou, mas respondeu E0014 (visto na produção restrita em 15/12/2026).
-   if(next==='autorizada_e0014')return send(400,{idDPS:id,erros:[{Codigo:'E0014',Descricao:'Conjunto de Série, Número, Código do Município Emissor e CNPJ/CPF informado nesta DPS já existe em uma NFS-e gerada a partir de uma DPS enviada anteriormente.'}]})
-   // Governo processou, mas a resposta não chegou (conexão cortada).
-   if(next==='queda')return req.socket.destroy()
-   return send(201,{tipoAmbiente:2,idDps:id,chaveAcesso:chave,nfseXmlGZipB64:gzipSync(nfse).toString('base64'),alertas:[]})
-  }
-  m=path.match(/^\/sefin\/nfse\/([0-9A-Z]{50})\/eventos\/101101\/1$/)
-  if(m)return gov.eventos.has(m[1])?send(200,{eventoXmlGZipB64:gzipSync('<evento/>').toString('base64')}):send(404,{erros:[{Codigo:'E404',Descricao:'Evento não encontrado'}]})
-  m=path.match(/^\/sefin\/nfse\/([0-9A-Z]{50})\/eventos$/)
-  if(m&&req.method==='POST'){
-   const xml=gunzipSync(Buffer.from(JSON.parse(body).pedidoRegistroEventoXmlGZipB64,'base64')).toString('utf8')
-   assert.match(xml,new RegExp(`<infPedReg Id="PRE${m[1]}101101">`));assert.match(xml,/<CNPJAutor>11444777000161<\/CNPJAutor>/);assert.equal(conferirAssinatura(xml,certificado.pem),true)
-   gov.eventos.set(m[1],xml);return send(201,{eventoXmlGZipB64:gzipSync('<evento/>').toString('base64')})
-  }
-  m=path.match(/^\/sefin\/nfse\/([0-9A-Z]{50})$/)
-  if(m){const nfse=gov.nfse.get(m[1]);return nfse?send(200,{chaveAcesso:m[1],nfseXmlGZipB64:gzipSync(nfse).toString('base64')}):send(404,{})}
-  // API do DANFSe no ADN suspensa (NT 008): o ERP não pode mais chamá-la.
-  if(/^\/adn\/danfse\//.test(path)){gov.chamadasDanfse++;return send(404,{erros:[{Codigo:'E404',Descricao:'API suspensa'}]})}
-  send(404,{erro:'rota desconhecida'})
- })
-})
-await new Promise(r=>server.listen(0,'127.0.0.1',r))
-process.env.ERP_NFSE_GOVERNO_URL=`http://127.0.0.1:${server.address().port}`
+const gov=await governoFalso({municipio:MUNICIPIO,cnpj:CNPJ,conferir:xml=>assert.equal(conferirAssinatura(xml,certificado.pem),true,'o governo recebe tudo assinado pelo certificado da empresa')})
+process.env.ERP_NFSE_GOVERNO_URL=gov.url
 
-// ---------------- Notaas e armazenamento falsos
-const stored=new Map(),notaas={endpoints:0,emitidas:[]}
+// ---------------- armazenamento falso
+const stored=new Map()
 const realFetch=globalThis.fetch
 globalThis.fetch=async(input,init={})=>{
  const url=new URL(String(input)),method=init.method||'GET'
@@ -97,11 +48,7 @@ globalThis.fetch=async(input,init={})=>{
   if(method==='POST'){stored.set(path,Buffer.from(init.body));return Response.json({Key:path})}
   const bytes=stored.get(path);return bytes?new Response(new Uint8Array(bytes),{status:200}):new Response(null,{status:404})
  }
- if(url.hostname!=='notaas.test')return realFetch(input,init)
- const path=url.pathname.replace('/api/v1','')
- if(path==='/webhooks/endpoints'&&method==='POST')return Response.json({id:'wh_'+notaas.endpoints++},{status:201})
- if(path==='/emitir'){const id=crypto.randomUUID();notaas.emitidas.push(JSON.parse(String(init.body)));return Response.json({queued:true,invoiceId:id,status:'queued'},{status:202})}
- return Response.json({error:'rota desconhecida'},{status:404})
+ return realFetch(input,init)
 }
 
 // ---------------- código do ERP carregado sobre o Postgres em memória
@@ -132,6 +79,7 @@ async function main(){
  // O catálogo já traz as migrações depois que chegam à produção; antes disso, são aplicadas aqui por cima.
  if(!(await one(`SELECT to_regclass('erp.credenciais_fiscais') AS t`)).t)await db.exec(readFileSync('supabase/migrations/20261208100000_erp_fiscal_provedores.sql','utf8'))
  if(!(await one(`SELECT to_regclass('erp.nfse_municipios') AS t`)).t)await db.exec(readFileSync('supabase/migrations/20261214100000_erp_nfse_governo.sql','utf8'))
+ if(!(await one(`SELECT to_regclass('erp.notas_fiscais_xml') AS t`)).t)await db.exec(readFileSync('supabase/migrations/20261227100000_erp_nfe_sefaz.sql','utf8'))
  await db.exec(`BEGIN;
   INSERT INTO shared.empresas(id,name,slug) VALUES(1,'Empresa fictícia','gov-a');
   INSERT INTO shared.usuarios(id,email,full_name,clerk_user_id) VALUES(1,'dono@example.invalid','Dono','local_dono'),(2,'vendas@example.invalid','Vendas','local_vendas');
@@ -144,11 +92,10 @@ async function main(){
  const {runWithErpDatabaseContext}=load('@/lib/erpDatabaseContext')
  conferirAssinatura=load('@/products/erp/server/fiscal/governo/assinatura').conferirAssinatura
  const settings=load('@/products/erp/server/fiscal/settings')
- const credenciais=load('@/products/erp/server/fiscal/credenciais')
  const certificados=load('@/products/erp/server/fiscal/certificados')
  const governo=load('@/products/erp/server/fiscal/governo/configuracao')
  const repo=load('@/products/erp/server/fiscal/nfse/serviceInvoiceRepository')
- const returns=load('@/products/erp/server/fiscal/nfse/providerReturns')
+ const returns=load('@/products/erp/server/fiscal/notasPendentes')
  const as=(fn,user=1)=>runWithErpDatabaseContext({tenantId:1,userId:user,timeZone:'America/Recife'},fn)
  const fiscal={cnpj:CNPJ,razao_social:'Empresa Fictícia Ltda',inscricao_municipal:'12345',regime_tributario:'lucro_presumido',endereco_logradouro:'Av. B',endereco_numero:'1',
   endereco_bairro:'Centro',endereco_codigo_municipio:MUNICIPIO,endereco_municipio:'Recife',endereco_uf:'PE',endereco_cep:'50000000',serie_dps:'1',aliquota_iss_padrao:5}
@@ -157,21 +104,19 @@ async function main(){
   itens:[{tipo:'servico',item_id:301,descricao:'Manutenção preventiva',quantidade:1,valor_unitario:1000,desconto:0}],...extra})
  const create=()=>as(()=>repo.createServiceInvoice(1,1,input(),randomBytes(8).toString('hex'))).then(r=>r.record)
  const act=(note,acao,extra={})=>as(()=>repo.actOnServiceInvoice(1,1,Number(note.id),{acao,chave_operacao:randomBytes(8).toString('hex'),versao:Number(note.versao),...extra}))
- const rota=(over={})=>as(()=>governo.saveGovernoConfig(1,1,{nfse_rota:'automatico',serie_dps_governo:'900',serie_dps_governo_teste:'901',governo_informar_im:false,percentual_tributos_aproximado:6,...over}))
+ const rota=(over={})=>as(()=>governo.saveGovernoConfig(1,1,{serie_dps_governo:'900',serie_dps_governo_teste:'901',governo_informar_im:false,percentual_tributos_aproximado:6,...over}))
 
- await check('empresa nova nasce na rota automática; sem certificado e sem percentual, a NFS-e vai pela Notaas e a tela diz por quê',async()=>{
+ await check('empresa nova nasce no simulador; ligar o governo pede certificado; sem o percentual a nota não sai e a tela diz por quê',async()=>{
   await as(()=>settings.saveFiscalSettings(1,1,fiscal))
-  await as(()=>credenciais.saveProviderCredential(1,1,{provedor:'notaas',chave:'ntaas_chave_valida_123'}))
-  await as(()=>settings.setFiscalProvider(1,1,{provedor:'notaas',ambiente:'homologacao'}))
-  let cfg=await as(()=>governo.getGovernoConfig(1))
-  assert.equal(cfg.nfse_rota,'automatico')
-  assert.deepEqual([cfg.decisao.destino,cfg.decisao.motivo],['provedor','Sem certificado digital A1 em Configurações › Fiscal e certificado.'])
+  let cfg=await as(()=>governo.getGovernoConfig(1));assert.equal(cfg.decisao.destino,'simulador')
+  await assert.rejects(as(()=>settings.setFiscalProvider(1,1,{provedor:'governo_nacional',ambiente:'homologacao'})),/certificado digital A1/)
   await as(()=>certificados.saveFiscalCertificate(1,1,{arquivo_base64:certificado.bytes.toString('base64'),senha:'senha-teste'}))
+  await as(()=>settings.setFiscalProvider(1,1,{provedor:'governo_nacional',ambiente:'homologacao'}))
   cfg=await as(()=>governo.getGovernoConfig(1))
   assert.equal(gov.consultasAdn,1,'município consultado no ADN com o certificado');assert.equal(cfg.municipio.aderente_emissor_nacional,true)
-  assert.match(cfg.decisao.motivo,/percentual aproximado de tributos/)
+  assert.equal(cfg.decisao.destino,'bloqueada');assert.match(cfg.decisao.motivo,/percentual aproximado de tributos/)
   // O perfil vendas nem enxerga a configuração fiscal (RLS); a rota HTTP já exige erp.configuracoes.gerenciar antes.
-  await assert.rejects(as(()=>governo.saveGovernoConfig(1,2,{nfse_rota:'provedor'}),2),/Só quem gerencia|Cadastre os dados fiscais/,'perfil vendas não muda a rota')
+  await assert.rejects(as(()=>governo.saveGovernoConfig(1,2,{serie_dps_governo:'902'}),2),/Só quem gerencia|Cadastre os dados fiscais/,'perfil vendas não muda os ajustes')
   await assert.rejects(rota({serie_dps_governo:'1'}),/diferentes/)
   cfg=await rota()
   assert.deepEqual([cfg.decisao.destino,cfg.percentual_tributos_aproximado],['governo',6])
@@ -195,7 +140,6 @@ async function main(){
   assert.equal(pdf.name,'NFSe-1.pdf');assert.match(texto,/^%PDF/);assert.match(texto,/\(DANFSe v2\.0\)/);assert.match(texto,new RegExp(`\\(${note.chave_acesso}\\)`))
   assert.match(texto,/\(NFS-e SEM VALIDADE JUR.DICA\)/,'homologação');assert.equal((texto.match(/\/Type \/Page\b/g)||[]).length,1,'uma página')
   assert.equal(gov.chamadasDanfse,0,'o ADN não é chamado')
-  assert.equal(notaas.emitidas.length,0,'nada foi para a Notaas')
   const cfg=await as(()=>governo.getGovernoConfig(1));assert(cfg.homologado_em,'a primeira nota em homologação libera a produção')
  })
 
@@ -266,23 +210,20 @@ async function main(){
   assert.equal(pdf.name,'NFSe-1-cancelada.pdf');assert.match(pdf.bytes.toString('latin1'),/\(CANCELADA\) Tj/)
  })
 
- await check('chave geral desligada (ERP_NFSE_GOVERNO_ATIVO=0): a nota nova vai pela Notaas e diz o motivo',async()=>{
-  process.env.ERP_NFSE_GOVERNO_ATIVO='0'
-  try{const n=await create();assert.deepEqual([n.provedor,n.rota_emissao.motivo],['notaas','A emissão pela API do governo está desligada no momento.'])}
+ await check('chave geral desligada (ERP_NFSE_GOVERNO_ATIVO=0): a nota não é criada nem enviada, com o motivo',async()=>{
+  const n=await create(),posts=gov.posts.length;process.env.ERP_NFSE_GOVERNO_ATIVO='0'
+  try{await assert.rejects(create(),/desligada no momento/);await assert.rejects(act(n,'emitir'),/desligada no momento/)}
   finally{delete process.env.ERP_NFSE_GOVERNO_ATIVO}
+  assert.equal(gov.posts.length,posts);assert.equal((await act(n,'emitir')).record.status,'emitida')
  })
 
- await check('troca de rota antes do envio: rascunho criado pelo governo, empresa passa a "sempre provedor", a emissão vai pela Notaas',async()=>{
-  let n=await create();assert.equal(n.provedor,'governo_nacional')
-  await rota({nfse_rota:'provedor'})
-  const posts=gov.posts.length
-  n=(await act(n,'emitir')).record
-  assert.deepEqual([n.provedor,n.status],['notaas','aguardando_retorno']);assert.equal(gov.posts.length,posts);assert.equal(notaas.emitidas.length,1)
-  const evento=await one(`SELECT payload FROM erp.notas_fiscais_eventos WHERE nota_fiscal_id=$1 AND evento='rota_alterada'`,[n.id]);assert.equal(evento.payload.para,'notaas')
+ await check('município com sistema próprio: lucro presumido não emite e a tela diz por quê; o Simples emite',async()=>{
+  await db.exec(`UPDATE erp.nfse_municipios SET aderente_emissor_nacional=false`);await assert.rejects(create(),/sistema próprio/)
+  await as(()=>settings.saveFiscalSettings(1,1,{...fiscal,regime_tributario:'simples_nacional'}));assert.equal((await create()).provedor,'governo_nacional')
+  await as(()=>settings.saveFiscalSettings(1,1,fiscal));await db.exec(`UPDATE erp.nfse_municipios SET aderente_emissor_nacional=true`)
  })
 
  await check('consulta automática: nota do governo parada (governo fora do ar) é resolvida sem reenviar',async()=>{
-  await rota()
   let n=await create();gov.next='queda';n=(await act(n,'emitir')).record
   assert.equal(n.envio_incerto,true)
   await db.exec('ALTER TABLE erp.notas_fiscais DISABLE TRIGGER set_atualizado_em')
@@ -293,17 +234,16 @@ async function main(){
   assert.deepEqual(out.resultados,[{nota_id:String(n.id),status:'emitida'}]);assert.equal(gov.posts.length,posts)
  })
 
- await check('pendências e situação (conector): mostra a rota da NFS-e e as notas do mês',async()=>{
+ await check('pendências e situação (conector): mostra como a NFS-e sai e o que impede',async()=>{
   const readiness=load('@/products/erp/server/fiscal/readiness')
   const situacao=await as(()=>readiness.fiscalSituation(1))
-  assert.deepEqual([situacao.nfse_governo.rota,situacao.nfse_governo.notas_novas],['automatico','governo'])
-  await rota({nfse_rota:'provedor'})
+  assert.equal(situacao.nfse_governo.notas_novas,'governo');assert.equal(typeof situacao.nfse_governo.notas_mes,'number')
+  await rota({percentual_tributos_aproximado:null})
   const r=await as(()=>readiness.fiscalReadiness(1,{}))
-  assert(r.pendencias.some(p=>/de graça pela API do governo/.test(p.mensagem)),JSON.stringify(r.pendencias))
+  assert(r.pendencias.some(p=>/percentual aproximado de tributos/.test(p.mensagem)),JSON.stringify(r.pendencias));await rota()
  })
 
  await check('IBS/CBS e cadastro do cliente: pendência do serviço, nota barrada antes do envio, cidade sem código do IBGE e CNPJ com letras',async()=>{
-  await rota({nfse_rota:'automatico'})
   const readiness=load('@/products/erp/server/fiscal/readiness')
   const pendencias=async()=>(await as(()=>readiness.fiscalReadiness(1,{}))).pendencias.filter(p=>/IBS\/CBS faltando/.test(p.mensagem))
   assert.deepEqual(await pendencias(),[])
@@ -330,7 +270,7 @@ async function main(){
  })
 
  await check('perfil Vendas: emite pelo governo com o certificado da empresa, sem repetir o número da DPS, consulta o município vencido e cancela',async()=>{
-  await rota({nfse_rota:'automatico'});await db.exec(`UPDATE erp.nfse_municipios SET verificado_em=now()-interval '3 days'`)
+  await db.exec(`UPDATE erp.nfse_municipios SET verificado_em=now()-interval '3 days'`)
   const vendas=fn=>as(fn,2),key=()=>randomBytes(8).toString('hex')
   const agir=(n,acao,extra={})=>vendas(()=>repo.actOnServiceInvoice(1,2,Number(n.id),{acao,chave_operacao:key(),versao:Number(n.versao),...extra})).then(r=>r.record)
   const criar=()=>vendas(()=>repo.createServiceInvoice(1,2,input(),key())).then(r=>r.record)
@@ -342,10 +282,8 @@ async function main(){
   a=await agir(a,'cancelar',{motivo:'Serviço não prestado no período',codigo_motivo:'2'});assert.equal(a.status,'cancelada')
  })
 
- await check('provedor "API do governo" (MEI): sem chave da Notaas, nem município, a nota sai pelo governo; sem certificado, fica bloqueada',async()=>{
+ await check('MEI: sem inscrição municipal nem consulta do município a nota sai pelo governo; sem certificado, fica bloqueada',async()=>{
   await as(()=>settings.saveFiscalSettings(1,1,{...fiscal,regime_tributario:'mei',inscricao_municipal:''}))
-  await db.query(`DELETE FROM erp.credenciais_fiscais WHERE empresa_id=1`)
-  await rota({nfse_rota:'provedor'})
   const consultas=gov.consultasAdn
   await as(()=>settings.setFiscalProvider(1,1,{provedor:'governo_nacional',ambiente:'homologacao'}))
   const readiness=load('@/products/erp/server/fiscal/readiness')
@@ -380,7 +318,7 @@ async function main(){
   await assert.rejects(as(()=>settings.setFiscalProvider(1,1,{provedor:'governo_nacional',ambiente:'homologacao'})),/certificado digital A1/)
  })
 
- server.close()
- console.log(JSON.stringify({status:'passed',checks:checks.length,database:'PGlite + catálogo da produção + migrações novas',rede:'nenhuma (governo, Notaas e armazenamento falsos)'}))
+ await gov.fechar()
+ console.log(JSON.stringify({status:'passed',checks:checks.length,database:'PGlite + catálogo da produção + migrações novas',rede:'nenhuma (governo e armazenamento falsos)'}))
 }
-main().catch(error=>{console.error(error);server.close();process.exit(1)})
+main().catch(error=>{console.error(error);process.exit(1)})

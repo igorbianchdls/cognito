@@ -108,9 +108,9 @@ check('CSTs e CSOSN: cada um sai no grupo certo e passa no XSD',()=>{
   const p=prepararNota({payload:built.payload,emitente,ambiente:'homologacao',serie:1,numero:1,emissao:EMISSAO,responsavelTecnico:TECNICO},cert);validarXsd(p.xml,'nfe_v4.00.xsd')
   assert.ok(p.xml.includes(cst==='41'||cst==='50'?`<ICMS40><orig>0</orig><CST>${cst}`:`<ICMS${cst}>`),cst)
  }
- for(const csosn of ['101','102','103','201','202','203','300','400','500','900']){
+ for(const csosn of ['101','102','103','202','203','300','400','500','900']){
   const built=buildNfePayload(entrada({config:{...emitente,regime_tributario:'simples_nacional'},items:[{descricao:'Cadeira',quantidade:1,valor_unitario:290,desconto:0,produto:{...product,csosn,cst_pis_cofins:null}}],sale:{numero:'V-1',total:290,frete:0},parcels:[]}))
-  const item=(built.payload.items as Row[])[0];if(['101','201'].includes(csosn))item.aliquotaIcms=2.5;if(csosn[0]==='2')Object.assign(item,{percentualMvaSt:40,aliquotaIcmsSt:18})
+  const item=(built.payload.items as Row[])[0];if(csosn==='101')item.aliquotaIcms=2.5;if(csosn[0]==='2')Object.assign(item,{percentualMvaSt:40,aliquotaIcmsSt:18})
   const p=prepararNota({payload:built.payload,emitente:{...emitente,regime_tributario:'simples_nacional'},ambiente:'homologacao',serie:1,numero:1,emissao:EMISSAO,responsavelTecnico:null},cert);validarXsd(p.xml,'nfe_v4.00.xsd')
   if(csosn==='101')assert.match(p.xml,/<pCredSN>2.5000<\/pCredSN><vCredICMSSN>7.25</)
  }

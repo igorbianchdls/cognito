@@ -61,7 +61,7 @@ export async function emitProductInvoiceBatch(company:number,actor:number,input:
    const done=['rascunho','falha'].includes(String(record.status))?(await actOnProductInvoice(company,actor,Number(record.id),{acao:'emitir',chave_operacao:sendKey,versao:Number(record.versao)})).record as Row:record
    const status=String(done.status)
    results.push({venda_id:String(sale),nota_id:noteId,status:status==='emitida'?'emitida':['falha','rejeitada'].includes(status)?'falha':'aguardando',
-    mensagem:status==='emitida'?'Autorizada.':['falha','rejeitada'].includes(status)?String(done.erro_mensagem??'Recusada pela SEFAZ.'):'Enviada; o resultado chega pelo aviso do provedor.'})
+    mensagem:status==='emitida'?'Autorizada.':['falha','rejeitada'].includes(status)?String(done.erro_mensagem??'Recusada pela SEFAZ.'):done.contingencia?'Emitida em contingência: a SEFAZ está fora do ar e a nota será enviada depois.':'Enviada; aguardando a resposta da SEFAZ.'})
   }catch(error){results.push({venda_id:String(sale),nota_id:noteId,status:'falha',mensagem:message(error)})}
  }
  const count=(status:string)=>results.filter(item=>item.status===status).length

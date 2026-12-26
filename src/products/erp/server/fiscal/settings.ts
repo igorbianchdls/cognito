@@ -3,23 +3,23 @@ import {runQuery,withTransaction} from '@/lib/postgres'
 import {readFiscalConfig} from './acesso'
 import {ErpDomainError} from '../../shared/erpErrors'
 import {limparDocumento,validCnpj} from '../../shared/cpfCnpj'
-import {credentialStatus,PROVEDORES_REAIS} from './credenciais'
 import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
 import {findIbsCbsClassification} from '../../shared/ibsCbs'
 import {lookupIbgeCode} from '../core/publicLookups'
-import {notaasContaConfigurada,prepararEmpresaNaNotaas} from './notaasConta'
 
 // Dados fiscais da empresa (prestador do DPS). Na simulação só o ambiente de homologação é usado.
 type Row=Record<string,unknown>
 const digits=(value:string)=>value.replace(/\D/g,'')
 const rate=z.number().min(0).max(100).nullable().optional()
 const RTC_COLUMNS=['codigo_atividade_simples_padrao','ibscbs_regime_regular','aliquota_cbs','aliquota_ibs_estadual','aliquota_ibs_municipal','aliquota_ibs_simples','aliquota_cbs_simples'] as const
+// Numeração da nota de produto: gravada à parte, como os campos da reforma.
+const NUMERO_COLUMNS=['proximo_numero_nfe','serie_nfce','proximo_numero_nfce'] as const
 const RATE_COLUMNS=['aliquota_cbs','aliquota_ibs_estadual','aliquota_ibs_municipal','aliquota_ibs_simples','aliquota_cbs_simples']
 export const fiscalSettingsSchema=z.object({
  cnpj:z.string().trim().transform(limparDocumento).refine(validCnpj,'CNPJ inválido.'),
  razao_social:z.string().trim().min(2).max(150),
  nome_fantasia:z.string().trim().max(150).optional().default(''),
- // Opcional: MEI e muitas prefeituras não têm (a API do governo dispensa). Quem emite pelo provedor é cobrado na prontidão.
+ // Opcional: MEI e muitas prefeituras não têm (a API do governo dispensa).
  inscricao_municipal:z.string().trim().transform(digits).pipe(z.string().max(20,'Inscrição municipal: até 20 dígitos.')).optional().default(''),
  regime_tributario:z.enum(['simples_nacional','simples_nacional_excesso','lucro_presumido','lucro_real','mei']),
  endereco_logradouro:z.string().trim().max(150).optional().default(''),
@@ -32,9 +32,11 @@ export const fiscalSettingsSchema=z.object({
  endereco_cep:z.string().trim().transform(digits).pipe(z.string().regex(/^(\d{8})?$/,'CEP tem 8 dígitos.')),
  serie_dps:z.string().trim().regex(/^\d{1,5}$/,'Série do DPS: até 5 dígitos.').default('1'),
  aliquota_iss_padrao:z.number().min(2).max(5).nullable().optional(),
- // NF-e/NFC-e de produto: inscrição estadual do emitente, série da NF-e e natureza de operação padrão.
+ // NF-e/NFC-e de produto: inscrição estadual, natureza de operação padrão, séries e o número de onde continuar (para quem
+ // já emitia em outro sistema; em branco, começa do 1).
  inscricao_estadual:z.string().trim().transform(digits).pipe(z.string().max(14,'Inscrição estadual: até 14 dígitos.')).optional().default(''),
- serie_nfe:z.number().int().min(0).max(889).nullable().optional(),
+ serie_nfe:z.number().int().min(0).max(889,'Série de 0 a 889.').nullable().optional(),proximo_numero_nfe:z.number().int().min(1).max(999_999_999).nullable().optional(),
+ serie_nfce:z.number().int().min(0).max(889,'Série de 0 a 889.').nullable().optional(),proximo_numero_nfce:z.number().int().min(1).max(999_999_999).nullable().optional(),
  natureza_operacao_padrao:z.string().trim().max(60).optional().default(''),
  // IBS/CBS: classificação padrão (da tabela oficial; o CST são os 3 primeiros dígitos), atividade do Simples e alíquotas.
  ibscbs_classificacao_padrao:z.string().trim().regex(/^(\d{6})?$/,'Classificação do IBS/CBS: 6 dígitos.').refine(code=>!code||Boolean(findIbsCbsClassification(code)),'Classificação fora da tabela oficial do IBS/CBS.').optional().default(''),
@@ -46,7 +48,7 @@ export const fiscalSettingsSchema=z.object({
 }).strict()
 export type FiscalSettings=z.infer<typeof fiscalSettingsSchema>
 
-const COLUMNS='id,cnpj,razao_social,nome_fantasia,inscricao_municipal,regime_tributario,ambiente,provedor,endereco_logradouro,endereco_numero,endereco_bairro,endereco_codigo_municipio,endereco_municipio,endereco_uf,endereco_cep,serie_dps,aliquota_iss_padrao,inscricao_estadual,serie_nfe,natureza_operacao_padrao,ibscbs_cst_padrao,ibscbs_classificacao_padrao,codigo_atividade_simples_padrao,ibscbs_regime_regular,aliquota_cbs,aliquota_ibs_estadual,aliquota_ibs_municipal,aliquota_ibs_simples,aliquota_cbs_simples,emitir_nota_ao_confirmar'
+const COLUMNS='id,cnpj,razao_social,nome_fantasia,inscricao_municipal,regime_tributario,ambiente,provedor,endereco_logradouro,endereco_numero,endereco_bairro,endereco_codigo_municipio,endereco_municipio,endereco_uf,endereco_cep,serie_dps,aliquota_iss_padrao,inscricao_estadual,serie_nfe,proximo_numero_nfe,serie_nfce,proximo_numero_nfce,natureza_operacao_padrao,ibscbs_cst_padrao,ibscbs_classificacao_padrao,codigo_atividade_simples_padrao,ibscbs_regime_regular,aliquota_cbs,aliquota_ibs_estadual,aliquota_ibs_municipal,aliquota_ibs_simples,aliquota_cbs_simples,emitir_nota_ao_confirmar'
 const SELECT=`SELECT ${COLUMNS} FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1`
 const numberOrNull=(value:unknown)=>value==null?null:Number(value)
 const publicSettings=(row:Row|undefined)=>row?{...row,id:String(row.id),aliquota_iss_padrao:numberOrNull(row.aliquota_iss_padrao),
@@ -81,36 +83,32 @@ export async function saveFiscalSettings(company:number,actor:number,input:unkno
    // Reforma tributária: gravado à parte para não alongar os parâmetros acima.
    const classification=data.ibscbs_classificacao_padrao||null
    const rtc=(await client.query(`UPDATE erp.configuracoes_fiscais SET ibscbs_classificacao_padrao=$3,ibscbs_cst_padrao=left($3,3),
-     ${RTC_COLUMNS.map((column,index)=>`${column}=$${index+4}`).join(',')} WHERE empresa_id=$1 AND id=$2 RETURNING ${COLUMNS}`,
-    [company,row.id,classification,...RTC_COLUMNS.map(column=>column==='codigo_atividade_simples_padrao'?data[column]||null:data[column]??null)])).rows[0]
+     ${[...RTC_COLUMNS,...NUMERO_COLUMNS].map((column,index)=>`${column}=$${index+4}`).join(',')} WHERE empresa_id=$1 AND id=$2 RETURNING ${COLUMNS}`,
+    [company,row.id,classification,...RTC_COLUMNS.map(column=>column==='codigo_atividade_simples_padrao'?data[column]||null:data[column]??null),...NUMERO_COLUMNS.map(column=>data[column]??null)])).rows[0]
    if(data.emitir_nota_ao_confirmar===undefined)return {record:publicSettings(rtc)}
    const auto=(await client.query(`UPDATE erp.configuracoes_fiscais SET emitir_nota_ao_confirmar=$3 WHERE empresa_id=$1 AND id=$2 RETURNING ${COLUMNS}`,[company,row.id,data.emitir_nota_ao_confirmar])).rows[0]
    return {record:publicSettings(auto)}
   }catch(error){
    if((error as {code?:string}).code==='23505')throw new ErpDomainError('CONFLICT','Já existe uma configuração fiscal com esse CNPJ.',409)
-   // A série do provedor não pode ser igual às séries da DPS no governo (governo/README.md, "Numeração").
+   // A série do DPS não pode ser igual às séries da DPS no governo (governo/README.md, "Numeração").
    if((error as {constraint?:string}).constraint==='configuracoes_fiscais_series_governo_chk')throw new ErpDomainError('VALIDATION_ERROR','A série do DPS não pode ser igual às séries da NFS-e pela API do governo (900 e 901, por padrão).',422,{campos:[{campo:'serie_dps',mensagem:'Série reservada ao governo.'}]})
    throw error
   }
  })
 }
 
-// Provedor de emissão da empresa: simulador (sem validade fiscal) ou um provedor real (ex.: Notaas), em homologação ou
-// produção. Notas já criadas ficam no provedor em que nasceram; só as novas usam a troca.
+// Como a empresa emite: simulador (sem validade fiscal) ou governo (NFS-e pela API nacional, NF-e e NFC-e pela SEFAZ), em
+// homologação ou produção. Notas já criadas ficam no provedor em que nasceram; só as novas usam a troca.
 export const fiscalProviderSchema=z.object({
- // governo_nacional: NFS-e pela API do governo (Emissor Nacional), sem provedor pago; é o padrão recomendado.
- provedor:z.enum(['simulador_local','governo_nacional',...PROVEDORES_REAIS]),
+ provedor:z.enum(['simulador_local','governo_nacional']),
  ambiente:z.enum(['homologacao','producao']).default('homologacao'),
  confirmar_producao:z.boolean().optional(),
 }).strict()
 
 export async function getFiscalProviderSettings(company:number){
  const [config]=await readFiscalConfig(null,`SELECT id,provedor,ambiente FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1`,[company])
- const credenciais=config?Object.fromEntries(await Promise.all(PROVEDORES_REAIS.map(async provedor=>[provedor,await credentialStatus(company,config.id,provedor)]))):{}
  return {configurado:Boolean(config),provedor:config?.provedor??'simulador_local',ambiente:config?.ambiente??'homologacao',
-  provedores:[{id:'governo_nacional',nome:'API do governo (NFS-e, sem custo)'},{id:'notaas',nome:'Notaas'},{id:'simulador_local',nome:'Simulador (sem validade fiscal)'}],credenciais,
-  // Com a conta do Otto na Notaas, a empresa não cola chave: o Otto cadastra a empresa e o certificado ao ligar.
-  conta_plataforma:notaasContaConfigurada()}
+  provedores:[{id:'governo_nacional',nome:'Governo (sem custo)'},{id:'simulador_local',nome:'Simulador (sem validade fiscal)'}]}
 }
 
 export async function setFiscalProvider(company:number,actor:number,input:unknown){
@@ -119,18 +117,13 @@ export async function setFiscalProvider(company:number,actor:number,input:unknow
  const data=fiscalProviderSchema.parse(input)
  if(data.provedor==='simulador_local'&&data.ambiente!=='homologacao')throw new ErpDomainError('VALIDATION_ERROR','O simulador só funciona em homologação.',422)
  if(data.ambiente==='producao'&&data.confirmar_producao!==true)throw new ErpDomainError('CONFIRMATION_REQUIRED','Emitir em produção gera notas com validade fiscal. Confirme para continuar.',409)
- // Conta do Otto na Notaas: cadastra (ou atualiza) a empresa, o certificado e o ambiente lá antes de trocar aqui.
- if(data.provedor==='notaas'&&notaasContaConfigurada())await prepararEmpresaNaNotaas(company,actor,data.ambiente)
  return withTransaction(async client=>{
   const config=(await client.query(SELECT+' FOR UPDATE',[company])).rows[0] as Row|undefined
   if(!config)throw new ErpDomainError('VALIDATION_ERROR','Cadastre os dados fiscais da empresa antes de escolher o provedor.',422)
   if(data.provedor==='governo_nacional'){
-   // A API do governo assina com o certificado A1 da empresa: sem ele não há como emitir.
+   // O governo só aceita a nota assinada com o certificado A1 da empresa: sem ele não há como emitir.
    const [cert]=(await client.query(`SELECT 1 FROM erp.certificados_fiscais WHERE empresa_id=$1 AND configuracao_fiscal_id=$2 AND ativo AND valido_ate>now()`,[company,config.id])).rows
-   if(!cert)throw new ErpDomainError('VALIDATION_ERROR','Envie um certificado digital A1 válido (passo 2) antes de ligar a emissão pela API do governo.',422)
-  }else if(data.provedor!=='simulador_local'){
-   const [credential]=(await client.query(`SELECT 1 FROM erp.credenciais_fiscais WHERE empresa_id=$1 AND configuracao_fiscal_id=$2 AND provedor=$3 AND ativo`,[company,config.id,data.provedor])).rows
-   if(!credential)throw new ErpDomainError('VALIDATION_ERROR','Cadastre a chave do provedor antes de ligá-lo.',422)
+   if(!cert)throw new ErpDomainError('VALIDATION_ERROR','Envie um certificado digital A1 válido (passo 2) antes de ligar a emissão pelo governo.',422)
   }
   try{
    await client.query(`UPDATE erp.configuracoes_fiscais SET provedor=$3,ambiente=$4,atualizado_por=$5 WHERE empresa_id=$1 AND id=$2`,[company,config.id,data.provedor,data.ambiente,actor])

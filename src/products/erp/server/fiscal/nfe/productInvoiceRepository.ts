@@ -4,20 +4,20 @@ import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
 import {ErpDomainError} from '../../../shared/erpErrors'
 import {limparDocumento} from '../../../shared/cpfCnpj'
 import {canonicalRequest} from '../../../shared/commercialContracts'
-import type {FiscalProductInvoiceAdapter,FiscalProductInvoiceFile,FiscalProviderResult,FiscalValidation} from '../../../shared/fiscalContracts'
+import type {FiscalProviderResult,ProductInvoiceContext} from '../../../shared/fiscalContracts'
 import {productInvoiceActionSchema,productInvoiceCreateSchema,returnInvoiceCreateSchema,returnInvoiceOriginSchema,type ProductInvoiceAction,type ProductInvoiceCreate,type ReturnInvoiceCreate,type ReturnInvoiceOrigin} from '../../../shared/productInvoiceContracts'
 import {erpToday} from '../../core/businessDate'
-import {getFiscalProvider} from '../providers/registry'
-import {noteScope,readFiscalConfig} from '../acesso'
-import {providerCredential} from '../credenciais'
-import {listOfficialFiles,readOfficialFile,storeOfficialFile,type Finalidade} from '../documentosOficiais'
-import {buildNfePayload,type NfeModel} from './nfePayload'
+import {noteScope} from '../acesso'
+import {emContingencia,fetchProductInvoiceDocuments} from './arquivosNota'
+import {SEM_EMISSAO_REAL,ambienteDe,configEmissor,contextoSefaz,emissorDeProdutos} from './emissorSefaz'
+import {buildNfePayload,type NfeIssue,type NfeModel} from './nfePayload'
+import {reservarNumero} from './numeracao'
+import {chavesEnviadas,guardarArquivos,guardarAssinada,lerXmlGuardado} from './xmlNotas'
 
-// NF-e (modelo 55) e NFC-e (65) de venda de produtos, sempre por um provedor real (ex.: Notaas). A nota nasce da venda
-// confirmada: o ERP monta o pedido a partir da venda e dos cadastros, o provedor numera, assina e transmite à SEFAZ.
+// NF-e (modelo 55) e NFC-e (65) de venda de produtos, direto na SEFAZ (../sefaz/README.md). A nota nasce da venda confirmada:
+// o ERP monta o pedido a partir da venda e dos cadastros, dá o número, assina com o certificado da empresa e envia.
 // Só notas reais: as NF-e do simulador (dados de demonstração antigos) não aparecem nem bloqueiam a venda.
-// O resultado é assíncrono (aviso ou consulta). Em envio incerto, a consulta reenvia o mesmo pedido com a mesma chave
-// de idempotência: nunca sai outra nota. Número, chave, protocolo, XML e DANFE ficam no nosso banco e storage.
+// Envio incerto nunca vira outra nota: a consulta pela chave diz se chegou, e só então o mesmo XML é reenviado.
 
 type Row=Record<string,unknown>
 const SIMULATOR='simulador_local'
@@ -26,12 +26,11 @@ const PRODUCT_JSON=`CASE WHEN p.id IS NULL THEN NULL ELSE jsonb_build_object('id
  'ncm',p.ncm,'cest',p.cest,'origem',p.origem,'cfop',p.cfop,'cst_icms',p.cst_icms,'csosn',p.csosn,'aliquota_icms',p.aliquota_icms,'cst_pis_cofins',p.cst_pis_cofins,
  'ibscbs_cst',p.ibscbs_cst,'ibscbs_classificacao',p.ibscbs_classificacao,'codigo_atividade_simples',p.codigo_atividade_simples) END AS produto`
 const fingerprint=(value:unknown)=>createHash('sha256').update(canonicalRequest(value)).digest('hex')
-const ambienteOf=(row:Row)=>(row.ambiente==='producao'?'producao':'homologacao') as 'homologacao'|'producao'
+const ambienteOf=ambienteDe
 const modelOf=(row:Row):NfeModel=>row.tipo==='nfce'?65:55
 const snapshotOf=(row:Row)=>(row.integracao_snapshot||{}) as Row
 const respostaOf=(row:Row)=>(row.resposta_provedor||{}) as Row
 const cancelamentoOf=(row:Row)=>(respostaOf(row).cancelamento||null) as Row|null
-const label=(row:Row)=>row.tipo==='nfce'?'NFC-e':'NF-e'
 const SALE_STATUS:Record<string,string>={rascunho:'pronta_emissao',aguardando_retorno:'processando',emitida:'emitida',falha:'falha',cancelada:'cancelada'}
 
 function context(company:number,actor?:number){
@@ -42,25 +41,10 @@ async function query(client:SQLClient,sql:string,params:unknown[]){return (await
 
 /** Dados fiscais da empresa, com as regras fiscais ativas (cenários) em regras_fiscais. */
 async function fiscalConfig(client:SQLClient,company:number){
- const config=(await readFiscalConfig(client,`SELECT id,cnpj,razao_social,nome_fantasia,inscricao_estadual,regime_tributario,ambiente,provedor,endereco_logradouro,endereco_numero,endereco_bairro,
-  endereco_codigo_municipio,endereco_municipio,endereco_uf,endereco_cep,serie_nfe,natureza_operacao_padrao,ibscbs_cst_padrao,ibscbs_classificacao_padrao,codigo_atividade_simples_padrao,ibscbs_regime_regular,aliquota_cbs,aliquota_ibs_estadual,aliquota_ibs_municipal,aliquota_ibs_simples,aliquota_cbs_simples
-  FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1`,[company]))[0]||null
+ const config=await configEmissor(client,company)
  if(config)config.regras_fiscais=await query(client,'SELECT * FROM erp.regras_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY id',[company])
  return config
 }
-function adapterOf(provedor:unknown):FiscalProductInvoiceAdapter{
- const provider=provedor&&provedor!==SIMULATOR?getFiscalProvider(String(provedor)):null
- if(!provider?.productInvoices)throw new ErpDomainError('INVALID_STATE',provedor==='governo_nacional'
-  ?'A API do governo emite só NFS-e. Para NF-e e NFC-e de produto, ligue a Notaas em Configurações › Fiscal e certificado, passo 3.'
-  :'Para emitir NF-e, ligue um provedor fiscal real (ex.: Notaas) em Configurações › Fiscal e certificado. O simulador não emite NF-e.',409)
- return provider.productInvoices
-}
-async function credentialFor(client:SQLClient|null,company:number,row:Row){
- const credential=await providerCredential(client,company,row.configuracao_fiscal_id,String(row.provedor))
- if(!credential)throw new ErpDomainError('VALIDATION_ERROR','Configure a chave do provedor fiscal nos dados fiscais da empresa antes de emitir.',422)
- return credential
-}
-
 /** Cliente, fornecedor ou transportadora com o endereço comercial e o contato principal. */
 async function personData(client:SQLClient,company:number,id:unknown){
  return id?(await query(client,`SELECT c.id,c.nome,c.documento,c.inscricao_estadual,c.indicador_inscricao_estadual,
@@ -104,7 +88,21 @@ function assertSale(sale:Row){
  if(sale.tipo_documento!=='venda')throw new ErpDomainError('INVALID_STATE','NF-e só sai de venda (não de orçamento).',409)
  if(sale.status!=='confirmada')throw new ErpDomainError('INVALID_STATE',sale.status==='cancelada'?'A venda está cancelada.':'Confirme a venda antes de emitir a nota.',409)
 }
-const blocking=(issues:ReturnType<typeof buildNfePayload>['issues'])=>issues.filter(issue=>issue.gravidade==='erro')
+const blocking=(issues:NfeIssue[])=>issues.filter(issue=>issue.gravidade==='erro')
+type Montada=ReturnType<typeof buildNfePayload>
+/** Junta o que falta nos cadastros com o que a conta oficial dos impostos e o estado da empresa exigem, e usa os totais dela. */
+function conferir(built:Montada,config:Row|null){
+ const real=Boolean(config?.provedor&&config.provedor!==SIMULATOR)
+ if(!config||!real)return {issues:[...built.issues],totais:built.totais}
+ const {problemas,totais}=emissorDeProdutos(config.provedor).check({payload:built.payload as Row,emitente:config,emissao:new Date()})
+ const conhecidos=new Set(built.issues.map(issue=>issue.mensagem))
+ const issues:NfeIssue[]=[...built.issues,...problemas.filter(item=>!conhecidos.has(item.mensagem)).map(item=>({...item,gravidade:'erro' as const}))]
+ return {issues,totais:blocking(issues).length?built.totais:{...built.totais,total:totais.nota}}
+}
+function assertPronta(issues:NfeIssue[]){
+ const errors=blocking(issues)
+ if(errors.length)throw new ErpDomainError('VALIDATION_ERROR',`A nota tem ${errors.length} problema(s) para corrigir antes: ${errors.map(issue=>issue.mensagem).join(' ')}`,422,{campos:errors})
+}
 
 function publicRecord(row:Row){
  const resposta=respostaOf(row),cancelamento=cancelamentoOf(row),snapshot=snapshotOf(row),final=['emitida','cancelada'].includes(String(row.status))
@@ -115,10 +113,11 @@ function publicRecord(row:Row){
   natureza_operacao:row.natureza_operacao??null,chave_acesso:row.chave_acesso??null,protocolo:row.protocolo??null,ambiente:ambienteOf(row),provedor:row.provedor,
   emitida_em:row.emitida_em??null,autorizada_em:row.autorizada_em??null,cancelada_em:row.cancelada_em??null,criado_em:row.criado_em??null,
   erro_codigo:row.erro_codigo??null,erro_mensagem:row.erro_mensagem??null,erros:row.status==='falha'&&Array.isArray(resposta.erros)?resposta.erros:[],
-  envio_incerto:snapshot.envio_incerto===true,cancelamento_pendente:cancelamento?.pendente===true,cancelamento_mensagem:(cancelamento?.mensagem as string|undefined)??null,
+  envio_incerto:row.status==='aguardando_retorno'&&snapshot.envio_incerto===true&&!emContingencia(row),cancelamento_pendente:cancelamento?.pendente===true,cancelamento_mensagem:(cancelamento?.mensagem as string|undefined)??null,
   correcao_pendente:Boolean(resposta.correcao_pendente),correcoes:correcoes.map(item=>({sequencial:Number(item.sequencial||0),correcao:String(item.correcao||''),protocolo:item.protocolo??null,registrada_em:item.registrada_em??null})),
-  qr_code:(resposta.qrCode as string|undefined)??null,
-  danfe_url:final?`/api/erp/notas-produto/${row.id}/danfe`:null,xml_url:final?`/api/erp/notas-produto/${row.id}/xml`:null,
+  mensagem:row.status==='aguardando_retorno'?(resposta.mensagem as string|undefined)??null:((resposta.correcao_recusada as Row|null|undefined)?.mensagem as string|undefined)??null,
+  contingencia:emContingencia(row),qr_code:envioDe(row)?.qr_code??null,
+  danfe_url:final||emContingencia(row)?`/api/erp/notas-produto/${row.id}/danfe`:null,xml_url:final?`/api/erp/notas-produto/${row.id}/xml`:null,
   xml_cancelamento_url:row.status==='cancelada'?`/api/erp/notas-produto/${row.id}/xml-cancelamento`:null}
 }
 async function noteRow(client:SQLClient,company:number,id:number,lock=true){
@@ -167,18 +166,18 @@ async function children(client:SQLClient,company:number,actor:number,row:Row,pro
   VALUES($1,$2,$3,$4,$5,'{}'::jsonb,$6,$6)`,[company,row.id,Math.round(discount*100)/100,Number(payload.valorFrete||0),Number(row.valor_total),actor])
 }
 
-/** Prévia da nota a partir da venda: o pedido que iria ao provedor e o que falta nos cadastros. Não grava nada. */
+/** Prévia da nota a partir da venda: o que vai na nota e o que falta nos cadastros. Não grava nada. */
 export async function previewProductInvoice(company:number,saleId:number,modelo:NfeModel=55){
  context(company)
  return withTransaction(async client=>{
   const [config,data]=await Promise.all([fiscalConfig(client,company),saleData(client,company,saleId,false)])
   const built=build(data,config,modelo,'previa',{})
-  const issues=[...built.issues]
+  const {issues,totais}=conferir(built,config)
   if(data.sale.tipo_documento!=='venda'||data.sale.status!=='confirmada')issues.unshift({campo:'venda',gravidade:'erro',mensagem:data.sale.status==='cancelada'?'A venda está cancelada.':'Confirme a venda antes de emitir a nota.'})
   const real=Boolean(config?.provedor&&config.provedor!==SIMULATOR)
-  if(!real)issues.unshift({campo:'provedor',gravidade:'erro',mensagem:'Ligue um provedor fiscal real (ex.: Notaas) em Configurações › Fiscal e certificado. O simulador não emite NF-e.'})
+  if(!real)issues.unshift({campo:'provedor',gravidade:'erro',mensagem:SEM_EMISSAO_REAL})
   const notes=(await query(client,`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND venda_id=$2 AND tipo IN ('nfe','nfce') AND finalidade='normal' AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL ORDER BY id DESC`,[company,saleId])).map(publicRecord)
-  return {pronta:!blocking(issues).length,issues,totais:built.totais,interestadual:built.interestadual,provedor:config?.provedor??SIMULATOR,ambiente:config?.ambiente??'homologacao',
+  return {pronta:!blocking(issues).length,issues,totais,interestadual:built.interestadual,provedor:config?.provedor??SIMULATOR,ambiente:config?.ambiente??'homologacao',
    natureza_operacao:String((built.payload as Row).naturezaOperacao),itens:((built.payload as Row).items as Row[]).map((item,index)=>({descricao:item.descricao,quantidade:item.quantidade,
     valor_total:item.valorTotal,desconto:item.desconto??0,ncm:item.ncm,cfop:item.cfop,cst:item.cst??null,csosn:item.csosn??null,ibscbs:item.ibscbs??null,atividade_simples:item.codigoAtividadeSimples??null,
     regra:built.regras.find(entry=>entry.item===index)?.nome??null,st:item.valorIcmsSt??null,ipi:(item.ipi as Row|undefined)?.valor??null,difal:item.gerarDifal===true})),notas:notes}
@@ -190,7 +189,7 @@ export async function createProductInvoice(company:number,actor:number,input:Pro
  context(company,actor);const data=productInvoiceCreateSchema.parse(input),modelo:NfeModel=data.modelo===65?65:55,tipo=modelo===65?'nfce':'nfe'
  return withTransaction(async client=>{
   const config=await fiscalConfig(client,company)
-  adapterOf(config?.provedor)
+  emissorDeProdutos(config?.provedor)
   const external=`${tipo}-${fingerprint({company,key})}`
   await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`erp:nfe:${company}:${data.venda_id}`])
   const existing=(await query(client,'SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND referencia_externa=$2 FOR UPDATE',[company,external]))[0]
@@ -200,38 +199,42 @@ export async function createProductInvoice(company:number,actor:number,input:Pro
   const sale=await saleData(client,company,data.venda_id,true)
   assertSale(sale.sale)
   const built=build(sale,config,modelo,external,data)
-  const errors=blocking(built.issues)
-  if(errors.length)throw new ErpDomainError('VALIDATION_ERROR',`A nota tem ${errors.length} problema(s) para corrigir antes: ${errors.map(issue=>issue.mensagem).join(' ')}`,422,{campos:errors})
+  const nota=conferir(built,config);assertPronta(nota.issues)
   const created=(await query(client,`INSERT INTO erp.notas_fiscais(empresa_id,entidade_id,venda_id,configuracao_fiscal_id,tipo,direcao,status,natureza_operacao,referencia_externa,provedor,ambiente,modelo_emissao,
    valor_produtos,valor_total,destinatario_documento,emitente_snapshot,destinatario_snapshot,integracao_snapshot,metadata,criado_por,atualizado_por)
    VALUES($1,$2,$3,$4,$5,'saida','rascunho',$6,$7,$8,$9,$5,$10,$11,$12,$13::jsonb,$14::jsonb,$15::jsonb,$16::jsonb,$17,$17) RETURNING *`,
    [company,sale.sale.cliente_id,data.venda_id,config!.id,tipo,(built.payload as Row).naturezaOperacao,external,config!.provedor,config!.ambiente==='producao'?'producao':'homologacao',
-    built.totais.produtos,built.totais.total,limparDocumento(sale.customer.documento)||null,JSON.stringify(issuer(config)),JSON.stringify(sale.customer),
-    JSON.stringify({numeracao:'provedor',payload:built.payload}),JSON.stringify({observacoes:data.observacoes??null,natureza_operacao:data.natureza_operacao??null}),actor]))[0]
+    nota.totais.produtos,nota.totais.total,limparDocumento(sale.customer.documento)||null,JSON.stringify(issuer(config)),JSON.stringify(sale.customer),
+    JSON.stringify({numeracao:'erp',payload:built.payload}),JSON.stringify({observacoes:data.observacoes??null,natureza_operacao:data.natureza_operacao??null}),actor]))[0]
   await children(client,company,actor,created,saleLines(sale),built.payload as Row)
   await history(client,company,actor,created,'criada',null,'rascunho')
   await recordOperation(client,company,actor,created,'criar',key,data)
   await syncSale(client,company,created)
-  return {record:publicRecord(created),reused:false,avisos:built.issues.filter(issue=>issue.gravidade==='aviso')}
+  return {record:publicRecord(created),reused:false,avisos:nota.issues.filter(issue=>issue.gravidade==='aviso')}
  })
 }
 const issuer=(config:Row|null)=>config?{razao_social:config.razao_social,nome_fantasia:config.nome_fantasia,cnpj:config.cnpj,inscricao_estadual:config.inscricao_estadual,
  regime_tributario:config.regime_tributario,municipio:config.endereco_municipio,uf:config.endereco_uf,codigo_municipio:config.endereco_codigo_municipio}:{}
 
+type Acao=ReturnType<typeof productInvoiceActionSchema.parse>
 /** Emitir, consultar, cancelar, corrigir (carta de correção) ou excluir o rascunho. */
 export async function actOnProductInvoice(company:number,actor:number,id:number,input:ProductInvoiceAction){
  context(company,actor);const data=productInvoiceActionSchema.parse(input)
+ if(data.acao==='emitir')return emitir(company,actor,id,data)
+ if(data.acao==='consultar')return consultar(company,actor,id,data)
+ // O certificado é aberto antes da transação: ela não fica presa esperando o arquivo.
+ const emissor=data.acao==='excluir'?null:await contextoSefaz(company,'erp.vendas.gerenciar')
  const out=await withTransaction(async client=>{
   const row=await noteRow(client,company,id)
   if(await replay(client,company,actor,row,data.acao,data.chave_operacao,data))return {row,reused:true,arquivos:false}
-  if(Number(row.versao)!==data.versao)throw new ErpDomainError('STALE_VERSION','A nota mudou. Consulte os dados atuais antes de confirmar.',409)
+  conferirVersao(row,data)
   let done:Row
   if(data.acao==='excluir'){
    if(row.status!=='rascunho')throw new ErpDomainError('INVALID_STATE','Só rascunhos podem ser excluídos. Para notas emitidas, use o cancelamento.',409)
    done=(await query(client,'UPDATE erp.notas_fiscais SET excluido_em=now(),versao=versao+1,atualizado_por=$3 WHERE empresa_id=$1 AND id=$2 RETURNING *',[company,id,actor]))[0]
    await history(client,company,actor,done,'excluida','rascunho','rascunho',{motivo:data.motivo??null})
    if(row.venda_id&&row.finalidade!=='devolucao')await client.query(`UPDATE erp.vendas SET fiscal_status='nao_emitida' WHERE empresa_id=$1 AND id=$2 AND fiscal_status='pronta_emissao'`,[company,row.venda_id])
-  }else done=await providerAction(client,company,actor,row,data)
+  }else done=data.acao==='cancelar'?await cancelar(client,company,actor,row,data,contextoDaNota(emissor!.contexto,row)):await corrigir(client,company,actor,row,data,contextoDaNota(emissor!.contexto,row))
   await recordOperation(client,company,actor,done,data.acao,data.chave_operacao,data)
   await syncSale(client,company,done)
   return {row:done,reused:false,arquivos:['emitida','cancelada'].includes(String(done.status))}
@@ -239,224 +242,243 @@ export async function actOnProductInvoice(company:number,actor:number,id:number,
  if(out.arquivos)await fetchProductInvoiceDocuments(company,id).catch(()=>undefined)
  return {record:publicRecord(out.row),reused:out.reused}
 }
+function conferirVersao(row:Row,data:Acao){
+ if(Number(row.versao)!==data.versao)throw new ErpDomainError('STALE_VERSION','A nota mudou. Consulte os dados atuais antes de confirmar.',409)
+}
+/** A nota fala com a SEFAZ no ambiente em que nasceu, mesmo que a empresa já tenha trocado de homologação para produção. */
+const contextoDaNota=(contexto:ProductInvoiceContext,row:Row):ProductInvoiceContext=>({...contexto,ambiente:ambienteOf(row)})
+const horasDesde=(value:unknown)=>(Date.now()-new Date(String(value)).getTime())/3_600_000
 
-async function providerAction(client:SQLClient,company:number,actor:number,row:Row,data:ReturnType<typeof productInvoiceActionSchema.parse>):Promise<Row>{
- const adapter=adapterOf(row.provedor),credential=await credentialFor(client,company,row),before=String(row.status)
- if(data.acao==='emitir'){
-  if(!['rascunho','falha'].includes(before))throw new ErpDomainError('INVALID_STATE','A nota já foi enviada ou finalizada.',409)
-  if(snapshotOf(row).envio_incerto===true)throw new ErpDomainError('INVALID_STATE','O envio desta nota ficou incerto. Use "Consultar" antes de enviar de novo.',409)
+// ---------------------------------------------------------------- Emissão em duas etapas
+// 1) Numa transação: número reservado, XML assinado e gravado, nota em "aguardando retorno". 2) Fora dela: envio à SEFAZ.
+// 3) Em outra transação: o resultado. Se o servidor cair no meio, a nota fica aguardando e a consulta resolve pela chave.
+/** O último envio da nota (integracao_snapshot.envio). `offline`: NFC-e emitida sem a SEFAZ, entregue ao cliente e enviada depois. */
+type Envio={chave:string;serie:number;numero:number;emissao:string;enviada_em:string;offline:boolean;contingencia:{desde:string;motivo:string}|null;qr_code:string|null}
+type Contingencia={offline:boolean;desde:Date;motivo:string}
+const envioDe=(row:Row)=>(snapshotOf(row).envio??null) as Envio|null
+
+async function emitir(company:number,actor:number,id:number,data:Acao){
+ const emissor=await contextoSefaz(company,'erp.vendas.gerenciar')
+ const pronta=await withTransaction(async client=>{
+  const row=await noteRow(client,company,id)
+  if(await replay(client,company,actor,row,'emitir',data.chave_operacao,data))return {row,reused:true as const}
+  conferirVersao(row,data)
+  if(!['rascunho','falha'].includes(String(row.status)))throw new ErpDomainError('INVALID_STATE','A nota já foi enviada ou finalizada.',409)
   // A nota sai com os cadastros atuais (corrigir o produto ou o cliente e emitir de novo já vale).
   const config=await fiscalConfig(client,company)
-  if(!config||config.provedor!==row.provedor||(config.ambiente==='producao'?'producao':'homologacao')!==ambienteOf(row))
+  if(!config||config.provedor!==row.provedor||ambienteDe(config)!==ambienteOf(row))
    throw new ErpDomainError('INVALID_STATE','A configuração fiscal mudou (provedor ou ambiente). Exclua este rascunho e crie a nota de novo.',409)
-  const {built,customer,lines}=await sourceFor(client,company,row,config)
-  const errors=blocking(built.issues)
-  if(errors.length)throw new ErpDomainError('VALIDATION_ERROR',`A nota tem ${errors.length} problema(s) para corrigir antes: ${errors.map(issue=>issue.mensagem).join(' ')}`,422,{campos:errors})
-  const payload=built.payload as Row
-  // Cada tentativa (rascunho ou reenvio depois de rejeição) tem a sua chave: dados + versão da nota. Um envio sem
-  // resposta é refeito pela consulta com a chave gravada, então nunca sai outra nota; o duplo clique para na versão.
-  const chave=`otto:${row.referencia_externa}:${fingerprint(payload).slice(0,20)}:v${row.versao}`.replace(/[^A-Za-z0-9_.:-]/g,'-').slice(0,255)
-  const result=await adapter.emit({credencial:credential.chave,payload,chave_idempotencia:chave})
-  const incerto=result.status==='resultado_desconhecido'&&!result.documento_provedor
-  const status=result.status==='falha'?'falha':'aguardando_retorno'
-  let updated=(await query(client,`UPDATE erp.notas_fiscais SET status=$3,emitente_snapshot=$4::jsonb,destinatario_snapshot=$5::jsonb,integracao_snapshot=integracao_snapshot||$6::jsonb,payload_enviado=$7::jsonb,
-   provedor_documento_id=COALESCE($8,CASE WHEN status='falha' THEN NULL ELSE provedor_documento_id END),resposta_provedor=$9::jsonb,erro_codigo=$10,erro_mensagem=$11,
-   valor_produtos=$12,valor_total=$13,natureza_operacao=$14,versao=versao+1,atualizado_por=$15 WHERE empresa_id=$1 AND id=$2 RETURNING *`,
-   [company,row.id,status,JSON.stringify(issuer(config)),JSON.stringify(customer),JSON.stringify({payload,envio:{payload,chave_idempotencia:chave},envio_incerto:incerto}),JSON.stringify(payload),
-    result.documento_provedor??null,JSON.stringify({...result.resposta,codigo:result.codigo??null,mensagem:result.mensagem??null,...(result.erros?{erros:result.erros}:{})}),
-    status==='falha'?result.codigo??'REJEITADA':null,status==='falha'?result.mensagem??'O provedor recusou a nota.':null,built.totais.produtos,built.totais.total,payload.naturezaOperacao,actor]))[0]
-  await children(client,company,actor,updated,lines,payload)
-  await history(client,company,actor,updated,'enviada',before,status,{codigo:result.codigo??null,mensagem:result.mensagem??null,envio_incerto:incerto})
-  if(result.status==='emitida'||result.status==='cancelada')updated=(await applyProductInvoiceResult(client,company,actor,updated,result)).row
-  return updated
- }
- if(data.acao==='consultar'){
-  const pending=before==='aguardando_retorno'||(before==='emitida'&&(cancelamentoOf(row)?.pendente===true||Boolean(respostaOf(row).correcao_pendente)))
-  if(!pending)throw new ErpDomainError('INVALID_STATE','A nota não está aguardando resultado do provedor.',409)
-  return (await refreshInTransaction(client,company,actor,row,adapter,credential.chave)).row
- }
- if(data.acao==='cancelar'){
-  if(before!=='emitida')throw new ErpDomainError('INVALID_STATE','Só notas autorizadas podem ser canceladas.',409)
-  if(cancelamentoOf(row)?.pendente===true)throw new ErpDomainError('INVALID_STATE','O cancelamento desta nota já está em andamento na SEFAZ.',409)
-  const motivo=String(data.motivo||'').trim()
-  if(motivo.length<15)throw new ErpDomainError('VALIDATION_ERROR','A justificativa do cancelamento precisa ter ao menos 15 caracteres.',422,{campos:[{campo:'motivo',mensagem:'Mínimo de 15 caracteres.'}]})
-  const result=await adapter.cancel({credencial:credential.chave,documento_provedor:String(row.provedor_documento_id||''),motivo})
-  if(result.status==='falha')throw new ErpDomainError('PROVIDER_REJECTED',result.mensagem??'O provedor recusou o cancelamento.',422,{campos:result.erros??[]})
-  if(result.status==='cancelada')return (await applyProductInvoiceResult(client,company,actor,row,result)).row
-  const resposta={...respostaOf(row),cancelamento:{pendente:true,motivo,solicitado_em:new Date().toISOString(),incerto:result.status==='resultado_desconhecido'}}
-  const updated=(await query(client,'UPDATE erp.notas_fiscais SET resposta_provedor=$3::jsonb,versao=versao+1,atualizado_por=$4 WHERE empresa_id=$1 AND id=$2 RETURNING *',[company,row.id,JSON.stringify(resposta),actor]))[0]
-  await history(client,company,actor,updated,'cancelamento_solicitado','emitida','emitida',{codigo:result.codigo??null})
-  return updated
- }
- // corrigir: carta de correção (só NF-e; vale a última; até 20 por nota).
- if(row.tipo!=='nfe')throw new ErpDomainError('INVALID_STATE','A NFC-e não aceita carta de correção. Para corrigir, cancele e emita outra.',409)
- if(before!=='emitida'||cancelamentoOf(row)?.pendente===true)throw new ErpDomainError('INVALID_STATE','Só notas autorizadas (sem cancelamento em andamento) aceitam carta de correção.',409)
- if(respostaOf(row).correcao_pendente)throw new ErpDomainError('INVALID_STATE','Já há uma carta de correção em processamento. Consulte a nota.',409)
- const correcao=String(data.correcao||'').trim()
- if(correcao.length<15||correcao.length>1000)throw new ErpDomainError('VALIDATION_ERROR','O texto da carta de correção precisa ter de 15 a 1.000 caracteres.',422,{campos:[{campo:'correcao',mensagem:'De 15 a 1.000 caracteres.'}]})
- const correcoes=Array.isArray(respostaOf(row).correcoes)?respostaOf(row).correcoes as Row[]:[]
- if(correcoes.length>=20)throw new ErpDomainError('INVALID_STATE','A nota já tem 20 cartas de correção (o máximo).',409)
- const result=await adapter.correct({credencial:credential.chave,documento_provedor:String(row.provedor_documento_id||''),correcao})
- if(result.status==='falha')throw new ErpDomainError('PROVIDER_REJECTED',result.mensagem??'A carta de correção foi recusada.',422,{campos:result.erros??[]})
- const resposta={...respostaOf(row),...(result.status==='registrada'?{correcoes:[...correcoes,{sequencial:result.sequencial??correcoes.length+1,correcao,protocolo:result.protocolo??null,registrada_em:new Date().toISOString()}],correcao_pendente:null}
-  :{correcao_pendente:{correcao,solicitada_em:new Date().toISOString(),incerta:result.status==='resultado_desconhecido'}})}
- const updated=(await query(client,'UPDATE erp.notas_fiscais SET resposta_provedor=$3::jsonb,versao=versao+1,atualizado_por=$4 WHERE empresa_id=$1 AND id=$2 RETURNING *',[company,row.id,JSON.stringify(resposta),actor]))[0]
- await history(client,company,actor,updated,result.status==='registrada'?'carta_correcao_registrada':'carta_correcao_solicitada','emitida','emitida',{sequencial:result.sequencial??null})
+  const {built,customer,lines}=await sourceFor(client,company,row,config),nota=conferir(built,config)
+  assertPronta(nota.issues)
+  // NFC-e já entregue ao cliente sem a SEFAZ e rejeitada depois: corrigida, sai com a mesma data e o mesmo aviso de contingência.
+  const anterior=envioDe(row),offline=anterior?.offline&&anterior.contingencia?{offline:true,desde:new Date(anterior.contingencia.desde),motivo:anterior.contingencia.motivo}:null
+  const updated=await preparar(client,company,actor,row,config,contextoDaNota(emissor.contexto,row),{payload:built.payload as Row,customer,produtos:nota.totais.produtos,
+   emissao:offline?new Date(anterior!.emissao):new Date(),contingencia:offline})
+  await children(client,company,actor,updated,lines,built.payload as Row)
+  await history(client,company,actor,updated,'enviada',row.status,'aguardando_retorno',{numero:updated.numero,serie:updated.serie})
+  await recordOperation(client,company,actor,updated,'emitir',data.chave_operacao,data)
+  await syncSale(client,company,updated)
+  return {row:updated,config,reused:false as const}
+ })
+ if(pronta.reused)return {record:publicRecord(pronta.row),reused:true}
+ const row=await transmitir(company,actor,pronta.row,pronta.config,emissor.contexto)
+ return {record:publicRecord(row),reused:false}
+}
+
+/** Reserva o número, monta e assina a nota e grava tudo como "aguardando retorno". Nada vai à SEFAZ aqui. */
+async function preparar(client:SQLClient,company:number,actor:number,row:Row,config:Row,contexto:ProductInvoiceContext,
+ nota:{payload:Row;customer?:Row;produtos?:number;emissao:Date;contingencia:Contingencia|null}):Promise<Row>{
+ const {serie,numero}=await reservarNumero(client,company,config,row),anterior=envioDe(row)
+ const codigo=anterior&&anterior.numero===numero&&anterior.serie===serie?anterior.chave.slice(35,43):undefined
+ const pronta=emissorDeProdutos(row.provedor).prepare({contexto,payload:nota.payload,emitente:config,serie,numero,emissao:nota.emissao,contingencia:nota.contingencia,codigo})
+ const envio:Envio={chave:pronta.chave,serie,numero,emissao:nota.emissao.toISOString(),enviada_em:new Date().toISOString(),offline:nota.contingencia?.offline===true,
+  contingencia:nota.contingencia?{desde:nota.contingencia.desde.toISOString(),motivo:nota.contingencia.motivo}:null,qr_code:pronta.qr_code}
+ const updated=(await query(client,`UPDATE erp.notas_fiscais SET status='aguardando_retorno',numero=$3,serie=$4,emitente_snapshot=$5::jsonb,destinatario_snapshot=COALESCE($6::jsonb,destinatario_snapshot),
+  integracao_snapshot=integracao_snapshot||$7::jsonb,payload_enviado=$8::jsonb,provedor_documento_id=NULL,resposta_provedor='{}'::jsonb,erro_codigo=NULL,erro_mensagem=NULL,codigo_status_sefaz=NULL,motivo_status_sefaz=NULL,
+  valor_produtos=COALESCE($9,valor_produtos),valor_total=$10,natureza_operacao=$11,versao=versao+1,atualizado_por=$12 WHERE empresa_id=$1 AND id=$2 RETURNING *`,
+  [company,row.id,String(numero),String(serie),JSON.stringify(issuer(config)),nota.customer?JSON.stringify(nota.customer):null,JSON.stringify({numeracao:'erp',payload:nota.payload,envio,envio_incerto:true,numero_perdido:false}),
+   JSON.stringify(nota.payload),nota.produtos??null,pronta.total,nota.payload.naturezaOperacao,actor]))[0]
+ await guardarAssinada(client,company,actor,row.id,pronta.chave,pronta.xml)
  return updated
 }
 
-/** Consulta a nota no provedor e aplica. Envio incerto (sem id): reenvia o mesmo pedido com a mesma chave. */
-async function refreshInTransaction(client:SQLClient,company:number,actor:number,row:Row,adapter:FiscalProductInvoiceAdapter,credencial:string){
- const snapshot=snapshotOf(row),envio=(snapshot.envio||null) as Row|null
- if(!row.provedor_documento_id&&snapshot.envio_incerto===true&&envio){
-  const result=await adapter.emit({credencial,payload:envio.payload as Row,chave_idempotencia:String(envio.chave_idempotencia)})
-  if(result.status==='resultado_desconhecido'&&!result.documento_provedor)return {row,aplicado:false}
-  if(result.status==='falha'&&!result.documento_provedor){
-   const updated=(await query(client,`UPDATE erp.notas_fiscais SET status='falha',integracao_snapshot=integracao_snapshot||'{"envio_incerto":false}'::jsonb,resposta_provedor=$3::jsonb,erro_codigo=$4,erro_mensagem=$5,
-    versao=versao+1,atualizado_por=$6 WHERE empresa_id=$1 AND id=$2 RETURNING *`,[company,row.id,JSON.stringify({...result.resposta,codigo:result.codigo??null,mensagem:result.mensagem??null,erros:result.erros??[]}),
-    result.codigo??'REJEITADA',result.mensagem??'O provedor recusou a nota.',actor]))[0]
-   await history(client,company,actor,updated,'retorno_falha','aguardando_retorno','falha',{codigo:result.codigo??null})
-   return {row:updated,aplicado:true}
+/** Envia a nota já gravada e aplica o resultado. Com a SEFAZ fora do ar: a NF-e vai pelo servidor reserva e a NFC-e sai em contingência. */
+async function transmitir(company:number,actor:number,row:Row,config:Row,base:ProductInvoiceContext):Promise<Row>{
+ const adapter=emissorDeProdutos(row.provedor),contexto=contextoDaNota(base,row),envio=envioDe(row)!
+ const xml=await lerXmlGuardado(null,company,row.id,'nfe_assinada',envio.chave)
+ const result=await adapter.transmit({contexto,chave:envio.chave,xml:xml!})
+ const foraDoAr=result.nao_recebida===true&&result.codigo==='SEFAZ_FORA_DO_AR'
+ if(foraDoAr&&envio.offline)return (await aplicarEnvio(company,actor,row.id,envio.chave,{...result,status:'aguardando_retorno'})).row
+ if(foraDoAr&&!envio.contingencia){
+  const nfce=row.tipo==='nfce'
+  if(nfce||await adapter.contingencyAvailable(contexto)){
+   const refeita=await withTransaction(async client=>{
+    const atual=await noteRow(client,company,Number(row.id))
+    if(atual.status!=='aguardando_retorno'||envioDe(atual)?.chave!==envio.chave)return null
+    const agora=new Date(),motivo=nfce?'SEFAZ fora do ar no momento da venda':'SEFAZ do estado fora do ar'
+    const nova=await preparar(client,company,actor,atual,config,contexto,{payload:snapshotOf(atual).payload as Row,emissao:agora,contingencia:{offline:nfce,desde:agora,motivo}})
+    await history(client,company,actor,nova,'contingencia','aguardando_retorno','aguardando_retorno',{motivo})
+    return nova
+   })
+   if(!refeita)return row
+   return nfce?refeita:transmitir(company,actor,refeita,config,base)
   }
-  row=(await query(client,`UPDATE erp.notas_fiscais SET provedor_documento_id=$3,integracao_snapshot=integracao_snapshot||'{"envio_incerto":false}'::jsonb,versao=versao+1,atualizado_por=$4
-   WHERE empresa_id=$1 AND id=$2 RETURNING *`,[company,row.id,result.documento_provedor,actor]))[0]
-  if(result.status==='aguardando_retorno')return {row,aplicado:true}
-  return applyProductInvoiceResult(client,company,actor,row,result)
  }
- const result=await adapter.consult({credencial,documento_provedor:String(row.provedor_documento_id||'')})
- // Carta de correção pendente: a consulta traz a lista de cartas registradas.
- const pendente=respostaOf(row).correcao_pendente as Row|null|undefined
- if(row.status==='emitida'&&pendente&&result.status==='emitida'){
-  const listed=Array.isArray(result.resposta.correcoes)?result.resposta.correcoes as Row[]:[]
-  const known=(Array.isArray(respostaOf(row).correcoes)?respostaOf(row).correcoes as Row[]:[]).length
-  const accepted=listed.filter(item=>String(item.status||'').match(/^(registrad|autorizad|135|vinculad|ok|success)/i)||item.protocolo)
-  if(accepted.length>known){
-   const last=accepted[accepted.length-1]
-   return applyProductInvoiceResult(client,company,actor,row,{status:'emitida',resposta:{sequencial:Number(last.seq??last.sequencial??known+1),protocolo:last.protocolo??null,correcao:last.xCorrecao??pendente.correcao},
-    codigo:'CARTA_CORRECAO_REGISTRADA',mensagem:'Carta de correção registrada na SEFAZ.'})
-  }
-  if(result.resposta.correcaoStatus!=='processing'&&!pendente.incerta)
-   return applyProductInvoiceResult(client,company,actor,row,{status:'emitida',resposta:{},codigo:'CARTA_CORRECAO_RECUSADA',mensagem:'A SEFAZ não registrou a carta de correção.'})
-  return {row,aplicado:false}
- }
- return applyProductInvoiceResult(client,company,actor,row,result)
+ return (await aplicarEnvio(company,actor,row.id,envio.chave,result)).row
 }
 
-/** Aplica um resultado do provedor (consulta ou aviso): autorização, recusa, cancelamento e carta de correção. */
-export async function applyProductInvoiceResult(client:SQLClient,company:number,actor:number,row:Row,result:FiscalProviderResult,extra:{retorno_id?:string}={}):Promise<{row:Row;aplicado:boolean;motivo?:string}>{
- const before=String(row.status),resposta=respostaOf(row),cancelamento=cancelamentoOf(row)
- const code=String(result.codigo||'')
- if(code.startsWith('CARTA_CORRECAO_')){
-  if(before!=='emitida')return {row,aplicado:false,motivo:'sem_mudanca'}
-  const correcoes=Array.isArray(resposta.correcoes)?resposta.correcoes as Row[]:[]
-  const sequencial=Number(result.resposta.sequencial||0)
-  if(code==='CARTA_CORRECAO_REGISTRADA'&&sequencial&&correcoes.some(item=>Number(item.sequencial)===sequencial))return {row,aplicado:false,motivo:'sem_mudanca'}
-  const pendente=(resposta.correcao_pendente||null) as Row|null
-  const next=code==='CARTA_CORRECAO_REGISTRADA'?{...resposta,correcoes:[...correcoes,{sequencial:sequencial||correcoes.length+1,correcao:result.resposta.correcao??pendente?.correcao??'',
-   protocolo:result.resposta.protocolo??null,registrada_em:new Date().toISOString()}],correcao_pendente:null}
-   :{...resposta,correcao_pendente:null,correcao_recusada:{mensagem:result.mensagem??null,em:new Date().toISOString()}}
-  const updated=(await query(client,'UPDATE erp.notas_fiscais SET resposta_provedor=$3::jsonb,versao=versao+1,atualizado_por=$4 WHERE empresa_id=$1 AND id=$2 RETURNING *',[company,row.id,JSON.stringify(next),actor]))[0]
-  await history(client,company,actor,updated,code==='CARTA_CORRECAO_REGISTRADA'?'carta_correcao_registrada':'carta_correcao_recusada','emitida','emitida',{mensagem:result.mensagem??null},extra.retorno_id)
-  return {row:updated,aplicado:true}
+/** Aplica o resultado do envio ou da consulta, se a nota ainda estiver esperando por esta chave. */
+async function aplicarEnvio(company:number,actor:number,id:unknown,chave:string,result:FiscalProviderResult){
+ const out=await withTransaction(async client=>{
+  const row=await noteRow(client,company,Number(id))
+  if(envioDe(row)?.chave!==chave)return {row,aplicado:false}
+  // 539 com uma chave que é desta mesma nota (envio anterior que chegou): a autorizada é aquela.
+  const existente=result.numero_perdido?String((result.resposta as Row).chave_existente??''):''
+  if(existente&&existente!==chave&&(await chavesEnviadas(client,company,id)).includes(existente)){
+   const envio={...envioDe(row)!,chave:existente}
+   const outra=(await query(client,`UPDATE erp.notas_fiscais SET integracao_snapshot=integracao_snapshot||$3::jsonb,versao=versao+1,atualizado_por=$4 WHERE empresa_id=$1 AND id=$2 RETURNING *`,
+    [company,id,JSON.stringify({envio}),actor]))[0]
+   return {row:outra,aplicado:false,consultar:true}
+  }
+  if(['emitida','falha','cancelada'].includes(result.status))return applyProductInvoiceResult(client,company,actor,row,result)
+  // Ainda sem resposta: guarda a explicação para a tela e tenta de novo depois.
+  if(row.status!=='aguardando_retorno')return {row,aplicado:false}
+  const updated=(await query(client,`UPDATE erp.notas_fiscais SET resposta_provedor=resposta_provedor||$3::jsonb,atualizado_por=$4 WHERE empresa_id=$1 AND id=$2 RETURNING *`,
+   [company,id,JSON.stringify({codigo:result.codigo??null,mensagem:result.mensagem??null}),actor]))[0]
+  return {row:updated,aplicado:false}
+ })
+ if('consultar' in out&&out.consultar)return consultarEnvio(company,actor,out.row,(await contextoSefaz(company,'erp.vendas.gerenciar')).contexto)
+ if(['emitida','cancelada'].includes(String(out.row.status)))await fetchProductInvoiceDocuments(company,Number(id)).catch(()=>undefined)
+ return {row:out.row as Row,aplicado:out.aplicado}
+}
+
+/** NFC-e fora do prazo de envio na hora (5 minutos): não dá mais para mandar o mesmo XML. */
+const PRAZO_NFCE_MINUTOS=4
+/** Descobre o destino de uma nota "aguardando retorno": consulta pela chave e só reenvia com a certeza de que não chegou. */
+async function consultarEnvio(company:number,actor:number,row:Row,base:ProductInvoiceContext):Promise<{row:Row;aplicado:boolean}>{
+ const adapter=emissorDeProdutos(row.provedor),contexto=contextoDaNota(base,row),envio=envioDe(row)
+ if(!envio)return {row,aplicado:false}
+ const xml=await lerXmlGuardado(null,company,row.id,'nfe_assinada',envio.chave)
+ const result=envio.offline&&xml?await adapter.transmit({contexto,chave:envio.chave,xml}):await adapter.consult({contexto,chave:envio.chave,xml})
+ if(result.codigo==='NAO_RECEBIDA'&&xml){
+  if(row.tipo==='nfce'&&horasDesde(envio.emissao)*60>PRAZO_NFCE_MINUTOS)
+   return aplicarEnvio(company,actor,row.id,envio.chave,{status:'falha',codigo:'NAO_RECEBIDA',mensagem:'A SEFAZ não recebeu esta nota e o prazo de envio passou. Emita de novo: ela sai com o mesmo número.',resposta:{}})
+  return aplicarEnvio(company,actor,row.id,envio.chave,semRecusa(await adapter.transmit({contexto,chave:envio.chave,xml})))
  }
+ return aplicarEnvio(company,actor,row.id,envio.chave,semRecusa(result))
+}
+/** Na consulta, SEFAZ fora do ar ou certificado recusado não dizem nada sobre a nota: ela continua aguardando. */
+const semRecusa=(result:FiscalProviderResult):FiscalProviderResult=>result.status==='falha'&&result.nao_recebida?{...result,status:'aguardando_retorno'}:result
+
+const pendente=(row:Row)=>row.status==='aguardando_retorno'||(row.status==='emitida'&&(cancelamentoOf(row)?.pendente===true||Boolean(respostaOf(row).correcao_pendente)))
+async function consultar(company:number,actor:number,id:number,data:Acao){
+ const {row,reused}=await withTransaction(async client=>{
+  const row=await noteRow(client,company,id)
+  if(await replay(client,company,actor,row,'consultar',data.chave_operacao,data))return {row,reused:true}
+  conferirVersao(row,data)
+  if(!pendente(row))throw new ErpDomainError('INVALID_STATE','A nota não está aguardando resultado da SEFAZ.',409)
+  await recordOperation(client,company,actor,row,'consultar',data.chave_operacao,data)
+  return {row,reused:false}
+ })
+ return {record:publicRecord(reused?row:(await resolver(company,actor,row)).row),reused}
+}
+async function resolver(company:number,actor:number,row:Row){
+ const {contexto}=await contextoSefaz(company,'erp.vendas.gerenciar')
+ return row.status==='aguardando_retorno'?consultarEnvio(company,actor,row,contexto):conferirEventos(company,actor,row,contexto)
+}
+/** Cancelamento ou carta de correção sem resposta: a consulta da nota diz se foram registrados. */
+async function conferirEventos(company:number,actor:number,row:Row,base:ProductInvoiceContext){
+ const chave=String(row.chave_acesso??''),result=await emissorDeProdutos(row.provedor).consult({contexto:contextoDaNota(base,row),chave})
+ if(!['emitida','cancelada'].includes(result.status))return {row,aplicado:false}
+ const out=await withTransaction(async client=>{
+  const atual=await noteRow(client,company,Number(row.id))
+  if(atual.status!=='emitida'||!pendente(atual))return {row:atual,aplicado:false}
+  if(result.status==='cancelada')return applyProductInvoiceResult(client,company,actor,atual,result)
+  const resposta={...respostaOf(atual)},carta=resposta.correcao_pendente as Row|null|undefined,correcoes=correcoesDe(atual)
+  let evento='cancelamento_nao_registrado'
+  if(cancelamentoOf(atual)?.pendente===true)resposta.cancelamento={...cancelamentoOf(atual),pendente:false,mensagem:'A SEFAZ não recebeu o pedido de cancelamento. A nota continua válida: cancele de novo.'}
+  if(carta){
+   const registrada=result.cartas?.find(item=>item.sequencial===Number(carta.sequencial??correcoes.length+1))
+   evento=registrada?'carta_correcao_registrada':'carta_correcao_recusada';resposta.correcao_pendente=null
+   if(registrada){resposta.correcoes=[...correcoes,{...registrada,registrada_em:new Date().toISOString()}];await guardarArquivos(client,company,actor,atual.id,chave,result.arquivos)}
+   else resposta.correcao_recusada={mensagem:'A SEFAZ não recebeu a carta de correção. Envie de novo.',em:new Date().toISOString()}
+  }
+  const updated=(await query(client,'UPDATE erp.notas_fiscais SET resposta_provedor=$3::jsonb,versao=versao+1,atualizado_por=$4 WHERE empresa_id=$1 AND id=$2 RETURNING *',[company,atual.id,JSON.stringify(resposta),actor]))[0]
+  await history(client,company,actor,updated,evento,'emitida','emitida')
+  return {row:updated,aplicado:true}
+ })
+ if(out.aplicado)await fetchProductInvoiceDocuments(company,Number(row.id)).catch(()=>undefined)
+ return out
+}
+const correcoesDe=(row:Row)=>(Array.isArray(respostaOf(row).correcoes)?respostaOf(row).correcoes:[]) as Row[]
+
+/** O envio do evento pode ser repetido sem risco (a SEFAZ recusa o segundo igual), por isso acontece com a nota travada. */
+async function cancelar(client:SQLClient,company:number,actor:number,row:Row,data:Acao,contexto:ProductInvoiceContext){
+ if(row.status!=='emitida')throw new ErpDomainError('INVALID_STATE',envioDe(row)?.offline?'Esta NFC-e ainda não chegou à SEFAZ. Consulte a nota e cancele depois da autorização.':'Só notas autorizadas podem ser canceladas.',409)
+ if(cancelamentoOf(row)?.pendente===true)throw new ErpDomainError('INVALID_STATE','O cancelamento desta nota já foi pedido. Consulte a nota.',409)
+ const motivo=String(data.motivo||'').trim()
+ if(motivo.length<15)throw new ErpDomainError('VALIDATION_ERROR','A justificativa do cancelamento precisa ter ao menos 15 caracteres.',422,{campos:[{campo:'motivo',mensagem:'Mínimo de 15 caracteres.'}]})
+ const result=await emissorDeProdutos(row.provedor).cancel({contexto,chave:String(row.chave_acesso),protocolo:String(row.protocolo??''),motivo})
+ if(result.status==='falha')throw new ErpDomainError('PROVIDER_REJECTED',result.mensagem??'A SEFAZ recusou o cancelamento.',422,{campos:result.erros??[]})
+ const resposta={...respostaOf(row),cancelamento:{pendente:true,motivo,solicitado_em:new Date().toISOString()}}
+ if(result.status==='cancelada')return (await applyProductInvoiceResult(client,company,actor,{...row,resposta_provedor:resposta},result)).row
+ const updated=(await query(client,'UPDATE erp.notas_fiscais SET resposta_provedor=$3::jsonb,versao=versao+1,atualizado_por=$4 WHERE empresa_id=$1 AND id=$2 RETURNING *',[company,row.id,JSON.stringify(resposta),actor]))[0]
+ await history(client,company,actor,updated,'cancelamento_solicitado','emitida','emitida',{codigo:result.codigo??null})
+ return updated
+}
+/** Carta de correção (só NF-e; vale a última; até 20 por nota). */
+async function corrigir(client:SQLClient,company:number,actor:number,row:Row,data:Acao,contexto:ProductInvoiceContext){
+ if(row.tipo!=='nfe')throw new ErpDomainError('INVALID_STATE','A NFC-e não aceita carta de correção. Para corrigir, cancele e emita outra.',409)
+ if(row.status!=='emitida'||cancelamentoOf(row)?.pendente===true)throw new ErpDomainError('INVALID_STATE','Só notas autorizadas (sem cancelamento em andamento) aceitam carta de correção.',409)
+ if(respostaOf(row).correcao_pendente)throw new ErpDomainError('INVALID_STATE','Já há uma carta de correção em processamento. Consulte a nota.',409)
+ const correcao=String(data.correcao||'').trim()
+ if(correcao.length<15||correcao.length>1000)throw new ErpDomainError('VALIDATION_ERROR','O texto da carta de correção precisa ter de 15 a 1.000 caracteres.',422,{campos:[{campo:'correcao',mensagem:'De 15 a 1.000 caracteres.'}]})
+ const correcoes=correcoesDe(row),sequencial=correcoes.length+1
+ if(sequencial>20)throw new ErpDomainError('INVALID_STATE','A nota já tem 20 cartas de correção (o máximo).',409)
+ const result=await emissorDeProdutos(row.provedor).correct({contexto,chave:String(row.chave_acesso),sequencial,correcao})
+ if(result.status==='falha')throw new ErpDomainError('PROVIDER_REJECTED',result.mensagem??'A carta de correção foi recusada.',422,{campos:result.erros??[]})
+ const registrada=result.status==='registrada',agora=new Date().toISOString()
+ const resposta={...respostaOf(row),correcao_recusada:null,...(registrada?{correcoes:[...correcoes,{sequencial,correcao,protocolo:result.protocolo??null,registrada_em:agora}],correcao_pendente:null}:{correcao_pendente:{sequencial,correcao,solicitada_em:agora}})}
+ const updated=(await query(client,'UPDATE erp.notas_fiscais SET resposta_provedor=$3::jsonb,versao=versao+1,atualizado_por=$4 WHERE empresa_id=$1 AND id=$2 RETURNING *',[company,row.id,JSON.stringify(resposta),actor]))[0]
+ await guardarArquivos(client,company,actor,row.id,String(row.chave_acesso),result.arquivos)
+ await history(client,company,actor,updated,registrada?'carta_correcao_registrada':'carta_correcao_solicitada','emitida','emitida',{sequencial})
+ return updated
+}
+
+/** Aplica a resposta da SEFAZ: autorização, recusa ou cancelamento. */
+async function applyProductInvoiceResult(client:SQLClient,company:number,actor:number,row:Row,result:FiscalProviderResult):Promise<{row:Row;aplicado:boolean}>{
+ const before=String(row.status),resposta=respostaOf(row),cancelamento=cancelamentoOf(row)
  const awaiting=before==='aguardando_retorno'||(result.status==='cancelada'&&before==='emitida')
- if(!['emitida','falha','cancelada'].includes(result.status)||!awaiting)return {row,aplicado:false,motivo:'sem_mudanca'}
- const auth=result.autorizacao||{}
- if(result.status==='emitida'&&!auth.chave_acesso)return {row,aplicado:false,motivo:'autorizacao_incompleta'}
- const failed=result.status==='falha',cancelled=result.status==='cancelada'
+ if(!['emitida','falha','cancelada'].includes(result.status)||!awaiting)return {row,aplicado:false}
+ const auth=result.autorizacao||{},failed=result.status==='falha',cancelled=result.status==='cancelada'
+ if(!failed&&before==='aguardando_retorno'&&!auth.chave_acesso)return {row,aplicado:false}
  const next=cancelled?{...resposta,cancelamento:{...(cancelamento||{}),pendente:false,situacao:'cancelada',confirmado_em:new Date().toISOString()},
   ...(result.resposta.cancelProt?{cancelProt:result.resposta.cancelProt}:{})}
   :{...result.resposta,codigo:result.codigo??null,mensagem:result.mensagem??null,...(result.erros?{erros:result.erros}:{})}
  const updated=(await query(client,`UPDATE erp.notas_fiscais SET status=$3,resposta_provedor=$4::jsonb,erro_codigo=$5,erro_mensagem=$6,
-  emitida_em=CASE WHEN $3='emitida' THEN COALESCE(emitida_em,now()) ELSE emitida_em END,autorizada_em=CASE WHEN $3='emitida' THEN COALESCE(autorizada_em,now()) ELSE autorizada_em END,
+  emitida_em=CASE WHEN $3='falha' THEN emitida_em ELSE COALESCE(emitida_em,$7::timestamptz,now()) END,autorizada_em=CASE WHEN $3='falha' THEN autorizada_em ELSE COALESCE(autorizada_em,now()) END,
   cancelada_em=CASE WHEN $3='cancelada' THEN now() ELSE cancelada_em END,
-  numero=CASE WHEN $3='emitida' THEN COALESCE($7,numero) ELSE numero END,serie=CASE WHEN $3='emitida' THEN COALESCE($8,serie) ELSE serie END,
-  chave_acesso=CASE WHEN $3='emitida' THEN COALESCE($9,chave_acesso) ELSE chave_acesso END,protocolo=CASE WHEN $3='emitida' THEN COALESCE($10,protocolo) ELSE protocolo END,
-  codigo_status_sefaz=COALESCE($11,codigo_status_sefaz),motivo_status_sefaz=COALESCE($12,motivo_status_sefaz),
-  integracao_snapshot=CASE WHEN $3='cancelada' THEN integracao_snapshot ELSE integracao_snapshot||'{"envio_incerto":false}'::jsonb END,
-  versao=versao+1,atualizado_por=$13 WHERE empresa_id=$1 AND id=$2 RETURNING *`,
-  [company,row.id,result.status,JSON.stringify(next),failed?result.codigo??'REJEITADA':null,failed?result.mensagem??'A SEFAZ recusou a nota.':null,
-   auth.numero??null,auth.serie??null,auth.chave_acesso??null,auth.protocolo??null,(result.resposta.cStat as string|undefined)??null,(result.resposta.xMotivo as string|undefined)??null,actor]))[0]
- await history(client,company,actor,updated,'retorno_'+result.status,before,result.status,{codigo:result.codigo??null,mensagem:result.mensagem??null},extra.retorno_id)
+  chave_acesso=COALESCE(chave_acesso,$8),provedor_documento_id=COALESCE(provedor_documento_id,$8),protocolo=COALESCE(protocolo,$9),
+  codigo_status_sefaz=COALESCE($10,codigo_status_sefaz),motivo_status_sefaz=COALESCE($11,motivo_status_sefaz),
+  integracao_snapshot=CASE WHEN $13 THEN integracao_snapshot||$12::jsonb ELSE integracao_snapshot END,
+  versao=versao+1,atualizado_por=$14 WHERE empresa_id=$1 AND id=$2 RETURNING *`,
+  [company,row.id,result.status,JSON.stringify(next),failed?result.codigo??'REJEITADA':null,failed?result.mensagem??'A SEFAZ recusou a nota.':null,envioDe(row)?.emissao??null,
+   auth.chave_acesso??null,auth.protocolo??null,(result.resposta.cStat as string|undefined)??null,(result.resposta.xMotivo as string|undefined)??null,
+   JSON.stringify({envio_incerto:false,...(failed?{numero_perdido:result.numero_perdido===true}:{})}),before==='aguardando_retorno',actor]))[0]
+ const chave=String(updated.chave_acesso??envioDe(row)?.chave??'')
+ if(!failed)await guardarArquivos(client,company,actor,row.id,chave,result.arquivos)
+ await history(client,company,actor,updated,'retorno_'+result.status,before,result.status,{codigo:result.codigo??null,mensagem:result.mensagem??null})
  await syncSale(client,company,updated)
  return {row:updated,aplicado:true}
 }
 
-/** Consulta automática (relógio) ou manual de uma nota de produto pendente. */
+/** Consulta automática (relógio) de uma nota de produto pendente. */
 export async function refreshProductInvoice(company:number,actor:number,id:number){
  context(company,actor)
- const out=await withTransaction(async client=>{
-  const row=await noteRow(client,company,id)
-  const pending=row.status==='aguardando_retorno'||(row.status==='emitida'&&(cancelamentoOf(row)?.pendente===true||Boolean(respostaOf(row).correcao_pendente)))
-  if(!pending)return {aplicado:false,motivo:'sem_pendencia',status:String(row.status),final:false}
-  const credential=await credentialFor(client,company,row)
-  const done=await refreshInTransaction(client,company,actor,row,adapterOf(row.provedor),credential.chave)
-  return {aplicado:done.aplicado,status:String(done.row.status),final:done.aplicado&&['emitida','cancelada'].includes(String(done.row.status))}
- })
- if(out.final)await fetchProductInvoiceDocuments(company,id).catch(()=>undefined)
- return out
-}
-
-const fileName=(row:Row,suffix:string,ext:string)=>`${label(row).replace('-','')}-${String(row.numero||row.id).replace(/[^A-Za-z0-9-]/g,'')}${suffix}.${ext}`
-
-/** Baixa do provedor e guarda os arquivos oficiais que faltam: XML autorizado, DANFE e, se cancelada, o XML do cancelamento. */
-export async function fetchProductInvoiceDocuments(company:number,id:number){
- const [row]=await runQuery<Row>(`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND id=$2 AND tipo IN ('nfe','nfce') AND direcao='saida' AND modo_operacao='real'`,[company,id])
- if(!row||!['emitida','cancelada'].includes(String(row.status))||!row.provedor_documento_id)return {guardados:[],falhas:[]}
- const credential=await providerCredential(null,company,row.configuracao_fiscal_id,String(row.provedor))
- if(!credential)return {guardados:[],falhas:['credencial']}
- const adapter=adapterOf(row.provedor),existing=await listOfficialFiles(company,id)
- const has=(finalidade:string,nome?:string)=>existing.some(file=>file.finalidade===finalidade&&(!nome||file.nome===nome))
- const wanted:Array<{finalidade:Finalidade;tipo:FiscalProductInvoiceFile;nome:string;link?:{coluna:'xml_url'|'danfe_url';url:string};seq?:number}>=[
-  {finalidade:'xml_autorizado',tipo:'xml',nome:fileName(row,'','xml'),link:{coluna:'xml_url',url:`/api/erp/notas-produto/${id}/xml`}},
-  {finalidade:'documento_auxiliar',tipo:'danfe',nome:fileName(row,'-danfe','pdf'),link:{coluna:'danfe_url',url:`/api/erp/notas-produto/${id}/danfe`}},
-  ...(row.status==='cancelada'?[{finalidade:'xml_evento' as const,tipo:'xml_cancelamento' as const,nome:fileName(row,'-cancelamento','xml')}]:[]),
-  ...((Array.isArray(respostaOf(row).correcoes)?respostaOf(row).correcoes as Row[]:[]).map(item=>({finalidade:'xml_evento' as const,tipo:'xml_correcao' as const,
-   nome:fileName(row,`-cce-${Number(item.sequencial)}`,'xml'),seq:Number(item.sequencial)})))]
- const guardados:string[]=[],falhas:string[]=[]
- for(const file of wanted){
-  // O DANFE de nota cancelada muda (marca d'água): guarda de novo depois do cancelamento.
-  const name=file.tipo==='danfe'&&row.status==='cancelada'?fileName(row,'-danfe-cancelada','pdf'):file.nome
-  if(has(file.finalidade,file.finalidade==='xml_autorizado'?undefined:name))continue
-  try{
-   const downloaded=await adapter.download({credencial:credential.chave,documento_provedor:String(row.provedor_documento_id)},file.tipo,file.seq)
-   await storeOfficialFile({company,noteId:id,finalidade:file.finalidade,nome:name,bytes:downloaded.bytes,...(file.link?{link:file.link}:{})})
-   guardados.push(name)
-  }catch(error){
-   falhas.push(name)
-   console.error(JSON.stringify({scope:'erp.fiscal.nfe.documentos',empresa:company,nota:String(id),arquivo:name,error:error instanceof Error?error.message.slice(0,200):'erro'}))
-  }
- }
- return {guardados,falhas}
-}
-
-/** Arquivo oficial guardado (DANFE, XML, XML do cancelamento ou da carta); baixa do provedor se ainda faltar. */
-export async function getProductInvoiceFile(company:number,id:number,tipo:'danfe'|'xml'|'xml-cancelamento'|'xml-correcao',sequencial?:number){
- context(company)
- const [row]=await runQuery<Row>(`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND id=$2 AND tipo IN ('nfe','nfce') AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL${await noteScope(null,'notas_fiscais')}`,[company,id])
- if(!row)throw new ErpDomainError('NOT_FOUND','Nota fiscal de produto não encontrada.',404)
- if(!['emitida','cancelada'].includes(String(row.status)))throw new ErpDomainError('NOT_FOUND','Os arquivos da nota ficam disponíveis depois da autorização.',404)
- const read=async()=>tipo==='danfe'?await readOfficialFile(company,id,'documento_auxiliar',row.status==='cancelada'?fileName(row,'-danfe-cancelada','pdf'):fileName(row,'-danfe','pdf'))??(row.status==='cancelada'?null:await readOfficialFile(company,id,'documento_auxiliar'))
-  :tipo==='xml'?await readOfficialFile(company,id,'xml_autorizado')
-  :tipo==='xml-cancelamento'?await readOfficialFile(company,id,'xml_evento',fileName(row,'-cancelamento','xml'))
-  :await readOfficialFile(company,id,'xml_evento',fileName(row,`-cce-${Number(sequencial||0)}`,'xml'))
- let file=await read()
- if(!file){await fetchProductInvoiceDocuments(company,id).catch(()=>undefined);file=await read()}
- if(!file)throw new ErpDomainError('FILE_UNAVAILABLE','O arquivo oficial ainda não chegou do provedor. Tente de novo em instantes.',503)
- return {name:file.name,bytes:file.bytes,contentType:file.contentType}
-}
-
-/** "Validar sem emitir": o provedor confere a nota da venda sem certificado e sem gastar crédito. */
-export async function validateProductInvoiceAtProvider(company:number,saleId:number,modelo:NfeModel=55):Promise<FiscalValidation>{
- context(company)
- return withTransaction(async client=>{
-  const [config,data]=await Promise.all([fiscalConfig(client,company),saleData(client,company,saleId,false)])
-  const adapter=adapterOf(config?.provedor)
-  const credential=await providerCredential(client,company,config!.id,String(config!.provedor))
-  if(!credential)throw new ErpDomainError('VALIDATION_ERROR','Configure a chave do provedor fiscal nos dados fiscais da empresa.',422)
-  const built=build(data,config,modelo,'validacao',{})
-  return adapter.validate({credencial:credential.chave,payload:built.payload as Row})
- })
+ const row=await withTransaction(client=>noteRow(client,company,id))
+ if(!pendente(row))return {aplicado:false,status:String(row.status)}
+ const done=await resolver(company,actor,row)
+ return {aplicado:done.aplicado,status:String(done.row.status)}
 }
 
 export async function listProductInvoices(company:number,input:{venda_id?:number;status?:string;busca?:string;pagina?:number;por_pagina?:number}={}){
@@ -488,7 +510,7 @@ async function returnData(client:SQLClient,company:number,origem:ReturnInvoiceOr
   if(!dev)throw new ErpDomainError('NOT_FOUND','Devolução não encontrada nesta empresa.',404)
   const sale=await saleData(client,company,Number(dev.venda_id),false)
   const notes=await query(client,`SELECT id,chave_acesso FROM erp.notas_fiscais WHERE empresa_id=$1 AND venda_id=$2 AND tipo IN ('nfe','nfce') AND finalidade='normal'
-   AND direcao='saida' AND modo_operacao='real' AND status='emitida' AND chave_acesso ~ '^[0-9]{44}$' AND excluido_em IS NULL ORDER BY id`,[company,dev.venda_id])
+   AND direcao='saida' AND modo_operacao='real' AND status='emitida' AND chave_acesso ~ '^[0-9]{6}[0-9A-Z]{12}[0-9]{26}$' AND excluido_em IS NULL ORDER BY id`,[company,dev.venda_id])
   const noteItems=notes.length?await query(client,`SELECT nota_fiscal_id,venda_item_id,numero_item FROM erp.notas_fiscais_itens WHERE empresa_id=$1 AND nota_fiscal_id=ANY($2::bigint[]) AND excluido_em IS NULL`,
    [company,notes.map(note=>note.id)]):[]
   const devItems=await query(client,`SELECT venda_item_id,quantidade,valor FROM erp.devolucoes_itens WHERE empresa_id=$1 AND devolucao_id=$2 ORDER BY id`,[company,dev.id])
@@ -506,7 +528,7 @@ async function returnData(client:SQLClient,company:number,origem:ReturnInvoiceOr
  const purchase=(await query(client,`SELECT id,numero,fornecedor_id,metadata FROM erp.compras WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL${lock?' FOR SHARE':''}`,[company,origem.compra_id]))[0]
  if(!purchase)throw new ErpDomainError('NOT_FOUND','Compra não encontrada nesta empresa.',404)
  if(!((purchase.metadata||{}) as Row).devolucao_fornecedor)throw new ErpDomainError('INVALID_STATE','Registre a devolução da compra ao fornecedor antes de emitir a nota de devolução.',409)
- const entry=(await query(client,`SELECT id,chave_acesso FROM erp.notas_fiscais WHERE empresa_id=$1 AND compra_id=$2 AND direcao='entrada' AND chave_acesso ~ '^[0-9]{44}$' AND excluido_em IS NULL ORDER BY id LIMIT 1`,[company,purchase.id]))[0]
+ const entry=(await query(client,`SELECT id,chave_acesso FROM erp.notas_fiscais WHERE empresa_id=$1 AND compra_id=$2 AND direcao='entrada' AND chave_acesso ~ '^[0-9]{6}[0-9A-Z]{12}[0-9]{26}$' AND excluido_em IS NULL ORDER BY id LIMIT 1`,[company,purchase.id]))[0]
  const entryItems=entry?await query(client,`SELECT compra_item_id,numero_item FROM erp.notas_fiscais_itens WHERE empresa_id=$1 AND nota_fiscal_id=$2 AND excluido_em IS NULL`,[company,entry.id]):[]
  const items=await query(client,`SELECT i.id AS compra_item_id,i.descricao,i.quantidade,i.valor_unitario,i.produto_id,i.servico_id,${PRODUCT_JSON}
   FROM erp.compras_itens i LEFT JOIN erp.produtos p ON p.empresa_id=i.empresa_id AND p.id=i.produto_id WHERE i.empresa_id=$1 AND i.compra_id=$2 AND i.excluido_em IS NULL ORDER BY i.id`,[company,purchase.id])
@@ -544,16 +566,16 @@ async function returnNotes(client:SQLClient,company:number,origem:ReturnInvoiceO
   AND metadata->'origem'=$2::jsonb ORDER BY id DESC`,[company,JSON.stringify(origem)])).map(publicRecord)
 }
 
-/** Prévia da NF-e de devolução: o que iria ao provedor e o que falta. Não grava nada. */
+/** Prévia da NF-e de devolução: o que vai na nota e o que falta. Não grava nada. */
 export async function previewReturnInvoice(company:number,origemInput:unknown){
  context(company);const origem=returnInvoiceOriginSchema.parse(origemInput)
  return withTransaction(async client=>{
   const config=await fiscalConfig(client,company),data=await returnData(client,company,origem,false)
-  const built=buildReturn(data,config,'previa'),issues=[...built.issues]
-  if(!config?.provedor||config.provedor===SIMULATOR)issues.unshift({campo:'provedor',gravidade:'erro',mensagem:'Ligue um provedor fiscal real (ex.: Notaas) em Configurações › Fiscal e certificado. O simulador não emite NF-e.'})
+  const built=buildReturn(data,config,'previa'),{issues,totais}=conferir(built,config)
+  if(!config?.provedor||config.provedor===SIMULATOR)issues.unshift({campo:'provedor',gravidade:'erro',mensagem:SEM_EMISSAO_REAL})
   if(!data.lines.length)issues.unshift({campo:'itens',gravidade:'erro',mensagem:'A devolução não tem produtos para a nota.'})
   const payload=built.payload as Row
-  return {pronta:!blocking(issues).length,issues,totais:built.totais,interestadual:built.interestadual,provedor:config?.provedor??SIMULATOR,ambiente:config?.ambiente??'homologacao',
+  return {pronta:!blocking(issues).length,issues,totais,interestadual:built.interestadual,provedor:config?.provedor??SIMULATOR,ambiente:config?.ambiente??'homologacao',
    natureza_operacao:String(payload.naturezaOperacao),tipo_operacao:Number(payload.tipoOperacao),
    referencias:data.chaves,destinatario:String(data.customer.nome||''),
    itens:(payload.items as Row[]).map((item,index)=>({descricao:item.descricao,quantidade:item.quantidade,valor_total:item.valorTotal,ncm:item.ncm,cfop:item.cfop,cst:item.cst??null,csosn:item.csosn??null,
@@ -566,7 +588,7 @@ export async function createReturnInvoice(company:number,actor:number,input:Retu
  context(company,actor);const data=returnInvoiceCreateSchema.parse(input)
  return withTransaction(async client=>{
   const config=await fiscalConfig(client,company)
-  adapterOf(config?.provedor)
+  emissorDeProdutos(config?.provedor)
   const external=`nfe-${fingerprint({company,key})}`
   await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`erp:nfe-devolucao:${company}:${originKey(data.origem)}`])
   const existing=(await query(client,'SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND referencia_externa=$2 FOR UPDATE',[company,external]))[0]
@@ -576,17 +598,16 @@ export async function createReturnInvoice(company:number,actor:number,input:Retu
   const source=await returnData(client,company,data.origem,true)
   if(!source.lines.length)throw new ErpDomainError('VALIDATION_ERROR','A devolução não tem produtos para a nota.',422)
   const built=buildReturn(source,config,external,data.observacoes)
-  const errors=blocking(built.issues)
-  if(errors.length)throw new ErpDomainError('VALIDATION_ERROR',`A nota tem ${errors.length} problema(s) para corrigir antes: ${errors.map(issue=>issue.mensagem).join(' ')}`,422,{campos:errors})
+  const nota=conferir(built,config);assertPronta(nota.issues)
   const created=(await query(client,`INSERT INTO erp.notas_fiscais(empresa_id,entidade_id,venda_id,compra_id,configuracao_fiscal_id,tipo,direcao,finalidade,status,natureza_operacao,referencia_externa,provedor,ambiente,modelo_emissao,
    valor_produtos,valor_total,destinatario_documento,emitente_snapshot,destinatario_snapshot,integracao_snapshot,metadata,criado_por,atualizado_por)
    VALUES($1,$2,$3,$4,$5,'nfe','saida','devolucao','rascunho',$6,$7,$8,$9,'nfe',$10,$11,$12,$13::jsonb,$14::jsonb,$15::jsonb,$16::jsonb,$17,$17) RETURNING *`,
    [company,source.entidade_id,source.venda_id,source.compra_id,config!.id,(built.payload as Row).naturezaOperacao,external,config!.provedor,config!.ambiente==='producao'?'producao':'homologacao',
-    built.totais.produtos,built.totais.total,limparDocumento(source.customer.documento)||null,JSON.stringify(issuer(config)),JSON.stringify(source.customer),
-    JSON.stringify({numeracao:'provedor',payload:built.payload}),JSON.stringify({origem:data.origem,observacoes:data.observacoes??null}),actor]))[0]
+    nota.totais.produtos,nota.totais.total,limparDocumento(source.customer.documento)||null,JSON.stringify(issuer(config)),JSON.stringify(source.customer),
+    JSON.stringify({numeracao:'erp',payload:built.payload}),JSON.stringify({origem:data.origem,observacoes:data.observacoes??null}),actor]))[0]
   await children(client,company,actor,created,source.lines as Row[],built.payload as Row)
   await history(client,company,actor,created,'criada',null,'rascunho',{origem:data.origem})
   await recordOperation(client,company,actor,created,'criar',key,data)
-  return {record:publicRecord(created),reused:false,avisos:built.issues.filter(issue=>issue.gravidade==='aviso')}
+  return {record:publicRecord(created),reused:false,avisos:nota.issues.filter(issue=>issue.gravidade==='aviso')}
  })
 }

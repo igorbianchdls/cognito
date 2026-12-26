@@ -49,25 +49,24 @@ export function calcularNota(payload:Row,opcoes:{regime:string;dia:string;percen
   // ICMS próprio. Para consumidor final, o IPI entra na base (Constituição, art. 155, § 2º, XI, a contrário).
   const cst=s(item.cst),csosn=s(item.csosn),aliquota=item.aliquotaIcms==null?null:n(item.aliquotaIcms)
   if(simples?!CSOSN.includes(csosn):!CST_ICMS.includes(cst)){
-   if(simples)erro('csosn',`O CSOSN ${csosn||'(vazio)'} do produto ${produto} não é válido. Use 101, 102, 103, 201, 202, 203, 300, 400, 500 ou 900.`)
+   if(csosn==='201')erro('csosn',`O CSOSN 201 do produto ${produto} (crédito do Simples com substituição tributária) ainda não é calculado pelo ERP. Fale com o contador sobre usar o 202.`)
+   else if(simples)erro('csosn',`O CSOSN ${csosn||'(vazio)'} do produto ${produto} não é válido. Use 101, 102, 103, 202, 203, 300, 400, 500 ou 900.`)
    else if(['20','70'].includes(cst))erro('cst',`O produto ${produto} está com CST ${cst} (base reduzida), que o ERP ainda não calcula. Fale com o contador sobre usar outro CST.`)
    else erro('cst',`O CST ${cst||'(vazio)'} do produto ${produto} não é atendido. Use 00, 10, 30, 40, 41, 50, 51, 60 ou 90.`)
   }
   const destaca=simples?csosn==='900'&&aliquota!=null&&aliquota>0:['00','10','90'].includes(cst)
   const baseIcms=dinheiro(valor+(consumidor?ipi?.valor??0:0))
   const icms=destaca?{base:baseIcms,aliquota:aliquota??0,valor:dinheiro(baseIcms*(aliquota??0)/100)}:null
-  if(csosn==='101'||csosn==='201'){
-   if(aliquota==null||aliquota<=0||aliquota>5)erro('csosn',`O CSOSN ${csosn} do produto ${produto} dá crédito de ICMS: informe na alíquota de ICMS o percentual de crédito do Simples (até 5%) ou use o CSOSN ${csosn==='101'?'102':'202'}.`)
-  }
+  if(csosn==='101'&&(aliquota==null||aliquota<=0||aliquota>5))erro('csosn',`O CSOSN 101 do produto ${produto} dá crédito de ICMS: informe na alíquota de ICMS o percentual de crédito do Simples (até 5%) ou use o CSOSN 102.`)
   // ICMS-ST: a regra fiscal diz a MVA e a alíquota; aqui se calcula com frete e IPI na base.
-  const pedeSt=['10','30'].includes(cst)||['201','202','203'].includes(csosn),temSt=item.aliquotaIcmsSt!=null
+  const pedeSt=['10','30'].includes(cst)||['202','203'].includes(csosn),temSt=item.aliquotaIcmsSt!=null
   if(pedeSt&&!temSt)erro('st',`O produto ${produto} está com ${simples?`CSOSN ${csosn}`:`CST ${cst}`} (substituição tributária), mas nenhuma regra fiscal traz a MVA e a alíquota do ICMS-ST.`)
   let st:ItemCalculado['st']=null
   if(temSt){
    const mva=n(item.percentualMvaSt),reducao=n(item.percentualReducaoBcSt),aliquotaSt=n(item.aliquotaIcmsSt)
    const base=dinheiro((valor+(ipi?.valor??0))*(1+mva/100)*(1-reducao/100))
    // No Simples não há ICMS próprio destacado, mas ele é descontado do ST pela alíquota interna ou interestadual.
-   const proprio=icms?.valor??dinheiro(valor*n(simples&&csosn!=='201'?item.aliquotaIcms:0)/100)
+   const proprio=icms?.valor??dinheiro(valor*n(simples?item.aliquotaIcms:0)/100)
    st={mva,reducao,base,aliquota:aliquotaSt,valor:Math.max(0,dinheiro(base*aliquotaSt/100-proprio))}
   }
   let difal:ItemCalculado['difal']=null

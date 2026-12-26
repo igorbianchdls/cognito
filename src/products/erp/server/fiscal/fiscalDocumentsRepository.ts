@@ -9,7 +9,7 @@ import {ErpDomainError} from '../../shared/erpErrors'
 import {noteScope} from './acesso'
 import {sesConfig,signAws,type SesConfig} from '@/products/automacoes/server/email'
 import {danfseName,listOfficialFiles,readOfficialDocument,readOfficialFile,renderStoredDanfse} from './documentosOficiais'
-import {getProductInvoiceFile} from './nfe/productInvoiceRepository'
+import {getProductInvoiceFile} from './nfe/arquivosNota'
 
 type Row=Record<string,unknown>
 const TYPES=['nfse','nfe','nfce'] as const

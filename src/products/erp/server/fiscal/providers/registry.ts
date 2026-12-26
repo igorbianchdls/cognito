@@ -1,13 +1,12 @@
 import {ErpDomainError} from '../../../shared/erpErrors'
 import type {FiscalProviderAdapter} from '../../../shared/fiscalContracts'
 import {simuladorLocalProvider} from './simuladorLocal'
-import {notaasProvider} from './notaas'
 import {governoNacionalProvider} from './governoNacional'
 
 // Provedores de emissão disponíveis, pelo valor da coluna `provedor` (configuração fiscal e nota).
 // Para integrar um provedor real, crie o adapter nesta pasta e registre aqui; o resto do ERP não muda.
-// governo_nacional não é escolhido na configuração: é a rota da NFS-e (nfse/rotaEmissao.ts, governo/README.md).
-const providers:ReadonlyMap<string,FiscalProviderAdapter>=new Map([simuladorLocalProvider,notaasProvider,governoNacionalProvider].map(provider=>[provider.id,provider]))
+// governo_nacional é a emissão real, sem custo: NFS-e pela API do governo (../governo) e NF-e/NFC-e pela SEFAZ (../sefaz).
+const providers:ReadonlyMap<string,FiscalProviderAdapter>=new Map([simuladorLocalProvider,governoNacionalProvider].map(provider=>[provider.id,provider]))
 
 export function getFiscalProvider(id:string):FiscalProviderAdapter{
  const provider=providers.get(id)

@@ -19,7 +19,7 @@ import {NfeNumberDisableSection} from './NfeNumberDisableSection'
 type Rate=number|string|null
 export type FiscalData={cnpj:string;razao_social:string;nome_fantasia:string;inscricao_municipal:string;regime_tributario:string;endereco_logradouro:string;endereco_numero:string
  endereco_bairro:string;endereco_codigo_municipio:string;endereco_municipio:string;endereco_uf:string;endereco_cep:string;serie_dps:string;aliquota_iss_padrao:number|string|null
- inscricao_estadual:string;serie_nfe:number|string|null;natureza_operacao_padrao:string;emitir_nota_ao_confirmar?:boolean
+ inscricao_estadual:string;serie_nfe:number|string|null;proximo_numero_nfe:number|string|null;serie_nfce:number|string|null;proximo_numero_nfce:number|string|null;natureza_operacao_padrao:string;emitir_nota_ao_confirmar?:boolean
  ibscbs_classificacao_padrao:string;codigo_atividade_simples_padrao:string;ibscbs_regime_regular:boolean
  aliquota_cbs:Rate;aliquota_ibs_estadual:Rate;aliquota_ibs_municipal:Rate;aliquota_ibs_simples:Rate;aliquota_cbs_simples:Rate}
 type FieldIssue={campo:string;mensagem:string}
@@ -27,16 +27,17 @@ type Certificate={situacao:'ausente'|'valido'|'vencendo'|'vencido';dias_para_ven
 type Provider={provedor:string;ambiente:'homologacao'|'producao'}
 
 const URL_CONFIGURACAO='/api/erp/notas-servico/configuracao'
+const NUMEROS=['serie_nfe','proximo_numero_nfe','serie_nfce','proximo_numero_nfce'] as const
 const RATES=['aliquota_cbs','aliquota_ibs_estadual','aliquota_ibs_municipal','aliquota_ibs_simples','aliquota_cbs_simples'] as const
 // Nomes dos campos como aparecem na tela, para a lista de erros.
 const LABELS:Record<string,string>={cnpj:'CNPJ',razao_social:'Razão social',nome_fantasia:'Nome fantasia',inscricao_municipal:'Inscrição municipal',inscricao_estadual:'Inscrição estadual',
  regime_tributario:'Regime tributário',endereco_logradouro:'Logradouro',endereco_numero:'Número',endereco_bairro:'Bairro',endereco_cep:'CEP',endereco_municipio:'Município',endereco_uf:'UF',
- endereco_codigo_municipio:'Código IBGE do município',serie_dps:'Série do DPS',aliquota_iss_padrao:'Alíquota de ISS padrão',serie_nfe:'Série da NF-e',natureza_operacao_padrao:'Natureza de operação padrão',
+ endereco_codigo_municipio:'Código IBGE do município',serie_dps:'Série do DPS',aliquota_iss_padrao:'Alíquota de ISS padrão',serie_nfe:'Série da NF-e',proximo_numero_nfe:'Próximo número da NF-e',serie_nfce:'Série da NFC-e',proximo_numero_nfce:'Próximo número da NFC-e',natureza_operacao_padrao:'Natureza de operação padrão',
  ibscbs_classificacao_padrao:'Classificação do IBS/CBS',codigo_atividade_simples_padrao:'Atividade no Simples'}
 type CnpjLookup={nome:string;nome_fantasia:string;situacao:string;optante_simples:string;mei:string;cep:string;logradouro:string;numero:string;bairro:string;cidade:string;uf:string;codigo_municipio_ibge:string}
 const REGIMES=[['simples_nacional','Simples Nacional'],['simples_nacional_excesso','Simples Nacional (excesso de sublimite)'],['mei','MEI'],['lucro_presumido','Lucro presumido'],['lucro_real','Lucro real']] as const
 const blank=():FiscalData=>({cnpj:'',razao_social:'',nome_fantasia:'',inscricao_municipal:'',regime_tributario:'simples_nacional',endereco_logradouro:'',endereco_numero:'',endereco_bairro:'',
- endereco_codigo_municipio:'',endereco_municipio:'',endereco_uf:'',endereco_cep:'',serie_dps:'1',aliquota_iss_padrao:null,inscricao_estadual:'',serie_nfe:'',natureza_operacao_padrao:'',
+ endereco_codigo_municipio:'',endereco_municipio:'',endereco_uf:'',endereco_cep:'',serie_dps:'1',aliquota_iss_padrao:null,inscricao_estadual:'',serie_nfe:'',proximo_numero_nfe:'',serie_nfce:'',proximo_numero_nfce:'',natureza_operacao_padrao:'',
  ibscbs_classificacao_padrao:'',codigo_atividade_simples_padrao:'',ibscbs_regime_regular:false,aliquota_cbs:'',aliquota_ibs_estadual:'',aliquota_ibs_municipal:'',aliquota_ibs_simples:'',aliquota_cbs_simples:''})
 const toForm=(record:FiscalData|null)=>record?{...blank(),...Object.fromEntries(Object.entries(record).map(([k,v])=>[k,v??'']))} as FiscalData:blank()
 const issuesOf=(error:unknown)=>error instanceof ErpRequestError&&Array.isArray((error.details as {campos?:unknown})?.campos)?(error.details as {campos:FieldIssue[]}).campos:[]
@@ -92,7 +93,7 @@ export function FiscalSettingsPage(){
   try{const data=await json<{record:FiscalData}>(URL_CONFIGURACAO,{method:'PUT',headers:{'Content-Type':'application/json'},
    // Só os campos do formulário: o registro carregado traz id, ambiente, provedor e CST, que o servidor não aceita aqui.
    body:JSON.stringify({...Object.fromEntries(Object.keys(blank()).map(key=>[key,form[key as keyof FiscalData]])),aliquota_iss_padrao:form.aliquota_iss_padrao?Number(form.aliquota_iss_padrao):null,
-    serie_nfe:form.serie_nfe===''||form.serie_nfe==null?null:Number(form.serie_nfe),
+    ...Object.fromEntries(NUMEROS.map(key=>[key,form[key]===''||form[key]==null?null:Number(form[key])])),
     // Vazios do banco viram '' no formulário; aqui voltam a ser booleanos.
     ibscbs_regime_regular:form.ibscbs_regime_regular===true,emitir_nota_ao_confirmar:form.emitir_nota_ao_confirmar===true,
     ...Object.fromEntries(RATES.map(key=>[key,form[key]===''||form[key]==null?null:Number(String(form[key]).replace(',','.'))]))})})
@@ -118,7 +119,7 @@ export function FiscalSettingsPage(){
   fiscal?{state:'feito',status:'Preenchidos'}:{state:'pendente',status:'A preencher'},
   !certificate||certificate.situacao==='ausente'?{state:'pendente',status:'Nenhum certificado'}:certificate.situacao==='vencido'?{state:'atencao',status:'Vencido'}
    :certificate.situacao==='vencendo'?{state:'atencao',status:`Vence em ${certificate.dias_para_vencer} dia(s)`}:{state:'feito',status:'Válido'},
-  real?{state:'feito',status:`${provider!.provedor==='governo_nacional'?'API do governo':'Notaas'} em ${provider!.ambiente==='producao'?'produção':'homologação (teste)'}`}:{state:'pendente',status:'Simulador (sem validade fiscal)'},
+  real?{state:'feito',status:`Governo em ${provider!.ambiente==='producao'?'produção':'homologação (teste)'}`}:{state:'pendente',status:'Simulador (sem validade fiscal)'},
  ]
  const missing=steps.filter(step=>step.state!=='feito').length
 
@@ -157,7 +158,7 @@ export function FiscalSettingsPage(){
    </Step>
 
    <Step id="passo-3" number={3} title="Emissão" state={steps[2].state} status={steps[2].status}>
-    <p className="-mt-2 text-sm text-gray-600">No simulador as notas não têm validade fiscal. Para a NFS-e, use a API do governo: sem conta nem custo por nota. Comece em homologação (teste) e só passe para produção depois de uma nota de teste autorizada.</p>
+    <p className="-mt-2 text-sm text-gray-600">No simulador as notas não têm validade fiscal. Pelo governo elas são reais, sem conta nem custo por nota. Comece em homologação (teste) e só passe para produção depois de uma nota de teste autorizada.</p>
     <FiscalProviderSection enabled={!!fiscal} onChanged={()=>void loadStatus()}/>
     <GovernmentRouteSection enabled={!!fiscal}/>
    </Step>
@@ -167,7 +168,9 @@ export function FiscalSettingsPage(){
      <p className="text-sm font-medium text-gray-700 sm:col-span-2">Notas de serviço (NFS-e)</p>
      {field('serie_dps','Série do DPS',{maxLength:5})}{field('aliquota_iss_padrao','Alíquota de ISS padrão (%)',{type:'number',min:2,max:5,step:'0.01'})}
      <p className="text-sm font-medium text-gray-700 sm:col-span-2">NF-e e NFC-e de produtos</p>
-     {field('serie_nfe','Série da NF-e',{type:'number',min:0,max:889})}
+     <p className="-mt-2 text-xs text-gray-600 sm:col-span-2">O ERP dá o número das notas. Se a empresa já emitia em outro sistema, informe de que número continuar, ou use uma série nova. Em branco: série 1, começando do número 1.</p>
+     {field('serie_nfe','Série da NF-e',{type:'number',min:0,max:889,placeholder:'1'})}{field('proximo_numero_nfe','Próximo número da NF-e',{type:'number',min:1,placeholder:'1'})}
+     {field('serie_nfce','Série da NFC-e',{type:'number',min:0,max:889,placeholder:'1'})}{field('proximo_numero_nfce','Próximo número da NFC-e',{type:'number',min:1,placeholder:'1'})}
      {field('natureza_operacao_padrao','Natureza de operação padrão',{maxLength:60,placeholder:'Venda de mercadoria'})}
      <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" className="size-4" checked={!!form.emitir_nota_ao_confirmar} onChange={e=>setForm(current=>({...current,emitir_nota_ao_confirmar:e.target.checked}))}/>Emitir a NF-e automaticamente ao confirmar uma venda com produtos</label>
      <p className="text-sm font-medium text-gray-700 sm:col-span-2">Reforma tributária (IBS/CBS)</p>

@@ -3,18 +3,11 @@ import { z } from 'zod'
 export const fiscalEnvironmentSchema=z.enum(['homologacao','producao'])
 export const fiscalModelSchema=z.enum(['nfe','nfce','nfse_municipal','nfse_nacional'])
 export const fiscalActionSchema=z.enum(['emitir','consultar','cancelar','corrigir','substituir','inutilizar'])
-const provider=z.string().regex(/^[a-z][a-z0-9_]{1,63}$/)
 type JsonValue=string|number|boolean|null|JsonValue[]|{[key:string]:JsonValue}
 const json:z.ZodType<JsonValue>=z.lazy(()=>z.union([
   z.string(),z.number().finite(),z.boolean(),z.null(),z.array(json),z.record(z.string(),json),
 ]))
 const object=z.record(z.string(),json)
-export const fiscalReturnSchema=z.object({
-  provedor:provider,ambiente:fiscalEnvironmentSchema,
-  referencia_externa:z.string().trim().min(1).max(200),
-  evento_externo_id:z.string().trim().min(1).max(200).optional(),
-  payload:object,
-}).strict()
 export const fiscalAttemptSchema=z.object({
   nota_fiscal_id:z.number().int().positive(),acao:fiscalActionSchema,
   chave_idempotencia:z.string().trim().min(1).max(200),
@@ -22,7 +15,6 @@ export const fiscalAttemptSchema=z.object({
 }).strict()
 export type FiscalEnvironment=z.infer<typeof fiscalEnvironmentSchema>
 export type FiscalModel=z.infer<typeof fiscalModelSchema>
-export type FiscalReturn=z.infer<typeof fiscalReturnSchema>
 export type FiscalAttempt=z.input<typeof fiscalAttemptSchema>
 
 /** Each provider normalizes its own payloads inside its adapter (server/fiscal/providers). Nothing provider-specific
@@ -35,18 +27,12 @@ export interface FiscalProviderAdapter {
   emit(request:FiscalProviderRequest):Promise<FiscalProviderResult>
   consult(request:Omit<FiscalProviderRequest,'payload'>):Promise<FiscalProviderResult>
   cancel(request:FiscalProviderRequest):Promise<FiscalProviderResult>
-  /** Authenticates a provider notification. Returns null when the signature or format is not trusted. */
-  verifyWebhook?(request:FiscalWebhookRequest):Promise<FiscalWebhookEvent|null>
-  /** True when the provider numbers the DPS/RPS itself (the ERP stores the number it returns). */
-  readonly numbersDocuments?:boolean
   /** True when the provider delivers only the XML: the ERP renders the auxiliary PDF (DANFSe) from it (NFS-e NT 008). */
   readonly rendersDanfseFromXml?:boolean
   /** Downloads the official XML or PDF of an authorized (or cancelled) note. */
   download?(request:Omit<FiscalProviderRequest,'payload'>,tipo:'xml'|'pdf'):Promise<FiscalProviderFile>
   /** Validates the note at the provider without issuing it (no certificate needed, no credits used). */
   validate?(request:FiscalProviderRequest):Promise<FiscalValidation>
-  /** Registers (or updates) the notification endpoint for the company's account at the provider. */
-  configureWebhook?(input:{credencial:string;url:string;segredo:string;id_existente?:string|null}):Promise<{id:string}>
   /** NF-e (modelo 55) and NFC-e (65) of products, when the provider issues them. */
   readonly productInvoices?:FiscalProductInvoiceAdapter
 }
@@ -63,7 +49,9 @@ export interface FiscalProductInvoiceAdapter {
   check(input:{payload:Record<string,unknown>;emitente:Record<string,unknown>;emissao:Date}):{problemas:ProductInvoiceProblem[];totais:ProductInvoiceTotals}
   /** Monta e assina o XML com o número dado. contingencia: servidor reserva da SEFAZ (NF-e) ou emissão sem a SEFAZ (NFC-e, offline). */
   prepare(input:{contexto:ProductInvoiceContext;payload:Record<string,unknown>;emitente:Record<string,unknown>;serie:number;numero:number;emissao:Date
-    contingencia?:{offline:boolean;desde:Date;motivo:string}|null}):{chave:string;xml:string;total:number;qr_code:string|null}
+    contingencia?:{offline:boolean;desde:Date;motivo:string}|null
+    /** Código numérico da chave: repetido na nova tentativa da mesma nota, para a chave não mudar à toa. */
+    codigo?:string}):{chave:string;xml:string;total:number;qr_code:string|null}
   transmit(input:{contexto:ProductInvoiceContext;chave:string;xml:string}):Promise<FiscalProviderResult>
   /** O servidor reserva da SEFAZ está no ar? (só NF-e) */
   contingencyAvailable(contexto:ProductInvoiceContext):Promise<boolean>
@@ -107,16 +95,10 @@ export type FiscalCorrectionResult={
 }
 export type FiscalProviderRequest={
   ambiente:FiscalEnvironment;referencia_externa:string;payload:Record<string,unknown>
-  // Resolve this reference on the server; never store the resolved credential in requests/audit.
-  token_secret_ref:string
-  /** Credencial já resolvida no servidor (chave da empresa no provedor). Nunca vai para tentativas, retornos ou logs. */
-  credencial?:string
   /** Id do documento no provedor, quando o provedor tem o próprio (emissão assíncrona). */
   documento_provedor?:string
   /** Chave de idempotência do envio: o mesmo pedido repetido não gera outra nota. */
   chave_idempotencia?:string
-  /** Só valida no provedor, sem emitir nem consumir crédito. */
-  somente_validar?:boolean
   /** Certificado A1 da empresa, aberto no servidor (provedor que assina e transmite com o certificado da empresa,
    * ex.: API do governo). Nunca vai para tentativas, retornos ou logs. */
   certificado?:{pfx:Buffer;senha:string}
@@ -152,12 +134,3 @@ export type FiscalValidation={
 }
 /** Arquivo oficial baixado do provedor (XML ou PDF da nota autorizada). */
 export type FiscalProviderFile={bytes:Buffer;content_type:string}
-export type FiscalWebhookRequest={headers:Headers;body:string;
-  /** Segredo do aviso cadastrado para a empresa (resolvido no servidor). */
-  segredo?:string}
-/** Normalized notification: what changed on which note, without any provider-specific field names. When the provider
- * only knows its own id, referencia_externa is empty and documento_provedor identifies the note. */
-export type FiscalWebhookEvent={
-  ambiente:FiscalEnvironment;referencia_externa:string;evento_externo_id?:string;documento_provedor?:string
-  resultado:FiscalProviderResult;payload:Record<string,unknown>
-}
