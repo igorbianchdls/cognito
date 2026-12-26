@@ -1,3 +1,4 @@
+import {isDryRun} from '@/lib/dryRun'
 import { listKpiAggregates, listKpiClause } from '../../core/listKpis'
 import { takeKpis } from '../../financeiro/financeKpis'
 import {erpToday} from '../../core/businessDate'
@@ -420,6 +421,8 @@ async function realAction(client:SQLClient,company:number,actor:number,row:Row,d
   const payload={dps:prepared.dps,tomador:{cidade:customer.cidade??null,uf:customer.uf??null},...(prepared.governo?{governo:prepared.governo}:{})}
   // Mesma nota com os mesmos dados → mesma chave: repetir o envio nunca gera outra nota no provedor.
   const chave=`${row.referencia_externa}:${fingerprint(payload).slice(0,24)}`
+  // Prévia do chat (dry run): as validações acima já rodaram; a nota real nunca sai daqui sem a confirmação.
+  if(isDryRun())return row
   const result=await provider.emit(request(row,payload,{certificado,chave_idempotencia:chave}))
   const incerto=result.status==='resultado_desconhecido'&&!result.documento_provedor
   const status=result.status==='falha'?'falha':'aguardando_retorno'
@@ -442,6 +445,8 @@ async function realAction(client:SQLClient,company:number,actor:number,row:Row,d
  if(data.acao==='consultar'){
   const pendingCancel=before==='emitida'&&cancelamentoOf(row)?.pendente===true
   if(before!=='aguardando_retorno'&&!pendingCancel)throw new ErpDomainError('INVALID_STATE','A nota não está aguardando resultado do provedor.',409)
+  // A consulta de nota com envio incerto reenvia o mesmo pedido: na prévia, nada vai ao provedor.
+  if(isDryRun())return row
   return (await refreshInTransaction(client,company,actor,row,certificado)).row
  }
  // cancelar
@@ -449,6 +454,7 @@ async function realAction(client:SQLClient,company:number,actor:number,row:Row,d
  if(cancelamentoOf(row)?.pendente===true)throw new ErpDomainError('INVALID_STATE','O cancelamento desta nota já está em andamento na prefeitura.',409)
  if(!data.codigo_motivo)throw new ErpDomainError('VALIDATION_ERROR','Informe o código do motivo do cancelamento (1 erro na emissão, 2 serviço não prestado, 9 outros).',422,{campos:[{campo:'cMotivo',mensagem:'Obrigatório.'}]})
  if(!data.motivo||data.motivo.length<15)throw new ErpDomainError('VALIDATION_ERROR','A justificativa do cancelamento precisa ter ao menos 15 caracteres.',422,{campos:[{campo:'xMotivo',mensagem:'Mínimo de 15 caracteres.'}]})
+ if(isDryRun())return row
  const result=await provider.cancel(request(row,{codigo_motivo:data.codigo_motivo,motivo:data.motivo},{certificado}))
  if(result.status==='falha')throw new ErpDomainError('PROVIDER_REJECTED',result.mensagem??'O provedor recusou o cancelamento.',422,{campos:result.erros??[]})
  if(result.status==='cancelada')return (await applyProviderResult(client,company,actor,row,result,{motivo:data.motivo})).row

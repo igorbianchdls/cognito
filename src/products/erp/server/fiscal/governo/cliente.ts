@@ -2,6 +2,7 @@ import http from 'node:http'
 import https from 'node:https'
 import {gunzipSync,gzipSync} from 'node:zlib'
 import type {CertificadoAberto} from './assinatura'
+import {isDryRun} from '@/lib/dryRun'
 
 // Cliente HTTP da API do governo (Sefin Nacional e ADN) com autenticação mútua (mTLS) pelo certificado A1 da empresa.
 // Endereços e versões: README desta pasta, "Referência da API". Sem certificado o governo responde 403 até na documentação.
@@ -33,6 +34,8 @@ export const descompactar=(base64:string)=>gunzipSync(Buffer.from(base64,'base64
 
 export async function chamarGoverno(input:{ambiente:AmbienteGoverno;servico:ServicoGoverno;metodo:'GET'|'POST'|'HEAD';caminho:string;corpo?:Record<string,unknown>;
  certificado:Pick<CertificadoAberto,'chavePem'|'cadeiaPem'>;aceita?:string;tempoLimiteMs?:number}):Promise<RespostaGoverno>{
+ // Trava final: numa prévia (dry run) nenhum envio ao governo sai (emissão, cancelamento); consultas GET continuam.
+ if(isDryRun()&&input.metodo==='POST')throw new Error('Envio ao governo bloqueado durante a prévia (nada foi enviado).')
  const url=new URL(baseGoverno(input.ambiente,input.servico)+input.caminho)
  const corpo=input.corpo?Buffer.from(JSON.stringify(input.corpo),'utf8'):null
  const headers:Record<string,string|number>={Accept:input.aceita??'application/json'}
