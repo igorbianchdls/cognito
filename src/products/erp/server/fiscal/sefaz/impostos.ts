@@ -6,7 +6,9 @@ import {findIbsCbsClassification,IBSCBS_TAXED_CST} from '../../../shared/ibsCbs'
 
 type Row=Record<string,unknown>
 export type Problema={campo:string;mensagem:string}
-export const dinheiro=(value:number)=>Math.round((value+Number.EPSILON*Math.sign(value))*100)/100
+// Centavos, meio centavo para cima (longe do zero). O produto ×100 é lido com 12 algarismos significativos antes de
+// arredondar, para o ponto flutuante não transformar 4,015 em 4,01 (4,015 é guardado como 4,01499999…).
+export const dinheiro=(value:number)=>{const cents=Math.round(Number((Math.abs(value)*100).toPrecision(12)));return cents===0?0:Math.sign(value)*cents/100}
 const n=(value:unknown)=>Number(value??0)||0
 const s=(value:unknown)=>String(value??'').trim()
 
