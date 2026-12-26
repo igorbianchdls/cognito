@@ -1,5 +1,5 @@
 {
- "date": "2026-12-26T17:46:43.262Z",
+ "date": "2026-12-26T19:00:22.292Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -25554,6 +25554,34 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "produtos",
+   "column_name": "codigo_beneficio_fiscal",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "produtos",
+   "column_name": "reducao_base_icms",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 7,
+   "numeric_scale": 4,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
    "table_name": "rateios_financeiros",
    "column_name": "id",
    "data_type": "bigint",
@@ -26808,6 +26836,34 @@
    "column_default": null,
    "numeric_precision": null,
    "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "codigo_beneficio_fiscal",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "regras_fiscais",
+   "column_name": "reducao_base_icms",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 7,
+   "numeric_scale": 4,
    "is_identity": "NO",
    "is_generated": "NEVER",
    "generation_expression": null
@@ -42613,6 +42669,14 @@
   {
    "schema": "erp",
    "table_name": "produtos",
+   "name": "produtos_codigo_beneficio_fiscal_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((codigo_beneficio_fiscal IS NULL) OR (codigo_beneficio_fiscal ~ '^([A-Z0-9]{8}|[A-Z0-9]{10}|SEM CBENEF)$'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos",
    "name": "produtos_criado_por_fkey",
    "type": "f",
    "validated": true,
@@ -42697,6 +42761,14 @@
    "type": "p",
    "validated": true,
    "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos",
+   "name": "produtos_reducao_base_icms_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((reducao_base_icms IS NULL) OR ((reducao_base_icms > (0)::numeric) AND (reducao_base_icms < (100)::numeric))))"
   },
   {
    "schema": "erp",
@@ -43077,6 +43149,14 @@
   {
    "schema": "erp",
    "table_name": "regras_fiscais",
+   "name": "regras_fiscais_codigo_beneficio_fiscal_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((codigo_beneficio_fiscal IS NULL) OR (codigo_beneficio_fiscal ~ '^([A-Z0-9]{8}|[A-Z0-9]{10}|SEM CBENEF)$'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
    "name": "regras_fiscais_contribuinte_check",
    "type": "c",
    "validated": true,
@@ -43257,6 +43337,14 @@
    "type": "c",
    "validated": true,
    "definition": "CHECK (((prioridade >= 0) AND (prioridade <= 1000)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "regras_fiscais",
+   "name": "regras_fiscais_reducao_base_icms_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((reducao_base_icms IS NULL) OR ((reducao_base_icms > (0)::numeric) AND (reducao_base_icms < (100)::numeric))))"
   },
   {
    "schema": "erp",
@@ -62947,6 +63035,9 @@
   },
   {
    "version": "20261227100000"
+  },
+  {
+   "version": "20261228100000"
   },
   {
    "version": "m4b.sql"
