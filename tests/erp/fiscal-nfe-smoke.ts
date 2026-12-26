@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import {buildNfePayload,cfopFor,returnCfop,spreadDiscount,type NfeInput} from '../../src/products/erp/server/fiscal/nfe/nfePayload'
 import {FISCAL_RULE_TEMPLATES,matchFiscalRule,ruleItemFields} from '../../src/products/erp/server/fiscal/nfe/fiscalRules'
 import {fiscalRuleSchema} from '../../src/products/erp/shared/fiscalRuleContracts'
+import {lineTotal} from '../../src/products/erp/shared/erpMoney'
 
 const checks:string[]=[]
 const check=async(name:string,fn:()=>Promise<void>|void)=>{await fn();checks.push(name);console.log('PASS',name)}
@@ -31,6 +32,17 @@ async function main(){
   assert.deepEqual(p.cobranca,{fatura:{numero:'V-10',valorOriginal:290,desconto:0,valorLiquido:290},parcelas:[{numero:'001',vencimento:'2027-01-12',valor:290}]})
   assert.deepEqual(p.transporte,{modalidadeFrete:0,volumes:[{quantidade:2,especie:'CAIXA',pesoLiquido:4,pesoBruto:5}]})
   assert.equal(built.totais.total,290)
+ })
+ await check('montagem: preço unitário com 4 casas não gera desconto fantasma (total do item igual ao da venda)',()=>{
+  // O total da venda vem do lineTotal, como na venda gravada: 1.000 × 1,2345 = 1.234,50; 3 × 0,335 = 1,01; 1 × 4,015 = 4,02.
+  for(const [quantidade,valor_unitario,esperado] of [[1000,1.2345,1234.5],[3,0.335,1.01],[1,4.015,4.02]] as const){
+   const total=lineTotal(quantidade,valor_unitario);assert.equal(total,esperado)
+   const built=buildNfePayload(base({sale:{numero:'V-11',total,frete:0},items:[{descricao:'Cadeira',quantidade,valor_unitario,desconto:0,produto:product}],
+    parcels:[{numero:1,vencimento:'2027-01-12',valor:total,metodo:'boleto'}]}))
+   const item=(built.payload as {items:Record<string,unknown>[]}).items[0]
+   assert.deepEqual(built.issues.filter(issue=>issue.gravidade==='erro'),[])
+   assert.equal(item.valorTotal,total);assert.equal(item.desconto??0,0,'sem desconto que ninguém deu');assert.equal(built.totais.total,total)
+  }
  })
  await check('montagem: outro estado troca o CFOP para 6xxx; não contribuinte é consumidor final',()=>{
   assert.equal(cfopFor('5102',true),'6102');assert.equal(cfopFor('6102',false),'5102');assert.equal(cfopFor('7101',true),'7101')

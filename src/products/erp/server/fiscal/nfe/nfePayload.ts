@@ -7,13 +7,15 @@ import {findIbsCbsClassification,ibsCbsRates,IBSCBS_TAXED_CST} from '../../../sh
 import {codigoMunicipioIbge} from '../governo/municipiosIbge'
 import {ESTADOS} from '../sefaz/estados'
 import {matchFiscalRule,productWithRule,ruleItemFields} from './fiscalRules'
+import {dinheiro} from '../sefaz/impostos'
 
 type Row=Record<string,unknown>
 export type NfeIssue={campo:string;mensagem:string;gravidade:'erro'|'aviso'}
 export type NfeModel=55|65
 
 const digits=(value:unknown)=>String(value??'').replace(/\D/g,'')
-const money=(value:number)=>Math.round(value*100)/100
+// Mesmo arredondamento do total do item na venda (lineTotal) e dos impostos: meio centavo para cima, sem erro de ponto flutuante.
+const money=dinheiro
 const str=(value:unknown)=>String(value??'').trim()
 const SIMPLES=['simples_nacional','simples_nacional_excesso']
 const NFCE_CSOSN=['102','103','300','400','500']

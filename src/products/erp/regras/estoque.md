@@ -18,7 +18,7 @@ Caminhos relativos a `src/products/erp/server/`. Legenda no [README](README.md).
 | ES-03 | Saída não pode deixar o **disponível** negativo. | `regras/estoque.ts` → `validarSaidaEstoque()` | "Saldo insuficiente para X. Disponível para saída: N. …" | ✅ `etapas-4-5.test.ts` (ES-03) |
 | ES-04 | Movimentos de estoque usam **sempre o dia atual** (GE-01); a data histórica fica só no documento de origem. Contagem e transferência também. | `regras/estoque.ts` → `validarDataMovimento()` | "Movimentos de estoque devem usar o dia atual. …" / "A contagem deve ser registrada no dia atual." / "A transferência deve ser registrada no dia atual." | ✅ `etapas-4-5.test.ts` (ES-03/04) · O chat (`movimentar_estoque`) não aceita mais `data` (2026-11-26). |
 | ES-05 | Quantidade mínima 0,0001 (precisão de 4 casas); custo ≥ 0. | `quantity()`; `applyStockMovement()` | "… deve ser pelo menos 0,0001." / "Quantidade abaixo da precisão de estoque." | ❌ |
-| ES-06 | Entradas atualizam o custo médio; estorno não pode deixar o valor do estoque negativo. | `applyStockMovement()` | "O estorno excede o valor remanescente do estoque; revise o custo antes de cancelar." | ❌ |
+| ES-06 | Entradas atualizam o custo médio (média ponderada móvel); entrada sobre saldo zerado ou negativo passa o custo médio para o custo da entrada; saída não muda o custo; estorno não pode deixar o valor do estoque negativo. | `custoMedioApos()`; `applyStockMovement()` | "O estorno excede o valor remanescente do estoque; revise o custo antes de cancelar." | ✅ |
 | ES-07 | Mesma identificação de operação com conteúdo diferente é recusada (GE-31). | `assertSameRequest()` | "Esta identificação já foi usada com outro conteúdo." | ❌ |
 
 ## Reservas e entrega de vendas

@@ -1,7 +1,7 @@
 import type { OperationFilterOptions, OperationKpiOptions } from '../core/operationPagination'
 import { validarEntrega } from '../../regras/vendas'
 import { exigirRegra } from '../core/exigirRegra'
-import { validarDataMovimento, validarReservaEstoque, validarSaidaEstoque } from '../../regras/estoque'
+import { validarDataMovimento, validarReservaEstoque, validarSaidaEstoque, custoMedioApos } from '../../regras/estoque'
 import { runQuery, runErpSystemEffects, withTransaction, type SQLClient } from '@/lib/postgres'
 import type { ErpOperationListInput, ErpOperationPage } from '@/products/erp/server/core/operationsRepository'
 import { assertErpPeriodOpen } from '@/products/erp/server/contabilidade/periodRepository'
@@ -238,9 +238,8 @@ export async function applyStockMovement(
   const inputCost = movementQuantity < 0 && !input.reverseReceipt ? currentAverage : Number(input.custoUnitario ?? currentAverage)
   const remainingValue = currentQuantity * currentAverage + movementQuantity * inputCost
   if (input.reverseReceipt && nextQuantity > 0 && remainingValue < -0.00001) throw new ErpDomainError('STOCK_OPERATION_INVALID', 'O estorno excede o valor remanescente do estoque; revise o custo antes de cancelar.')
-  const nextAverage = nextQuantity === 0 ? 0 : (movementQuantity > 0 || input.reverseReceipt) && nextQuantity > 0
-    ? Number((((currentQuantity * currentAverage) + (movementQuantity * inputCost)) / nextQuantity).toFixed(6))
-    : currentAverage
+  const nextAverage = custoMedioApos({ quantidadeAtual: currentQuantity, custoMedioAtual: currentAverage, quantidadeMovimento: movementQuantity,
+    custoEntrada: inputCost, estornoEntrada: input.reverseReceipt })
 
   await client.query(
     `UPDATE erp.saldos_estoque

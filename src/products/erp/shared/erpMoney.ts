@@ -39,10 +39,12 @@ export function paymentTotal(principal: ErpDecimal, interest: ErpDecimal, fine: 
     - scaledDecimal(discount, 2) + (side === 'pagar' ? BigInt(1) : -BigInt(1)) * scaledDecimal(fee, 2)
   return decimalNumber(decimalText(cents))
 }
+/** Total do item em reais: quantidade (4 casas) × preço unitário (4 casas, como é gravado), arredondado uma vez
+ * para centavos (meio para cima), menos o desconto do item. */
 export function lineTotal(quantity: ErpDecimal, unitPrice: ErpDecimal, discount: ErpDecimal = 0): number {
-  const qty = scaledDecimal(quantity, 4), price = scaledDecimal(unitPrice, 2), reduction = scaledDecimal(discount, 2)
+  const qty = scaledDecimal(quantity, 4), price = scaledDecimal(unitPrice, 4), reduction = scaledDecimal(discount, 2)
   if (qty <= BigInt(0) || price < BigInt(0) || reduction < BigInt(0)) throw new ErpDomainError('INVALID_AMOUNT', 'Confira quantidade, preço e desconto.')
-  const total = (qty * price + BigInt(5000)) / BigInt(10000) - reduction
+  const total = (qty * price + BigInt(500000)) / BigInt(1000000) - reduction
   if (total < BigInt(0)) throw new ErpDomainError('INVALID_AMOUNT', 'O desconto supera o valor do item.')
   return decimalNumber(decimalText(total))
 }
