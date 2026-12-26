@@ -50,6 +50,10 @@ async function check(name: string, fn: () => Promise<void>) { await fn(); checks
 async function main() {
   const admin = new pg.Client({ connectionString: url }); await admin.connect()
 
+  // ---------- CRM ----------
+  const { makeDb } = await import('../../src/products/crm/server/core/db')
+  const { createTestChannel } = await import('../../src/products/crm/server/atendimento/actions')
+  const inboxPool = new pg.Pool({ connectionString: url, max: 3 })
   const metaCalls: string[] = []
   const inbox = { db: makeDb(() => inboxPool), send: (async (u: string) => { metaCalls.push(String(u)); return new Response('{}') }) as unknown as typeof fetch }
   const withInbox = { ...deps, inbox }
