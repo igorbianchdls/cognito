@@ -36,25 +36,22 @@ const nomes = async () => ((await rpc('tools/list')).body.result.tools as {name:
 async function main() {
   assert.equal(produtoDaFerramenta('meu_acesso'),null)
   assert.equal(produtoDaFerramenta('crm_listar_conversas'),'crm')
-  assert.equal(produtoDaFerramenta('anuncios_resumo'),'crm')
-  assert.equal(produtoDaFerramenta('notas_buscar'),'notas')
-  assert.equal(produtoDaFerramenta('analytics_tendencia'),'analytics')
-  assert.equal(produtoDaFerramenta('drive_buscar'),'indisponivel')
   assert.equal(produtoDaFerramenta('listar_vendas'),'erp')
-  assert.equal(ferramentaPermitida(oauth,'drive_buscar',true),true,'OAuth não é filtrado')
+  assert.equal(ferramentaPermitida(oauth,'crm_responder',true),true,'OAuth não é filtrado')
   console.log('Passed: produto de cada ferramenta')
 
-  // As ferramentas de anúncios são do workspace (antes caíam no executor do ERP e davam UNKNOWN_TOOL).
-  assert.equal(domainForTool('anuncios_resumo'),'workspace')
-  assert.equal(isWorkspaceTool('anuncios_resumo'),true)
+  // As ferramentas do CRM são do workspace; as do ERP, do executor do ERP.
+  assert.equal(domainForTool('crm_resumo'),'workspace')
+  assert.equal(isWorkspaceTool('crm_resumo'),true)
+  assert.equal(domainForTool('listar_vendas'),'erp')
   assert.equal(isWriteTool('alterar_contrato'),true,'escritas do catálogo da API contam como escrita')
-  console.log('Passed: anúncios vão para o workspace')
+  console.log('Passed: CRM vai para o workspace')
 
   const todas = await nomes()
   atual = chave(['crm:leitura','erp:leitura'])
   const leitura = await nomes()
-  assert.ok(leitura.includes('meu_acesso') && leitura.includes('crm_listar_conversas') && leitura.includes('listar_vendas') && leitura.includes('anuncios_resumo'))
-  for (const n of ['crm_responder','criar_venda','anuncios_criar_campanha','notas_buscar','analytics_tendencia','drive_buscar','video_ler_projeto'])
+  assert.ok(leitura.includes('meu_acesso') && leitura.includes('crm_listar_conversas') && leitura.includes('listar_vendas'))
+  for (const n of ['crm_responder','criar_venda'])
     assert.ok(!leitura.includes(n),`${n} não deveria aparecer`)
   assert.ok(leitura.length < todas.length)
   console.log(`Passed: chave de leitura vê ${leitura.length} de ${todas.length} ferramentas`)
@@ -87,7 +84,7 @@ async function banco() {
   process.env.SUPABASE_DB_URL = url
   const pg = (await import('pg')).default
   const { loadKeyPrincipal } = await import('../../src/products/mcpcore/auth/resolvePrincipal')
-  const { novaChave } = await import('../../src/products/analytics/server/chaves')
+  const { novaChave } = await import('../../src/products/plataforma/server/chaves')
   const { closePluginDatabase } = await import('../../src/products/mcpcore/shared/database')
   const pool = new pg.Pool({ connectionString: url, max: 2 })
   const sql = async (q: string, p: unknown[] = []) => (await pool.query(q, p)).rows
@@ -122,7 +119,7 @@ async function banco() {
     await sql('DELETE FROM shared.usuarios WHERE id = $1', [u])
     await sql('DELETE FROM shared.empresas WHERE id = ANY($1)', [empresas])
     await pool.end(); await closePluginDatabase()
-    await (await import('../../src/products/analytics/server/pg')).getPool().end()
+    await (await import('../../src/products/plataforma/server/pg')).getPool().end()
   }
 }
 main().catch(error => { console.error(error); process.exit(1) })

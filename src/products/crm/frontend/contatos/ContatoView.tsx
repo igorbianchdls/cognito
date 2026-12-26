@@ -4,7 +4,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { Card, Notice } from '@/products/analytics/frontend/ui'
+import { Card, Notice } from '@/products/plataforma/frontend/ui'
 import { CICLO_ROTULO, crm, data, dataHora, dinheiro, useCampos, useCrm, useMembros } from '../api'
 import { campoCls, EditorCampos, ListaAtividades, MostrarCampos, NovaAtividade, type Atividade } from './Campos'
 

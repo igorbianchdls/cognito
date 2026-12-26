@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '@clerk/nextjs'
-import { Card, Notice, Page } from '@/products/analytics/frontend/ui'
+import { Card, Notice, Page } from '@/products/plataforma/frontend/ui'
 import { TRIGGER_LABEL, type Graph, type TriggerKind } from '../shared/fluxos'
 import { deniedMessage, supabase } from '@/products/crm/frontend/data'
 

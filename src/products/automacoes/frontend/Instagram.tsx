@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { Card, Notice, Page } from '@/products/analytics/frontend/ui'
+import { Card, Notice, Page } from '@/products/plataforma/frontend/ui'
 import { chamar, num, useApi } from './api'
 
 type Dados = { contas: { id: string; name: string; status: string }[]; jornadas: { id: string; nome: string; status: string; gatilhos: string[]; pessoas: number }[]

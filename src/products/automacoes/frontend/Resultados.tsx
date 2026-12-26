@@ -2,7 +2,7 @@
 // Resultados das automações: envios e o que aconteceu depois (aberturas, cliques, devoluções, descadastros), por canal,
 // jornada, campanha (com o teste A/B) e dia, os motivos de quem ficou de fora e as vendas de quem recebeu.
 import { useState } from 'react'
-import { Card, Notice } from '@/products/analytics/frontend/ui'
+import { Card, Notice } from '@/products/plataforma/frontend/ui'
 import { brl, num, pct, useApi } from './api'
 
 type Linha = Record<string, string | number | null>

@@ -3,13 +3,13 @@
 // O menu do Otto, no visual da barra lateral do Notion:
 //   topo: recolher o menu | caixa de entrada e "Novo"
 //   "Buscar" com Ctrl+K
-//   abas dos produtos em ícones (ERP, Marketing, CRM, Notas, Analytics); a aberta mostra o nome, como "Home" no Notion
-//   a lista do produto aberto (na aba Notas, a árvore de páginas; na caixa de entrada do CRM, também pastas, canais e etiquetas)
+//   abas dos produtos em ícones (ERP, CRM, Clínica); a aberta mostra o nome, como "Home" no Notion
+//   a lista do produto aberto (na caixa de entrada do CRM, também pastas, canais e etiquetas)
 //   rodapé: empresa | conta da pessoa, ajuda e configurações (as telas não têm barra no topo)
 import * as React from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { Building2, ChartLine, ChevronRight, FileText, Megaphone, MessagesSquare, PanelLeft, Search, Settings, SquarePen, Stethoscope, CircleHelp } from "lucide-react"
+import { Building2, ChevronRight, MessagesSquare, PanelLeft, Search, Settings, SquarePen, Stethoscope, CircleHelp } from "lucide-react"
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -23,8 +23,6 @@ import { createActions, isActive, produtoDaPagina, produtosDaCategoria, sections
 import { useEmpresaAtiva } from "../empresa/useEmpresaAtiva"
 import { useErpAccess } from "@/products/erp/frontend/hooks/useErpAccess"
 import type { ErpCapability } from "@/products/erp/shared/professionalContracts"
-import { useNotasOpcional } from "@/products/notas/frontend/NotasProvider"
-import { ArvoreNotas } from "@/products/notas/frontend/ArvoreNotas"
 import { MenuAtendimento } from "@/products/crm/frontend/atendimento/MenuAtendimento"
 import x from "./sidebar.module.css"
 
@@ -38,7 +36,7 @@ function lerFechados(): Record<string, boolean> {
 }
 
 const ICONES: Record<ProdutoId, React.ComponentType<{ size?: number; strokeWidth?: number }>> = {
-  clinica: Stethoscope, erp: Building2, marketing: Megaphone, crm: MessagesSquare, notas: FileText, analytics: ChartLine,
+  clinica: Stethoscope, erp: Building2, crm: MessagesSquare,
 }
 
 function Item({ item, pathname, onNavigate, count }: { item: NavigationItem; pathname: string; onNavigate: (url: string) => void; count?: number }) {
@@ -62,7 +60,6 @@ export function AppSidebar({ className, style, ...props }: React.ComponentProps<
   const pathname = usePathname()
   const router = useRouter()
   const access = useErpAccess()
-  const notas = useNotasOpcional()
   const { membership } = useOrganization()
   const { toggleSidebar, isMobile, setOpenMobile } = useSidebar()
   const [searchOpen, setSearchOpen] = React.useState(false)
@@ -121,12 +118,11 @@ export function AppSidebar({ className, style, ...props }: React.ComponentProps<
     router.push(url)
     fecharNoCelular()
   }
-  // Nas Notas, Buscar abre a busca das páginas (a mesma do Ctrl+K de lá); no resto, a busca do menu.
-  const buscar = () => { if (notas && aberta?.id === "notas") notas.setBuscaAberta(true); else setSearchOpen(true) }
+  const buscar = () => setSearchOpen(true)
 
   React.useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
-      // Uma tela com busca própria (Notas) já tratou o atalho: não abre as duas.
+      // Uma tela com busca própria já tratou o atalho: não abre as duas.
       if (event.defaultPrevented) return
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault()
@@ -148,12 +144,11 @@ export function AppSidebar({ className, style, ...props }: React.ComponentProps<
             </button>
             <span className={x.espaco} />
             {/* Sem nada para criar (perfil só de consulta), o botão "Novo" não aparece. */}
-            {shortcuts.length || (notas && aberta?.id === "notas") ? <DropdownMenu>
+            {shortcuts.length ? <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button type="button" className={x.icone} title="Novo" aria-label="Novo"><SquarePen size={18} strokeWidth={1.8} /></button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
-                {notas && aberta?.id === "notas" ? <DropdownMenuItem onSelect={() => { void notas.criar({ espaco: notas.arvore?.pode_editar_equipe === false ? "particular" : "equipe" }); fecharNoCelular() }}>Nova página</DropdownMenuItem> : null}
                 {shortcuts.map((action) => <DropdownMenuItem key={action.title} onSelect={() => navigate(action.url)}>{action.title}</DropdownMenuItem>)}
               </DropdownMenuContent>
             </DropdownMenu> : null}
@@ -177,8 +172,7 @@ export function AppSidebar({ className, style, ...props }: React.ComponentProps<
           <div className={x.lista} role="tabpanel" aria-label={aberta?.nome}>
             {compacto && aberta ? <div className={x.produto}>{aberta.nome}</div> : null}
             {access.error ? <p className={x.aviso} role="alert">Não foi possível carregar o menu. <button type="button" onClick={access.refresh}>Tentar de novo</button></p> : null}
-            {aberta?.id === "notas" && notas ? <ArvoreNotas aoAbrir={fecharNoCelular} /> : null}
-            {aberta && !(aberta.id === "notas" && notas) ? (access.loading && aberta.id === "erp"
+            {aberta ? (access.loading && aberta.id === "erp"
               ? <p className={x.aviso} role="status">Carregando menu…</p>
               : grupos(aberta.secoes).map(({ section, items }, _i, todos) => {
                 const temAtual = items.some((item) => isActive(item, pathname))

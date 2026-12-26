@@ -4,8 +4,8 @@
 import { z } from 'zod'
 import { auth } from '@clerk/nextjs/server'
 import { comRepeticao } from '@/lib/api/repeticao'
-import { autenticarChave } from '@/products/analytics/server/chaves'
-import { AnalyticsError } from '@/products/analytics/server/pg'
+import { autenticarChave } from '@/products/plataforma/server/chaves'
+import { ErroApi } from '@/products/plataforma/server/pg'
 import { removeObjects } from '@/products/mcpcore/domains/workspace/server/media'
 import { BASE_CRM, comandoCliCrm, executarOperacaoCrm, VERSAO_CRM } from '@/products/crm/server/api/apiV1'
 import { acharOperacaoCrm, especificacaoCrm, OPERACOES } from '@/products/plataforma/server/apiV1'
@@ -28,7 +28,7 @@ function pessoaDeTeste(): Person | null {
 
 function erro(error: unknown) {
   if (error instanceof InboxError) return json(error.status, { erro: error.message, codigo: error.code })
-  if (error instanceof AnalyticsError) return json(error.status, { erro: error.message })
+  if (error instanceof ErroApi) return json(error.status, { erro: error.message })
   if (error instanceof z.ZodError) return json(400, { erro: 'Dados inválidos: ' + error.issues.slice(0, 4).map(i => `${i.path.join('.') || 'corpo'} (${i.message})`).join('; '), codigo: 'INVALID' })
   const code = (error as { code?: string }).code
   if (code === '42501') return json(403, { erro: 'Seu perfil nesta empresa só pode visualizar.', codigo: 'FORBIDDEN' })
