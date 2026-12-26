@@ -33,7 +33,7 @@ function manifestationBadge(row: Received) {
   return <ErpStatusBadge status="enviando" label={`${name}: sem resposta`} tone="warning" />
 }
 
-// Notas recebidas: NF-e emitidas contra o CNPJ da empresa, lidas do provedor fiscal. Daqui se faz a manifestação do
+// Notas recebidas: NF-e emitidas contra o CNPJ da empresa, lidas da SEFAZ. Daqui se faz a manifestação do
 // destinatário e se importa a nota como compra (o XML completo vem depois da ciência ou da confirmação).
 export function ReceivedInvoicesPage() {
   const [filter, setFilter] = useState('')
@@ -58,11 +58,12 @@ export function ReceivedInvoicesPage() {
   const sync = useCallback(async (silent = false) => {
     setBusy('sync'); if (!silent) { setError(null); setNotice(null) }
     try {
-      const result = await erpJson<{ lidas: number; ha_mais: boolean; mensagem: string | null }>('/api/erp/notas-recebidas', { method: 'POST', body: { acao: 'sincronizar' } })
-      if (result.mensagem) setError(result.mensagem)
-      else if (!silent) setNotice(result.lidas ? `${result.lidas} nota(s) lida(s) do provedor.${result.ha_mais ? ' Ainda há mais: sincronize de novo.' : ''}` : 'Nenhuma nota nova.')
+      const result = await erpJson<{ lidas: number; ha_mais: boolean; mensagem: string | null; aguardar_ate?: string }>('/api/erp/notas-recebidas', { method: 'POST', body: { acao: 'sincronizar' } })
+      if (result.aguardar_ate) { if (!silent) setNotice(result.mensagem ?? '') }
+      else if (result.mensagem) setError(result.mensagem)
+      else if (!silent) setNotice(result.lidas ? `${result.lidas} nota(s) lida(s) da SEFAZ.${result.ha_mais ? ' Ainda há mais: sincronize de novo.' : ''}` : 'Nenhuma nota nova.')
       await load()
-    } catch (syncError) { if (!silent) setError(errorMessage(syncError, 'Não foi possível sincronizar com o provedor.')) }
+    } catch (syncError) { if (!silent) setError(errorMessage(syncError, 'Não foi possível consultar a SEFAZ.')) }
     finally { setBusy(null) }
   }, [load])
   // Ao abrir, sincroniza sozinho se a última leitura tem mais de 1 hora (falha silenciosa: o botão mostra o erro).
@@ -98,17 +99,17 @@ export function ReceivedInvoicesPage() {
   const lastSync = data?.sincronizacao?.sincronizada_em
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
     <ErpWorkspaceHeader section="Compras" title="Notas recebidas" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
-    <ErpActionBar actions={[{ label: busy === 'sync' ? 'Sincronizando…' : 'Sincronizar com o provedor', primary: true, icon: <RefreshCw className={`size-4 ${busy === 'sync' ? 'animate-spin' : ''}`} />, onClick: () => void sync(), disabled: busy !== null || data?.provedor_real === false }]} />
-    {data?.provedor_real === false ? <div role="status" className="mx-5 mt-3 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 md:mx-8 lg:mx-10">Para ver as notas emitidas contra o CNPJ da empresa, ligue um provedor fiscal real (ex.: Notaas) em Configurações › Fiscal e certificado.</div> : null}
+    <ErpActionBar actions={[{ label: busy === 'sync' ? 'Buscando…' : 'Buscar na SEFAZ', primary: true, icon: <RefreshCw className={`size-4 ${busy === 'sync' ? 'animate-spin' : ''}`} />, onClick: () => void sync(), disabled: busy !== null || data?.provedor_real === false }]} />
+    {data?.provedor_real === false ? <div role="status" className="mx-5 mt-3 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 md:mx-8 lg:mx-10">Para ver as notas emitidas contra o CNPJ da empresa, ligue a emissão pelo governo em Configurações › Fiscal e certificado, passo 3 (só nos estados atendidos).</div> : null}
     <ErpFilterBar><ErpSelectField label="Mostrar" value={filter} options={FILTERS} onChange={value => { setFilter(value); setPage(1) }} allLabel="Todas" /></ErpFilterBar>
-    <p className="mx-5 mt-3 text-sm text-gray-500 md:mx-8 lg:mx-10">NF-e emitidas contra o CNPJ da empresa, lidas pela SEFAZ por meio do provedor fiscal (beta).{lastSync ? ` Última leitura: ${new Date(lastSync).toLocaleString('pt-BR')}.` : ''} A SEFAZ entrega primeiro o resumo; a ciência libera o XML para importar a compra.</p>
+    <p className="mx-5 mt-3 text-sm text-gray-500 md:mx-8 lg:mx-10">NF-e emitidas contra o CNPJ da empresa, lidas direto da SEFAZ.{lastSync ? ` Última leitura: ${new Date(lastSync).toLocaleString('pt-BR')}.` : ''} A SEFAZ entrega primeiro o resumo; a ciência libera o XML para importar a compra.</p>
     {notice ? <div role="status" className="mx-5 mt-3 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 md:mx-8 lg:mx-10">{notice}</div> : null}
     <ErrorBanner error={error} />
     <div className="min-w-0 overflow-x-auto"><Table className="erp-workspace-table min-w-[900px] border-b border-[#e7e7e4]">
       <TableHeader><TableRow className="bg-[#fbfbfa] hover:bg-[#fbfbfa]"><TableHead>Emissão</TableHead><TableHead className="erp-table-identity-heading">Emitente</TableHead><TableHead>Nota</TableHead><TableHead className="text-right">Valor</TableHead><TableHead>Manifestação</TableHead><TableHead>Compra</TableHead><TableHead className="w-28" /></TableRow></TableHeader>
       <TableBody>
         {loading && !data ? <TableRow><TableCell colSpan={7} className="h-28 text-center"><Loader2 className="mx-auto size-5 animate-spin" /></TableCell></TableRow>
-          : records.length === 0 ? <TableRow><TableCell colSpan={7}><ErpEmptyState title={filter ? 'Nenhum resultado encontrado' : 'Nenhuma nota recebida'} description={filter ? undefined : 'Sincronize com o provedor para trazer as NF-e emitidas contra o CNPJ da empresa.'} /></TableCell></TableRow>
+          : records.length === 0 ? <TableRow><TableCell colSpan={7}><ErpEmptyState title={filter ? 'Nenhum resultado encontrado' : 'Nenhuma nota recebida'} description={filter ? undefined : 'Busque na SEFAZ para trazer as NF-e emitidas contra o CNPJ da empresa.'} /></TableCell></TableRow>
           : records.map(row => { const denied = row.manifestacao_status === 'registrada' && ['desconhecida', 'nao_realizada'].includes(row.manifestacao ?? ''), concluded = row.manifestacao_status === 'registrada' && row.manifestacao !== 'ciencia'
             return <TableRow key={row.id}>
               <TableCell>{dateLabel(row.data_emissao)}</TableCell>

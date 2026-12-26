@@ -3,14 +3,16 @@ import {abrirCertificado,assinarXml,type CertificadoAberto} from '../governo/ass
 import {alertasGoverno,chamarGoverno,compactar,descompactar,errosGoverno,FalhaRedeGoverno,type AmbienteGoverno} from '../governo/cliente'
 import {CHAVE_NFSE,EVENTO_CANCELAMENTO,cnpjDaChave,lerNfse,montarXmlCancelamento,type MotivoCancelamento} from '../governo/eventos'
 import {montarXmlDps,type OpcoesGoverno} from '../governo/xmlDps'
+import {notasProdutoSefaz} from '../sefaz/notaProduto'
 
-// Adapter da NFS-e pela API do governo (Sefin Nacional). Fino de propósito: o leiaute está em ../governo/xmlDps.ts, a
+// Adapter da emissão real. A NF-e e a NFC-e (productInvoices) estão em ../sefaz; aqui fica a NFS-e pela API do governo
+// (Sefin Nacional). Fino de propósito: o leiaute está em ../governo/xmlDps.ts, a
 // assinatura em ../governo/assinatura.ts e o HTTP em ../governo/cliente.ts. Leia ../governo/README.md antes de mudar.
 //
-// Diferente da Notaas: o ERP numera a DPS (série própria do governo), a emissão é síncrona (volta emitida ou recusada
+// O ERP numera a DPS (série própria do governo), a emissão é síncrona (volta emitida ou recusada
 // na hora) e o id da nota no "provedor" é a chave de acesso de 50 dígitos.
 // Envio incerto (rede caiu, governo fora do ar): antes de qualquer POST, GET /dps/{id} pergunta se aquela DPS já virou
-// nota. Assim repetir o envio nunca cria nota duplicada. Nunca troca para a Notaas no meio do caminho.
+// nota. Assim repetir o envio nunca cria nota duplicada.
 
 type Row=Record<string,unknown>
 const ID='governo_nacional'
@@ -84,7 +86,7 @@ function semEnderecoDoTomador(dps:{infDPS:Row},opcoes:OpcoesGoverno,original:{xm
 }
 
 export const governoNacionalProvider:FiscalProviderAdapter={
- id:ID,models:['nfse_nacional'],simulated:false,numbersDocuments:false,rendersDanfseFromXml:true,
+ id:ID,models:['nfse_nacional','nfe','nfce'],simulated:false,productInvoices:notasProdutoSefaz,rendersDanfseFromXml:true,
 
  async emit(request){
   const certificado=certificadoDe(request)

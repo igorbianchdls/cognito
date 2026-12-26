@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import {connection} from '../../scripts/erp/evolution-db.mjs'
 import {runWithErpDatabaseContext} from '../../src/lib/erpDatabaseContext'
 import {runWithErpTransactionClient,type SQLClient} from '../../src/lib/postgres'
-import {recordFiscalAttempt,recordFiscalReturn} from '../../src/products/erp/server/fiscal/integrationRepository'
+import {recordFiscalAttempt} from '../../src/products/erp/server/fiscal/integrationRepository'
 import {importErpPurchaseInvoice} from '../../src/products/erp/server/core/repository'
 import {getDocumentHistory,getDocumentFile} from '../../src/products/erp/server/core/historyRepository'
 import {parseNfeXml} from '../../src/products/erp/server/fiscal/nfe/nfeParser'
@@ -20,7 +20,6 @@ async function main(){try{
   await db.query(`INSERT INTO erp.configuracoes_fiscais(id,empresa_id,cnpj,razao_social,provedor,ambiente) VALUES(86000001,2,'12345678000199','Fiscal fixture','api_exemplo','homologacao')`)
   await db.query(`INSERT INTO erp.notas_fiscais(id,empresa_id,entidade_id,configuracao_fiscal_id,referencia_externa,provedor,ambiente,modelo_emissao,emitente_snapshot,destinatario_snapshot,status) VALUES(86000002,2,$1,86000001,'repository-fixture','api_exemplo','homologacao','nfe','{"cnpj":"12345678000199"}','{"nome":"Fixture"}','pronta_envio')`,[entity.id])
   const client:SQLClient={query:db.query.bind(db),release:()=>{}}
-  await reject('Reject unauthenticated repository call',()=>recordFiscalReturn(2,{provedor:'api_exemplo',ambiente:'homologacao',referencia_externa:'repository-fixture',payload:{status:'autorizado'}}))
   await runWithErpDatabaseContext({tenantId:2,userId:3},()=>runWithErpTransactionClient(client,async()=>{
     const request={nota_fiscal_id:86000002,acao:'emitir' as const,chave_idempotencia:'repo-operation',payload:{b:2,a:1}}
     const first=await recordFiscalAttempt({tenantId:2,actorId:3,request});assert.equal(first.duplicado,false)
@@ -28,13 +27,6 @@ async function main(){try{
     await reject('Different payload under same operation rejected',()=>recordFiscalAttempt({tenantId:2,actorId:3,request:{...request,payload:{a:2}}}))
     await reject('Context actor cannot be overridden',()=>recordFiscalAttempt({tenantId:2,actorId:99999,request}))
     await reject('Non-JSON payload rejected',()=>recordFiscalAttempt({tenantId:2,actorId:3,request:{...request,payload:{a:Number.NaN}}}))
-    const notification={provedor:'api_exemplo',ambiente:'homologacao' as const,referencia_externa:'repository-fixture',evento_externo_id:'callback-1',payload:{status:'autorizado',numero:'1'}}
-    const received=await recordFiscalReturn(2,notification),replayed=await recordFiscalReturn(2,{...notification,payload:{numero:'1',status:'autorizado'}})
-    assert.equal(received.duplicado,false);assert.equal(replayed.duplicado,true);assert.equal(received.id,replayed.id);checks.push('Duplicate external event returns existing receipt')
-    await reject('Changed body under existing event rejected',()=>recordFiscalReturn(2,{...notification,payload:{status:'cancelado'}}))
-    const noId={...notification,evento_externo_id:undefined,payload:{status:'processando',value:1}}
-    assert.equal((await recordFiscalReturn(2,noId)).duplicado,false)
-    assert.equal((await recordFiscalReturn(2,{...noId,payload:{value:1,status:'processando'}})).duplicado,true);checks.push('Canonical payload deduplication without provider event ID')
     let supplier=(await db.query(`SELECT id,nome,regexp_replace(documento,'\\D','','g') AS documento FROM erp.entidades WHERE empresa_id=2 AND eh_fornecedor AND length(regexp_replace(documento,'\\D','','g'))=14 AND excluido_em IS NULL LIMIT 1`)).rows[0]
     if(!supplier)supplier=(await db.query(`INSERT INTO erp.entidades(id,empresa_id,tipo_pessoa,nome,documento,eh_fornecedor,ativo) VALUES(86000005,2,'juridica','Fornecedor fixture','11222333000181',true,true) RETURNING id,nome,documento`)).rows[0]
     const key='12345678901234567890123456789012345678901234'

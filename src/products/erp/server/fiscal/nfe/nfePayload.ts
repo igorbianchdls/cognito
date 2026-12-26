@@ -1,10 +1,10 @@
 // NF-e (modelo 55) e NFC-e (65) de venda de produtos, montada a partir da venda e dos cadastros. Função pura: recebe o
-// que o repositório leu do banco e devolve o pedido do provedor e a lista do que a SEFAZ (ou o provedor) recusaria.
-// O emitente (CNPJ, IE, endereço, certificado, CSC) fica na conta da empresa no provedor; aqui só se confere o mínimo.
-// Os nomes dos campos são os do provedor atual (Notaas), mas o pedido só sai pelo adaptador.
+// que o repositório leu do banco e devolve o pedido da nota (nomes próprios do ERP) e a lista do que falta. A conta dos
+// impostos e o XML são de ../sefaz, que lê este pedido.
 
 import {limparDocumento} from '../../../shared/cpfCnpj'
 import {findIbsCbsClassification,ibsCbsRates,IBSCBS_TAXED_CST} from '../../../shared/ibsCbs'
+import {codigoMunicipioIbge} from '../governo/municipiosIbge'
 import {matchFiscalRule,productWithRule,ruleItemFields} from './fiscalRules'
 
 type Row=Record<string,unknown>
@@ -23,6 +23,8 @@ const IBSCBS_SIMPLES_DESDE='2027-01-01'
 const SIMPLES_ACTIVITY=['01','02','03','04','90']
 const PAYMENT:Record<string,string>={dinheiro:'01',cheque:'02',cartao_credito:'03',cartao_debito:'04',boleto:'15',deposito:'16',pix:'17',transferencia:'18'}
 const FREIGHT:Record<string,number>={emitente:0,destinatario:1,terceiros:2,proprio_remetente:3,proprio_destinatario:4,sem_frete:9}
+// Estados cuja SEFAZ não aceita "contribuinte isento de IE" como destinatário de fora (rejeição 805).
+const SEM_ISENTO_DE_IE=['AL','AM','BA','CE','DF','ES','GO','MG','MS','MT','PB','PE','RJ','RN','RS','SE','SP']
 const IE_INDICATOR:Record<string,number>={contribuinte:1,contribuinte_isento:2,nao_contribuinte:9}
 
 export type NfeInput={
@@ -91,16 +93,19 @@ export function buildNfePayload(input:NfeInput){
  // Destinatário. Na NFC-e é opcional (consumidor sem identificação); se houver documento, vai.
  const customer=input.customer,document=limparDocumento(customer.documento),isCompany=document.length===14
  const docOk=document.length===11||document.length===14
- const address=customer,uf=str(address.uf).toUpperCase(),cMun=digits(address.codigo_municipio)
+ const address=customer,uf=str(address.uf).toUpperCase()
+ // Sem código IBGE no cadastro, vale a cidade e a UF.
+ const cMun=digits(address.codigo_municipio)||codigoMunicipioIbge(str(address.cidade),uf)
  const fullAddress=Boolean(str(address.logradouro)&&str(address.bairro)&&/^\d{7}$/.test(cMun)&&str(address.cidade)&&/^[A-Z]{2}$/.test(uf))
  if(!nfce){
   if(!docOk)error('dest.documento','O cliente precisa de CPF ou CNPJ no cadastro.')
   if(!str(customer.nome))error('dest.nome','Informe o nome do cliente.')
-  if(!fullAddress)error('dest.endereco',str(address.cidade)&&!/^\d{7}$/.test(cMun)?'O endereço do cliente está sem o código do município: confira o CEP no cadastro.':'Complete o endereço do cliente (logradouro, bairro, cidade, UF e CEP).')
+  if(!fullAddress)error('dest.endereco',str(address.cidade)&&!/^\d{7}$/.test(cMun)?'O endereço do cliente está sem o código do município: confira a cidade, a UF e o CEP no cadastro.':'Complete o endereço do cliente (logradouro, bairro, cidade, UF e CEP).')
  }else if(document&&!docOk)error('dest.documento','O CPF/CNPJ do cliente está incompleto.')
  const indicator=isCompany?(IE_INDICATOR[str(customer.indicador_inscricao_estadual)]??(digits(customer.inscricao_estadual)?1:9)):9
  if(!nfce&&indicator===1&&!digits(customer.inscricao_estadual))error('dest.ie','O cliente é contribuinte do ICMS, mas está sem inscrição estadual no cadastro.')
  const interestadual=!nfce&&Boolean(uf&&emitterUf&&uf!==emitterUf)
+ if(interestadual&&indicator===2&&SEM_ISENTO_DE_IE.includes(uf))error('dest.indicadorIE',`A SEFAZ de ${uf} não aceita cliente "contribuinte isento de IE" em venda de outro estado: marque o cliente como não contribuinte (ou informe a inscrição estadual) no cadastro.`)
  if(nfce&&uf&&emitterUf&&uf!==emitterUf)warn('dest.uf','A NFC-e é só para venda presencial no estado; para outro estado use a NF-e.')
  const consumidorFinal=nfce||indicator===9?1:0
 
@@ -182,7 +187,7 @@ export function buildNfePayload(input:NfeInput){
   return {codigo:str(product.sku)||str(product.codigo)||String(product.id??index+1),descricao:item.descricao.slice(0,120)||name.slice(0,120),ncm,cfop:devolucao?returnCfop(devolucao.tipo,cfop||'5102',interestadual,st):cfopFor(cfop,interestadual),
    unidade:unit,quantidade:item.quantidade,valorUnitario:item.valor_unitario,valorTotal:gross[index],...(discount>0?{desconto:discount}:{}),
    ...([8,12,13,14].includes(ean.length)?{ean}:{}),origem:Number(/^[0-8]$/.test(str(product.origem))?product.origem:0),
-   ...(simples||mei?{csosn}:{cst,...(product.aliquota_icms!=null?{aliquotaIcms:Number(product.aliquota_icms)}:{})}),
+   ...(simples||mei?{csosn}:{cst}),...(product.aliquota_icms!=null?{aliquotaIcms:Number(product.aliquota_icms)}:{}),
    ...(cest.length===7?{cest}:{}),...(pisCofins.length===2?{cstPis:pisCofins,cstCofins:pisCofins}:{}),...(ibscbs?{ibscbs}:{}),...(simplesRtc&&atividade?{codigoAtividadeSimples:atividade}:{}),...(ref?{nfeReferenciada:ref}:{}),
    ...ruled.fields,...(devolucao&&rule?.cfop?{cfop:str(rule.cfop)}:{})}
  })

@@ -1,31 +1,29 @@
-// NF-e (modelo 55) e NFC-e (65) reais pela Notaas, ponta a ponta, sobre a estrutura da produção (tests/base/erp-catalogo.json)
-// num Postgres em memória. A Notaas e o armazenamento são falsos e locais; nada sai da máquina.
-// Cobre: prévia com o que falta nos cadastros; rascunho da venda confirmada (um por venda); emitir (id gravado, venda
-// "processando"); aviso nfe.issued → autorizada com número, série, chave e protocolo tirados da chave; DANFE e XML
-// guardados; carta de correção; cancelamento assíncrono confirmado pela consulta; envio incerto refeito com a mesma
-// chave; rejeição da SEFAZ e reenvio; NFC-e sem destinatário; simulador não emite NF-e.
+// NF-e (modelo 55) e NFC-e (65) reais direto na SEFAZ, ponta a ponta, sobre a estrutura da produção (tests/base/erp-catalogo.json)
+// num Postgres em memória. A SEFAZ (sefaz-falsa.mjs) e o armazenamento são falsos e locais; nada sai da máquina.
+// Cobre: prévia com o que falta nos cadastros; rascunho da venda confirmada (um por venda); numeração do ERP; emissão com
+// XML e DANFE guardados; carta de correção; cancelamento; resposta perdida resolvida pela chave, sem nota duplicada;
+// rejeição e reenvio com o mesmo número; número já usado; contingência da NF-e (servidor reserva) e da NFC-e (offline);
+// inutilização; notas recebidas com a espera de uma hora; perfis de acesso.
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {resolve,dirname} from 'node:path'
 import {createRequire} from 'node:module'
-import {createHmac,randomBytes,randomUUID} from 'node:crypto'
+import {randomBytes,randomUUID} from 'node:crypto'
 import vm from 'node:vm'
 import ts from 'typescript'
 import {db,restoreCatalog} from './evolution-fixture.mjs'
+import {notaDeFornecedor,sefazFalsa} from './sefaz-falsa.mjs'
 
 const root=resolve('.'),require=createRequire(import.meta.url),modules=new Map()
 let tail=Promise.resolve()
 process.env.SUPABASE_DB_URL='postgresql://postgres.abcdefghijklmnopqrst:local@127.0.0.1:5432/fictitious_only'
 process.env.ERP_FISCAL_SUPABASE_URL='https://abcdefghijklmnopqrst.supabase.co';process.env.ERP_FISCAL_SUPABASE_SERVICE_ROLE_KEY='sb_secret_fixture'
 process.env.ERP_FISCAL_CERT_KEY=randomBytes(32).toString('base64')
-process.env.NOTAAS_API_URL='https://notaas.test/api/v1'
-process.env.ERP_FISCAL_WEBHOOK_BASE_URL='https://app.test'
+Object.assign(process.env,{ERP_RESPONSAVEL_TECNICO_CNPJ:'11222333000181',ERP_RESPONSAVEL_TECNICO_CONTATO:'Suporte',ERP_RESPONSAVEL_TECNICO_EMAIL:'suporte@example.invalid',ERP_RESPONSAVEL_TECNICO_TELEFONE:'8133334444'})
 
-// ---------------- Notaas e armazenamento falsos
-const stored=new Map(),notaas={invoices:new Map(),endpoints:new Map(),calls:[],nextEmit:null}
-const realFetch=globalThis.fetch
-const uuid=()=>crypto.randomUUID()
-const CHAVE=(n,modelo=55)=>'26'+'2612'+'11444777000161'+String(modelo)+'002'+String(n).padStart(9,'0')+'1'+'12345678'+'0'
+// ---------------- SEFAZ e armazenamento falsos
+const stored=new Map(),realFetch=globalThis.fetch
+let sefaz
 globalThis.fetch=async(input,init={})=>{
  const url=new URL(String(input)),method=init.method||'GET'
  if(url.hostname==='abcdefghijklmnopqrst.supabase.co'){
@@ -33,56 +31,11 @@ globalThis.fetch=async(input,init={})=>{
   if(method==='POST'){stored.set(path,Buffer.from(init.body));return Response.json({Key:path})}
   const bytes=stored.get(path);return bytes?new Response(new Uint8Array(bytes),{status:200}):new Response(null,{status:404})
  }
- if(url.hostname!=='notaas.test')return realFetch(input,init)
- const headers=Object.fromEntries(Object.entries(init.headers||{}).map(([k,v])=>[k.toLowerCase(),v]))
- const body=init.body?JSON.parse(String(init.body)):undefined
- notaas.calls.push({method,path:url.pathname+url.search,headers,body})
- if(headers['x-api-key']!=='ntaas_chave_valida_123')return Response.json({error:'Invalid API key'},{status:401})
- const path=url.pathname.replace('/api/v1','')
- if(path==='/webhooks/endpoints'&&method==='POST'){const id='wh_'+notaas.endpoints.size;notaas.endpoints.set(id,body);return Response.json({id},{status:201})}
- if(path==='/nfe/emitir'&&url.searchParams.get('dryRun')==='true')return Response.json({dryRun:true,valid:true,tpAmb:2,certificateConfigured:false,readyToEmit:false,warnings:['Nenhum certificado A1 válido.']})
- if(path==='/nfe/emitir'){
-  const key=headers['idempotency-key'],existing=[...notaas.invoices.values()].find(i=>i.key===key)
-  if(existing)return Response.json({queued:true,invoiceId:existing.id,status:existing.status,idempotentReplay:true},{status:202})
-  const next=notaas.nextEmit;notaas.nextEmit=null
- notaas.emitCount=(notaas.emitCount||0)+1
- if(notaas.failEmitAt===notaas.emitCount){notaas.failEmitAt=null;return Response.json({error:'Emitente sem certificado A1 válido'},{status:422})}
-  if(next==='network'){const id=uuid();notaas.invoices.set(id,{id,key,status:'queued',body,view:{status:'queued'}});throw new TypeError('fetch failed')}
-  const id=uuid();notaas.invoices.set(id,{id,key,status:'queued',body,view:{status:'queued'},correcoes:[]});return Response.json({queued:true,invoiceId:id,status:'queued'},{status:202})
- }
- const status=path.match(/^\/nfe\/invoices\/([0-9a-f-]{36})\/status$/)
- if(status){const inv=notaas.invoices.get(status[1]);return inv?Response.json({invoiceId:inv.id,...inv.view}):Response.json({error:'not found'},{status:404})}
- const correcao=path.match(/^\/nfe\/invoices\/([0-9a-f-]{36})\/correcao$/)
- if(correcao){const inv=notaas.invoices.get(correcao[1]);if(!inv||inv.status!=='issued')return Response.json({error:'Nota não autorizada'},{status:409})
-  inv.correcoes.push(body.correcao);return Response.json({success:true,protocolo:'1352600000'+inv.correcoes.length,sequencial:inv.correcoes.length})}
- const file=path.match(/^\/nfe\/invoices\/([0-9a-f-]{36})\/(xml|danfe)$/)
- if(file){const inv=notaas.invoices.get(file[1]);if(!inv||!['issued','cancelled'].includes(inv.status))return new Response('',{status:409})
-  const type=url.searchParams.get('type')
-  return new Response(file[2]==='danfe'?`%PDF-1.4 DANFE ${inv.status} ${inv.id} `.padEnd(400,'.'):`<?xml version="1.0"?><nfeProc tipo="${type||'nfe'}" seq="${url.searchParams.get('seq')||''}"><nNF>${inv.numero}</nNF></nfeProc>`,{status:200})}
- if(path==='/nfe/cancelar'){const inv=notaas.invoices.get(body.invoiceId);if(!inv||inv.status!=='issued')return Response.json({error:'Nota não autorizada'},{status:409})
-  inv.cancelPedido=body;return Response.json({queued:true,status:'cancelling'},{status:202})}
- if(path==='/nfe/inutilizar'){notaas.inutilizacoes=(notaas.inutilizacoes||[]);notaas.inutilizacoes.push(body)
-  if(notaas.nextInut==='network'){notaas.nextInut=null;throw new TypeError('fetch failed')}
-  const repeated=notaas.inutilizacoes.filter(i=>i.nNFIni===body.nNFIni).length>1
-  return Response.json({inutilized:true,status:'inutilized',idInut:'ID26'+body.nNFIni,cStat:repeated?563:102,xMotivo:repeated?'Rejeição: já inutilizada':'Inutilização de número homologado',nProt:'126260000777',xml:'<procInutNFe><nProt>126260000777</nProt></procInutNFe>'})}
- if(path==='/recebidas'&&method==='GET'){
-  if(notaas.nextRecebidas==='network'){notaas.nextRecebidas=null;throw new TypeError('fetch failed')}
-  const all=notaas.recebidas||[],start=url.searchParams.get('cursor')?Number(url.searchParams.get('cursor').slice(1)):0,limit=2
-  const view=all.slice(start,start+limit).map(r=>({...r.item,nivelDetalhe:r.ciencia?'completo':'resumo',eventos:r.eventos}))
-  return Response.json({items:view,nextCursor:start+limit<all.length?'c'+(start+limit):null})
- }
- const received=path.match(/^\/recebidas\/(nfe)\/(\d{44})\/(xml|eventos)$/)
- if(received){const r=(notaas.recebidas||[]).find(x=>x.item.chaveAcesso===received[2]);if(!r)return Response.json({error:'not found'},{status:404})
-  if(received[3]==='xml')return r.ciencia?new Response(r.xml,{status:200}):Response.json({error:'Apenas resumo'},{status:409})
-  if(notaas.nextEvento==='network'){notaas.nextEvento=null;throw new TypeError('fetch failed')}
-  const repeated=r.eventos.some(e=>e.tpEvento===body.tpEvento)
-  if(body.tpEvento==='210240'&&!(body.detEvento?.xJust?.length>=15))return Response.json({error:'xJust obrigatório'},{status:400})
-  if(!repeated)r.eventos.push({tpEvento:body.tpEvento});if(['210210','210200'].includes(body.tpEvento))r.ciencia=true
-  return Response.json({success:true,cStat:repeated?'573':'135',xMotivo:repeated?'Duplicidade de evento':'Evento registrado e vinculado a NF-e',nProt:'1262600099'+body.tpEvento.slice(-2)})}
- return Response.json({error:'rota desconhecida'},{status:404})
+ return realFetch(input,init)
 }
-const issue=(id,numero,modelo=55)=>{const inv=notaas.invoices.get(id);inv.status='issued';inv.numero=numero;inv.view={status:'issued',chaveAcesso:CHAVE(numero,modelo),protocolo:'12626000000'+numero,codigoStatus:'100',motivo:'Autorizado o uso da NF-e',tpAmb:2}}
-const reject=(id)=>{const inv=notaas.invoices.get(id);inv.status='error';inv.view={status:'error',codigoStatus:'778',motivo:'Rejeição: Informado NCM inexistente',tpAmb:2}}
+const envios=()=>sefaz.pedidos.filter(p=>p.servico==='autorizacao')
+const enviada=()=>envios().at(-1).corpo
+const tag=(xml,nome)=>new RegExp(`<${nome}>([^<]*)</${nome}>`).exec(xml)?.[1]
 
 // ---------------- código do ERP carregado sobre o Postgres em memória
 class LocalPool{constructor(config){assert.equal(new URL(config.connectionString).hostname,'127.0.0.1')}
@@ -108,6 +61,7 @@ const one=async(sql,params=[])=>(await db.query(sql,params)).rows[0]
 
 async function main(){
  await restoreCatalog()
+ sefaz=await sefazFalsa();process.env.ERP_SEFAZ_URL=sefaz.url
  await db.exec("CREATE SCHEMA IF NOT EXISTS storage;CREATE TABLE IF NOT EXISTS storage.buckets(id text PRIMARY KEY,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);CREATE TABLE IF NOT EXISTS storage.objects(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),bucket_id text,name text,owner uuid,metadata jsonb);ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY")
  // Migração nova por cima do catálogo enquanto ela não chega à produção (arquivos oficiais de NF-e e NFC-e).
  const fn=await one(`SELECT pg_get_functiondef('erp.registrar_documento_oficial'::regproc) AS d`)
@@ -126,10 +80,11 @@ async function main(){
   COMMIT;`)
  const {runWithErpDatabaseContext}=load('@/lib/erpDatabaseContext')
  const settings=load('@/products/erp/server/fiscal/settings')
- const credenciais=load('@/products/erp/server/fiscal/credenciais')
+ const certificados=load('@/products/erp/server/fiscal/certificados')
+ const {pfxDeTeste}=load(resolve(root,'tests/erp/fiscal-certificado-teste.ts'))
+ const arquivos=load('@/products/erp/server/fiscal/nfe/arquivosNota')
  const repo=load('@/products/erp/server/fiscal/nfe/productInvoiceRepository')
- const webhooks=load('@/products/erp/server/fiscal/webhooks')
- const returns=load('@/products/erp/server/fiscal/nfse/providerReturns')
+ const returns=load('@/products/erp/server/fiscal/notasPendentes')
  const inut=load('@/products/erp/server/fiscal/nfe/numberDisableRepository')
  const salesRepo=load('@/products/erp/server/vendas/salesRepository')
  const rulesRepo=load('@/products/erp/server/fiscal/nfe/fiscalRulesRepository')
@@ -155,25 +110,26 @@ async function main(){
  }
  const act=(note,acao,extra={})=>as(()=>repo.actOnProductInvoice(1,1,Number(note.id),{acao,chave_operacao:randomBytes(8).toString('hex'),versao:Number(note.versao),...extra}))
  const create=(venda_id,modelo=55)=>as(()=>repo.createProductInvoice(1,1,{venda_id,modelo},randomBytes(8).toString('hex')))
- const sign=(secret,body)=>'sha256='+createHmac('sha256',secret).update(body).digest('hex')
- const secretOf=async()=>{const config=await one('SELECT id FROM erp.configuracoes_fiscais WHERE empresa_id=1');return (await as(()=>credenciais.providerCredential(null,1,config.id,'notaas'))).segredo}
- const post=async(event,data)=>{const body=JSON.stringify({event,deliveryId:randomBytes(6).toString('hex'),data});return webhooks.receiveFiscalWebhook({provedor:'notaas',empresa:1,headers:new Headers({'x-notaas-signature':sign(await secretOf(),body)}),body})}
- const docId=async(note)=>(await one('SELECT provedor_documento_id FROM erp.notas_fiscais WHERE id=$1',[note.id])).provedor_documento_id
+ const ler=async note=>(await as(()=>repo.getProductInvoice(1,Number(note.id)))).record
+ const emitida=async(venda,modelo=55)=>{const n=(await act((await create(venda,modelo)).record,'emitir')).record;assert.equal(n.status,'emitida',JSON.stringify([n.erro_codigo,n.erro_mensagem]));return n}
+ /** Faz a nota parecer parada há 20 minutos, para a consulta automática pegar. */
+ const envelhecer=async note=>{await db.exec('ALTER TABLE erp.notas_fiscais DISABLE TRIGGER set_atualizado_em');await db.query(`UPDATE erp.notas_fiscais SET atualizado_em=now()-interval '20 minutes' WHERE id=$1`,[note.id]);await db.exec('ALTER TABLE erp.notas_fiscais ENABLE TRIGGER set_atualizado_em')}
  const fiscalStatus=async(id)=>(await one('SELECT fiscal_status FROM erp.vendas WHERE id=$1',[id])).fiscal_status
 
  const s1=await sale()
- await check('simulador: sem provedor real a prévia avisa e a NF-e não é criada',async()=>{
+ await check('simulador: sem a emissão pelo governo a prévia avisa e a NF-e não é criada',async()=>{
   await as(()=>settings.saveFiscalSettings(1,1,fiscal))
   const p=await as(()=>repo.previewProductInvoice(1,s1,55))
-  assert.equal(p.pronta,false);assert.match(p.issues[0].mensagem,/provedor fiscal real/)
-  await assert.rejects(create(s1),/provedor fiscal real/)
+  assert.equal(p.pronta,false);assert.match(p.issues[0].mensagem,/ligue a emissão pelo governo/)
+  await assert.rejects(create(s1),/ligue a emissão pelo governo/)
  })
 
- await check('configuração: chave da Notaas cadastra o aviso com os eventos de NF-e e NFC-e',async()=>{
-  await as(()=>credenciais.saveProviderCredential(1,1,{provedor:'notaas',chave:'ntaas_chave_valida_123'}))
-  await as(()=>settings.setFiscalProvider(1,1,{provedor:'notaas',ambiente:'homologacao'}))
-  const events=notaas.endpoints.get('wh_0').events
-  for(const e of ['nfe.issued','nfe.corrected','nfce.issued','nfse.issued'])assert(events.includes(e),e)
+ await check('configuração: ligar a emissão pelo governo exige o certificado A1; número inicial e série da NFC-e gravados',async()=>{
+  await assert.rejects(as(()=>settings.setFiscalProvider(1,1,{provedor:'governo_nacional',ambiente:'homologacao'})),/certificado digital A1/)
+  await as(()=>certificados.saveFiscalCertificate(1,1,{arquivo_base64:pfxDeTeste('11444777000161').toString('base64'),senha:'segredo'}))
+  await as(()=>settings.setFiscalProvider(1,1,{provedor:'governo_nacional',ambiente:'homologacao'}))
+  const saved=(await as(()=>settings.saveFiscalSettings(1,1,{...fiscal,proximo_numero_nfe:1234,serie_nfce:3}))).record
+  assert.deepEqual([saved.proximo_numero_nfe,saved.serie_nfce,saved.proximo_numero_nfce],[1234,3,null])
  })
 
  await check('prévia: itens com NCM, CFOP e CSOSN do cadastro; produto sem NCM e cliente sem endereço bloqueiam com mensagem clara',async()=>{
@@ -184,109 +140,138 @@ async function main(){
   assert.match(text,/NCM/);assert.match(text,/endereço|IBGE|município/i)
  })
 
- let note,invoiceId
- await check('criar e emitir: rascunho com itens; um por venda; id da Notaas gravado; venda "processando"; série e emitente da configuração',async()=>{
+ let note
+ await check('criar e emitir: um rascunho por venda; número inicial e série da configuração; autorizada na hora; XML e DANFE guardados; venda "emitida"',async()=>{
   // NF-e simulada antiga (demonstração) na mesma venda: não aparece nem impede a nota real.
   await db.query(`INSERT INTO erp.notas_fiscais(empresa_id,entidade_id,venda_id,tipo,direcao,status,referencia_externa,provedor,ambiente,modelo_emissao,valor_total,numero,metadata)
    VALUES(1,101,$1,'nfe','saida','rascunho','demo-antiga','simulador_local','homologacao','nfe',500,'DEMO-1','{"simulado":true,"sem_validade_fiscal":true}')`,[s1])
   assert.equal((await as(()=>repo.previewProductInvoice(1,s1,55))).notas.length,0)
   note=(await create(s1)).record
-  assert.deepEqual([note.tipo,note.status,note.provedor,note.ambiente],['nfe','rascunho','notaas','homologacao'])
+  assert.deepEqual([note.tipo,note.status,note.provedor,note.ambiente,note.numero],['nfe','rascunho','governo_nacional','homologacao',null])
   assert.equal(await fiscalStatus(s1),'pronta_emissao')
   await assert.rejects(create(s1),/já tem uma NF-e/)
   const items=(await db.query('SELECT ncm,cfop,csosn,quantidade FROM erp.notas_fiscais_itens WHERE nota_fiscal_id=$1',[note.id])).rows
   assert.deepEqual(items.map(i=>[i.ncm,i.cfop,i.csosn,Number(i.quantidade)]),[['94017100','5102','102',2]])
-  note=(await act(note,'emitir')).record
-  assert.equal(note.status,'aguardando_retorno');invoiceId=await docId(note);assert.match(invoiceId,/^[0-9a-f-]{36}$/)
-  const sent=notaas.calls.findLast(c=>c.path==='/api/v1/nfe/emitir')
-  assert.match(sent.headers['idempotency-key'],/^otto:nfe-/);assert.equal(sent.body.modelo,55);assert.equal(sent.body.serie,2)
-  assert.equal(sent.body.dest.cnpj,'11222333000181');assert.equal(sent.body.items[0].ncm,'94017100')
-  assert.equal(await fiscalStatus(s1),'processando')
- })
-
- await check('aviso nfe.issued assinado: autorizada com número, série, chave e protocolo; DANFE e XML guardados; venda "emitida"; aviso repetido não aplica',async()=>{
-  issue(invoiceId,1234)
-  const r=await post('nfe.issued',{invoiceId,...notaas.invoices.get(invoiceId).view})
-  assert.equal(r.aplicado,true,JSON.stringify(r))
-  note=(await as(()=>repo.getProductInvoice(1,Number(note.id)))).record
-  assert.deepEqual([note.status,note.numero,note.serie,note.chave_acesso,note.protocolo],['emitida','1234','2',CHAVE(1234),'126260000001234'])
+  const chave=randomBytes(8).toString('hex'),pedido={acao:'emitir',chave_operacao:chave,versao:Number(note.versao)}
+  note=(await as(()=>repo.actOnProductInvoice(1,1,Number(note.id),pedido))).record
+  assert.deepEqual([note.status,note.numero,note.serie,note.envio_incerto],['emitida','1234','2',false],JSON.stringify([note.erro_codigo,note.erro_mensagem]))
+  const xml=enviada();assert.deepEqual([tag(xml,'mod'),tag(xml,'serie'),tag(xml,'nNF'),tag(xml,'NCM'),tag(xml,'vNF')],['55','2','1234','94017100','500.00'])
+  assert.equal(note.chave_acesso,[...sefaz.notas.keys()][0]);assert.equal(note.protocolo,sefaz.notas.get(note.chave_acesso).protocolo)
   assert.equal(await fiscalStatus(s1),'emitida')
-  const danfe=await as(()=>repo.getProductInvoiceFile(1,Number(note.id),'danfe'));assert.equal(danfe.bytes.subarray(0,4).toString(),'%PDF')
-  const xml=await as(()=>repo.getProductInvoiceFile(1,Number(note.id),'xml'));assert.match(Buffer.from(xml.bytes).toString(),/<nNF>1234<\/nNF>/)
-  const frozen=await one('SELECT conteudo_bloqueado_em FROM erp.notas_fiscais WHERE id=$1',[note.id]);assert(frozen.conteudo_bloqueado_em)
-  const body=JSON.stringify({event:'nfe.issued',deliveryId:'rep',data:{invoiceId}}),headers=new Headers({'x-notaas-signature':sign(await secretOf(),body)})
-  await webhooks.receiveFiscalWebhook({provedor:'notaas',empresa:1,headers,body});assert.equal((await webhooks.receiveFiscalWebhook({provedor:'notaas',empresa:1,headers,body})).aplicado,false)
+  assert((await one('SELECT conteudo_bloqueado_em FROM erp.notas_fiscais WHERE id=$1',[note.id])).conteudo_bloqueado_em)
+  // Repetir a mesma operação devolve a mesma nota, sem outro envio.
+  assert.equal((await as(()=>repo.actOnProductInvoice(1,1,Number(note.id),pedido))).reused,true);assert.equal(envios().length,1)
+  assert.deepEqual((await db.query('SELECT tipo FROM erp.notas_fiscais_xml WHERE nota_fiscal_id=$1 ORDER BY id',[note.id])).rows.map(r=>r.tipo),['nfe_assinada','nfe_autorizada'])
+  assert.equal((await one('SELECT count(*)::int AS n FROM erp.notas_fiscais_arquivos WHERE nota_fiscal_id=$1',[note.id])).n,2,'XML e DANFE no armazenamento')
+  const danfe=await as(()=>arquivos.getProductInvoiceFile(1,Number(note.id),'danfe'));assert.equal(danfe.bytes.subarray(0,4).toString(),'%PDF')
+  const arquivo=Buffer.from((await as(()=>arquivos.getProductInvoiceFile(1,Number(note.id),'xml'))).bytes).toString();assert.match(arquivo,/<nfeProc[\s\S]*<nNF>1234<\/nNF>[\s\S]*<protNFe/)
  })
 
- await check('carta de correção: texto curto recusado; registrada na hora com sequencial e protocolo; XML da carta guardado',async()=>{
+ await check('armazenamento fora do ar: a nota continua autorizada e os arquivos saem do XML guardado no banco',async()=>{
+  const copia=new Map(stored);stored.clear()
+  assert.match(Buffer.from((await as(()=>arquivos.getProductInvoiceFile(1,Number(note.id),'xml'))).bytes).toString(),/<nNF>1234</)
+  assert.equal((await as(()=>arquivos.getProductInvoiceFile(1,Number(note.id),'danfe'))).bytes.subarray(0,4).toString(),'%PDF')
+  for(const [k,v] of copia)stored.set(k,v)
+ })
+
+ await check('carta de correção: texto curto recusado; registrada na hora; sem resposta fica pendente e a consulta resolve; XML das cartas',async()=>{
   await assert.rejects(act(note,'corrigir',{correcao:'curto'}),/15 a 1.000/)
   note=(await act(note,'corrigir',{correcao:'Corrigir o complemento do endereço de entrega: sala 2'})).record
-  assert.deepEqual(note.correcoes.map(c=>[c.sequencial,c.protocolo]),[[1,'13526000001']])
-  const file=await as(()=>repo.getProductInvoiceFile(1,Number(note.id),'xml-correcao',1));assert.match(Buffer.from(file.bytes).toString(),/tipo="correcao" seq="1"/)
+  assert.equal(note.correcoes.length,1);assert.equal(note.correcoes[0].sequencial,1);assert.match(note.correcoes[0].protocolo,/^\d{15}$/)
+  sefaz.proxima.evento='queda';note=(await act(note,'corrigir',{correcao:'Corrigir o nome do transportador na nota'})).record
+  assert.deepEqual([note.correcao_pendente,note.correcoes.length],[true,1])
+  await assert.rejects(act(note,'corrigir',{correcao:'Outra carta enquanto a primeira não resolve'}),/em processamento/)
+  note=(await act(note,'consultar')).record;assert.deepEqual([note.correcao_pendente,note.correcoes.map(c=>c.sequencial)],[false,[1,2]])
+  // Carta que não chegou: a consulta avisa e libera o reenvio com o mesmo sequencial.
+  sefaz.proxima.evento='perdida';note=(await act(note,'corrigir',{correcao:'Corrigir o peso bruto do volume'})).record;note=(await act(note,'consultar')).record
+  assert.deepEqual([note.correcao_pendente,note.correcoes.length],[false,2]);assert.match(note.mensagem,/não recebeu a carta/)
+  for(const seq of [1,2])assert.match(Buffer.from((await as(()=>arquivos.getProductInvoiceFile(1,Number(note.id),'xml-correcao',seq))).bytes).toString(),new RegExp(`<nSeqEvento>${seq}<`))
  })
 
- await check('cancelar: justificativa curta recusada; pedido fica pendente; consulta automática confirma; XML do cancelamento e DANFE cancelado guardados; venda "cancelada"',async()=>{
+ await check('cancelar: justificativa curta recusada; resposta perdida fica pendente e a consulta automática confirma; XML e DANFE cancelados; venda "cancelada"',async()=>{
   await assert.rejects(act(note,'cancelar',{motivo:'curto'}),/15 caracteres/)
-  note=(await act(note,'cancelar',{motivo:'Venda desfeita a pedido do cliente'})).record
-  assert.deepEqual([note.status,note.cancelamento_pendente],['emitida',true])
-  assert.deepEqual(notaas.invoices.get(invoiceId).cancelPedido,{invoiceId,motivo:'Venda desfeita a pedido do cliente'})
-  await assert.rejects(act(note,'cancelar',{motivo:'Venda desfeita a pedido do cliente'}),/já está em andamento/)
-  const inv=notaas.invoices.get(invoiceId);inv.status='cancelled';inv.view={...inv.view,status:'cancelled',cancelProt:'135260000099',cancelledAt:new Date().toISOString()}
-  await db.exec('ALTER TABLE erp.notas_fiscais DISABLE TRIGGER set_atualizado_em')
-  await db.query(`UPDATE erp.notas_fiscais SET atualizado_em=now()-interval '20 minutes' WHERE id=$1`,[note.id])
-  await db.exec('ALTER TABLE erp.notas_fiscais ENABLE TRIGGER set_atualizado_em')
-  const out=await as(()=>returns.consultPendingFiscalNotes(1,1))
-  assert.deepEqual(out.resultados,[{nota_id:String(note.id),status:'cancelada'}])
-  note=(await as(()=>repo.getProductInvoice(1,Number(note.id)))).record
-  assert.deepEqual([note.status,note.numero,note.cancelamento_pendente],['cancelada','1234',false])
-  assert.equal(await fiscalStatus(s1),'cancelada')
-  const cancel=await as(()=>repo.getProductInvoiceFile(1,Number(note.id),'xml-cancelamento'));assert.match(Buffer.from(cancel.bytes).toString(),/tipo="cancel"/)
-  const danfe=await as(()=>repo.getProductInvoiceFile(1,Number(note.id),'danfe'));assert.match(Buffer.from(danfe.bytes).toString(),/DANFE cancelled/)
+  sefaz.proxima.evento='perdida';note=(await act(note,'cancelar',{motivo:'Venda desfeita a pedido do cliente'})).record
+  assert.deepEqual([note.status,note.cancelamento_pendente],['emitida',true]);await assert.rejects(act(note,'cancelar',{motivo:'Venda desfeita a pedido do cliente'}),/já foi pedido/)
+  note=(await act(note,'consultar')).record;assert.equal(note.cancelamento_pendente,false);assert.match(note.cancelamento_mensagem,/cancele de novo/)
+  sefaz.proxima.evento='queda';note=(await act(note,'cancelar',{motivo:'Venda desfeita a pedido do cliente'})).record;assert.equal(note.cancelamento_pendente,true)
+  await envelhecer(note)
+  assert.deepEqual((await as(()=>returns.consultPendingFiscalNotes(1,1))).resultados,[{nota_id:String(note.id),status:'cancelada'}])
+  note=await ler(note);assert.deepEqual([note.status,note.numero,note.cancelamento_pendente],['cancelada','1234',false]);assert.equal(await fiscalStatus(s1),'cancelada')
+  assert.match(Buffer.from((await as(()=>arquivos.getProductInvoiceFile(1,Number(note.id),'xml-cancelamento'))).bytes).toString(),/<tpEvento>110111</)
+  assert.match(Buffer.from((await as(()=>arquivos.getProductInvoiceFile(1,Number(note.id),'danfe'))).bytes).toString('latin1'),/CANCELADA/)
  })
 
- await check('envio incerto: queda de rede deixa aguardando sem id; a consulta refaz com a mesma chave e acha a nota original',async()=>{
-  const s=await sale();let n=(await create(s)).record
-  notaas.nextEmit='network';n=(await act(n,'emitir')).record
-  assert.deepEqual([n.status,n.envio_incerto],['aguardando_retorno',true]);assert.equal(await docId(n),null)
-  await assert.rejects(act(n,'emitir'),/ficou incerto|já foi enviada/)
-  const before=notaas.invoices.size
-  n=(await act(n,'consultar')).record
-  assert.equal(notaas.invoices.size,before,'nenhuma nota nova no provedor');assert.equal(n.envio_incerto,false)
-  issue(await docId(n),1235);n=(await act(n,'consultar')).record
-  assert.deepEqual([n.status,n.numero],['emitida','1235'])
+ await check('resposta perdida: a nota fica aguardando com o XML guardado; a consulta acha a nota pela chave, sem duplicar',async()=>{
+  const s=await sale();let n=(await create(s)).record;sefaz.proxima.autorizacao='queda'
+  n=(await act(n,'emitir')).record;assert.deepEqual([n.status,n.envio_incerto,n.numero],['aguardando_retorno',true,'1235']);assert.equal(await fiscalStatus(s),'processando')
+  await assert.rejects(act(n,'emitir'),/já foi enviada/);const antes=envios().length
+  n=(await act(n,'consultar')).record;assert.deepEqual([n.status,n.numero],['emitida','1235']);assert.equal(envios().length,antes,'só consultou')
  })
 
- await check('rejeição da SEFAZ: falha com código e motivo; venda "falha"; corrigido o cadastro, reenvio ganha id novo e é autorizado',async()=>{
-  const s=await sale();let n=(await create(s)).record
-  n=(await act(n,'emitir')).record;const first=await docId(n)
-  reject(first);n=(await act(n,'consultar')).record
-  assert.equal(n.status,'falha');assert.equal(n.erro_codigo,'SEFAZ_778');assert.match(n.erro_mensagem,/NCM inexistente/)
-  assert.equal(await fiscalStatus(s),'falha')
+ await check('envio que não chegou: a consulta confirma que a SEFAZ não tem a nota e reenvia o mesmo XML, com a mesma chave',async()=>{
+  let n=(await create(await sale())).record;sefaz.proxima.autorizacao='perdida';n=(await act(n,'emitir')).record;assert.equal(n.status,'aguardando_retorno')
+  const chave=tag(envios().at(-1)?.corpo??'','cNF');sefaz.proxima.consulta='fora';n=(await act(n,'consultar')).record;assert.equal(n.status,'aguardando_retorno','SEFAZ fora do ar na consulta não vira recusa')
+  await envelhecer(n);await as(()=>returns.consultPendingFiscalNotes(1,1));n=await ler(n);assert.deepEqual([n.status,n.numero],['emitida','1236']);assert.equal(tag(enviada(),'cNF'),chave)
+ })
+
+ await check('número já usado fora do ERP (539): vira falha que explica; a próxima emissão pega o número seguinte',async()=>{
+  const base='11444777000161'+'55'+'002';sefaz.numeros.set(base+'000001237','2'.repeat(44))
+  let n=(await create(await sale())).record;n=(await act(n,'emitir')).record
+  assert.deepEqual([n.status,n.erro_codigo],['falha','SEFAZ_539'],JSON.stringify(n.erro_mensagem))
+  n=(await act(n,'emitir')).record;assert.deepEqual([n.status,n.numero],['emitida','1238'])
+ })
+
+ await check('SEFAZ do estado fora do ar: a NF-e sai pelo servidor reserva com o mesmo número; sem reserva, fica como falha e nada se perde',async()=>{
+  sefaz.fora=new Set(['pe']);let n=await emitida(await sale());assert.equal(n.numero,'1239');assert.equal(sefaz.notas.get(n.chave_acesso).onde,'svcRs')
+  assert.deepEqual([tag(enviada(),'tpEmis'),/<xJust>[^<]{15,}/.test(enviada())],['7',true])
+  sefaz.semReserva=true;n=(await create(await sale())).record;n=(await act(n,'emitir')).record;assert.equal(n.status,'falha');assert.match(n.erro_mensagem,/fora do ar/i)
+  sefaz.semReserva=false;sefaz.fora=new Set();n=(await act(n,'emitir')).record;assert.deepEqual([n.status,n.numero],['emitida','1240'])
+ })
+
+ await check('rejeição da SEFAZ: falha com código e motivo; venda "falha"; corrigido o cadastro, reenvio sai com o mesmo número',async()=>{
+  const s=await sale();let n=(await create(s)).record;sefaz.proxima.autorizacao={cStat:'778',xMotivo:'Rejeição: Informado NCM inexistente'}
+  n=(await act(n,'emitir')).record
+  assert.deepEqual([n.status,n.erro_codigo,n.numero],['falha','SEFAZ_778','1241']);assert.match(n.erro_mensagem,/NCM inexistente/);assert.equal(await fiscalStatus(s),'falha')
   await db.query(`UPDATE erp.produtos SET ncm='94036000' WHERE id=301`)
-  n=(await act(n,'emitir')).record;const second=await docId(n)
-  assert.equal(notaas.calls.findLast(c=>c.path==='/api/v1/nfe/emitir').body.items[0].ncm,'94036000','reenvio sai com o cadastro corrigido')
-  assert.notEqual(second,first);issue(second,1236);n=(await act(n,'consultar')).record;assert.equal(n.status,'emitida')
+  n=(await act(n,'emitir')).record;assert.deepEqual([n.status,n.numero],['emitida','1241']);assert.equal(tag(enviada(),'NCM'),'94036000','reenvio sai com o cadastro corrigido')
  })
 
- await check('NFC-e: modelo 65 sem série nem cobrança; não aceita carta de correção; autorizada pelo aviso nfce.issued',async()=>{
-  const s=await sale();let n=(await create(s,65)).record
-  assert.equal(n.tipo,'nfce');n=(await act(n,'emitir')).record
-  const sent=notaas.calls.findLast(c=>c.path==='/api/v1/nfe/emitir').body
-  assert.equal(sent.modelo,65);assert.equal(sent.serie,undefined);assert.equal(sent.cobranca,undefined);assert.equal(sent.presencaComprador,1)
-  const id=await docId(n);issue(id,77,65)
-  assert.equal((await post('nfce.issued',{invoiceId:id,...notaas.invoices.get(id).view})).aplicado,true)
-  n=(await as(()=>repo.getProductInvoice(1,Number(n.id)))).record;assert.deepEqual([n.status,n.numero],['emitida','77'])
+ await check('NFC-e: série própria, sem cobrança, com QR Code; não aceita carta de correção',async()=>{
+  const n=await emitida(await sale(),65),xml=enviada()
+  assert.deepEqual([n.tipo,n.numero,n.serie],['nfce','1','3']);assert.equal(tag(xml,'mod'),'65');assert.doesNotMatch(xml,/<cobr>/);assert.equal(tag(xml,'indPres'),'1');assert.match(n.qr_code,/\?p=/)
+  assert.equal((await as(()=>arquivos.getProductInvoiceFile(1,Number(n.id),'danfe'))).bytes.subarray(0,4).toString(),'%PDF')
   await assert.rejects(act(n,'corrigir',{correcao:'Corrigir o complemento do endereço'}),/NFC-e não aceita/)
  })
 
- await check('validar no provedor sem emitir e excluir rascunho; outra empresa não vê as notas',async()=>{
-  const s=await sale(),before=notaas.invoices.size
-  const v=await as(()=>repo.validateProductInvoiceAtProvider(1,s,55))
-  assert.deepEqual([v.valida,v.certificado_configurado],[true,false]);assert.equal(notaas.invoices.size,before)
-  await act((await create(s)).record,'excluir')
+ await check('NFC-e sem SEFAZ: sai em contingência com cupom na hora; enviada sozinha quando a SEFAZ volta; rejeitada, é corrigida com a mesma data',async()=>{
+  const s=await sale(),s2=await sale();sefaz.fora=new Set(['svrsNfce'])
+  let n=(await create(s,65)).record;n=(await act(n,'emitir')).record
+  assert.deepEqual([n.status,n.contingencia,n.envio_incerto,n.numero],['aguardando_retorno',true,false,'2']);assert.match(n.danfe_url,/danfe/)
+  const cupom=await as(()=>arquivos.getProductInvoiceFile(1,Number(n.id),'danfe'));assert.match(cupom.bytes.toString('latin1'),/CONTING\xCANCIA/);assert.match(cupom.bytes.toString('latin1'),/Pendente de autoriza/)
+  await assert.rejects(act(n,'cancelar',{motivo:'Venda desfeita a pedido do cliente'}),/não chegou à SEFAZ/)
+  n=(await act(n,'consultar')).record;assert.equal(n.contingencia,true,'continua esperando')
+  let n2=(await create(s2,65)).record;n2=(await act(n2,'emitir')).record;assert.equal(n2.contingencia,true)
+  sefaz.fora=new Set();await envelhecer(n);await as(()=>returns.consultPendingFiscalNotes(1,1));n=await ler(n)
+  assert.deepEqual([n.status,n.numero,n.contingencia],['emitida','2',false]);assert.equal(tag(enviada(),'tpEmis'),'9');assert.equal(await fiscalStatus(s),'emitida')
+  sefaz.proxima.autorizacao={cStat:'778',xMotivo:'Rejeição: Informado NCM inexistente'};n2=(await act(n2,'consultar')).record;assert.equal(n2.status,'falha');const primeira=enviada()
+  n2=(await act(n2,'emitir')).record;assert.deepEqual([n2.status,n2.numero],['emitida','3']);for(const campo of ['dhEmi','dhCont','tpEmis','cNF'])assert.equal(tag(enviada(),campo),tag(primeira,campo),campo)
+ })
+
+ await check('estado não atendido e problemas do emitente bloqueiam na prévia e na criação; nada é enviado',async()=>{
+  const s=await sale(),antes=envios().length
+  await db.query(`UPDATE erp.configuracoes_fiscais SET endereco_uf='SP' WHERE empresa_id=1`)
+  const p=await as(()=>repo.previewProductInvoice(1,s,55));assert.equal(p.pronta,false);assert.match(p.issues.map(i=>i.mensagem).join(' '),/nestes estados/);await assert.rejects(create(s),/nestes estados/)
+  await db.query(`UPDATE erp.configuracoes_fiscais SET endereco_uf='PE' WHERE empresa_id=1`);assert.equal(envios().length,antes)
+ })
+
+ await check('excluir rascunho; outra empresa não vê as notas nem os XML',async()=>{
+  const s=await sale(),before=envios().length
+  await act((await create(s)).record,'excluir');assert.equal(envios().length,before)
   assert.equal(await fiscalStatus(s),'nao_emitida')
   assert.equal((await as(()=>repo.listProductInvoices(2,{}),1,2)).total,0)
   assert((await as(()=>repo.listProductInvoices(1,{}))).total>=4)
+  await db.exec('BEGIN;SET LOCAL ROLE erp_runtime')
+  await assert.rejects(db.query('DELETE FROM erp.notas_fiscais_xml'),/permission denied/);await db.exec('ROLLBACK')
  })
 
  await check('IBS/CBS: padrões da empresa gravados (CST vem da classificação), código fora da tabela recusado; Simples configurado já leva IBS/CBS na prévia',async()=>{
@@ -297,29 +282,26 @@ async function main(){
   assert.equal(preview.pronta,true,JSON.stringify(preview.issues))
   assert.equal(preview.itens[0].atividade_simples,'01')
   assert.deepEqual(preview.itens[0].ibscbs,{cst:'000',cClassTrib:'000001',aliquotaIbsEstadual:0.1,aliquotaIbsMunicipal:0,aliquotaCbs:0.9,tributacaoSimples:{aliquotaIbsSimples:0.05,aliquotaCbsSimples:2.1}})
-  await as(()=>settings.saveFiscalSettings(1,1,fiscal))
+  await as(()=>settings.saveFiscalSettings(1,1,{...fiscal,serie_nfce:3}))
   assert.equal((await as(()=>settings.getFiscalSettings(1))).record.ibscbs_classificacao_padrao,null)
  })
 
  await check('devolução de venda: NF-e de entrada (finalidade 4) cita a nota da venda e o item; CFOP 1202; sem pagamento; não muda a situação fiscal da venda',async()=>{
-  const s=await sale(101,[[301,3,250]]);let n=(await create(s)).record;n=(await act(n,'emitir')).record
-  const id=await docId(n);issue(id,3001);await post('nfe.issued',{invoiceId:id,...notaas.invoices.get(id).view})
+  const s=await sale(101,[[301,3,250]]),n=await emitida(s),chaveVenda=n.chave_acesso
   const item=await one('SELECT id FROM erp.vendas_itens WHERE venda_id=$1',[s])
   const dev=await one(`INSERT INTO erp.devolucoes(empresa_id,venda_id,cliente_id,numero,data_devolucao,motivo,tratamento,valor_total,chave_idempotencia) VALUES(1,$1,101,'DEV-1',current_date,'Produto com defeito','abater',250,'dev-1') RETURNING id`,[s])
   await db.query('INSERT INTO erp.devolucoes_itens(empresa_id,devolucao_id,venda_item_id,quantidade,valor) VALUES(1,$1,$2,1,250)',[dev.id,item.id])
   const origem={tipo:'devolucao_venda',devolucao_id:Number(dev.id)}
   const preview=await as(()=>repo.previewReturnInvoice(1,origem))
-  assert.equal(preview.pronta,true,JSON.stringify(preview.issues));assert.deepEqual(preview.referencias,[CHAVE(3001)])
-  assert.deepEqual([preview.tipo_operacao,preview.itens[0].cfop,preview.itens[0].quantidade,preview.itens[0].nfe_referenciada],[0,'1202',1,{chaveAcesso:CHAVE(3001),nItem:1}])
+  assert.equal(preview.pronta,true,JSON.stringify(preview.issues));assert.deepEqual(preview.referencias,[chaveVenda])
+  assert.deepEqual([preview.tipo_operacao,preview.itens[0].cfop,preview.itens[0].quantidade,preview.itens[0].nfe_referenciada],[0,'1202',1,{chaveAcesso:chaveVenda,nItem:1}])
   let r=(await as(()=>repo.createReturnInvoice(1,1,{origem},randomBytes(8).toString('hex')))).record
   assert.deepEqual([r.finalidade,r.status,r.venda_id],['devolucao','rascunho',String(s)])
   await assert.rejects(as(()=>repo.createReturnInvoice(1,1,{origem},randomBytes(8).toString('hex'))),/já tem uma NF-e/)
   r=(await act(r,'emitir')).record
-  const sent=notaas.calls.findLast(c=>c.path==='/api/v1/nfe/emitir').body
-  assert.deepEqual([sent.finalidade,sent.tipoOperacao,sent.nfesReferenciadas,sent.pagamentos,sent.naturezaOperacao],[4,0,[CHAVE(3001)],[{tipoPagamento:'90',valor:0}],'Devolução de venda'])
-  assert.equal('cobranca' in sent,false);assert.match(sent.infCpl,/DEV-1, referente à nota/)
-  const rid=await docId(r);issue(rid,3002);await post('nfe.issued',{invoiceId:rid,...notaas.invoices.get(rid).view})
-  assert.equal((await as(()=>repo.getProductInvoice(1,Number(r.id)))).record.status,'emitida')
+  const xml=enviada();assert.equal(r.status,'emitida',r.erro_mensagem)
+  assert.deepEqual(['finNFe','tpNF','refNFe','tPag','natOp'].map(campo=>tag(xml,campo)),['4','0',chaveVenda,'90','Devolução de venda'])
+  assert.doesNotMatch(xml,/<cobr>/);assert.match(xml,/DEV-1, referente à nota/)
   assert.equal(await fiscalStatus(s),'emitida','a nota de devolução não troca a situação fiscal da venda')
   assert.equal((await as(()=>repo.previewProductInvoice(1,s,55))).notas.length,1,'a prévia da venda só lista a nota da venda')
   // Venda sem nota autorizada: a devolução não tem o que citar.
@@ -333,7 +315,7 @@ async function main(){
  await check('devolução de compra: NF-e de saída para o fornecedor cita a nota dele (item da nota original); CFOP 5202; exige a devolução registrada',async()=>{
   const c=await one(`INSERT INTO erp.compras(empresa_id,fornecedor_id,numero,data_compra,status,subtotal,total,metadata) VALUES(1,101,'C-9',current_date,'rascunho',500,500,'{}') RETURNING id`)
   const ci=await one(`INSERT INTO erp.compras_itens(empresa_id,compra_id,produto_id,descricao,quantidade,valor_unitario,total) VALUES(1,$1,301,'Cadeira',2,250,500) RETURNING id`,[c.id])
-  const chave='26261299888777000166550010000004561000004567'
+  const chave='26261299888777000166550010000004561000004560'
   const entry=await one(`INSERT INTO erp.notas_fiscais(empresa_id,entidade_id,compra_id,tipo,direcao,status,chave_acesso,valor_total,numero,serie) VALUES(1,101,$1,'nfe','entrada','rascunho',$2,500,'456','1') RETURNING id`,[c.id,chave])
   await db.query(`INSERT INTO erp.notas_fiscais_itens(empresa_id,nota_fiscal_id,compra_item_id,produto_id,tipo_item,descricao,quantidade,valor_unitario,valor_total,numero_item) VALUES(1,$1,$2,301,'produto','Cadeira',2,250,500,3)`,[entry.id,ci.id])
   await db.query(`UPDATE erp.notas_fiscais SET status='emitida' WHERE id=$1`,[entry.id])
@@ -351,15 +333,15 @@ async function main(){
 
  await check('inutilização: faixa recusada se tem nota emitida; homologada guarda protocolo e XML; sem resposta fica incerta e o repetir conclui (563)',async()=>{
   const ask=(dados,key=randomUUID())=>as(()=>inut.disableNumbers(1,1,dados,key))
-  await assert.rejects(ask({modelo:55,numero_inicial:3000,numero_final:3001,justificativa:'Falha no sistema antes da autorização'}),/3001 dessa faixa já é de uma nota/)
+  await assert.rejects(ask({modelo:55,numero_inicial:1230,numero_final:1235,justificativa:'Falha no sistema antes da autorização'}),/dessa faixa já é de uma nota/)
   await assert.rejects(ask({modelo:55,numero_inicial:10,numero_final:5,justificativa:'Falha no sistema antes da autorização'}),/menor que o inicial/)
   await assert.rejects(ask({modelo:55,numero_inicial:10,justificativa:'curta'}),/15 caracteres/)
   const done=(await ask({modelo:55,numero_inicial:50,numero_final:52,justificativa:'Números pulados por falha no sistema'})).record
-  assert.deepEqual([done.status,done.protocolo,done.codigo_status,done.serie,done.tem_xml],['concluida','126260000777','102',2,true])
-  assert.deepEqual(notaas.inutilizacoes.at(-1),{nNFIni:50,nNFFin:52,justificativa:'Números pulados por falha no sistema',modelo:55,serie:2})
-  assert.match((await as(()=>inut.getNumberDisableXml(1,Number(done.id)))).xml,/procInutNFe/)
+  assert.deepEqual([done.status,done.codigo_status,done.serie,done.tem_xml],['concluida','102',2,true])
+  assert.match(done.protocolo,/^\d{15}$/);assert.equal(sefaz.inutilizadas.size,3)
+  assert.match((await as(()=>inut.getNumberDisableXml(1,Number(done.id)))).xml,/ProcInutNFe/)
   await assert.rejects(ask({modelo:55,numero_inicial:51,justificativa:'Números pulados por falha no sistema'}),/já foi inutilizada/)
-  notaas.nextInut='network';const key=randomUUID()
+  sefaz.proxima.inutilizacao='queda';const key=randomUUID()
   const uncertain=(await ask({modelo:65,numero_inicial:70,justificativa:'Números pulados por falha no sistema'},key)).record
   assert.equal(uncertain.status,'incerta')
   await db.query(`UPDATE erp.inutilizacoes_nfe SET atualizado_em=now()-interval '2 minutes' WHERE id=$1`,[uncertain.id])
@@ -374,7 +356,7 @@ async function main(){
   await as(()=>salesRepo.cancelErpSale({tenantId:1,actorId:1,id:s,expectedVersion:Number(v.versao),reason:'Cliente desistiu'}))
   assert.equal((await one('SELECT status FROM erp.vendas WHERE id=$1',[s])).status,'cancelada')
   assert((await one('SELECT excluido_em FROM erp.notas_fiscais WHERE id=$1',[draft.id])).excluido_em)
-  const s2=await sale();await act((await create(s2)).record,'emitir')
+  const s2=await sale();sefaz.proxima.autorizacao='queda';await act((await create(s2)).record,'emitir')
   const v2=await one('SELECT versao FROM erp.vendas WHERE id=$1',[s2])
   await assert.rejects(as(()=>salesRepo.cancelErpSale({tenantId:1,actorId:1,id:s2,expectedVersion:Number(v2.versao),reason:'Cliente desistiu'})),/nota/i)
  })
@@ -382,7 +364,7 @@ async function main(){
  await check('regras fiscais: regra gravada muda CFOP, CSOSN, PIS/COFINS e natureza na prévia; a do produto vence a do NCM; versão conferida; excluída sai da nota',async()=>{
   await assert.rejects(as(()=>rulesRepo.saveFiscalRule(1,1,{nome:'Sem MVA',st_aliquota:18})),/MVA/)
   await assert.rejects(as(()=>rulesRepo.saveFiscalRule(1,1,{nome:'Produto de outra empresa',produto_id:999999})),/Produto da regra/)
-  const ncm=(await as(()=>rulesRepo.saveFiscalRule(1,1,{nome:'Móveis',ncm_prefixo:'940',cfop:'5101',csosn:'101',cst_pis:'49',cst_cofins:'49',natureza_operacao:'Venda de produção própria'}))).record
+  const ncm=(await as(()=>rulesRepo.saveFiscalRule(1,1,{nome:'Móveis',ncm_prefixo:'940',cfop:'5101',csosn:'101',aliquota_icms:1.25,cst_pis:'49',cst_cofins:'49',natureza_operacao:'Venda de produção própria'}))).record
   const s=await sale()
   let preview=await as(()=>repo.previewProductInvoice(1,s,55))
   assert.equal(preview.pronta,true,JSON.stringify(preview.issues))
@@ -402,16 +384,18 @@ async function main(){
   assert.equal((await as(()=>rulesRepo.listFiscalRules(2),1,2)).records.length,0)
  })
 
- await check('notas recebidas: sincroniza em páginas pelo cursor sem duplicar; ciência libera o XML; importa como compra uma vez; desconhecida não importa; sem resposta fica incerta e o repetir registra',async()=>{
+ await check('notas recebidas: lê os lotes pelo cursor sem duplicar e espera uma hora; ciência libera o XML; importa como compra uma vez; desconhecida não importa; sem resposta fica incerta e o repetir registra',async()=>{
   const key=(n)=>'26'+'2612'+'33000167000101'+'55'+'001'+String(n).padStart(9,'0')+'1'+'87654321'+'0'
-  const xml=(k,n)=>`<nfeProc><NFe><infNFe Id="NFe${k}"><ide><nNF>${n}</nNF><serie>1</serie><tpAmb>2</tpAmb><dhEmi>2026-12-10T09:00:00-03:00</dhEmi></ide><emit><CNPJ>33000167000101</CNPJ><xNome>Fornecedor Teste SA</xNome><enderEmit><xMun>Recife</xMun></enderEmit></emit><dest><CNPJ>11444777000161</CNPJ><xNome>Empresa Fictícia Ltda</xNome></dest><det nItem="1"><prod><cProd>F-1</cProd><xProd>Parafuso</xProd><NCM>73181500</NCM><CFOP>5102</CFOP><uCom>UN</uCom><qCom>10</qCom><vUnCom>12</vUnCom><vProd>120</vProd><vDesc>0</vDesc></prod><imposto><ICMS><ICMSSN102><CSOSN>102</CSOSN></ICMSSN102></ICMS></imposto></det><total><ICMSTot><vProd>120</vProd><vNF>120</vNF></ICMSTot></total></infNFe></NFe><protNFe><infProt><cStat>100</cStat><nProt>1</nProt><chNFe>${k}</chNFe></infProt></protNFe></nfeProc>`
-  const item=(n,valor)=>({item:{tipo:'nfe',chaveAcesso:key(n),papelEmpresa:'destinatario',emitente:{documento:'33.000.167/0001-01',nome:'Fornecedor Teste SA'},serie:'1',numero:String(n),dhEmissao:'2026-12-10T09:00:00-03:00',valorTotal:valor,nsu:String(n),nfe:{tipoOperacao:'1',finalidade:'1'}},eventos:[],xml:xml(key(n),n)})
-  notaas.recebidas=[item(501,120),item(502,80),item(503,45)]
-  notaas.recebidas[2].eventos.push({tpEvento:'110111'})
+  const itens='<det nItem="1"><prod><cProd>F-1</cProd><xProd>Parafuso</xProd><NCM>73181500</NCM><CFOP>5102</CFOP><uCom>UN</uCom><qCom>10</qCom><vUnCom>12</vUnCom><vProd>120</vProd><vDesc>0</vDesc></prod><imposto><ICMS><ICMSSN102><CSOSN>102</CSOSN></ICMSSN102></ICMS></imposto></det>'
+  const nota=(n,valor)=>{const doc=notaDeFornecedor({chave:key(n),emitente:'33000167000101',destinatario:'11444777000161',nome:'Fornecedor Teste SA',numero:n,valor,itens});sefaz.completas.set(key(n),doc);return {esquema:'resNFe_v1.01.xsd',xml:doc.resumo}}
+  sefaz.distribuicao=[nota(501,120),nota(502,80),nota(503,45),{esquema:'resEvento_v1.01.xsd',xml:`<resEvento xmlns="http://www.portalfiscal.inf.br/nfe" versao="1.01"><cOrgao>26</cOrgao><CNPJ>33000167000101</CNPJ><chNFe>${key(503)}</chNFe><dhEvento>2026-12-10T10:00:00-03:00</dhEvento><tpEvento>110111</tpEvento><nSeqEvento>1</nSeqEvento><xEvento>Cancelamento</xEvento><dhRecbto>2026-12-10T10:00:00-03:00</dhRecbto><nProt>1</nProt></resEvento>`}]
+  const liberar=()=>db.query('UPDATE erp.notas_recebidas_sincronizacoes SET aguardar_ate=NULL WHERE empresa_id=1'),leituras=()=>sefaz.pedidos.filter(p=>p.servico==='distribuicao').length
   let sync=await as(()=>receivedRepo.syncReceivedInvoices(1,1))
   assert.deepEqual([sync.lidas,sync.paginas,sync.mensagem],[3,2,null])
-  sync=await as(()=>receivedRepo.syncReceivedInvoices(1,1))
-  assert.equal(sync.lidas,1) // relê só a última página guardada
+  // Lido tudo: a consulta seguinte espera uma hora sem chamar a SEFAZ.
+  const lidas=leituras();sync=await as(()=>receivedRepo.syncReceivedInvoices(1,1));assert.deepEqual([sync.lidas,sync.paginas],[0,0]);assert.match(sync.mensagem,/uma consulta por hora/);assert.equal(leituras(),lidas)
+  await liberar();sefaz.proxima.distribuicao={cStat:'656',xMotivo:'Rejeição: Consumo Indevido'};sync=await as(()=>receivedRepo.syncReceivedInvoices(1,1));assert.ok(sync.mensagem)
+  assert.ok((await one('SELECT aguardar_ate>now() AS espera FROM erp.notas_recebidas_sincronizacoes WHERE empresa_id=1')).espera,'656 também espera')
   let list=await as(()=>receivedRepo.listReceivedInvoices(1))
   assert.equal(list.total,3);assert.ok(list.sincronizacao.sincronizada_em)
   const byNumber=Object.fromEntries(list.records.map(r=>[r.numero,r]))
@@ -420,7 +404,7 @@ async function main(){
   const id=(n)=>Number(byNumber[n].id)
   await assert.rejects(as(()=>receivedRepo.actOnReceivedInvoice(1,1,id('501'),{acao:'importar'})),/resumo/)
   const ciencia=await as(()=>receivedRepo.actOnReceivedInvoice(1,1,id('501'),{acao:'manifestar',evento:'ciencia'}))
-  assert.deepEqual([ciencia.record.manifestacao,ciencia.record.manifestacao_status,ciencia.record.manifestacao_protocolo],['ciencia','registrada','126260009910'])
+  assert.deepEqual([ciencia.record.manifestacao,ciencia.record.manifestacao_status],['ciencia','registrada'])
   const imported=await as(()=>receivedRepo.actOnReceivedInvoice(1,1,id('501'),{acao:'importar'}))
   assert.ok(imported.compra?.id);assert.equal(imported.record.nivel_detalhe,'completo')
   const purchase=await one('SELECT total,fornecedor_id FROM erp.compras WHERE id=$1',[imported.compra.id])
@@ -430,7 +414,7 @@ async function main(){
   await as(()=>receivedRepo.actOnReceivedInvoice(1,1,id('501'),{acao:'manifestar',evento:'confirmada'}))
   await assert.rejects(as(()=>receivedRepo.actOnReceivedInvoice(1,1,id('501'),{acao:'manifestar',evento:'desconhecida'})),/conclusiva/)
   await assert.rejects(as(()=>receivedRepo.actOnReceivedInvoice(1,1,id('502'),{acao:'manifestar',evento:'nao_realizada',justificativa:'curta'})),/15 caracteres/)
-  notaas.nextEvento='network'
+  sefaz.proxima.evento='queda'
   const uncertain=await as(()=>receivedRepo.actOnReceivedInvoice(1,1,id('502'),{acao:'manifestar',evento:'desconhecida'}))
   assert.equal(uncertain.resultado,'incerta')
   const retried=await as(()=>receivedRepo.actOnReceivedInvoice(1,1,id('502'),{acao:'manifestar',evento:'desconhecida'}))
@@ -438,7 +422,7 @@ async function main(){
   await assert.rejects(as(()=>receivedRepo.actOnReceivedInvoice(1,1,id('502'),{acao:'importar'})),/negada/)
   await assert.rejects(as(()=>receivedRepo.actOnReceivedInvoice(1,1,id('503'),{acao:'manifestar',evento:'confirmada'})),/cancelada/)
   // A sincronização seguinte não apaga a manifestação local nem duplica.
-  await as(()=>receivedRepo.syncReceivedInvoices(1,1))
+  await liberar();sefaz.distribuicao.push(nota(501,120));await as(()=>receivedRepo.syncReceivedInvoices(1,1))
   list=await as(()=>receivedRepo.listReceivedInvoices(1))
   assert.equal(list.total,3);assert.equal(list.records.find(r=>r.numero==='501').manifestacao,'confirmada')
   assert.equal((await as(()=>receivedRepo.listReceivedInvoices(2),1,2)).total,0)
@@ -454,12 +438,12 @@ async function main(){
   const a=await sale(),b=await sale()
   const eligible=(await as(()=>batchRepo.listBatchEligibleSales(1))).records.map(r=>Number(r.id))
   assert.ok(eligible.includes(a)&&eligible.includes(b))
-  const key=randomUUID(),sent=notaas.calls.filter(c=>c.path.endsWith('/nfe/emitir')).length
+  const key=randomUUID(),sent=envios().length
   const out=await as(()=>batchRepo.emitProductInvoiceBatch(1,1,{chave_operacao:key,venda_ids:[a,b,999999]}))
-  assert.deepEqual([out.resumo.aguardando,out.resumo.falhas],[2,1],JSON.stringify(out))
-  assert.equal(notaas.calls.filter(c=>c.path.endsWith('/nfe/emitir')).length,sent+2)
+  assert.deepEqual([out.resumo.emitidas,out.resumo.falhas],[2,1],JSON.stringify(out))
+  assert.equal(envios().length,sent+2)
   const again=await as(()=>batchRepo.emitProductInvoiceBatch(1,1,{chave_operacao:key,venda_ids:[a,b]}))
-  assert.equal(notaas.calls.filter(c=>c.path.endsWith('/nfe/emitir')).length,sent+2);assert.equal(again.resumo.falhas,0)
+  assert.equal(envios().length,sent+2);assert.equal(again.resumo.falhas,0)
   assert.equal((await one(`SELECT count(*)::int AS n FROM erp.notas_fiscais WHERE venda_id=ANY($1) AND excluido_em IS NULL`,[[a,b]])).n,2)
   assert.ok(!(await as(()=>batchRepo.listBatchEligibleSales(1))).records.some(r=>Number(r.id)===a))
   await assert.rejects(as(()=>batchRepo.emitProductInvoiceBatch(1,1,{chave_operacao:randomUUID(),venda_ids:[a,a]})),/repetida/)
@@ -487,25 +471,28 @@ async function main(){
   await assert.rejects(as(()=>docsRepo.buildAccountantPackage(1,'2026-13')),/Mês inválido/)
  })
 
- await check('lote com falha no meio: a venda recusada pelo provedor vira falha com motivo e as outras seguem; repetir só tenta a que falhou; pacote do contador com NFS-e real e notas de compra',async()=>{
-  const a=await sale(),b=await sale(),c=await sale(),key=randomUUID()
-  notaas.failEmitAt=(notaas.emitCount||0)+2
+ await check('lote com falha no meio: a venda recusada pela SEFAZ vira falha com motivo e as outras seguem; repetir só tenta a que falhou; pacote do contador com NFS-e real e notas de compra',async()=>{
+  // A venda b tem um produto com NCM que a SEFAZ recusa.
+  await db.query(`INSERT INTO erp.produtos(id,empresa_id,nome,sku,unidade_medida,preco_venda,ativo,ncm,origem,cfop,csosn) VALUES(303,1,'Recusado','REC-1','UN',250,true,'94017100','0','5102','102')`)
+  const recusar=xml=>/Item 303/.test(xml)?{cStat:'778',xMotivo:'Rejeição: Informado NCM inexistente'}:null
+  const a=await sale(),b=await sale(101,[[303,1,250]]),c=await sale(),key=randomUUID();sefaz.recusar=recusar
   const out=await as(()=>batchRepo.emitProductInvoiceBatch(1,1,{chave_operacao:key,venda_ids:[a,b,c]}))
   const by=Object.fromEntries(out.resultados.map(r=>[Number(r.venda_id),r]))
-  assert.deepEqual([by[a].status,by[b].status,by[c].status],['aguardando','falha','aguardando'],JSON.stringify(out))
-  assert.ok(by[b].mensagem&&by[b].mensagem.length>3,'falha com motivo');assert.deepEqual([out.resumo.aguardando,out.resumo.falhas],[2,1])
-  const sent=notaas.calls.filter(x=>x.path.endsWith('/nfe/emitir')).length
+  assert.deepEqual([by[a].status,by[b].status,by[c].status],['emitida','falha','emitida'],JSON.stringify(out))
+  assert.ok(by[b].mensagem&&by[b].mensagem.length>3,'falha com motivo');assert.deepEqual([out.resumo.emitidas,out.resumo.falhas],[2,1])
+  sefaz.recusar=null
+  const sent=envios().length
   const again=await as(()=>batchRepo.emitProductInvoiceBatch(1,1,{chave_operacao:key,venda_ids:[a,b,c]}))
   const by2=Object.fromEntries(again.resultados.map(r=>[Number(r.venda_id),r]))
-  assert.equal(by2[b].status,'aguardando',JSON.stringify(again));assert.equal(notaas.calls.filter(x=>x.path.endsWith('/nfe/emitir')).length,sent+1,'só a que falhou foi reenviada')
+  assert.equal(by2[b].status,'emitida',JSON.stringify(again));assert.equal(envios().length,sent+1,'só a que falhou foi reenviada')
   assert.equal((await one(`SELECT count(*)::int AS n FROM erp.notas_fiscais WHERE venda_id=ANY($1) AND excluido_em IS NULL`,[[a,b,c]])).n,3,'uma nota por venda')
   // Lote novo: uma venda recusada é reenviada (a mesma nota); a que já está em andamento não ganha outra nota.
-  const d=await sale();notaas.failEmitAt=(notaas.emitCount||0)+1
+  const d=await sale();sefaz.proxima.autorizacao={cStat:'778',xMotivo:'Rejeição: Informado NCM inexistente'}
   const third=await as(()=>batchRepo.emitProductInvoiceBatch(1,1,{chave_operacao:randomUUID(),venda_ids:[d]}));assert.equal(third.resultados[0].status,'falha')
   assert.ok((await as(()=>batchRepo.listBatchEligibleSales(1))).records.some(r=>Number(r.id)===d),'recusada volta para a lista do lote')
   const fourth=await as(()=>batchRepo.emitProductInvoiceBatch(1,1,{chave_operacao:randomUUID(),venda_ids:[d,b]}))
   const by4=Object.fromEntries(fourth.resultados.map(r=>[Number(r.venda_id),r]))
-  assert.equal(by4[d].status,'aguardando',JSON.stringify(fourth));assert.equal(by4[d].nota_id,third.resultados[0].nota_id,'reenvia a mesma nota')
+  assert.equal(by4[d].status,'emitida',JSON.stringify(fourth));assert.equal(by4[d].nota_id,third.resultados[0].nota_id,'reenvia a mesma nota')
   assert.equal(by4[b].status,'falha');assert.match(by4[b].mensagem,/já tem uma NF-e/)
   assert.equal((await one(`SELECT count(*)::int AS n FROM erp.notas_fiscais WHERE venda_id=ANY($1) AND excluido_em IS NULL`,[[b,d]])).n,2)
   // NFS-e real emitida com XML guardado e uma nota de compra (entrada) entram no pacote do mês.
@@ -523,7 +510,7 @@ async function main(){
   assert.match(csv,/nfse;saida;normal;real;9001;1;emitida;\d{4}-\d{2}-\d{2};/);assert.ok(csv.includes((await one('SELECT nome FROM erp.entidades WHERE id=101')).nome),'contraparte na planilha');assert.match(csv,/;480,00\r\n/)
   if(entrada.n>0)assert.match(csv,/\r\nnfe;entrada;/,'nota de compra na planilha')
   else{const compra=await one(`INSERT INTO erp.notas_fiscais(empresa_id,entidade_id,tipo,direcao,finalidade,provedor,status,numero,serie,valor_total,emitida_em,emitente_snapshot)
-    VALUES(1,101,'nfe','entrada','normal','notaas','emitida','555','1',150,now(),'{"razao_social":"Fornecedor Real"}'::jsonb) RETURNING id`)
+    VALUES(1,101,'nfe','entrada','normal','governo_nacional','emitida','555','1',150,now(),'{"razao_social":"Fornecedor Real"}'::jsonb) RETURNING id`)
    const again2=strFromU8(unzipSync(new Uint8Array((await as(()=>docsRepo.buildAccountantPackage(1,month))).bytes))['notas.csv']);assert.match(again2,/\r\nnfe;entrada;normal;real;555;/);void compra}
   // Outra empresa: o pacote dela não leva nada da empresa 1.
   const other=unzipSync(new Uint8Array((await as(()=>docsRepo.buildAccountantPackage(2,month),1,2)).bytes))
@@ -536,25 +523,23 @@ async function main(){
    INSERT INTO erp.entidades(id,empresa_id,nome,eh_vendedor) VALUES(150,1,'Vendedor',true)`)
   const vendas=fn=>as(fn,5),key=()=>randomBytes(8).toString('hex')
   const agir=(n,acao,extra={})=>vendas(()=>repo.actOnProductInvoice(1,5,Number(n.id),{acao,chave_operacao:key(),versao:Number(n.versao),...extra})).then(r=>r.record)
-  const ler=id=>vendas(()=>repo.getProductInvoice(1,Number(id))).then(r=>r.record)
+  const lerVendas=id=>vendas(()=>repo.getProductInvoice(1,Number(id))).then(r=>r.record)
   const s=await sale(),preview=await vendas(()=>repo.previewProductInvoice(1,s,55));assert.equal(preview.pronta,true,JSON.stringify(preview.issues))
   let n=(await vendas(()=>repo.createProductInvoice(1,5,{venda_id:s,modelo:55},key()))).record
-  assert.equal(n.provedor,'notaas','o provedor da empresa, não o simulador')
-  n=await agir(n,'emitir');assert.equal(n.status,'aguardando_retorno');assert.equal(await fiscalStatus(s),'processando')
-  issue(await docId(n),7001);n=await agir(n,'consultar');assert.deepEqual([n.status,n.numero],['emitida','7001'])
-  assert.equal((await vendas(()=>repo.getProductInvoiceFile(1,Number(n.id),'danfe'))).bytes.subarray(0,4).toString(),'%PDF')
+  assert.equal(n.provedor,'governo_nacional','o provedor da empresa, não o simulador')
+  sefaz.proxima.autorizacao='queda';n=await agir(n,'emitir');assert.equal(n.status,'aguardando_retorno');assert.equal(await fiscalStatus(s),'processando')
+  n=await agir(n,'consultar');assert.equal(n.status,'emitida')
+  assert.equal((await vendas(()=>arquivos.getProductInvoiceFile(1,Number(n.id),'danfe'))).bytes.subarray(0,4).toString(),'%PDF')
   assert.equal((await one(`SELECT count(*)::int AS n FROM erp.notas_fiscais_arquivos WHERE nota_fiscal_id=$1`,[n.id])).n,2,'XML e DANFE guardados')
   n=await agir(n,'corrigir',{correcao:'Corrigir o complemento do endereço de entrega: sala 3'});assert.equal(n.correcoes.length,1)
   assert((await one(`SELECT count(*)::int AS n FROM erp.notas_fiscais_eventos WHERE nota_fiscal_id=$1 AND criado_por=5`,[n.id])).n>=4,'histórico em nome de quem fez')
-  n=await agir(n,'cancelar',{motivo:'Venda desfeita a pedido do cliente'});assert.equal(n.cancelamento_pendente,true)
-  const inv=notaas.invoices.get(await docId(n));inv.status='cancelled';inv.view={...inv.view,status:'cancelled',cancelProt:'1352600077',cancelledAt:new Date().toISOString()}
-  n=await agir(n,'consultar');assert.equal(n.status,'cancelada');assert.equal(await fiscalStatus(s),'cancelada')
+  n=await agir(n,'cancelar',{motivo:'Venda desfeita a pedido do cliente'});assert.equal(n.status,'cancelada');assert.equal(await fiscalStatus(s),'cancelada')
   // Inutilizar enxerga as notas da empresa inteira.
   await assert.rejects(vendas(()=>inut.disableNumbers(1,5,{modelo:55,serie:2,numero_inicial:1234,justificativa:'Salto de numeração no sistema'},randomUUID())),/já é de uma nota/)
   // Emissão automática ao confirmar: vale também quando quem confirma é de Vendas.
   const auto=load('@/products/erp/server/vendas/autoInvoice'),s2=await sale()
   await db.exec('UPDATE erp.configuracoes_fiscais SET emitir_nota_ao_confirmar=true WHERE empresa_id=1')
-  assert.equal((await vendas(()=>auto.emitInvoiceAfterConfirm(1,5,s2))).status,'aguardando')
+  assert.equal((await vendas(()=>auto.emitInvoiceAfterConfirm(1,5,s2))).status,'emitida')
   await db.exec('UPDATE erp.configuracoes_fiscais SET emitir_nota_ao_confirmar=false WHERE empresa_id=1')
   // O PDF do orçamento feito por Vendas leva os dados da empresa, como o do administrador.
   const q=await one(`INSERT INTO erp.vendas(empresa_id,cliente_id,numero,data_venda,status,tipo_documento,situacao,subtotal,total,cliente_snapshot) VALUES(1,101,'ORC-1',current_date,'rascunho','orcamento','em_andamento',0,0,'{"nome":"Cliente"}') RETURNING id`)
@@ -564,7 +549,7 @@ async function main(){
   // Os dados fiscais continuam só com quem administra; quem só consulta não emite.
   await assert.rejects(vendas(()=>settings.saveFiscalSettings(1,5,fiscal)))
   await assert.rejects(vendas(()=>settings.setFiscalProvider(1,5,{provedor:'simulador_local',ambiente:'homologacao'})))
-  assert.equal((await one('SELECT provedor FROM erp.configuracoes_fiscais WHERE empresa_id=1')).provedor,'notaas')
+  assert.equal((await one('SELECT provedor FROM erp.configuracoes_fiscais WHERE empresa_id=1')).provedor,'governo_nacional')
   const s3=await sale();await assert.rejects(as(()=>repo.createProductInvoice(1,6,{venda_id:s3,modelo:55},key()),6))
   assert.equal((await one('SELECT count(*)::int AS n FROM erp.notas_fiscais WHERE venda_id=$1',[s3])).n,0)
   // Só as próprias vendas: vê, baixa, envia e age só nas notas delas.
@@ -572,16 +557,17 @@ async function main(){
   await db.query('UPDATE erp.vendas SET vendedor_id=150 WHERE id=$1',[propria])
   await db.exec(`UPDATE shared.usuarios_empresas SET escopo_vendas='proprias',vendedor_id=150 WHERE empresa_id=1 AND usuario_id=5`)
   const minha=(await vendas(()=>repo.createProductInvoice(1,5,{venda_id:propria,modelo:55},key()))).record
-  assert.equal((await agir(minha,'emitir')).status,'aguardando_retorno')
+  assert.equal((await agir(minha,'emitir')).status,'emitida')
   assert.deepEqual((await vendas(()=>repo.listProductInvoices(1,{}))).records.map(r=>String(r.id)),[String(minha.id)])
   assert.deepEqual((await vendas(()=>docsRepo.listFiscalDocuments(1,{}))).records.map(r=>String(r.id)),[String(minha.id)])
-  const antes=notaas.calls.length
-  for(const tentativa of [()=>ler(alheia.id),()=>agir(alheia,'emitir'),()=>agir(alheia,'excluir'),()=>agir(n,'cancelar',{motivo:'Tentativa em nota alheia'}),()=>vendas(()=>repo.getProductInvoiceFile(1,Number(n.id),'xml')),
+  const antes=sefaz.pedidos.length
+  for(const tentativa of [()=>lerVendas(alheia.id),()=>agir(alheia,'emitir'),()=>agir(alheia,'excluir'),()=>agir(n,'cancelar',{motivo:'Tentativa em nota alheia'}),()=>vendas(()=>arquivos.getProductInvoiceFile(1,Number(n.id),'xml')),
    ()=>vendas(()=>docsRepo.emailFiscalDocument(1,5,Number(n.id),{para:'x@example.invalid'}))])await assert.rejects(tentativa(),e=>e.status===404,String(tentativa))
   await assert.rejects(vendas(()=>repo.createProductInvoice(1,5,{venda_id:s2,modelo:65},key())),e=>e.status===404)
-  assert.equal(notaas.calls.length,antes,'nada chegou ao provedor');assert.equal((await one('SELECT status FROM erp.notas_fiscais WHERE id=$1',[alheia.id])).status,'rascunho')
+  assert.equal(sefaz.pedidos.length,antes,'nada chegou à SEFAZ');assert.equal((await one('SELECT status FROM erp.notas_fiscais WHERE id=$1',[alheia.id])).status,'rascunho')
  })
 
- console.log(JSON.stringify({status:'passed',checks:checks.length,database:'PGlite + catálogo da produção',rede:'nenhuma (Notaas e armazenamento falsos)'}))
+ console.log(JSON.stringify({status:'passed',checks:checks.length,database:'PGlite + catálogo da produção',rede:'nenhuma (SEFAZ e armazenamento falsos)'}))
+ await sefaz.fechar()
 }
 main().catch(error=>{console.error(error);process.exit(1)})

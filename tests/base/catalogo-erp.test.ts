@@ -17,7 +17,9 @@ test('o catálogo do ERP é só estrutura, sem dados de empresas', () => {
 })
 
 /** Migrações de propósito ainda não aplicadas em produção (com o motivo). */
-const PENDENTES: Record<string, string> = {}
+const PENDENTES: Record<string, string> = {
+  '20261227100000': 'NF-e direto na SEFAZ: aplicada junto com a publicação; os testes do ERP a aplicam por cima do catálogo',
+}
 
 test('o catálogo do ERP está em dia com as migrações do ERP e do shared', () => {
   assert.ok(catalogo.migracoes?.length, 'catálogo sem a lista de migrações: gere de novo')

@@ -125,7 +125,7 @@ validarXsd(pf.xml,'DPS_v1.02.xsd')
  assert.deepEqual(meiCompleto.problemas,[]);assert.match(meiCompleto.xml,/<IBSCBS>/);validarXsd(meiCompleto.xml,'DPS_v1.02.xsd')
  const meiFalta=montarXmlDps(dpsDe({config:mei,governo:true,items:servico({codigo_nbs:null}),...janeiro}),doMei)
  assert.deepEqual(meiFalta.problemas,[]);assert.doesNotMatch(meiFalta.xml,/<IBSCBS>/);assert.match(meiFalta.avisos.join(' '),/código NBS/)
- // Fora do governo (Notaas), o MEI continua sem o grupo.
+ // Fora do governo (simulador), o MEI continua sem o grupo.
  assert.equal(dpsDe({config:mei,...janeiro}).infDPS.IBSCBS,undefined)
  // Endereço: exigido quando o consumo é no domicílio do cliente ou o ISS é retido; senão, só aviso.
  const semEndereco={...customer,cep:null},noCliente=servico({ibscbs_indicador_operacao:'100301'})
@@ -172,39 +172,27 @@ assert.deepEqual(lerNfse('<NFSe><infNFSe><nNFSe>42</nNFSe><dhProc>2026-12-13T12:
  {numero:'42',dataProcessamento:'2026-12-13T12:00:00-03:00',codigoStatus:null,idDps:'DPS1'})
 
 // 8. Rota: governo só quando tudo está pronto; o motivo diz por quê.
-const pronto={ativo:true,rota:'automatico' as const,provedorEmpresa:'notaas',ambiente:'producao' as const,regime:'lucro_presumido',percentualTributos:6,homologadoEm:'2026-12-01T00:00:00Z',
+const pronto={ativo:true,provedorEmpresa:'governo_nacional',ambiente:'producao' as const,regime:'lucro_presumido',percentualTributos:6,homologadoEm:'2026-12-01T00:00:00Z',
  certificado:{situacao:'valido' as const,cnpj:CNPJ},cnpjEmpresa:CNPJ,municipio:{aderente_emissor_nacional:true,regimes_permitidos:null as string[]|null}}
 assert.equal(decidirRota(pronto).destino,'governo')
 const casos:Array<[Partial<typeof pronto>,RegExp]>=[
- [{ativo:false},/desligada/],[{rota:'provedor' as never},/sempre pelo provedor/],[{provedorEmpresa:'simulador_local'},/simulador/],
+ [{ativo:false},/desligada/],
  [{certificado:{situacao:'ausente' as never,cnpj:null as never}},/certificado/],[{certificado:{situacao:'vencido' as never,cnpj:CNPJ}},/venceu/],
  [{certificado:{situacao:'valido',cnpj:'99999999000199'}},/CNPJ/],[{municipio:null as never},/não foi verificado/],
- [{municipio:{aderente_emissor_nacional:false,regimes_permitidos:null}},/não emite pelo/],[{municipio:{aderente_emissor_nacional:true,regimes_permitidos:['mei']}},/regime/],
+ [{municipio:{aderente_emissor_nacional:false,regimes_permitidos:null}},/sistema próprio/],[{municipio:{aderente_emissor_nacional:true,regimes_permitidos:['mei']}},/regime/],
  [{percentualTributos:null as never},/percentual/],[{homologadoEm:null as never},/homologação/],
 ]
-for(const [over,motivo] of casos){const rota=decidirRota({...pronto,...over});assert.equal(rota.destino,'provedor',String(motivo));assert.match(rota.motivo,motivo)}
-// Em homologação a rota automática já usa o governo (é o teste que libera a produção); MEI não precisa do percentual.
+assert.equal(decidirRota({...pronto,provedorEmpresa:'simulador_local',certificado:{situacao:'ausente',cnpj:null}}).destino,'simulador')
+for(const [over,motivo] of casos){const rota=decidirRota({...pronto,...over});assert.equal(rota.destino,'bloqueada',String(motivo));assert.match(rota.motivo,motivo)}
+// Em homologação já usa o governo (é o teste que libera a produção); MEI não precisa do percentual.
 assert.equal(decidirRota({...pronto,ambiente:'homologacao',homologadoEm:null}).destino,'governo')
 assert.equal(decidirRota({...pronto,regime:'mei',percentualTributos:null}).destino,'governo')
-// Rota "governo" forçada: vai mesmo sem homologação, mas nunca sem certificado ou com a API desligada.
-assert.equal(decidirRota({...pronto,rota:'governo',homologadoEm:null,municipio:null}).destino,'governo')
-assert.equal(decidirRota({...pronto,rota:'governo',certificado:{situacao:'ausente',cnpj:null}}).destino,'bloqueada')
-assert.equal(decidirRota({...pronto,rota:'governo',ativo:false}).destino,'bloqueada')
 // MEI e Simples emitem pelo Emissor Nacional em qualquer município: o município não é conferido.
 for(const regime of ['mei','simples_nacional']){
  const r=decidirRota({...pronto,regime,municipio:{aderente_emissor_nacional:false,regimes_permitidos:null}})
  assert.equal(r.destino,'governo',regime);assert.match(r.motivo,regime==='mei'?/MEI/:/Simples/)
  assert.equal(decidirRota({...pronto,regime,municipio:null}).destino,'governo',regime)
 }
-// Provedor "API do governo": sempre pelo governo, ignora a rota "provedor" e nunca cai na Notaas.
-const soGov={...pronto,provedorEmpresa:'governo_nacional',regime:'mei',percentualTributos:null as number|null}
-assert.equal(decidirRota({...soGov,ambiente:'homologacao',homologadoEm:null}).destino,'governo')
-assert.equal(decidirRota({...soGov,rota:'provedor'}).destino,'governo')
-for(const over of [{ativo:false},{certificado:{situacao:'ausente' as const,cnpj:null}},{homologadoEm:null}] as Array<Partial<typeof soGov>>){
- const r=decidirRota({...soGov,...over});assert.equal(r.destino,'bloqueada',JSON.stringify(over));assert.match(r.motivo,/ligue a Notaas/)
-}
-assert.equal(decidirRota({...soGov,regime:'lucro_presumido',percentualTributos:13,municipio:{aderente_emissor_nacional:false,regimes_permitidos:null}}).destino,'bloqueada')
-
 rmSync(pasta,{recursive:true,force:true})
 // ---------------- DANFSe (NT 008): leitor do XML autorizado e PDF de uma página
 {

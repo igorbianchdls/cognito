@@ -1,32 +1,13 @@
-// NF-e/NFC-e pela Notaas, sem rede e sem banco: montagem da nota a partir da venda (destinatário, CFOP no estado e fora
-// dele, ICMS por regime, desconto repartido, frete, duplicatas, IBS/CBS), adaptador contra uma Notaas falsa (emissão
-// assíncrona, erros, consulta, cancelamento, carta de correção, arquivos) e avisos nfe.* assinados.
+// NF-e/NFC-e, sem rede e sem banco: montagem da nota a partir da venda (destinatário, CFOP no estado e fora
+// dele, ICMS por regime, desconto repartido, frete, duplicatas, IBS/CBS) e regras fiscais.
+// O XML e a conversa com a SEFAZ ficam em fiscal-sefaz-smoke.ts.
 import assert from 'node:assert/strict'
-import {createHmac} from 'node:crypto'
 import {buildNfePayload,cfopFor,returnCfop,spreadDiscount,type NfeInput} from '../../src/products/erp/server/fiscal/nfe/nfePayload'
 import {FISCAL_RULE_TEMPLATES,matchFiscalRule,ruleItemFields} from '../../src/products/erp/server/fiscal/nfe/fiscalRules'
 import {fiscalRuleSchema} from '../../src/products/erp/shared/fiscalRuleContracts'
-import {createNotaasNfeAdapter,nfeKeyParts,notaasNfeStatus} from '../../src/products/erp/server/fiscal/providers/notaasNfe'
-import {createNotaasProvider} from '../../src/products/erp/server/fiscal/providers/notaas'
 
-type Call={method:string;url:string;headers:Record<string,string>;body:unknown}
-const ID='0b8f2c3e-1a2b-4c5d-8e9f-0123456789ab'
-// cUF 26, 2612, CNPJ, modelo 55, série 001, número 000001234, tpEmis 1, cNF, DV.
-const CHAVE='26261211222333000181550010000012341123456780'
 const checks:string[]=[]
 const check=async(name:string,fn:()=>Promise<void>|void)=>{await fn();checks.push(name);console.log('PASS',name)}
-function fake(routes:(call:Call)=>{status:number;body?:unknown;raw?:string|Uint8Array}|'network'){
- const calls:Call[]=[]
- const send=(async(url:string|URL,init:RequestInit={})=>{
-  const headers=Object.fromEntries(Object.entries((init.headers||{}) as Record<string,string>).map(([k,v])=>[k.toLowerCase(),v]))
-  const call={method:init.method||'GET',url:String(url),headers,body:init.body?JSON.parse(String(init.body)):undefined};calls.push(call)
-  const out=routes(call)
-  if(out==='network')throw new TypeError('fetch failed')
-  if(out.raw!==undefined)return new Response(typeof out.raw==='string'?out.raw:new Blob([new Uint8Array(out.raw)]),{status:out.status})
-  return new Response(out.body===undefined?'':JSON.stringify(out.body),{status:out.status,headers:{'content-type':'application/json'}})
- }) as typeof fetch
- return {calls,adapter:createNotaasNfeAdapter({send,base:'https://notaas.test/api/v1'})}
-}
 const config={cnpj:'11222333000181',inscricao_estadual:'0123456789',endereco_uf:'PE',regime_tributario:'lucro_presumido',natureza_operacao_padrao:null,serie_nfe:2}
 const product={id:7,nome:'Cadeira',sku:'CAD-01',ncm:'9401.30.10',cfop:'5102',cst_icms:'00',aliquota_icms:18,origem:'0',unidade_medida:'un',codigo_barras:'7891234567895',
  cst_pis_cofins:'01',ibscbs_cst:'000',ibscbs_classificacao:'000001'}
@@ -56,6 +37,10 @@ async function main(){
   const built=buildNfePayload(base({customer:{...customer,uf:'SP',codigo_municipio:'3550308',cidade:'São Paulo',documento:'52998224725',indicador_inscricao_estadual:''}}))
   const p=built.payload as Record<string,any> // eslint-disable-line @typescript-eslint/no-explicit-any
   assert.equal(p.items[0].cfop,'6102');assert.equal(p.consumidorFinal,1);assert.equal(p.dest.indicadorIE,9);assert.equal('ie' in p.dest,false);assert.equal(built.interestadual,true)
+ })
+ await check('montagem: contribuinte isento de IE em outro estado é recusado onde a SEFAZ não aceita (rejeição 805), com o que fazer',()=>{
+  const isento=(uf:string,codigo_municipio:string)=>buildNfePayload(base({customer:{...customer,uf,codigo_municipio,indicador_inscricao_estadual:'contribuinte_isento',inscricao_estadual:''}})).issues.filter(issue=>issue.campo==='dest.indicadorIE')
+  assert.match(isento('SP','3550308')[0].mensagem,/não contribuinte/);assert.deepEqual(isento('PR','4106902'),[]);assert.deepEqual(isento('PE','2611606'),[])
  })
  await check('montagem: Simples exige CSOSN e não destaca IBS/CBS antes de 2027; MEI idem',()=>{
   const simples=buildNfePayload(base({config:{...config,regime_tributario:'simples_nacional'}}))
@@ -106,11 +91,12 @@ async function main(){
   for(const campo of ['modelo','nfeReferenciada','itens[0].nfeReferenciada'])assert.ok(built.issues.some(issue=>issue.campo===campo),campo)
  })
  await check('montagem: problemas de cadastro viram lista por campo (NCM, CFOP, alíquota, endereço, IE, serviços na venda)',()=>{
-  const built=buildNfePayload(base({config:{...config,inscricao_estadual:''},customer:{...customer,codigo_municipio:''},
+  const built=buildNfePayload(base({config:{...config,inscricao_estadual:''},customer:{...customer,codigo_municipio:'',cidade:'Cidade Inventada'},
    items:[{descricao:'Sem fiscal',quantidade:1,valor_unitario:10,desconto:0,produto:{id:1,nome:'Sem fiscal',cst_icms:'00'}},{descricao:'Instalação',quantidade:1,valor_unitario:5,desconto:0,produto:null,servico:true}]}))
   const campos=built.issues.map(issue=>issue.campo)
   for(const campo of ['emitente.ie','dest.endereco','itens[0].ncm','itens[0].cfop','itens[0].aliquotaIcms','itens'])assert.ok(campos.includes(campo),campo)
   assert.match(built.issues.find(issue=>issue.campo==='dest.endereco')!.mensagem,/código do município/)
+  assert.ok(!buildNfePayload(base({customer:{...customer,codigo_municipio:''}})).issues.some(issue=>issue.campo==='dest.endereco'),'cidade e UF dão o código do IBGE')
  })
  await check('montagem: NFC-e sem destinatário, presencial, sem duplicata nem transporte; CSOSN fora da lista é recusado',()=>{
   const built=buildNfePayload(base({modelo:65,customer:{nome:'Consumidor'},config:{...config,regime_tributario:'simples_nacional'},
@@ -122,15 +108,6 @@ async function main(){
  })
  await check('desconto repartido proporcional ao bruto, sobra no último',()=>{
   assert.deepEqual(spreadDiscount([100,200,100],10),[2.5,5,2.5]);assert.deepEqual(spreadDiscount([1,1,1],0.1),[0.03,0.03,0.04]);assert.deepEqual(spreadDiscount([10],0),[0])
- })
- await check('chave de acesso: série e número saem da chave de 44 posições',()=>{
-  assert.deepEqual(nfeKeyParts(CHAVE),{modelo:'55',serie:'1',numero:'1234'});assert.equal(nfeKeyParts('123'),null)
- })
- await check('emitir: 202 → aguardando retorno com o id; x-api-key e Idempotency-Key vão no pedido',async()=>{
-  const {calls,adapter}=fake(()=>({status:202,body:{invoiceId:ID,status:'queued'}}))
-  const out=await adapter.emit({credencial:'ntaas_k',payload:{modelo:55},chave_idempotencia:'otto:nfe-1'})
-  assert.equal(out.status,'aguardando_retorno');assert.equal(out.documento_provedor,ID)
-  assert.equal(calls[0].url,'https://notaas.test/api/v1/nfe/emitir');assert.equal(calls[0].headers['x-api-key'],'ntaas_k');assert.equal(calls[0].headers['idempotency-key'],'otto:nfe-1')
  })
  await check('regras fiscais: a mais específica vence (produto > NCM > UF > destino), empate pela prioridade; operação separa venda de devolução',()=>{
   const ctx={operacao:'venda' as const,interestadual:true,uf:'SP',contribuinte:false,ncm:'94013010',produtoId:7}
@@ -173,64 +150,6 @@ async function main(){
   assert.equal(fiscalRuleSchema.safeParse({...ok,ibscbs_classificacao:'999999'}).success,false)
   assert.equal(fiscalRuleSchema.safeParse({...ok,ncm_prefixo:'94.01'}).data?.ncm_prefixo,'9401')
   for(const template of FISCAL_RULE_TEMPLATES)assert.equal(fiscalRuleSchema.safeParse(template.regra).success,true,template.id)
- })
- await check('emitir: 400 com campos, 401, 403 sem crédito, 422 sem certificado viram falha clara; rede e 5xx ficam incertos',async()=>{
-  const cases:[number,unknown,string,string][]=[[400,{error:{code:'PAYLOAD_INVALID',message:'Dados inválidos'},campos:['items[0].ncm']},'falha','DADOS_INVALIDOS'],
-   [401,{},'falha','CREDENCIAL_INVALIDA'],[403,{error:{code:'CREDIT_LIMIT',message:'Sem créditos'}},'falha','SEM_CREDITOS'],[422,{error:{code:'CERT_MISSING'}},'falha','CERT_MISSING'],
-   [500,{},'resultado_desconhecido','PROVEDOR_INDISPONIVEL'],[429,{},'resultado_desconhecido','LIMITE_REQUISICOES']]
-  for(const [status,body,expected,code] of cases){
-   const out=await fake(()=>({status,body})).adapter.emit({credencial:'k',payload:{},chave_idempotencia:'otto:x0000'})
-   assert.equal(out.status,expected,String(status));assert.equal(out.codigo,code,String(status))
-  }
-  const invalid=await fake(()=>({status:400,body:{campos:['items[0].ncm']}})).adapter.emit({credencial:'k',payload:{},chave_idempotencia:'otto:x0000'})
-  assert.deepEqual(invalid.erros?.[0],{codigo:'CAMPO',campo:'items[0].ncm',mensagem:'Campo obrigatório ou inválido: items[0].ncm'})
-  assert.match((await fake(()=>({status:422,body:{error:{code:'CERT_MISSING'}}})).adapter.emit({credencial:'k',payload:{},chave_idempotencia:'otto:x0000'})).mensagem??'',/certificado digital A1/)
-  assert.equal((await fake(()=>'network').adapter.emit({credencial:'k',payload:{},chave_idempotencia:'otto:x0000'})).status,'resultado_desconhecido')
- })
- await check('consultar: autorizada traz número, série, chave e protocolo; recusa traz o cStat; cancelada e na fila',async()=>{
-  const issued=await fake(()=>({status:200,body:{invoiceId:ID,status:'issued',numero:1234,serie:1,chaveAcesso:CHAVE,protocolo:'126260000000001',codigoStatus:100,motivo:'Autorizado o uso da NF-e'}}))
-   .adapter.consult({credencial:'k',documento_provedor:ID})
-  assert.equal(issued.status,'emitida');assert.deepEqual(issued.autorizacao,{numero:'1234',serie:'1',chave_acesso:CHAVE,protocolo:'126260000000001'})
-  const rejected=notaasNfeStatus({invoiceId:ID,status:'error',codigoStatus:209,motivo:'Rejeição: IE do emitente inválida'})
-  assert.equal(rejected.status,'falha');assert.equal(rejected.codigo,'SEFAZ_209');assert.match(rejected.mensagem??'',/IE do emitente/)
-  assert.equal(notaasNfeStatus({invoiceId:ID,status:'cancelled',chaveAcesso:CHAVE}).status,'cancelada')
-  assert.equal(notaasNfeStatus({invoiceId:ID,status:'processing'}).status,'aguardando_retorno')
-  assert.equal((await fake(()=>({status:500})).adapter.consult({credencial:'k',documento_provedor:'nao-uuid'})).codigo,'SEM_DOCUMENTO_PROVEDOR')
- })
- await check('cancelar e carta de correção: pedidos no formato da Notaas; prazo vencido e carta em andamento viram mensagens claras',async()=>{
-  const ok=fake(()=>({status:202,body:{}}))
-  const cancel=await ok.adapter.cancel({credencial:'k',documento_provedor:ID,motivo:'Venda desfeita pelo cliente'})
-  assert.equal(cancel.status,'aguardando_retorno');assert.deepEqual(ok.calls[0].body,{invoiceId:ID,motivo:'Venda desfeita pelo cliente'})
-  assert.equal((await fake(()=>({status:422,body:{error:{message:'Prazo de cancelamento expirado'}}})).adapter.cancel({credencial:'k',documento_provedor:ID,motivo:'x'.repeat(20)})).mensagem,'Prazo de cancelamento expirado')
-  const cce=fake(()=>({status:200,body:{success:true,protocolo:'1262',sequencial:2,message:'Evento registrado'}}))
-  const corrected=await cce.adapter.correct({credencial:'k',documento_provedor:ID,correcao:'Corrigir o endereço de entrega'})
-  assert.deepEqual(corrected,{status:'registrada',http_status:200,sequencial:2,protocolo:'1262',codigo:'CARTA_CORRECAO_REGISTRADA',mensagem:'Evento registrado'})
-  assert.equal(cce.calls[0].url,`https://notaas.test/api/v1/nfe/invoices/${ID}/correcao`);assert.deepEqual(cce.calls[0].body,{correcao:'Corrigir o endereço de entrega'})
-  assert.equal((await fake(()=>({status:409,body:{}})).adapter.correct({credencial:'k',documento_provedor:ID,correcao:'x'.repeat(20)})).codigo,'CARTA_EM_ANDAMENTO')
-  assert.equal((await fake(()=>({status:422,body:{error:{message:'NFC-e não aceita'}}})).adapter.correct({credencial:'k',documento_provedor:ID,correcao:'x'.repeat(20)})).status,'falha')
- })
- await check('arquivos: DANFE (PDF) e XML de emissão, cancelamento e carta conferidos pelo conteúdo',async()=>{
-  const {calls,adapter}=fake(call=>call.url.includes('/danfe')?{status:200,raw:'%PDF-1.4 x'}:{status:200,raw:'<?xml version="1.0"?><nfeProc/>'})
-  assert.equal((await adapter.download({credencial:'k',documento_provedor:ID},'danfe')).content_type,'application/pdf')
-  await adapter.download({credencial:'k',documento_provedor:ID},'xml');await adapter.download({credencial:'k',documento_provedor:ID},'xml_cancelamento');await adapter.download({credencial:'k',documento_provedor:ID},'xml_correcao',2)
-  assert.deepEqual(calls.map(call=>call.url.replace('https://notaas.test/api/v1/nfe/invoices/'+ID,'')),['/danfe','/xml','/xml?type=cancel','/xml?type=correcao&seq=2'])
-  await assert.rejects(fake(()=>({status:200,raw:'<html>'})).adapter.download({credencial:'k',documento_provedor:ID},'danfe'),/PDF/)
-  await assert.rejects(fake(()=>({status:422,raw:''})).adapter.download({credencial:'k',documento_provedor:ID},'danfe'),/HTTP 422/)
- })
- await check('aviso nfe.*: assinatura conferida; autorizada, recusada, cancelada e carta de correção viram resultados com o id do provedor',async()=>{
-  const provider=createNotaasProvider({send:(async()=>new Response('{}')) as typeof fetch})
-  const sign=(body:string)=>'sha256='+createHmac('sha256','segredo').update(body).digest('hex')
-  const event=async(name:string,data:Record<string,unknown>)=>{const body=JSON.stringify({event:name,deliveryId:'d-'+name,data:{invoiceId:ID,...data}})
-   return provider.verifyWebhook!({headers:new Headers({'x-notaas-signature':sign(body)}),body,segredo:'segredo'})}
-  const issued=await event('nfe.issued',{chaveAcesso:CHAVE,nProt:'1262',cStat:'100',xMotivo:'Autorizado'})
-  assert.equal(issued?.documento_provedor,ID);assert.equal(issued?.resultado.status,'emitida');assert.deepEqual(issued?.resultado.autorizacao,{numero:'1234',serie:'1',chave_acesso:CHAVE,protocolo:'1262'})
-  assert.equal(issued?.evento_externo_id,'notaas:d-nfe.issued');assert.equal(issued?.payload.documento,'nfe')
-  assert.equal((await event('nfe.error',{cStat:'301',xMotivo:'Rejeição'}))?.resultado.codigo,'SEFAZ_301')
-  assert.equal((await event('nfce.cancelled',{chaveAcesso:CHAVE}))?.resultado.status,'cancelada')
-  const corrected=await event('nfe.corrected',{sequencial:1,protocolo:'99',correcao:'Texto'})
-  assert.equal(corrected?.resultado.codigo,'CARTA_CORRECAO_REGISTRADA');assert.equal(corrected?.resultado.resposta.sequencial,1)
-  const body=JSON.stringify({event:'nfe.issued',data:{invoiceId:ID}})
-  assert.equal(await provider.verifyWebhook!({headers:new Headers({'x-notaas-signature':'sha256=00'}),body,segredo:'segredo'}),null)
  })
  console.log(JSON.stringify({status:'passed',checks:checks.length}))
 }

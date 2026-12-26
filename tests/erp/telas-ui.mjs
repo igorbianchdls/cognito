@@ -258,13 +258,13 @@ try {
     await page.getByText(venda.numero).first().waitFor()
   })
 
-  await check('NF-e da venda pela tela: Ações › Nota fiscal (NF-e) abre a prévia com os itens; no simulador diz para ligar um provedor real e não deixa emitir', async () => {
+  await check('NF-e da venda pela tela: Ações › Nota fiscal (NF-e) abre a prévia com os itens; no simulador diz para ligar a emissão pelo governo e não deixa emitir', async () => {
     await abrir('/erp/vendas/pedidos')
     const venda = (await api('/api/erp/vendas?pageSize=10')).data.records.find(v => Number(v.total ?? v.valor) === 58.5)
     await page.getByRole('row').filter({ hasText: venda.numero }).first().getByRole('button', { name: 'Ações' }).click()
     await page.getByRole('menuitem', { name: 'Nota fiscal (NF-e)' }).click()
     const dialogo = page.getByRole('dialog').filter({ hasText: 'Nota fiscal de produto' })
-    await dialogo.getByText(/provedor fiscal real/).first().waitFor()
+    await dialogo.getByText(/ligue a emissão pelo governo/).first().waitFor()
     await dialogo.getByRole('cell', { name: /Produto A|Item/ }).first().waitFor()
     assert.equal(await dialogo.getByRole('button', { name: 'Emitir NF-e' }).isDisabled(), true)
     await dialogo.getByRole('combobox', { name: 'Modelo da nota' }).click(); await page.getByRole('option', { name: /NFC-e/ }).click()

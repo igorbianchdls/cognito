@@ -1473,13 +1473,11 @@ export const ERP_API_ROUTES = [
     "route": "src/app/api/erp/notas-produto/previa/route.ts",
     "handler": "src/products/erp/api/handlers/notas-produto/previa.ts",
     "methods": [
-      "GET",
-      "POST"
+      "GET"
     ],
     "authentication": "session",
     "maxBodyBytes": 65536,
     "capabilities": [
-      "erp.vendas.gerenciar",
       "erp.vendas.visualizar"
     ],
     "permissionRule": "Capabilities vary by method; see handler.",
@@ -1616,8 +1614,7 @@ export const ERP_API_ROUTES = [
     "handler": "src/products/erp/api/handlers/notas-servico/provedor.ts",
     "methods": [
       "GET",
-      "PUT",
-      "POST"
+      "PUT"
     ],
     "authentication": "session",
     "maxBodyBytes": 1048576,

@@ -3,41 +3,13 @@ import { withTransaction } from '@/lib/postgres'
 import { getErpDatabaseContext } from '@/lib/erpDatabaseContext'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { canonicalRequest } from '@/products/erp/shared/commercialContracts'
-import { fiscalAttemptSchema, fiscalReturnSchema, type FiscalAttempt, type FiscalReturn } from '@/products/erp/shared/fiscalContracts'
+import { fiscalAttemptSchema, type FiscalAttempt } from '@/products/erp/shared/fiscalContracts'
 
 function fingerprint(value:unknown){return createHash('sha256').update(canonicalRequest(value)).digest('hex')}
 function assertContext(tenantId:number,actorId?:number){
   const context=getErpDatabaseContext()
   if(!context||context.readOnly||context.tenantId!==tenantId||(actorId!==undefined&&context.userId!==actorId))
     throw new ErpDomainError('FORBIDDEN','Contexto fiscal autenticado inválido.',403)
-}
-
-/** Store a trusted, authenticated notification. The caller must verify the provider before calling. */
-export async function recordFiscalReturn(tenantId:number,input:FiscalReturn){
-  assertContext(tenantId)
-  const notification=fiscalReturnSchema.parse(input)
-  const key=fingerprint(notification.evento_externo_id
-    ? {provedor:notification.provedor,ambiente:notification.ambiente,evento:notification.evento_externo_id}
-    : notification)
-  return withTransaction(async client=>{
-    const note=await client.query(`SELECT id FROM erp.notas_fiscais WHERE empresa_id=$1
-      AND provedor=$2 AND ambiente=$3 AND referencia_externa=$4 AND excluido_em IS NULL`,
-    [tenantId,notification.provedor,notification.ambiente,notification.referencia_externa])
-    const inserted=await client.query(`INSERT INTO erp.notas_fiscais_retornos
-      (empresa_id,nota_fiscal_id,provedor,ambiente,referencia_externa,evento_externo_id,chave_deduplicacao,payload)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb)
-      ON CONFLICT(empresa_id,provedor,ambiente,chave_deduplicacao) DO NOTHING RETURNING id::text,status`,
-    [tenantId,note.rows[0]?.id??null,notification.provedor,notification.ambiente,notification.referencia_externa,
-      notification.evento_externo_id??null,key,JSON.stringify(notification.payload)])
-    if(inserted.rows[0])return {...inserted.rows[0],duplicado:false}
-    const existing=await client.query(`SELECT id::text,status,referencia_externa,payload FROM erp.notas_fiscais_retornos
-      WHERE empresa_id=$1 AND provedor=$2 AND ambiente=$3 AND chave_deduplicacao=$4`,
-    [tenantId,notification.provedor,notification.ambiente,key])
-    const row=existing.rows[0]
-    if(!row||row.referencia_externa!==notification.referencia_externa||fingerprint(row.payload)!==fingerprint(notification.payload))
-      throw new ErpDomainError('VALIDATION_ERROR','Evento fiscal repetido com dados diferentes.',409)
-    return {id:row.id,status:row.status,duplicado:true}
-  })
 }
 
 /** Persist a request only. This does not send it, claim a worker, or mark the invoice authorized. */

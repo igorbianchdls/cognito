@@ -1,4 +1,4 @@
-// O que falta para emitir nota real: os dados fiscais da empresa, o provedor e a chave, os cadastros (serviços sem
+// O que falta para emitir nota real: os dados fiscais da empresa, a emissão pelo governo, os cadastros (serviços sem
 // código de tributação nacional, produtos sem NCM/CFOP, clientes sem documento) e, se pedido, a conferência de uma venda.
 // Só leitura: usado pelo conector (conferir_pendencias_fiscais / consultar_dados_fiscais) e pela API v1.
 import { z } from 'zod'
@@ -11,6 +11,8 @@ import { CST_SEM_INDICADOR } from '../../shared/indicadorOperacao'
 import { erpToday } from '../core/businessDate'
 import { validCnpj } from '../../shared/cpfCnpj'
 import { getGovernoConfig } from './governo/configuracao'
+import { ESTADO_NAO_ATENDIDO, estadoAtendido, EXIGE_RESPONSAVEL_TECNICO } from './sefaz/enderecos'
+import { responsavelTecnico } from './sefaz/xmlNfe'
 import { preflightSaleFiscal } from '../servicos/ordensServicoRepository'
 
 type Row = Record<string, unknown>
@@ -23,19 +25,16 @@ function context(company: number) {
   if (!ctx || ctx.tenantId !== company) throw new ErpDomainError('FORBIDDEN', 'Contexto fiscal autenticado inválido.', 403)
 }
 
-/** Dados fiscais e provedor num só lugar (sem a chave: só se está salva e o final dela). */
+/** Dados fiscais e provedor num só lugar. */
 export async function fiscalSituation(company: number) {
   context(company)
   const [{ record }, provider, governo] = await Promise.all([getFiscalSettings(company), getFiscalProviderSettings(company), getGovernoConfig(company).catch(() => null)])
-  const credencial = (provider.credenciais as Record<string, { configurada: boolean; final: string | null; validada_em: unknown }>)[String(provider.provedor)]
   return {
     dados: record,
-    provedor: { atual: provider.provedor, ambiente: provider.ambiente, real: provider.provedor !== 'simulador_local',
-      chave_salva: Boolean(credencial?.configurada), chave_final: credencial?.final ?? null, chave_validada_em: credencial?.validada_em ?? null },
+    provedor: { atual: provider.provedor, ambiente: provider.ambiente, real: provider.provedor !== 'simulador_local' },
     modo: provider.provedor === 'simulador_local' ? 'simulado' : provider.ambiente === 'producao' ? 'real_producao' : 'real_homologacao',
-    // NFS-e: rota pela API do governo (gratuita) ou pelo provedor, e por quê (governo/README.md).
-    nfse_governo: governo?.configurado ? { rota: governo.nfse_rota, notas_novas: governo.decisao.destino, motivo: governo.decisao.motivo,
-      automatica_daria: governo.decisao_automatica.destino, notas_mes_pelo_governo: governo.mes.pelo_governo } : null,
+    // NFS-e: se a empresa pode emitir pela API do governo, e por quê (governo/README.md).
+    nfse_governo: governo?.configurado ? { notas_novas: governo.decisao.destino, motivo: governo.decisao.motivo, notas_mes: governo.notas_mes } : null,
   }
 }
 
@@ -49,9 +48,7 @@ export async function fiscalReadiness(company: number, input: z.infer<typeof fis
   else {
     if (!validCnpj(String(d.cnpj ?? ''))) add('empresa', 'todas', 'bloqueia', 'CNPJ da empresa ausente ou inválido.')
     if (!String(d.razao_social ?? '').trim()) add('empresa', 'todas', 'bloqueia', 'Informe a razão social.')
-    // MEI não informa inscrição municipal na NFS-e; os demais podem precisar dela no provedor (a API do governo dispensa).
     const mei = d.regime_tributario === 'mei'
-    if (!mei && !String(d.inscricao_municipal ?? '').replace(/\D/g, '')) add('empresa', 'nfse', 'conferir', 'Sem inscrição municipal: a API do governo dispensa, mas a prefeitura pode exigir pelo provedor.')
     if (!d.regime_tributario) add('empresa', 'todas', 'bloqueia', 'Informe o regime tributário.')
     if (!/^\d{7}$/.test(String(d.endereco_codigo_municipio ?? ''))) add('empresa', 'todas', 'bloqueia', 'Código IBGE do município da empresa (7 dígitos).')
     if (!String(d.inscricao_estadual ?? '').replace(/\D/g, '')) add('empresa', 'nfe', 'bloqueia', 'Informe a inscrição estadual (obrigatória na NF-e e NFC-e).')
@@ -61,16 +58,13 @@ export async function fiscalReadiness(company: number, input: z.infer<typeof fis
     if (!d.ibscbs_classificacao_padrao) add('empresa', 'todas', 'conferir', 'Sem classificação padrão de IBS/CBS: preencha antes de 2027 nos dados fiscais ou em cada produto e serviço. Pela API do governo, a nota sem ela vai sem IBS/CBS.')
   }
   if (!situation.provedor.real) add('provedor', 'todas', 'bloqueia', 'A empresa está no simulador: as notas não têm validade fiscal. Ligue a emissão real em Configurações › Fiscal e certificado, passo 3 (comece em homologação).')
-  else if (situation.provedor.atual !== 'governo_nacional' && !situation.provedor.chave_salva) add('provedor', 'todas', 'bloqueia', 'Provedor real escolhido, mas sem a chave salva em Configurações › Fiscal e certificado.')
-  else if (situation.provedor.ambiente === 'homologacao') add('provedor', 'todas', 'conferir', 'Provedor em homologação: as notas são de teste. Troque para produção quando os testes passarem.')
-  // A API do governo só emite NFS-e: NF-e e NFC-e de produto continuam precisando da Notaas.
-  if (situation.provedor.atual === 'governo_nacional') add('provedor', 'nfe', 'bloqueia', 'NF-e e NFC-e de produto não saem pela API do governo: para vender produtos com nota, ligue a Notaas no passo 3.')
+  else if (situation.provedor.ambiente === 'homologacao') add('provedor', 'todas', 'conferir', 'Emissão em homologação: as notas são de teste. Troque para produção quando os testes passarem.')
   const gov = situation.nfse_governo
-  if (situation.provedor.real && gov) {
-    if (gov.notas_novas === 'bloqueada') add('provedor', 'nfse', 'bloqueia', `NFS-e pelo governo: ${gov.motivo}`)
-    else if (situation.provedor.atual !== 'governo_nacional' && gov.rota === 'provedor' && gov.automatica_daria === 'governo') add('provedor', 'nfse', 'conferir', 'A NFS-e pode sair de graça pela API do governo: ligue a rota automática em Dados fiscais.')
-    else if (gov.rota === 'automatico' && gov.notas_novas !== 'governo') add('provedor', 'nfse', 'conferir', `NFS-e sai pelo provedor, não pelo governo: ${gov.motivo}`)
-  }
+  if (gov?.notas_novas === 'bloqueada') add('provedor', 'nfse', 'bloqueia', `NFS-e pelo governo: ${gov.motivo}`)
+  // NF-e e NFC-e saem direto na SEFAZ, nos estados do servidor compartilhado e em Pernambuco (sefaz/README.md).
+  const uf = String(d.endereco_uf ?? '').toUpperCase()
+  if (situation.dados && !estadoAtendido(uf)) add('empresa', 'nfe', 'bloqueia', ESTADO_NAO_ATENDIDO(uf))
+  else if (situation.provedor.real && EXIGE_RESPONSAVEL_TECNICO.includes(uf) && !responsavelTecnico()) add('provedor', 'nfe', 'bloqueia', `A SEFAZ de ${uf} exige os dados do responsável técnico pelo sistema. Fale com o suporte do Otto: é uma configuração nossa.`)
 
   const [counts] = await runQuery<Row>(`SELECT
       (SELECT count(*) FROM erp.servicos s WHERE s.empresa_id = e.empresa_id AND s.ativo AND s.excluido_em IS NULL)::int AS servicos,

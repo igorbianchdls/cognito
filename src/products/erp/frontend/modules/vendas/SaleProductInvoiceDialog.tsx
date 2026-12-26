@@ -9,13 +9,13 @@ import {ErpStatusBadge} from '../../components/ErpWorkspaceChrome'
 import {parseErpResponse,ErpRequestError} from '../../services/erpProfessionalClient'
 import {ErpChoice} from '../../components/ErpChoice'
 
-// NF-e (modelo 55) ou NFC-e (65) da venda, pelo provedor fiscal real: prévia com o que falta nos cadastros, emissão,
-// consulta, cancelamento e carta de correção. O provedor numera, assina e transmite à SEFAZ. Com "devolucao", o mesmo
+// NF-e (modelo 55) ou NFC-e (65) da venda, direto na SEFAZ: prévia com o que falta nos cadastros, emissão,
+// consulta, cancelamento e carta de correção. Com "devolucao", o mesmo
 // diálogo faz a NF-e de devolução (de uma devolução de venda ou de uma compra devolvida ao fornecedor).
 export type ReturnInvoiceSource={tipo:'devolucao_venda'|'devolucao_compra';id:string;numero:string}
 type Issue={campo:string;mensagem:string;gravidade?:'erro'|'aviso'}
 type Note={id:string;tipo:string;modelo:number;numero:string|null;serie:string|null;status:string;versao:number;valor_total:number;chave_acesso:string|null;protocolo:string|null
- ambiente:string;erro_mensagem:string|null;erros:Issue[];envio_incerto:boolean;cancelamento_pendente:boolean;correcao_pendente:boolean
+ ambiente:string;erro_mensagem:string|null;erros:Issue[];envio_incerto:boolean;contingencia:boolean;mensagem:string|null;cancelamento_pendente:boolean;cancelamento_mensagem:string|null;correcao_pendente:boolean
  correcoes:Array<{sequencial:number;correcao:string;protocolo:string|null}>;danfe_url:string|null;xml_url:string|null;xml_cancelamento_url:string|null;natureza_operacao:string|null}
 type Preview={pronta:boolean;issues:Issue[];totais:{produtos:number;frete:number;impostos?:number;total:number};interestadual:boolean;provedor:string;ambiente:string;natureza_operacao:string
  itens:Array<{descricao:string;quantidade:number;valor_total:number;ncm?:string;cfop?:string;cst?:string|null;csosn?:string|null;ibscbs?:{cClassTrib?:string}|null;regra?:string|null;st?:number|null;ipi?:number|null;difal?:boolean}>;notas:Note[]
@@ -54,7 +54,7 @@ export function SaleProductInvoiceDialog({sale,devolucao=null,canManage,onClose,
    const r=out.record
    setMessage(name==='excluir'?'Rascunho excluído.':r.status==='emitida'&&name==='corrigir'?(r.correcao_pendente?'Carta de correção enviada; aguardando a SEFAZ.':'Carta de correção registrada.')
     :r.status==='emitida'&&r.cancelamento_pendente?'Cancelamento pedido; aguardando a SEFAZ.':r.status==='emitida'?`Nota autorizada${r.numero?` nº ${r.numero}`:''}.`
-    :r.status==='cancelada'?'Cancelamento confirmado pela SEFAZ.':r.status==='aguardando_retorno'?'Nota enviada. A SEFAZ costuma responder em segundos; use "Consultar" se demorar.'
+    :r.status==='cancelada'?'Cancelamento confirmado pela SEFAZ.':r.contingencia?'A SEFAZ está fora do ar: a nota saiu em contingência. Imprima o DANFE para o cliente.':r.status==='aguardando_retorno'?'Nota enviada. A SEFAZ costuma responder em segundos; use "Consultar" se demorar.'
     :r.status==='falha'?`Nota rejeitada: ${r.erro_mensagem??'veja os detalhes'}.`:'Pronto.')
    setAction(null);setText('');onChanged();await load()
   }catch(e){fail(e,'Não foi possível concluir a operação.')}finally{setBusy(false)}
@@ -70,25 +70,19 @@ export function SaleProductInvoiceDialog({sale,devolucao=null,canManage,onClose,
    await run('emitir',out.record)
   }catch(e){fail(e,'Não foi possível criar a nota.');setBusy(false);await load()}
  }
- async function validate(){
-  if(!sale)return
-  setBusy(true);setError('');setIssues([]);setMessage('')
-  try{
-   const out=await json<{valida:boolean;pronta_para_emitir:boolean;certificado_configurado:boolean|null;avisos:string[];erros:Issue[];mensagem?:string}>('/api/erp/notas-produto/previa',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({venda_id:Number(sale.id),modelo})})
-   if(out.valida)setMessage(`O provedor conferiu a nota e não encontrou problemas.${out.certificado_configurado===false?' Falta enviar o certificado A1 no painel da Notaas para emitir.':''}${out.avisos.length?` Avisos: ${out.avisos.join(' ')}`:''}`)
-   else{setError(out.mensagem??'O provedor encontrou problemas na nota.');setIssues(out.erros??[])}
-  }catch(e){fail(e,'Não foi possível validar no provedor.')}finally{setBusy(false)}
- }
 
  const list=(items:Issue[],tone:'red'|'amber')=>items.length?<ul role={tone==='red'?'alert':undefined} className={`list-disc rounded-lg border py-2 pl-8 pr-3 text-sm ${tone==='red'?'border-red-200 bg-red-50 text-red-800':'border-amber-200 bg-amber-50 text-amber-900'}`}>
-  {items.map((issue,i)=><li key={i}>{issue.mensagem}{issue.campo?<span className="text-xs text-gray-500"> ({issue.campo})</span>:null}</li>)}</ul>:null
+  {items.map((issue,i)=><li key={i}>{issue.mensagem}</li>)}</ul>:null
  const errorsList=(preview?.issues??[]).filter(issue=>issue.gravidade!=='aviso'),warnings=(preview?.issues??[]).filter(issue=>issue.gravidade==='aviso')
  const noteCard=(note:Note,main:boolean)=><div key={note.id} className="space-y-2 rounded-lg border p-3 text-sm">
   <div className="flex flex-wrap items-center gap-2"><strong>{note.tipo==='nfce'?'NFC-e':'NF-e'}{note.numero?` nº ${note.numero}`:''}{note.serie?` · série ${note.serie}`:''}</strong>
    <ErpStatusBadge status={note.status} label={STATUS[note.status]??note.status}/><span className="text-gray-500">{money(note.valor_total)} · {note.ambiente==='producao'?'Produção':'Homologação'}</span></div>
   {note.chave_acesso&&<p className="break-all font-mono text-xs text-gray-600">Chave {note.chave_acesso}{note.protocolo?` · protocolo ${note.protocolo}`:''}</p>}
   {note.status==='falha'&&<p className="text-red-700">{note.erro_mensagem}</p>}{note.status==='falha'&&list(note.erros,'red')}
-  {note.envio_incerto&&<p className="text-amber-800">O envio ficou sem resposta. Use &quot;Consultar&quot;: a consulta repete o mesmo pedido e nunca gera outra nota.</p>}
+  {note.envio_incerto&&<p className="text-amber-800">{note.mensagem??'A SEFAZ ainda não respondeu.'} O ERP consulta sozinho; use &quot;Consultar&quot; para ver agora. Isso nunca gera outra nota.</p>}
+  {note.contingencia&&<p className="text-amber-800">A SEFAZ está fora do ar: a nota saiu em contingência. Imprima o DANFE e entregue ao cliente; o ERP envia a nota sozinho quando a SEFAZ voltar.</p>}
+  {note.status==='emitida'&&!note.cancelamento_pendente&&note.cancelamento_mensagem&&<p className="text-red-700">{note.cancelamento_mensagem}</p>}
+  {note.status==='emitida'&&note.mensagem&&<p className="text-red-700">{note.mensagem}</p>}
   {note.cancelamento_pendente&&<p className="text-amber-800">Cancelamento em processamento na SEFAZ.</p>}
   {note.correcoes.length>0&&<div><p className="font-medium">Cartas de correção</p><ul className="list-disc pl-5">{note.correcoes.map(item=><li key={item.sequencial}>
    #{item.sequencial}: {item.correcao} <a className="text-sky-700 underline" href={`/api/erp/notas-produto/${note.id}/xml-correcao?seq=${item.sequencial}`}>XML</a></li>)}</ul></div>}
@@ -111,7 +105,7 @@ export function SaleProductInvoiceDialog({sale,devolucao=null,canManage,onClose,
    {preview?.destinatario?` Destinatário: ${preview.destinatario}.`:''}{preview?.referencias?.length?` Nota citada: ${preview.referencias.join(', ')}.`:''}</p>
   :<div className="flex flex-wrap items-end gap-3">
    <Label className="grid gap-2">Modelo<ErpChoice label="Modelo da nota" className="min-w-64" value={String(modelo)} disabled={busy} onChange={value=>setModelo(Number(value) as 55|65)} options={[['55','NF-e (modelo 55)'],['65','NFC-e (modelo 65, consumidor)']]}/></Label>
-   {preview&&<p className="pb-2 text-sm text-gray-600">{preview.provedor==='simulador_local'?'Sem provedor real':preview.ambiente==='producao'?'Produção: a nota tem validade fiscal.':'Homologação: nota de teste, sem validade fiscal.'}{preview.interestadual?' · Operação interestadual (CFOP 6xxx).':''}</p>}
+   {preview&&<p className="pb-2 text-sm text-gray-600">{preview.provedor==='simulador_local'?'Simulador: ligue a emissão pelo governo para emitir.':preview.ambiente==='producao'?'Produção: a nota tem validade fiscal.':'Homologação: nota de teste, sem validade fiscal.'}{preview.interestadual?' · Operação interestadual (CFOP 6xxx).':''}</p>}
   </div>}
   {loading&&<p className="flex items-center gap-2 text-sm text-gray-600"><Loader2 className="size-4 animate-spin"/>Montando a nota…</p>}
   {message&&<p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{message}</p>}
@@ -129,7 +123,6 @@ export function SaleProductInvoiceDialog({sale,devolucao=null,canManage,onClose,
      <Label>Informações complementares<Input className="mt-2" maxLength={2000} value={obs} onChange={e=>setObs(e.target.value)}/></Label>
     </div>}
     {canManage&&<div className="flex flex-wrap justify-end gap-2">
-     {!devolucao&&<Button variant="outline" disabled={busy||preview.provedor==='simulador_local'} onClick={()=>void validate()}>Validar no provedor</Button>}
      <Button disabled={busy||!preview.pronta} onClick={()=>void create()}>{busy?<Loader2 className="size-4 animate-spin"/>:null}{devolucao?'Emitir NF-e de devolução':`Emitir ${modelo===65?'NFC-e':'NF-e'}`}</Button>
     </div>}
    </>}
@@ -137,7 +130,7 @@ export function SaleProductInvoiceDialog({sale,devolucao=null,canManage,onClose,
   </>}
   <Dialog open={!!action} onOpenChange={open=>{if(!open&&!busy)setAction(null)}}><DialogContent>
    <DialogHeader><DialogTitle>{action?.name==='cancelar'?'Cancelar nota':'Carta de correção'}</DialogTitle></DialogHeader>
-   <p className="text-sm text-gray-600">{action?.name==='cancelar'?'O cancelamento vai à SEFAZ (em geral até 24 horas depois da autorização). A nota continua válida até a confirmação.'
+   <p className="text-sm text-gray-600">{action?.name==='cancelar'?'O cancelamento vai à SEFAZ (prazo: 24 horas depois da autorização na NF-e e 30 minutos na NFC-e). Depois do prazo, faça uma nota de devolução.'
     :'A carta corrige dados que não mudam valores, impostos, quantidades, datas nem as partes. Vale a última carta enviada.'}</p>
    <Label>{action?.name==='cancelar'?'Justificativa (mínimo 15 caracteres)':'Texto da correção (15 a 1.000 caracteres)'}
     <textarea className="mt-2 min-h-24 w-full rounded border px-3 py-2" maxLength={action?.name==='cancelar'?255:1000} value={text} onChange={e=>setText(e.target.value)}/></Label>
