@@ -23,7 +23,7 @@ type Row=Record<string,unknown>
 const SIMULATOR='simulador_local'
 // Produto do item no formato que a montagem da NF-e lê.
 const PRODUCT_JSON=`CASE WHEN p.id IS NULL THEN NULL ELSE jsonb_build_object('id',p.id,'nome',p.nome,'sku',p.sku,'codigo',p.codigo,'codigo_barras',p.codigo_barras,'unidade_medida',p.unidade_medida,
- 'ncm',p.ncm,'cest',p.cest,'origem',p.origem,'cfop',p.cfop,'cst_icms',p.cst_icms,'csosn',p.csosn,'aliquota_icms',p.aliquota_icms,'cst_pis_cofins',p.cst_pis_cofins,
+ 'ncm',p.ncm,'cest',p.cest,'origem',p.origem,'cfop',p.cfop,'cst_icms',p.cst_icms,'csosn',p.csosn,'aliquota_icms',p.aliquota_icms,'reducao_base_icms',p.reducao_base_icms,'codigo_beneficio_fiscal',p.codigo_beneficio_fiscal,'cst_pis_cofins',p.cst_pis_cofins,
  'ibscbs_cst',p.ibscbs_cst,'ibscbs_classificacao',p.ibscbs_classificacao,'codigo_atividade_simples',p.codigo_atividade_simples) END AS produto`
 const fingerprint=(value:unknown)=>createHash('sha256').update(canonicalRequest(value)).digest('hex')
 const ambienteOf=ambienteDe

@@ -1,7 +1,8 @@
 import {assinarNota} from './assinatura'
 import {lerChave} from './chave'
 import {NFE_NS,type Certificado} from './cliente'
-import {ESTADOS,type AmbienteSefaz,type ModeloNota} from './enderecos'
+import type {AmbienteSefaz,ModeloNota} from './enderecos'
+import {ESTADOS} from './estados'
 import {dataHora,el,grupo,limpar} from './xml'
 
 // Pedidos à SEFAZ depois da nota pronta, já assinados: cancelamento, carta de correção, manifestação e inutilização.

@@ -257,11 +257,25 @@ async function main(){
   n2=(await act(n2,'emitir')).record;assert.deepEqual([n2.status,n2.numero],['emitida','3']);for(const campo of ['dhEmi','dhCont','tpEmis','cNF'])assert.equal(tag(enviada(),campo),tag(primeira,campo),campo)
  })
 
- await check('estado não atendido e problemas do emitente bloqueiam na prévia e na criação; nada é enviado',async()=>{
+ await check('empresa sem estado válido bloqueia na prévia e na criação; nada é enviado',async()=>{
   const s=await sale(),antes=envios().length
-  await db.query(`UPDATE erp.configuracoes_fiscais SET endereco_uf='SP' WHERE empresa_id=1`)
-  const p=await as(()=>repo.previewProductInvoice(1,s,55));assert.equal(p.pronta,false);assert.match(p.issues.map(i=>i.mensagem).join(' '),/nestes estados/);await assert.rejects(create(s),/nestes estados/)
+  await db.query(`UPDATE erp.configuracoes_fiscais SET endereco_uf='XX' WHERE empresa_id=1`)
+  const p=await as(()=>repo.previewProductInvoice(1,s,55));assert.equal(p.pronta,false);assert.match(p.issues.map(i=>i.mensagem).join(' '),/Informe o estado/);await assert.rejects(create(s),/Informe o estado/)
   await db.query(`UPDATE erp.configuracoes_fiscais SET endereco_uf='PE' WHERE empresa_id=1`);assert.equal(envios().length,antes)
+ })
+
+ await check('outros estados: cada nota vai ao servidor do estado da empresa, com base reduzida e código de benefício da regra fiscal',async()=>{
+  const antes=(await db.query('SELECT endereco_uf,endereco_codigo_municipio,regime_tributario FROM erp.configuracoes_fiscais WHERE empresa_id=1')).rows[0]
+  const regra=(await as(()=>rulesRepo.saveFiscalRule(1,1,{nome:'Base reduzida',cst_icms:'20',aliquota_icms:18,reducao_base_icms:33.33,codigo_beneficio_fiscal:'sp010101',cst_pis:'01',cst_cofins:'01'}))).record
+  assert.deepEqual([regra.reducao_base_icms,regra.codigo_beneficio_fiscal],[33.33,'SP010101'])
+  await assert.rejects(as(()=>rulesRepo.saveFiscalRule(1,1,{nome:'Código errado',codigo_beneficio_fiscal:'SP01'})),/benefício/);await assert.rejects(as(()=>rulesRepo.saveFiscalRule(1,1,{nome:'Redução errada',reducao_base_icms:100})),/100/)
+  for(const [uf,municipio,onde] of [['SP','3550308','sp'],['MG','3106200','mg'],['MA','2111300','svan'],['MT','5103403','mt'],['SC','4205407','svrs']]){
+   await db.query(`UPDATE erp.configuracoes_fiscais SET endereco_uf=$1,endereco_codigo_municipio=$2,regime_tributario='lucro_presumido' WHERE empresa_id=1`,[uf,municipio])
+   const n=(await act((await create(await sale())).record,'emitir')).record;assert.equal(n.status,'emitida',uf);assert.equal(envios().at(-1).onde,onde)
+   assert.match(enviada(),/<cBenef>SP010101<\/cBenef>.*<ICMS20>.*<pRedBC>33.3300<\/pRedBC>/)
+  }
+  await as(()=>rulesRepo.deleteFiscalRule(1,1,Number(regra.id)))
+  await db.query(`UPDATE erp.configuracoes_fiscais SET endereco_uf=$1,endereco_codigo_municipio=$2,regime_tributario=$3 WHERE empresa_id=1`,[antes.endereco_uf,antes.endereco_codigo_municipio,antes.regime_tributario])
  })
 
  await check('excluir rascunho; outra empresa não vê as notas nem os XML',async()=>{

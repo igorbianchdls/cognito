@@ -14,7 +14,10 @@ export type IbsCbsItem={cst:string;classe:string;regular:null|{base:number;pUf:n
  simples:null|{pIbs:number|null;vIbs:number|null;pCbs:number;vCbs:number}}
 export type ItemCalculado={
  numero:number;dados:Row;frete:number;desconto:number;valor:number
- icms:{base:number;aliquota:number;valor:number}|null
+ /** ICMS próprio; a base já vem com a redução (percentual). */
+ icms:{base:number;reducao:number;aliquota:number;valor:number}|null
+ /** ICMS todo diferido (CST 51 com alíquota informada). */
+ diferido:{base:number;aliquota:number;valor:number}|null
  st:{mva:number;reducao:number;base:number;aliquota:number;valor:number}|null
  difal:{base:number;aliquotaDestino:number;interestadual:number;fcp:number;valorFcp:number;valorDestino:number}|null
  ipi:{cst:string;enquadramento:string;base:number;aliquota:number;valor:number}|null
@@ -33,7 +36,7 @@ export function ratear(valores:number[],total:number){
 // PIS/COFINS: até 28/02/2027 o grupo é obrigatório na NF-e; com a CBS cheia (março de 2027) deixa de existir.
 const PIS_COFINS_ATE='2027-02-28'
 const PADRAO_PIS_COFINS:Record<string,[number,number]>={lucro_presumido:[0.65,3],lucro_real:[1.65,7.6]}
-const CST_ICMS=['00','10','30','40','41','50','51','60','90'],CSOSN=['101','102','103','201','202','203','300','400','500','900']
+const CST_ICMS=['00','10','20','30','40','41','50','51','60','70','90'],CSOSN=['101','102','103','201','202','203','300','400','500','900']
 
 export function calcularNota(payload:Row,opcoes:{regime:string;dia:string;percentualTributos?:number|null}):{itens:ItemCalculado[];totais:TotaisNota;problemas:Problema[]}{
  const problemas:Problema[]=[],itens=(payload.items as Row[]??[]),entrada=n(payload.tipoOperacao)===0&&payload.tipoOperacao!==undefined
@@ -51,15 +54,16 @@ export function calcularNota(payload:Row,opcoes:{regime:string;dia:string;percen
   if(simples?!CSOSN.includes(csosn):!CST_ICMS.includes(cst)){
    if(csosn==='201')erro('csosn',`O CSOSN 201 do produto ${produto} (crédito do Simples com substituição tributária) ainda não é calculado pelo ERP. Fale com o contador sobre usar o 202.`)
    else if(simples)erro('csosn',`O CSOSN ${csosn||'(vazio)'} do produto ${produto} não é válido. Use 101, 102, 103, 202, 203, 300, 400, 500 ou 900.`)
-   else if(['20','70'].includes(cst))erro('cst',`O produto ${produto} está com CST ${cst} (base reduzida), que o ERP ainda não calcula. Fale com o contador sobre usar outro CST.`)
-   else erro('cst',`O CST ${cst||'(vazio)'} do produto ${produto} não é atendido. Use 00, 10, 30, 40, 41, 50, 51, 60 ou 90.`)
+   else erro('cst',`O CST ${cst||'(vazio)'} do produto ${produto} não é atendido. Use 00, 10, 20, 30, 40, 41, 50, 51, 60, 70 ou 90.`)
   }
-  const destaca=simples?csosn==='900'&&aliquota!=null&&aliquota>0:['00','10','90'].includes(cst)
+  const destaca=simples?csosn==='900'&&aliquota!=null&&aliquota>0:['00','10','20','70','90'].includes(cst),aceitaReducao=['20','70','90'].includes(cst)||csosn==='900',reducaoIcms=aceitaReducao?n(item.percentualReducaoBc):0
+  if(['20','70'].includes(cst)&&(reducaoIcms<=0||reducaoIcms>=100))erro('percentualReducaoBc',`O produto ${produto} está com CST ${cst} (base reduzida): informe no produto ou na regra fiscal o percentual de redução da base do ICMS, maior que 0 e menor que 100.`)
   const baseIcms=dinheiro(valor+(consumidor?ipi?.valor??0:0))
-  const icms=destaca?{base:baseIcms,aliquota:aliquota??0,valor:dinheiro(baseIcms*(aliquota??0)/100)}:null
+  const baseReduzida=dinheiro(baseIcms*(1-reducaoIcms/100)),icms=destaca?{base:baseReduzida,reducao:reducaoIcms,aliquota:aliquota??0,valor:dinheiro(baseReduzida*(aliquota??0)/100)}:null
+  const diferido=cst==='51'&&aliquota?{base:baseIcms,aliquota,valor:dinheiro(baseIcms*aliquota/100)}:null
   if(csosn==='101'&&(aliquota==null||aliquota<=0||aliquota>5))erro('csosn',`O CSOSN 101 do produto ${produto} dá crédito de ICMS: informe na alíquota de ICMS o percentual de crédito do Simples (até 5%) ou use o CSOSN 102.`)
   // ICMS-ST: a regra fiscal diz a MVA e a alíquota; aqui se calcula com frete e IPI na base.
-  const pedeSt=['10','30'].includes(cst)||['202','203'].includes(csosn),temSt=item.aliquotaIcmsSt!=null
+  const pedeSt=['10','30','70'].includes(cst)||['202','203'].includes(csosn),temSt=item.aliquotaIcmsSt!=null
   if(pedeSt&&!temSt)erro('st',`O produto ${produto} está com ${simples?`CSOSN ${csosn}`:`CST ${cst}`} (substituição tributária), mas nenhuma regra fiscal traz a MVA e a alíquota do ICMS-ST.`)
   let st:ItemCalculado['st']=null
   if(temSt){
@@ -91,12 +95,12 @@ export function calcularNota(payload:Row,opcoes:{regime:string;dia:string;percen
   const pis=contribuicao(item.cstPis,item.aliquotaPis,0),cofins=contribuicao(item.cstCofins,item.aliquotaCofins,1)
   const ibscbs=calcularIbsCbs(item,opcoes.regime,s(payload.tipoRegimeIbsCbs)==='1',valor,dinheiro((icms?.valor??0)+(difal?.valorDestino??0)+(difal?.valorFcp??0)+(pis?.valor??0)+(cofins?.valor??0)),mensagem=>erro('ibscbs',mensagem.replace('{produto}',produto)))
   const tributos=consumidor&&opcoes.percentualTributos!=null?dinheiro(valor*opcoes.percentualTributos/100):null
-  return {numero:i+1,dados:item,frete,desconto,valor,icms,st,difal,ipi,pis,cofins,ibscbs,tributos,total:dinheiro(valor+(st?.valor??0)+(ipi?.valor??0))}
+  return {numero:i+1,dados:item,frete,desconto,valor,icms,diferido,st,difal,ipi,pis,cofins,ibscbs,tributos,total:dinheiro(valor+(st?.valor??0)+(ipi?.valor??0))}
  })
  const soma=(campo:(item:ItemCalculado)=>number)=>dinheiro(calculados.reduce((total,item)=>total+campo(item),0))
  const comIbs=calculados.filter(item=>item.ibscbs),sn=comIbs.filter(item=>item.ibscbs!.simples)
  const nota=soma(item=>item.total),uf=soma(i=>i.ibscbs?.regular?.vUf??0),mun=soma(i=>i.ibscbs?.regular?.vMun??0),cbs=soma(i=>i.ibscbs?.regular?.vCbs??0)
- const totais:TotaisNota={produtos:soma(i=>n(i.dados.valorTotal)),frete:soma(i=>i.frete),desconto:soma(i=>i.desconto),baseIcms:soma(i=>i.icms?.base??0),icms:soma(i=>i.icms?.valor??0),
+ const totais:TotaisNota={produtos:soma(i=>n(i.dados.valorTotal)),frete:soma(i=>i.frete),desconto:soma(i=>i.desconto),baseIcms:soma(i=>i.icms?.base??i.diferido?.base??0),icms:soma(i=>i.icms?.valor??0),
   baseSt:soma(i=>i.st?.base??0),st:soma(i=>i.st?.valor??0),ipi:soma(i=>i.ipi?.valor??0),pis:soma(i=>i.pis?.valor??0),cofins:soma(i=>i.cofins?.valor??0),fcpDestino:soma(i=>i.difal?.valorFcp??0),icmsDestino:soma(i=>i.difal?.valorDestino??0),
   tributos:calculados.some(i=>i.tributos!==null)?soma(i=>i.tributos??0):null,nota,
   ibscbs:comIbs.length?{base:soma(i=>i.ibscbs?.regular?.base??0),uf,mun,ibs:dinheiro(uf+mun),cbs,temRegular:comIbs.some(i=>i.ibscbs!.regular),

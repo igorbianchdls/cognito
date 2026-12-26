@@ -61,7 +61,7 @@ Saem de uma venda confirmada (o simulador não emite). Ações da venda › "Not
 
 - Emissão em duas etapas: primeiro o número e o XML assinado são gravados; depois a nota vai à SEFAZ, fora da transação. Se a resposta se perder, a consulta pela chave resolve; se a SEFAZ não recebeu, o mesmo XML é reenviado.
 - Autorizada na hora, com protocolo. Cancelamento até 24 horas (NF-e) ou 30 minutos (NFC-e). Carta de correção só na NF-e, até 20, em `resposta_provedor.correcoes`.
-- Estados atendidos, contingência, prazos e códigos de recusa: [sefaz/README.md](sefaz/README.md).
+- Exigências de cada estado, contingência, prazos e códigos de recusa: [sefaz/README.md](sefaz/README.md).
 
 ## Devolução, inutilização e cancelamento da venda
 

@@ -5,6 +5,7 @@
 import {limparDocumento} from '../../../shared/cpfCnpj'
 import {findIbsCbsClassification,ibsCbsRates,IBSCBS_TAXED_CST} from '../../../shared/ibsCbs'
 import {codigoMunicipioIbge} from '../governo/municipiosIbge'
+import {ESTADOS} from '../sefaz/estados'
 import {matchFiscalRule,productWithRule,ruleItemFields} from './fiscalRules'
 
 type Row=Record<string,unknown>
@@ -17,7 +18,9 @@ const str=(value:unknown)=>String(value??'').trim()
 const SIMPLES=['simples_nacional','simples_nacional_excesso']
 const NFCE_CSOSN=['102','103','300','400','500']
 // CST do ICMS em que a alíquota é obrigatória.
-const CST_COM_ALIQUOTA=['00','10','20']
+const CST_COM_ALIQUOTA=['00','10','20','70']
+// CST com isenção, redução ou diferimento: parte dos estados pede o código de benefício fiscal (rejeição 930).
+const CST_COM_BENEFICIO=['20','30','40','41','50','51','70']
 // IBS/CBS no Simples (CRT 1 e 2) é obrigatório nas notas a partir de 2027; antes vai só se a empresa já configurou.
 const IBSCBS_SIMPLES_DESDE='2027-01-01'
 const SIMPLES_ACTIVITY=['01','02','03','04','90']
@@ -174,13 +177,17 @@ export function buildNfePayload(input:NfeInput){
    if(!/^\d{2}$/.test(cst))error(`itens[${index}].cst`,`Informe o CST do ICMS (ex.: 00) no produto ${label}: a empresa é do regime normal.`)
    else if(CST_COM_ALIQUOTA.includes(cst)&&product.aliquota_icms==null)error(`itens[${index}].aliquotaIcms`,`Informe a alíquota de ICMS no produto ${label} (exigida no CST ${cst}).`)
   }
+  // Tributado por inteiro (CST 00) não leva código de benefício nem redução (rejeição 928).
+  const beneficio=cst==='00'&&!simples&&!mei?'':str(product.codigo_beneficio_fiscal).toUpperCase(),reducao=product.reducao_base_icms==null?null:Number(product.reducao_base_icms)
+  if(!simples&&!mei&&cst==='00'&&(str(product.codigo_beneficio_fiscal)||reducao))warn(`itens[${index}].cst`,`O produto ${label} tem redução da base ou código de benefício fiscal, mas o CST 00 é de tributação integral: a nota sai sem eles. Se há benefício, confira o CST com o contador.`)
+  if(!simples&&!mei&&!beneficio&&CST_COM_BENEFICIO.includes(cst)&&ESTADOS[emitterUf]?.beneficioFiscal)warn(`itens[${index}].codigoBeneficio`,`O produto ${label} está com CST ${cst} e sem código de benefício fiscal: a SEFAZ de ${emitterUf} pode recusar a nota. Peça o código ao contador.`)
   const ibscbs=ibsCbsFor(product,label,index)
   const atividade=simplesRtc?(digits(product.codigo_atividade_simples)||digits(config.codigo_atividade_simples_padrao)):''
   if(simplesRtc&&!SIMPLES_ACTIVITY.includes(atividade))error(`itens[${index}].codigoAtividadeSimples`,`Informe o código de atividade do Simples no produto ${label} ou o padrão nos dados fiscais (ex.: 01 para revenda).`)
   const ean=digits(product.codigo_barras),unit=str(product.unidade_medida).toUpperCase().slice(0,6)||'UN'
   const pisCofins=digits(product.cst_pis_cofins)
   const discount=money(Number(item.desconto||0)+shares[index])
-  const ruled=ruleItemFields(rule,{net:money(gross[index]-discount),cst,csosn:simples||mei?csosn:'',aliquotaIcms:product.aliquota_icms==null?null:Number(product.aliquota_icms),nfce,
+  const ruled=ruleItemFields(rule,{net:money(gross[index]-discount),cst,csosn:simples||mei?csosn:'',aliquotaIcms:product.aliquota_icms==null?null:Number(product.aliquota_icms),reducaoIcms:['20','70','90'].includes(cst)||csosn==='900'?reducao??0:0,nfce,
    difalAplicavel:interestadual&&consumidorFinal===1&&indicator===9,label})
   for(const message of ruled.errors)error(`itens[${index}].regra`,message)
   taxExtra+=ruled.extra
@@ -188,7 +195,7 @@ export function buildNfePayload(input:NfeInput){
    unidade:unit,quantidade:item.quantidade,valorUnitario:item.valor_unitario,valorTotal:gross[index],...(discount>0?{desconto:discount}:{}),
    ...([8,12,13,14].includes(ean.length)?{ean}:{}),origem:Number(/^[0-8]$/.test(str(product.origem))?product.origem:0),
    ...(simples||mei?{csosn}:{cst}),...(product.aliquota_icms!=null?{aliquotaIcms:Number(product.aliquota_icms)}:{}),
-   ...(cest.length===7?{cest}:{}),...(pisCofins.length===2?{cstPis:pisCofins,cstCofins:pisCofins}:{}),...(ibscbs?{ibscbs}:{}),...(simplesRtc&&atividade?{codigoAtividadeSimples:atividade}:{}),...(ref?{nfeReferenciada:ref}:{}),
+   ...(beneficio?{codigoBeneficio:beneficio}:{}),...(reducao?{percentualReducaoBc:reducao}:{}),...(cest.length===7?{cest}:{}),...(pisCofins.length===2?{cstPis:pisCofins,cstCofins:pisCofins}:{}),...(ibscbs?{ibscbs}:{}),...(simplesRtc&&atividade?{codigoAtividadeSimples:atividade}:{}),...(ref?{nfeReferenciada:ref}:{}),
    ...ruled.fields,...(devolucao&&rule?.cfop?{cfop:str(rule.cfop)}:{})}
  })
  if(devolucao?.tipo==='compra'&&(simples||mei))warn('itens.csosn','Devolução de compra no Simples: confira com o contador o CSOSN (em geral 900) e o ICMS destacado na nota do fornecedor.')

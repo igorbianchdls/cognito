@@ -27,7 +27,7 @@ export function matchFiscalRule(rules:Row[],ctx:FiscalRuleContext):Row|null{
 export function productWithRule(product:Row,rule:Row|null):Row{
  if(!rule)return product
  const pick=(key:string,from=key)=>rule[from]!=null&&rule[from]!==''?{[key]:rule[from]}:{}
- return {...product,...pick('cfop'),...pick('cst_icms'),...pick('csosn'),...pick('aliquota_icms'),
+ return {...product,...pick('cfop'),...pick('cst_icms'),...pick('csosn'),...pick('aliquota_icms'),...pick('reducao_base_icms'),...pick('codigo_beneficio_fiscal'),
   ...(rule.ibscbs_classificacao?{ibscbs_cst:rule.ibscbs_cst,ibscbs_classificacao:rule.ibscbs_classificacao}:{})}
 }
 
@@ -35,7 +35,7 @@ export function productWithRule(product:Row,rule:Row|null):Row{
  * Campos do item que só a regra traz: ICMS-ST (base e valor calculados: (valor + IPI) × (1 + MVA) × (1 − redução) ×
  * alíquota ST − ICMS próprio), DIFAL (o provedor calcula com as alíquotas), IPI e PIS/COFINS com alíquota.
  */
-export function ruleItemFields(rule:Row|null,item:{net:number;cst:string;csosn:string;aliquotaIcms:number|null;nfce:boolean;difalAplicavel:boolean;label:string}){
+export function ruleItemFields(rule:Row|null,item:{net:number;cst:string;csosn:string;aliquotaIcms:number|null;reducaoIcms?:number;nfce:boolean;difalAplicavel:boolean;label:string}){
  const fields:Row={},errors:string[]=[]
  let extra=0
  if(!rule)return {fields,errors,extra}
@@ -53,7 +53,7 @@ export function ruleItemFields(rule:Row|null,item:{net:number;cst:string;csosn:s
   if(!ST_CST.includes(item.cst)&&!ST_CSOSN.includes(item.csosn))errors.push(`${name} tem ICMS-ST, mas o produto ${item.label} está com ${item.csosn?`CSOSN ${item.csosn}`:`CST ${item.cst}`}, que não é de substituição tributária (use CST 10/30/70/90 ou CSOSN 201/202/203/900).`)
   const reducao=num(rule.st_reducao_bc)??0
   const base=money((item.net+ipiValue)*(1+mva/100)*(1-reducao/100))
-  const own=money(item.net*(item.aliquotaIcms??0)/100)
+  const own=money(money(item.net*(1-(item.reducaoIcms??0)/100))*(item.aliquotaIcms??0)/100)
   const valor=Math.max(0,money(base*aliqSt/100-own))
   Object.assign(fields,{modalidadeBcSt:4,percentualMvaSt:mva,aliquotaIcmsSt:aliqSt,baseCalculoIcmsSt:base,valorIcmsSt:valor,...(reducao>0?{percentualReducaoBcSt:reducao}:{})})
   extra+=valor
@@ -73,6 +73,8 @@ export const FISCAL_RULE_TEMPLATES:Array<{id:string;nome:string;descricao:string
   regra:{nome:'Revenda para outro estado (Simples)',operacao:'venda',destino:'outro_estado',cfop:'6102',csosn:'102'}},
  {id:'difal-consumidor',nome:'Consumidor final de outro estado (DIFAL)',descricao:'Não contribuinte em outro estado: gera o DIFAL. Informe a alíquota interna do estado de destino.',
   regra:{nome:'Consumidor final de outro estado (DIFAL)',operacao:'venda',destino:'outro_estado',contribuinte:'nao_contribuinte',difal:true,aliquota_interestadual:12,aliquota_icms_uf_destino:18}},
+ {id:'base-reduzida',nome:'ICMS com base reduzida (regime normal)',descricao:'CST 20: informe o percentual de redução, a alíquota e, nos estados que exigem, o código de benefício fiscal.',
+  regra:{nome:'ICMS com base reduzida',operacao:'venda',destino:'mesmo_estado',cst_icms:'20',reducao_base_icms:33.33,aliquota_icms:18}},
  {id:'st-substituido',nome:'Mercadoria com ST já recolhida',descricao:'CFOP 5405 e CSOSN 500 (ICMS cobrado antes por substituição).',
   regra:{nome:'Mercadoria com ST já recolhida',operacao:'venda',destino:'mesmo_estado',cfop:'5405',csosn:'500'}},
  {id:'st-substituto',nome:'Venda com ICMS-ST (substituto)',descricao:'CFOP 5401/5403, CST 10 ou CSOSN 201: informe a MVA e a alíquota interna.',
