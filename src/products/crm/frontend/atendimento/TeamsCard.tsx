@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth, useOrganization } from '@clerk/nextjs'
-import { Card } from '@/products/analytics/frontend/ui'
+import { Card } from '@/products/plataforma/frontend/ui'
 import { deniedMessage, supabase } from '../data'
 
 type Team = { id: string; name: string; auto_assign: boolean; sla_minutes: number | null }

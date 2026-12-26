@@ -2,7 +2,7 @@
 // Relatório de vendas do CRM (pela API): metas do mês com o realizado, conversão por etapa, taxa de ganho, ciclo,
 // ticket médio, vendedores e motivos de perda.
 import { useState } from 'react'
-import { Card, Notice } from '@/products/analytics/frontend/ui'
+import { Card, Notice } from '@/products/plataforma/frontend/ui'
 import { crm, dinheiro, useCrm, useMembros } from '../api'
 
 type Rel = { periodo: { de: string; ate: string }; funil: { id: string; nome: string } | null; observacao?: string

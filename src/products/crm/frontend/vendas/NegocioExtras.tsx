@@ -3,7 +3,7 @@
 // de etapas e o orçamento/venda no ERP; e a aba Previsão (quanto deve entrar por mês).
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { Card, Notice } from '@/products/analytics/frontend/ui'
+import { Card, Notice } from '@/products/plataforma/frontend/ui'
 import { crm, dataHora, dinheiro, useCampos, useCrm, useMembros } from '../api'
 import { EditorCampos } from '../contatos/Campos'
 

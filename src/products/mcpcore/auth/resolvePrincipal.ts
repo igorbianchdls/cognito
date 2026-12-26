@@ -6,8 +6,8 @@ import { effectiveCapabilities } from '@/products/auth/server/accessPolicy'
 import { normalizeTimeZone } from '@/products/erp/shared/businessDate'
 import { PluginError, type PluginPrincipal, type PluginCompany } from '../shared/contracts'
 import type { PluginConfig } from '../shared/config'
-import { autenticarChave, pareceChave } from '@/products/analytics/server/chaves'
-import { AnalyticsError } from '@/products/analytics/server/pg'
+import { autenticarChave, pareceChave } from '@/products/plataforma/server/chaves'
+import { ErroApi } from '@/products/plataforma/server/pg'
 
 export type VerifiedOAuthToken = {
   subject: string; clientId: string; scopes: string[]; revoked: boolean; expired: boolean; expiration: number | null
@@ -165,7 +165,7 @@ export async function loadKeyPrincipal(chave: string, load: typeof loadPluginPri
   let k: Awaited<ReturnType<typeof autenticarChave>>
   try { k = await autenticarChave(chave) }
   catch (error) {
-    if (error instanceof AnalyticsError) {
+    if (error instanceof ErroApi) {
       if (error.status === 429) throw new PluginError('RATE_LIMITED', error.message, 429)
       throw new PluginError(error.status === 403 ? 'ACCESS_DENIED' : 'UNAUTHENTICATED', error.message, error.status === 403 ? 403 : 401, 'api-key')
     }

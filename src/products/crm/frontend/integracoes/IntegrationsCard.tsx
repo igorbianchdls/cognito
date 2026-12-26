@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useAuth } from '@clerk/nextjs'
-import { Card } from '@/products/analytics/frontend/ui'
+import { Card } from '@/products/plataforma/frontend/ui'
 import { deniedMessage, post, supabase } from '../data'
 
 type Provider = 'hotmart' | 'kiwify' | 'eduzz' | 'stripe'

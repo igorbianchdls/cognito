@@ -2,7 +2,7 @@
 // Modelos de e-mail em blocos: lista, editor (adicionar, mover, apagar blocos), prévia ao vivo com a marca e envio de
 // teste para o remetente.
 import { useMemo, useState } from 'react'
-import { Card, Notice, campoCls, perigo, primario, secundario } from '@/products/analytics/frontend/ui'
+import { Card, Notice, campoCls, perigo, primario, secundario } from '@/products/plataforma/frontend/ui'
 import { BLOCK_LABEL, STARTER_TEMPLATES, emailProblems, renderEmailHtml, type EmailBlock } from '../shared/email'
 import { chamar, useApi } from './api'
 import { useConfig } from './Configuracoes'

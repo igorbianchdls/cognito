@@ -168,15 +168,15 @@ try {
   })
 
   await check('Tokens: tabela com escopo e último uso, filtro, criar com validade e revogar', async () => {
-    // A API dos tokens é do Analytics (outro servidor): aqui respondida pela própria página do teste.
+    // A API dos tokens (/api/plataforma/chaves) não existe no servidor de teste: aqui respondida pela própria página do teste.
     const agora = Date.now(), dia = 86400000, iso = t => new Date(t).toISOString()
     const tokens = [
       { id: 't1', nome: 'Planilha do financeiro', prefixo: 'otto_sk_ab12', criado_por: 'u1', escopos: ['erp:leitura'], ultimo_uso: iso(agora - 3600000), revogada_em: null, expira_em: iso(agora + 30 * dia), created_at: iso(agora - 10 * dia) },
       { id: 't2', nome: 'Agente de vendas', prefixo: 'otto_sk_cd34', criado_por: 'u1', escopos: ['erp:leitura', 'erp:escrita', 'crm:leitura'], ultimo_uso: null, revogada_em: null, expira_em: null, created_at: iso(agora - 40 * dia) },
-      { id: 't3', nome: 'Script antigo', prefixo: 'otto_sk_ef56', criado_por: 'u1', escopos: ['analytics:leitura'], ultimo_uso: iso(agora - 20 * dia), revogada_em: null, expira_em: iso(agora - dia), created_at: iso(agora - 60 * dia) },
+      { id: 't3', nome: 'Script antigo', prefixo: 'otto_sk_ef56', criado_por: 'u1', escopos: ['crm:leitura'], ultimo_uso: iso(agora - 20 * dia), revogada_em: null, expira_em: iso(agora - dia), created_at: iso(agora - 60 * dia) },
     ]
     let corpo = null
-    await page.route('**/api/analytics/chaves**', async route => {
+    await page.route('**/api/plataforma/chaves**', async route => {
       const r = route.request(), m = r.url().match(/chaves\/(t\d+)$/)
       if (r.method() === 'GET') return route.fulfill({ json: { chaves: tokens } })
       if (r.method() === 'DELETE' && m) { tokens.find(t => t.id === m[1]).revogada_em = new Date().toISOString(); return route.fulfill({ json: { ok: true } }) }
@@ -214,7 +214,7 @@ try {
       await page.setViewportSize({ width: 390, height: 844 }); await abrir('/configuracoes/api')
       const largura = await page.evaluate(() => document.documentElement.scrollWidth); assert.ok(largura <= 395, 'rolagem lateral ' + largura)
       await page.screenshot({ path: resolve(shots, 'tokens-celular.png'), fullPage: true })
-    } finally { await page.setViewportSize({ width: 1440, height: 900 }); await page.unroute('**/api/analytics/chaves**') }
+    } finally { await page.setViewportSize({ width: 1440, height: 900 }); await page.unroute('**/api/plataforma/chaves**') }
   })
 
   await check('Busca do menu (Ctrl+K) acha uma aba e abre a tela certa', async () => {

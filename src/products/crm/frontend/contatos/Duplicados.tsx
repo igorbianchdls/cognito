@@ -2,7 +2,7 @@
 // Contatos que parecem a mesma pessoa (mesmo telefone, e-mail ou nome): escolha quem fica e junte os outros nele.
 import Link from 'next/link'
 import { useState } from 'react'
-import { Card, Notice } from '@/products/analytics/frontend/ui'
+import { Card, Notice } from '@/products/plataforma/frontend/ui'
 import { crm, data, useCrm } from '../api'
 
 type Contato = { id: string; nome: string; telefone?: string; email?: string; canais?: string[]; criado_em: string; empresa?: string }

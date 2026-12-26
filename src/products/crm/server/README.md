@@ -10,7 +10,7 @@ Organizado por domínio desde dezembro de 2026. Antes de criar um arquivo, veja 
 | `vendas/` | Negócios mexidos pelo sistema (`deals.ts`), regras automáticas (`regrasVendas.ts`), formulários de captura (`formularios.ts`), lembretes das atividades (`lembretes.ts`). |
 | `integracoes/` | Vendas das plataformas (Hotmart, Kiwify, Eduzz, Stripe: `sales.ts`), ponte com o ERP (`erp.ts`), webhooks de saída (`webhooksSaida.ts`). |
 | `relatorios/` | Relatórios do período (`reports.ts`). |
-| `api/` | API v1: o formato das operações e os ajudantes comuns (`operacao.ts`), a lista completa na ordem da documentação (`operacoes.ts`) e a execução (`apiV1.ts`). A lista que junta CRM, Automações e Anúncios, com a especificação OpenAPI, fica em `src/products/plataforma/server/apiV1.ts`. |
+| `api/` | API v1: o formato das operações e os ajudantes comuns (`operacao.ts`), a lista completa na ordem da documentação (`operacoes.ts`) e a execução (`apiV1.ts`). A lista que junta CRM e Automações, com a especificação OpenAPI, fica em `src/products/plataforma/server/apiV1.ts`. |
 
 ## Operações (API v1, conector, CLI)
 
