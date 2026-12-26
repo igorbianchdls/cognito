@@ -1,5 +1,5 @@
 {
- "date": "2026-12-25T09:50:46.643Z",
+ "date": "2026-12-26T17:46:43.262Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -7425,13 +7425,13 @@
   {
    "table_schema": "erp",
    "table_name": "configuracoes_fiscais",
-   "column_name": "notaas_projeto_id",
-   "data_type": "text",
-   "udt_name": "text",
+   "column_name": "proximo_numero_nfe",
+   "data_type": "integer",
+   "udt_name": "int4",
    "is_nullable": "YES",
    "column_default": null,
-   "numeric_precision": null,
-   "numeric_scale": null,
+   "numeric_precision": 32,
+   "numeric_scale": 0,
    "is_identity": "NO",
    "is_generated": "NEVER",
    "generation_expression": null
@@ -7439,13 +7439,27 @@
   {
    "table_schema": "erp",
    "table_name": "configuracoes_fiscais",
-   "column_name": "notaas_certificado_impressao",
-   "data_type": "text",
-   "udt_name": "text",
+   "column_name": "serie_nfce",
+   "data_type": "integer",
+   "udt_name": "int4",
    "is_nullable": "YES",
    "column_default": null,
-   "numeric_precision": null,
-   "numeric_scale": null,
+   "numeric_precision": 32,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "column_name": "proximo_numero_nfce",
+   "data_type": "integer",
+   "udt_name": "int4",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 32,
+   "numeric_scale": 0,
    "is_identity": "NO",
    "is_generated": "NEVER",
    "generation_expression": null
@@ -21998,6 +22012,132 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "notas_fiscais_xml",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_fiscais_xml",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_fiscais_xml",
+   "column_name": "nota_fiscal_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_fiscais_xml",
+   "column_name": "tipo",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_fiscais_xml",
+   "column_name": "sequencial",
+   "data_type": "smallint",
+   "udt_name": "int2",
+   "is_nullable": "NO",
+   "column_default": "1",
+   "numeric_precision": 16,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_fiscais_xml",
+   "column_name": "chave_acesso",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_fiscais_xml",
+   "column_name": "xml",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_fiscais_xml",
+   "column_name": "criado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_fiscais_xml",
+   "column_name": "criado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
    "table_name": "notas_recebidas",
    "column_name": "id",
    "data_type": "bigint",
@@ -22432,6 +22572,20 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "xml",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
    "table_name": "notas_recebidas_sincronizacoes",
    "column_name": "empresa_id",
    "data_type": "bigint",
@@ -22494,6 +22648,34 @@
    "udt_name": "timestamptz",
    "is_nullable": "NO",
    "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas_sincronizacoes",
+   "column_name": "ambiente",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas_sincronizacoes",
+   "column_name": "aguardar_ate",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
    "numeric_precision": null,
    "numeric_scale": null,
    "is_identity": "NO",
@@ -35575,22 +35757,6 @@
   {
    "schema": "erp",
    "table_name": "configuracoes_fiscais",
-   "name": "configuracoes_fiscais_notaas_certificado_impressao_check",
-   "type": "c",
-   "validated": true,
-   "definition": "CHECK (((notaas_certificado_impressao IS NULL) OR (notaas_certificado_impressao ~ '^[A-Fa-f0-9:]{20,200}$'::text)))"
-  },
-  {
-   "schema": "erp",
-   "table_name": "configuracoes_fiscais",
-   "name": "configuracoes_fiscais_notaas_projeto_id_check",
-   "type": "c",
-   "validated": true,
-   "definition": "CHECK (((notaas_projeto_id IS NULL) OR (notaas_projeto_id ~ '^[A-Za-z0-9_-]{1,100}$'::text)))"
-  },
-  {
-   "schema": "erp",
-   "table_name": "configuracoes_fiscais",
    "name": "configuracoes_fiscais_percentual_tributos_aproximado_check",
    "type": "c",
    "validated": true,
@@ -35611,6 +35777,22 @@
    "type": "c",
    "validated": true,
    "definition": "CHECK ((provedor ~ '^[a-z][a-z0-9_]{1,63}$'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "name": "configuracoes_fiscais_proximo_numero_nfce_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((proximo_numero_nfce >= 1) AND (proximo_numero_nfce <= 999999999)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "name": "configuracoes_fiscais_proximo_numero_nfe_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((proximo_numero_nfe >= 1) AND (proximo_numero_nfe <= 999999999)))"
   },
   {
    "schema": "erp",
@@ -35643,6 +35825,14 @@
    "type": "c",
    "validated": true,
    "definition": "CHECK ((serie_dps_governo_teste ~ '^([0-9]{1,4}|[0-4][0-9]{4})$'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "configuracoes_fiscais",
+   "name": "configuracoes_fiscais_serie_nfce_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((serie_nfce >= 0) AND (serie_nfce <= 889)))"
   },
   {
    "schema": "erp",
@@ -41142,6 +41332,78 @@
   },
   {
    "schema": "erp",
+   "table_name": "notas_fiscais_xml",
+   "name": "notas_fiscais_xml_chave_acesso_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((chave_acesso ~ '^[0-9]{6}[0-9A-Z]{12}[0-9]{26}$'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_fiscais_xml",
+   "name": "notas_fiscais_xml_criado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (criado_por) REFERENCES shared.usuarios(id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_fiscais_xml",
+   "name": "notas_fiscais_xml_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_fiscais_xml",
+   "name": "notas_fiscais_xml_empresa_id_nota_fiscal_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, nota_fiscal_id) REFERENCES erp.notas_fiscais(empresa_id, id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_fiscais_xml",
+   "name": "notas_fiscais_xml_empresa_id_nota_fiscal_id_tipo_chave_aces_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, nota_fiscal_id, tipo, chave_acesso, sequencial)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_fiscais_xml",
+   "name": "notas_fiscais_xml_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_fiscais_xml",
+   "name": "notas_fiscais_xml_sequencial_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((sequencial >= 1) AND (sequencial <= 999)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_fiscais_xml",
+   "name": "notas_fiscais_xml_tipo_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((tipo = ANY (ARRAY['nfe_assinada'::text, 'nfe_autorizada'::text, 'cancelamento'::text, 'carta_correcao'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_fiscais_xml",
+   "name": "notas_fiscais_xml_xml_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((length(xml) >= 50) AND (length(xml) <= 5000000)))"
+  },
+  {
+   "schema": "erp",
    "table_name": "notas_recebidas",
    "name": "notas_recebidas_atualizado_por_fkey",
    "type": "f",
@@ -41347,6 +41609,22 @@
    "type": "c",
    "validated": true,
    "definition": "CHECK (((tipo_operacao IS NULL) OR (length(tipo_operacao) <= 10)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas",
+   "name": "notas_recebidas_xml_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((length(xml) <= 5000000))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "notas_recebidas_sincronizacoes",
+   "name": "notas_recebidas_sincronizacoes_ambiente_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((ambiente = ANY (ARRAY['homologacao'::text, 'producao'::text])))"
   },
   {
    "schema": "erp",
@@ -48306,6 +48584,27 @@
   },
   {
    "schemaname": "erp",
+   "tablename": "notas_fiscais_xml",
+   "indexname": "notas_fiscais_xml_criado_por_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX notas_fiscais_xml_criado_por_idx ON erp.notas_fiscais_xml USING btree (criado_por)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "notas_fiscais_xml",
+   "indexname": "notas_fiscais_xml_empresa_id_nota_fiscal_id_tipo_chave_aces_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX notas_fiscais_xml_empresa_id_nota_fiscal_id_tipo_chave_aces_key ON erp.notas_fiscais_xml USING btree (empresa_id, nota_fiscal_id, tipo, chave_acesso, sequencial)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "notas_fiscais_xml",
+   "indexname": "notas_fiscais_xml_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX notas_fiscais_xml_pkey ON erp.notas_fiscais_xml USING btree (id)"
+  },
+  {
+   "schemaname": "erp",
    "tablename": "notas_recebidas",
    "indexname": "notas_recebidas_atualizado_por_idx",
    "tablespace": null,
@@ -52856,6 +53155,26 @@
   },
   {
    "schemaname": "erp",
+   "tablename": "notas_fiscais_xml",
+   "policyname": "inserir_nota_xml",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "INSERT",
+   "qual": null,
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.vendas.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "notas_fiscais_xml",
+   "policyname": "ler_nota_xml",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "SELECT",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.vendas.visualizar'::text)",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
    "tablename": "notas_recebidas",
    "policyname": "atualizar_nota_recebida",
    "permissive": "PERMISSIVE",
@@ -54809,6 +55128,14 @@
   {
    "schema": "erp",
    "relname": "notas_fiscais_totais",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "notas_fiscais_xml",
    "relrowsecurity": true,
    "relforcerowsecurity": false,
    "relkind": "r",
@@ -60464,6 +60791,18 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "notas_fiscais_xml",
+   "grantee": "erp_runtime",
+   "privilege_type": "INSERT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_fiscais_xml",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
    "table_name": "notas_recebidas",
    "grantee": "erp_runtime",
    "privilege_type": "INSERT"
@@ -61708,6 +62047,27 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "notas_recebidas",
+   "column_name": "xml",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas_sincronizacoes",
+   "column_name": "aguardar_ate",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "notas_recebidas_sincronizacoes",
+   "column_name": "ambiente",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
    "table_name": "notas_recebidas_sincronizacoes",
    "column_name": "atualizado_em",
    "grantee": "erp_runtime",
@@ -62581,6 +62941,12 @@
   },
   {
    "version": "20261225190000"
+  },
+  {
+   "version": "20261226100000"
+  },
+  {
+   "version": "20261227100000"
   },
   {
    "version": "m4b.sql"
