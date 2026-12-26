@@ -976,7 +976,6 @@ try {
     assert.equal((await criar('financeiro',dados(null))).status,403);assert.equal((await criar('compras',dados(null))).status,403)
     const cfg=(await call('/api/erp/notas-servico/configuracao',{token:'vendas'})).data.record;assert.equal(cfg.cnpj,'11222333000181')
     for(const path of ['notas-servico/configuracao','notas-servico/configuracao/provedor','notas-servico/configuracao/governo','notas-servico/configuracao/certificado'])assert.equal((await call('/api/erp/'+path,{token:'vendas',method:'PUT',body:{}})).status,403,path)
-    assert.equal((await call('/api/erp/notas-servico/configuracao/provedor',{token:'vendas',method:'POST',body:{}})).status,403)
     // Só as próprias vendas: a nota da venda de outra pessoa some da lista e responde "não encontrada".
     const other=await criar('owner-a',dados(null));assert.equal(other.status,201)
     await db.exec("UPDATE shared.usuarios_empresas SET escopo_vendas='proprias',vendedor_id=960 WHERE empresa_id=1 AND usuario_id=5")
@@ -1300,7 +1299,7 @@ try {
     assert.equal((await db.query('SELECT nome FROM erp.regras_fiscais WHERE id=$1 AND excluido_em IS NULL',[regraId])).rows[0]?.nome,'Regra HTTP A')
     // Notas recebidas: sem permissão de compras não vê nem sincroniza; a B não vê a nota da A.
     const [recebida]=(await db.query(`INSERT INTO erp.notas_recebidas(empresa_id,provedor,tipo,chave_acesso,emitente_documento,emitente_nome,numero,serie,valor_total,data_emissao)
-      VALUES(1,'notaas','nfe',$1,'11222333000181','Fornecedor HTTP','77','1',150,now()) RETURNING id`,['35261211222333000181550010000000771000000771'])).rows
+      VALUES(1,'governo_nacional','nfe',$1,'11222333000181','Fornecedor HTTP','77','1',150,now()) RETURNING id`,['35261211222333000181550010000000771000000771'])).rows
     assert.equal((await call('/api/erp/notas-recebidas',{token:'seller'})).status,403)
     assert.equal((await call('/api/erp/notas-recebidas',{method:'POST',token:'seller',body:{acao:'sincronizar'}})).status,403)
     assert.equal((await call('/api/erp/notas-recebidas/'+recebida.id,{method:'POST',token:'seller',body:{acao:'manifestar',evento:'ciencia'}})).status,403)

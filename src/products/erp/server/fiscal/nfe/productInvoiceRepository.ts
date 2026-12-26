@@ -95,8 +95,9 @@ function conferir(built:Montada,config:Row|null){
  const real=Boolean(config?.provedor&&config.provedor!==SIMULATOR)
  if(!config||!real)return {issues:[...built.issues],totais:built.totais}
  const {problemas,totais}=emissorDeProdutos(config.provedor).check({payload:built.payload as Row,emitente:config,emissao:new Date()})
- const conhecidos=new Set(built.issues.map(issue=>issue.mensagem))
- const issues:NfeIssue[]=[...built.issues,...problemas.filter(item=>!conhecidos.has(item.mensagem)).map(item=>({...item,gravidade:'erro' as const}))]
+ // O mesmo campo já apontado pelos cadastros não aparece de novo com o texto da SEFAZ.
+ const conhecidos=new Set(blocking(built.issues).map(issue=>issue.campo))
+ const issues:NfeIssue[]=[...built.issues,...problemas.filter(item=>!conhecidos.has(item.campo)).map(item=>({...item,gravidade:'erro' as const}))]
  return {issues,totais:blocking(issues).length?built.totais:{...built.totais,total:totais.nota}}
 }
 function assertPronta(issues:NfeIssue[]){

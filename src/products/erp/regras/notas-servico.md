@@ -1,9 +1,9 @@
 # Notas de serviço — NFS-e (NS)
 
-A NFS-e segue o provedor dos dados fiscais da empresa:
+A NFS-e segue o que está ligado nos dados fiscais da empresa:
 
 - **Simulador**: sem validade fiscal.
-- **Provedor real**: nota com validade fiscal, que sai **de graça pela API do governo** (Sefin Nacional) quando o município usa o Emissor Nacional e o certificado A1 está válido. Senão, sai pela Notaas.
+- **API do governo** (Sefin Nacional): nota com validade fiscal, sem custo. MEI e Simples em qualquer município; lucro presumido e real só em município do Emissor Nacional. Quando algo impede, a emissão é recusada com o motivo.
 
 As validações seguem o padrão da NFS-e Nacional (DPS).
 Caminhos relativos a `src/products/erp/server/`. Legenda no [README](README.md).
@@ -59,7 +59,7 @@ Detalhes em [`server/fiscal/governo/README.md`](../server/fiscal/governo/README.
 |---|---|---|---|---|
 | NS-30 | Cada NFS-e de empresa com provedor real tem rota `governo` ou `provedor`, decidida na criação e conferida antes do envio. O motivo fica na nota. Nota já aceita ou com envio incerto não troca de rota. | `fiscal/nfse/rotaEmissao.ts` → `decidirRota()`; `serviceInvoiceRepository.ts` → `confirmRoute()` | "Município no Emissor Nacional e certificado válido: emitida pela API do governo, sem custo." / evento `rota_alterada` | 🧪 `erp:fiscal-governo-smoke`, `erp:fiscal-governo-fluxo` |
 | NS-31 | Governo só com: chave geral ligada, certificado A1 válido do mesmo CNPJ, município no Emissor Nacional, percentual aproximado de tributos (salvo MEI) e, em produção, uma nota autorizada pelo governo em homologação. Com a rota forçada no governo, falta de certificado ou chave desligada bloqueia. | `decidirRota()` | "… A empresa escolheu emitir sempre pelo governo: ajuste em Configurações › Fiscal e certificado." | 🧪 |
-| NS-32 | Governo fora do ar: a nota fica aguardando e é consultada pela DPS. Nunca é reenviada pela Notaas. | `providers/governoNacional.ts` → `emit()` | — | 🧪 |
+| NS-32 | Governo fora do ar: a nota fica aguardando e é consultada pela DPS. Nunca é reenviada às cegas. | `providers/governoNacional.ts` → `emit()` | — | 🧪 |
 | NS-33 | Na rota do governo o ERP numera por série própria (900 em produção, 901 em homologação), diferente da série do provedor. | `prepareDps()`; `fiscal/settings.ts` | "As séries precisam ser diferentes entre si e da série do provedor …" | 🧪 |
 | NS-35 | NFS-e do governo com IBS/CBS (Ato Conjunto RFB/CGIBS 7/2026): obrigatório para competência a partir de 01/01/2027, ou 01/03/2027 nos subitens 1.03, 1.05, 1.09 e 16.01. Antes disso a nota sai com aviso. Quando o grupo vai, exige NBS, indicador da operação (menos CST 400, 410 e 820) e, se o consumo é no domicílio do cliente, o endereço dele. MEI só é avisado: sem os dados, a nota sai sem o grupo. | **`regras/notas-servico.ts` → `exigenciaIbsCbs()`**, chamada por `fiscal/governo/xmlDps.ts` e `fiscal/readiness.ts` | "Informe a classificação do IBS/CBS …" / "Informe o código NBS …" / "Escolha o indicador da operação …" / "Complete o endereço do cliente …" | 🧪 `erp:fiscal-governo-smoke`, `notas-servico.test.ts` |
 | NS-36 | O CNPJ pode ter letras nas 12 primeiras posições (CNPJ alfanumérico). Todo documento é limpo e conferido por um lugar só. | **`shared/cpfCnpj.ts`** | "CNPJ inválido." | 🧪 `notas-servico.test.ts`, `erp:fiscal-governo-smoke` |

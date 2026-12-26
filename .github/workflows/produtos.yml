@@ -67,6 +67,8 @@ jobs:
         run: node node_modules/playwright-core/cli.js install --with-deps chromium
       - name: Telas do ERP (cadastros, vendas, compras, financeiro, estoque, perfis)
         run: pnpm erp:telas-ui
+      - name: Notas de serviço pela API do governo (falsa, local)
+        run: pnpm erp:fiscal-governo-tela
       - name: Telas novas do fiscal (notas recebidas, todas as notas, lote, regras fiscais)
         run: pnpm erp:fiscal-telas-novas
       - name: Telas novas de operação (aprovações, fluxo projetado, cartões, empréstimos, lembretes, lotes, séries, entregas, painel)

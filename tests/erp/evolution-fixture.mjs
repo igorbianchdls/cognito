@@ -87,6 +87,9 @@ async function restoreCatalog(catalog = baseCatalog, alvo = db) {
   await db.exec('GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA erp TO erp_runtime,authenticated; GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA shared TO erp_runtime,authenticated;');
   // Como na produção: o papel das consultas ao ERP não acessa o esquema shared (as políticas usam as funções dele por dentro).
   await db.exec('REVOKE USAGE ON SCHEMA shared FROM erp_runtime');
+  // Migração que ainda não está na estrutura da produção guardada (some daqui quando o catálogo for gerado de novo).
+  if (catalog === baseCatalog && !catalog.rls.some(table => table.relname === 'notas_fiscais_xml'))
+    await db.exec(readFileSync(new URL('supabase/migrations/20261227100000_erp_nfe_sefaz.sql', root), 'utf8'));
 }
 
 

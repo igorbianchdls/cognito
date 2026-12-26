@@ -1,13 +1,13 @@
 # NFS-e pela API do governo (Sefin Nacional)
 
-A NFS-e sai **de graça pela API do governo** sempre que possível. Quando não dá, sai pelo provedor da empresa (Notaas). NF-e e NFC-e continuam sempre na Notaas.
+A NFS-e real do ERP sai sempre **pela API do governo**, sem custo por nota. NF-e e NFC-e de produto vão à SEFAZ: [../sefaz/README.md](../sefaz/README.md).
 
 Este README é o mapa para mudar qualquer coisa aqui. Leia a seção da parte que vai mexer antes de mexer.
 
 ## Sumário
 
 1. [Visão geral](#visão-geral)
-2. [Regra da rota](#regra-da-rota)
+2. [Quem pode emitir](#quem-pode-emitir)
 3. [Caminho de uma nota](#caminho-de-uma-nota)
 4. [Arquivos](#arquivos)
 5. [Referência da API](#referência-da-api)
@@ -29,66 +29,40 @@ O Sistema Nacional NFS-e tem dois serviços, os dois com autenticação mútua (
 - A **Sefin Nacional** recebe a DPS assinada e devolve a NFS-e na hora (síncrono). Também registra eventos, como o cancelamento.
 - O **ADN** (Ambiente de Dados Nacional) devolve a parametrização dos municípios. A API do DANFSe no ADN foi suspensa em 03/08/2026 (NT 008): o PDF é gerado pelo ERP (veja "DANFSe").
 
-Só emite pela Sefin quem é de município que **usa o Emissor Nacional**. Município com sistema próprio, como São Paulo, só compartilha as notas com o ADN. Para essas empresas a nota vai pela Notaas. A Notaas, nos municípios do Emissor Nacional, usa essa mesma API por trás.
+Só emite pela Sefin quem é de município que **usa o Emissor Nacional**. Município com sistema próprio, como São Paulo, só compartilha as notas com o ADN. MEI e Simples emitem pela Sefin em qualquer município; lucro presumido e real nesses municípios não são atendidos.
 
 Peças:
 
 - `provider` `governo_nacional` (`../providers/governoNacional.ts`): mesmo contrato dos outros provedores.
-- Rota por nota (`../nfse/rotaEmissao.ts`).
+- Quem pode emitir (`../nfse/rotaEmissao.ts`).
 - Esta pasta: leiaute, assinatura, HTTP, eventos, municípios e a configuração da tela.
 
-## Regra da rota
+## Quem pode emitir
 
-A rota é decidida pela função pura `decidirRota` (`../nfse/rotaEmissao.ts`), testada caso a caso em `tests/erp/fiscal-governo-smoke.ts`.
-
-Na criação da nota, a rota é lida das condições abaixo e gravada em `integracao_snapshot.rota` (`destino`, `motivo`, `decidida_em`). Antes do envio ela é conferida de novo (`confirmRoute`). Se mudou, a nota troca de provedor e ganha o evento `rota_alterada`.
-
-Uma nota que já foi aceita (tem `provedor_documento_id`), ou que tem envio incerto, nunca troca de rota. Ela fica no provedor em que nasceu para consultar, cancelar e baixar.
-
-Há dois jeitos de uma empresa chegar ao governo:
-
-- **Provedor "API do governo"** (`provedor = 'governo_nacional'`, escolhido no passo 3 da tela). É o padrão sugerido: a empresa não precisa de conta na Notaas. A NFS-e sai sempre pelo governo e nunca cai na Notaas. Quando algo impede (condições 3, 4, 6 a 10), a emissão fica **bloqueada** com o motivo. `nfse_rota` é ignorada. NF-e e NFC-e de produto não saem por aqui: pedem a Notaas.
-- **Provedor Notaas com `nfse_rota` automática**: a nota vai ao governo quando tudo está pronto e, senão, pela Notaas.
-
-MEI e ME/EPP do Simples (`mei`, `simples_nacional`, `simples_nacional_excesso`) emitem pelo Emissor Nacional em qualquer município, com ou sem sistema próprio da prefeitura (Resolução CGSN 169/2022 para o MEI; Resolução CGSN 191/2026 para o Simples, desde 1º/11/2026). Para esses regimes, as condições 6 a 8 não se aplicam e o município nem é consultado no ADN.
-
-A rota é avaliada nesta ordem. A primeira condição que valer decide:
+A regra é a função pura `decidirRota` (`../nfse/rotaEmissao.ts`), testada caso a caso em `tests/erp/fiscal-governo-smoke.ts`. Ela é lida na criação da nota, gravada em `integracao_snapshot.rota` (`destino`, `motivo`) e conferida de novo antes do envio (`confirmRoute`). A primeira condição que valer decide:
 
 | # | Condição | Resultado |
 |---|---|---|
-| 1 | Empresa no simulador | simulada (nada muda) |
-| 2 | `nfse_rota = 'provedor'` (não vale com o provedor "API do governo") | provedor |
-| 3 | `ERP_NFSE_GOVERNO_ATIVO=0` (chave geral) | provedor |
-| 4 | Sem certificado A1, certificado vencido ou de outro CNPJ | provedor |
-| 5 | `nfse_rota = 'governo'` (forçada), com a Notaas como provedor | governo |
-| 6 | Município não verificado (não vale para MEI e Simples) | provedor |
-| 7 | Município fora do Emissor Nacional (não vale para MEI e Simples) | provedor |
-| 8 | Regime fora de `regimes_permitidos` (ajuste manual; não vale para MEI e Simples) | provedor |
-| 9 | Sem percentual aproximado de tributos (não vale para MEI) | provedor |
-| 10 | Em produção, sem nenhuma NFS-e autorizada pelo governo em homologação | provedor |
-| 11 | Senão | **governo** |
+| 1 | Empresa no simulador | simulador |
+| 2 | `ERP_NFSE_GOVERNO_ATIVO=0` (chave geral) | bloqueada |
+| 3 | Sem certificado A1, certificado vencido ou de outro CNPJ | bloqueada |
+| 4 | Município não verificado (não vale para MEI e Simples) | bloqueada |
+| 5 | Município com sistema próprio (não vale para MEI e Simples) | bloqueada |
+| 6 | Regime fora de `regimes_permitidos` (ajuste manual; não vale para MEI e Simples) | bloqueada |
+| 7 | Sem percentual aproximado de tributos (não vale para MEI) | bloqueada |
+| 8 | Em produção, sem nenhuma NFS-e autorizada pelo governo em homologação | bloqueada |
+| 9 | Nenhuma das anteriores | governo |
 
-Com a rota forçada no governo (`'governo'`), as condições 3 e 4 bloqueiam a emissão com o motivo, em vez de mandar para o provedor. Com o provedor "API do governo", todas as condições de 3 a 10 bloqueiam.
+"Bloqueada" recusa a nota com o motivo; não há outro caminho de emissão. Exemplos:
 
-Exemplos:
-
-- **MEI em Jaboatão dos Guararapes, provedor "API do governo", homologação:** governo, mesmo com sistema próprio na prefeitura.
-- **MEI com provedor "API do governo" e certificado vencido:** bloqueada, com o motivo e a sugestão de ligar a Notaas.
-- **Simples, Recife, certificado ok, já testou em homologação:** governo.
-- **Lucro presumido, São Paulo (sistema próprio):** provedor, com o motivo "O município da empresa não emite pelo Emissor Nacional (tem sistema próprio)".
-- **Certificado venceu ontem:** provedor, com o motivo "O certificado digital da empresa venceu".
-- **Empresa acabou de ligar a produção e nunca emitiu pelo governo:** provedor, até a primeira nota autorizada pelo governo em homologação. Para isso, volte a homologação, emita uma nota e troque para produção.
-- **Governo fora do ar:** não muda a rota. A nota fica aguardando (veja [Incidentes](#incidentes)).
-
-Ativação gradual:
-
-- Empresa nova nasce em `automatico`, que é o default da coluna.
-- As que já existiam na migração ficaram em `provedor`. A tela mostra o aviso "Sua empresa pode emitir de graça…" com o botão "Usar a rota automática".
-- Depois do piloto, troque o default com uma migração (`UPDATE ... SET nfse_rota='automatico' WHERE nfse_rota='provedor'`), depois de avisar os clientes.
+- **MEI em Jaboatão dos Guararapes, homologação:** governo, mesmo com sistema próprio na prefeitura.
+- **Lucro presumido, São Paulo (sistema próprio):** bloqueada. A empresa emite pelo site da prefeitura.
+- **Certificado venceu ontem:** bloqueada até enviar o novo.
+- **Governo fora do ar:** a nota fica aguardando (veja [Incidentes](#incidentes)).
 
 ## Caminho de uma nota
 
-1. **Criar** (`createServiceInvoice`): com a empresa em provedor real, `rotaDaEmpresa` decide a rota. Com governo, a nota nasce com `provedor='governo_nacional'` e `integracao_snapshot.numeracao='erp'`.
+1. **Criar** (`createServiceInvoice`): com a emissão pelo governo ligada, `rotaDaEmpresa` confere se pode. A nota nasce com `provedor='governo_nacional'` e `integracao_snapshot.numeracao='erp'`.
 2. **Emitir** (`realAction`):
    - `confirmRoute`.
    - `prepareDps`: série do governo, número sequencial com trava e as regras do governo via `montarXmlDps`. O que o governo recusaria vira erro 422 antes do envio.
@@ -102,7 +76,7 @@ Ativação gradual:
 4. **Arquivos oficiais** (`fetchOfficialDocuments`):
    - XML por `GET /nfse/{chave}`.
    - PDF (DANFSe) gerado pelo ERP a partir do XML guardado (`../pdf/danfse.ts`). Não chama o governo nem precisa do certificado. Onde não dá para gravar (consulta só de leitura), o PDF é montado na hora do XML guardado: o mesmo XML dá o mesmo DANFSe.
-   - Os dois ficam guardados no bucket `erp-fiscal`, como os da Notaas. Depois do cancelamento, sai outro DANFSe (`NFSe-<n>-cancelada.pdf`) com a marca CANCELADA; o primeiro continua guardado.
+   - Os dois ficam guardados no bucket `erp-fiscal`. Depois do cancelamento, sai outro DANFSe (`NFSe-<n>-cancelada.pdf`) com a marca CANCELADA; o primeiro continua guardado.
 5. **Consultar** (botão ou consulta automática a cada minuto para notas paradas há mais de 10 min):
    - Envio incerto: refaz o `emit`, e o passo 3 acha a nota pela DPS.
    - Pedido de cancelamento pendente: confere `GET /nfse/{chave}/eventos/101101/1`.
@@ -120,15 +94,15 @@ Ativação gradual:
 | `municipiosIbge.ts` | Código IBGE → nome e UF dos 5.571 municípios (lista do IBGE, gerada), para o DANFSe mostrar o nome que o XML às vezes não traz. |
 | `../pdf/danfse.ts` | DANFSe v2.0 no leiaute da NT 008, uma página A4, com logotipo (`../pdf/logoNfse.ts`) e QR Code da consulta pública. |
 | `municipios.ts` | Adesão do município (ADN, cache de 24 h em `erp.nfse_municipios`). |
-| `configuracao.ts` | Tela "NFS-e pela API do governo": ler e salvar rota, séries, IM, percentual; situação e notas do mês. |
+| `configuracao.ts` | Tela "NFS-e pela API do governo": ler e salvar séries, IM e percentual; situação e notas do mês. |
 | `esquemas/` | XSD oficiais 1.02. São usados pelos testes (xmllint), não em produção. |
 | `../providers/governoNacional.ts` | Adapter (emit, consult, cancel, download, validate). |
-| `../nfse/rotaEmissao.ts` | Regra da rota e a chave geral. |
+| `../nfse/rotaEmissao.ts` | Quem pode emitir e a chave geral. |
 
 Banco: migração `supabase/migrations/20261214100000_erp_nfse_governo.sql`.
 
 - Colunas em `erp.configuracoes_fiscais`:
-  - `nfse_rota`, `serie_dps_governo`, `serie_dps_governo_teste`, `governo_informar_im` e `percentual_tributos_aproximado`.
+  - `serie_dps_governo`, `serie_dps_governo_teste`, `governo_informar_im` e `percentual_tributos_aproximado`.
 - Tabela `erp.nfse_municipios`.
 - Trigger de integridade: aceita `provedor='governo_nacional'` em NFS-e de empresa com provedor real.
 
@@ -230,7 +204,7 @@ Quando o governo publicar uma versão nova (Notas Técnicas em gov.br/nfse):
 5. Emita uma nota em homologação com uma empresa real antes de publicar.
 6. Anote no [Histórico de mudanças](#histórico-de-mudanças).
 
-Se uma mudança do governo quebrar a emissão em produção antes da correção, desligue a rota (veja [Incidentes](#incidentes)).
+Se uma mudança do governo quebrar a emissão em produção antes da correção, desligue a emissão (veja [Incidentes](#incidentes)).
 
 ## Certificado
 
@@ -242,14 +216,13 @@ O ERP usa o mesmo A1 que a empresa envia em Configurações › Fiscal e certifi
 
 **Renovação:**
 
-- O certificado fica em dois lugares: aqui, para o governo, e no painel da Notaas, para o resto.
 - Ao renovar, envie nos dois. A tela lembra isso quando o certificado está vencendo.
-- Vencido aqui, a rota volta sozinha para a Notaas.
+- Vencido, a emissão para até enviar o novo.
 
 ## Municípios
 
 - `municipioNfse` consulta a parametrização do ADN de produção com o certificado da empresa e guarda o resultado em `erp.nfse_municipios` por 24 h.
-- A decisão usa `aderente_emissor_nacional`. Falha de rede mantém o último valor conhecido. Sem nenhum valor, a rota vai para a Notaas.
+- A decisão usa `aderente_emissor_nacional`. Falha de rede mantém o último valor conhecido. Sem nenhum valor, a emissão espera a verificação (só para lucro presumido e real).
 - O botão "Verificar agora" da tela força a consulta.
 
 **Ajuste manual:**
@@ -268,28 +241,28 @@ O ERP usa o mesmo A1 que a empresa envia em Configurações › Fiscal e certifi
 ## Numeração
 
 - Na API do governo quem numera é o ERP, por série, sem reinício.
-- Série padrão: `900` em produção e `901` em homologação. As duas ficam separadas da série do provedor (`serie_dps`) e são diferentes entre si: o banco recusa séries iguais.
+- Série padrão: `900` em produção e `901` em homologação. As duas ficam separadas da série do simulador (`serie_dps`) e são diferentes entre si: o banco recusa séries iguais.
 - O governo aceita a faixa 1–49999 como aplicativo próprio.
 - DPS recusada não consome o número, e o reenvio usa o mesmo.
 - O índice único `(empresa_id, serie_dps, numero_dps)` impede número repetido.
 
 ## Ligar para uma empresa
 
-1. Dados fiscais completos, empresa no provedor real (Notaas) e certificado A1 enviado na tela.
+1. Dados fiscais completos, certificado A1 enviado na tela e emissão pelo governo ligada.
 2. Na seção "NFS-e pela API do governo":
    - Rota automática.
    - Percentual aproximado de tributos, que o contador informa.
    - Inscrição municipal só se a prefeitura cadastrou a empresa no CNC.
-3. Em homologação, emita uma nota de teste. A rota mostra "governo" e a nota é autorizada na produção restrita do governo.
+3. Em homologação, emita uma nota de teste. A nota é autorizada na produção restrita do governo.
 4. Troque para produção. A partir daí as notas saem pelo governo.
 
-A tela mostra as notas do mês por rota. Com `ERP_NFSE_CUSTO_PROVEDOR` (reais por nota na Notaas, ex. `0,50`), mostra também a economia estimada.
+A tela mostra quantas notas de serviço saíram no mês.
 
 ## Incidentes
 
 **Governo fora do ar ou lento:**
 
-- A nota fica "aguardando" com envio incerto. Não reenvie e não troque para a Notaas.
+- A nota fica "aguardando" com envio incerto. Não reenvie.
 - A consulta automática (a cada minuto, para notas paradas há mais de 10 min) pergunta `GET /dps/{id}`:
   - Se a nota existe, aplica a nota existente.
   - Se não existe, envia de novo a mesma DPS, com o mesmo Id e o mesmo número.
@@ -297,8 +270,8 @@ A tela mostra as notas do mês por rota. Com `ERP_NFSE_CUSTO_PROVEDOR` (reais po
 
 **Mudança do governo quebrou a integração** (rejeição em massa, assinatura recusada E0714, leiaute novo):
 
-1. Defina `ERP_NFSE_GOVERNO_ATIVO=0` na Vercel e faça redeploy. As notas novas e os rascunhos voltam para a Notaas, com o motivo na nota.
-2. As notas já emitidas pelo governo continuam no governo para consultar e cancelar. A chave geral só muda a rota de notas não enviadas.
+1. Defina `ERP_NFSE_GOVERNO_ATIVO=0` na Vercel e faça redeploy. As notas novas são recusadas com o motivo; os rascunhos esperam.
+2. As notas já emitidas pelo governo continuam no governo para consultar e cancelar. A chave geral só para as notas não enviadas.
 3. Corrija seguindo [Atualizar o leiaute](#atualizar-o-leiaute-xsd-ou-as-regras), teste em homologação e remova a variável.
 
 **Certificado recusado** (`CERTIFICADO_RECUSADO`, E0715): confira a validade e a cadeia ICP-Brasil, e peça à empresa para reenviar o .pfx.
@@ -315,16 +288,16 @@ Logs: escopo `erp.fiscal.governo.*` e `erp.fiscal.documentos`.
   - XML de cada regime validado contra o XSD 1.02 com xmllint, quando instalado.
   - Assinatura conferida e XML adulterado recusado.
   - Cancelamento.
-  - Cada linha da regra da rota.
+  - Cada linha da regra de quem pode emitir.
 - `npm run erp:fiscal-governo-fluxo` (PGlite com o catálogo da produção e as migrações novas, governo falso em HTTP local via `ERP_NFSE_GOVERNO_URL`). Cobre:
-  - rota automática e os motivos;
+  - o que impede a emissão e os motivos;
   - certificado e município;
   - emissão síncrona e arquivos oficiais;
   - governo fora do ar e consulta;
   - recusa e reenvio;
   - cancelamento;
   - chave geral;
-  - troca de rota antes do envio;
+  - chave geral e município com sistema próprio;
   - consulta automática;
   - pendências do conector.
 
@@ -346,6 +319,7 @@ Esses testes não substituem o teste real: a primeira nota de cada empresa em ho
 
 | Data | Mudança |
 |---|---|
+| 2026-12-26 | A Notaas saiu do ERP: a NFS-e real só sai pelo governo. `nfse_rota` e `ERP_NFSE_CUSTO_PROVEDOR` deixaram de ser usados; o que antes ia para a Notaas agora é recusado com o motivo. |
 | 2026-12-25 | IBS/CBS obrigatório por data (Simples e regime normal), com NBS, indicador da operação e endereço do cliente conferidos antes do envio; CNPJ com letras; município do cliente achado pela cidade e UF. |
 | 2026-12-16 | Cancelamento aceita a chave de acesso real, que tem letras (`TSChaveNFSe`: `[0-9]{9}[0-9A-Z]{14}[0-9]{22}[0-9A-Z]{4}[0-9]`); antes exigia só dígitos e recusava toda nota real. E0014 de uma DPS que o governo autorizou (visto na produção restrita) resolve como emitida. |
 | 2026-12-16 | Consulta da DPS com o id de 42 dígitos (com o prefixo "DPS" o governo respondia E2400 e a checagem de reenvio não funcionava). Número de DPS já usado fora do ERP: a nota falha com `DPS_NUMERO_EM_USO` e a próxima emissão usa o número seguinte; E0014 no envio confere de novo a DPS. |

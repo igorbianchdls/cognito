@@ -1,14 +1,15 @@
 // Uso: npm run erp:fiscal-telas-novas (precisa do Chromium do Playwright).
-// Abre as telas novas do fiscal de verdade (servidor do ERP em modo de teste, banco em memória) com uma Notaas falsa
+// Abre as telas novas do fiscal de verdade (servidor do ERP em modo de teste, banco em memória) com uma SEFAZ falsa
 // local: Notas recebidas (sincronizar, ciência, importar como compra), Todas as notas (filtros, pacote do contador,
-// NF-e em lote com erro mostrado por venda) e Regras fiscais (modelo → salvar, alterar, excluir).
+// NF-e em lote com erro mostrado por venda), NF-e pela tela da venda (emitir, corrigir, cancelar) e Regras fiscais (modelo → salvar, alterar, excluir).
 // Capturas em .cache/erp-ui/fiscal-novas/.
-import {createServer} from 'node:http'
 import {spawn,execFileSync} from 'node:child_process'
 import {createInterface} from 'node:readline'
 import {createRequire} from 'node:module'
 import {mkdirSync} from 'node:fs'
 import {randomBytes,randomUUID} from 'node:crypto'
+import {certificadoDeTeste} from './governo-falso.mjs'
+import {notaDeFornecedor,sefazFalsa} from './sefaz-falsa.mjs'
 
 const ROOT=process.cwd(),OUT=process.argv[2]||ROOT+'/.cache/erp-ui/fiscal-novas'
 mkdirSync(OUT,{recursive:true})
@@ -17,35 +18,19 @@ const require=createRequire(ROOT+'/package.json')
 let chromium,launchOptions={}
 try{({chromium}=require('playwright'))}catch{({chromium}=require('playwright-core'));if(process.env.ERP_UI_CHROMIUM)launchOptions={executablePath:process.env.ERP_UI_CHROMIUM}}
 
-// ---------- Notaas falsa: aviso, NF-e (emitir) e notas recebidas com manifestação
+// ---------- SEFAZ falsa: notas recebidas (duas de um fornecedor) e emissão
 const hoje=new Date(Date.now()-3*3600e3).toISOString().slice(0,10)
 const chave=n=>'26'+hoje.slice(2,4)+hoje.slice(5,7)+'33000167000101'+'55'+'001'+String(n).padStart(9,'0')+'1'+'87654321'+'0'
-const xml=n=>`<nfeProc><NFe><infNFe Id="NFe${chave(n)}"><ide><nNF>${n}</nNF><serie>1</serie><tpAmb>2</tpAmb><dhEmi>${hoje}T09:00:00-03:00</dhEmi></ide><emit><CNPJ>33000167000101</CNPJ><xNome>Fornecedor Tela SA</xNome><enderEmit><xMun>Recife</xMun></enderEmit></emit><dest><CNPJ>11444777000161</CNPJ><xNome>Empresa Teste Ltda</xNome></dest><det nItem="1"><prod><cProd>F-1</cProd><xProd>Parafuso</xProd><NCM>73181500</NCM><CFOP>5102</CFOP><uCom>UN</uCom><qCom>10</qCom><vUnCom>12</vUnCom><vProd>120</vProd><vDesc>0</vDesc></prod><imposto><ICMS><ICMSSN102><CSOSN>102</CSOSN></ICMSSN102></ICMS></imposto></det><total><ICMSTot><vProd>120</vProd><vNF>120</vNF></ICMSTot></total></infNFe></NFe><protNFe><infProt><cStat>100</cStat><nProt>1</nProt><chNFe>${chave(n)}</chNFe></infProt></protNFe></nfeProc>`
-const recebida=(n,valor)=>({item:{tipo:'nfe',chaveAcesso:chave(n),papelEmpresa:'destinatario',emitente:{documento:'33.000.167/0001-01',nome:'Fornecedor Tela SA'},serie:'1',numero:String(n),
- dhEmissao:`${hoje}T09:00:00-03:00`,valorTotal:valor,nsu:String(n),nfe:{tipoOperacao:'1',finalidade:'1'}},eventos:[],xml:xml(n),ciencia:false})
-const notaas={recebidas:[recebida(701,120),recebida(702,80)],invoices:new Map(),log:[]}
-const fake=createServer(async(req,res)=>{
- let raw='';for await(const c of req)raw+=c
- const body=raw?JSON.parse(raw):undefined,url=new URL(req.url,'http://x'),path=url.pathname.replace('/api/v1','')
- notaas.log.push(`${req.method} ${path}`)
- const send=(status,data,type='application/json')=>{res.writeHead(status,{'content-type':type});res.end(type==='application/json'?JSON.stringify(data):data)}
- if(req.headers['x-api-key']!=='ntaas_chave_valida_123')return send(401,{error:'Invalid API key'})
- if(path==='/webhooks/endpoints'&&req.method==='POST')return send(201,{id:'wh_'+notaas.log.length})
- if(path==='/nfe/emitir'){const id=randomUUID();notaas.invoices.set(id,{id,status:'queued'});return send(202,{queued:true,invoiceId:id,status:'queued'})}
- if(path==='/recebidas'&&req.method==='GET')return send(200,{items:notaas.recebidas.map(r=>({...r.item,nivelDetalhe:r.ciencia?'completo':'resumo',eventos:r.eventos})),nextCursor:null})
- const m=path.match(/^\/recebidas\/nfe\/(\d{44})\/(xml|eventos)$/)
- if(m){const r=notaas.recebidas.find(x=>x.item.chaveAcesso===m[1]);if(!r)return send(404,{error:'not found'})
-  if(m[2]==='xml')return r.ciencia?send(200,r.xml,'application/xml'):send(409,{error:'Apenas resumo'})
-  r.eventos.push({tpEvento:body.tpEvento});if(['210210','210200'].includes(body.tpEvento))r.ciencia=true
-  return send(200,{success:true,cStat:'135',xMotivo:'Evento registrado e vinculado a NF-e',nProt:'1262600099'+body.tpEvento.slice(-2)})}
- send(404,{error:'rota'})
-})
-await new Promise(r=>fake.listen(0,'127.0.0.1',r))
-const NOTAAS=`http://127.0.0.1:${fake.address().port}/api/v1`
+const itens=valor=>`<det nItem="1"><prod><cProd>F-1</cProd><xProd>Parafuso</xProd><NCM>73181500</NCM><CFOP>5102</CFOP><uCom>UN</uCom><qCom>1</qCom><vUnCom>${valor}</vUnCom><vProd>${valor}</vProd><vDesc>0</vDesc></prod><imposto><ICMS><ICMSSN102><CSOSN>102</CSOSN></ICMSSN102></ICMS></imposto></det>`
+const sefaz=await sefazFalsa()
+for(const [n,valor] of [[701,120],[702,80]]){
+ const doc=notaDeFornecedor({chave:chave(n),emitente:'33000167000101',destinatario:'11444777000161',nome:'Fornecedor Tela SA',numero:n,valor,emissao:`${hoje}T09:00:00-03:00`,itens:itens(valor)})
+ sefaz.completas.set(chave(n),doc);sefaz.distribuicao.push({esquema:'resNFe_v1.01.xsd',xml:doc.resumo})
+}
 
 // ---------- servidor do ERP em modo de teste com as telas reais
 execFileSync(process.execPath,['tests/erp/telas-ui-build.mjs'],{cwd:ROOT,stdio:'inherit'})
-const env={...process.env,NOTAAS_API_URL:NOTAAS,ERP_FISCAL_CERT_KEY:randomBytes(32).toString('base64'),ERP_FISCAL_WEBHOOK_BASE_URL:'https://app.test'}
+const env={...process.env,ERP_SEFAZ_URL:sefaz.url,ERP_RESPONSAVEL_TECNICO_CNPJ:'11222333000181',ERP_RESPONSAVEL_TECNICO_CONTATO:'Suporte',ERP_RESPONSAVEL_TECNICO_EMAIL:'suporte@example.invalid',ERP_RESPONSAVEL_TECNICO_TELEFONE:'8133334444',ERP_FISCAL_CERT_KEY:randomBytes(32).toString('base64')}
 for(const k of ['PGHOST','INBOX_TEST_DB_URL','WORKSPACE_TEST_DB_URL','NODE_USE_ENV_PROXY'])delete env[k]
 const server=spawn(process.execPath,['tests/erp/api-http-smoke.mjs','--serve-ui'],{cwd:ROOT,env,stdio:['ignore','pipe','pipe']})
 const serverLog=[];server.stderr.on('data',d=>serverLog.push(String(d)))
@@ -66,23 +51,23 @@ const linha=texto=>page.getByRole('row').filter({hasText:texto}).first()
 const acao=async(texto,item)=>{await linha(texto).getByRole('button',{name:'Ações'}).click();await page.getByRole('menuitem',{name:item}).click()}
 const confirmar=async()=>{await page.getByRole('button',{name:/^(Confirmar|Excluir)$/}).last().click()}
 try{
- // Empresa com dados fiscais, Notaas ligada (chave + homologação) e uma venda confirmada para o lote.
- ok(await api('/api/erp/notas-servico/configuracao',{method:'PUT',body:JSON.stringify({cnpj:'11444777000161',razao_social:'Empresa Teste Ltda',inscricao_municipal:'12345',regime_tributario:'simples_nacional',
+ // Empresa com dados fiscais, emissão pelo governo ligada (homologação) e uma venda confirmada para o lote.
+ ok(await api('/api/erp/notas-servico/configuracao',{method:'PUT',body:JSON.stringify({cnpj:'11444777000161',razao_social:'Empresa Teste Ltda',inscricao_municipal:'12345',regime_tributario:'simples_nacional',inscricao_estadual:'0123456789',
   endereco_codigo_municipio:'2611606',endereco_municipio:'Recife',endereco_uf:'PE',endereco_cep:'50000000',endereco_logradouro:'Av. B',endereco_numero:'1',endereco_bairro:'Centro'})}),'dados fiscais')
- ok(await api('/api/erp/notas-servico/configuracao/provedor',{method:'POST',body:JSON.stringify({provedor:'notaas',chave:'ntaas_chave_valida_123'})}),'chave da Notaas')
- ok(await api('/api/erp/notas-servico/configuracao/provedor',{method:'PUT',body:JSON.stringify({provedor:'notaas',ambiente:'homologacao'})}),'provedor')
+ ok(await api('/api/erp/notas-servico/configuracao/certificado',{method:'PUT',body:JSON.stringify({arquivo_base64:certificadoDeTeste('11444777000161').toString('base64'),senha:'segredo'})}),'certificado')
+ ok(await api('/api/erp/notas-servico/configuracao/provedor',{method:'PUT',body:JSON.stringify({provedor:'governo_nacional',ambiente:'homologacao'})}),'provedor')
  const venda=ok(await api('/api/erp/vendas',{method:'POST',headers:{'Idempotency-Key':randomUUID()},body:JSON.stringify({values:{cliente_id:101,data_venda:hoje,data_vencimento:hoje,categoria_id:102,conta_financeira_id:101,
   itens:[{tipo:'produto',item_id:101,quantidade:1,valor_unitario:20}]}})}),'venda').record
  ok(await api(`/api/erp/vendas/${venda.id}/confirmar`,{method:'POST',body:JSON.stringify({values:{expectedVersion:Number(venda.versao)}})}),'confirmar venda')
 
- await passo('notas recebidas: abre e sincroniza sozinha com o provedor',async()=>{
+ await passo('notas recebidas: abre e busca sozinha na SEFAZ',async()=>{
   await page.goto(base+'/erp/compras/notas-recebidas');await page.waitForLoadState('networkidle')
   await linha('701').waitFor({timeout:20000});await linha('702').waitFor();await shot('recebidas-lista')
  })
  await passo('notas recebidas: ciência da operação registrada',async()=>{
   await acao('701','Ciência da operação');await confirmar()
   await page.getByText('Manifestação registrada.').waitFor({timeout:15000});await linha('701').getByText(/Ciência/).first().waitFor()
-  if(!notaas.recebidas[0].eventos.some(e=>e.tpEvento==='210210'))throw new Error('evento 210210 não chegou ao provedor')
+  if(!sefaz.eventos.get(chave(701))?.some(e=>e.tipo==='210210'))throw new Error('evento 210210 não chegou à SEFAZ')
  })
  await passo('notas recebidas: importar como compra',async()=>{
   await acao('701','Importar como compra')
@@ -112,6 +97,22 @@ try{
   const texto=await dialog().innerText();if(!new RegExp(`Venda ${venda.numero}`).test(texto))throw new Error('resultado sem a venda: '+texto.slice(0,300))
   await dialog().getByRole('button',{name:'Fechar'}).last().click()
  })
+ await passo('venda: NF-e emitida pela tela, com carta de correção e cancelamento',async()=>{
+  const cliente=ok(await api('/api/erp/clientes',{method:'POST',body:JSON.stringify({values:{nome:'Loja da Tela Ltda',documento:'11222333000181',tipo_pessoa:'juridica',email:'loja@example.invalid',indicador_inscricao_estadual:'contribuinte',inscricao_estadual:'0321418140',cep:'50010000',logradouro:'Rua A',numero:'10',bairro:'Centro',cidade:'Recife',uf:'PE'}})}),'cliente').record
+  const produto=ok(await api('/api/erp/produtos',{method:'POST',body:JSON.stringify({values:{nome:'Cadeira da tela',sku:'CAD-T',preco_venda:250,controla_estoque:'nao',unidade_medida:'UN',ncm:'94017100',origem:'0',cfop:'5102',csosn:'102'}})}),'produto').record
+  const v=ok(await api('/api/erp/vendas',{method:'POST',headers:{'Idempotency-Key':randomUUID()},body:JSON.stringify({values:{cliente_id:Number(cliente.id),data_venda:hoje,data_vencimento:hoje,categoria_id:102,conta_financeira_id:101,itens:[{tipo:'produto',item_id:Number(produto.id),quantidade:2,valor_unitario:250}]}})}),'venda').record
+  ok(await api(`/api/erp/vendas/${v.id}/confirmar`,{method:'POST',body:JSON.stringify({values:{expectedVersion:Number(v.versao)}})}),'confirmar')
+  await page.goto(base+'/erp/vendas/pedidos');await page.waitForLoadState('networkidle')
+  await acao(v.numero,'Nota fiscal (NF-e)');await dialog().getByText('Cadeira da tela').waitFor({timeout:15000});await shot('nfe-previa')
+  await dialog().getByRole('button',{name:'Emitir NF-e',exact:true}).click()
+  await dialog().getByText(/NF-e nº 1/).waitFor({timeout:20000});await dialog().getByRole('link',{name:'DANFE'}).waitFor();await shot('nfe-emitida')
+  await dialog().getByRole('button',{name:'Carta de correção'}).click()
+  await dialog().last().getByRole('textbox').fill('Corrigir o complemento do endereço: sala 2');await dialog().last().getByRole('button',{name:'Confirmar'}).click()
+  await page.getByText('Cartas de correção').waitFor({timeout:15000})
+  await dialog().getByRole('button',{name:'Cancelar nota'}).click()
+  await dialog().last().getByRole('textbox').fill('Venda desfeita a pedido do cliente');await dialog().last().getByRole('button',{name:'Confirmar'}).click()
+  await page.getByRole('link',{name:'XML do cancelamento'}).waitFor({timeout:15000});await shot('nfe-cancelada')
+ })
  await passo('regras fiscais: começar por um modelo e salvar',async()=>{
   await page.goto(base+'/erp/vendas/regras-fiscais');await page.waitForLoadState('networkidle')
   await page.getByText('Nenhuma regra fiscal').waitFor();await shot('regras-vazia')
@@ -139,6 +140,6 @@ try{
   await page.getByText('Nenhuma regra fiscal').waitFor({timeout:15000})
  })
 }catch{process.exitCode=1}
-console.log(JSON.stringify({passos:passos.length,problemas,chamadasNotaas:notaas.log.length}))
+console.log(JSON.stringify({passos:passos.length,problemas,chamadasSefaz:sefaz.pedidos.length}))
 if(problemas.length){process.exitCode=1;console.log(serverLog.join('').slice(-2000))}
-await browser.close();server.kill('SIGTERM');fake.close()
+await browser.close();server.kill('SIGTERM');await sefaz.fechar()

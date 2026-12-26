@@ -64,6 +64,8 @@ export function FiscalSettingsPage(){
  const [certificate,setCertificate]=useState<Certificate|null>(null),[provider,setProvider]=useState<Provider|null>(null)
  const [lookingUp,setLookingUp]=useState(false)
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[issues,setIssues]=useState<FieldIssue[]>([]),[message,setMessage]=useState(''),[origin,setOrigin]=useState(1)
+ // Dados, certificado ou emissão mudaram: o quadro da NFS-e confere de novo se a empresa pode emitir.
+ const [mudancas,setMudancas]=useState(0)
  const loadStatus=useCallback(async()=>{
   const [cert,prov]=await Promise.all([json<Certificate>(URL_CONFIGURACAO+'/certificado').catch(()=>null),json<Provider>(URL_CONFIGURACAO+'/provedor').catch(()=>null)])
   setCertificate(cert);setProvider(prov)
@@ -100,6 +102,7 @@ export function FiscalSettingsPage(){
    const first=!fiscal;setFiscal(data.record);setForm(toForm(data.record))
    setMessage(first?'Dados fiscais salvos. Agora envie o certificado digital (passo 2).':'Dados fiscais salvos. Eles valem para as próximas notas.')
    if(first)void loadStatus()
+   setMudancas(n=>n+1)
   }catch(e){setError(e instanceof Error?e.message:'Não foi possível salvar os dados fiscais.');setIssues(issuesOf(e))}finally{setBusy(false)}
  }
  const issueOf=(key:string)=>issues.find(issue=>issue.campo===key)
@@ -154,13 +157,13 @@ export function FiscalSettingsPage(){
 
    <Step id="passo-2" number={2} title="Certificado digital" state={steps[1].state} status={steps[1].status}>
     <p className="-mt-2 text-sm text-gray-600">O certificado A1 (arquivo .pfx) assina as notas. Ele e a senha ficam guardados cifrados; a senha nunca é mostrada de volta.</p>
-    <FiscalCertificateSection enabled={!!fiscal} onChanged={()=>void loadStatus()}/>
+    <FiscalCertificateSection enabled={!!fiscal} onChanged={()=>{void loadStatus();setMudancas(n=>n+1)}}/>
    </Step>
 
    <Step id="passo-3" number={3} title="Emissão" state={steps[2].state} status={steps[2].status}>
     <p className="-mt-2 text-sm text-gray-600">No simulador as notas não têm validade fiscal. Pelo governo elas são reais, sem conta nem custo por nota. Comece em homologação (teste) e só passe para produção depois de uma nota de teste autorizada.</p>
-    <FiscalProviderSection enabled={!!fiscal} onChanged={()=>void loadStatus()}/>
-    <GovernmentRouteSection enabled={!!fiscal}/>
+    <FiscalProviderSection enabled={!!fiscal} onChanged={()=>{void loadStatus();setMudancas(n=>n+1)}}/>
+    <GovernmentRouteSection key={mudancas} enabled={!!fiscal}/>
    </Step>
 
    <Step id="passo-4" number={4} title="Numeração e padrões" state={fiscal?'feito':'pendente'} status={fiscal?'Opcional':'Depois do passo 1'}>

@@ -72,7 +72,7 @@ export function SaleProductInvoiceDialog({sale,devolucao=null,canManage,onClose,
  }
 
  const list=(items:Issue[],tone:'red'|'amber')=>items.length?<ul role={tone==='red'?'alert':undefined} className={`list-disc rounded-lg border py-2 pl-8 pr-3 text-sm ${tone==='red'?'border-red-200 bg-red-50 text-red-800':'border-amber-200 bg-amber-50 text-amber-900'}`}>
-  {items.map((issue,i)=><li key={i}>{issue.mensagem}{issue.campo?<span className="text-xs text-gray-500"> ({issue.campo})</span>:null}</li>)}</ul>:null
+  {items.map((issue,i)=><li key={i}>{issue.mensagem}</li>)}</ul>:null
  const errorsList=(preview?.issues??[]).filter(issue=>issue.gravidade!=='aviso'),warnings=(preview?.issues??[]).filter(issue=>issue.gravidade==='aviso')
  const noteCard=(note:Note,main:boolean)=><div key={note.id} className="space-y-2 rounded-lg border p-3 text-sm">
   <div className="flex flex-wrap items-center gap-2"><strong>{note.tipo==='nfce'?'NFC-e':'NF-e'}{note.numero?` nº ${note.numero}`:''}{note.serie?` · série ${note.serie}`:''}</strong>

@@ -18,7 +18,7 @@ O código é organizado por assunto, com as mesmas pastas de `frontend/modules`.
 | `contabilidade/` | Plano de contas, DRE, fechamento de períodos e orçamento anual |
 | `relatorios/` | Dashboards (`dashboards/`, ver o [README](relatorios/dashboards/README.md)) e relatórios financeiros |
 | `automacoes/` | Agenda e execução das rotinas automáticas por empresa (inclui os lembretes de cobrança do dia e a busca das notas recebidas) |
-| `fiscal/` | Notas fiscais: configuração, certificado digital, NFS-e (DPS), NF-e e NFC-e de produto, PDFs, provedores de emissão (Notaas e a API do governo para NFS-e, em `fiscal/governo/`) e retornos. Ver o [README](fiscal/README.md) |
+| `fiscal/` | Notas fiscais: configuração, certificado digital, NFS-e (DPS), NF-e e NFC-e de produto, PDFs, emissão pela API do governo (NFS-e, em `fiscal/governo/`) e pela SEFAZ (NF-e e NFC-e, em `fiscal/sefaz/`). Ver o [README](fiscal/README.md) |
 
 ## Regras para código novo
 

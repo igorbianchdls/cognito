@@ -79,7 +79,6 @@ async function main(){
  // O catálogo já traz as migrações depois que chegam à produção; antes disso, são aplicadas aqui por cima.
  if(!(await one(`SELECT to_regclass('erp.credenciais_fiscais') AS t`)).t)await db.exec(readFileSync('supabase/migrations/20261208100000_erp_fiscal_provedores.sql','utf8'))
  if(!(await one(`SELECT to_regclass('erp.nfse_municipios') AS t`)).t)await db.exec(readFileSync('supabase/migrations/20261214100000_erp_nfse_governo.sql','utf8'))
- if(!(await one(`SELECT to_regclass('erp.notas_fiscais_xml') AS t`)).t)await db.exec(readFileSync('supabase/migrations/20261227100000_erp_nfe_sefaz.sql','utf8'))
  await db.exec(`BEGIN;
   INSERT INTO shared.empresas(id,name,slug) VALUES(1,'Empresa fictícia','gov-a');
   INSERT INTO shared.usuarios(id,email,full_name,clerk_user_id) VALUES(1,'dono@example.invalid','Dono','local_dono'),(2,'vendas@example.invalid','Vendas','local_vendas');

@@ -91,11 +91,12 @@ async function main(){
   for(const campo of ['modelo','nfeReferenciada','itens[0].nfeReferenciada'])assert.ok(built.issues.some(issue=>issue.campo===campo),campo)
  })
  await check('montagem: problemas de cadastro viram lista por campo (NCM, CFOP, alíquota, endereço, IE, serviços na venda)',()=>{
-  const built=buildNfePayload(base({config:{...config,inscricao_estadual:''},customer:{...customer,codigo_municipio:''},
+  const built=buildNfePayload(base({config:{...config,inscricao_estadual:''},customer:{...customer,codigo_municipio:'',cidade:'Cidade Inventada'},
    items:[{descricao:'Sem fiscal',quantidade:1,valor_unitario:10,desconto:0,produto:{id:1,nome:'Sem fiscal',cst_icms:'00'}},{descricao:'Instalação',quantidade:1,valor_unitario:5,desconto:0,produto:null,servico:true}]}))
   const campos=built.issues.map(issue=>issue.campo)
   for(const campo of ['emitente.ie','dest.endereco','itens[0].ncm','itens[0].cfop','itens[0].aliquotaIcms','itens'])assert.ok(campos.includes(campo),campo)
   assert.match(built.issues.find(issue=>issue.campo==='dest.endereco')!.mensagem,/código do município/)
+  assert.ok(!buildNfePayload(base({customer:{...customer,codigo_municipio:''}})).issues.some(issue=>issue.campo==='dest.endereco'),'cidade e UF dão o código do IBGE')
  })
  await check('montagem: NFC-e sem destinatário, presencial, sem duplicata nem transporte; CSOSN fora da lista é recusado',()=>{
   const built=buildNfePayload(base({modelo:65,customer:{nome:'Consumidor'},config:{...config,regime_tributario:'simples_nacional'},

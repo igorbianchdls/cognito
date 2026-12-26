@@ -7,8 +7,8 @@ import {Label} from '@/components/ui/label'
 import {parseErpResponse} from '../../services/erpProfessionalClient'
 import {ErpChoice} from '../../components/ErpChoice'
 
-// Inutilização de numeração da NF-e/NFC-e: números pulados (falha antes da autorização) são inutilizados na SEFAZ pelo
-// provedor. Pedido sem resposta fica "incerto" e pode ser repetido com a mesma chave (não duplica).
+// Inutilização de numeração da NF-e/NFC-e: números pulados (falha antes da autorização) são inutilizados na SEFAZ.
+// Pedido sem resposta fica "incerto" e pode ser repetido com a mesma chave (não duplica).
 type Item={id:string;chave_operacao:string;modelo:number;serie:number|null;ano:number;numero_inicial:number;numero_final:number;justificativa:string;status:string;protocolo:string|null;mensagem:string|null;tem_xml:boolean;criado_em:string}
 const STATUS:Record<string,string>={concluida:'Inutilizada',falha:'Recusada',incerta:'Sem resposta',enviando:'Enviando'}
 const newKey=()=>globalThis.crypto?.randomUUID?.()??'00000000-0000-4000-8000-'+Date.now().toString(16).padStart(12,'0').slice(-12)
@@ -27,7 +27,7 @@ export function NfeNumberDisableSection({enabled}:{enabled:boolean}){
     body:JSON.stringify({chave_operacao:retry?retry.chave_operacao:key,dados})}))
    const r=out.record
    setMessage(r.status==='concluida'?`Numeração ${r.numero_inicial}${r.numero_final!==r.numero_inicial?` a ${r.numero_final}`:''} inutilizada (protocolo ${r.protocolo}).`
-    :r.status==='incerta'?'O provedor não respondeu. Use "Tentar de novo": pedir a mesma faixa outra vez não duplica.':`A SEFAZ recusou: ${r.mensagem??'veja os detalhes'}.`)
+    :r.status==='incerta'?'A SEFAZ não respondeu. Use "Tentar de novo": pedir a mesma faixa outra vez não duplica.':`A SEFAZ recusou: ${r.mensagem??'veja os detalhes'}.`)
    if(!retry){setForm({modelo:form.modelo,serie:form.serie,inicio:'',fim:'',justificativa:''});setKey(newKey())}
    await load()
   }catch(e){setError(e instanceof Error?e.message:'Não foi possível inutilizar.')}finally{setBusy(false)}

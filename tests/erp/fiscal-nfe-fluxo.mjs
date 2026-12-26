@@ -68,7 +68,6 @@ async function main(){
  if(!fn.d.includes("'nfe'"))await db.exec(readFileSync('supabase/migrations/20261212110000_erp_nfe_documentos_oficiais.sql','utf8'))
  if(!(await one(`SELECT to_regclass('erp.notas_recebidas') AS t`)).t)await db.exec(readFileSync('supabase/migrations/20261212150000_erp_notas_recebidas.sql','utf8'))
  if(!(await one(`SELECT to_regclass('erp.regras_fiscais') AS t`)).t)await db.exec(readFileSync('supabase/migrations/20261212140000_erp_regras_fiscais.sql','utf8'))
- if(!(await one(`SELECT to_regclass('erp.notas_fiscais_xml') AS t`)).t)await db.exec(readFileSync('supabase/migrations/20261227100000_erp_nfe_sefaz.sql','utf8'))
  await db.exec(`BEGIN;
   INSERT INTO shared.empresas(id,name,slug) VALUES(1,'Empresa fictícia','nfe-a'),(2,'Outra empresa','nfe-b');
   INSERT INTO shared.usuarios(id,email,full_name,clerk_user_id) VALUES(1,'dono@example.invalid','Dono','local_dono');

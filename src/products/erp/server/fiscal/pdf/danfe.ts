@@ -117,23 +117,23 @@ function desenharItens(doc:Documento,nota:NotaLida,inicio:number,rodape:number,c
  abrir(inicio);let limite=rodape
  for(const item of nota.itens){
   const p=no(item,'prod'),imposto=no(item,'imposto'),grupoIcms=primeiro(no(imposto,'ICMS')),ipi=no(imposto,'IPI','IPITrib'),adicional=texto(item,'infAdProd'),ibs=no(imposto,'IBSCBS')
-  const descricao=[...wrap(texto(p,'xProd'),6.6,larguraDescricao),...(adicional?wrap(adicional,5.8,larguraDescricao):[])].slice(0,12),detalhe=ibs?linhasIbs(ibs):[]
+  const descricao=[...wrap(texto(p,'xProd'),6.6,larguraDescricao),...(adicional?wrap(adicional,5.8,larguraDescricao):[])].slice(0,12),detalhe=ibs?wrap(linhaIbs(ibs),5.4,larguraDescricao):[]
   const h=descricao.length*7.6+detalhe.length*6.8+4
   if(y+h>limite){fechar(y);doc.novaPagina();abrir(cabecalho(17));limite=FIM}
   const valores=[texto(p,'cProd'),'',texto(p,'NCM'),texto(grupoIcms,'orig')+(texto(grupoIcms,'CST')||texto(grupoIcms,'CSOSN')),texto(p,'CFOP'),texto(p,'uCom'),quantidadeBr(texto(p,'qCom')),valorBr(texto(p,'vUnCom'),casas(texto(p,'vUnCom'))),valorBr(texto(p,'vProd')),
    valorBr(texto(grupoIcms,'vBC')),valorBr(texto(grupoIcms,'vICMS')),valorBr(texto(ipi,'vIPI')),valorBr(texto(grupoIcms,'pICMS')),valorBr(texto(ipi,'pIPI'))]
   let x=X;colunas.forEach(([,w,alinhar],i)=>{if(i===1)descricao.forEach((s,k)=>doc.texto(x+2,y+7.6+k*7.6,s,6.6,{largura:w-4}));else{const v=valores[i],size=measure(v,6.6)<=w-3?6.6:5.4;doc.texto(x+1.5,y+7.6,v,size,{largura:w-3,alinhar})}x+=w})
-  // Tributos novos numa linha própria, sob a descrição, com a largura das colunas que ficam vazias nela.
-  detalhe.forEach((s,k)=>doc.texto(X+colunas[0][1]+2,y+7+descricao.length*7.6+k*6.8,s,5.6,{largura:W-colunas[0][1]-6,cor:'0.25 0.25 0.25'}))
+  // Tributos novos em letra menor, sob a descrição.
+  detalhe.forEach((s,k)=>doc.texto(X+colunas[0][1]+2,y+7+descricao.length*7.6+k*6.8,s,5.4,{largura:larguraDescricao,cor:'0.25 0.25 0.25'}))
   y+=h;doc.linha(X,y,X+W,y,{esp:0.25,tracejada:true})
  }
  fechar(Math.max(y,limite===FIM?y:limite))
 }
 const primeiro=(grupo:No|null)=>{const valor=grupo&&Object.values(grupo)[0];return (Array.isArray(valor)?valor[0]:valor) as No|null}
 const casas=(valor:string)=>{const n=(valor.split('.')[1]??'').replace(/0+$/,'').length;return Math.min(4,Math.max(2,n))}
-function linhasIbs(grupo:No){
+function linhaIbs(grupo:No){
  const g=no(grupo,'gIBSCBS'),sn=no(grupo,'gTribSN'),partes=[`IBS/CBS: CST ${texto(grupo,'CST')} cClassTrib ${texto(grupo,'cClassTrib')}`]
  if(g)partes.push(`BC ${valorBr(texto(g,'vBC'))}`,`IBS UF ${valorBr(texto(no(g,'gIBSUF'),'pIBSUF'))}% ${valorBr(texto(no(g,'gIBSUF'),'vIBSUF'))}`,`IBS Mun ${valorBr(texto(no(g,'gIBSMun'),'pIBSMun'))}% ${valorBr(texto(no(g,'gIBSMun'),'vIBSMun'))}`,`CBS ${valorBr(texto(no(g,'gCBS'),'pCBS'))}% ${valorBr(texto(no(g,'gCBS'),'vCBS'))}`)
  if(sn)partes.push(`no Simples: IBS ${valorBr(soma(sn,'vIBSSN'))} CBS ${valorBr(soma(sn,'vCBSSN'))}`)
- return [partes.join('  ')]
+ return partes.join('  ')
 }

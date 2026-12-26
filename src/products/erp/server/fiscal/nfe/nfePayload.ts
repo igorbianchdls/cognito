@@ -4,6 +4,7 @@
 
 import {limparDocumento} from '../../../shared/cpfCnpj'
 import {findIbsCbsClassification,ibsCbsRates,IBSCBS_TAXED_CST} from '../../../shared/ibsCbs'
+import {codigoMunicipioIbge} from '../governo/municipiosIbge'
 import {matchFiscalRule,productWithRule,ruleItemFields} from './fiscalRules'
 
 type Row=Record<string,unknown>
@@ -92,12 +93,14 @@ export function buildNfePayload(input:NfeInput){
  // Destinatário. Na NFC-e é opcional (consumidor sem identificação); se houver documento, vai.
  const customer=input.customer,document=limparDocumento(customer.documento),isCompany=document.length===14
  const docOk=document.length===11||document.length===14
- const address=customer,uf=str(address.uf).toUpperCase(),cMun=digits(address.codigo_municipio)
+ const address=customer,uf=str(address.uf).toUpperCase()
+ // Sem código IBGE no cadastro, vale a cidade e a UF.
+ const cMun=digits(address.codigo_municipio)||codigoMunicipioIbge(str(address.cidade),uf)
  const fullAddress=Boolean(str(address.logradouro)&&str(address.bairro)&&/^\d{7}$/.test(cMun)&&str(address.cidade)&&/^[A-Z]{2}$/.test(uf))
  if(!nfce){
   if(!docOk)error('dest.documento','O cliente precisa de CPF ou CNPJ no cadastro.')
   if(!str(customer.nome))error('dest.nome','Informe o nome do cliente.')
-  if(!fullAddress)error('dest.endereco',str(address.cidade)&&!/^\d{7}$/.test(cMun)?'O endereço do cliente está sem o código do município: confira o CEP no cadastro.':'Complete o endereço do cliente (logradouro, bairro, cidade, UF e CEP).')
+  if(!fullAddress)error('dest.endereco',str(address.cidade)&&!/^\d{7}$/.test(cMun)?'O endereço do cliente está sem o código do município: confira a cidade, a UF e o CEP no cadastro.':'Complete o endereço do cliente (logradouro, bairro, cidade, UF e CEP).')
  }else if(document&&!docOk)error('dest.documento','O CPF/CNPJ do cliente está incompleto.')
  const indicator=isCompany?(IE_INDICATOR[str(customer.indicador_inscricao_estadual)]??(digits(customer.inscricao_estadual)?1:9)):9
  if(!nfce&&indicator===1&&!digits(customer.inscricao_estadual))error('dest.ie','O cliente é contribuinte do ICMS, mas está sem inscrição estadual no cadastro.')

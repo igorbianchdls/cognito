@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {runQuery,withTransaction} from '@/lib/postgres'
+import {withTransaction} from '@/lib/postgres'
 import {readFiscalConfig} from './acesso'
 import {ErpDomainError} from '../../shared/erpErrors'
 import {limparDocumento,validCnpj} from '../../shared/cpfCnpj'
