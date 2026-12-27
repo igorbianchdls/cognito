@@ -134,6 +134,7 @@ export async function saveProductProfile(client: Query, tenantId: number, id: nu
   for (const [key, label] of [['peso_bruto', 'Peso bruto'], ['peso_liquido', 'Peso líquido'], ['altura', 'Altura'], ['largura', 'Largura'], ['profundidade', 'Profundidade'], ['estoque_maximo', 'Estoque máximo']] as const)
     if (has(values, key)) sets.push([key, numberOrNull(values[key], label)])
   if (has(values, 'centro_custo_id')) sets.push(['centro_custo_id', await costCenter(client, tenantId, values.centro_custo_id)])
+  if (has(values, 'descricao_loja')) sets.push(['descricao_loja', textOrNull(values.descricao_loja, 20000)])
   if (has(values, 'observacoes')) sets.push(['descricao', textOrNull(values.observacoes, 2000)])
   // Rastreabilidade: lote/validade (saída pelo vencimento mais próximo) e número de série por unidade.
   if (has(values, 'controla_lote')) sets.push(['controla_lote', values.controla_lote === 'sim' || values.controla_lote === true])

@@ -37,7 +37,11 @@ const IE_INDICATOR:Record<string,number>={contribuinte:1,contribuinte_isento:2,n
 
 export type NfeInput={
  modelo:NfeModel;referencia:string;config:Row|null
- sale:{numero:unknown;total:number;frete:number;modalidade_frete?:unknown;volumes?:unknown;especie_volumes?:unknown;peso_bruto?:unknown;peso_liquido?:unknown;observacoes?:unknown}
+ sale:{numero:unknown;total:number;frete:number
+  /** Parte do frete da venda que é outra cobrança ao comprador (juros do parcelamento no marketplace): sai como outras despesas. */
+  acrescimo?:number;modalidade_frete?:unknown;volumes?:unknown;especie_volumes?:unknown;peso_bruto?:unknown;peso_liquido?:unknown;observacoes?:unknown
+  /** Venda pela internet: endereço de entrega, indPres e o marketplace (CNPJ e o cadastro do vendedor nele). */
+  entrega_endereco?:unknown;presenca_comprador?:unknown;intermediador_cnpj?:unknown;intermediador_id?:unknown}
  customer:Row;carrier?:Row|null
  items:Array<{descricao:string;quantidade:number;valor_unitario:number;desconto:number;produto:Row|null;servico?:boolean}>
  parcels:Array<{numero:number;vencimento:string;valor:number;metodo?:string|null}>
@@ -76,6 +80,18 @@ export function spreadDiscount(gross:number[],discount:number){
   if(index===gross.length-1)return money(left)
   const part=money(discount*value/total);left=money(left-part);return part
  })
+}
+
+/** Grupo de entrega da nota, só quando o endereço é outro que não o do cliente. */
+function enderecoEntrega(row:Row,customer:Row,documentoCliente:string,warn:(campo:string,mensagem:string)=>void){
+ const igual=(a:unknown,b:unknown)=>str(a).normalize('NFD').replace(/[^a-zA-Z0-9]/g,'').toLowerCase()===str(b).normalize('NFD').replace(/[^a-zA-Z0-9]/g,'').toLowerCase()
+ if(digits(row.cep)===digits(customer.cep)&&igual(row.logradouro,customer.logradouro)&&igual(row.numero,customer.numero)&&igual(row.complemento,customer.complemento))return null
+ const uf=str(row.uf).toUpperCase(),municipio=digits(row.codigo_municipio)||codigoMunicipioIbge(str(row.cidade),uf)
+ if(!str(row.logradouro)||!str(row.bairro)||!/^\d{7}$/.test(municipio)){warn('entrega.endereco','O endereço de entrega está incompleto (rua, bairro, cidade e estado): a nota sai só com o endereço do cliente.');return null}
+ const documento=limparDocumento(row.documento),valido=documento.length===14?validCnpj(documento):validCpf(documento),usado=valido?documento:documentoCliente
+ return {...(usado.length===14?{cnpj:usado}:{cpf:usado}),nome:(str(row.destinatario)||str(customer.nome)).slice(0,60),logradouro:str(row.logradouro).slice(0,60),numero:str(row.numero).slice(0,60)||'SN',
+  ...(str(row.complemento)?{complemento:str(row.complemento).slice(0,60)}:{}),bairro:str(row.bairro).slice(0,60),codigoMunicipio:Number(municipio),cidade:str(row.cidade).slice(0,60),uf,
+  ...(digits(row.cep).length===8?{cep:digits(row.cep)}:{}),...(digits(row.telefone).length>=6?{telefone:digits(row.telefone).slice(0,14)}:{})}
 }
 
 export function buildNfePayload(input:NfeInput){
@@ -247,13 +263,21 @@ export function buildNfePayload(input:NfeInput){
   ...(fullAddress?{endereco:{logradouro:str(address.logradouro).slice(0,60),numero:str(address.numero).slice(0,60)||'SN',...(str(address.complemento)?{complemento:str(address.complemento).slice(0,60)}:{}),
    bairro:str(address.bairro).slice(0,60),codigoMunicipio:Number(cMun),cidade:str(address.cidade).slice(0,60),uf,...(digits(address.cep).length===8?{cep:digits(address.cep)}:{})}}:{})}:null
 
+ const outros=money(Math.min(Number(input.sale.acrescimo||0),Number(input.sale.frete||0))),frete=money(Number(input.sale.frete||0)-outros)
+ // Venda pela internet. Na devolução, a nota volta ao padrão (não presencial, sem intermediador).
+ const presencaVenda=Number(input.sale.presenca_comprador),presenca=nfce?1:!devolucao&&[1,2,3,4,5,9].includes(presencaVenda)?presencaVenda:9
+ const cnpjIntermediador=limparDocumento(input.sale.intermediador_cnpj),cadastroIntermediador=str(input.sale.intermediador_id).slice(0,60)
+ const intermediador=!devolucao&&[2,3,4,9].includes(presenca)&&!nfce&&validCnpj(cnpjIntermediador)&&cadastroIntermediador.length>=2?{cnpj:cnpjIntermediador,cadastro:cadastroIntermediador}:null
+ const entregaRow=(input.sale.entrega_endereco&&typeof input.sale.entrega_endereco==='object'?input.sale.entrega_endereco:null) as Row|null
+ const entrega=!nfce&&!devolucao&&entregaRow&&docOk?enderecoEntrega(entregaRow,customer,document,warn):null
+
  const ruleNature=(input.rules??[]).find(rule=>applied.some(entry=>entry.regra_id===String(rule.id))&&str(rule.natureza_operacao))?.natureza_operacao
  const natureza=(input.naturezaOperacao||str(ruleNature)||(devolucao?(devolucao.tipo==='venda'?'Devolução de venda':'Devolução de compra'):str(config.natureza_operacao_padrao))||'Venda de mercadoria').slice(0,60)
  const infCpl=[devolucao?`${str(input.sale.numero)}, referente à nota ${devolucao.chaves.join(', ')}`:`Pedido ${str(input.sale.numero)}`,input.observacoes,
   ...[...new Set((input.rules??[]).filter(rule=>applied.some(entry=>entry.regra_id===String(rule.id))).map(rule=>str(rule.informacoes_complementares)).filter(Boolean))]].filter(Boolean).join(' | ').slice(0,2000)
  const payload={modelo:input.modelo,...(!nfce&&config.serie_nfe!=null?{serie:Number(config.serie_nfe)}:{}),naturezaOperacao:natureza,tipoOperacao:devolucao?.tipo==='venda'?0:1,finalidade:devolucao?4:1,
   ...(devolucao?{nfesReferenciadas:devolucao.chaves}:{}),...(regular&&simplesRtc?{tipoRegimeIbsCbs:'1'}:{}),
-  consumidorFinal,presencaComprador:nfce?1:9,...(nfce?{}:{indicadorIntermediador:0}),...(dest?{dest}:{}),items,
-  ...(Number(input.sale.frete||0)>0?{valorFrete:money(Number(input.sale.frete))}:{}),pagamentos,transporte,...(cobranca?{cobranca}:{}),infCpl}
+  consumidorFinal,presencaComprador:presenca,...(nfce?{}:{indicadorIntermediador:intermediador?1:0}),...(intermediador?{intermediador}:{}),...(dest?{dest}:{}),...(entrega?{entrega}:{}),items,
+  ...(frete>0?{valorFrete:frete}:{}),...(outros>0?{valorOutros:outros}:{}),pagamentos,transporte,...(cobranca?{cobranca}:{}),infCpl}
  return {payload,issues,totais:{produtos:productsTotal,frete:money(Number(input.sale.frete||0)),impostos:money(taxExtra),total:noteTotal},interestadual,regras:applied}
 }

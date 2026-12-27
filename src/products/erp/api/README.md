@@ -219,6 +219,19 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/documentos-fiscais/[id]/email` | POST | session | 0.0625 MiB | `erp.vendas.gerenciar` |
 | `/api/erp/documentos-fiscais/pacote-contador` | GET | session | 0.0625 MiB | `erp.vendas.visualizar` |
 | `/api/erp/documentos-fiscais` | GET | session | 0.0625 MiB | `erp.vendas.visualizar` |
+| `/api/erp/ecommerce/anuncios/[id]` | PATCH | session | 1 MiB | `erp.vendas.gerenciar` |
+| `/api/erp/ecommerce/anuncios/ligar` | POST | session | 1 MiB | `erp.vendas.gerenciar` |
+| `/api/erp/ecommerce/anuncios` | GET, POST | session | 1 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
+| `/api/erp/ecommerce/canais/[id]` | PATCH, DELETE | session | 1 MiB | `erp.configuracoes.gerenciar` |
+| `/api/erp/ecommerce/canais/[id]/sincronizar` | POST | session | 1 MiB | `erp.vendas.gerenciar` |
+| `/api/erp/ecommerce/canais` | GET, POST | session | 1 MiB | `erp.configuracoes.gerenciar`, `erp.vendas.visualizar` |
+| `/api/erp/ecommerce/expedicao/[id]` | PATCH | session | 1 MiB | `erp.vendas.gerenciar` |
+| `/api/erp/ecommerce/expedicao` | GET | session | 1 MiB | `erp.vendas.visualizar` |
+| `/api/erp/ecommerce/pedidos/[id]/etiqueta` | GET | session | 1 MiB | `erp.vendas.visualizar` |
+| `/api/erp/ecommerce/pedidos/[id]` | POST | session | 1 MiB | `erp.vendas.gerenciar` |
+| `/api/erp/ecommerce/pedidos` | GET | session | 1 MiB | `erp.vendas.visualizar` |
+| `/api/erp/ecommerce/repasses` | GET, POST | session | 1 MiB | `erp.financeiro.gerenciar`, `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
+| `/api/erp/ecommerce/retorno/[plataforma]` | GET | session | 1 MiB | `erp.configuracoes.gerenciar` |
 | `/api/erp/estoque/analise` | GET | session | 0.0625 MiB | `erp.estoque.visualizar` |
 | `/api/erp/estoque/contagem` | GET | session | 1 MiB | `erp.estoque.ajustar` |
 | `/api/erp/estoque/lotes/[id]/historico` | GET | session | 0.0625 MiB | `erp.estoque.visualizar` |
@@ -272,6 +285,8 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/ordens-servico` | GET, POST | session | 1 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/pagamentos/[id]/estornar` | POST | session | 1 MiB | `erp.financeiro.estornar` |
 | `/api/erp/pagamentos` | GET | session | 1 MiB | `erp.financeiro.visualizar` |
+| `/api/erp/produtos/[id]/fotos` | GET, POST, PATCH, DELETE | session | 1 MiB | `erp.cadastros.gerenciar`, `erp.cadastros.visualizar` |
+| `/api/erp/produtos/[id]/variacoes` | GET, POST | session | 1 MiB | `erp.cadastros.gerenciar`, `erp.cadastros.visualizar` |
 | `/api/erp/recorrencias/processar` | POST | session | 1 MiB | `erp.financeiro.gerenciar` |
 | `/api/erp/recorrencias` | GET, PATCH | session | 1 MiB | `erp.configuracoes.gerenciar`, `erp.financeiro.gerenciar` |
 | `/api/erp/regras-fiscais/[id]` | PUT, DELETE | session | 0.0625 MiB | `erp.configuracoes.gerenciar` |

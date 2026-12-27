@@ -1,4 +1,4 @@
-// Banco de teste da Clínica num Postgres de verdade: a estrutura do ERP e do shared da produção (o catálogo dos testes
+// Banco de teste da Clínica (e do Ecommerce, tests/erp/ecommerce-banco.sh) num Postgres de verdade: a estrutura do ERP e do shared da produção (o catálogo dos testes
 // do ERP) mais as migrações da clínica, com duas empresas e uma pessoa de cada papel.
 //   PGHOST=localhost PGUSER=postgres PGPASSWORD=… node tests/clinica/banco.mjs clinica_test
 import { readdirSync, readFileSync } from 'node:fs'
@@ -14,7 +14,7 @@ export const urlDoBanco = nome => {
 
 /** Cria (de novo) o banco e devolve a URL. */
 export async function criarBanco(nome) {
-  if (!/^clinica_[a-z0-9_]+$/.test(nome)) throw new Error('O banco de teste se chama clinica_…')
+  if (!/^(clinica|ecommerce)_[a-z0-9_]+$/.test(nome)) throw new Error('O banco de teste se chama clinica_… ou ecommerce_…')
   const admin = new pg.Client({ connectionString: urlDoBanco('postgres') })
   await admin.connect()
   await admin.query(`DROP DATABASE IF EXISTS ${nome} WITH (FORCE)`)

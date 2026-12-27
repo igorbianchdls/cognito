@@ -31,6 +31,7 @@ export const productsConfig: ErpEntityConfig<ErpEntityRecord> = {
     { key: 'centro_custo_id', label: 'Centro de custo', type: 'select', section: 'Informações do produto' },
     { key: 'status', label: 'Situação', type: 'select', section: 'Informações do produto', options: [{ value: 'ativo', label: 'Ativo' }, { value: 'pausado', label: 'Inativo' }] },
     { key: 'observacoes', label: 'Observações do produto', type: 'textarea', section: 'Informações do produto', span: 4 },
+    { key: 'descricao_loja', label: 'Descrição para a loja', type: 'textarea', section: 'Informações do produto', span: 4, help: 'Texto que vai no anúncio ao publicar o produto na loja virtual.' },
     { key: 'controla_estoque', label: 'Controlar estoque', type: 'select', section: 'Estoque', options: [{ value: 'sim', label: 'Sim' }, { value: 'nao', label: 'Não' }] },
     { key: 'permite_estoque_negativo', label: 'Permitir estoque negativo', type: 'select', section: 'Estoque', options: [{ value: 'nao', label: 'Não' }, { value: 'sim', label: 'Sim' }] },
     { key: 'estoque_minimo', label: 'Estoque mínimo', type: 'number', section: 'Estoque' },

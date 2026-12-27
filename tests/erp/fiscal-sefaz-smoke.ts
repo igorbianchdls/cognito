@@ -77,6 +77,18 @@ check('NF-e de regime normal: cliente contribuinte, ICMS, PIS/COFINS sem o ICMS 
  assert.equal(tag(xml,'vNF'),'290.00');assert.equal(tag(xml,'indPag'),'1');assert.match(xml,/<dup><nDup>001<\/nDup><dVenc>2027-01-12<\/dVenc><vDup>290.00<\/vDup>/)
  assert.doesNotMatch(xml,/vNFTot|vTotTrib/);assert.match(xml,/<infRespTec><CNPJ>11444777000161/);assert.match(xml,/xProd>Cadeira de "ferro"</)
 })
+check('venda pela internet: intermediador, entrega em outro endereço, frete e acréscimo somam o que o comprador pagou',()=>{
+ const sale={numero:'V-11',total:125,frete:25,acrescimo:10,desconto:0,modalidade_frete:'terceiros',volumes:1,especie_volumes:'Volume',presenca_comprador:2,intermediador_cnpj:'03007331000141',intermediador_id:'5005',
+  entrega_endereco:{destinatario:'Beto Lima',logradouro:'Rua C',numero:'5',bairro:'Lapa',cidade:'São Paulo',uf:'SP',cep:'05000000'}}
+ const dois=[{descricao:'Caneca',quantidade:1,valor_unitario:70,desconto:0,produto:product},{descricao:'Copo',quantidade:1,valor_unitario:30,desconto:0,produto:{...product,id:8,sku:'COPO'}}]
+ const {xml}=nota(entrada({customer:consumidor,sale,items:dois,parcels:[{numero:1,vencimento:'2027-01-12',valor:125,metodo:null}]}))
+ assert.equal(tag(xml,'indPres'),'2');assert.equal(tag(xml,'indIntermed'),'1');assert.match(xml,/<infIntermed><CNPJ>03007331000141<\/CNPJ><idCadIntTran>5005<\/idCadIntTran><\/infIntermed>/)
+ assert.match(xml,/<entrega><CPF>52998224725<\/CPF><xNome>Beto Lima<\/xNome><xLgr>Rua C<\/xLgr>.*<cMun>3550308<\/cMun>/);assert.equal(tag(xml,'modFrete'),'2')
+ assert.match(xml,/<vProd>100.00<\/vProd><vFrete>15.00<\/vFrete>.*<vOutro>10.00<\/vOutro><vNF>125.00<\/vNF>/);assert.equal([...xml.matchAll(/<vOutro>([\d.]+)</g)].slice(0,-1).reduce((t,x)=>t+Number(x[1]),0),10,'o acréscimo é repartido entre os itens')
+ // Loja própria: pela internet, sem intermediador. Mesmo endereço do cliente: sem o grupo de entrega.
+ const propria=nota(entrada({customer:consumidor,sale:{...sale,intermediador_cnpj:null,intermediador_id:null,entrega_endereco:{...consumidor,destinatario:'Maria Silva'}},items:dois,parcels:[]})).xml
+ assert.equal(tag(propria,'indIntermed'),'0');assert.doesNotMatch(propria,/<entrega>|<infIntermed>/)
+})
 check('NF-e para consumidor de outro estado: 6xxx, DIFAL e tributos aproximados',()=>{
  const regra={id:'r1',nome:'DIFAL SP',operacao:'venda',destino:'interestadual',gerar_difal:true,aliquota_icms_uf_destino:18,aliquota_interestadual:12,percentual_fcp_uf_destino:2,ativo:true,aliquota_icms:12}
  const built=buildNfePayload(entrada({customer:{...consumidor,uf:'BA',codigo_municipio:'2927408',cidade:'Salvador'}}))

@@ -179,7 +179,8 @@ export async function getErpEntityRecord(input: {
       produtos.estoque_minimo, produtos.ponto_reposicao, produtos.marca_id::text AS marca_id,
       produtos.codigo_barras, produtos.ncm, produtos.cest, produtos.origem, produtos.tipo_produto, produtos.peso_bruto, produtos.peso_liquido,
       produtos.altura, produtos.largura, produtos.profundidade, produtos.estoque_maximo, produtos.centro_custo_id::text AS centro_custo_id,
-      produtos.custo AS custo_medio, COALESCE(produtos.descricao, '') AS observacoes,
+      produtos.custo AS custo_medio, COALESCE(produtos.descricao, '') AS observacoes, COALESCE(produtos.descricao_loja, '') AS descricao_loja,
+      produtos.formato, produtos.produto_pai_id::text AS produto_pai_id, produtos.variacao_atributos,
       CASE WHEN produtos.controla_lote THEN 'sim' ELSE 'nao' END AS controla_lote, CASE WHEN produtos.controla_serie THEN 'sim' ELSE 'nao' END AS controla_serie, produtos.dias_alerta_validade,
       produtos.cfop, produtos.cst_icms, produtos.csosn, produtos.aliquota_icms, produtos.reducao_base_icms, produtos.codigo_beneficio_fiscal, produtos.cst_pis_cofins, produtos.ibscbs_cst, produtos.ibscbs_classificacao, produtos.codigo_atividade_simples,
       CASE WHEN produtos.ativo THEN 'ativo' ELSE 'pausado' END AS status, produtos.versao
@@ -273,7 +274,7 @@ export async function updateErpEntityRecord(input: UpdateInput): Promise<ErpEnti
            marca_id = CASE WHEN $15::boolean THEN $16::bigint ELSE marca_id END
          WHERE empresa_id = $1 AND id = $2 AND versao = $13 RETURNING *`,
         [input.tenantId, id, text(input.values.nome), optionalText(input.values.sku), money(input.values.preco),
-          categoryId, activeFromStatus(input.values.status), input.values.controla_estoque !== 'nao',
+          categoryId, activeFromStatus(input.values.status), input.values.controla_estoque !== 'nao' && current.formato !== 'com_variacoes',
           input.values.permite_estoque_negativo === 'sim', money(input.values.estoque_minimo),
           money(input.values.ponto_reposicao), input.actorId, input.expectedVersion, stockUnit,
           'marca_id' in input.values, await productBrand(client, input.tenantId, input.values.marca_id)],
@@ -470,7 +471,7 @@ export async function searchErpCatalog(input: {
   if (input.type === 'produto') {
     return runQuery(
       `SELECT id::text, nome, COALESCE(sku, codigo, '') AS codigo, coalesce(nullif(trim(unidade_medida), ''), 'UN') AS unidade, preco_venda AS valor_padrao
-       FROM erp.produtos WHERE empresa_id = $1 AND ativo = true AND excluido_em IS NULL
+       FROM erp.produtos WHERE empresa_id = $1 AND ativo = true AND excluido_em IS NULL AND formato <> 'com_variacoes'
          AND concat_ws(' ', nome, sku, codigo, codigo_barras) ILIKE $2
        ORDER BY nome LIMIT $3`, [input.tenantId, query, limit],
     )

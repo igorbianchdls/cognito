@@ -59,7 +59,7 @@ async function personData(client:SQLClient,company:number,id:unknown){
 /** Tudo o que a nota precisa da venda: cabeçalho, itens com produto, cliente (endereço normalizado), transportadora e parcelas. */
 async function saleData(client:SQLClient,company:number,saleId:number,lock:boolean){
  const sale=(await query(client,`SELECT v.id,v.numero,v.cliente_id,v.status,v.tipo_documento,v.total,v.frete,v.modalidade_frete,v.volumes,v.especie_volumes,v.peso_bruto,v.peso_liquido,
-  v.observacoes,v.transportadora_id,m.tipo AS metodo_tipo FROM erp.vendas v LEFT JOIN erp.metodos_pagamento m ON m.empresa_id=v.empresa_id AND m.id=v.metodo_pagamento_id
+  v.observacoes,v.transportadora_id,v.entrega_endereco,v.presenca_comprador,v.intermediador_cnpj,v.intermediador_id,(SELECT (o.dados->>'acrescimo')::numeric FROM erp.canais_pedidos o WHERE o.empresa_id=v.empresa_id AND o.venda_id=v.id) AS acrescimo,m.tipo AS metodo_tipo FROM erp.vendas v LEFT JOIN erp.metodos_pagamento m ON m.empresa_id=v.empresa_id AND m.id=v.metodo_pagamento_id
   WHERE v.empresa_id=$1 AND v.id=$2 AND v.excluido_em IS NULL${lock?' FOR SHARE OF v':''}`,[company,saleId]))[0]
  if(!sale)throw new ErpDomainError('NOT_FOUND','Venda não encontrada nesta empresa.',404)
  const items=await query(client,`SELECT i.id,i.descricao,i.quantidade,i.valor_unitario,i.desconto,i.produto_id,i.servico_id,
@@ -77,8 +77,9 @@ async function saleData(client:SQLClient,company:number,saleId:number,lock:boole
 function build(data:Awaited<ReturnType<typeof saleData>>,config:Row|null,modelo:NfeModel,referencia:string,extra:{natureza_operacao?:string;observacoes?:string}){
  const {sale,items,customer,carrier,parcels}=data
  return buildNfePayload({modelo,referencia,config,customer,carrier,hoje:erpToday(),rules:(config?.regras_fiscais as Row[]|undefined)??[],naturezaOperacao:extra.natureza_operacao,observacoes:extra.observacoes,
-  sale:{numero:sale.numero,total:Number(sale.total),frete:Number(sale.frete||0),modalidade_frete:sale.modalidade_frete,volumes:sale.volumes,especie_volumes:sale.especie_volumes,
-   peso_bruto:sale.peso_bruto,peso_liquido:sale.peso_liquido,observacoes:sale.observacoes},
+  sale:{numero:sale.numero,total:Number(sale.total),frete:Number(sale.frete||0),acrescimo:Number(sale.acrescimo||0),modalidade_frete:sale.modalidade_frete,volumes:sale.volumes,especie_volumes:sale.especie_volumes,
+   peso_bruto:sale.peso_bruto,peso_liquido:sale.peso_liquido,observacoes:sale.observacoes,
+   entrega_endereco:sale.entrega_endereco,presenca_comprador:sale.presenca_comprador,intermediador_cnpj:sale.intermediador_cnpj,intermediador_id:sale.intermediador_id},
   items:items.map(item=>({descricao:String(item.descricao||''),quantidade:Number(item.quantidade),valor_unitario:Number(item.valor_unitario),desconto:Number(item.desconto||0),
    produto:(item.produto||null) as Row|null,servico:Boolean(item.servico_id)})),
   parcels:parcels.map(parcel=>({numero:Number(parcel.numero_parcela),vencimento:String(parcel.vencimento).slice(0,10),valor:Number(parcel.valor),metodo:(parcel.metodo as string|null)??null})),

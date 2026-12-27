@@ -15,7 +15,7 @@ const s=(value:unknown)=>String(value??'').trim()
 export type IbsCbsItem={cst:string;classe:string;regular:null|{base:number;pUf:number;vUf:number;pMun:number;vMun:number;vIbs:number;pCbs:number;vCbs:number;reducao:number;pUfEfet:number;pMunEfet:number;pCbsEfet:number}
  simples:null|{pIbs:number|null;vIbs:number|null;pCbs:number;vCbs:number}}
 export type ItemCalculado={
- numero:number;dados:Row;frete:number;desconto:number;valor:number
+ numero:number;dados:Row;frete:number;outros:number;desconto:number;valor:number
  /** ICMS próprio; a base já vem com a redução (percentual). */
  icms:{base:number;reducao:number;aliquota:number;valor:number}|null
  /** ICMS todo diferido (CST 51 com alíquota informada). */
@@ -26,7 +26,7 @@ export type ItemCalculado={
  pis:{cst:string;base:number;aliquota:number;valor:number}|null;cofins:{cst:string;base:number;aliquota:number;valor:number}|null
  ibscbs:IbsCbsItem|null;tributos:number|null;total:number
 }
-export type TotaisNota={produtos:number;frete:number;desconto:number;baseIcms:number;icms:number;baseSt:number;st:number;ipi:number;pis:number;cofins:number;fcpDestino:number;icmsDestino:number;tributos:number|null;nota:number
+export type TotaisNota={produtos:number;frete:number;outros:number;desconto:number;baseIcms:number;icms:number;baseSt:number;st:number;ipi:number;pis:number;cofins:number;fcpDestino:number;icmsDestino:number;tributos:number|null;nota:number
  ibscbs:null|{base:number;uf:number;mun:number;ibs:number;cbs:number;temRegular:boolean;simples:null|{ibs:number|null;cbs:number}};notaComIbsCbs:number}
 
 /** Reparte um valor pelos itens na proporção do valor de cada um; o último leva a sobra dos centavos. */
@@ -43,10 +43,10 @@ const CST_ICMS=['00','10','20','30','40','41','50','51','60','70','90'],CSOSN=['
 export function calcularNota(payload:Row,opcoes:{regime:string;dia:string;percentualTributos?:number|null}):{itens:ItemCalculado[];totais:TotaisNota;problemas:Problema[]}{
  const problemas:Problema[]=[],itens=(payload.items as Row[]??[]),entrada=n(payload.tipoOperacao)===0&&payload.tipoOperacao!==undefined
  const simples=['simples_nacional','simples_nacional_excesso','mei'].includes(opcoes.regime),consumidor=n(payload.consumidorFinal)===1
- const fretes=ratear(itens.map(item=>n(item.valorTotal)),n(payload.valorFrete))
+ const fretes=ratear(itens.map(item=>n(item.valorTotal)),n(payload.valorFrete)),outras=ratear(itens.map(item=>n(item.valorTotal)),n(payload.valorOutros))
  const calculados=itens.map((item,i):ItemCalculado=>{
   const produto=`"${s(item.descricao)}"`,erro=(campo:string,mensagem:string)=>problemas.push({campo:`itens[${i}].${campo}`,mensagem})
-  const desconto=dinheiro(n(item.desconto)),frete=fretes[i]??0,valor=dinheiro(n(item.valorTotal)-desconto+frete)
+  const desconto=dinheiro(n(item.desconto)),frete=fretes[i]??0,outros=outras[i]??0,valor=dinheiro(n(item.valorTotal)-desconto+frete+outros)
   if(valor<0)erro('desconto',`O desconto do produto ${produto} é maior que o valor dele.`)
   const ipiDados=item.ipi as Row|undefined
   const ipi=ipiDados?{cst:s(ipiDados.cst),enquadramento:s(ipiDados.codigoEnquadramento)||'999',base:valor,aliquota:n(ipiDados.aliquota),valor:0}:null
@@ -97,12 +97,12 @@ export function calcularNota(payload:Row,opcoes:{regime:string;dia:string;percen
   const pis=contribuicao(item.cstPis,item.aliquotaPis,0),cofins=contribuicao(item.cstCofins,item.aliquotaCofins,1)
   const ibscbs=calcularIbsCbs(item,opcoes.regime,s(payload.tipoRegimeIbsCbs)==='1',valor,dinheiro((icms?.valor??0)+(difal?.valorDestino??0)+(difal?.valorFcp??0)+(pis?.valor??0)+(cofins?.valor??0)),mensagem=>erro('ibscbs',mensagem.replace('{produto}',produto)))
   const tributos=consumidor&&opcoes.percentualTributos!=null?dinheiro(valor*opcoes.percentualTributos/100):null
-  return {numero:i+1,dados:item,frete,desconto,valor,icms,diferido,st,difal,ipi,pis,cofins,ibscbs,tributos,total:dinheiro(valor+(st?.valor??0)+(ipi?.valor??0))}
+  return {numero:i+1,dados:item,frete,outros,desconto,valor,icms,diferido,st,difal,ipi,pis,cofins,ibscbs,tributos,total:dinheiro(valor+(st?.valor??0)+(ipi?.valor??0))}
  })
  const soma=(campo:(item:ItemCalculado)=>number)=>dinheiro(calculados.reduce((total,item)=>total+campo(item),0))
  const comIbs=calculados.filter(item=>item.ibscbs),sn=comIbs.filter(item=>item.ibscbs!.simples)
  const nota=soma(item=>item.total),uf=soma(i=>i.ibscbs?.regular?.vUf??0),mun=soma(i=>i.ibscbs?.regular?.vMun??0),cbs=soma(i=>i.ibscbs?.regular?.vCbs??0)
- const totais:TotaisNota={produtos:soma(i=>n(i.dados.valorTotal)),frete:soma(i=>i.frete),desconto:soma(i=>i.desconto),baseIcms:soma(i=>i.icms?.base??i.diferido?.base??0),icms:soma(i=>i.icms?.valor??0),
+ const totais:TotaisNota={produtos:soma(i=>n(i.dados.valorTotal)),frete:soma(i=>i.frete),outros:soma(i=>i.outros),desconto:soma(i=>i.desconto),baseIcms:soma(i=>i.icms?.base??i.diferido?.base??0),icms:soma(i=>i.icms?.valor??0),
   baseSt:soma(i=>i.st?.base??0),st:soma(i=>i.st?.valor??0),ipi:soma(i=>i.ipi?.valor??0),pis:soma(i=>i.pis?.valor??0),cofins:soma(i=>i.cofins?.valor??0),fcpDestino:soma(i=>i.difal?.valorFcp??0),icmsDestino:soma(i=>i.difal?.valorDestino??0),
   tributos:calculados.some(i=>i.tributos!==null)?soma(i=>i.tributos??0):null,nota,
   ibscbs:comIbs.length?{base:soma(i=>i.ibscbs?.regular?.base??0),uf,mun,ibs:dinheiro(uf+mun),cbs,temRegular:comIbs.some(i=>i.ibscbs!.regular),

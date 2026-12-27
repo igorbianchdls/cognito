@@ -1,6 +1,6 @@
 // The sections of the Otto menu and the shortcuts of "Novo". Each ERP item shows only to profiles with its capability.
 import {
-  IconAdjustments, IconChartPie, IconHome, IconReportAnalytics, IconTarget, IconArchive, IconArrowsExchange, IconBasket, IconBellRinging, IconBolt, IconBriefcase, IconCalendar, IconCashBanknote, IconCategory, IconChartArea, IconCoin, IconCreditCard, IconFileText, IconLayoutDashboard, IconMessageCircle, IconShoppingCart, IconUser, IconUsers,
+  IconAdjustments, IconBuildingStore, IconChartPie, IconHome, IconReportAnalytics, IconTarget, IconArchive, IconArrowsExchange, IconBasket, IconBellRinging, IconBolt, IconBriefcase, IconCalendar, IconCashBanknote, IconCategory, IconChartArea, IconCoin, IconCreditCard, IconFileText, IconLayoutDashboard, IconMessageCircle, IconShoppingCart, IconUser, IconUsers,
 } from "@tabler/icons-react"
 
 import type { ErpCapability } from "@/products/erp/shared/professionalContracts"
@@ -65,6 +65,16 @@ export const sections: Section[] = [
         title: "Comissões e metas", url: "/erp/vendas/gestao-comissoes", icon: IconTarget, capability: "erp.vendas.visualizar",
         activePaths: ["/erp/vendas/gestao-comissoes", "/erp/vendas/metas-vendas"],
         tabs: [{ title: "Comissões", url: "/erp/vendas/gestao-comissoes" }, { title: "Metas de venda", url: "/erp/vendas/metas-vendas" }],
+      },
+    ],
+  },
+  {
+    // Lojas virtuais e marketplaces: pedidos, expedição, anúncios, repasses e lojas são abas da mesma página.
+    id: "ecommerce", title: "", items: [
+      {
+        title: "Ecommerce", url: "/erp/ecommerce/pedidos-loja", icon: IconBuildingStore, capability: "erp.vendas.visualizar", activePaths: ["/erp/ecommerce"],
+        tabs: [{ title: "Pedidos das lojas", url: "/erp/ecommerce/pedidos-loja" }, { title: "Expedição", url: "/erp/ecommerce/expedicao" }, { title: "Anúncios", url: "/erp/ecommerce/anuncios" },
+          { title: "Repasses", url: "/erp/ecommerce/repasses" }, { title: "Lojas e marketplaces", url: "/erp/ecommerce/lojas" }],
       },
     ],
   },
@@ -221,7 +231,7 @@ export type ProdutoId = "clinica" | "erp" | "crm"
 export type Produto = { id: ProdutoId; nome: string; inicio: string; secoes: SecaoId[]; caminhos: string[] }
 export const produtos: Produto[] = [
   { id: "clinica", nome: "Clínica", inicio: "/clinica/agenda", secoes: ["clinica"], caminhos: ["/clinica"] },
-  { id: "erp", nome: "ERP", inicio: "/erp", secoes: ["inicio", "vendas", "financeiro", "compras", "estoque", "relatorios", "cadastros", "ajustes"], caminhos: ["/erp"] },
+  { id: "erp", nome: "ERP", inicio: "/erp", secoes: ["inicio", "vendas", "ecommerce", "financeiro", "compras", "estoque", "relatorios", "cadastros", "ajustes"], caminhos: ["/erp"] },
   { id: "crm", nome: "CRM", inicio: "/atendimento", secoes: ["crm"], caminhos: ["/atendimento", "/crm", "/automacoes"] },
 ]
 /** Os produtos que a categoria da empresa usa, na ordem das abas. */
