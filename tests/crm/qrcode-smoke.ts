@@ -95,9 +95,6 @@ async function banco(url: string) {
     const u = novo(); await sql('INSERT INTO shared.usuarios (id, clerk_user_id) VALUES ($1, $2)', [u, p.userId])
     await sql(`INSERT INTO shared.usuarios_empresas (usuario_id, empresa_id, role, status) VALUES ($1, $2, $3, 'active')`, [u, empresas.get(p.orgId), role])
   }
-  // O sino é do Notas, que este banco de testes não tem: uma tabela com o mesmo formato, só durante o teste.
-  const [{ sino }] = await sql(`SELECT to_regclass('notas.notificacoes') IS NOT NULL AS sino`)
-  if (!sino) await sql(`CREATE SCHEMA IF NOT EXISTS notas; CREATE TABLE notas.notificacoes (workspace_id text, user_id text, tipo text, texto text, link text, chave text UNIQUE)`)
   const s = servidor(), deps = { db, send: s.send, origem: 'https://otto.test' }
   const canal = async (id: string) => (await sql('SELECT * FROM crm.channels WHERE id = $1', [id]))[0]
   try {
@@ -236,7 +233,7 @@ async function banco(url: string) {
     assert.equal(await canal(c.id), undefined)
     console.log('PASS queda avisa no sino e religa pelo código; desligar e excluir saem do WhatsApp')
   } finally {
-    if (!sino) await sql('DROP TABLE notas.notificacoes')
+    await sql('DELETE FROM crm.notifications WHERE workspace_id = ANY($1)', [[org, outra]])
     for (const t of ['flows', 'channels', 'contacts']) await sql(`DELETE FROM crm.${t} WHERE workspace_id = ANY($1)`, [[org, outra]])
     await sql('DELETE FROM shared.usuarios_empresas WHERE empresa_id = ANY($1)', [ids]); await sql('DELETE FROM shared.empresas WHERE id = ANY($1)', [ids]); await sql('DELETE FROM shared.usuarios WHERE id = ANY($1)', [ids])
     await pool.end()

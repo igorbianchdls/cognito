@@ -54,7 +54,7 @@ Enquanto não houver app da Meta, o **canal de teste** permite usar tudo: cria u
 ## Vendas (dezembro de 2026)
 
 - Lista de contatos e funil pela API v1 (filtros no servidor, ações em massa, visões salvas, negócios parados e próxima atividade no cartão).
-- Regras automáticas de vendas (`server/vendas/regrasVendas.ts`), lembretes no sino e por e-mail com resumo diário (`server/vendas/lembretes.ts`) e formulários de captura (`server/vendas/formularios.ts`, página pública `/f/<token>`, envio em `/api/crm/formulario/<token>`), todos no relógio de um minuto.
+- Regras automáticas de vendas (`server/vendas/regrasVendas.ts`), lembretes no sino do menu (`frontend/shell/Sino.tsx`, `/api/crm/avisos`, tabela `crm.notifications`; também leva os problemas dos canais) e por e-mail com resumo diário (`server/vendas/lembretes.ts`) e formulários de captura (`server/vendas/formularios.ts`, página pública `/f/<token>`, envio em `/api/crm/formulario/<token>`), todos no relógio de um minuto.
 - Visibilidade "proprios" (cada vendedor vê os seus negócios e atividades; donos e administradores veem tudo), metas e relatório de vendas (`server/vendas/operacoesPacote.ts`).
 - Testes: `crm:api-smoke`, `crm:vendas-smoke`, `crm:volume` (50 mil contatos) e `crm:ui` (Playwright).
 

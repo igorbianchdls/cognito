@@ -4,7 +4,7 @@ Organizado por domínio desde dezembro de 2026. Antes de criar um arquivo, veja 
 
 | Pasta | O que tem |
 | --- | --- |
-| `core/` | Base usada por todos: conexão com o banco e transações como a pessoa (`db.ts`), erros e quem pede nas rotas (`http.ts`), cifra dos tokens dos canais (`crypto.ts`), aviso no sino do Otto (`sino.ts`). Não importa nenhuma outra pasta. |
+| `core/` | Base usada por todos: conexão com o banco e transações como a pessoa (`db.ts`), erros e quem pede nas rotas (`http.ts`), cifra dos tokens dos canais (`crypto.ts`), avisos no sino do menu (`sino.ts`: gravar, listar e marcar como lidos). Não importa nenhuma outra pasta. |
 | `atendimento/` | WhatsApp, Instagram e Messenger: webhooks da Meta (`meta.ts`, `webhooks.ts`), WhatsApp por QR Code (`evolution.ts`, `qrcode.ts`), entrada de mensagens e comentários (`ingest.ts`), envio (`send.ts`), ações da caixa de entrada (`actions.ts`), anexos (`media.ts`), equipes e distribuição (`teams.ts`), IA (`ai.ts`), saúde e configuração (`saude.ts`). Não importa `vendas/`: uma empresa que só usa o atendimento não carrega o pacote de vendas. |
 | `contatos/` | Segmentos (`segments.ts`, o filtro dos contatos, usado também pelas automações como públicos) e pontuação (`pontuacao.ts`). |
 | `vendas/` | Negócios mexidos pelo sistema (`deals.ts`), regras automáticas (`regrasVendas.ts`), formulários de captura (`formularios.ts`), lembretes das atividades (`lembretes.ts`). |
@@ -28,6 +28,7 @@ Tudo fica no schema `crm` (o atendimento não tem schema próprio: conversa, con
 | Vendas | `pipelines`, `pipeline_stages`, `deals`, `deal_items`, `deal_events`, `deal_rules`, `rule_runs`, `lost_reasons`, `goals`, `tasks`, `forms` |
 | Integrações | `integrations`, `purchases`, `abandoned_carts`, `webhooks`, `erp_cursor` |
 | Automações | `flows`, `flow_runs`, `flow_events`, `triggers`, `trigger_entries`, `automation_events`, `broadcasts`, `broadcast_recipients`, `email_settings`, `email_templates`, `marketing_sends`, `marketing_settings` |
+| Avisos (sino) | `notifications` (uma linha por pessoa; só o servidor grava) |
 | `crm_private` | `channel_credentials`, `integration_secrets`, `webhook_secrets`, `webhook_events`, `outbox`, `digests`, `conversation_numbers` |
 
 ## O que ficou de fora
