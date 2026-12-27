@@ -69,6 +69,7 @@ const SECTION_CAPABILITY: Partial<Record<string, ErpCapability>> = {
 // Páginas que ficam numa área mas mostram dados de outra: além da área, pedem esta capacidade.
 const PAGE_CAPABILITY: Partial<Record<string, ErpCapability>> = {
   'vendas/parcelas-produtos': 'erp.financeiro.visualizar', 'vendas/parcelas-servicos': 'erp.financeiro.visualizar',
+  'vendas/todas-parcelas': 'erp.financeiro.visualizar',
   'compras/parcelas-a-pagar': 'erp.financeiro.visualizar', 'vendas/tabelas-preco': 'erp.cadastros.visualizar',
   'cadastros/automacoes': 'erp.configuracoes.gerenciar',
 }

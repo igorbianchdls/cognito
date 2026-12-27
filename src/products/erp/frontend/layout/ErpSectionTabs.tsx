@@ -35,9 +35,13 @@ export function ErpSectionTabs({
     const visible = group.tabs.filter(tab => tab === current || canOpen(tab.section, tab.module))
     const main = visible.filter(tab => !tab.more), more = visible.filter(tab => tab.more)
     const moreOpen = more.includes(current)
+    const openTab = (href: string) => {
+      const kept = group.keepParam ? new URLSearchParams(window.location.search).get(group.keepParam) : null
+      router.push(kept ? `${href}?${group.keepParam}=${encodeURIComponent(kept)}` : href)
+    }
     return <div ref={bar} className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <div className="flex w-max items-center gap-6">
-        <Tabs value={moreOpen ? '' : current.id} onValueChange={(value) => { const tab = main.find(t => t.id === value); if (tab) router.push(tab.href) }}>
+        <Tabs value={moreOpen ? '' : current.id} onValueChange={(value) => { const tab = main.find(t => t.id === value); if (tab) openTab(tab.href) }}>
           <TabsList variant="underline" className="h-11 w-max gap-6" aria-label={group.label}>
             {main.map(tab => <TabsTrigger key={tab.id} value={tab.id} variant="underline" className="h-11 shrink-0 whitespace-nowrap text-sm" aria-current={tab.id === current.id ? 'page' : undefined}>{tab.label}</TabsTrigger>)}
           </TabsList>

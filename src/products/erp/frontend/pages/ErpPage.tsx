@@ -18,6 +18,7 @@ import { ErpOperationsWorkspacePage } from '@/products/erp/frontend/components/E
 import { ErpShell } from '@/products/erp/frontend/layout/ErpShell'
 import { PurchaseWorkspacePage } from '@/products/erp/frontend/modules/compras/PurchaseWorkspacePage'
 import { PurchaseInvoicesPage } from '@/products/erp/frontend/modules/compras/PurchaseInvoicesPage'
+import { ALL_SALES_MODULES, AllSalesPage } from '@/products/erp/frontend/modules/vendas/AllSalesPage'
 import { CommissionsPage } from '@/products/erp/frontend/modules/vendas/CommissionsPage'
 import { PriceTablesPage } from '@/products/erp/frontend/modules/vendas/PriceTablesPage'
 import {ServiceInvoicesPage} from '@/products/erp/frontend/modules/vendas/ServiceInvoicesPage'
@@ -120,7 +121,7 @@ function ErpPageContent({
   const usesWorkspaceChrome =
     (sectionConfig.id === 'financeiro' && ['contas-a-pagar', 'contas-a-receber', 'extrato', 'formas-pagamento', 'orcamento', 'fechamentos', 'aprovacoes', 'fluxo-projetado', 'lembretes-cobranca', 'cartoes-corporativos'].includes(moduleConfig?.id ?? '')) ||
     (sectionConfig.id === 'cadastros' && ['centros-custo', 'unidades-medida', 'marcas'].includes(moduleConfig?.id ?? '')) ||
-    (sectionConfig.id === 'vendas' && ['orcamentos', 'pedidos', 'orcamentos-servicos', 'vendas-servicos', 'contratos-produtos', 'parcelas-produtos', 'parcelas-servicos', 'notas-produto', 'ordens-servico', 'contratos','notas-fiscais', 'dados-fiscais', 'documentos-fiscais', 'regras-fiscais', 'tabelas-preco', 'gestao-comissoes', 'metas-vendas'].includes(moduleConfig?.id ?? '')) ||
+    (sectionConfig.id === 'vendas' && [...ALL_SALES_MODULES, 'orcamentos', 'pedidos', 'orcamentos-servicos', 'vendas-servicos', 'contratos-produtos', 'parcelas-produtos', 'parcelas-servicos', 'notas-produto', 'ordens-servico', 'contratos','notas-fiscais', 'dados-fiscais', 'documentos-fiscais', 'regras-fiscais', 'tabelas-preco', 'gestao-comissoes', 'metas-vendas'].includes(moduleConfig?.id ?? '')) ||
     ['compras', 'estoque'].includes(sectionConfig.id) || Boolean(entityConfig)
 
   return (
@@ -156,6 +157,8 @@ function ErpPageContent({
               <LotsPage />
             ) : sectionConfig.id === 'estoque' && moduleConfig?.id === 'numeros-serie' ? (
               <SerialNumbersPage />
+            ) : sectionConfig.id === 'vendas' && moduleConfig && ALL_SALES_MODULES.includes(moduleConfig.id) ? (
+              <AllSalesPage key={moduleConfig.id} moduleId={moduleConfig.id} />
             ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'dados-fiscais' ? (
               <FiscalSettingsPage />
             ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'notas-fiscais' ? (

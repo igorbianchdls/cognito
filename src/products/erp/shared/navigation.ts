@@ -47,6 +47,12 @@ const navigation: ErpNavigationItem[] = [
     id: 'vendas', label: 'Vendas', href: '/erp/vendas/pedidos', icon: IconShoppingBag,
     description: 'Pedidos, contratos, atendimento e emissão fiscal.',
     modules: [
+      { id: 'todas-vendas', label: 'Vendas', href: '/erp/vendas/todas-vendas', description: 'Vendas de produtos e de serviços numa lista só.' },
+      { id: 'todos-orcamentos', label: 'Orçamentos', href: '/erp/vendas/todos-orcamentos', description: 'Orçamentos de produtos e de serviços.' },
+      { id: 'todos-contratos', label: 'Contratos', href: '/erp/vendas/todos-contratos', description: 'Vendas recorrentes de produtos e de serviços.' },
+      { id: 'todas-ordens', label: 'Ordens de serviço', href: '/erp/vendas/todas-ordens', description: 'Execução de serviços, equipamentos e histórico.' },
+      { id: 'todas-parcelas', label: 'Parcelas a receber', href: '/erp/vendas/todas-parcelas', description: 'Parcelas das vendas de produtos e de serviços.' },
+      { id: 'todas-notas', label: 'Notas fiscais', href: '/erp/vendas/todas-notas', description: 'NF-e, NFC-e e NFS-e emitidas pela empresa.' },
       { id: 'orcamentos', label: 'Orçamentos de produtos', href: '/erp/vendas/orcamentos', description: 'Propostas de venda de produtos e conversão em venda.' },
       { id: 'pedidos', label: 'Vendas de produtos', href: '/erp/vendas/pedidos', description: 'Vendas de produtos e acompanhamento.' },
       { id: 'orcamentos-servicos', label: 'Orçamentos de serviços', href: '/erp/vendas/orcamentos-servicos', description: 'Propostas de venda de serviços e conversão em venda.' },
@@ -159,7 +165,11 @@ export type ErpTab = {
   /** Páginas que ficam numa segunda linha quando esta aba está aberta (Produtos: tabelas de preço, kits…). */
   children?: ErpTab[]
 }
-export type ErpTabGroup = { id: string; label: string; tabs: ErpTab[] }
+export type ErpTabGroup = {
+  id: string; label: string; tabs: ErpTab[]
+  /** Parâmetro do endereço que acompanha a troca de aba (o filtro de tipo do menu Vendas). */
+  keepParam?: string
+}
 
 export const ERP_TAB_GROUPS: ErpTabGroup[] = [
   {
@@ -168,6 +178,18 @@ export const ERP_TAB_GROUPS: ErpTabGroup[] = [
       { id: 'contas', label: 'Contas', section: 'financeiro', module: 'contas-financeiras', href: '/erp/financeiro/contas-financeiras' },
       { id: 'transferencias', label: 'Transferências', section: 'financeiro', module: 'transferencias-financeiras', href: '/erp/financeiro/transferencias-financeiras' },
       { id: 'conciliacao', label: 'Conciliação', section: 'financeiro', module: 'conciliacao-bancaria', href: '/erp/financeiro/conciliacao-bancaria' },
+    ],
+  },
+  {
+    // Produtos e serviços juntos; cada aba tem o filtro Todos | Produtos | Serviços (?item=), menos a de OS.
+    id: 'todas-vendas', label: 'Vendas', keepParam: 'item',
+    tabs: [
+      { id: 'orcamentos', label: 'Orçamentos', section: 'vendas', module: 'todos-orcamentos', href: '/erp/vendas/todos-orcamentos' },
+      { id: 'vendas', label: 'Vendas', section: 'vendas', module: 'todas-vendas', href: '/erp/vendas/todas-vendas' },
+      { id: 'contratos', label: 'Contratos', section: 'vendas', module: 'todos-contratos', href: '/erp/vendas/todos-contratos' },
+      { id: 'ordens-servico', label: 'Ordens de serviço', section: 'vendas', module: 'todas-ordens', href: '/erp/vendas/todas-ordens' },
+      { id: 'parcelas', label: 'Parcelas a receber', section: 'vendas', module: 'todas-parcelas', href: '/erp/vendas/todas-parcelas' },
+      { id: 'notas', label: 'Notas fiscais', section: 'vendas', module: 'todas-notas', href: '/erp/vendas/todas-notas' },
     ],
   },
   {

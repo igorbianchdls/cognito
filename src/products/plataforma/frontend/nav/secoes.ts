@@ -1,6 +1,6 @@
 // The sections of the Otto menu and the shortcuts of "Novo". Each ERP item shows only to profiles with its capability.
 import {
-  IconActivity, IconAdjustments, IconChartPie, IconHome, IconReportAnalytics, IconTarget, IconApi, IconAppWindow, IconArchive, IconArrowsExchange, IconBasket, IconForms, IconPhoto, IconBellRinging, IconBolt, IconBriefcase, IconBug, IconBuildingSkyscraper, IconBulb, IconCalendar, IconCashBanknote, IconCategory, IconChartArea, IconChartAreaLine, IconCoin, IconCompass, IconCreditCard, IconDatabase, IconFileAnalytics, IconFileText, IconFlag, IconFlame, IconHeadphones, IconLayoutDashboard, IconMessageCircle, IconMessageQuestion, IconPlayerPlay, IconShoppingCart, IconSparkles2, IconSpeakerphone, IconUser, IconUsers, IconUsersGroup, IconVideo, IconWorld,
+  IconActivity, IconAdjustments, IconChartPie, IconHome, IconReportAnalytics, IconTarget, IconApi, IconAppWindow, IconArchive, IconArrowsExchange, IconBasket, IconForms, IconPhoto, IconBellRinging, IconBolt, IconBriefcase, IconBug, IconBuildingSkyscraper, IconBulb, IconCalendar, IconCashBanknote, IconCategory, IconChartArea, IconChartAreaLine, IconCoin, IconCompass, IconCreditCard, IconDatabase, IconFileAnalytics, IconFileText, IconFlag, IconFlame, IconHeadphones, IconLayoutDashboard, IconMessageCircle, IconMessageQuestion, IconPlayerPlay, IconReceipt, IconShoppingCart, IconSparkles2, IconSpeakerphone, IconUser, IconUsers, IconUsersGroup, IconVideo, IconWorld,
 } from "@tabler/icons-react"
 
 import type { ErpCapability } from "@/products/erp/shared/professionalContracts"
@@ -94,8 +94,13 @@ export const sections: Section[] = [
     ],
   },
   {
-    // Como no Conta Azul, não há "Vendas" no menu: a venda é de produtos ou de serviços, e cada um tem as suas abas.
+    // Vendas junta tudo, com o filtro Todos | Produtos | Serviços; Produtos e Serviços abrem as mesmas listas já separadas.
     id: "vendas", title: "", items: [
+      {
+        title: "Vendas", url: "/erp/vendas/todas-vendas", icon: IconReceipt, capability: "erp.vendas.visualizar",
+        activePaths: ["/erp/vendas/todas-vendas", "/erp/vendas/todos-orcamentos", "/erp/vendas/todos-contratos", "/erp/vendas/todas-ordens", "/erp/vendas/todas-parcelas", "/erp/vendas/todas-notas"],
+        tabs: [{ title: "Todos os orçamentos", url: "/erp/vendas/todos-orcamentos" }, { title: "Todas as vendas", url: "/erp/vendas/todas-vendas" }, { title: "Todos os contratos", url: "/erp/vendas/todos-contratos" }, { title: "Todas as ordens de serviço", url: "/erp/vendas/todas-ordens" }, { title: "Todas as parcelas a receber", url: "/erp/vendas/todas-parcelas" }, { title: "Todas as notas de venda", url: "/erp/vendas/todas-notas" }],
+      },
       {
         // Orçamentos, vendas, contratos, parcelas e NF-e de produtos (a devolução se registra pela venda).
         title: "Produtos", url: "/erp/vendas/pedidos", icon: IconShoppingCart, capability: "erp.vendas.visualizar",

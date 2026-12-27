@@ -10,12 +10,15 @@ import { ErpEmptyState, ErpRowActions } from "@/products/erp/frontend/components
 import { ErpStatusBadge } from "@/products/erp/frontend/components/ErpWorkspaceChrome";
 import { formatErpValue } from "@/products/erp/frontend/services/erpProfessionalClient";
 
+import { SALE_TYPE_LABEL } from './saleTypeFilter';
 import { SaleRecord, currency } from './salesWorkspaceModel';
 
 const NOTE_STATUS: Record<string, string> = { nao_emitida: 'Não emitida', pronta_emissao: 'Pronta para emitir', processando: 'Emitindo', emitida: 'Emitida', falha: 'Com falha', cancelada: 'Cancelada' };
 
 // Vendas e orçamentos na mesma tabela; as ações de cada linha ("Ações ▾") dependem do tipo do documento.
-export function SalesTable({ records, loading, showSaleColumns, canManage, page, totalRecords, setPage, selectedIds, setSelectedIds, openDetails, openFiscalPreflight, openProductInvoice, openEdit, openReturns, openEmail, runQuoteAction, runAction, openFulfill }: {
+export function SalesTable({ showItemType = false, records, loading, showSaleColumns, canManage, page, totalRecords, setPage, selectedIds, setSelectedIds, openDetails, openFiscalPreflight, openProductInvoice, openEdit, openReturns, openEmail, runQuoteAction, runAction, openFulfill }: {
+  /** Coluna Tipo (produto, serviço ou os dois), no menu Vendas. */
+  showItemType?: boolean;
   records: SaleRecord[]; loading: boolean; showSaleColumns: boolean; canManage: boolean; page: number; totalRecords: number;
   setPage: (page: number) => void;
   selectedIds: Set<string>; setSelectedIds: (ids: Set<string>) => void;
@@ -27,7 +30,7 @@ export function SalesTable({ records, loading, showSaleColumns, canManage, page,
   runQuoteAction: (record: SaleRecord, action: "enviar" | "aprovar" | "recusar" | "cancelar" | "converter") => Promise<void>;
   runAction: (record: SaleRecord, action: "confirmar" | "cancelar") => Promise<void>;
 }) {
-  const columns = showSaleColumns ? 10 : 8;
+  const columns = (showSaleColumns ? 10 : 8) + (showItemType ? 1 : 0);
   const allSelected = records.length > 0 && records.every(record => selectedIds.has(record.id));
   return (
     <div className="min-h-[300px] min-w-0 flex-1 overflow-x-auto">
@@ -38,6 +41,7 @@ export function SalesTable({ records, loading, showSaleColumns, canManage, page,
             <TableHead>{showSaleColumns ? "Data da venda" : "Data"}</TableHead>
             <TableHead>Número</TableHead>
             <TableHead className="erp-table-identity-heading">Descrição</TableHead>
+            {showItemType ? <TableHead>Tipo</TableHead> : null}
             <TableHead>Cliente</TableHead>
             <TableHead className="text-right">Valor (R$)</TableHead>
             <TableHead>Situação</TableHead>
@@ -65,6 +69,7 @@ export function SalesTable({ records, loading, showSaleColumns, canManage, page,
                   <p className="mt-0.5"><span className={isQuote ? "erp-doc-type erp-doc-type-quote" : "erp-doc-type"}>{isQuote ? "Orçamento" : record.tipo_venda === "recorrente" ? "Recorrente" : "Venda"}</span></p>
                 </TableCell>
                 <TableCell><ErpRecordIdentity name={record.descricao} category={record.categoria} identityKey={'venda:' + record.id} icon={<FileCheck2 className="size-5" />} /></TableCell>
+                {showItemType ? <TableCell className="whitespace-nowrap">{SALE_TYPE_LABEL[record.tipo_itens ?? ''] ?? '—'}</TableCell> : null}
                 <TableCell>{record.cliente}</TableCell>
                 <TableCell className="text-right font-medium tabular-nums">{currency(record.total)}</TableCell>
                 <TableCell><ErpStatusBadge status={isQuote && record.status !== 'cancelada' ? record.situacao : record.status} /></TableCell>

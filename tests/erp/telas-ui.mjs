@@ -56,9 +56,8 @@ try {
     await abrir('/erp')
     const titulos = await menu.locator('[role=group]').evaluateAll(gs => gs.map(g => g.getAttribute('aria-label')).filter(Boolean))
     assert.deepEqual(titulos, ['Financeiro', 'Compras', 'Estoque', 'Relatórios', 'Cadastros', 'Configurações'])
-    // Como no Conta Azul, não há grupo Vendas: Produtos, Serviços e Comissões e metas ficam no topo.
-    for (const item of ['Produtos', 'Serviços', 'Comissões e metas']) await itemMenu(item).waitFor()
-    assert.equal(await itemMenu('Vendas').count(), 0, 'sem item Vendas')
+    // Sem grupo Vendas: Vendas (tudo junto), Produtos, Serviços e Comissões e metas ficam no topo.
+    for (const item of ['Vendas', 'Produtos', 'Serviços', 'Comissões e metas']) await itemMenu(item).waitFor()
     // Cadastros é um item só (como a Conta Azul): abas no alto, as de uso eventual em "Mais".
     for (const item of ['Clientes', 'Fornecedores', 'Catálogo de produtos', 'Categorias e centros de custo', 'Formas de pagamento', 'Vendedores e transportadoras']) assert.equal(await itemMenu(item).count(), 0, item + ' virou aba de Cadastros')
     await itemMenu('Cadastros').click(); await page.waitForURL(/cadastros\/clientes/); await page.waitForLoadState('networkidle')
@@ -394,6 +393,51 @@ try {
     await page.getByRole('button', { name: 'Notas recebidas' }).first().click(); await page.waitForURL(/notas-recebidas/)
     assert.equal(await itemMenu('Compras').getAttribute('aria-current'), 'page')
   })
+  await check('Vendas: produtos e serviços juntos, com o filtro Todos | Produtos | Serviços que acompanha as abas', async () => {
+    const tipo = nome => page.getByRole('radiogroup', { name: 'Tipo' }).getByRole('radio', { name: nome, exact: true })
+    const aba = async (nome, url) => { await page.locator('main').getByRole('button', { name: nome, exact: true }).first().click(); await page.waitForURL(url); await page.waitForLoadState('networkidle') }
+    await abrir('/erp')
+    // Escolhe o tipo e espera a lista voltar do servidor com o filtro dele.
+    const filtrar = (nome, rota, campo, valor) => Promise.all([page.waitForResponse(r => { const u = new URL(r.url()); return u.pathname === '/api/erp/' + rota && u.searchParams.get(campo) === valor && r.ok() }), tipo(nome).click()])
+    await itemMenu('Vendas').click(); await page.waitForURL(/todas-vendas/); await page.waitForLoadState('networkidle')
+    assert.equal(await itemMenu('Vendas').getAttribute('aria-current'), 'page')
+    for (const item of ['Produtos', 'Serviços']) assert.equal(await itemMenu(item).getAttribute('aria-current'), null, item + ' não acende junto')
+    for (const nome of ['Todos', 'Produtos', 'Serviços']) await tipo(nome).waitFor()
+    await page.getByRole('columnheader', { name: 'Tipo', exact: true }).waitFor()
+    await page.screenshot({ path: resolve(shots, 'todas-vendas.png') })
+    await filtrar('Produtos', 'vendas', 'filter.tipo_item', 'produto')
+    await filtrar('Todos', 'vendas', 'filter.tipo_item', null)
+    await filtrar('Serviços', 'vendas', 'filter.tipo_item', 'servico')
+    assert.match(page.url(), /item=servico/)
+    await page.getByRole('button', { name: 'Nova venda de serviço', exact: true }).first().click()
+    assert.equal(await page.locator('.erp-items-table select:has(option[value="servico"])').first().inputValue(), 'servico')
+    await abrir('/erp/vendas/todas-vendas?item=servico')
+    await aba('Contratos', /todos-contratos\?item=servico/)
+    assert.equal(await page.getByRole('button', { name: 'Novo contrato de produto' }).count(), 0)
+    await filtrar('Todos', 'operacoes/contratos', 'filter.tipo_item', null)
+    await page.getByRole('button', { name: 'Novo contrato de produto' }).waitFor()
+    await page.screenshot({ path: resolve(shots, 'todos-contratos.png') })
+    await filtrar('Produtos', 'operacoes/contratos', 'filter.tipo_item', 'produto')
+    await aba('Parcelas a receber', /todas-parcelas\?item=produto/)
+    await filtrar('Todos', 'contas-a-receber', 'filter.tipo_item', 'venda')
+    await page.screenshot({ path: resolve(shots, 'todas-parcelas.png') })
+    await aba('Orçamentos', /todos-orcamentos/)
+    await page.getByRole('button', { name: 'Novo orçamento' }).first().waitFor()
+    await aba('Ordens de serviço', /todas-ordens/)
+    assert.equal(await itemMenu('Vendas').getAttribute('aria-current'), 'page')
+    await aba('Notas fiscais', /todas-notas/)
+    await page.screenshot({ path: resolve(shots, 'todas-notas.png') })
+    await filtrar('Produtos', 'documentos-fiscais', 'tipo', 'produto')
+    await tipo('Serviços').click(); await page.getByRole('button', { name: /^Nova nota/ }).waitFor()
+    await page.screenshot({ path: resolve(shots, 'todas-notas-servico.png') })
+    // As listas do servidor: o tipo vem dos itens e Todos reúne os dois.
+    const ids = async f => new Set((await api('/api/erp/vendas?pageSize=100' + f)).data.records.map(r => r.id))
+    const [todas, produtos, servicos] = [await ids(''), await ids('&filter.tipo_item=produto'), await ids('&filter.tipo_item=servico')]
+    for (const id of [...produtos, ...servicos]) assert.ok(todas.has(id))
+    for (const r of (await api('/api/erp/vendas?pageSize=100')).data.records) assert.equal(r.tipo_itens === 'misto', produtos.has(r.id) && servicos.has(r.id), 'tipo da venda ' + r.numero)
+    const parcelas = (await api('/api/erp/contas-a-receber?pageSize=100&filter.tipo_item=venda')).data.records
+    assert.ok(parcelas.every(p => ['produto', 'servico', 'misto'].includes(p.tipo_itens)), 'parcelas de vendas com tipo')
+  })
   await check('Movimentação de estoque em 2 etapas: entrada de 5 a R$ 8 no Local A', async () => {
     const saldo = async () => (await api('/api/erp/operacoes/posicao-estoque?query=Produto A')).data.records.find(r => String(r.id) === '101')
     const antes = Number((await saldo()).quantidade_fisica ?? (await saldo()).fisico)
@@ -697,7 +741,7 @@ try {
     } finally { await ctx.close() }
   })
 
-  await check('Perfil "vendas": menu só com Produtos, Serviços e Cadastros; abrir o financeiro pelo endereço mostra "Sem acesso"', async () => {
+  await check('Perfil "vendas": menu só com Vendas, Produtos, Serviços e Cadastros; abrir o financeiro pelo endereço mostra "Sem acesso"', async () => {
     const { ctx, p, ir, nav, grupos, foto } = await comPerfil('vendas')
     try {
       await ir('/erp')
@@ -708,7 +752,7 @@ try {
       assert.equal(await p.getByRole('alert').filter({ hasText: /permissão/ }).count(), 0)
       assert.equal(await p.getByRole('tab', { name: 'DRE' }).count(), 0, 'sem abas de relatórios')
       await foto('perfil-vendas-inicio')
-      for (const item of ['Produtos', 'Serviços']) await nav.locator('li').getByRole('button', { name: item, exact: true }).waitFor()
+      for (const item of ['Vendas', 'Produtos', 'Serviços']) await nav.locator('li').getByRole('button', { name: item, exact: true }).waitFor()
       await nav.getByRole('button', { name: 'Novo' }).click()
       const novos = await p.getByRole('menuitem').allInnerTexts()
       assert.ok(novos.includes('Nova venda de produto') && novos.includes('Nova venda de serviço') && !novos.includes('Nova despesa') && !novos.includes('Nova compra'), JSON.stringify(novos))

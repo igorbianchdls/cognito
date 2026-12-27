@@ -23,6 +23,7 @@ import { ErpColumnSelector, useErpTableColumns } from '@/products/erp/frontend/c
 import { ErpRecordIdentity } from '@/products/erp/frontend/components/ErpRecordIdentity'
 import { ErpPagination } from '@/products/erp/frontend/components/ErpPagination'
 import { parseErpResponse } from '@/products/erp/frontend/services/erpProfessionalClient'
+import { SALE_TYPE_LABEL, SaleTypeField, type SaleTypeFilter } from '@/products/erp/frontend/modules/vendas/saleTypeFilter'
 import { FinancialInstallmentActions } from './FinancialInstallmentActions'
 import { DeleteFinancialTitleDialog, FinancialEntryForm } from './FinancialEntryForm'
 import { financeKpiCards, type FinanceKpi, type FinanceKpiValues } from '@/products/erp/shared/financeKpis'
@@ -32,7 +33,7 @@ import { erpClientToday, erpClientMonthStart } from '@/products/erp/frontend/ser
 
 type Option = { id: string; nome: string; padrao?: boolean }
 type Catalogs = { financialAccounts: Option[]; paymentMethods: Array<Option & { tipo?: string }>; categories?: Option[]; costCenters?: Option[] }
-type Receivable = { id: string; conta_id: string; tipo_lancamento?: string; parcela_id: string; conta_financeira_id?: string; metodo_pagamento_id?: string; entidade_id: string; descricao: string; categoria: string; documento: string; cliente: string; parcela: number; vencimento: string; valor: number; valor_pago: number; credito: number; renegociado: number; saldo: number; status: string }
+type Receivable = { id: string; conta_id: string; tipo_lancamento?: string; tipo_itens?: string; parcela_id: string; conta_financeira_id?: string; metodo_pagamento_id?: string; entidade_id: string; descricao: string; categoria: string; documento: string; cliente: string; parcela: number; vencimento: string; valor: number; valor_pago: number; credito: number; renegociado: number; saldo: number; status: string }
 type Payment = { id: string; data_pagamento: string; valor: number; juros: number; multa: number; desconto: number; taxa: number; valor_liquido: number; estornado_em: string; estorno_de_pagamento_id: string; numero_parcela: number; conta_financeira: string; metodo_pagamento: string }
 
 const today = () => erpClientToday()
@@ -49,7 +50,10 @@ async function parseResponse<T>(response: Response): Promise<T> {
 }
 
 /** `saleType`: a aba Parcelas a receber dos menus Produtos e Serviços mostra só as parcelas das vendas daquele tipo. */
-export function ReceivablesWorkspacePage({ saleType }: { saleType?: 'produto' | 'servico' } = {}) {
+/** `typeFilter`: no menu Vendas, as parcelas de todas as vendas, com o filtro e a coluna do tipo. */
+export function ReceivablesWorkspacePage({ saleType: fixedSaleType, typeFilter }: { saleType?: 'produto' | 'servico'; typeFilter?: SaleTypeFilter } = {}) {
+  // 'venda' = de qualquer venda; sem tipo = todos os recebimentos (Financeiro).
+  const saleType = typeFilter ? typeFilter.value || 'venda' : fixedSaleType
   const confirmAction = useErpConfirmation()
 
   const access = useErpAccess()
@@ -66,7 +70,7 @@ export function ReceivablesWorkspacePage({ saleType }: { saleType?: 'produto' | 
     { id: 'saldo', label: 'Saldo', locked: true },
     { id: 'situacao', label: 'Situação', locked: true },
   ], 'contas-a-receber')
-  const visibleCellCount = Object.values(tableColumns.visibility).filter(Boolean).length + 2
+  const visibleCellCount = Object.values(tableColumns.visibility).filter(Boolean).length + 2 + (typeFilter ? 1 : 0)
   const [records, setRecords] = useState<Receivable[]>([])
   const [page, setPage] = useState(1)
   const [totalRecords, setTotalRecords] = useState(0)
@@ -196,12 +200,13 @@ export function ReceivablesWorkspacePage({ saleType }: { saleType?: 'produto' | 
   const cashIn = Math.max(0, Number(paymentAmount || 0) + Number(interest || 0) + Number(fine || 0) - Number(discount || 0) - Number(fee || 0))
 
   return <div className="flex min-h-full flex-col bg-white">
-    <ErpWorkspaceHeader section={saleType === 'produto' ? 'Produtos' : saleType === 'servico' ? 'Serviços' : 'Financeiro'} title={saleType ? 'Parcelas a receber' : 'Contas a receber'} menuItems={[{ label: 'Atualizar dados', onSelect: () => void loadData() }, { label: 'Cadastro de categorias', onSelect: () => router.push('/erp/cadastros/categorias') }]} />
+    <ErpWorkspaceHeader section={typeFilter ? 'Vendas' : saleType === 'produto' ? 'Produtos' : saleType === 'servico' ? 'Serviços' : 'Financeiro'} title={saleType ? 'Parcelas a receber' : 'Contas a receber'} menuItems={[{ label: 'Atualizar dados', onSelect: () => void loadData() }, { label: 'Cadastro de categorias', onSelect: () => router.push('/erp/cadastros/categorias') }]} />
     <ErpActionBar actions={[
       ...(!saleType && access.can('erp.financeiro.gerenciar') ? [{ label: 'Nova receita', primary: true, icon: <Plus className="size-4" />, onClick: () => { setError(null); setIncomeOpen(true) } }] : []),
       ...(!saleType && access.can('erp.financeiro.gerenciar') ? [{ label: 'Importar planilha', icon: <FileSpreadsheet className="size-4" />, onClick: () => router.push('/erp/cadastros/importacoes') }] : []),
     ]} />
     <ErpFilterBar more={{ filters: [...RECEIVABLE_FILTERS, ...catalogFilters(catalogs)], values: moreFilters, onChange: values => { setMoreFilters(values); setPage(1) } }}>
+      {typeFilter ? <SaleTypeField filter={typeFilter} onChanged={() => { setPage(1); setSelectedIds(new Set()) }} /> : null}
       <ErpMonthField month={period} onChange={month => { setPeriod(month); setPage(1); setSelectedIds(new Set()) }} />
       <ErpSearchField value={query} onChange={value => { setQuery(value); setPage(1) }} />
       <ErpSelectField label="Conta" value={account} options={catalogs.financialAccounts.map(item => [item.id, item.nome])} onChange={value => { setAccount(value); setPage(1) }} />
@@ -216,10 +221,10 @@ export function ReceivablesWorkspacePage({ saleType }: { saleType?: 'produto' | 
     {error ? <div role="alert" className="mx-5 mt-4 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-[14px] text-rose-700 md:mx-8 lg:mx-10">{error}</div> : null}
     <div className="min-h-[300px] flex-1 overflow-x-auto">
       <Table className="erp-workspace-table border-b border-[#e7e7e4]" style={{ minWidth: 980 + ['natureza', 'dinheiro', 'credito'].filter(key => tableColumns.visibility[key]).length * 100 }}>
-        <TableHeader><TableRow className="bg-[#fbfbfa] hover:bg-[#fbfbfa]"><TableHead className="w-12 px-4"><Checkbox checked={allSelected} onCheckedChange={(checked) => setSelectedIds(checked ? new Set(records.map((record) => record.parcela_id)) : new Set())} aria-label="Selecionar todos os lançamentos desta página" /></TableHead><TableHead>Vencimento</TableHead><TableHead className="erp-table-identity-heading">Descrição</TableHead><TableHead>Cliente</TableHead>{tableColumns.visibility.principal ? <TableHead className="text-right">Principal</TableHead> : null}{tableColumns.visibility.dinheiro ? <TableHead className="text-right">Dinheiro</TableHead> : null}{tableColumns.visibility.credito ? <TableHead className="text-right">Crédito</TableHead> : null}<TableHead className="text-right">Saldo</TableHead><TableHead>Situação</TableHead><TableHead className="w-36" /></TableRow></TableHeader>
+        <TableHeader><TableRow className="bg-[#fbfbfa] hover:bg-[#fbfbfa]"><TableHead className="w-12 px-4"><Checkbox checked={allSelected} onCheckedChange={(checked) => setSelectedIds(checked ? new Set(records.map((record) => record.parcela_id)) : new Set())} aria-label="Selecionar todos os lançamentos desta página" /></TableHead><TableHead>Vencimento</TableHead><TableHead className="erp-table-identity-heading">Descrição</TableHead>{typeFilter ? <TableHead>Tipo</TableHead> : null}<TableHead>Cliente</TableHead>{tableColumns.visibility.principal ? <TableHead className="text-right">Principal</TableHead> : null}{tableColumns.visibility.dinheiro ? <TableHead className="text-right">Dinheiro</TableHead> : null}{tableColumns.visibility.credito ? <TableHead className="text-right">Crédito</TableHead> : null}<TableHead className="text-right">Saldo</TableHead><TableHead>Situação</TableHead><TableHead className="w-36" /></TableRow></TableHeader>
         <TableBody>{loading ? <TableRow><TableCell colSpan={visibleCellCount} className="h-40 text-center text-[#777]"><Loader2 className="mx-auto mb-2 size-5 animate-spin" />Carregando lançamentos</TableCell></TableRow> : records.length === 0 ? <TableRow><TableCell colSpan={visibleCellCount} className="h-40 text-center text-[#777]">Nenhum lançamento encontrado neste período.</TableCell></TableRow> : records.map((record) => {
           const checked = selectedIds.has(record.parcela_id)
-          return <TableRow key={record.parcela_id} data-state={checked ? 'selected' : undefined} className="hover:bg-[#fafaf8] data-[state=selected]:bg-[#f5f6ec]"><TableCell className="px-4"><Checkbox checked={checked} onCheckedChange={(next) => setSelectedIds((current) => { const copy = new Set(current); if (next) copy.add(record.parcela_id); else copy.delete(record.parcela_id); return copy })} aria-label={'Selecionar ' + record.descricao} /></TableCell><TableCell className="whitespace-nowrap">{dateLabel(record.vencimento)}</TableCell><TableCell><ErpRecordIdentity name={record.descricao} category={record.categoria} identityKey={'receber:' + record.conta_id} icon={<Banknote className="size-5" />} /></TableCell><TableCell><p className="font-medium text-[#252525]">{record.cliente}</p><p className="mt-0.5 text-[12px] text-[#7a7a7a]">{record.documento ? record.documento + ' · ' : ''}Parcela {record.parcela}</p></TableCell>{tableColumns.visibility.principal ? <TableCell className="text-right tabular-nums">{currency(record.valor)}</TableCell> : null}{tableColumns.visibility.dinheiro ? <TableCell className="text-right tabular-nums">{currency(record.valor_pago)}</TableCell> : null}{tableColumns.visibility.credito ? <TableCell className="text-right tabular-nums">{currency(record.credito)}</TableCell> : null}<TableCell className="text-right font-medium tabular-nums">{currency(record.saldo)}</TableCell><TableCell><ErpStatusBadge status={record.status} /></TableCell><TableCell className="text-right"><ErpRowActions items={[
+          return <TableRow key={record.parcela_id} data-state={checked ? 'selected' : undefined} className="hover:bg-[#fafaf8] data-[state=selected]:bg-[#f5f6ec]"><TableCell className="px-4"><Checkbox checked={checked} onCheckedChange={(next) => setSelectedIds((current) => { const copy = new Set(current); if (next) copy.add(record.parcela_id); else copy.delete(record.parcela_id); return copy })} aria-label={'Selecionar ' + record.descricao} /></TableCell><TableCell className="whitespace-nowrap">{dateLabel(record.vencimento)}</TableCell><TableCell><ErpRecordIdentity name={record.descricao} category={record.categoria} identityKey={'receber:' + record.conta_id} icon={<Banknote className="size-5" />} /></TableCell>{typeFilter ? <TableCell className="whitespace-nowrap">{SALE_TYPE_LABEL[record.tipo_itens ?? ''] ?? '—'}</TableCell> : null}<TableCell><p className="font-medium text-[#252525]">{record.cliente}</p><p className="mt-0.5 text-[12px] text-[#7a7a7a]">{record.documento ? record.documento + ' · ' : ''}Parcela {record.parcela}</p></TableCell>{tableColumns.visibility.principal ? <TableCell className="text-right tabular-nums">{currency(record.valor)}</TableCell> : null}{tableColumns.visibility.dinheiro ? <TableCell className="text-right tabular-nums">{currency(record.valor_pago)}</TableCell> : null}{tableColumns.visibility.credito ? <TableCell className="text-right tabular-nums">{currency(record.credito)}</TableCell> : null}<TableCell className="text-right font-medium tabular-nums">{currency(record.saldo)}</TableCell><TableCell><ErpStatusBadge status={record.status} /></TableCell><TableCell className="text-right"><ErpRowActions items={[
                 canSettle && record.tipo_lancamento !== 'previsao' && record.saldo > 0 && !['cancelado','renegociado'].includes(record.status) && { label: 'Receber', onClick: () => openPayment(record) },
                 access.can('erp.financeiro.gerenciar') && record.tipo_lancamento === 'previsao' && { label: 'Efetivar', disabled: saving, onClick: () => void makeEffective(record) },
                 access.can('erp.financeiro.gerenciar') && Number(record.valor_pago) === 0 && Number(record.credito || 0) === 0 && !['pago','cancelado','renegociado','parcial'].includes(record.status) && { label: 'Editar', onClick: () => setEditTitle({ contaId: String(record.conta_id), partyName: record.cliente }) },

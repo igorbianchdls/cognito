@@ -224,6 +224,7 @@ export async function listSaleRecords(input: ListInput): Promise<ErpEntityRecord
          vendas.total,
          vendas.origem,
          vendas.tipo_item,
+         CASE WHEN resumo.tem_produto AND resumo.tem_servico THEN 'misto' WHEN resumo.tem_servico THEN 'servico' WHEN resumo.tem_produto THEN 'produto' ELSE vendas.tipo_item END AS tipo_itens,
          EXISTS (SELECT 1 FROM erp.devolucoes AS dv WHERE dv.empresa_id = vendas.empresa_id AND dv.venda_id = vendas.id) AS tem_devolucao,
          ${SALE_STAGE_SQL} AS etapa,
          entidades.nome AS cliente,
@@ -237,7 +238,8 @@ export async function listSaleRecords(input: ListInput): Promise<ErpEntityRecord
         AND entidades.id = vendas.cliente_id
        LEFT JOIN erp.categorias AS categorias ON categorias.empresa_id = vendas.empresa_id AND categorias.id = vendas.categoria_id
        LEFT JOIN LATERAL (
-         SELECT (array_agg(itens.descricao ORDER BY itens.id))[1] AS primeiro_item, count(*)::int AS quantidade_itens
+         SELECT (array_agg(itens.descricao ORDER BY itens.id))[1] AS primeiro_item, count(*)::int AS quantidade_itens,
+           bool_or(itens.produto_id IS NOT NULL) AS tem_produto, bool_or(itens.servico_id IS NOT NULL) AS tem_servico
          FROM erp.vendas_itens AS itens WHERE itens.empresa_id = vendas.empresa_id AND itens.venda_id = vendas.id AND itens.excluido_em IS NULL
        ) AS resumo ON true
        WHERE vendas.empresa_id = $1
@@ -249,7 +251,7 @@ export async function listSaleRecords(input: ListInput): Promise<ErpEntityRecord
        SELECT ${saleKpiAggregates()} FROM base
      ), pagina AS (
        SELECT id, numero, data_venda, status, atendimento_status, fiscal_status, situacao, tipo_documento, validade_em, versao,
-         total, origem, tipo_item, tem_devolucao, etapa, cliente, entidade_id, descricao, categoria, count(*) OVER ()::int AS __total
+         total, origem, tipo_item, tipo_itens, tem_devolucao, etapa, cliente, entidade_id, descricao, categoria, count(*) OVER ()::int AS __total
        FROM base
        WHERE true${appendRecordStatusFilter(params, input.filters)}${saleKpiClause(input.filters)}
        ORDER BY data_venda DESC, id DESC${appendPagination(params, input)}
@@ -275,6 +277,7 @@ export async function listSaleRecords(input: ListInput): Promise<ErpEntityRecord
     tipo_documento: String(row.tipo_documento ?? 'venda'),
     tipo_venda: row.origem === 'contrato' ? 'recorrente' : 'avulsa',
     tipo_item: row.tipo_item === 'servico' ? 'servico' : 'produto',
+    tipo_itens: String(row.tipo_itens ?? 'produto'),
     tem_devolucao: row.tem_devolucao === true,
     etapa: String(row.etapa ?? ''),
     validade: dateText(row.validade_em) || '',

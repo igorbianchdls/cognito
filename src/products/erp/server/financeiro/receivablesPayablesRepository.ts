@@ -200,7 +200,11 @@ export async function listReceivables(input: ListInput): Promise<ErpEntityRecord
   const refClause = titleRefFilters(params, input.filters)
   // Parcelas a receber das vendas de produtos ou de serviços (abas dos menus Produtos e Serviços).
   const saleKind = ['produto', 'servico'].includes(text(input.filters?.tipo_item)) ? text(input.filters?.tipo_item) : ''
-  const saleKindClause = saleKind ? ` AND EXISTS (SELECT 1 FROM erp.vendas AS v WHERE v.empresa_id = contas.empresa_id AND v.id = contas.venda_id AND EXISTS (SELECT 1 FROM erp.vendas_itens AS vi WHERE vi.empresa_id = v.empresa_id AND vi.venda_id = v.id AND vi.excluido_em IS NULL AND vi.${saleKind === 'servico' ? 'servico_id' : 'produto_id'} IS NOT NULL))` : ''
+  // 'venda' (menu Vendas): parcelas de qualquer venda, com o tipo dos itens na coluna.
+  const anySale = text(input.filters?.tipo_item) === 'venda'
+  const itemKindsSql = saleKind || anySale ? `(SELECT CASE WHEN bool_or(vi.produto_id IS NOT NULL) AND bool_or(vi.servico_id IS NOT NULL) THEN 'misto' WHEN bool_or(vi.servico_id IS NOT NULL) THEN 'servico' WHEN bool_or(vi.produto_id IS NOT NULL) THEN 'produto' END
+           FROM erp.vendas_itens AS vi WHERE vi.empresa_id = contas.empresa_id AND vi.venda_id = contas.venda_id AND vi.excluido_em IS NULL)` : 'NULL::text'
+  const saleKindClause = anySale ? ' AND contas.venda_id IS NOT NULL' : saleKind ? ` AND EXISTS (SELECT 1 FROM erp.vendas AS v WHERE v.empresa_id = contas.empresa_id AND v.id = contas.venda_id AND EXISTS (SELECT 1 FROM erp.vendas_itens AS vi WHERE vi.empresa_id = v.empresa_id AND vi.venda_id = v.id AND vi.excluido_em IS NULL AND vi.${saleKind === 'servico' ? 'servico_id' : 'produto_id'} IS NOT NULL))` : ''
   const rows = await runQuery<Record<string, unknown>>(
     `WITH rows AS (
        SELECT
@@ -211,6 +215,7 @@ export async function listReceivables(input: ListInput): Promise<ErpEntityRecord
          contas.descricao,
          contas.numero_documento,
          contas.origem,
+         ${itemKindsSql} AS tipo_itens,
          contas.tipo_lancamento,
          parcelas.numero_parcela,
          parcelas.data_vencimento,
@@ -293,6 +298,7 @@ export async function listReceivables(input: ListInput): Promise<ErpEntityRecord
     renegociado: Number(row.renegociado ?? 0),
     saldo: Number(row.saldo ?? 0),
     origem: String(row.origem ?? ''),
+    ...(row.tipo_itens ? { tipo_itens: String(row.tipo_itens) } : {}),
     tipo_lancamento: String(row.tipo_lancamento ?? 'efetivo'),
     recebimento_previsto_id: String(row.recebimento_previsto_id ?? ''),
     valor_bruto: Number(row.valor_bruto ?? 0),

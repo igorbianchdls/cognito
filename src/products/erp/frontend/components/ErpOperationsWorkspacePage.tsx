@@ -1,6 +1,8 @@
 'use client'
 
 import { ContractForm } from '@/products/erp/frontend/modules/vendas/ContractForm'
+import { SALE_TYPE_LABEL, SaleTypeField, type SaleTypeFilter } from '@/products/erp/frontend/modules/vendas/saleTypeFilter'
+import type { SaleItemType } from '@/products/erp/frontend/modules/vendas/salesRoutes'
 import { ErpContractDetails } from './ErpContractDetails'
 import { ErpStockCountEditor } from './ErpStockCountEditor'
 import { ErpMutation } from '@/products/erp/frontend/services/erpMutation'
@@ -44,6 +46,7 @@ function formatValue(value: unknown, kind?: string) {
     const [year, month, day] = normalized.split('-')
     return year && month && day ? `${day}/${month}/${year}` : String(value)
   }
+  if (kind === 'tipo_item') return SALE_TYPE_LABEL[String(value)] ?? String(value)
   if (typeof value === 'boolean') return value ? 'Sim' : 'Não'
   return String(value).replaceAll('_', ' ')
 }
@@ -160,7 +163,7 @@ function FieldControl({ field, value, resource, onChange, transactionId }: {
   )
 }
 
-export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChanged }: { config: ErpOperationConfig; refreshRevision?: number; onChanged?: () => Promise<void> }) {
+export function ErpOperationsWorkspacePage({ config, typeFilter, refreshRevision = 0, onChanged }: { config: ErpOperationConfig; typeFilter?: SaleTypeFilter; refreshRevision?: number; onChanged?: () => Promise<void> }) {
   const isSalesWorkspace = config.resource === 'contratos'
   const isStockWorkspace = getErpSection('estoque').modules.some(module => module.id === config.moduleId)
   const ownerSection = ERP_NAVIGATION.find(section => section.modules.some(module => module.id === config.moduleId))
@@ -237,6 +240,9 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
   // ?novo=1 (vindo do formulário de venda ao escolher "Venda recorrente") abre o novo contrato.
   const searchParams = useSearchParams()
   const [contractOpen, setContractOpen] = useState(() => config.resource === 'contratos' && searchParams.has('novo'))
+  // No menu Vendas o contrato novo é do tipo do botão; nas outras telas, do tipo da página.
+  const [contractType, setContractType] = useState<SaleItemType>(() => (typeFilter ? typeFilter.value === 'produto' : config.moduleId === 'contratos-produtos') ? 'produto' : 'servico')
+  const openContract = (type: SaleItemType) => { setError(''); setContractType(type); setContractOpen(true) }
   const [movementOpen, setMovementOpen] = useState(false)
   const [countDraft, setCountDraft] = useState<{ id: string; rows: Array<{ produto_id: string; nome: string; quantidade_contada: string }> } | null>(null)
   const openCreate = () => {
@@ -336,7 +342,10 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
 
   const exportUrl = `/api/erp/operacoes/${encodeURIComponent(config.resource)}?format=csv&query=${encodeURIComponent(deferredQuery)}${Object.entries(config.fixedFilters ?? {}).map(([key, value]) => `&filter.${key}=${encodeURIComponent(value)}`).join('')}`
   const workspaceActions: ErpAction[] = [
-    ...(config.primaryAction && canCreate ? [{ label: config.primaryAction, primary: true, icon: <Plus className="size-4" />, onClick: openCreate }] : []),
+    ...(typeFilter && canCreate ? [
+      ...(typeFilter.value !== 'servico' ? [{ label: 'Novo contrato de produto', primary: true, icon: <Plus className="size-4" />, onClick: () => openContract('produto') }] : []),
+      ...(typeFilter.value !== 'produto' ? [{ label: 'Novo contrato de serviço', primary: typeFilter.value === 'servico', icon: <Plus className="size-4" />, onClick: () => openContract('servico') }] : []),
+    ] : config.primaryAction && canCreate ? [{ label: config.primaryAction, primary: true, icon: <Plus className="size-4" />, onClick: openCreate }] : []),
     ...(config.resource === 'posicao-estoque' ? [
       { label: 'Ajuste de estoque', onClick: () => router.push('/erp/estoque/movimentacoes') },
       { label: 'Novo inventário', onClick: () => router.push('/erp/estoque/inventarios') },
@@ -361,6 +370,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
         <ErpWorkspaceHeader section={config.menuLabel ?? ownerSection?.label ?? (isStockWorkspace ? 'Estoque' : 'Vendas')} title={isSalesWorkspace ? 'Contratos' : workspaceTitles[config.moduleId] ?? config.title} menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
         <ErpActionBar actions={workspaceActions} />
         <ErpFilterBar more={{ filters: workspaceFilters, values: moreFilters, onChange: values => { setMoreFilters(values); setPage(1) } }}>
+          {typeFilter ? <SaleTypeField filter={typeFilter} onChanged={() => setPage(1)} /> : null}
           {hasPeriod ? <ErpMonthField label={config.resource === 'inventarios' ? 'Período de criação' : 'Período'} month={period} onChange={month => { setPeriod(month); setPage(1) }} /> : null}
           <ErpSearchField value={query} onChange={value => { setQuery(value); setPage(1) }} label={hasPeriod ? 'Pesquisar no período selecionado' : 'Pesquisar'} />
         </ErpFilterBar>
@@ -441,7 +451,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
           <DialogFooter><Button variant="outline" onClick={() => setOfxOpen(false)} disabled={saving}>Cancelar</Button><Button onClick={() => void importOfx()} disabled={saving}>{saving ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}Importar</Button></DialogFooter>
         </DialogContent>
       </Dialog>
-    {contractOpen ? <ContractForm tipo={config.moduleId === 'contratos-produtos' ? 'produto' : 'servico'} open onOpenChange={setContractOpen} onSaved={async () => { setSuccess('Contrato salvo.'); await load() }} /> : null}
+    {contractOpen ? <ContractForm tipo={contractType} allSales={Boolean(typeFilter)} open onOpenChange={setContractOpen} onSaved={async () => { setSuccess('Contrato salvo.'); await load() }} /> : null}
   </div>
   )
 }

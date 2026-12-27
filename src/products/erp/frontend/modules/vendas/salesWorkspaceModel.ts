@@ -47,6 +47,8 @@ export type SaleRecord = {
   situacao: string;
   tipo_documento: string;
   tipo_venda?: string;
+  /** produto, servico ou misto: o que há nos itens. */
+  tipo_itens?: string;
   validade?: string;
   versao: number;
 };

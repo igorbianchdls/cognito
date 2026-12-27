@@ -11,7 +11,7 @@ export type ErpOperationField = {
 export type ErpOperationColumn = {
   key: string
   label: string
-  kind?: 'currency' | 'number' | 'date' | 'status'
+  kind?: 'currency' | 'number' | 'date' | 'status' | 'tipo_item'
 }
 
 export type ErpOperationConfig = {
@@ -211,3 +211,9 @@ export const ERP_OPERATION_CONFIGS: Record<string, ErpOperationConfig> = {
 
 // Contratos de produtos: a mesma tela dos contratos, filtrada pelo tipo (no menu Produtos).
 ERP_OPERATION_CONFIGS['contratos-produtos'] = { ...ERP_OPERATION_CONFIGS.contratos, moduleId: 'contratos-produtos', menuLabel: 'Produtos' }
+
+// Menu Vendas: contratos de produtos e de serviços juntos, com a coluna do tipo.
+ERP_OPERATION_CONFIGS['todos-contratos'] = {
+  ...ERP_OPERATION_CONFIGS.contratos, moduleId: 'todos-contratos', menuLabel: 'Vendas',
+  columns: ERP_OPERATION_CONFIGS.contratos.columns.flatMap(column => column.key === 'cliente' ? [column, { key: 'tipo_item', label: 'Tipo', kind: 'tipo_item' as const }] : [column]),
+}

@@ -13,6 +13,7 @@ import {Table,TableHeader,TableBody,TableHead,TableRow,TableCell} from '@/compon
 import {ErpWorkspaceHeader,ErpSearchToolbar,ErpKpiCards,ErpStatusBadge} from '../../components/ErpWorkspaceChrome'
 import {ErpRecordIdentity} from '../../components/ErpRecordIdentity'
 import {parseErpResponse,ErpRequestError} from '../../services/erpProfessionalClient'
+import {SaleTypeField,type SaleTypeFilter} from './saleTypeFilter'
 import {ErpChoice} from '../../components/ErpChoice'
 import {serviceInvoiceInputSchema,serviceInvoiceTotals,SIMULATION_NOTICE,type ServiceInvoiceInput} from '../../../shared/serviceInvoiceContracts'
 
@@ -37,7 +38,8 @@ const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Fortale
 const empty=(fiscal?:Fiscal|null):ServiceInvoiceInput=>({cliente_id:0,data_competencia:today(),codigo_municipio_prestacao:fiscal?.endereco_codigo_municipio||'',modelo_emissao:'nfse_nacional',itens:[],
  aliquota_iss:fiscal?.regime_tributario==='mei'?0:Number(fiscal?.aliquota_iss_padrao||0),iss_retido:false,retencoes_federais:{},observacoes:''})
 async function json<T>(url:string,init?:RequestInit){return parseErpResponse<T>(await fetch(url,{cache:'no-store',...init}))}
-export function ServiceInvoicesPage(){
+/** `typeFilter`: aberta pelo menu Vendas com o filtro em Serviços. */
+export function ServiceInvoicesPage({typeFilter}:{typeFilter?:SaleTypeFilter}={}){
  const [records,setRecords]=useState<Note[]>([]),[total,setTotal]=useState(0),[page,setPage]=useState(1),[query,setQuery]=useState(''),[status,setStatus]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState('')
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('')
  const [form,setForm]=useState<ServiceInvoiceInput>(empty),[editor,setEditor]=useState(false),[editing,setEditing]=useState<Note|null>(null),[review,setReview]=useState(false)
@@ -121,7 +123,7 @@ export function ServiceInvoicesPage(){
  let totals:ReturnType<typeof serviceInvoiceTotals>|null=null;try{totals=serviceInvoiceTotals(mei?{...form,aliquota_iss:0,iss_retido:false}:form)}catch{}
  const change=<K extends keyof ServiceInvoiceInput>(key:K,value:ServiceInvoiceInput[K])=>setForm(current=>({...current,[key]:value}))
  return <div className="flex min-h-full min-w-0 flex-col bg-white">
-  <ErpWorkspaceHeader section="Serviços" title="Notas fiscais de serviço" primaryAction={<div className="flex gap-2"><Button variant="outline" asChild><Link href="/configuracoes?secao=notas"><Building2 className="size-4"/>Configurar notas fiscais</Link></Button><Button disabled={busy} onClick={()=>void openEditor()}><Plus className="size-4"/>{mode.modo==='real'?'Nova nota':'Nova nota simulada'}</Button></div>}/>
+  <ErpWorkspaceHeader section={typeFilter?'Vendas':'Serviços'} title={typeFilter?'Notas fiscais':'Notas fiscais de serviço'} primaryAction={<div className="flex gap-2"><Button variant="outline" asChild><Link href="/configuracoes?secao=notas"><Building2 className="size-4"/>Configurar notas fiscais</Link></Button><Button disabled={busy} onClick={()=>void openEditor()}><Plus className="size-4"/>{mode.modo==='real'?'Nova nota':'Nova nota simulada'}</Button></div>}/>
   {mode.modo==='real'?<div className={`border-y px-5 py-3 text-sm md:px-8 lg:px-10 ${mode.ambiente==='producao'?'border-emerald-200 bg-emerald-50 text-emerald-900':'border-sky-200 bg-sky-50 text-sky-900'}`}>{mode.ambiente==='producao'?'Emissão real em produção: as notas novas têm validade fiscal e vão à prefeitura.':'Emissão real em homologação: as notas novas vão ao ambiente de teste da prefeitura, sem validade fiscal.'} Notas criadas antes continuam no modo em que nasceram.</div>
   :<div className="border-y border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900 md:px-8 lg:px-10">{SIMULATION_NOTICE}. O DPS é montado e validado como no padrão NFS-e Nacional (ambiente de homologação), sem transmissão externa. <Link href={FISCAL_SETTINGS} className="font-medium underline">Ligar emissão real →</Link></div>}
   {!fiscal&&!loading&&<p className="mx-5 mt-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">Cadastre os dados fiscais da empresa (CNPJ, inscrição municipal, regime e município) para emitir: eles entram como prestador no DPS. <Link href={FISCAL_SETTINGS} className="font-medium underline">Abrir Fiscal e certificado →</Link></p>}
@@ -129,6 +131,7 @@ export function ServiceInvoicesPage(){
   {error&&<p role="alert" className="m-5 rounded-lg border border-red-200 p-3 text-red-700">{error}</p>}
   {message&&<p role="status" className="px-5 py-3 text-sm">{message}</p>}
   <ErpSearchToolbar query={query} onQueryChange={v=>{setQuery(v);setPage(1)}} placeholder="Buscar por número ou cliente" resultLabel={`${total} ${mode.modo==='real'?'notas':'notas simuladas'}`}>
+   {typeFilter&&<SaleTypeField filter={typeFilter}/>}
    <ErpChoice label="Situação" className="w-52" value={status} onChange={value=>{setStatus(value);setPage(1)}} emptyLabel="Todas as situações" options={['rascunho','aguardando_retorno','emitida','falha','cancelada'].map(s=>[s,s.replaceAll('_',' ')] as [string,string])}/>
    <Input aria-label="Competência inicial" type="date" value={from} onChange={e=>{setFrom(e.target.value);setPage(1)}} className="w-40"/><Input aria-label="Competência final" type="date" value={to} onChange={e=>{setTo(e.target.value);setPage(1)}} className="w-40"/>
   </ErpSearchToolbar>

@@ -28,7 +28,7 @@ function monthsBetween(start: string, end: string) {
   return (ye - ys) * 12 + (me - ms) + (de >= ds - 1 ? 1 : 0)
 }
 
-export function ContractForm({ tipo = 'servico', open, onOpenChange, onSaved }: { tipo?: 'produto' | 'servico'; open: boolean; onOpenChange: (open: boolean) => void; onSaved: () => Promise<void> | void }) {
+export function ContractForm({ tipo = 'servico', allSales = false, open, onOpenChange, onSaved }: { tipo?: 'produto' | 'servico'; /** Aberto pelo menu Vendas: trocar o tipo de negociação continua nele. */ allSales?: boolean; open: boolean; onOpenChange: (open: boolean) => void; onSaved: () => Promise<void> | void }) {
   const router = useRouter()
   const [catalogs, setCatalogs] = useState<Catalogs>({ categories: [], costCenters: [], financialAccounts: [], paymentMethods: [], responsibles: [] })
   const today = erpClientToday()
@@ -88,7 +88,7 @@ export function ContractForm({ tipo = 'servico', open, onOpenChange, onSaved }: 
     subtitle="As vendas são geradas automaticamente a cada período">
     <ErpFormSection title="Informações">
       <div className="mb-4"><ErpFormField label="Tipo da venda"><ErpFormSegmented ariaLabel="Tipo da venda" value="recorrente" options={[['orcamento', 'Orçamento'], ['venda', 'Venda avulsa'], ['recorrente', 'Venda recorrente (contrato)']]}
-        onChange={value => { if (value !== 'recorrente') { onOpenChange(false); router.push(`${saleRoute(tipo, value === 'orcamento' ? 'orcamento' : 'venda')}?novo=${value}`) } }} /></ErpFormField></div>
+        onChange={value => { if (value !== 'recorrente') { onOpenChange(false); router.push(saleRoute(tipo, value === 'orcamento' ? 'orcamento' : 'venda', `novo=${value}`, allSales)) } }} /></ErpFormField></div>
       <ErpFormGrid cols={4}>
         <ErpFormField label="Número do contrato" help="Deixe em branco para numerar automaticamente."><input className="erp-field" placeholder="Automático" value={form.numero} onChange={event => set('numero', event.target.value)} /></ErpFormField>
         <ErpFormField label="Cliente" required span={2}><ErpAsyncCatalogSelect type="cliente" creatable value={form.clienteId} selectedLabel={form.clienteNome} onChange={(id, record) => setForm(current => ({ ...current, clienteId: id, clienteNome: record.nome }))} /></ErpFormField>
