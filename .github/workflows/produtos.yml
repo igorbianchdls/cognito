@@ -73,6 +73,8 @@ jobs:
         run: pnpm erp:fiscal-telas-novas
       - name: Telas novas de operação (aprovações, fluxo projetado, cartões, empréstimos, lembretes, lotes, séries, entregas, painel)
         run: pnpm erp:operacoes-telas
+      - name: Telas do Ecommerce (lojas, anúncios, pedidos, expedição, repasses)
+        run: pnpm erp:ecommerce-telas
       - name: Capturas das telas (se falhar)
         if: failure()
         uses: actions/upload-artifact@v4

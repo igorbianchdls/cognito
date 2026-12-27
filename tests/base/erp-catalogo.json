@@ -1,5 +1,5 @@
 {
- "date": "2026-12-27T03:37:54.565Z",
+ "date": "2026-12-27T21:34:58.747Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -1028,6 +1028,1266 @@
    "table_schema": "erp",
    "table_name": "cadastros_eventos",
    "column_name": "criado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_anuncios",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_anuncios",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_anuncios",
+   "column_name": "canal_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_anuncios",
+   "column_name": "externo_id",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_anuncios",
+   "column_name": "variacao_id",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "''::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_anuncios",
+   "column_name": "titulo",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "''::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_anuncios",
+   "column_name": "sku",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_anuncios",
+   "column_name": "situacao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'ativo'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_anuncios",
+   "column_name": "link",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_anuncios",
+   "column_name": "estoque_do_canal",
+   "data_type": "boolean",
+   "udt_name": "bool",
+   "is_nullable": "NO",
+   "column_default": "false",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_anuncios",
+   "column_name": "preco_canal",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 15,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_anuncios",
+   "column_name": "preco_proprio",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 15,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_anuncios",
+   "column_name": "produto_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_anuncios",
+   "column_name": "estoque_enviado",
+   "data_type": "integer",
+   "udt_name": "int4",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 32,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_anuncios",
+   "column_name": "preco_enviado",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 15,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_anuncios",
+   "column_name": "enviado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_anuncios",
+   "column_name": "tentativas",
+   "data_type": "integer",
+   "udt_name": "int4",
+   "is_nullable": "NO",
+   "column_default": "0",
+   "numeric_precision": 32,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_anuncios",
+   "column_name": "proxima_tentativa_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_anuncios",
+   "column_name": "erro",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_anuncios",
+   "column_name": "dados",
+   "data_type": "jsonb",
+   "udt_name": "jsonb",
+   "is_nullable": "NO",
+   "column_default": "'{}'::jsonb",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_anuncios",
+   "column_name": "lido_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_anuncios",
+   "column_name": "criado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_anuncios",
+   "column_name": "atualizado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_avisos",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_avisos",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_avisos",
+   "column_name": "canal_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_avisos",
+   "column_name": "assunto",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_avisos",
+   "column_name": "recurso",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_avisos",
+   "column_name": "tentativas",
+   "data_type": "integer",
+   "udt_name": "int4",
+   "is_nullable": "NO",
+   "column_default": "0",
+   "numeric_precision": 32,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_avisos",
+   "column_name": "proxima_tentativa_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_avisos",
+   "column_name": "processado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_avisos",
+   "column_name": "erro",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_avisos",
+   "column_name": "criado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_credenciais",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_credenciais",
+   "column_name": "canal_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_credenciais",
+   "column_name": "segredo",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_credenciais",
+   "column_name": "expira_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_credenciais",
+   "column_name": "atualizado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_pedidos",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_pedidos",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_pedidos",
+   "column_name": "canal_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_pedidos",
+   "column_name": "externo_id",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_pedidos",
+   "column_name": "numero",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_pedidos",
+   "column_name": "situacao_canal",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_pedidos",
+   "column_name": "situacao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'novo'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_pedidos",
+   "column_name": "comprador",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_pedidos",
+   "column_name": "total",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "NO",
+   "column_default": "0",
+   "numeric_precision": 15,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_pedidos",
+   "column_name": "pedido_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_pedidos",
+   "column_name": "dados",
+   "data_type": "jsonb",
+   "udt_name": "jsonb",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_pedidos",
+   "column_name": "venda_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_pedidos",
+   "column_name": "nota_enviada_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_pedidos",
+   "column_name": "envio_informado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_pedidos",
+   "column_name": "taxas_lidas_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_pedidos",
+   "column_name": "aviso",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_pedidos",
+   "column_name": "tentativas",
+   "data_type": "integer",
+   "udt_name": "int4",
+   "is_nullable": "NO",
+   "column_default": "0",
+   "numeric_precision": 32,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_pedidos",
+   "column_name": "proxima_tentativa_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_pedidos",
+   "column_name": "erro",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_pedidos",
+   "column_name": "criado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_pedidos",
+   "column_name": "atualizado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_repasses",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_repasses",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_repasses",
+   "column_name": "pedido_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_repasses",
+   "column_name": "bruto",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 15,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_repasses",
+   "column_name": "comissao",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "NO",
+   "column_default": "0",
+   "numeric_precision": 15,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_repasses",
+   "column_name": "frete",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "NO",
+   "column_default": "0",
+   "numeric_precision": 15,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_repasses",
+   "column_name": "outros",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "NO",
+   "column_default": "0",
+   "numeric_precision": 15,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_repasses",
+   "column_name": "liquido",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 15,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "ALWAYS",
+   "generation_expression": "(((bruto - comissao) - frete) - outros)"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_repasses",
+   "column_name": "liberado_em",
+   "data_type": "date",
+   "udt_name": "date",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_repasses",
+   "column_name": "recebido_em",
+   "data_type": "date",
+   "udt_name": "date",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_repasses",
+   "column_name": "conta_financeira_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_repasses",
+   "column_name": "criado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_repasses",
+   "column_name": "atualizado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_venda",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_venda",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_venda",
+   "column_name": "plataforma",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_venda",
+   "column_name": "nome",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_venda",
+   "column_name": "conta_externa",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_venda",
+   "column_name": "situacao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'conectado'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_venda",
+   "column_name": "configuracao",
+   "data_type": "jsonb",
+   "udt_name": "jsonb",
+   "is_nullable": "NO",
+   "column_default": "'{}'::jsonb",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_venda",
+   "column_name": "pedidos_lidos_ate",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_venda",
+   "column_name": "anuncios_lidos_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_venda",
+   "column_name": "leitura_cursor",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_venda",
+   "column_name": "leitura_inicio",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_venda",
+   "column_name": "proxima_rotina_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_venda",
+   "column_name": "ultima_rotina_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_venda",
+   "column_name": "erro",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_venda",
+   "column_name": "criado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_venda",
+   "column_name": "atualizado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_venda",
+   "column_name": "criado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_venda",
+   "column_name": "atualizado_por",
    "data_type": "bigint",
    "udt_name": "int8",
    "is_nullable": "YES",
@@ -25596,6 +26856,216 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "produtos",
+   "column_name": "produto_pai_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "produtos",
+   "column_name": "variacao_atributos",
+   "data_type": "jsonb",
+   "udt_name": "jsonb",
+   "is_nullable": "NO",
+   "column_default": "'[]'::jsonb",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "produtos",
+   "column_name": "descricao_loja",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "produtos_fotos",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "produtos_fotos",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "produtos_fotos",
+   "column_name": "produto_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "produtos_fotos",
+   "column_name": "caminho",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "produtos_fotos",
+   "column_name": "nome",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "produtos_fotos",
+   "column_name": "mime_type",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "produtos_fotos",
+   "column_name": "tamanho_bytes",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "produtos_fotos",
+   "column_name": "ordem",
+   "data_type": "integer",
+   "udt_name": "int4",
+   "is_nullable": "NO",
+   "column_default": "0",
+   "numeric_precision": 32,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "produtos_fotos",
+   "column_name": "confirmada",
+   "data_type": "boolean",
+   "udt_name": "bool",
+   "is_nullable": "NO",
+   "column_default": "false",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "produtos_fotos",
+   "column_name": "criado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "produtos_fotos",
+   "column_name": "atualizado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "produtos_fotos",
+   "column_name": "criado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
    "table_name": "rateios_financeiros",
    "column_name": "id",
    "data_type": "bigint",
@@ -30720,6 +32190,62 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "vendas",
+   "column_name": "entrega_endereco",
+   "data_type": "jsonb",
+   "udt_name": "jsonb",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "vendas",
+   "column_name": "presenca_comprador",
+   "data_type": "smallint",
+   "udt_name": "int2",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 16,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "vendas",
+   "column_name": "intermediador_cnpj",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "vendas",
+   "column_name": "intermediador_id",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
    "table_name": "vendas_arquivos",
    "column_name": "id",
    "data_type": "bigint",
@@ -33519,6 +35045,446 @@
    "type": "c",
    "validated": true,
    "definition": "CHECK ((versao > 0))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_anuncios",
+   "name": "canais_anuncios_dados_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((jsonb_typeof(dados) = 'object'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_anuncios",
+   "name": "canais_anuncios_empresa_id_canal_id_externo_id_variacao_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, canal_id, externo_id, variacao_id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_anuncios",
+   "name": "canais_anuncios_empresa_id_canal_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, canal_id) REFERENCES erp.canais_venda(empresa_id, id) ON DELETE CASCADE"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_anuncios",
+   "name": "canais_anuncios_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_anuncios",
+   "name": "canais_anuncios_empresa_id_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_anuncios",
+   "name": "canais_anuncios_empresa_id_produto_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, produto_id) REFERENCES erp.produtos(empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_anuncios",
+   "name": "canais_anuncios_erro_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((length(erro) <= 1000))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_anuncios",
+   "name": "canais_anuncios_externo_id_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((length(externo_id) >= 1) AND (length(externo_id) <= 100)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_anuncios",
+   "name": "canais_anuncios_link_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((length(link) <= 2000))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_anuncios",
+   "name": "canais_anuncios_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_anuncios",
+   "name": "canais_anuncios_preco_proprio_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((preco_proprio > (0)::numeric))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_anuncios",
+   "name": "canais_anuncios_situacao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((situacao = ANY (ARRAY['ativo'::text, 'pausado'::text, 'encerrado'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_anuncios",
+   "name": "canais_anuncios_sku_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((length(sku) <= 200))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_anuncios",
+   "name": "canais_anuncios_titulo_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((length(titulo) <= 500))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_anuncios",
+   "name": "canais_anuncios_variacao_id_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((length(variacao_id) <= 100))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_avisos",
+   "name": "canais_avisos_assunto_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((assunto = ANY (ARRAY['pedido'::text, 'anuncio'::text, 'desconectado'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_avisos",
+   "name": "canais_avisos_empresa_id_canal_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, canal_id) REFERENCES erp.canais_venda(empresa_id, id) ON DELETE CASCADE"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_avisos",
+   "name": "canais_avisos_erro_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((length(erro) <= 1000))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_avisos",
+   "name": "canais_avisos_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_avisos",
+   "name": "canais_avisos_recurso_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((length(recurso) >= 1) AND (length(recurso) <= 200)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_credenciais",
+   "name": "canais_credenciais_empresa_id_canal_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, canal_id) REFERENCES erp.canais_venda(empresa_id, id) ON DELETE CASCADE"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_credenciais",
+   "name": "canais_credenciais_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (empresa_id, canal_id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_pedidos",
+   "name": "canais_pedidos_aviso_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((length(aviso) <= 1000))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_pedidos",
+   "name": "canais_pedidos_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((situacao <> 'importado'::text) OR (venda_id IS NOT NULL)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_pedidos",
+   "name": "canais_pedidos_comprador_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((length(comprador) <= 200))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_pedidos",
+   "name": "canais_pedidos_dados_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((jsonb_typeof(dados) = 'object'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_pedidos",
+   "name": "canais_pedidos_empresa_id_canal_id_externo_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, canal_id, externo_id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_pedidos",
+   "name": "canais_pedidos_empresa_id_canal_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, canal_id) REFERENCES erp.canais_venda(empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_pedidos",
+   "name": "canais_pedidos_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_pedidos",
+   "name": "canais_pedidos_empresa_id_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_pedidos",
+   "name": "canais_pedidos_empresa_id_venda_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, venda_id) REFERENCES erp.vendas(empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_pedidos",
+   "name": "canais_pedidos_erro_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((length(erro) <= 1000))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_pedidos",
+   "name": "canais_pedidos_externo_id_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((length(externo_id) >= 1) AND (length(externo_id) <= 100)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_pedidos",
+   "name": "canais_pedidos_numero_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((length(numero) >= 1) AND (length(numero) <= 100)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_pedidos",
+   "name": "canais_pedidos_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_pedidos",
+   "name": "canais_pedidos_situacao_canal_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((situacao_canal = ANY (ARRAY['aguardando_pagamento'::text, 'pago'::text, 'enviado'::text, 'entregue'::text, 'cancelado'::text, 'devolvido'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_pedidos",
+   "name": "canais_pedidos_situacao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((situacao = ANY (ARRAY['novo'::text, 'aguardando'::text, 'importado'::text, 'cancelado'::text, 'ignorado'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_pedidos",
+   "name": "canais_pedidos_total_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((total >= (0)::numeric))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_repasses",
+   "name": "canais_repasses_empresa_id_conta_financeira_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, conta_financeira_id) REFERENCES erp.contas_financeiras(empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_repasses",
+   "name": "canais_repasses_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_repasses",
+   "name": "canais_repasses_empresa_id_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_repasses",
+   "name": "canais_repasses_empresa_id_pedido_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, pedido_id) REFERENCES erp.canais_pedidos(empresa_id, id) ON DELETE CASCADE"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_repasses",
+   "name": "canais_repasses_empresa_id_pedido_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, pedido_id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_repasses",
+   "name": "canais_repasses_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_venda",
+   "name": "canais_venda_atualizado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (atualizado_por) REFERENCES shared.usuarios(id) ON DELETE SET NULL"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_venda",
+   "name": "canais_venda_configuracao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((jsonb_typeof(configuracao) = 'object'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_venda",
+   "name": "canais_venda_conta_externa_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((length(conta_externa) >= 1) AND (length(conta_externa) <= 100)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_venda",
+   "name": "canais_venda_criado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (criado_por) REFERENCES shared.usuarios(id) ON DELETE SET NULL"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_venda",
+   "name": "canais_venda_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_venda",
+   "name": "canais_venda_empresa_id_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_venda",
+   "name": "canais_venda_erro_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((length(erro) <= 1000))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_venda",
+   "name": "canais_venda_nome_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((length(btrim(nome)) >= 1) AND (length(btrim(nome)) <= 120)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_venda",
+   "name": "canais_venda_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_venda",
+   "name": "canais_venda_plataforma_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((plataforma = ANY (ARRAY['nuvemshop'::text, 'mercado_livre'::text, 'shopee'::text, 'amazon'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_venda",
+   "name": "canais_venda_situacao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((situacao = ANY (ARRAY['conectado'::text, 'pausado'::text, 'reconectar'::text, 'desconectado'::text])))"
   },
   {
    "schema": "erp",
@@ -42731,6 +44697,14 @@
   {
    "schema": "erp",
    "table_name": "produtos",
+   "name": "produtos_descricao_loja_chk",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((length(descricao_loja) <= 20000))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos",
    "name": "produtos_dias_alerta_validade_check",
    "type": "c",
    "validated": true,
@@ -42742,7 +44716,7 @@
    "name": "produtos_formato_chk",
    "type": "c",
    "validated": true,
-   "definition": "CHECK ((formato = ANY (ARRAY['simples'::text, 'variacao'::text])))"
+   "definition": "CHECK ((formato = ANY (ARRAY['simples'::text, 'variacao'::text, 'com_variacoes'::text])))"
   },
   {
    "schema": "erp",
@@ -42779,10 +44753,26 @@
   {
    "schema": "erp",
    "table_name": "produtos",
+   "name": "produtos_pai_fk",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, produto_pai_id) REFERENCES erp.produtos(empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos",
    "name": "produtos_pkey",
    "type": "p",
    "validated": true,
    "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos",
+   "name": "produtos_principal_sem_estoque_chk",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((formato <> 'com_variacoes'::text) OR (NOT controla_estoque)))"
   },
   {
    "schema": "erp",
@@ -42819,10 +44809,114 @@
   {
    "schema": "erp",
    "table_name": "produtos",
+   "name": "produtos_variacao_atributos_chk",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((jsonb_typeof(variacao_atributos) = 'array'::text) AND ((formato <> 'variacao'::text) OR ((jsonb_array_length(variacao_atributos) >= 1) AND (jsonb_array_length(variacao_atributos) <= 3)))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos",
+   "name": "produtos_variacao_chk",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((((formato = 'variacao'::text) = (produto_pai_id IS NOT NULL)) AND (produto_pai_id IS DISTINCT FROM id)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos",
    "name": "produtos_versao_chk",
    "type": "c",
    "validated": true,
    "definition": "CHECK ((versao > 0))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos_fotos",
+   "name": "produtos_fotos_caminho_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((length(caminho) >= 5) AND (length(caminho) <= 400)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos_fotos",
+   "name": "produtos_fotos_caminho_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (caminho)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos_fotos",
+   "name": "produtos_fotos_criado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (criado_por) REFERENCES shared.usuarios(id) ON DELETE SET NULL"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos_fotos",
+   "name": "produtos_fotos_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos_fotos",
+   "name": "produtos_fotos_empresa_id_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos_fotos",
+   "name": "produtos_fotos_empresa_id_produto_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, produto_id) REFERENCES erp.produtos(empresa_id, id) ON DELETE CASCADE"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos_fotos",
+   "name": "produtos_fotos_mime_type_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((mime_type = ANY (ARRAY['image/jpeg'::text, 'image/png'::text, 'image/webp'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos_fotos",
+   "name": "produtos_fotos_nome_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((length(nome) >= 1) AND (length(nome) <= 200)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos_fotos",
+   "name": "produtos_fotos_ordem_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((ordem >= 0))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos_fotos",
+   "name": "produtos_fotos_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos_fotos",
+   "name": "produtos_fotos_tamanho_bytes_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((tamanho_bytes >= 1) AND (tamanho_bytes <= 10485760)))"
   },
   {
    "schema": "erp",
@@ -44835,6 +46929,14 @@
   {
    "schema": "erp",
    "table_name": "vendas",
+   "name": "vendas_entrega_endereco_chk",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((entrega_endereco IS NULL) OR (jsonb_typeof(entrega_endereco) = 'object'::text)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "vendas",
    "name": "vendas_entrega_status_valido",
    "type": "c",
    "validated": true,
@@ -44847,6 +46949,14 @@
    "type": "c",
    "validated": true,
    "definition": "CHECK ((fiscal_status = ANY (ARRAY['nao_emitida'::text, 'pronta_emissao'::text, 'processando'::text, 'emitida'::text, 'falha'::text, 'cancelada'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "vendas",
+   "name": "vendas_intermediador_chk",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((((intermediador_cnpj IS NULL) = (intermediador_id IS NULL)) AND ((intermediador_cnpj IS NULL) OR ((intermediador_cnpj ~ '^[0-9A-Z]{14}$'::text) AND ((length(intermediador_id) >= 2) AND (length(intermediador_id) <= 60))))))"
   },
   {
    "schema": "erp",
@@ -44919,6 +47029,14 @@
    "type": "p",
    "validated": true,
    "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "vendas",
+   "name": "vendas_presenca_chk",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((presenca_comprador = ANY (ARRAY[1, 2, 3, 4, 5, 9])))"
   },
   {
    "schema": "erp",
@@ -45996,6 +48114,153 @@
    "indexname": "cadastros_eventos_tenant_id_id_key",
    "tablespace": null,
    "indexdef": "CREATE UNIQUE INDEX cadastros_eventos_tenant_id_id_key ON erp.cadastros_eventos USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_anuncios",
+   "indexname": "canais_anuncios_empresa_id_canal_id_externo_id_variacao_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX canais_anuncios_empresa_id_canal_id_externo_id_variacao_id_key ON erp.canais_anuncios USING btree (empresa_id, canal_id, externo_id, variacao_id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_anuncios",
+   "indexname": "canais_anuncios_empresa_id_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX canais_anuncios_empresa_id_id_key ON erp.canais_anuncios USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_anuncios",
+   "indexname": "canais_anuncios_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX canais_anuncios_pkey ON erp.canais_anuncios USING btree (id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_anuncios",
+   "indexname": "canais_anuncios_produto",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX canais_anuncios_produto ON erp.canais_anuncios USING btree (empresa_id, produto_id) WHERE (produto_id IS NOT NULL)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_anuncios",
+   "indexname": "canais_anuncios_sku",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX canais_anuncios_sku ON erp.canais_anuncios USING btree (empresa_id, canal_id, sku)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_avisos",
+   "indexname": "canais_avisos_pendente",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX canais_avisos_pendente ON erp.canais_avisos USING btree (canal_id, assunto, recurso) WHERE (processado_em IS NULL)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_avisos",
+   "indexname": "canais_avisos_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX canais_avisos_pkey ON erp.canais_avisos USING btree (id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_avisos",
+   "indexname": "canais_avisos_processados",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX canais_avisos_processados ON erp.canais_avisos USING btree (processado_em) WHERE (processado_em IS NOT NULL)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_credenciais",
+   "indexname": "canais_credenciais_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX canais_credenciais_pkey ON erp.canais_credenciais USING btree (empresa_id, canal_id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_pedidos",
+   "indexname": "canais_pedidos_empresa_id_canal_id_externo_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX canais_pedidos_empresa_id_canal_id_externo_id_key ON erp.canais_pedidos USING btree (empresa_id, canal_id, externo_id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_pedidos",
+   "indexname": "canais_pedidos_empresa_id_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX canais_pedidos_empresa_id_id_key ON erp.canais_pedidos USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_pedidos",
+   "indexname": "canais_pedidos_lista",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX canais_pedidos_lista ON erp.canais_pedidos USING btree (empresa_id, pedido_em DESC, id DESC)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_pedidos",
+   "indexname": "canais_pedidos_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX canais_pedidos_pkey ON erp.canais_pedidos USING btree (id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_pedidos",
+   "indexname": "canais_pedidos_venda",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX canais_pedidos_venda ON erp.canais_pedidos USING btree (empresa_id, venda_id) WHERE (venda_id IS NOT NULL)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_repasses",
+   "indexname": "canais_repasses_empresa_id_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX canais_repasses_empresa_id_id_key ON erp.canais_repasses USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_repasses",
+   "indexname": "canais_repasses_empresa_id_pedido_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX canais_repasses_empresa_id_pedido_id_key ON erp.canais_repasses USING btree (empresa_id, pedido_id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_repasses",
+   "indexname": "canais_repasses_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX canais_repasses_pkey ON erp.canais_repasses USING btree (id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_venda",
+   "indexname": "canais_venda_conta",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX canais_venda_conta ON erp.canais_venda USING btree (plataforma, conta_externa) WHERE (situacao <> 'desconectado'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_venda",
+   "indexname": "canais_venda_empresa_id_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX canais_venda_empresa_id_id_key ON erp.canais_venda USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_venda",
+   "indexname": "canais_venda_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX canais_venda_pkey ON erp.canais_venda USING btree (id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_venda",
+   "indexname": "canais_venda_rotina",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX canais_venda_rotina ON erp.canais_venda USING btree (proxima_rotina_em) WHERE (situacao = 'conectado'::text)"
   },
   {
    "schemaname": "erp",
@@ -49149,6 +51414,41 @@
   },
   {
    "schemaname": "erp",
+   "tablename": "produtos",
+   "indexname": "produtos_variacao_unica",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX produtos_variacao_unica ON erp.produtos USING btree (empresa_id, produto_pai_id, variacao_atributos) WHERE ((produto_pai_id IS NOT NULL) AND (excluido_em IS NULL))"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "produtos_fotos",
+   "indexname": "produtos_fotos_caminho_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX produtos_fotos_caminho_key ON erp.produtos_fotos USING btree (caminho)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "produtos_fotos",
+   "indexname": "produtos_fotos_empresa_id_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX produtos_fotos_empresa_id_id_key ON erp.produtos_fotos USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "produtos_fotos",
+   "indexname": "produtos_fotos_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX produtos_fotos_pkey ON erp.produtos_fotos USING btree (id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "produtos_fotos",
+   "indexname": "produtos_fotos_produto",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX produtos_fotos_produto ON erp.produtos_fotos USING btree (empresa_id, produto_id, ordem, id)"
+  },
+  {
+   "schemaname": "erp",
    "tablename": "rateios_financeiros",
    "indexname": "rateios_financeiros_categoria_centro_idx",
    "tablespace": null,
@@ -50302,6 +52602,206 @@
    "cmd": "SELECT",
    "qual": "\nCASE\n    WHEN (empresa_id = shared.erp_empresa_contexto()) THEN ( SELECT shared.can_read_erp_module(shared.erp_empresa_contexto(), 'cadastros'::text) AS can_read_erp_module)\n    ELSE shared.can_read_erp_module(empresa_id, 'cadastros'::text)\nEND",
    "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_anuncios",
+   "policyname": "canais_anuncios_delete_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "DELETE",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.vendas.gerenciar'::text)",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_anuncios",
+   "policyname": "canais_anuncios_insert_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "INSERT",
+   "qual": null,
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.vendas.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_anuncios",
+   "policyname": "canais_anuncios_select_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "SELECT",
+   "qual": "shared.can_read_erp_module(empresa_id, 'vendas'::text)",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_anuncios",
+   "policyname": "canais_anuncios_update_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "UPDATE",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.vendas.gerenciar'::text)",
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.vendas.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_avisos",
+   "policyname": "canais_avisos_delete_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "DELETE",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.vendas.gerenciar'::text)",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_avisos",
+   "policyname": "canais_avisos_insert_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "INSERT",
+   "qual": null,
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.vendas.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_avisos",
+   "policyname": "canais_avisos_select_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "SELECT",
+   "qual": "shared.can_read_erp_module(empresa_id, 'vendas'::text)",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_avisos",
+   "policyname": "canais_avisos_update_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "UPDATE",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.vendas.gerenciar'::text)",
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.vendas.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_pedidos",
+   "policyname": "canais_pedidos_delete_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "DELETE",
+   "qual": "(shared.has_erp_capability(empresa_id, 'erp.vendas.gerenciar'::text) AND (( SELECT shared.erp_vendedor_restrito() AS erp_vendedor_restrito) IS NULL))",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_pedidos",
+   "policyname": "canais_pedidos_insert_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "INSERT",
+   "qual": null,
+   "with_check": "(shared.has_erp_capability(empresa_id, 'erp.vendas.gerenciar'::text) AND (( SELECT shared.erp_vendedor_restrito() AS erp_vendedor_restrito) IS NULL))"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_pedidos",
+   "policyname": "canais_pedidos_select_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "SELECT",
+   "qual": "(shared.can_read_erp_module(empresa_id, 'vendas'::text) AND (( SELECT shared.erp_vendedor_restrito() AS erp_vendedor_restrito) IS NULL))",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_pedidos",
+   "policyname": "canais_pedidos_update_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "UPDATE",
+   "qual": "(shared.has_erp_capability(empresa_id, 'erp.vendas.gerenciar'::text) AND (( SELECT shared.erp_vendedor_restrito() AS erp_vendedor_restrito) IS NULL))",
+   "with_check": "(shared.has_erp_capability(empresa_id, 'erp.vendas.gerenciar'::text) AND (( SELECT shared.erp_vendedor_restrito() AS erp_vendedor_restrito) IS NULL))"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_repasses",
+   "policyname": "canais_repasses_delete_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "DELETE",
+   "qual": "(shared.has_erp_capability(empresa_id, 'erp.vendas.gerenciar'::text) AND (( SELECT shared.erp_vendedor_restrito() AS erp_vendedor_restrito) IS NULL))",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_repasses",
+   "policyname": "canais_repasses_insert_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "INSERT",
+   "qual": null,
+   "with_check": "(shared.has_erp_capability(empresa_id, 'erp.vendas.gerenciar'::text) AND (( SELECT shared.erp_vendedor_restrito() AS erp_vendedor_restrito) IS NULL))"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_repasses",
+   "policyname": "canais_repasses_select_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "SELECT",
+   "qual": "(shared.can_read_erp_module(empresa_id, 'vendas'::text) AND (( SELECT shared.erp_vendedor_restrito() AS erp_vendedor_restrito) IS NULL))",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_repasses",
+   "policyname": "canais_repasses_update_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "UPDATE",
+   "qual": "(shared.has_erp_capability(empresa_id, 'erp.vendas.gerenciar'::text) AND (( SELECT shared.erp_vendedor_restrito() AS erp_vendedor_restrito) IS NULL))",
+   "with_check": "(shared.has_erp_capability(empresa_id, 'erp.vendas.gerenciar'::text) AND (( SELECT shared.erp_vendedor_restrito() AS erp_vendedor_restrito) IS NULL))"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_venda",
+   "policyname": "canais_venda_delete_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "DELETE",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.vendas.gerenciar'::text)",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_venda",
+   "policyname": "canais_venda_insert_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "INSERT",
+   "qual": null,
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.vendas.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_venda",
+   "policyname": "canais_venda_select_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "SELECT",
+   "qual": "shared.can_read_erp_module(empresa_id, 'vendas'::text)",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "canais_venda",
+   "policyname": "canais_venda_update_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "UPDATE",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.vendas.gerenciar'::text)",
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.vendas.gerenciar'::text)"
   },
   {
    "schemaname": "erp",
@@ -53715,6 +56215,46 @@
   },
   {
    "schemaname": "erp",
+   "tablename": "produtos_fotos",
+   "policyname": "produtos_fotos_delete_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "DELETE",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.cadastros.gerenciar'::text)",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "produtos_fotos",
+   "policyname": "produtos_fotos_insert_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "INSERT",
+   "qual": null,
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.cadastros.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "produtos_fotos",
+   "policyname": "produtos_fotos_select_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "SELECT",
+   "qual": "shared.can_read_erp_module(empresa_id, 'referencias'::text)",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "produtos_fotos",
+   "policyname": "produtos_fotos_update_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{public}",
+   "cmd": "UPDATE",
+   "qual": "shared.has_erp_capability(empresa_id, 'erp.cadastros.gerenciar'::text)",
+   "with_check": "shared.has_erp_capability(empresa_id, 'erp.cadastros.gerenciar'::text)"
+  },
+  {
+   "schemaname": "erp",
    "tablename": "rateios_financeiros",
    "policyname": "rateios_financeiros_delete_policy",
    "permissive": "PERMISSIVE",
@@ -54565,6 +57105,54 @@
   },
   {
    "schema": "erp",
+   "relname": "canais_anuncios",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "canais_avisos",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "canais_credenciais",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "canais_pedidos",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "canais_repasses",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "canais_venda",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
    "relname": "cartoes_corporativos",
    "relrowsecurity": true,
    "relforcerowsecurity": false,
@@ -55365,6 +57953,14 @@
   },
   {
    "schema": "erp",
+   "relname": "produtos_fotos",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
    "relname": "rateios_financeiros",
    "relrowsecurity": true,
    "relforcerowsecurity": false,
@@ -55750,6 +58346,34 @@
    "name": "bloquear_mutacao_evento",
    "tgenabled": "O",
    "definition": "CREATE TRIGGER bloquear_mutacao_evento BEFORE DELETE OR UPDATE ON erp.cadastros_eventos FOR EACH ROW EXECUTE FUNCTION erp.bloquear_mutacao_evento()"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_anuncios",
+   "name": "set_atualizado_em",
+   "tgenabled": "O",
+   "definition": "CREATE TRIGGER set_atualizado_em BEFORE UPDATE ON erp.canais_anuncios FOR EACH ROW EXECUTE FUNCTION erp.set_atualizado_em()"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_pedidos",
+   "name": "set_atualizado_em",
+   "tgenabled": "O",
+   "definition": "CREATE TRIGGER set_atualizado_em BEFORE UPDATE ON erp.canais_pedidos FOR EACH ROW EXECUTE FUNCTION erp.set_atualizado_em()"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_repasses",
+   "name": "set_atualizado_em",
+   "tgenabled": "O",
+   "definition": "CREATE TRIGGER set_atualizado_em BEFORE UPDATE ON erp.canais_repasses FOR EACH ROW EXECUTE FUNCTION erp.set_atualizado_em()"
+  },
+  {
+   "schema": "erp",
+   "table_name": "canais_venda",
+   "name": "set_atualizado_em",
+   "tgenabled": "O",
+   "definition": "CREATE TRIGGER set_atualizado_em BEFORE UPDATE ON erp.canais_venda FOR EACH ROW EXECUTE FUNCTION erp.set_atualizado_em()"
   },
   {
    "schema": "erp",
@@ -57269,6 +59893,13 @@
    "name": "set_atualizado_em",
    "tgenabled": "O",
    "definition": "CREATE TRIGGER set_atualizado_em BEFORE UPDATE ON erp.produtos FOR EACH ROW EXECUTE FUNCTION erp.set_atualizado_em()"
+  },
+  {
+   "schema": "erp",
+   "table_name": "produtos_fotos",
+   "name": "set_atualizado_em",
+   "tgenabled": "O",
+   "definition": "CREATE TRIGGER set_atualizado_em BEFORE UPDATE ON erp.produtos_fotos FOR EACH ROW EXECUTE FUNCTION erp.set_atualizado_em()"
   },
   {
    "schema": "erp",
@@ -59032,6 +61663,126 @@
    "table_name": "cadastros_eventos",
    "grantee": "erp_runtime",
    "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_anuncios",
+   "grantee": "erp_runtime",
+   "privilege_type": "DELETE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_anuncios",
+   "grantee": "erp_runtime",
+   "privilege_type": "INSERT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_anuncios",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_anuncios",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_avisos",
+   "grantee": "erp_runtime",
+   "privilege_type": "DELETE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_avisos",
+   "grantee": "erp_runtime",
+   "privilege_type": "INSERT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_avisos",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_avisos",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_pedidos",
+   "grantee": "erp_runtime",
+   "privilege_type": "DELETE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_pedidos",
+   "grantee": "erp_runtime",
+   "privilege_type": "INSERT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_pedidos",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_pedidos",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_repasses",
+   "grantee": "erp_runtime",
+   "privilege_type": "DELETE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_repasses",
+   "grantee": "erp_runtime",
+   "privilege_type": "INSERT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_repasses",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_repasses",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_venda",
+   "grantee": "erp_runtime",
+   "privilege_type": "DELETE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_venda",
+   "grantee": "erp_runtime",
+   "privilege_type": "INSERT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_venda",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "canais_venda",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
   },
   {
    "table_schema": "erp",
@@ -61189,6 +63940,30 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "produtos_fotos",
+   "grantee": "erp_runtime",
+   "privilege_type": "DELETE"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "produtos_fotos",
+   "grantee": "erp_runtime",
+   "privilege_type": "INSERT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "produtos_fotos",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "produtos_fotos",
+   "grantee": "erp_runtime",
+   "privilege_type": "UPDATE"
+  },
+  {
+   "table_schema": "erp",
    "table_name": "rateios_financeiros",
    "grantee": "erp_runtime",
    "privilege_type": "DELETE"
@@ -63062,7 +65837,19 @@
    "version": "20261228100000"
   },
   {
+   "version": "20261228110000"
+  },
+  {
    "version": "20261229100000"
+  },
+  {
+   "version": "20261230100000"
+  },
+  {
+   "version": "20261231100000"
+  },
+  {
+   "version": "20270101100000"
   },
   {
    "version": "m4b.sql"

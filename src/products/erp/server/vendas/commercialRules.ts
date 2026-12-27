@@ -103,6 +103,29 @@ export async function saleTransport(client: Query, tenantId: number, values: Rec
   }
 }
 
+// ---------------------------------------------------------------- venda pela internet
+
+const ADDRESS_FIELDS = { destinatario: 60, documento: 20, telefone: 30, cep: 12, logradouro: 200, numero: 20, complemento: 120, bairro: 120, cidade: 120, uf: 2, codigo_municipio: 7 } as const
+/** Endereço de entrega (diferente do cadastro do cliente), como o comprador comprou e o marketplace que intermediou. */
+export function saleDelivery(values: Record<string, unknown>) {
+  let address: Record<string, string> | null = null
+  if (values.entrega_endereco && typeof values.entrega_endereco === 'object' && !Array.isArray(values.entrega_endereco)) {
+    const raw = values.entrega_endereco as Record<string, unknown>
+    const filled: Record<string, string> = Object.fromEntries(Object.entries(ADDRESS_FIELDS).map(([key, max]) => [key, String(raw[key] ?? '').trim().slice(0, max)]).filter(([, value]) => value))
+    if (filled.uf) filled.uf = filled.uf.toUpperCase()
+    if (Object.keys(filled).length) {
+      if (!filled.logradouro || !filled.cidade || !/^[A-Z]{2}$/.test(filled.uf ?? '')) throw new ErpDomainError('VALIDATION_ERROR', 'Endereço de entrega: informe a rua, a cidade e o estado.', 422)
+      address = filled
+    }
+  }
+  const presence = values.presenca_comprador === undefined || values.presenca_comprador === null || values.presenca_comprador === '' ? null : Number(values.presenca_comprador)
+  if (presence !== null && ![1, 2, 3, 4, 5, 9].includes(presence)) throw new ErpDomainError('VALIDATION_ERROR', 'Tipo de atendimento ao comprador inválido.', 422)
+  const cnpj = String(values.intermediador_cnpj ?? '').replace(/[^0-9A-Za-z]/g, '').toUpperCase() || null
+  const sellerId = String(values.intermediador_id ?? '').trim().slice(0, 60) || null
+  if ((cnpj === null) !== (sellerId === null) || (cnpj && cnpj.length !== 14)) throw new ErpDomainError('VALIDATION_ERROR', 'Informe o CNPJ do marketplace e o seu cadastro nele.', 422)
+  return { endereco: address, presenca: presence, intermediadorCnpj: cnpj, intermediadorId: sellerId }
+}
+
 // ---------------------------------------------------------------- crédito
 
 export type CreditOverride = { motivo: string }

@@ -104,7 +104,8 @@ export async function avisarProblemas(service: Query, agora = new Date()) { retu
 /** Só os canais parados: roda junto com a conferência dos números por QR Code, sem esperar o aviso de hora em hora. */
 export async function avisarCanaisParados(service: Query, agora = new Date()) { return avisar(service, await canaisParados(service, agora)) }
 
-async function avisar(service: Query, lista: Problema[]) {
+/** Leva cada problema ao sino de donos e administradores da empresa (ws: organização do Clerk). */
+export async function avisar(service: Query, lista: Problema[]) {
   const pessoas = new Map<string, string[]>()
   let avisos = 0
   for (const p of lista) {

@@ -1,10 +1,8 @@
-// Brings a file from a public link into the company's Drive: downloads it (public addresses only, with a size
-// limit), reads its length and size from the file itself, stores it in the drive bucket and adds the row.
+// Files of the drive bucket (attachments of the CRM): download from a public link (public addresses only, with a size
+// limit), read its length and size from the file itself, store, sign and remove.
 import { lookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
-import { randomUUID } from 'node:crypto'
 import { PluginError } from '../../../shared/contracts'
-import type { Member } from './database'
 
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 type Kind = 'video' | 'image' | 'audio'
@@ -148,7 +146,7 @@ function storageTarget() {
 
 export const safeName = (name: string) => name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.-]+/g, '_').replace(/_+/g, '_').slice(-120) || 'arquivo'
 
-/** Puts bytes at `path` of the drive bucket (no Drive row; for files other products keep, like Inbox attachments). */
+/** Puts bytes at `path` of the drive bucket (attachments of the CRM). */
 export async function uploadObject(path: string, bytes: Buffer, mime: string, deps: StoreDeps = {}) {
   const { origin, key } = storageTarget()
   const response = await (deps.send || fetch)(`${origin}/storage/v1/object/drive/${path.split('/').map(encodeURIComponent).join('/')}`, {
@@ -159,43 +157,6 @@ export async function uploadObject(path: string, bytes: Buffer, mime: string, de
 }
 
 export type StoreDeps = { send?: typeof fetch }
-
-/** Uploads to "<organization>/<file id>/<name>" (the path the storage policies check) and adds the Drive row. */
-export async function storeFile(m: Member, input: { bytes: Buffer; name: string; folderId?: string; driveId?: string }, deps: StoreDeps = {}) {
-  const info = probe(input.bytes)
-  if (!info) throw new PluginError('UNSUPPORTED_FILE', 'Formato não aceito. Use MP4, MOV, WEBM, PNG, JPG, WEBP, GIF, MP3, M4A ou WAV.', 415)
-  let driveId: string | undefined, folderId: string | null = null
-  if (input.folderId) {
-    const [folder] = await m.db.query<{ drive_id: string }>('SELECT drive_id FROM drive.folders WHERE id = $1 AND workspace_id = $2 AND trashed_at IS NULL', [input.folderId, m.ws])
-    if (!folder) throw new PluginError('NOT_FOUND', 'Pasta não encontrada no Drive desta empresa.', 404)
-    driveId = folder.drive_id; folderId = input.folderId
-  } else if (input.driveId) {
-    const [drive] = await m.db.query<{ id: string }>('SELECT id FROM drive.drives WHERE id = $1 AND workspace_id = $2', [input.driveId, m.ws])
-    if (!drive) throw new PluginError('NOT_FOUND', 'Drive não encontrado nesta empresa.', 404)
-    driveId = drive.id
-  } else {
-    const [drive] = await m.db.query<{ id: string }>('SELECT id FROM drive.drives WHERE workspace_id = $1 ORDER BY created_at LIMIT 1', [m.ws])
-    driveId = drive?.id
-    if (!driveId) {
-      driveId = randomUUID()
-      await m.db.query('INSERT INTO drive.drives (id, workspace_id, name) VALUES ($1, $2, $3)', [driveId, m.ws, 'Arquivos'])
-    }
-  }
-  const id = randomUUID()
-  const base = input.name.replace(/\.[a-z0-9]{2,5}$/i, '').trim() || 'Arquivo'
-  const name = `${base}.${info.ext}`.slice(-255)
-  const path = `${m.ws}/${id}/${safeName(name)}`
-  const { origin, key } = storageTarget()
-  const response = await (deps.send || fetch)(`${origin}/storage/v1/object/drive/${path.split('/').map(encodeURIComponent).join('/')}`, {
-    method: 'POST', headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': info.mime, 'x-upsert': 'false' },
-    body: new Uint8Array(input.bytes), signal: AbortSignal.timeout(20000),
-  }).catch(() => null)
-  if (!response?.ok) throw new PluginError('STORAGE_UNAVAILABLE', 'Não foi possível guardar o arquivo no Drive. Tente de novo.', 503)
-  await m.db.query(`INSERT INTO drive.files (id, workspace_id, drive_id, folder_id, name, kind, mime, size, duration, width, height, storage_path, created_by)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-  [id, m.ws, driveId, folderId, name, info.kind, info.mime, input.bytes.length, info.duration, info.width, info.height, path, m.userId])
-  return { id, name, kind: info.kind, duration: info.duration, width: info.width, height: info.height, size: input.bytes.length }
-}
 
 const objectUrl = (origin: string, path: string) => `${origin}/storage/v1/object/%s/drive/${path.split('/').map(encodeURIComponent).join('/')}`
 
