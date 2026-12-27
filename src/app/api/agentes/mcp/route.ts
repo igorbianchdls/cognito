@@ -1,7 +1,7 @@
 // Conector MCP para agentes de IA com chave de API (Authorization: Bearer otto_sk_…), sem login OAuth: as mesmas
 // ferramentas do Claude e do ChatGPT, filtradas pelos escopos da chave (src/products/mcpcore/auth/escoposChave.ts).
 import { claudeHttpDependencies, handleClaudeRequest } from '@/products/mcpcore/hosts/claude/handleRequest'
-import { pareceChave } from '@/products/analytics/server/chaves'
+import { pareceChave } from '@/products/plataforma/server/chaves'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

@@ -7,7 +7,7 @@ import {runQuery} from '@/lib/postgres'
 import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
 import {ErpDomainError} from '../../shared/erpErrors'
 import {noteScope} from './acesso'
-import {sesConfig,signAws,type SesConfig} from '@/products/automacoes/server/email'
+import {sesConfig,signAws,type SesConfig} from '@/products/crm/server/automacoes/email'
 import {danfseName,listOfficialFiles,readOfficialDocument,readOfficialFile,renderStoredDanfse} from './documentosOficiais'
 import {getProductInvoiceFile} from './nfe/arquivosNota'
 

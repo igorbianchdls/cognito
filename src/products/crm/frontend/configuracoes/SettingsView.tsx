@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '@clerk/nextjs'
-import { Card, Notice, Page } from '@/products/analytics/frontend/ui'
+import { Card, Notice, Page } from '@/products/plataforma/frontend/ui'
 import { deniedMessage, supabase, type QuickReply, type Tag } from '../data'
 import { BusinessHoursCard } from '../atendimento/BusinessHoursCard'
 import { TeamsCard } from '../atendimento/TeamsCard'

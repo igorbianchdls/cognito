@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useOrganization } from '@clerk/nextjs'
-import { Card, Notice, Page } from '@/products/analytics/frontend/ui'
+import { Card, Notice, Page } from '@/products/plataforma/frontend/ui'
 import type { InboxReport } from '../../server/relatorios/reports'
 
 const brl = (v: number | null | undefined) => (v ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })

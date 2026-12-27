@@ -29,6 +29,7 @@ async function database(url: string) {
   const { executarOperacaoCrm } = await import('../../src/products/crm/server/api/apiV1')
   const { rodarRegrasVendas } = await import('../../src/products/crm/server/vendas/regrasVendas')
   const { enviarLembretes } = await import('../../src/products/crm/server/vendas/lembretes')
+  const { avisarNoSino, lerAvisos, listarAvisos } = await import('../../src/products/crm/server/core/sino')
   const { receberEnvio, lerFormulario } = await import('../../src/products/crm/server/vendas/formularios')
   const { ingest } = await import('../../src/products/crm/server/atendimento/ingest')
   const pool = new pg.Pool({ connectionString: url, max: 4 })
@@ -155,6 +156,30 @@ async function database(url: string) {
       assert.equal(r3.resumos, 0, 'um resumo por dia')
       await rodar(dona, 'preferencias.salvar', { lembrete_minutos: 0, resumo_diario: false })
       assert.deepEqual([(await rodar(dona, 'preferencias.ler')).lembrete_minutos, (await rodar(dona, 'preferencias.ler')).resumo_diario], [0, false])
+    })
+
+    await check('sino: cada pessoa vê e marca só os seus avisos, na empresa aberta; só o servidor grava', async () => {
+      const meus = await listarAvisos(vend, db)
+      assert(meus.avisos.some(a => a.texto.includes('Demo') && a.link === '/crm/atividades'), 'o lembrete chegou ao sino')
+      assert(meus.avisos.some(a => a.texto.startsWith('Hoje:')), 'o resumo do dia também')
+      assert.equal(meus.nao_lidos, meus.avisos.length)
+      assert.equal((await listarAvisos(vend2, db)).avisos.length, 0, 'colega não vê')
+      assert.equal((await listarAvisos({ ...vend, orgId: 'org_de_fora' }, db)).avisos.length, 0, 'em outra empresa não aparece')
+      const aviso = { ws: org, user: vend.userId, texto: 'Canal parado', link: '/atendimento/canais', chave: `crm-teste:${tag}` }
+      assert.deepEqual([await avisarNoSino(db.service, aviso), await avisarNoSino(db.service, aviso)], [true, false], 'a mesma chave avisa uma vez')
+      const [um] = (await listarAvisos(vend, db)).avisos
+      await lerAvisos(vend2, { ids: [um.id] }, db); await lerAvisos(vend2, { todos: true }, db)
+      assert.equal((await listarAvisos(vend, db)).nao_lidos, meus.nao_lidos + 1, 'colega não marca')
+      await lerAvisos(vend, { ids: [um.id] }, db)
+      assert.equal((await listarAvisos(vend, db)).nao_lidos, meus.nao_lidos)
+      await lerAvisos(vend, { todos: true }, db)
+      assert.equal((await listarAvisos(vend, db)).nao_lidos, 0)
+      for (const ruim of [{}, { ids: [] }, { ids: ['x'] }]) await assert.rejects(lerAvisos(vend, ruim, db), /quais avisos/)
+      // Direto no banco, como o navegador: nem ler o do colega, nem gravar, nem mudar o texto.
+      assert.equal((await db.asPerson(vend2, q => q('SELECT 1 FROM crm.notifications'))).length, 0)
+      await assert.rejects(db.asPerson(vend, q => q(`INSERT INTO crm.notifications (workspace_id, user_id, text, link, key) VALUES ($1, $2, 'x', '/', 'k')`, [org, vend.userId])), /permission denied/)
+      await assert.rejects(db.asPerson(vend, q => q(`UPDATE crm.notifications SET text = 'x'`)), /permission denied/)
+      await sql('DELETE FROM crm.notifications WHERE workspace_id = $1', [org])
     })
 
     await check('formulário de captura: cria contato com UTM, etiqueta e negócio; o mesmo e-mail atualiza; isca de robô e campos obrigatórios', async () => {

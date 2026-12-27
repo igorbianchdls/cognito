@@ -1,6 +1,6 @@
 import { appDb } from '@/products/crm/server/core/db'
-import { verifyTrackToken } from '@/products/automacoes/server/envio'
-import { registrarAbertura } from '@/products/automacoes/server/automacoes'
+import { verifyTrackToken } from '@/products/crm/server/automacoes/envio'
+import { registrarAbertura } from '@/products/crm/server/automacoes/automacoes'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

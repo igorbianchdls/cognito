@@ -1,6 +1,6 @@
 import { appDb } from '@/products/crm/server/core/db'
-import { enviarTeste } from '@/products/automacoes/server/automacoes'
-import { corpo, rota } from '@/products/automacoes/server/http'
+import { enviarTeste } from '@/products/crm/server/automacoes/automacoes'
+import { corpo, rota } from '@/products/crm/server/automacoes/http'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

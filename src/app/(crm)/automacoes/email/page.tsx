@@ -1,8 +1,8 @@
 import { Suspense } from 'react'
-import { BroadcastsView } from '@/products/automacoes/frontend/BroadcastsView'
-import { EmailMarca, RegrasEnvio } from '@/products/automacoes/frontend/Configuracoes'
-import { EmailModelos } from '@/products/automacoes/frontend/EmailModelos'
-import { Resultados } from '@/products/automacoes/frontend/Resultados'
+import { BroadcastsView } from '@/products/crm/frontend/automacoes/BroadcastsView'
+import { EmailMarca, RegrasEnvio } from '@/products/crm/frontend/automacoes/Configuracoes'
+import { EmailModelos } from '@/products/crm/frontend/automacoes/EmailModelos'
+import { Resultados } from '@/products/crm/frontend/automacoes/Resultados'
 
 export const metadata = { title: 'E-mail · Otto' }
 

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Card } from '@/products/analytics/frontend/ui'
+import { Card } from '@/products/plataforma/frontend/ui'
 import { post } from '../data'
 
 type Estado = { id: string; situacao: 'conectando' | 'conectado'; qr: string | null; numero: string | null }

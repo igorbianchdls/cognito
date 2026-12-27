@@ -1,9 +1,8 @@
-// What every Drive, Analytics and Inbox tool shares: how it is described, the company field, and what it gets to run.
+// What every workspace tool (the CRM's crm_) shares: how it is described, the company field, and what it gets to run.
 import { z } from 'zod'
 import type { Member } from './server/database'
 import type { StoreDeps } from './server/media'
 import type { download } from './server/media'
-import type { Fetch } from '@/products/analytics/server/bigquery'
 import type { Db as InboxDb } from '@/products/crm/server/core/db'
 import { EMPRESA_ID_DESCRICAO } from '@/products/mcpcore/shared/textos'
 
@@ -13,8 +12,6 @@ export type ToolContext = {
   origin: string
   assistant: string
   storage?: StoreDeps & { download?: typeof download }
-  /** BigQuery access for Analytics; tests pass a fake Google API. */
-  bigquery?: { env?: Record<string, string | undefined>; send?: Fetch }
   /** Inbox server (replies through Meta, test channel); tests pass a local database and a fake Meta. */
   inbox?: { db: InboxDb; send?: typeof fetch }
 }

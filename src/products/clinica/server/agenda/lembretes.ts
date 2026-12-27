@@ -1,6 +1,6 @@
 // Lembrete de consulta pelo WhatsApp (parte do relógio de um minuto): um modelo aprovado do CRM, só para pacientes que
 // aceitaram mensagens. O texto leva data, hora e o link de confirmação; nada sobre o motivo da consulta.
-import { sendWhatsApp, type Template } from '@/products/automacoes/server/disparos'
+import { sendWhatsApp, type Template } from '@/products/crm/server/automacoes/disparos'
 import type { Query } from '@/products/crm/server/core/db'
 import { diaLocal, horaLocal } from '../../shared/regras'
 

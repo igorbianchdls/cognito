@@ -1,8 +1,8 @@
 // API v1 do ERP: uma rota para todas as operações (src/products/erp/api/v1/operacoes.ts). Entra com chave de API
 // (Authorization: Bearer otto_sk_…, escopos erp:leitura/erp:escrita) ou com o login do navegador.
 // GET /api/erp/v1/openapi.json é a especificação.
-import { autenticarChave } from '@/products/analytics/server/chaves'
-import { AnalyticsError } from '@/products/analytics/server/pg'
+import { autenticarChave } from '@/products/plataforma/server/chaves'
+import { ErroApi } from '@/products/plataforma/server/pg'
 import { resolveErpSession } from '@/products/erp/server/core/access'
 import { sessaoErpDaPessoa } from '@/products/erp/server/core/sessaoDaPessoa'
 import { acharOperacaoErp, BASE_ERP, comandoCliErp, especificacaoErp, VERSAO_ERP } from '@/products/erp/api/v1/especificacao'
@@ -45,7 +45,7 @@ async function atender(request: Request, { params }: P) {
       sessao = await sessaoErpDaPessoa(c.userId, { clerkOrganizationId: c.orgId })
       if (!sessao) return erroErp(403, 'ACCESS_DENIED', 'Quem criou esta chave não tem acesso ao ERP desta empresa.')
     } catch (error) {
-      if (error instanceof AnalyticsError) return erroErp(error.status, error.status === 429 ? 'RATE_LIMITED' : error.status === 403 ? 'INSUFFICIENT_SCOPE' : 'AUTH_REQUIRED', error.message)
+      if (error instanceof ErroApi) return erroErp(error.status, error.status === 429 ? 'RATE_LIMITED' : error.status === 403 ? 'INSUFFICIENT_SCOPE' : 'AUTH_REQUIRED', error.message)
       throw error
     }
   } else {

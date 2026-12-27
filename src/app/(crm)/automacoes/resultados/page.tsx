@@ -1,5 +1,5 @@
-import { Page } from '@/products/analytics/frontend/ui'
-import { Resultados } from '@/products/automacoes/frontend/Resultados'
+import { Page } from '@/products/plataforma/frontend/ui'
+import { Resultados } from '@/products/crm/frontend/automacoes/Resultados'
 
 export const metadata = { title: 'Resultados das automações · Otto' }
 

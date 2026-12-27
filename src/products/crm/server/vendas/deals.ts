@@ -1,6 +1,6 @@
 // Deals moved by the rest of the Inbox (no person): automations create or move a deal; an approved purchase wins the
 // contact's open deals. The screens use the browser client directly (row level security).
-import { fill } from '@/products/automacoes/shared/fluxos'
+import { fill } from '@/products/crm/shared/fluxos'
 import type { Query } from '../core/db'
 
 type RunLike = { workspace_id: string; contact_id: string; vars: Record<string, unknown> }

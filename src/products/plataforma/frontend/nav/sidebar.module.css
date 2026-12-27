@@ -18,11 +18,12 @@
 .menu :where(a) { color: inherit; text-decoration: none; }
 .menu :focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(35, 131, 226, .45); }
 
-/* ------------------------------------------------------------ topo: recolher | caixa de entrada, novo */
+/* ------------------------------------------------------------ topo: recolher | avisos, novo */
 .topo { display: flex; align-items: center; gap: 2px; height: 44px; padding: 0 8px; flex-shrink: 0; }
 .topo .espaco { flex: 1; }
 .icone { position: relative; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; color: var(--n-muted); }
 .icone:hover, .iconeOn { background: var(--n-hover); color: var(--n-text); }
+.contador { position: absolute; top: -1px; right: -2px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; background: #d92d20; color: #fff; font-size: 10px; font-style: normal; font-weight: 600; line-height: 15px; text-align: center; }
 
 /* ------------------------------------------------------------ busca ("Search or ask") */
 .busca { display: flex; align-items: center; gap: 8px; height: 32px; margin: 0 8px 8px; padding: 0 8px; border-radius: 8px; flex-shrink: 0;

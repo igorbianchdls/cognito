@@ -4,22 +4,20 @@ import { appDb } from '@/products/crm/server/core/db'
 import { mediaStore } from '@/products/crm/server/atendimento/media'
 import { conferirConexoes } from '@/products/crm/server/atendimento/qrcode'
 import { retryPending } from '@/products/crm/server/atendimento/webhooks'
-import { wakeRuns } from '@/products/automacoes/server/motor'
-import { runBroadcasts } from '@/products/automacoes/server/disparos'
+import { wakeRuns } from '@/products/crm/server/automacoes/motor'
+import { runBroadcasts } from '@/products/crm/server/automacoes/disparos'
 import { askRatings, slaAlerts } from '@/products/crm/server/atendimento/teams'
 import { entregarFila } from '@/products/crm/server/integracoes/webhooksSaida'
 import { pontuarPendentes } from '@/products/crm/server/contatos/pontuacao'
 import { rodarRegrasVendas } from '@/products/crm/server/vendas/regrasVendas'
 import { enviarLembretes } from '@/products/crm/server/vendas/lembretes'
-import { runMarketingTriggers } from '@/products/automacoes/server/gatilhos'
+import { runMarketingTriggers } from '@/products/crm/server/automacoes/gatilhos'
 import { avisarCanaisParados, avisarProblemas } from '@/products/crm/server/atendimento/saude'
 
 type Part = { name: string; run: () => Promise<unknown> }
 const parts: Part[] = [
   { name: 'automacoes', run: () => wakeRuns({ service: appDb.service }) },
   { name: 'gatilhos_marketing', run: () => runMarketingTriggers({ service: appDb.service }) },
-  // Anúncios: números da Meta (de hora em hora), regras automáticas, públicos e API de Conversões.
-  { name: 'anuncios', run: async () => (await import('@/products/marketing/server/anuncios/otimizacao')).tickAnuncios(appDb.service) },
   // Notas fiscais reais (serviço, NF-e e NFC-e) sem resposta do governo há mais de 10 minutos, e as NFC-e em contingência.
   { name: 'notas_fiscais', run: async () => {
     const erp = await import('@/products/erp/server/automacoes/automationSchedule')

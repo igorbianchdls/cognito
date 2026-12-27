@@ -4,7 +4,7 @@
 import { z } from 'zod'
 import { runQuery, type SQLClient } from '@/lib/postgres'
 import { getErpDatabaseContext } from '@/lib/erpDatabaseContext'
-import { sesConfig } from '@/products/automacoes/server/email'
+import { sesConfig } from '@/products/crm/server/automacoes/email'
 import { ErpDomainError } from '../../shared/erpErrors'
 import { validarEstoqueNaVenda } from '../../regras/vendas'
 import { exigirRegra } from './exigirRegra'

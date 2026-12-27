@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { Page } from '@/products/analytics/frontend/ui'
+import { Page } from '@/products/plataforma/frontend/ui'
 import { RelatorioVendas } from '@/products/crm/frontend/vendas/RelatorioVendas'
 import { ReportsView } from '@/products/crm/frontend/relatorios/ReportsView'
 

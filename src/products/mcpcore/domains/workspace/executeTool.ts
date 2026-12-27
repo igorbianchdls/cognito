@@ -1,33 +1,27 @@
-// Runs a drive_, analytics_, crm_, notas_ or video_ tool: checks the connection's scopes and the company, records the call (metadata only)
+// Runs a crm_ tool: checks the connection's scopes and the company, records the call (metadata only)
 // and runs it as the person (editor/server/database.ts). Errors come back with a code the assistant can act on.
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import { selectCompany, PluginError, type PluginPrincipal } from '../../shared/contracts'
 import type { PluginConfig } from '../../shared/config'
 import { reserveExecution, finishExecution } from '../../audit/executionRepository'
-import { AnalyticsUnavailable } from '@/products/analytics/server/bigquery'
-import { AnalyticsError } from '@/products/analytics/server/pg'
+import { ErroApi } from '@/products/plataforma/server/pg'
 import { asMember, type Connect } from './server/database'
-import { driveTools } from '../drive/tools/catalog'
-import { analyticsTools } from '../analytics/tools/catalog'
 import { crmTools } from '../crm/tools/catalog'
-import { notasTools } from '../notas/tools/catalog'
-import { videoTools } from '../video/tools/catalog'
 import type { ToolContext, WorkspaceTool } from './context'
 
-export const workspaceTools: WorkspaceTool[] = [...driveTools, ...analyticsTools, ...crmTools, ...notasTools, ...videoTools]
-export const WORKSPACE_PREFIXES = ['drive_', 'analytics_', 'crm_', 'anuncios_', 'notas_', 'video_']
+export const workspaceTools: WorkspaceTool[] = [...crmTools]
+export const WORKSPACE_PREFIXES = ['crm_']
 export const isWorkspaceTool = (name: string) => WORKSPACE_PREFIXES.some(p => name.startsWith(p))
 export const workspaceWrites = (name: unknown) => workspaceTools.some(t => t.write && t.name === name)
 
-export type WorkspaceDependencies = { connect?: Connect; storage?: ToolContext['storage']; bigquery?: ToolContext['bigquery']; inbox?: ToolContext['inbox']; timeoutMs?: number }
+export type WorkspaceDependencies = { connect?: Connect; storage?: ToolContext['storage']; inbox?: ToolContext['inbox']; timeoutMs?: number }
 type Audit = { reserve: typeof reserveExecution; finish: typeof finishExecution }
 
 function publicError(error: unknown): PluginError {
   if (error instanceof PluginError) return error
-  if (error instanceof AnalyticsUnavailable) return new PluginError('ANALYTICS_UNAVAILABLE', error.message, 503)
-  // Erros de regra do motor do Analytics (consulta inválida, SQL recusado…): mensagem para a pessoa, como entrada inválida.
-  if (error instanceof AnalyticsError) return new PluginError(error.status === 404 ? 'NOT_FOUND' : 'INVALID_INPUT', error.message, error.status === 404 ? 404 : 422)
+  // Erros com mensagem para a pessoa (ErroApi): viram entrada inválida, ou não encontrado.
+  if (error instanceof ErroApi) return new PluginError(error.status === 404 ? 'NOT_FOUND' : 'INVALID_INPUT', error.message, error.status === 404 ? 404 : 422)
   if (error instanceof z.ZodError) {
     const fields = error.issues.slice(0, 8).map(issue => ({ campo: issue.path.join('.') || '(argumentos)', motivo: issue.message }))
     return new PluginError('INVALID_INPUT', 'Parâmetros inválidos: ' + fields.map(f => `${f.campo} (${f.motivo})`).join('; '), 400, undefined, fields)
@@ -55,7 +49,7 @@ export async function executeWorkspace(principal: PluginPrincipal, name: string,
     if (tool.write && !principal.scopes.includes('erp:write')) throw new PluginError('INSUFFICIENT_SCOPE', 'A conexão precisa da permissão erp:write para alterar dados.', 403)
     const ctx: ToolContext = {
       as: fn => asMember(principal, company, tool.write, fn, deps.connect),
-      origin: new URL(config.resource).origin, assistant: config.integration === 'claude' ? 'Claude' : 'ChatGPT', storage: deps.storage, bigquery: deps.bigquery, inbox: deps.inbox,
+      origin: new URL(config.resource).origin, assistant: config.integration === 'claude' ? 'Claude' : 'ChatGPT', storage: deps.storage, inbox: deps.inbox,
     }
     let timer: ReturnType<typeof setTimeout> | undefined
     const data = await Promise.race([

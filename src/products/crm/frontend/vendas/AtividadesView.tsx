@@ -2,7 +2,7 @@
 // Atividades: a lista (hoje, atrasadas, pendentes, concluídas) e a agenda da semana, com ligações, reuniões, e-mails,
 // visitas e tarefas da equipe.
 import { useMemo, useState } from 'react'
-import { Notice, Page } from '@/products/analytics/frontend/ui'
+import { Notice, Page } from '@/products/plataforma/frontend/ui'
 import { ICONE_ATIVIDADE, TIPO_ATIVIDADE, useCrm, useMembros } from '../api'
 import { ListaAtividades, NovaAtividade, type Atividade } from '../contatos/Campos'
 
