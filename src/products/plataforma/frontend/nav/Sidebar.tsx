@@ -1,7 +1,7 @@
 "use client"
 
 // O menu do Otto, no visual da barra lateral do Notion:
-//   topo: recolher o menu | caixa de entrada e "Novo"
+//   topo: recolher o menu | avisos (o sino do CRM) e "Novo"
 //   "Buscar" com Ctrl+K
 //   abas dos produtos em ícones (ERP, CRM, Clínica); a aberta mostra o nome, como "Home" no Notion
 //   a lista do produto aberto (na caixa de entrada do CRM, também pastas, canais e etiquetas)
@@ -24,6 +24,7 @@ import { useEmpresaAtiva } from "../empresa/useEmpresaAtiva"
 import { useErpAccess } from "@/products/erp/frontend/hooks/useErpAccess"
 import type { ErpCapability } from "@/products/erp/shared/professionalContracts"
 import { MenuAtendimento } from "@/products/crm/frontend/atendimento/MenuAtendimento"
+import { Sino } from "@/products/crm/frontend/shell/Sino"
 import x from "./sidebar.module.css"
 
 const BADGE_TEXT: Record<string, (n: number) => string> = {
@@ -143,6 +144,7 @@ export function AppSidebar({ className, style, ...props }: React.ComponentProps<
               <PanelLeft size={18} strokeWidth={1.8} />
             </button>
             <span className={x.espaco} />
+            {abas.some((p) => p.id === "crm") ? <Sino classe={x.icone} classeContador={x.contador} aoNavegar={fecharNoCelular} /> : null}
             {/* Sem nada para criar (perfil só de consulta), o botão "Novo" não aparece. */}
             {shortcuts.length ? <DropdownMenu>
               <DropdownMenuTrigger asChild>

@@ -200,6 +200,25 @@ test('um produto só: o menu do CRM leva a conversas, contatos, vendas, automaç
   assert.equal(await menu.getAttribute('data-mesmo'), 'sim', 'o menu continua o mesmo')
 })
 
+test('sino: o lembrete aparece no menu, abre a tela certa e fica lido', async () => {
+  const banco = new pg.Client({ connectionString: process.env.CRM_UI_BANCO }); await banco.connect()
+  try {
+    for (const [texto, link, chave] of [['Reunião às 15:00: Demo (Ana Souza)', `/crm/contatos/${contato}`, 'ui-1'], ['O canal "Loja" parou de receber', '/atendimento/canais', 'ui-2']])
+      await banco.query("INSERT INTO crm.notifications (workspace_id, user_id, text, link, key) VALUES ('org_ui', 'ana_ui', $1, $2, $3)", [texto, link, chave])
+    await page.goto(`${BASE}/crm/atividades`)
+    await page.getByRole('button', { name: 'Avisos (2 não lidos)' }).click()
+    await page.getByText('O canal "Loja" parou de receber').waitFor()
+    await foto('sino')
+    await page.getByRole('button', { name: /Demo \(Ana Souza\)/ }).click()
+    await page.waitForURL(`${BASE}/crm/contatos/${contato}`)
+    await page.getByRole('button', { name: 'Avisos (1 não lido)' }).click()
+    await page.getByRole('button', { name: 'Marcar tudo como lido' }).click()
+    await page.getByRole('button', { name: 'Avisos', exact: true }).waitFor()
+    assert.equal((await banco.query("SELECT count(*)::int AS n FROM crm.notifications WHERE user_id = 'ana_ui' AND read_at IS NULL")).rows[0].n, 0)
+    await page.keyboard.press('Escape')
+  } finally { await banco.end() }
+})
+
 test('configurações: endereço antigo leva para a tela única, com o avançado fechado', async () => {
   await page.goto(`${BASE}/atendimento/configuracoes`)
   await page.waitForURL(`${BASE}/crm/configuracoes`)
