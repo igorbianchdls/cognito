@@ -6,6 +6,7 @@ import { createHmac } from 'node:crypto'
 import { after, before, test } from 'node:test'
 import { runQuery } from '../../src/lib/postgres'
 import { runWithErpDatabaseContext } from '../../src/lib/erpDatabaseContext'
+import { unseal } from '../../src/products/crm/server/core/crypto'
 import { appDb } from '../../src/products/crm/server/core/db'
 import { getPool } from '../../src/products/plataforma/server/pg'
 import { criarVariacoes } from '../../src/products/erp/server/cadastros/variacoes'
@@ -41,7 +42,7 @@ const responder = (json: J, status = 200) => new Response(json === undefined ? '
 const real = globalThis.fetch
 globalThis.fetch = (async (entrada: string, init: RequestInit = {}) => {
   const u = new URL(entrada), m = init.method ?? 'GET', c = u.pathname, corpo = typeof init.body === 'string' && /^[[{]/.test(init.body) ? JSON.parse(init.body) : init.body, token = new Headers(init.headers).get('authorization')
-  if (u.host === 'www.tiendanube.com') return responder({ access_token: 'tn', user_id: 123 })
+  if (u.host === 'www.tiendanube.com') return responder({ access_token: 'token-da-nuvemshop', user_id: 123 })
   if (u.host === 'api.nuvemshop.com.br') {
     if (nuvem.falha) return responder({ message: 'recusado' }, nuvem.falha)
     if (/\/store$/.test(c)) return responder({ name: { pt: 'Loja da Ana' } })
@@ -102,7 +103,7 @@ test('conectar: só a mesma empresa e pessoa, credencial cifrada e invisível, u
   loja = (await em(() => concluirConexao(1, 1, 'nuvemshop', p(criarEstado(1, 1, 'nuvemshop'))))).id; lojaMl = (await em(() => concluirConexao(1, 1, 'mercado_livre', p(criarEstado(1, 1, 'mercado_livre'))))).id
   assert.equal((await em(() => lerCanal(1, loja))).nome, 'Loja da Ana')
   await falha(em(() => concluirConexao(2, 4, 'nuvemshop', p(criarEstado(2, 4, 'nuvemshop'))), 2, 4), /já está ligada a outra empresa/)
-  assert.doesNotMatch((await um('SELECT segredo FROM erp.canais_credenciais WHERE canal_id = $1', [loja])).segredo, /tn/)
+  const { segredo } = await um('SELECT segredo FROM erp.canais_credenciais WHERE canal_id = $1', [loja]); assert.match(segredo, /^v1\./); assert.ok(!segredo.includes('token-da-nuvemshop')); assert.equal(JSON.parse(unseal(segredo)).access_token, 'token-da-nuvemshop')
   await assert.rejects(em(() => runQuery('SELECT segredo FROM erp.canais_credenciais WHERE empresa_id = $1', [1])), /permission denied/)
   const lista = await em(() => listarCanais(1)); assert.equal(lista.records.length, 2); assert.equal(lista.plataformas.find(x => x.id === 'amazon')!.pronta, false); assert.equal((await em(() => listarCanais(2), 2, 4)).records.length, 0)
   await falha(em(() => lerCanal(2, loja), 2, 4), /não encontrada/)
