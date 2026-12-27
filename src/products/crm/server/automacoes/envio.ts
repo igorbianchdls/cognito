@@ -3,8 +3,8 @@
 // exige (e-mail com remetente e sem suspensão; SMS com provedor; WhatsApp com modelo aprovado). Tudo fica registrado em
 // crm.marketing_sends, inclusive o que não foi enviado e por quê. Roda com a conexão do servidor (sem pessoa).
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
-import { nextSendWindow } from '../shared/fluxos'
-import { renderEmailHtml, renderEmailText, type EmailBlock } from '@/products/automacoes/shared/email'
+import { nextSendWindow } from '../../shared/fluxos'
+import { renderEmailHtml, renderEmailText, type EmailBlock } from '@/products/crm/shared/email'
 import { InboxError, type Query } from '@/products/crm/server/core/db'
 import { EmailError, sendEmail, sesConfig, type SesConfig } from './email'
 import { contactVars, optoutToken, sendWhatsApp, type ContactRow, type Template } from './disparos'

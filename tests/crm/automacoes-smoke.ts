@@ -1,20 +1,20 @@
 // Automações do Marketing (jornadas multicanal, consentimento, limites, horário, A/B, gatilhos, e-mail e rastreio)
-// contra um Postgres real com as migrações.   INBOX_TEST_DB_URL=postgres://… npx tsx tests/automacoes/automacoes-smoke.ts
+// contra um Postgres real com as migrações.   INBOX_TEST_DB_URL=postgres://… npx tsx tests/crm/automacoes-smoke.ts
 // Sem o banco, só as regras puras rodam. SES e o provedor de SMS são falsos.
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import pg from 'pg'
-import { abSide, nextSendWindow, validate, waitUntil, type Graph } from '../../src/products/automacoes/shared/fluxos'
-import { emailProblems, renderEmailHtml, STARTER_TEMPLATES } from '../../src/products/automacoes/shared/email'
+import { abSide, nextSendWindow, validate, waitUntil, type Graph } from '../../src/products/crm/shared/fluxos'
+import { emailProblems, renderEmailHtml, STARTER_TEMPLATES } from '../../src/products/crm/shared/email'
 
 process.env.INBOX_CREDENTIAL_KEY = randomBytes(32).toString('base64')
 const checks: string[] = []
 const check = async (name: string, fn: () => Promise<void> | void) => { await fn(); checks.push(name); console.log('PASS', name) }
 
 async function pure() {
-  const { smsText } = await import('../../src/products/automacoes/server/sms')
-  const { clickUrl, verifyClick, trackToken, verifyTrackToken } = await import('../../src/products/automacoes/server/envio')
-  const { lerCsv } = await import('../../src/products/automacoes/frontend/Publicos')
+  const { smsText } = await import('../../src/products/crm/server/automacoes/sms')
+  const { clickUrl, verifyClick, trackToken, verifyTrackToken } = await import('../../src/products/crm/server/automacoes/envio')
+  const { lerCsv } = await import('../../src/products/crm/frontend/automacoes/Publicos')
 
   await check('regras: horário permitido, esperar até, A/B estável e validação dos blocos novos', () => {
     // 12h em Brasília (15h UTC) está dentro de 08:00–21:00; 22h fica para as 8h do dia seguinte.
@@ -53,12 +53,12 @@ async function pure() {
 
 async function database(url: string) {
   const { makeDb } = await import('../../src/products/crm/server/core/db')
-  const { startFlow, wakeRuns } = await import('../../src/products/automacoes/server/motor')
-  const { sendMarketing, setConsent } = await import('../../src/products/automacoes/server/envio')
-  const { enqueueEvent, processEvents, processSegmentTriggers, processDateTriggers, manualStart } = await import('../../src/products/automacoes/server/gatilhos')
-  const { registerSmsProvider } = await import('../../src/products/automacoes/server/sms')
-  const auto = await import('../../src/products/automacoes/server/automacoes')
-  const { criarJornada } = await import('../../src/products/automacoes/server/jornadas')
+  const { startFlow, wakeRuns } = await import('../../src/products/crm/server/automacoes/motor')
+  const { sendMarketing, setConsent } = await import('../../src/products/crm/server/automacoes/envio')
+  const { enqueueEvent, processEvents, processSegmentTriggers, processDateTriggers, manualStart } = await import('../../src/products/crm/server/automacoes/gatilhos')
+  const { registerSmsProvider } = await import('../../src/products/crm/server/automacoes/sms')
+  const auto = await import('../../src/products/crm/server/automacoes/automacoes')
+  const { criarJornada } = await import('../../src/products/crm/server/automacoes/jornadas')
   const pool = new pg.Pool({ connectionString: url, max: 4 })
   const db = makeDb(() => pool)
   const sql = async (q: string, p: unknown[] = []): Promise<any[]> => (await pool.query(q, p)).rows // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -253,7 +253,7 @@ async function database(url: string) {
     })
 
     await check('saúde do e-mail: devoluções demais suspendem o envio da empresa', async () => {
-      const { checkEmailHealth } = await import('../../src/products/automacoes/server/envio')
+      const { checkEmailHealth } = await import('../../src/products/crm/server/automacoes/envio')
       const ze = await contact('Zé', { email: 'ze@x.com' })
       await sql(`INSERT INTO crm.marketing_sends (workspace_id, contact_id, channel, status, sent_at, bounced_at) SELECT $1, $2, 'email', 'enviado', now(), CASE WHEN g <= 10 THEN now() END FROM generate_series(1, 120) g`, [org, ze])
       assert.match(String(await checkEmailHealth(service, org)), /Devoluções/)

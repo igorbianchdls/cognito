@@ -1,7 +1,7 @@
 // Broadcasts: a segment receives a WhatsApp template or an e-mail, a few dozen per minute, from the Inbox tick.
 // The browser writes drafts; starting, scheduling, cancelling and every send are the server's (service connection).
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
-import { fill } from '../shared/fluxos'
+import { fill } from '../../shared/fluxos'
 import { parseRules, type SegmentRules } from '@/products/crm/shared/segments'
 import { previewOf } from '@/products/crm/shared/rules'
 import { InboxError, requireWriter, type Db, type Person, type Query } from '@/products/crm/server/core/db'
@@ -13,7 +13,7 @@ import { deliver, loadTarget } from '@/products/crm/server/atendimento/send'
 import { UUID } from '@/products/crm/server/core/http'
 import { sendMarketing, setConsent } from './envio'
 import { smsProvider } from './sms'
-import { abSide } from '../shared/fluxos'
+import { abSide } from '../../shared/fluxos'
 
 export type BroadcastDeps = { service: Query; send?: typeof fetch; ses?: SesConfig | null; baseUrl?: string }
 type Broadcast = { id: string; workspace_id: string; name: string; kind: 'whatsapp' | 'email' | 'sms'; channel_id: string | null; template_id: string | null; segment_id: string | null

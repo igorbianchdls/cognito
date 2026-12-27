@@ -4,7 +4,7 @@
 // - "Data do contato": aniversário e outras datas guardadas em campos (uma vez por ano);
 // - vendas confirmadas no ERP viram acontecimentos "erp_compra" do contato ligado ao cliente.
 // Jornadas de marketing não interrompem a conversa em andamento do contato (startFlow com exclusive: false).
-import { localParts, type TriggerKind } from '../shared/fluxos'
+import { localParts, type TriggerKind } from '../../shared/fluxos'
 import { parseRules } from '@/products/crm/shared/segments'
 import { InboxError, requireWriter, type Db, type Person, type Query } from '@/products/crm/server/core/db'
 import { startFlow, type EngineDeps } from './motor'

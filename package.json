@@ -97,7 +97,7 @@
     "erp:slow-queries": "node scripts/erp/slow-queries.mjs",
     "typecheck": "tsc --noEmit -p . --pretty false",
     "lint:produtos": "eslint src scripts tests --ignore-pattern 'src/assets/landingpages/**'",
-    "automacoes:smoke": "tsx tests/automacoes/automacoes-smoke.ts",
+    "automacoes:smoke": "tsx tests/crm/automacoes-smoke.ts",
     "plugins:mcp-chave-smoke": "tsx tests/plugins/mcp-chave-smoke.ts",
     "plugins:confirmacoes-smoke": "tsx tests/plugins/mcp-confirmacoes-smoke.ts",
     "plugins:workspace-db-smoke": "tsx tests/plugins/workspace-db-smoke.ts",

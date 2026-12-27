@@ -1,4 +1,4 @@
-import { FlowEditor } from '@/products/automacoes/frontend/FlowEditor'
+import { FlowEditor } from '@/products/crm/frontend/automacoes/FlowEditor'
 
 export const metadata = { title: 'Automação · Otto' }
 
