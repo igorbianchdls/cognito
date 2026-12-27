@@ -2,7 +2,7 @@
 // então um aviso falso, repetido ou fora de ordem não muda nada.
 import { appDb } from '@/products/crm/server/core/db'
 import { isPlataforma } from '@/products/erp/shared/ecommerce'
-import { avisosDe } from './canais'
+import { avisosDe, faltaNoServidor } from './canais'
 import { conectorDe } from './canais/registro'
 import type { RequisicaoAviso } from './canais/tipos'
 
@@ -13,7 +13,8 @@ const GRAVAR = `INSERT INTO erp.canais_avisos (empresa_id, canal_id, assunto, re
 /** Devolve o status da resposta: 200 recebido, 401 assinatura inválida, 404 canal sem avisos. */
 export async function receberAviso(plataforma: string, requisicao: Omit<RequisicaoAviso, 'endereco'>, service = appDb.service) {
   const conector = isPlataforma(plataforma) ? conectorDe(plataforma) : null
-  if (!conector?.lerAviso) return 404
+  // Plataforma ainda sem as chaves no servidor: não há como conferir a assinatura.
+  if (!conector?.lerAviso || faltaNoServidor(conector.plataforma).length) return 404
   const avisos = conector.lerAviso({ ...requisicao, endereco: avisosDe(conector.plataforma) })
   if (!avisos) return 401
   for (const a of avisos) {

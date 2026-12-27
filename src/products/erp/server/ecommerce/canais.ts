@@ -13,11 +13,12 @@ type Linha = Record<string, unknown>
 const daLinha = (l: Linha): Canal => ({ id: Number(l.id), plataforma: l.plataforma as Plataforma, nome: String(l.nome), conta: String(l.conta_externa), situacao: l.situacao as Canal['situacao'],
   configuracao: lerConfiguracao(l.configuracao), criado_em: new Date(l.criado_em as string).toISOString() })
 
-const appUrl = () => (process.env.NEXT_PUBLIC_APP_URL ?? '').replace(/\/+$/, '')
+// Endereço cadastrado no painel de cada plataforma: tem de ser sempre o mesmo.
+const appUrl = () => (process.env.NEXT_PUBLIC_APP_URL || 'https://www.ottogestao.com.br').replace(/\/+$/, '')
 export const retornoDe = (p: Plataforma) => `${appUrl()}/api/erp/ecommerce/retorno/${p}`
 export const avisosDe = (p: Plataforma) => `${appUrl()}/api/public/canais/${p}`
 /** O que falta no servidor para conectar lojas deste canal (vazio: pronto). */
-export const faltaNoServidor = (p: Plataforma) => ['NEXT_PUBLIC_APP_URL', 'INBOX_CREDENTIAL_KEY', ...conectorDe(p).variaveis].filter(v => !process.env[v]?.trim())
+export const faltaNoServidor = (p: Plataforma) => ['INBOX_CREDENTIAL_KEY', ...conectorDe(p).variaveis].filter(v => !process.env[v]?.trim())
 
 export async function listarCanais(empresa: number) {
   const opcoes = (tabela: string) => runQuery<{ id: string; nome: string }>(`SELECT id::text, nome FROM erp.${tabela} WHERE empresa_id = $1 AND ativo AND excluido_em IS NULL ORDER BY nome LIMIT 200`, [empresa])

@@ -6,6 +6,7 @@ import { createHmac } from 'node:crypto'
 import { after, before, test } from 'node:test'
 import { runQuery } from '../../src/lib/postgres'
 import { runWithErpDatabaseContext } from '../../src/lib/erpDatabaseContext'
+import { unseal } from '../../src/products/crm/server/core/crypto'
 import { appDb } from '../../src/products/crm/server/core/db'
 import { getPool } from '../../src/products/plataforma/server/pg'
 import { criarVariacoes } from '../../src/products/erp/server/cadastros/variacoes'
@@ -41,7 +42,7 @@ const responder = (json: J, status = 200) => new Response(json === undefined ? '
 const real = globalThis.fetch
 globalThis.fetch = (async (entrada: string, init: RequestInit = {}) => {
   const u = new URL(entrada), m = init.method ?? 'GET', c = u.pathname, corpo = typeof init.body === 'string' && /^[[{]/.test(init.body) ? JSON.parse(init.body) : init.body, token = new Headers(init.headers).get('authorization')
-  if (u.host === 'www.tiendanube.com') return responder({ access_token: 'tn', user_id: 123 })
+  if (u.host === 'www.tiendanube.com') return responder({ access_token: 'token-da-nuvemshop', user_id: 123 })
   if (u.host === 'api.nuvemshop.com.br') {
     if (nuvem.falha) return responder({ message: 'recusado' }, nuvem.falha)
     if (/\/store$/.test(c)) return responder({ name: { pt: 'Loja da Ana' } })
@@ -102,7 +103,7 @@ test('conectar: só a mesma empresa e pessoa, credencial cifrada e invisível, u
   loja = (await em(() => concluirConexao(1, 1, 'nuvemshop', p(criarEstado(1, 1, 'nuvemshop'))))).id; lojaMl = (await em(() => concluirConexao(1, 1, 'mercado_livre', p(criarEstado(1, 1, 'mercado_livre'))))).id
   assert.equal((await em(() => lerCanal(1, loja))).nome, 'Loja da Ana')
   await falha(em(() => concluirConexao(2, 4, 'nuvemshop', p(criarEstado(2, 4, 'nuvemshop'))), 2, 4), /já está ligada a outra empresa/)
-  assert.doesNotMatch((await um('SELECT segredo FROM erp.canais_credenciais WHERE canal_id = $1', [loja])).segredo, /tn/)
+  const { segredo } = await um('SELECT segredo FROM erp.canais_credenciais WHERE canal_id = $1', [loja]); assert.match(segredo, /^v1\./); assert.ok(!segredo.includes('token-da-nuvemshop')); assert.equal(JSON.parse(unseal(segredo)).access_token, 'token-da-nuvemshop')
   await assert.rejects(em(() => runQuery('SELECT segredo FROM erp.canais_credenciais WHERE empresa_id = $1', [1])), /permission denied/)
   const lista = await em(() => listarCanais(1)); assert.equal(lista.records.length, 2); assert.equal(lista.plataformas.find(x => x.id === 'amazon')!.pronta, false); assert.equal((await em(() => listarCanais(2), 2, 4)).records.length, 0)
   await falha(em(() => lerCanal(2, loja), 2, 4), /não encontrada/)
@@ -147,7 +148,7 @@ test('despacho no canal vira entrega e baixa o estoque; o repasse fecha a conta 
 })
 
 test('pedido da loja própria pelo aviso: cliente, venda, falta de ligação, rastreio e valor que mudou', async () => {
-  nuvem.pedidos.set('1', pedidoNuvem(1)); assert.equal(await avisar('order/paid', 1, 'errado'), 401); assert.equal(await avisar('order/paid', 1), 200); assert.equal(await receberAviso('amazon', { corpo: '{}', cabecalhos: new Headers() }), 404)
+  nuvem.pedidos.set('1', pedidoNuvem(1)); assert.equal(await avisar('order/paid', 1, 'errado'), 401); assert.equal(await avisar('order/paid', 1), 200); for (const semChave of ['amazon', 'shopee']) assert.equal(await receberAviso(semChave, { corpo: '{}', cabecalhos: new Headers() }), 404)
   await relogio(); let p = await pedido('101'); assert.equal(p.erro, null, p.erro); assert.deepEqual([p.situacao, p.venda_total, p.venda_status], ['importado', 105, 'confirmada']); assert.deepEqual(await estoque('CAM-AZUL'), { fisica: 10, reservada: 2 }); assert.deepEqual(nuvem.envios.at(-1), { produto: '7', id: 71, inventory_levels: [{ stock: 8 }] })
   const c = await um('SELECT e.* FROM erp.entidades e JOIN erp.vendas v ON v.cliente_id = e.id WHERE v.id = $1', [p.venda_id]); assert.deepEqual([c.nome, c.documento?.replace(/\D/g, ''), c.cidade], ['Ana Souza', '52998224725', 'São Paulo'])
   // Segundo pedido: item sem produto fica parado com o motivo, segura estoque de ninguém e segue depois de ligar.
