@@ -60,6 +60,7 @@ try{
   await campo('Código IBGE do município','2607901');await campo('Município','Jaboatão dos Guararapes');await campo('UF','PE')
   await campo('Logradouro','Av. B');await campo('Número','1');await campo('Bairro','Centro');await campo('CEP','54000000')
   await page.locator('#passo-4').getByLabel('Alíquota de ISS padrão (%)',{exact:true}).fill('5')
+  await page.locator('#passo-4').getByLabel('CNPJ ou CPF do contador',{exact:true}).fill('11.222.333/0001-81');await shot('contador')
   await d.getByRole('button',{name:'Salvar dados fiscais'}).click()
   await d.getByText('Dados fiscais salvos').waitFor({timeout:15000})
   await page.getByText('Faltam 2 passo(s) para emitir notas reais').waitFor();await shot('fiscal-dados-salvos')

@@ -10,7 +10,9 @@ import { exigenciaIbsCbs } from '../../regras/notas-servico'
 import { CST_SEM_INDICADOR } from '../../shared/indicadorOperacao'
 import { erpToday } from '../core/businessDate'
 import { validCnpj } from '../../shared/cpfCnpj'
+import { inscricaoEstadualValida } from '../../shared/inscricaoEstadual'
 import { getGovernoConfig } from './governo/configuracao'
+import { NCM_VIGENCIA, ncmExiste } from './nfe/ncmTabela'
 import { ESTADO_INVALIDO, ESTADOS, estadoValido } from './sefaz/estados'
 import { csrtDo, responsavelTecnico } from './sefaz/xmlNfe'
 import { preflightSaleFiscal } from '../servicos/ordensServicoRepository'
@@ -52,10 +54,13 @@ export async function fiscalReadiness(company: number, input: z.infer<typeof fis
     if (!d.regime_tributario) add('empresa', 'todas', 'bloqueia', 'Informe o regime tributário.')
     if (!/^\d{7}$/.test(String(d.endereco_codigo_municipio ?? ''))) add('empresa', 'todas', 'bloqueia', 'Código IBGE do município da empresa (7 dígitos).')
     if (!String(d.inscricao_estadual ?? '').replace(/\D/g, '')) add('empresa', 'nfe', 'bloqueia', 'Informe a inscrição estadual (obrigatória na NF-e e NFC-e).')
+    else if (estadoValido(d.endereco_uf) && !inscricaoEstadualValida(d.inscricao_estadual, d.endereco_uf)) add('empresa', 'nfe', 'conferir', `A inscrição estadual não confere com o formato de ${String(d.endereco_uf).toUpperCase()}: veja se foi digitada certa.`)
+    if (estadoValido(d.endereco_uf) && ESTADOS[String(d.endereco_uf).toUpperCase()].contador && !d.documento_contador) add('empresa', 'nfe', 'conferir', 'Informe o CNPJ ou CPF do contador nos dados fiscais: a SEFAZ da Bahia exige na NF-e. Sem contador, a nota sai com o CNPJ da própria SEFAZ.')
     const iss = d.aliquota_iss_padrao == null ? null : Number(d.aliquota_iss_padrao)
     if (iss == null && !mei) add('empresa', 'nfse', 'conferir', 'Sem alíquota de ISS padrão: cada nota precisará da alíquota.')
     else if (String(d.regime_tributario ?? '').startsWith('simples') && iss === 5) add('empresa', 'nfse', 'conferir', 'Alíquota de ISS em 5% no Simples: confira com o contador a da sua faixa (costuma ser menor).')
-    if (!d.ibscbs_classificacao_padrao) add('empresa', 'todas', 'conferir', 'Sem classificação padrão de IBS/CBS: preencha antes de 2027 nos dados fiscais ou em cada produto e serviço. Pela API do governo, a nota sem ela vai sem IBS/CBS.')
+    if (!d.ibscbs_classificacao_padrao) add('empresa', 'todas', 'conferir', String(d.regime_tributario ?? '').startsWith('lucro') ? 'Sem classificação padrão de IBS/CBS: a lei já exige do regime normal. Preencha nos dados fiscais ou em cada produto e serviço; sem ela a nota de produto sai sem IBS/CBS.'
+      : 'Sem classificação padrão de IBS/CBS: preencha até 28/02/2027 nos dados fiscais ou em cada produto e serviço. No Simples ela é obrigatória a partir de 01/03/2027.')
   }
   if (!situation.provedor.real) add('provedor', 'todas', 'bloqueia', 'A empresa está no simulador: as notas não têm validade fiscal. Ligue a emissão real em Configurações › Fiscal e certificado, passo 3 (comece em homologação).')
   else if (situation.provedor.ambiente === 'homologacao') add('provedor', 'todas', 'conferir', 'Emissão em homologação: as notas são de teste. Troque para produção quando os testes passarem.')
@@ -91,7 +96,7 @@ export async function fiscalReadiness(company: number, input: z.infer<typeof fis
       const falta = [!classificacao && 'classificação', !/^\d{9}$/.test(String(s.nbs)) && 'NBS', !s.indicador && !CST_SEM_INDICADOR.includes(cst) && 'indicador da operação'].filter(Boolean)
       if (!falta.length) continue
       // Com a classificação preenchida, o governo já recusa a falta do resto, em qualquer data. MEI só é avisado.
-      const { exigencia, desde } = exigenciaIbsCbs({ regime, codigoTributacao: String(s.codigo), competencia: hoje })
+      const { exigencia, desde } = exigenciaIbsCbs({ regime, regimeRegular: d.ibscbs_regime_regular === true, codigoTributacao: String(s.codigo), competencia: hoje })
       const gravidade = regime !== 'mei' && (classificacao || exigencia === 'obrigatorio') ? 'bloqueia' as const : 'conferir' as const
       const chave = gravidade + desde, grupo = grupos.get(chave) ?? { gravidade, desde, nomes: [] }
       grupo.nomes.push(`${s.nome} (id ${s.id}: ${falta.join(', ')})`); grupos.set(chave, grupo)
@@ -100,6 +105,9 @@ export async function fiscalReadiness(company: number, input: z.infer<typeof fis
       `${nomes.length} serviço(s) com dados do IBS/CBS faltando${gravidade === 'bloqueia' ? ': a nota deles não sai' : regime === 'mei' ? '; confirme com o contador se o MEI precisa informar em 2027' : `, obrigatórios a partir de ${desde.split('-').reverse().join('/')}`}: ${nomes.slice(0, 20).join('; ')}${nomes.length > 20 ? '…' : ''}.`)
   }
   if (Number(counts.produtos_sem_ncm)) add('produtos', 'nfe', 'bloqueia', `${counts.produtos_sem_ncm} de ${counts.produtos} produto(s) sem NCM (8 dígitos).`)
+  const ncms = await runQuery<Row>(`SELECT ncm, count(*)::int AS produtos FROM erp.produtos WHERE empresa_id = $1 AND ativo AND excluido_em IS NULL AND ncm ~ '^\\d{8}$' GROUP BY ncm`, [company])
+  const inexistentes = ncms.filter(item => !ncmExiste(item.ncm))
+  if (inexistentes.length) add('produtos', 'nfe', 'conferir', `${inexistentes.reduce((soma, item) => soma + Number(item.produtos), 0)} produto(s) com NCM fora da tabela oficial de ${NCM_VIGENCIA}: ${inexistentes.slice(0, 5).map(item => item.ncm).join(', ')}${inexistentes.length > 5 ? '…' : ''}. A SEFAZ recusa código que não existe.`)
   if (Number(counts.produtos_sem_cfop)) add('produtos', 'nfe', 'conferir', `${counts.produtos_sem_cfop} produto(s) sem CFOP: vale o das regras fiscais ou o padrão da operação.`)
   if (Number(counts.clientes_sem_documento)) add('clientes', 'todas', 'conferir', `${counts.clientes_sem_documento} cliente(s) sem CPF/CNPJ válido: a nota deles será recusada.`)
 

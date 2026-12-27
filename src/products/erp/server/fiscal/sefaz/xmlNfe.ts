@@ -95,6 +95,10 @@ export function montarXmlNfe(e:EntradaXml):XmlMontado{
    el('xMun',limpar(end.cidade,60)),el('UF',s(end.uf)),el('CEP',digits(end.cep)),el('cPais','1058'),el('xPais','BRASIL'),el('fone',digits(dest.telefone))):'',
   el('indIEDest',nfce?9:n(dest.indicadorIE)||9),!nfce&&n(dest.indicadorIE)===1?el('IE',digits(dest.ie)):'',el('email',limpar(dest.email,60))):''
 
+ // Contador autorizado a baixar o XML: só na NF-e, quando a empresa informou ou o estado exige.
+ const contador=nfce?'':limparDocumento(emitente.documento_contador)||estado.contador||''
+ const autorizado=contador?grupo('autXML',contador.length===14?el('CNPJ',contador):el('CPF',contador)):''
+
  const det=itens.map(item=>{
   const d=item.dados,ean=s(d.ean)||'SEM GTIN',referencia=d.nfeReferenciada as Row|undefined
   const quantidade=decimal(n(d.quantidade),4),unitario=decimal(n(d.valorUnitario),10),unidade=limpar(d.unidade,6)||'UN'
@@ -127,7 +131,7 @@ export function montarXmlNfe(e:EntradaXml):XmlMontado{
   el('vPag',valor2(tipo==='90'?0:t.nota)),['03','04','17'].includes(tipo)?grupo('card',el('tpIntegra',2)):'')}).join(''))
 
  const infCpl=limpar(payload.infCpl,5000),tecnico=e.responsavelTecnico===undefined?responsavelTecnico():e.responsavelTecnico,csrt=e.csrt===undefined?csrtDo(uf):e.csrt
- const xml=`<NFe xmlns="${NS}"><infNFe versao="4.00" Id="NFe${chave}">${ide}${emit}${destinatario}${det}${total}${transp}${cobr}${pag}`
+ const xml=`<NFe xmlns="${NS}"><infNFe versao="4.00" Id="NFe${chave}">${ide}${emit}${destinatario}${autorizado}${det}${total}${transp}${cobr}${pag}`
   +(infCpl?grupo('infAdic',el('infCpl',infCpl)):'')+(tecnico?grupo('infRespTec',el('CNPJ',tecnico.cnpj),el('xContato',tecnico.contato),el('email',tecnico.email),el('fone',tecnico.telefone),
    csrt?el('idCSRT',csrt.id)+el('hashCSRT',createHash('sha1').update(csrt.codigo+chave).digest('base64')):''):'')+'</infNFe></NFe>'
  return {chave,xml,totais,itens}

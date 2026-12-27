@@ -41,7 +41,7 @@ function assinaturaConfere(xml:string){
 
 const emitente:Row={cnpj:CNPJ_TESTE,razao_social:'Empresa Teste & Filhos Ltda',nome_fantasia:'Teste',inscricao_estadual:'0123456-89',regime_tributario:'lucro_presumido',endereco_logradouro:'Rua A',endereco_numero:'10',
  endereco_bairro:'Centro',endereco_codigo_municipio:'2611606',endereco_municipio:'Recife',endereco_uf:'PE',endereco_cep:'50000-000',serie_nfe:2,percentual_tributos_aproximado:18.45}
-const product:Row={id:7,nome:'Cadeira – de "ferro"',sku:'CAD-01',ncm:'9401.30.10',cfop:'5102',cst_icms:'00',aliquota_icms:18,origem:'0',unidade_medida:'un',codigo_barras:'7891234567895',cst_pis_cofins:'01',ibscbs_cst:'000',ibscbs_classificacao:'000001'}
+const product:Row={id:7,nome:'Cadeira – de "ferro"',sku:'CAD-01',ncm:'9403.60.00',cfop:'5102',cst_icms:'00',aliquota_icms:18,origem:'0',unidade_medida:'un',codigo_barras:'7891234567895',cst_pis_cofins:'01',ibscbs_cst:'000',ibscbs_classificacao:'000001'}
 const customer:Row={nome:'Cliente Ltda',documento:'11.444.777/0001-61',indicador_inscricao_estadual:'contribuinte',inscricao_estadual:'99887766',email:'c@x.com',telefone:'(81) 99999-0000',logradouro:'Rua B',numero:'20',bairro:'Centro',cidade:'Recife',uf:'PE',cep:'50010-000',codigo_municipio:'2611606'}
 const consumidor={...customer,documento:'529.982.247-25',nome:'Maria Silva',indicador_inscricao_estadual:null,inscricao_estadual:null}
 const entrada=(extra:Partial<NfeInput>={}):NfeInput=>({modelo:55,referencia:'nfe-abc',config:emitente,hoje:'2026-12-26',customer,carrier:null,
@@ -152,6 +152,12 @@ check('contingência da NF-e e endereços: servidor reserva certo por estado',()
  assert.equal(enderecoServico('an','distribuicao','producao'),'https://www1.nfe.fazenda.gov.br/NFeDistribuicaoDFe/NFeDistribuicaoDFe.asmx')
  assert.equal(responsavelTecnico({}),null);assert.deepEqual(responsavelTecnico({ERP_RESPONSAVEL_TECNICO_CNPJ:'11.444.777/0001-61',ERP_RESPONSAVEL_TECNICO_CONTATO:'Suporte',ERP_RESPONSAVEL_TECNICO_EMAIL:'suporte@teste.com.br',ERP_RESPONSAVEL_TECNICO_TELEFONE:'(81) 3333-0000'}),TECNICO)
 })
+check('contador na NF-e (autXML): vai o informado em qualquer estado; na Bahia, sem contador, vai o CNPJ da SEFAZ; no cupom não vai',()=>{
+ const xml=(uf:string,documento_contador:string|null,modelo:55|65=55)=>nota(entrada({modelo,config:{...emitente,endereco_uf:uf,endereco_codigo_municipio:`${ESTADOS[uf].codigo}00000`,documento_contador},...(modelo===65?{customer:{nome:''},sale:{numero:'V-1',total:290,frete:0},parcels:[]}:{})})).xml
+ const de=(texto:string)=>texto.match(/<autXML>.*?<\/autXML>/)?.[0]??null
+ assert.equal(de(xml('BA',null)),'<autXML><CNPJ>13937073000156</CNPJ></autXML>');assert.equal(de(xml('BA','11222333000181')),'<autXML><CNPJ>11222333000181</CNPJ></autXML>')
+ assert.equal(de(xml('PE',null)),null);assert.equal(de(xml('PE','52998224725')),'<autXML><CPF>52998224725</CPF></autXML>');assert.equal(de(xml('BA',null,65)),null)
+})
 check('os 27 estados: nota e cupom válidos no XSD, código da UF na chave, hora local, autorizador e servidor reserva',()=>{
  const IBGE:Record<string,string>={RO:'11',AC:'12',AM:'13',RR:'14',PA:'15',AP:'16',TO:'17',MA:'21',PI:'22',CE:'23',RN:'24',PB:'25',PE:'26',AL:'27',SE:'28',BA:'29',MG:'31',ES:'32',RJ:'33',SP:'35',PR:'41',SC:'42',RS:'43',MS:'50',MT:'51',GO:'52',DF:'53'}
  assert.deepEqual(Object.fromEntries(Object.entries(ESTADOS).map(([uf,e])=>[uf,e.codigo]).sort()),Object.fromEntries(Object.entries(IBGE).sort()))
@@ -186,7 +192,7 @@ check('base reduzida (CST 20 e 70), diferimento e código de benefício: cadastr
  const base=(extra:Row,config:Row=sp,rules?:Row[])=>entrada({config,items:itens(extra),sale,parcels:[],rules})
  const p=nota(base({cst_icms:'20',reducao_base_icms:'33.33',codigo_beneficio_fiscal:'SP010101'}))
  // 300 − 33,33% = 200,01; 18% = 36,00. O DIFAL e a nota continuam pelo valor cheio.
- assert.match(p.xml,/<NCM>94013010<\/NCM><cBenef>SP010101<\/cBenef><CFOP>/);assert.match(p.xml,/<ICMS20><orig>0<\/orig><CST>20<\/CST><modBC>3<\/modBC><pRedBC>33.3300<\/pRedBC><vBC>200.01<\/vBC><pICMS>18.0000<\/pICMS><vICMS>36.00</)
+ assert.match(p.xml,/<NCM>94036000<\/NCM><cBenef>SP010101<\/cBenef><CFOP>/);assert.match(p.xml,/<ICMS20><orig>0<\/orig><CST>20<\/CST><modBC>3<\/modBC><pRedBC>33.3300<\/pRedBC><vBC>200.01<\/vBC><pICMS>18.0000<\/pICMS><vICMS>36.00</)
  assert.equal(p.totais.baseIcms,200.01);assert.equal(p.totais.icms,36);assert.equal(p.totais.nota,300)
  const regra={id:1,nome:'ST reduzida',ativo:true,operacao:'venda',cst_icms:'70',reducao_base_icms:50,codigo_beneficio_fiscal:'RJ802143',st_mva:40,st_aliquota:18},comSt=buildNfePayload(base({},{...sp,endereco_uf:'RJ',endereco_codigo_municipio:'3304557'},[regra]))
  // ST: 300 × 1,4 × 18% = 75,60, menos o ICMS próprio sobre a base reduzida (27,00) = 48,60, na prévia e na conta da nota.

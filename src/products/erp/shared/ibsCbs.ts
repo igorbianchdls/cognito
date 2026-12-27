@@ -23,15 +23,19 @@ export const SIMPLES_ACTIVITY_CODES = [
 // CST em que a nota leva as alíquotas do IBS e da CBS (as demais são isenção, imunidade, monofásica ou ajuste).
 export const IBSCBS_TAXED_CST = ['000', '010', '011', '200', '220', '221', '222', '510', '515', '550']
 
+/** Começo da cobrança do IBS e da CBS, e da obrigação do Simples de informar os dois nas notas (Atos Conjuntos RFB/CGIBS 4, 7 e 27/2026). */
+export const COBRANCA_IBSCBS_DESDE = '2027-03-01'
+
 /**
  * Alíquotas do IBS e da CBS (%) na data da nota. 2026: fase de teste, CBS 0,9% e IBS 0,1% estadual (LC 214/2025, transição).
- * 2027 e 2028: IBS 0,05% estadual e 0,05% municipal; a CBS depende da alíquota de referência do ano, então a empresa informa.
+ * A cobrança foi adiada para 01/03/2027: até 28/02/2027 seguem as de teste, sem somar ao total (NT 2025.002 v1.62).
+ * Depois, até 2028: IBS 0,05% estadual e 0,05% municipal. A CBS de 2027 é 10,4%; a dos anos seguintes a empresa informa.
  * A partir de 2029 a transição do IBS muda todo ano: a empresa informa as três.
  */
 export function ibsCbsRates(day: string, override: { cbs?: unknown; ibsEstadual?: unknown; ibsMunicipal?: unknown } = {}) {
   const year = Number(day.slice(0, 4))
   const num = (value: unknown) => value === null || value === undefined || value === '' ? null : Number(value)
-  const base = year <= 2026 ? { cbs: 0.9, ibsEstadual: 0.1, ibsMunicipal: 0 } : year <= 2028 ? { cbs: null, ibsEstadual: 0.05, ibsMunicipal: 0.05 } : { cbs: null, ibsEstadual: null, ibsMunicipal: null }
+  const base = day < COBRANCA_IBSCBS_DESDE ? { cbs: 0.9, ibsEstadual: 0.1, ibsMunicipal: 0 } : year <= 2028 ? { cbs: year === 2027 ? 10.4 : null, ibsEstadual: 0.05, ibsMunicipal: 0.05 } : { cbs: null, ibsEstadual: null, ibsMunicipal: null }
   return {
     cbs: num(override.cbs) ?? base.cbs,
     ibsEstadual: num(override.ibsEstadual) ?? base.ibsEstadual,

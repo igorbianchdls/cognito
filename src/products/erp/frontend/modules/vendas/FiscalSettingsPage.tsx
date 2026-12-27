@@ -19,7 +19,7 @@ import {NfeNumberDisableSection} from './NfeNumberDisableSection'
 type Rate=number|string|null
 export type FiscalData={cnpj:string;razao_social:string;nome_fantasia:string;inscricao_municipal:string;regime_tributario:string;endereco_logradouro:string;endereco_numero:string
  endereco_bairro:string;endereco_codigo_municipio:string;endereco_municipio:string;endereco_uf:string;endereco_cep:string;serie_dps:string;aliquota_iss_padrao:number|string|null
- inscricao_estadual:string;serie_nfe:number|string|null;proximo_numero_nfe:number|string|null;serie_nfce:number|string|null;proximo_numero_nfce:number|string|null;natureza_operacao_padrao:string;emitir_nota_ao_confirmar?:boolean
+ inscricao_estadual:string;serie_nfe:number|string|null;proximo_numero_nfe:number|string|null;serie_nfce:number|string|null;proximo_numero_nfce:number|string|null;natureza_operacao_padrao:string;documento_contador:string;emitir_nota_ao_confirmar?:boolean
  ibscbs_classificacao_padrao:string;codigo_atividade_simples_padrao:string;ibscbs_regime_regular:boolean
  aliquota_cbs:Rate;aliquota_ibs_estadual:Rate;aliquota_ibs_municipal:Rate;aliquota_ibs_simples:Rate;aliquota_cbs_simples:Rate}
 type FieldIssue={campo:string;mensagem:string}
@@ -32,12 +32,12 @@ const RATES=['aliquota_cbs','aliquota_ibs_estadual','aliquota_ibs_municipal','al
 // Nomes dos campos como aparecem na tela, para a lista de erros.
 const LABELS:Record<string,string>={cnpj:'CNPJ',razao_social:'Razão social',nome_fantasia:'Nome fantasia',inscricao_municipal:'Inscrição municipal',inscricao_estadual:'Inscrição estadual',
  regime_tributario:'Regime tributário',endereco_logradouro:'Logradouro',endereco_numero:'Número',endereco_bairro:'Bairro',endereco_cep:'CEP',endereco_municipio:'Município',endereco_uf:'UF',
- endereco_codigo_municipio:'Código IBGE do município',serie_dps:'Série do DPS',aliquota_iss_padrao:'Alíquota de ISS padrão',serie_nfe:'Série da NF-e',proximo_numero_nfe:'Próximo número da NF-e',serie_nfce:'Série da NFC-e',proximo_numero_nfce:'Próximo número da NFC-e',natureza_operacao_padrao:'Natureza de operação padrão',
+ endereco_codigo_municipio:'Código IBGE do município',serie_dps:'Série do DPS',aliquota_iss_padrao:'Alíquota de ISS padrão',serie_nfe:'Série da NF-e',proximo_numero_nfe:'Próximo número da NF-e',serie_nfce:'Série da NFC-e',proximo_numero_nfce:'Próximo número da NFC-e',natureza_operacao_padrao:'Natureza de operação padrão',documento_contador:'CNPJ ou CPF do contador',
  ibscbs_classificacao_padrao:'Classificação do IBS/CBS',codigo_atividade_simples_padrao:'Atividade no Simples'}
 type CnpjLookup={nome:string;nome_fantasia:string;situacao:string;optante_simples:string;mei:string;cep:string;logradouro:string;numero:string;bairro:string;cidade:string;uf:string;codigo_municipio_ibge:string}
 const REGIMES=[['simples_nacional','Simples Nacional'],['simples_nacional_excesso','Simples Nacional (excesso de sublimite)'],['mei','MEI'],['lucro_presumido','Lucro presumido'],['lucro_real','Lucro real']] as const
 const blank=():FiscalData=>({cnpj:'',razao_social:'',nome_fantasia:'',inscricao_municipal:'',regime_tributario:'simples_nacional',endereco_logradouro:'',endereco_numero:'',endereco_bairro:'',
- endereco_codigo_municipio:'',endereco_municipio:'',endereco_uf:'',endereco_cep:'',serie_dps:'1',aliquota_iss_padrao:null,inscricao_estadual:'',serie_nfe:'',proximo_numero_nfe:'',serie_nfce:'',proximo_numero_nfce:'',natureza_operacao_padrao:'',
+ endereco_codigo_municipio:'',endereco_municipio:'',endereco_uf:'',endereco_cep:'',serie_dps:'1',aliquota_iss_padrao:null,inscricao_estadual:'',serie_nfe:'',proximo_numero_nfe:'',serie_nfce:'',proximo_numero_nfce:'',natureza_operacao_padrao:'',documento_contador:'',
  ibscbs_classificacao_padrao:'',codigo_atividade_simples_padrao:'',ibscbs_regime_regular:false,aliquota_cbs:'',aliquota_ibs_estadual:'',aliquota_ibs_municipal:'',aliquota_ibs_simples:'',aliquota_cbs_simples:''})
 const toForm=(record:FiscalData|null)=>record?{...blank(),...Object.fromEntries(Object.entries(record).map(([k,v])=>[k,v??'']))} as FiscalData:blank()
 const issuesOf=(error:unknown)=>error instanceof ErpRequestError&&Array.isArray((error.details as {campos?:unknown})?.campos)?(error.details as {campos:FieldIssue[]}).campos:[]
@@ -175,9 +175,11 @@ export function FiscalSettingsPage(){
      {field('serie_nfe','Série da NF-e',{type:'number',min:0,max:889,placeholder:'1'})}{field('proximo_numero_nfe','Próximo número da NF-e',{type:'number',min:1,placeholder:'1'})}
      {field('serie_nfce','Série da NFC-e',{type:'number',min:0,max:889,placeholder:'1'})}{field('proximo_numero_nfce','Próximo número da NFC-e',{type:'number',min:1,placeholder:'1'})}
      {field('natureza_operacao_padrao','Natureza de operação padrão',{maxLength:60,placeholder:'Venda de mercadoria'})}
+     {field('documento_contador','CNPJ ou CPF do contador',{maxLength:18,placeholder:'Opcional'})}
+     <p className="-mt-2 text-xs text-gray-600 sm:col-span-2">O contador fica autorizado a baixar o XML da NF-e. Na Bahia a SEFAZ exige: se a empresa não tem contador, deixe em branco e a nota sai com o CNPJ da própria SEFAZ.</p>
      <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" className="size-4" checked={!!form.emitir_nota_ao_confirmar} onChange={e=>setForm(current=>({...current,emitir_nota_ao_confirmar:e.target.checked}))}/>Emitir a NF-e automaticamente ao confirmar uma venda com produtos</label>
      <p className="text-sm font-medium text-gray-700 sm:col-span-2">Reforma tributária (IBS/CBS)</p>
-     <p className="-mt-2 text-xs text-gray-600 sm:col-span-2">A classificação padrão vale para produtos e serviços sem a sua. No Simples, o IBS e a CBS vão na NF-e a partir de 01/01/2027. Em 2026 as alíquotas de teste (CBS 0,9% e IBS 0,1%) já vêm sozinhas; a partir de 2027 informe a CBS do ano. Confira com o contador.</p>
+     <p className="-mt-2 text-xs text-gray-600 sm:col-span-2">A classificação padrão vale para produtos e serviços sem a sua. No Simples, o IBS e a CBS são obrigatórios a partir de 01/03/2027. Até lá valem as alíquotas de teste (CBS 0,9% e IBS 0,1%); depois, CBS 10,4% e IBS 0,1%. As duas já vêm sozinhas: só preencha as alíquotas abaixo se forem diferentes. Confira com o contador.</p>
      <div className="grid gap-1.5 text-sm font-medium sm:col-span-2"><span id="ibscbs-padrao-label">Classificação padrão do IBS/CBS</span>
       <ErpTaxClassificationSelect value={form.ibscbs_classificacao_padrao||''} documento="ambos" emptyLabel="Sem classificação padrão" onChange={value=>setForm(current=>({...current,ibscbs_classificacao_padrao:value}))}/></div>
      {form.regime_tributario.startsWith('simples')&&<>
@@ -186,8 +188,8 @@ export function FiscalSettingsPage(){
       {!form.ibscbs_regime_regular&&<>{form.regime_tributario==='simples_nacional'&&field('aliquota_ibs_simples','IBS dentro do Simples (%)',{inputMode:'decimal',placeholder:'Conforme a faixa do anexo'})}
        {field('aliquota_cbs_simples','CBS dentro do Simples (%)',{inputMode:'decimal',placeholder:'Conforme a faixa do anexo'})}</>}
      </>}
-     {field('aliquota_cbs','Alíquota da CBS (%)',{inputMode:'decimal',placeholder:'2026: 0,9'})}{field('aliquota_ibs_estadual','IBS estadual (%)',{inputMode:'decimal',placeholder:'2026: 0,1'})}
-     {field('aliquota_ibs_municipal','IBS municipal (%)',{inputMode:'decimal',placeholder:'2026: 0'})}
+     {field('aliquota_cbs','Alíquota da CBS (%)',{inputMode:'decimal',placeholder:'Automática'})}{field('aliquota_ibs_estadual','IBS estadual (%)',{inputMode:'decimal',placeholder:'Automática'})}
+     {field('aliquota_ibs_municipal','IBS municipal (%)',{inputMode:'decimal',placeholder:'Automática'})}
     </fieldset>
     {feedback(4)}{saveButton(4)}
     <NfeNumberDisableSection enabled={!!fiscal}/>

@@ -24,6 +24,8 @@ export type OpcoesGoverno={
  regime:string
  /** Mandar a inscrição municipal (só se a prefeitura a cadastrou no CNC nacional). */
  informarIm:boolean
+ /** Empresa do Simples que recolhe IBS e CBS pelo regime regular: muda a data em que o grupo passa a ser obrigatório. */
+ regimeRegular?:boolean
  /** Lei 12.741: percentual aproximado dos tributos (no Simples ME/EPP, o percentual do Simples). */
  percentualTributos:number|null
 }
@@ -128,7 +130,7 @@ export function montarXmlDps(dps:{infDPS:Row},opcoes:OpcoesGoverno){
  // 1.02 o CST e a classificação ficam direto em valores.trib.
  let ibs=(inf.IBSCBS||null) as Row|null
  const ibsTrib=(((ibs?.valores as Row|undefined)?.trib as Row|undefined)?.gIBSCBS||{}) as Row
- const cIndOp=String(ibs?.cIndOp||''),indicador=indicadorNfse(cIndOp),{exigencia,desde}=exigenciaIbsCbs({regime:opcoes.regime,codigoTributacao:String(cServ.cTribNac||''),competencia:String(inf.dCompet).slice(0,10)})
+ const cIndOp=String(ibs?.cIndOp||''),indicador=indicadorNfse(cIndOp),{exigencia,desde}=exigenciaIbsCbs({regime:opcoes.regime,regimeRegular:opcoes.regimeRegular,codigoTributacao:String(cServ.cTribNac||''),competencia:String(inf.dCompet).slice(0,10)})
  const dataDesde=desde.split('-').reverse().join('/')
  if(ibs){
   const falta:ProblemaDps[]=[]
@@ -140,7 +142,7 @@ export function montarXmlDps(dps:{infDPS:Row},opcoes:OpcoesGoverno){
   if(mei&&falta.length){avisos.push(`A nota sai sem IBS/CBS, porque falta: ${falta.map(f=>f.mensagem).join(' ')}`);ibs=null}
   else problemas.push(...falta)
  }else if(exigencia==='obrigatorio')problemas.push({campo:'IBSCBS',mensagem:`Informe a classificação do IBS/CBS, o indicador da operação e o código NBS no cadastro do serviço: obrigatórios nesta nota desde ${dataDesde}.`})
- else avisos.push(mei?'A nota sai sem IBS/CBS. Confirme com o contador se o MEI precisa informar a partir de 01/01/2027.'
+ else avisos.push(mei?'A nota sai sem IBS/CBS. Confirme com o contador se o MEI precisa informar a partir de 01/03/2027.'
   :`A nota sai sem IBS/CBS${meEpp?'':' (o regime normal já deve informar, embora o governo ainda não recuse)'}. A partir de ${dataDesde} o serviço precisa da classificação do IBS/CBS, do indicador da operação e do código NBS.`)
  // Endereço do cliente: obrigatório com ISS retido por ele; no resto a nota sai sem o endereço, e isso é avisado.
  if(!end){
