@@ -1,5 +1,5 @@
 // Tipos e constantes comuns do editor de jornadas (blocos, formulários e gatilhos).
-import { type FlowNode, type Graph, type NodeType, type TriggerKind } from '../shared/fluxos'
+import { type FlowNode, type Graph, type NodeType, type TriggerKind } from '../../shared/fluxos'
 import { type Channel, type Tag } from '@/products/crm/frontend/data'
 
 export type FlowRow = { id: string; name: string; status: 'rascunho' | 'ativo' | 'pausado'; draft: Graph; graph: Graph | null; version: number }

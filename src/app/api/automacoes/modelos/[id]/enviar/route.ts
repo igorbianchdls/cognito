@@ -4,7 +4,7 @@ import { handle, json } from '@/products/crm/server/core/http'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-import { submitTemplateFor } from '@/products/automacoes/server/disparos'
+import { submitTemplateFor } from '@/products/crm/server/automacoes/disparos'
 
 /** POST: sends a WhatsApp template for Meta's review. */
 export function POST(_: Request, ctx: { params: Promise<{ id: string }> }) {

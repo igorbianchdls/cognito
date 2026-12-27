@@ -1,6 +1,6 @@
 import { appDb } from '@/products/crm/server/core/db'
 import { body, handle, json } from '@/products/crm/server/core/http'
-import { previewBroadcast, startBroadcast } from '@/products/automacoes/server/disparos'
+import { previewBroadcast, startBroadcast } from '@/products/crm/server/automacoes/disparos'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

@@ -1,4 +1,4 @@
-import { AutomationsView } from '@/products/automacoes/frontend/AutomationsView'
+import { AutomationsView } from '@/products/crm/frontend/automacoes/AutomationsView'
 
 export const metadata = { title: 'Jornadas · Otto' }
 

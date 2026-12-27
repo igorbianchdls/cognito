@@ -1,5 +1,5 @@
 import { appDb } from '@/products/crm/server/core/db'
-import { optOutByToken, verifyOptoutToken } from '@/products/automacoes/server/disparos'
+import { optOutByToken, verifyOptoutToken } from '@/products/crm/server/automacoes/disparos'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

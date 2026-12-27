@@ -5,8 +5,8 @@ import { safeName } from '@/products/mcpcore/domains/workspace/server/media'
 import { previewOf, type ChannelKind, type Provider } from '../../shared/rules'
 import type { Query } from '../core/db'
 import type { CommentEvent, InboundMessage, MetaEvent, StatusUpdate } from './meta'
-import { onComment, onInbound } from '@/products/automacoes/server/motor'
-import { handleOptOutWord } from '@/products/automacoes/server/disparos'
+import { onComment, onInbound } from '@/products/crm/server/automacoes/motor'
+import { handleOptOutWord } from '@/products/crm/server/automacoes/disparos'
 import { handleRating, routeConversation } from './teams'
 
 type Channel = { id: string; workspace_id: string; kind: ChannelKind; provider: Provider }

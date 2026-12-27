@@ -1,7 +1,7 @@
 // The automation engine. Inbound messages, comments and (later) purchases start flows through their triggers; a run
 // walks the published graph block by block, sending through the conversation's channel, and stops to wait for an
 // answer (buttons, questions) or for time (the tick wakes it up). Runs with the service connection: no person.
-import { abSide, fill, isOpen, isSendNode, waitUntil, type FlowNode, type Graph, type Hours, type Rule, type TriggerKind } from '../shared/fluxos'
+import { abSide, fill, isOpen, isSendNode, waitUntil, type FlowNode, type Graph, type Hours, type Rule, type TriggerKind } from '../../shared/fluxos'
 import type { ChannelKind } from '@/products/crm/shared/rules'
 import { InboxError, type Query } from '@/products/crm/server/core/db'
 import { deliver, loadTarget } from '@/products/crm/server/atendimento/send'

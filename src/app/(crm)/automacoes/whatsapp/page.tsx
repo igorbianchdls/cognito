@@ -1,6 +1,6 @@
 import { Suspense } from 'react'
-import { BroadcastsView } from '@/products/automacoes/frontend/BroadcastsView'
-import { Resultados } from '@/products/automacoes/frontend/Resultados'
+import { BroadcastsView } from '@/products/crm/frontend/automacoes/BroadcastsView'
+import { Resultados } from '@/products/crm/frontend/automacoes/Resultados'
 
 export const metadata = { title: 'WhatsApp · Otto' }
 

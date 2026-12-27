@@ -1,6 +1,6 @@
 import { appDb } from '@/products/crm/server/core/db'
-import { criarJornada, listaModelosJornada } from '@/products/automacoes/server/jornadas'
-import { corpo, rota } from '@/products/automacoes/server/http'
+import { criarJornada, listaModelosJornada } from '@/products/crm/server/automacoes/jornadas'
+import { corpo, rota } from '@/products/crm/server/automacoes/http'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

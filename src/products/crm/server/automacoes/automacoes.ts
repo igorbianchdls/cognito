@@ -4,14 +4,14 @@
 // acesso decidem); escrita só para quem pode alterar (acesso.can_write), conferido antes.
 import { resolveCname, resolveTxt } from 'node:dns/promises'
 import { InboxError, requireWriter, type Db, type Person, type Query } from '@/products/crm/server/core/db'
-import { sesConfig, signAws, sendEmail, type SesConfig } from '@/products/automacoes/server/email'
-import { checkEmailHealth, setConsent } from '@/products/automacoes/server/envio'
-import { smsProvider } from '@/products/automacoes/server/sms'
-import { optoutToken } from '@/products/automacoes/server/disparos'
+import { sesConfig, signAws, sendEmail, type SesConfig } from '@/products/crm/server/automacoes/email'
+import { checkEmailHealth, setConsent } from '@/products/crm/server/automacoes/envio'
+import { smsProvider } from '@/products/crm/server/automacoes/sms'
+import { optoutToken } from '@/products/crm/server/automacoes/disparos'
 import { executarOperacaoCrm } from '@/products/crm/server/api/apiV1'
 import { operacaoCrm } from '@/products/crm/server/api/operacoes'
 import { UUID } from '@/products/crm/server/core/http'
-import { emailProblems, renderEmailHtml, renderEmailText, type EmailBlock } from '../shared/email'
+import { emailProblems, renderEmailHtml, renderEmailText, type EmailBlock } from '../../shared/email'
 import { AutomacaoError } from './http'
 
 const appUrl = () => (process.env.NEXT_PUBLIC_APP_URL ?? 'https://cognito-seven.vercel.app').replace(/\/+$/, '')

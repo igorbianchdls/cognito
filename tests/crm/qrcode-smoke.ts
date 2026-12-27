@@ -84,7 +84,7 @@ async function banco(url: string) {
   const { ingest } = await import('../../src/products/crm/server/atendimento/ingest')
   const { deliver, loadTarget, LIMITE_AUTOMATICO } = await import('../../src/products/crm/server/atendimento/send')
   const { avisarCanaisParados } = await import('../../src/products/crm/server/atendimento/saude')
-  const B = await import('../../src/products/automacoes/server/disparos')
+  const B = await import('../../src/products/crm/server/automacoes/disparos')
   const pool = new pg.Pool({ connectionString: url, max: 4 }), db = makeDb(() => pool)
   const sql = async (q: string, p: unknown[] = []) => (await pool.query(q, p)).rows
   const tag = randomBytes(4).toString('hex'), org = 'org_qr_' + tag, outra = 'org_qr2_' + tag

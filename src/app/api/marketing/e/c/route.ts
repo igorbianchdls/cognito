@@ -1,6 +1,6 @@
 import { appDb } from '@/products/crm/server/core/db'
-import { verifyClick } from '@/products/automacoes/server/envio'
-import { registrarClique } from '@/products/automacoes/server/automacoes'
+import { verifyClick } from '@/products/crm/server/automacoes/envio'
+import { registrarClique } from '@/products/crm/server/automacoes/automacoes'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

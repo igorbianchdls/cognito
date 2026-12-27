@@ -41,11 +41,11 @@ Um produto só com o atendimento (WhatsApp, Instagram e Messenger, com a equipe)
 
 Enquanto não houver app da Meta, o **canal de teste** permite usar tudo: cria uma conversa de exemplo e simula mensagens de clientes.
 
-## O que saiu do CRM (dezembro de 2026)
+## Automações, relógio e telas
 
-- Jornadas (estilo ManyChat), disparos de WhatsApp com modelos aprovados, e-mail pelo Amazon SES e SMS têm código próprio em `src/products/automacoes` (telas em `/automacoes`), mas no menu são o item Automações do CRM. As tabelas continuam no schema `crm`. Os endereços antigos redirecionam e as rotas antigas continuam respondendo.
+- Jornadas (estilo ManyChat), disparos de WhatsApp com modelos aprovados, e-mail pelo Amazon SES e SMS ficam no domínio `automacoes` (`server/automacoes`, `frontend/automacoes`, `shared/fluxos.ts` e `shared/email.ts`; telas em `/automacoes`; guia em `server/automacoes/README.md`). Entre o começo e o fim de dezembro de 2026 foram um produto separado. As tabelas sempre ficaram no schema `crm`. Os endereços antigos redirecionam e as rotas antigas continuam respondendo.
 - O relógio de minuto (`/api/crm/internal/tick`) roda `src/products/plataforma/server/relogio.ts`.
-- Telas em `frontend/` por domínio: `atendimento/` (caixa de entrada dividida em `InboxView`, `MenuAtendimento`, `CartaoConversa`, `Chat`, `PainelContato`, `pecas` e `pastas.ts`; canais, equipes, IA, horário), `contatos/`, `vendas/`, `integracoes/`, `relatorios/`, `configuracoes/`.
+- Telas em `frontend/` por domínio: `atendimento/` (caixa de entrada dividida em `InboxView`, `MenuAtendimento`, `CartaoConversa`, `Chat`, `PainelContato`, `pecas` e `pastas.ts`; canais, equipes, IA, horário), `contatos/`, `vendas/`, `integracoes/`, `automacoes/`, `relatorios/`, `configuracoes/`.
 
 ## Testes
 

@@ -5,7 +5,7 @@
 import { z } from 'zod'
 import { runQuery } from '@/lib/postgres'
 import { getErpDatabaseContext } from '@/lib/erpDatabaseContext'
-import { sesConfig, type SesConfig } from '@/products/automacoes/server/email'
+import { sesConfig, type SesConfig } from '@/products/crm/server/automacoes/email'
 import { ErpDomainError } from '../../shared/erpErrors'
 import { mimeMessage, sendRawEmail } from '../fiscal/fiscalDocumentsRepository'
 

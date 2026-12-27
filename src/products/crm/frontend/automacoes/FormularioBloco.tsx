@@ -1,7 +1,7 @@
 'use client'
 // Formulário do bloco selecionado no editor de jornadas, com as regras de condição.
 import Link from 'next/link'
-import { NODE_LABEL, PRIORIDADE_LABEL, type FlowNode, type Rule } from '../shared/fluxos'
+import { NODE_LABEL, PRIORIDADE_LABEL, type FlowNode, type Rule } from '../../shared/fluxos'
 import { CHANNEL_LABEL } from '@/products/crm/shared/rules'
 import { type Tag } from '@/products/crm/frontend/data'
 import { type Ctx, COLOR, newId, input } from './editorComum'

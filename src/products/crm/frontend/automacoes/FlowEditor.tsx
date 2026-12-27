@@ -7,7 +7,7 @@ import { useAuth } from '@clerk/nextjs'
 import {
   Background, Controls, Handle, Position, ReactFlow, ReactFlowProvider, applyNodeChanges, useReactFlow, type Connection, type Edge, type EdgeChange, type Node, type NodeChange, type NodeProps,
 } from '@xyflow/react'
-import { NODE_LABEL, PRIORIDADE_LABEL, outputs, validate, type FlowNode, type Graph, type NodeType } from '../shared/fluxos'
+import { NODE_LABEL, PRIORIDADE_LABEL, outputs, validate, type FlowNode, type Graph, type NodeType } from '../../shared/fluxos'
 import { CHANNEL_LABEL } from '@/products/crm/shared/rules'
 import { deniedMessage, supabase, type Channel, type Tag } from '@/products/crm/frontend/data'
 import { type FlowRow, type Stats, type Ctx, type BlockData, COLOR, GRUPOS, newId } from './editorComum'

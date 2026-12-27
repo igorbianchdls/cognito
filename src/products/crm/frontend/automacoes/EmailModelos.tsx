@@ -3,7 +3,7 @@
 // teste para o remetente.
 import { useMemo, useState } from 'react'
 import { Card, Notice, campoCls, perigo, primario, secundario } from '@/products/plataforma/frontend/ui'
-import { BLOCK_LABEL, STARTER_TEMPLATES, emailProblems, renderEmailHtml, type EmailBlock } from '../shared/email'
+import { BLOCK_LABEL, STARTER_TEMPLATES, emailProblems, renderEmailHtml, type EmailBlock } from '../../shared/email'
 import { chamar, useApi } from './api'
 import { useConfig } from './Configuracoes'
 

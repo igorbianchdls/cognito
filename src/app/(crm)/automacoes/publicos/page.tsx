@@ -1,6 +1,6 @@
 import { Suspense } from 'react'
-import { SegmentsView } from '@/products/automacoes/frontend/SegmentsView'
-import { AlcancePorCanal, ImportarLista } from '@/products/automacoes/frontend/Publicos'
+import { SegmentsView } from '@/products/crm/frontend/automacoes/SegmentsView'
+import { AlcancePorCanal, ImportarLista } from '@/products/crm/frontend/automacoes/Publicos'
 
 export const metadata = { title: 'Públicos · Otto' }
 

@@ -1,5 +1,5 @@
-// Quem pode importar quem entre CRM e Automações (dezembro de 2026). As Automações usam o CRM (contatos, canais, envio);
-// o CRM chama as Automações só pelos pontos de entrada. Dentro do CRM, o atendimento não importa vendas.
+// Quem pode importar quem dentro do CRM (dezembro de 2026). As automações usam os outros domínios (contatos, canais, envio);
+// eles chamam as automações só pelos pontos de entrada. O atendimento não importa vendas.
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, normalize, dirname } from 'node:path'
@@ -18,11 +18,11 @@ function importsDe(produto: string) {
   }))
 }
 
-test('o CRM chama as Automações só pelos pontos de entrada', () => {
-  const PERMITIDOS = ['products/automacoes/server/motor', 'products/automacoes/server/disparos', 'products/automacoes/server/gatilhos',
-    'products/automacoes/server/email', 'products/automacoes/shared/fluxos']
-  const errados = importsDe('crm').filter(i => i.alvo.startsWith('products/automacoes/') && !PERMITIDOS.includes(i.alvo.replace(/\.(ts|tsx)$/, '')))
-  assert.deepEqual(errados, [], 'o CRM importa uma parte interna das Automações: exponha pelo motor, pelos disparos ou pelos gatilhos')
+test('os outros domínios do CRM chamam as automações só pelos pontos de entrada', () => {
+  const PERMITIDOS = ['motor', 'disparos', 'gatilhos', 'email'].map(n => `products/crm/server/automacoes/${n}`)
+  const errados = importsDe('crm').filter(i => !/^src\/products\/crm\/(server|frontend)\/automacoes\//.test(i.arquivo)
+    && /^products\/crm\/(server|frontend)\/automacoes\//.test(i.alvo) && !PERMITIDOS.includes(i.alvo.replace(/\.(ts|tsx)$/, '')))
+  assert.deepEqual(errados, [], 'outro domínio do CRM importa uma parte interna das automações: exponha pelo motor, pelos disparos ou pelos gatilhos')
 })
 
 test('no CRM, o atendimento não depende de vendas e o core não depende de ninguém', () => {
@@ -34,10 +34,10 @@ test('no CRM, o atendimento não depende de vendas e o core não depende de ning
 })
 
 test('ninguém importa a Clínica (só o relógio da plataforma), e ela não usa telas dos outros produtos de dados', () => {
-  for (const produto of ['erp', 'crm', 'automacoes']) {
+  for (const produto of ['erp', 'crm']) {
     assert.deepEqual(importsDe(produto).filter(i => i.alvo.startsWith('products/clinica/')), [], `${produto} importa a Clínica`)
   }
-  assert.deepEqual(importsDe('clinica').filter(i => /^products\/(erp|crm|automacoes)\/frontend\//.test(i.alvo)), [])
+  assert.deepEqual(importsDe('clinica').filter(i => /^products\/(erp|crm)\/frontend\//.test(i.alvo)), [])
 })
 
 test('ninguém importa os produtos removidos (Marketing, Analytics, Drive e Notas, dezembro de 2026)', () => {

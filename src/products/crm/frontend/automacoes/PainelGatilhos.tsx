@@ -2,7 +2,7 @@
 // Gatilhos da jornada: o que faz um contato entrar (mensagem, comentário, compra, formulário…).
 import { useEffect, useState } from 'react'
 import { useAuth } from '@clerk/nextjs'
-import { MARKETING_TRIGGERS, TRIGGER_LABEL, type TriggerKind } from '../shared/fluxos'
+import { MARKETING_TRIGGERS, TRIGGER_LABEL, type TriggerKind } from '../../shared/fluxos'
 import { CHANNEL_LABEL } from '@/products/crm/shared/rules'
 import { deniedMessage, supabase, type Channel } from '@/products/crm/frontend/data'
 import { type Trigger, type Ctx, input } from './editorComum'
