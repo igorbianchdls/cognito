@@ -1,4 +1,4 @@
-import {findIbsCbsClassification,IBSCBS_TAXED_CST} from '../../../shared/ibsCbs'
+import {COBRANCA_IBSCBS_DESDE,findIbsCbsClassification,IBSCBS_TAXED_CST} from '../../../shared/ibsCbs'
 
 // Contas da NF-e/NFC-e: rateio do frete, ICMS, ICMS-ST, IPI, DIFAL, PIS/COFINS, IBS/CBS e os totais. Função pura sobre o
 // pedido montado em ../nfe/nfePayload.ts (que já traz CST/CSOSN, alíquotas e o ICMS-ST da regra fiscal). O que a SEFAZ
@@ -107,12 +107,12 @@ export function calcularNota(payload:Row,opcoes:{regime:string;dia:string;percen
   tributos:calculados.some(i=>i.tributos!==null)?soma(i=>i.tributos??0):null,nota,
   ibscbs:comIbs.length?{base:soma(i=>i.ibscbs?.regular?.base??0),uf,mun,ibs:dinheiro(uf+mun),cbs,temRegular:comIbs.some(i=>i.ibscbs!.regular),
    simples:sn.length?{ibs:sn.some(i=>i.ibscbs!.simples!.vIbs!==null)?soma(i=>i.ibscbs?.simples?.vIbs??0):null,cbs:soma(i=>i.ibscbs?.simples?.vCbs??0)}:null}:null,
-  notaComIbsCbs:dinheiro(nota+(opcoes.dia>='2027-01-01'?uf+mun+cbs:0))}
+  notaComIbsCbs:dinheiro(nota+(opcoes.dia>=COBRANCA_IBSCBS_DESDE?uf+mun+cbs:0))}
  return {itens:calculados,totais,problemas}
 }
 
-/** Valor do item com IBS/CBS (campo vItem): em 2025 e 2026 os dois não somam. */
-export const totalComIbsCbs=(item:ItemCalculado,dia:string)=>dinheiro(item.total+(dia>='2027-01-01'?(item.ibscbs?.regular?.vIbs??0)+(item.ibscbs?.regular?.vCbs??0):0))
+/** Valor do item com IBS/CBS (campo vItem): antes de 01/03/2027 os dois não somam. */
+export const totalComIbsCbs=(item:ItemCalculado,dia:string)=>dinheiro(item.total+(dia>=COBRANCA_IBSCBS_DESDE?(item.ibscbs?.regular?.vIbs??0)+(item.ibscbs?.regular?.vCbs??0):0))
 
 function calcularIbsCbs(item:Row,regime:string,regimeRegular:boolean,valor:number,tributosForaDaBase:number,erro:(mensagem:string)=>void):IbsCbsItem|null{
  const dados=item.ibscbs as Row|undefined

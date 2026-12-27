@@ -67,7 +67,7 @@ async function dpsExistente(ambiente:AmbienteGoverno,certificado:CertificadoAber
 const numeroEmUso=(montado:{id:string})=>falha('DPS_NUMERO_EM_USO',`O número ${Number(montado.id.slice(-15))} da série ${Number(montado.id.slice(-20,-15))} da DPS já foi usado em outra NFS-e, fora do ERP. Emita de novo: o ERP passa para o próximo número.`)
 const opcoesDe=(payload:Row):OpcoesGoverno=>{
  const g=(payload.governo||{}) as Row
- return {regime:String(g.regime||''),informarIm:g.informarIm===true,percentualTributos:g.percentualTributos==null?null:Number(g.percentualTributos)}
+ return {regime:String(g.regime||''),informarIm:g.informarIm===true,regimeRegular:g.regimeRegular===true,percentualTributos:g.percentualTributos==null?null:Number(g.percentualTributos)}
 }
 
 // O governo compara o endereço do tomador com o cadastro do CNPJ ou CPF: E0244/E0245 (município) e E0653 (CEP).

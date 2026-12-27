@@ -54,6 +54,12 @@ Sem resposta, a nota nunca é reenviada às cegas. A consulta pela chave diz se 
 - Cancelamento: 24 horas na NF-e e 30 minutos na NFC-e.
 - Inutilização: até 1.000 números por pedido; não existe no Acre.
 - Série de 0 a 889.
+- Bahia: a NF-e precisa do contador autorizado a baixar o XML (486, grupo `autXML`). Vai o `documento_contador` dos dados fiscais ou, sem ele, o CNPJ da própria SEFAZ (`contador` em `estados.ts`). A 487 é de escritório sem cadastro na SEFAZ da Bahia. Nos outros estados o contador vai se for informado.
+- NFC-e a partir de R$ 10.000,00 precisa do CPF ou CNPJ do cliente (750).
+- Código de barras com dígito errado ou de uso interno (começa com 2) não vai: a nota sai "SEM GTIN", com aviso.
+- NCM fora da tabela oficial (778) é só aviso, porque a cópia em `nfe/ncmTabela.ts` tem data: `npm run erp:atualizar-ncm` baixa a nova do Siscomex.
+- Inscrição estadual que não confere com o formato do estado (`shared/inscricaoEstadual.ts`) é só aviso.
+- Sem IBS/CBS no regime normal: aviso. A SEFAZ recusa em homologação (1115); em produção ainda não tem data (NT 2025.002 v1.62, regra UB12-10).
 - NFC-e: a data de emissão não pode ter mais de 5 minutos no envio normal.
 - Cliente "contribuinte isento de IE" de outro estado é recusado em 17 estados (805): o cadastro precisa dizer "não contribuinte" (`../nfe/nfePayload.ts`).
 - CST 20 e 70 pedem a redução da base (%) no produto ou na regra fiscal. No CST 51, com a alíquota preenchida, a nota leva o diferimento total.

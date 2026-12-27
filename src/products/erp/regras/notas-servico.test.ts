@@ -29,11 +29,14 @@ test('NS-15 + GE-01: às 22h em São Paulo, competência "de amanhã" pelo UTC �
 test('NS-35: IBS/CBS obrigatório pela competência e pelo subitem da LC 116', () => {
   const de = (regime: string, codigoTributacao: string, competencia: string) => exigenciaIbsCbs({ regime, codigoTributacao, competencia }).exigencia
   assert.equal(de('simples_nacional', '140101', '2026-12-31'), 'avisar')
-  assert.equal(de('simples_nacional', '140101', '2027-01-01'), 'obrigatorio')
+  // Simples: março de 2027 em qualquer serviço; quem optou pelo regime regular segue a data de todos.
+  assert.equal(de('simples_nacional', '140101', '2027-02-28'), 'avisar')
+  assert.equal(de('simples_nacional_excesso', '140101', '2027-03-01'), 'obrigatorio')
+  assert.equal(exigenciaIbsCbs({ regime: 'simples_nacional', codigoTributacao: '140101', competencia: '2027-01-01', regimeRegular: true }).exigencia, 'obrigatorio')
   assert.equal(de('lucro_presumido', '140101', '2027-01-01'), 'obrigatorio')
   for (const codigo of ['010301', '010501', '010901', '160101']) {
-    assert.equal(de('simples_nacional', codigo, '2027-02-28'), 'avisar')
-    assert.equal(de('simples_nacional', codigo, '2027-03-01'), 'obrigatorio')
+    assert.equal(de('lucro_presumido', codigo, '2027-02-28'), 'avisar')
+    assert.equal(de('lucro_presumido', codigo, '2027-03-01'), 'obrigatorio')
   }
   assert.equal(de('mei', '140101', '2027-06-01'), 'avisar')
 })

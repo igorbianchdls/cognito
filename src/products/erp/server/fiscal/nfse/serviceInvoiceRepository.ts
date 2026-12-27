@@ -103,7 +103,7 @@ function version(row:Row,expected:number){if(Number(row.versao)!==expected)throw
 async function fiscalConfig(client:SQLClient,company:number){
  return (await readFiscalConfig(client,`SELECT id,cnpj,razao_social,nome_fantasia,inscricao_municipal,regime_tributario,ambiente,provedor,endereco_logradouro,endereco_numero,
   endereco_bairro,endereco_codigo_municipio,endereco_municipio,endereco_uf,endereco_cep,serie_dps,aliquota_iss_padrao,ibscbs_cst_padrao,ibscbs_classificacao_padrao,
-  nfse_rota,serie_dps_governo,serie_dps_governo_teste,governo_informar_im,percentual_tributos_aproximado
+  nfse_rota,serie_dps_governo,serie_dps_governo_teste,governo_informar_im,percentual_tributos_aproximado,ibscbs_regime_regular
   FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1`,[company]))[0]||null
 }
 // MEI recolhe o ISS no DAS mensal: a nota não destaca alíquota nem valor de ISS, e não há ISS retido
@@ -390,7 +390,7 @@ export async function actOnServiceInvoice(company:number,actor:number,id:number,
 const cancelamentoOf=(row:Row)=>(((row.resposta_provedor||{}) as Row).cancelamento||null) as Row|null
 const snapshotOf=(row:Row)=>(row.integracao_snapshot||{}) as Row
 
-const opcoesGoverno=(config:Row|null):OpcoesGoverno=>({regime:String(config?.regime_tributario||''),informarIm:config?.governo_informar_im===true,
+const opcoesGoverno=(config:Row|null):OpcoesGoverno=>({regime:String(config?.regime_tributario||''),informarIm:config?.governo_informar_im===true,regimeRegular:config?.ibscbs_regime_regular===true,
  percentualTributos:config?.percentual_tributos_aproximado==null?null:Number(config.percentual_tributos_aproximado)})
 type Certificado={pfx:Buffer;senha:string}
 /** O certificado A1 da empresa aberto em memória, na mesma transação (a nota está travada). */
