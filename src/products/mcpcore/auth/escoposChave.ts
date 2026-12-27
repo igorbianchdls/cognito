@@ -2,16 +2,12 @@
 // ChatGPT, filtradas pelos escopos da chave (produto × leitura/escrita). Com OAuth nada muda: todas continuam visíveis.
 import { PluginError, type PluginPrincipal } from '../shared/contracts'
 
-export type ProdutoChave = 'erp' | 'crm' | 'notas' | 'analytics'
+export type ProdutoChave = 'erp' | 'crm'
 
 /** Produto cujo escopo libera a ferramenta; null = sempre liberada (meu_acesso); 'indisponivel' = não vale para chaves. */
 export function produtoDaFerramenta(name: string): ProdutoChave | null | 'indisponivel' {
   if (name === 'meu_acesso') return null
-  if (/^(crm|anuncios)_/.test(name)) return 'crm'
-  if (name.startsWith('notas_')) return 'notas'
-  if (name.startsWith('analytics_')) return 'analytics'
-  // Drive e Editor de vídeo ainda não têm escopo de chave: ficam só no conector com login.
-  if (/^(drive|video)_/.test(name)) return 'indisponivel'
+  if (name.startsWith('crm_')) return 'crm'
   return 'erp'
 }
 

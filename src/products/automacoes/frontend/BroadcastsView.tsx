@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@clerk/nextjs'
-import { Card, Notice, Page } from '@/products/analytics/frontend/ui'
+import { Card, Notice, Page } from '@/products/plataforma/frontend/ui'
 import { deniedMessage, supabase } from '@/products/crm/frontend/data'
 import { countSegment } from './SegmentEditor'
 

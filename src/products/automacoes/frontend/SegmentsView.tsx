@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { useAuth } from '@clerk/nextjs'
-import { Card, Notice, Page } from '@/products/analytics/frontend/ui'
+import { Card, Notice, Page } from '@/products/plataforma/frontend/ui'
 import { deniedMessage, supabase, type Tag } from '@/products/crm/frontend/data'
 import { countSegment, SegmentEditor, type Segment, type StageOption } from './SegmentEditor'
 import { describeCondition, parseRules, type SegmentRules } from '@/products/crm/shared/segments'

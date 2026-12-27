@@ -54,21 +54,6 @@ const nextConfig: NextConfig = {
       { source: '/inbox/:path*', destination: '/crm/:path*', permanent: true },
       { source: '/negocios', destination: '/crm/negocios', permanent: true },
       { source: '/negocios/:path*', destination: '/crm/negocios/:path*', permanent: true },
-      // Notificações saíram do Marketing (dezembro de 2026).
-      { source: '/marketing/notificacoes', destination: '/marketing/editor', permanent: false },
-      // Postar e Agendados saíram do Marketing (novembro de 2026).
-      { source: '/marketing/postar', destination: '/marketing/editor', permanent: false },
-      { source: '/marketing/posts', destination: '/marketing/editor', permanent: false },
-      // Social virou Marketing (novembro de 2026): links antigos continuam funcionando.
-      { source: '/social', destination: '/marketing', permanent: true },
-      { source: '/social/:path*', destination: '/marketing/:path*', permanent: true },
-      // Spaces virou Drive (novembro de 2026): links antigos continuam funcionando.
-      { source: '/editor/spaces', destination: '/drive', permanent: true },
-      { source: '/editor/spaces/:path*', destination: '/drive/:path*', permanent: true },
-      { source: '/editor/pastas/:id', destination: '/drive/pastas/:id', permanent: true },
-      // O Editor de vídeo entrou no Marketing (dezembro de 2026): links antigos continuam funcionando.
-      { source: '/editor', destination: '/marketing/editor', permanent: true },
-      { source: '/editor/:path*', destination: '/marketing/editor/:path*', permanent: true },
       {
         source: '/modulos',
         destination: '/erp',

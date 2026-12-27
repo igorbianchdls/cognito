@@ -55,11 +55,8 @@ const fixtures = {
   Seletor: `export const roleLabel={'org:admin':'Administrador','org:member':'Membro'}
     export function CompanySwitcher(){return <div className='px-2 text-[13px]'>Empresa fictícia A</div>}`,
   AuthUserMenu: `export function AuthUserMenu(){return <div className='text-[13px]'>Pessoa de teste</div>}`,
-  NotasProvider: `export const useNotasOpcional=()=>null; export const useNotas=()=>{throw new Error('sem notas')}; export const EVENTO_RENOMEAR='notas:renomear'
-    export function NotasProvider({children}){return children}`,
-  ArvoreNotas: `export function ArvoreNotas(){return null}`,
 }
-const byPath = [[/\/useEmpresaAtiva$/, 'useEmpresaAtiva'], [/\/empresa\/Seletor$/, 'Seletor'], [/\/AuthUserMenu$/, 'AuthUserMenu'], [/\/NotasProvider$/, 'NotasProvider'], [/\/ArvoreNotas$/, 'ArvoreNotas']]
+const byPath = [[/\/useEmpresaAtiva$/, 'useEmpresaAtiva'], [/\/empresa\/Seletor$/, 'Seletor'], [/\/AuthUserMenu$/, 'AuthUserMenu']]
 
 // A mesma escolha de página das rotas /erp, /erp/[section] e /erp/[section]/[module].
 const entry = `import React from 'react'
@@ -67,7 +64,7 @@ import {createRoot} from 'react-dom/client'
 import {usePathname} from 'next/navigation'
 import ErpPage from '@/products/erp/frontend/pages/ErpPage'
 import SettingsPage from '@/products/auth/frontend/pages/SettingsPage'
-import { ChavesView } from '@/products/analytics/frontend/ChavesView'
+import { ChavesView } from '@/products/plataforma/frontend/ChavesView'
 import { AppShell } from '@/products/plataforma/frontend/shell/AppShell'
 import { OttoGestaoLanding } from '@/assets/landingpages/ottogestao/OttoGestaoLanding'
 import { AuthLayout } from '@/products/auth/frontend/components/AuthLayout'
@@ -101,7 +98,7 @@ const result = await build({
   loader: { '.svg': 'dataurl', '.png': 'dataurl', '.woff2': 'dataurl' },
   plugins: [{ name: 'otto-fixtures', setup(b) {
     b.onResolve({ filter: /^(next\/(navigation|link|image|font\/local)|@clerk\/nextjs)$/ }, args => ({ path: args.path, namespace: 'fixture' }))
-    b.onResolve({ filter: /(useEmpresaAtiva|Seletor|AuthUserMenu|NotasProvider|ArvoreNotas)$/ }, args => {
+    b.onResolve({ filter: /(useEmpresaAtiva|Seletor|AuthUserMenu)$/ }, args => {
       const hit = byPath.find(([re]) => re.test(args.path)); return hit ? { path: hit[1], namespace: 'fixture' } : undefined
     })
     b.onResolve({ filter: /^server-only$/ }, () => ({ path: 'server-only', namespace: 'fixture' }))
@@ -111,7 +108,7 @@ const result = await build({
 
 // CSS: Tailwind com as classes usadas nas telas do ERP, do menu e dos componentes, mais o CSS importado pelos módulos.
 function sourceFiles(path) { if (/\.tsx?$/.test(path)) return [path]; return readdirSync(path, { withFileTypes: true }).flatMap(e => e.isDirectory() ? sourceFiles(resolve(path, e.name)) : /\.(ts|tsx)$/.test(e.name) ? [resolve(path, e.name)] : []) }
-const text = ['src/products/erp/frontend', 'src/products/plataforma/frontend', 'src/products/auth/frontend', 'src/products/analytics/frontend/ChavesView.tsx', 'src/components', 'src/assets/landingpages/ottogestao', 'src/assets/landingpages/ottocut'].flatMap(dir => sourceFiles(resolve(root, dir))).map(f => readFileSync(f, 'utf8')).join('\n')
+const text = ['src/products/erp/frontend', 'src/products/plataforma/frontend', 'src/products/auth/frontend', 'src/components', 'src/assets/landingpages/ottogestao', 'src/assets/landingpages/ottocut'].flatMap(dir => sourceFiles(resolve(root, dir))).map(f => readFileSync(f, 'utf8')).join('\n')
 const css = await compile(readFileSync('src/app/globals.css', 'utf8'), { base: resolve('src/app'), onDependency: () => {} })
 const tailwind = css.build([...new Set([...text.split(/[\s"'`{},;]+/), ...(text.match(/[\w-]+-\[[^\]\s]+\]/g) || [])])])
 const modules = existsSync(resolve(output, 'bundle.css')) ? readFileSync(resolve(output, 'bundle.css'), 'utf8') : ''

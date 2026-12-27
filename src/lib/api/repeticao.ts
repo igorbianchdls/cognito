@@ -3,7 +3,7 @@
 // Guarda sucessos e recusas definitivas por 2 dias (tabela chaves.repeticoes); erro do servidor, conflito e limite
 // podem ser tentados de novo.
 import { createHash } from 'node:crypto'
-import { doServidor } from '@/products/analytics/server/pg'
+import { doServidor } from '@/products/plataforma/server/pg'
 
 const CHAVE = /^[A-Za-z0-9:._-]{1,200}$/
 type Dono = { empresa: string; usuario: string }

@@ -1,4 +1,4 @@
-import { Page } from '@/products/analytics/frontend/ui'
+import { Page } from '@/products/plataforma/frontend/ui'
 import { Resultados } from '@/products/automacoes/frontend/Resultados'
 
 export const metadata = { title: 'Resultados das automações · Otto' }

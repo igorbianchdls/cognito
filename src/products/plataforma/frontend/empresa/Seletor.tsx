@@ -70,7 +70,7 @@ export function CompanySwitcher() {
 function CriarEmpresa({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { createOrganization, setActive } = useOrganizationList()
   const [nome, setNome] = useState("")
-  const [categoria, setCategoria] = useState<Categoria>("marketing")
+  const [categoria, setCategoria] = useState<Categoria>("completo")
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState("")
 

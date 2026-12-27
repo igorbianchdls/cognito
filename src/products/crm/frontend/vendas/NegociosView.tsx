@@ -5,7 +5,7 @@
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
-import { Notice } from '@/products/analytics/frontend/ui'
+import { Notice } from '@/products/plataforma/frontend/ui'
 import { crm, dinheiro, ICONE_ATIVIDADE, useCrm, useMembros, type Membro } from '../api'
 import { ListaAtividades, NovaAtividade, type Atividade } from '../contatos/Campos'
 import { DetalhesNegocio, Previsao } from './NegocioExtras'

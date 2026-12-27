@@ -12,6 +12,6 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - Cada produto fica em `src/products/<produto>/`, com `frontend/`, `server/`, `shared/` e, quando existe, `api/`.
 - No ERP, `server/` é organizado por domínio (`cadastros/`, `vendas/`, `financeiro/`, `fiscal/`, `core/`…). Antes de criar um arquivo, veja o mapa em `src/products/erp/server/README.md`.
-- No CRM, `server/` também é organizado por domínio (`core/`, `atendimento/`, `contatos/`, `vendas/`, `integracoes/`, `relatorios/`, `api/`); mapa em `src/products/crm/server/README.md`. Jornadas, disparos, e-mail e SMS têm o código em `src/products/automacoes`, não no CRM nem no Marketing. Para quem usa é tudo um produto só, o CRM: as telas ficam em `src/app/(crm)`, com os endereços `/atendimento`, `/crm` e `/automacoes`.
+- No CRM, `server/` também é organizado por domínio (`core/`, `atendimento/`, `contatos/`, `vendas/`, `integracoes/`, `relatorios/`, `api/`); mapa em `src/products/crm/server/README.md`. Jornadas, disparos, e-mail e SMS têm o código em `src/products/automacoes`, não no CRM. Para quem usa é tudo um produto só, o CRM: as telas ficam em `src/app/(crm)`, com os endereços `/atendimento`, `/crm` e `/automacoes`.
 - Na Clínica, `server/` também é por domínio (`core/`, `agenda/`, `pacientes/`, `prontuario/`, `financeiro/`, `online/`, `convenios/`, `api/`); mapa e regras de acesso ao prontuário em `src/products/clinica/server/README.md`.
 - Arquivos novos não usam o prefixo `erp` no nome e não há `index.ts` só de reexportação.

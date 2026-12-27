@@ -1,5 +1,5 @@
-// A API v1 (/api/crm/v1), o CLI e o conector usam a mesma lista de operações: as do CRM, as das Automações e as dos
-// Anúncios. Aqui ela é montada, a operação é achada pelo método e caminho e sai a especificação OpenAPI (os mesmos
+// A API v1 (/api/crm/v1), o CLI e o conector usam a mesma lista de operações: as do CRM e as das Automações.
+// Aqui ela é montada, a operação é achada pelo método e caminho e sai a especificação OpenAPI (os mesmos
 // esquemas que validam os pedidos).
 import { documentarTudo } from '@/lib/api/documentar'
 import { paraJsonSchema, type Json } from '@/lib/api/esquemas'
@@ -7,9 +7,8 @@ import { BASE_CRM, comandoCliCrm, VERSAO_CRM } from '@/products/crm/server/api/a
 import { OPERACOES_CRM, type OperacaoCrm } from '@/products/crm/server/api/operacoes'
 import { EVENTOS_CRM } from '@/products/crm/server/integracoes/webhooksSaida'
 import { OPERACOES_AUTOMACOES } from '@/products/automacoes/server/operacoes'
-import { OPERACOES_ANUNCIOS } from '@/products/marketing/server/anuncios/operacoes'
 
-export const OPERACOES: OperacaoCrm[] = [...OPERACOES_CRM, ...OPERACOES_AUTOMACOES, ...OPERACOES_ANUNCIOS]
+export const OPERACOES: OperacaoCrm[] = [...OPERACOES_CRM, ...OPERACOES_AUTOMACOES]
 export const operacao = new Map(OPERACOES.map(o => [o.id, o]))
 
 const padroes = OPERACOES.map(op => {
