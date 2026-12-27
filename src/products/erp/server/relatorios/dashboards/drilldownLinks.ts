@@ -6,8 +6,8 @@ import type {
 } from '../../../shared/dashboardContracts'
 
 const paths: Record<string, { panel: DashboardId; source: DashboardRecordsFilters['source'] }> = {
-  '/erp/vendas/pedidos': { panel: 'vendas', source: 'vendas' },
-  '/erp/vendas/orcamentos': { panel: 'vendas', source: 'orcamentos' },
+  '/erp/vendas/todas-vendas': { panel: 'vendas', source: 'vendas' },
+  '/erp/vendas/todos-orcamentos': { panel: 'vendas', source: 'orcamentos' },
   '/erp/compras/pedidos-compra': { panel: 'compras', source: 'compras' },
   '/erp/financeiro/contas-a-pagar': { panel: 'financeiro', source: 'pagar' },
   '/erp/financeiro/contas-a-receber': { panel: 'financeiro', source: 'receber' },
@@ -15,8 +15,8 @@ const paths: Record<string, { panel: DashboardId; source: DashboardRecordsFilter
   '/erp/estoque/posicao-estoque': { panel: 'estoque', source: 'estoque' },
   '/erp/estoque/movimentacoes': { panel: 'estoque', source: 'movimentos' },
   '/erp/relatorios/dre-caixa': { panel: 'resultados', source: 'pagamentos' },
-  '/erp/vendas/ordens-servico': { panel: 'servicos', source: 'ordens' },
-  '/erp/vendas/contratos': { panel: 'servicos', source: 'contratos' },
+  '/erp/vendas/todas-ordens': { panel: 'servicos', source: 'ordens' },
+  '/erp/vendas/todos-contratos': { panel: 'servicos', source: 'contratos' },
 }
 export function attachDrilldownLinks(content: DashboardContent, filters: DashboardFilters) {
   function convert(href: string | undefined, extra: Record<string, string> = {}) {
@@ -56,10 +56,10 @@ export function attachDrilldownLinks(content: DashboardContent, filters: Dashboa
       if (key === 'produtos') extra.status = 'produtos'
     }
     if (m.href?.includes('movimentacoes')) extra.status = key === 'entradas' ? 'entrada' : 'saida'
-    if (m.href?.includes('ordens-servico'))
+    if (m.href?.includes('todas-ordens'))
       extra.status =
         key === 'atrasadas' ? 'vencido' : key === 'concluidas' ? 'concluida' : 'abertas'
-    if (key === 'mensal' && m.href?.includes('/contratos')) extra.status = 'mensal'
+    if (key === 'mensal' && m.href?.includes('/todos-contratos')) extra.status = 'mensal'
     if (m.href?.includes('dre-caixa') && ['recebimentos', 'pagamentos'].includes(key))
       extra.status = key === 'recebimentos' ? 'receber' : 'pagar'
     m.href = convert(m.href, extra)

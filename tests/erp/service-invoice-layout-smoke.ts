@@ -52,7 +52,7 @@ async function main(){try{
   const detail=await getServiceInvoice(company,id)
   const sample:InvoicePdf={...detail.record,numero:detail.record.numero,data_competencia:detail.record.data_competencia,
    emitente_snapshot:detail.record.emitente_snapshot,destinatario_snapshot:detail.record.destinatario_snapshot,valor_total:detail.record.valor_total,
-   items:detail.items,totals:detail.totals,consulta_url:`https://cognito-seven.vercel.app/erp/vendas/notas-fiscais?nota_id=${id}`,status:'rascunho'}
+   items:detail.items,totals:detail.totals,consulta_url:`https://cognito-seven.vercel.app/erp/vendas/todas-notas?item=servico&nota_id=${id}`,status:'rascunho'}
   writeFileSync(folder+'/dados-ausentes.pdf',renderServiceInvoicePdf({...sample,emitente_snapshot:{},destinatario_snapshot:{},chave_acesso:null}))
   writeFileSync(folder+'/descricao-longa.pdf',renderServiceInvoicePdf({...sample,items:Array.from({length:50},(_,i)=>({...detail.items[0],descricao:'ITEM '+(i+1)+' '+('Serviço de manutenção técnica com acentuação, integração e configuração. '.repeat(10))})),observacoes:'Observações completas: '+('Informação complementar. '.repeat(65))}))
   checks.push('Fixtures de campos ausentes e 50 descrições longas geradas sem corte de conteúdo')

@@ -136,7 +136,7 @@ export const ERP_OPERATION_CONFIGS: Record<string, ErpOperationConfig> = {
     ],
   },
   contratos: {
-    moduleId: 'contratos', resource: 'contratos', title: 'Contratos e vendas recorrentes', menuLabel: 'Serviços',
+    moduleId: 'contratos', resource: 'contratos', title: 'Contratos e vendas recorrentes', menuLabel: 'Vendas',
     description: 'Contratos ativos geram vendas em rascunho de forma idempotente na competência prevista.',
     primaryAction: 'Novo contrato', processAction: { label: 'Gerar vendas vencidas', endpoint: '/api/erp/contratos/processar' },
     columns: [
@@ -209,11 +209,8 @@ export const ERP_OPERATION_CONFIGS: Record<string, ErpOperationConfig> = {
   },
 }
 
-// Contratos de produtos: a mesma tela dos contratos, filtrada pelo tipo (no menu Produtos).
-ERP_OPERATION_CONFIGS['contratos-produtos'] = { ...ERP_OPERATION_CONFIGS.contratos, moduleId: 'contratos-produtos', menuLabel: 'Produtos' }
-
 // Menu Vendas: contratos de produtos e de serviços juntos, com a coluna do tipo.
 ERP_OPERATION_CONFIGS['todos-contratos'] = {
-  ...ERP_OPERATION_CONFIGS.contratos, moduleId: 'todos-contratos', menuLabel: 'Vendas',
+  ...ERP_OPERATION_CONFIGS.contratos, moduleId: 'todos-contratos',
   columns: ERP_OPERATION_CONFIGS.contratos.columns.flatMap(column => column.key === 'cliente' ? [column, { key: 'tipo_item', label: 'Tipo', kind: 'tipo_item' as const }] : [column]),
 }

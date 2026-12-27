@@ -102,7 +102,7 @@ try{
   const produto=ok(await api('/api/erp/produtos',{method:'POST',body:JSON.stringify({values:{nome:'Cadeira da tela',sku:'CAD-T',preco_venda:250,controla_estoque:'nao',unidade_medida:'UN',ncm:'94017100',origem:'0',cfop:'5102',csosn:'102'}})}),'produto').record
   const v=ok(await api('/api/erp/vendas',{method:'POST',headers:{'Idempotency-Key':randomUUID()},body:JSON.stringify({values:{cliente_id:Number(cliente.id),data_venda:hoje,data_vencimento:hoje,categoria_id:102,conta_financeira_id:101,itens:[{tipo:'produto',item_id:Number(produto.id),quantidade:2,valor_unitario:250}]}})}),'venda').record
   ok(await api(`/api/erp/vendas/${v.id}/confirmar`,{method:'POST',body:JSON.stringify({values:{expectedVersion:Number(v.versao)}})}),'confirmar')
-  await page.goto(base+'/erp/vendas/pedidos');await page.waitForLoadState('networkidle')
+  await page.goto(base+'/erp/vendas/todas-vendas');await page.waitForLoadState('networkidle')
   await acao(v.numero,'Nota fiscal (NF-e)');await dialog().getByText('Cadeira da tela').waitFor({timeout:15000});await shot('nfe-previa')
   await dialog().getByRole('button',{name:'Emitir NF-e',exact:true}).click()
   await dialog().getByText(/NF-e nº 1/).waitFor({timeout:20000});await dialog().getByRole('link',{name:'DANFE'}).waitFor();await shot('nfe-emitida')

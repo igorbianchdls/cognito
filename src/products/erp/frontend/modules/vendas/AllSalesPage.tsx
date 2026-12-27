@@ -13,7 +13,7 @@ import { useSaleTypeFilter } from './saleTypeFilter'
 
 export const ALL_SALES_MODULES = ['todas-vendas', 'todos-orcamentos', 'todos-contratos', 'todas-ordens', 'todas-parcelas', 'todas-notas']
 
-/** Menu Vendas: as mesmas telas dos menus Produtos e Serviços numa lista só, com o filtro Todos | Produtos | Serviços. */
+/** Menu Vendas: vendas de produtos e de serviços numa lista só, com o filtro Todos | Produtos | Serviços. */
 export function AllSalesPage({ moduleId }: { moduleId: string }) {
   const typeFilter = useSaleTypeFilter()
   const type = typeFilter.value
@@ -21,11 +21,11 @@ export function AllSalesPage({ moduleId }: { moduleId: string }) {
     ...ERP_OPERATION_CONFIGS['todos-contratos'], fixedFilters: type ? { tipo_item: type } : undefined,
   }), [type])
 
-  if (moduleId === 'todos-orcamentos') return <SalesWorkspacePage initialDocumentType="orcamento" itemType={type || 'produto'} typeFilter={typeFilter} />
+  if (moduleId === 'todos-orcamentos') return <SalesWorkspacePage documentFilter="orcamento" itemType={type || 'produto'} typeFilter={typeFilter} />
   if (moduleId === 'todos-contratos') return <ErpOperationsWorkspacePage config={contracts} typeFilter={typeFilter} />
-  if (moduleId === 'todas-ordens') return <ServiceOrdersWorkspacePage menuLabel="Vendas" />
+  if (moduleId === 'todas-ordens') return <ServiceOrdersWorkspacePage />
   if (moduleId === 'todas-parcelas') return <ReceivablesWorkspacePage typeFilter={typeFilter} />
   // NFS-e tem emissão e ações próprias: em Serviços abre a tela dela; em Todos e Produtos, a lista de notas emitidas.
   if (moduleId === 'todas-notas') return type === 'servico' ? <ServiceInvoicesPage typeFilter={typeFilter} /> : <FiscalDocumentsPage typeFilter={typeFilter} />
-  return <SalesWorkspacePage initialDocumentType="venda" itemType={type || 'produto'} typeFilter={typeFilter} />
+  return <SalesWorkspacePage documentFilter="venda" itemType={type || 'produto'} typeFilter={typeFilter} />
 }

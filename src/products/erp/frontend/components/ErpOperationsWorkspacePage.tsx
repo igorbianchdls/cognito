@@ -240,8 +240,8 @@ export function ErpOperationsWorkspacePage({ config, typeFilter, refreshRevision
   // ?novo=1 (vindo do formulário de venda ao escolher "Venda recorrente") abre o novo contrato.
   const searchParams = useSearchParams()
   const [contractOpen, setContractOpen] = useState(() => config.resource === 'contratos' && searchParams.has('novo'))
-  // No menu Vendas o contrato novo é do tipo do botão; nas outras telas, do tipo da página.
-  const [contractType, setContractType] = useState<SaleItemType>(() => (typeFilter ? typeFilter.value === 'produto' : config.moduleId === 'contratos-produtos') ? 'produto' : 'servico')
+  // O contrato novo é do tipo do botão (ou do filtro, quando vem pelo endereço).
+  const [contractType, setContractType] = useState<SaleItemType>(() => typeFilter?.value === 'produto' ? 'produto' : 'servico')
   const openContract = (type: SaleItemType) => { setError(''); setContractType(type); setContractOpen(true) }
   const [movementOpen, setMovementOpen] = useState(false)
   const [countDraft, setCountDraft] = useState<{ id: string; rows: Array<{ produto_id: string; nome: string; quantidade_contada: string }> } | null>(null)
@@ -451,7 +451,7 @@ export function ErpOperationsWorkspacePage({ config, typeFilter, refreshRevision
           <DialogFooter><Button variant="outline" onClick={() => setOfxOpen(false)} disabled={saving}>Cancelar</Button><Button onClick={() => void importOfx()} disabled={saving}>{saving ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}Importar</Button></DialogFooter>
         </DialogContent>
       </Dialog>
-    {contractOpen ? <ContractForm tipo={contractType} allSales={Boolean(typeFilter)} open onOpenChange={setContractOpen} onSaved={async () => { setSuccess('Contrato salvo.'); await load() }} /> : null}
+    {contractOpen ? <ContractForm tipo={contractType} open onOpenChange={setContractOpen} onSaved={async () => { setSuccess('Contrato salvo.'); await load() }} /> : null}
   </div>
   )
 }

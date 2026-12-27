@@ -128,6 +128,9 @@ try {
   server=createServer(async(req,res)=>{
     try {
       if(serveUi&&!req.url.startsWith('/api/')){
+        // Os endereços antigos de vendas, como no next.config.ts.
+        const antigo=new URL(req.url,'http://ui'),novo=load('@/products/erp/shared/salesRedirects').OLD_SALES_ROUTES[antigo.pathname]
+        if(novo){const destino=new URL(novo,'http://ui');for(const [k,v] of antigo.searchParams)destino.searchParams.set(k,v);res.writeHead(307,{location:destino.pathname+destino.search});res.end();return}
         // Fontes (src/fonts) e arquivos de public/ (logo, imagens da landing) para a landing e o /login.
         const pathname=decodeURIComponent(req.url.split('?')[0]), types={'.woff2':'font/woff2','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.mp4':'video/mp4','.ico':'image/x-icon'}
         const ext=(pathname.match(/\.\w+$/)||[''])[0].toLowerCase(), file=!pathname.includes('..')&&types[ext]?resolve(root,pathname.startsWith('/fonts/')?'src':'public','.'+pathname):null

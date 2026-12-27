@@ -25,7 +25,7 @@ export async function vendasQueries(ctx: DashboardContext): Promise<DashboardCon
     [ctx.tenantId, ctx.filters.from, ctx.filters.to, ctx.previous.from, ctx.previous.to],
   )
   const result = emptyContent(),
-    href = periodLink(ctx, '/erp/vendas/pedidos', { status: 'confirmada' })
+    href = periodLink(ctx, '/erp/vendas/todas-vendas', { status: 'confirmada' })
   const total = numeric(data.valor),
     count = numeric(data.quantidade),
     before = numeric(data.valor_anterior),
@@ -69,7 +69,7 @@ export async function vendasQueries(ctx: DashboardContext): Promise<DashboardCon
       format: 'number',
       description: 'Orçamentos criados no período, excluindo cancelados.',
       scope: 'periodo',
-      href: periodLink(ctx, '/erp/vendas/orcamentos'),
+      href: periodLink(ctx, '/erp/vendas/todos-orcamentos'),
     }),
     metric(ctx, {
       key: 'conversao',
@@ -80,7 +80,7 @@ export async function vendasQueries(ctx: DashboardContext): Promise<DashboardCon
       format: 'percent',
       description: 'Orçamentos do período com uma venda confirmada vinculada, até esta consulta.',
       scope: 'periodo',
-      href: periodLink(ctx, '/erp/vendas/orcamentos'),
+      href: periodLink(ctx, '/erp/vendas/todos-orcamentos'),
     }),
   ]
   result.charts = [

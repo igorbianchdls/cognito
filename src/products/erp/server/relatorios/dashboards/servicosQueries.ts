@@ -25,7 +25,7 @@ export async function servicosQueries(ctx: DashboardContext): Promise<DashboardC
     parameters(ctx),
   )
   const result = emptyContent(),
-    href = '/erp/vendas/ordens-servico'
+    href = '/erp/vendas/todas-ordens'
   result.metrics = [
     metric(ctx, {
       key: 'abertas',
@@ -64,7 +64,7 @@ export async function servicosQueries(ctx: DashboardContext): Promise<DashboardC
       format: 'number',
       description: 'Contratos ativos com uma versão efetivada e vigente na referência.',
       scope: 'atual',
-      href: '/erp/vendas/contratos',
+      href: '/erp/vendas/todos-contratos',
     }),
     metric(ctx, {
       key: 'mensal',
@@ -73,7 +73,7 @@ export async function servicosQueries(ctx: DashboardContext): Promise<DashboardC
       format: 'currency',
       description: 'Total da versão vigente dos contratos de periodicidade mensal.',
       scope: 'atual',
-      href: '/erp/vendas/contratos',
+      href: '/erp/vendas/todos-contratos',
     }),
   ]
   result.charts = [
@@ -99,8 +99,8 @@ export async function servicosQueries(ctx: DashboardContext): Promise<DashboardC
       key: 'contratos',
       title: 'Próximas gerações de contratos',
       description: 'Até 8 contratos ativos; valores por ciclo contratado.',
-      rows: ranking(data.proximas as Record<string, unknown>[], '/erp/vendas/contratos'),
-      href: '/erp/vendas/contratos',
+      rows: ranking(data.proximas as Record<string, unknown>[], '/erp/vendas/todos-contratos'),
+      href: '/erp/vendas/todos-contratos',
     },
   ]
   result.notes = [

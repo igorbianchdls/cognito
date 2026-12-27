@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { OLD_SALES_ROUTES } from "./src/products/erp/shared/salesRedirects";
 
 const nextConfig: NextConfig = {
   experimental: {
@@ -26,10 +27,11 @@ const nextConfig: NextConfig = {
       // A entrada passou a ser /login, no estilo da Ramp (dezembro de 2026); a busca (redirect_url, convite) vai junto.
       { source: '/sign-in', destination: '/login', permanent: false },
       { source: '/sign-in/:path*', destination: '/login', permanent: false },
-      // ERP mais enxuto, como no Conta Azul (dezembro de 2026): Devoluções virou filtro e ação da venda; Separação e
-      // entrega e Empréstimos saíram; o cartão de crédito abre pela conta em Contas bancárias.
-      { source: '/erp/vendas/devolucoes', destination: '/erp/vendas/pedidos?devolucao=com', permanent: false },
-      { source: '/erp/vendas/entregas', destination: '/erp/vendas/pedidos', permanent: false },
+      // Vendas de produtos e de serviços ficam só em Vendas: os endereços antigos abrem a lista já filtrada.
+      { source: '/erp/vendas/pedidos', has: [{ type: 'query', key: 'tipo', value: 'orcamento' }], destination: '/erp/vendas/todos-orcamentos?item=produto', permanent: false },
+      ...Object.entries(OLD_SALES_ROUTES).map(([source, destination]) => ({ source, destination, permanent: false })),
+      // ERP mais enxuto, como no Conta Azul (dezembro de 2026): Empréstimos saiu; o cartão de crédito abre pela conta em
+      // Contas bancárias.
       { source: '/erp/financeiro/emprestimos', destination: '/erp/financeiro/contas-a-pagar', permanent: false },
       // Atendimento, Automação e CRM viraram um produto só, o CRM (novembro de 2026): links antigos continuam funcionando.
       { source: '/inbox', destination: '/atendimento', permanent: true },

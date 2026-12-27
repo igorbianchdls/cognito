@@ -1,18 +1,10 @@
-// Endereço de cada lista de vendas: no menu Produtos ficam as vendas de produtos e no menu Serviços as de serviços.
+// Endereço de cada lista do menu Vendas, já filtrada pelo tipo.
 export type SaleItemType = 'produto' | 'servico'
-export type SaleRouteKind = 'venda' | 'orcamento' | 'contrato' | 'parcelas'
+export type SaleRouteKind = 'venda' | 'orcamento' | 'contrato'
 
-const ROUTES: Record<SaleItemType, Record<SaleRouteKind, string>> = {
-  produto: { venda: '/erp/vendas/pedidos', orcamento: '/erp/vendas/orcamentos', contrato: '/erp/vendas/contratos-produtos', parcelas: '/erp/vendas/parcelas-produtos' },
-  servico: { venda: '/erp/vendas/vendas-servicos', orcamento: '/erp/vendas/orcamentos-servicos', contrato: '/erp/vendas/contratos', parcelas: '/erp/vendas/parcelas-servicos' },
+const ROUTES: Record<SaleRouteKind, string> = {
+  venda: '/erp/vendas/todas-vendas', orcamento: '/erp/vendas/todos-orcamentos', contrato: '/erp/vendas/todos-contratos',
 }
 
-const ALL_SALES: Record<SaleRouteKind, string> = {
-  venda: '/erp/vendas/todas-vendas', orcamento: '/erp/vendas/todos-orcamentos', contrato: '/erp/vendas/todos-contratos', parcelas: '/erp/vendas/todas-parcelas',
-}
-
-/** `params`: o que vai no endereço (ex.: novo=1). `allSales`: continua no menu Vendas, filtrado pelo tipo. */
-export function saleRoute(itemType: SaleItemType, kind: SaleRouteKind, params = '', allSales = false) {
-  const query = [allSales ? `item=${itemType}` : '', params].filter(Boolean).join('&')
-  return (allSales ? ALL_SALES : ROUTES[itemType])[kind] + (query ? `?${query}` : '')
-}
+/** `params`: o que mais vai no endereço (ex.: novo=1). */
+export const saleRoute = (itemType: SaleItemType, kind: SaleRouteKind, params = '') => `${ROUTES[kind]}?item=${itemType}${params ? `&${params}` : ''}`

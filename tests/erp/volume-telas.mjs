@@ -23,7 +23,7 @@ const base = await new Promise((done, fail) => {
   server.once('exit', code => fail(new Error('O servidor de teste saiu com ' + code)))
 })
 const telas = ['/erp', '/erp/financeiro/contas-a-receber', '/erp/financeiro/contas-a-pagar', '/erp/financeiro/contas-financeiras', '/erp/financeiro/conciliacao-bancaria',
-  '/erp/vendas/pedidos', '/erp/vendas/ordens-servico', '/erp/vendas/contratos', '/erp/vendas/notas-fiscais', '/erp/compras/pedidos-compra',
+  '/erp/vendas/todas-vendas', '/erp/vendas/todas-ordens', '/erp/vendas/todos-contratos', '/erp/vendas/todas-notas?item=servico', '/erp/compras/pedidos-compra',
   '/erp/estoque/movimentacoes', '/erp/estoque/inventarios', '/erp/cadastros/clientes', '/erp/cadastros/produtos', '/erp/relatorios',
   ...['visao-geral', 'financeiro', 'vendas', 'compras', 'estoque', 'servicos', 'resultados'].map(id => '/erp/dashboards/' + id)]
 const browser = await chromium.launch(launchOptions)

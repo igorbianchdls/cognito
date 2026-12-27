@@ -44,7 +44,7 @@ const navigation: ErpNavigationItem[] = [
     ],
   },
   {
-    id: 'vendas', label: 'Vendas', href: '/erp/vendas/pedidos', icon: IconShoppingBag,
+    id: 'vendas', label: 'Vendas', href: '/erp/vendas/todas-vendas', icon: IconShoppingBag,
     description: 'Pedidos, contratos, atendimento e emissão fiscal.',
     modules: [
       { id: 'todas-vendas', label: 'Vendas', href: '/erp/vendas/todas-vendas', description: 'Vendas de produtos e de serviços numa lista só.' },
@@ -53,18 +53,7 @@ const navigation: ErpNavigationItem[] = [
       { id: 'todas-ordens', label: 'Ordens de serviço', href: '/erp/vendas/todas-ordens', description: 'Execução de serviços, equipamentos e histórico.' },
       { id: 'todas-parcelas', label: 'Parcelas a receber', href: '/erp/vendas/todas-parcelas', description: 'Parcelas das vendas de produtos e de serviços.' },
       { id: 'todas-notas', label: 'Notas fiscais', href: '/erp/vendas/todas-notas', description: 'NF-e, NFC-e e NFS-e emitidas pela empresa.' },
-      { id: 'orcamentos', label: 'Orçamentos de produtos', href: '/erp/vendas/orcamentos', description: 'Propostas de venda de produtos e conversão em venda.' },
-      { id: 'pedidos', label: 'Vendas de produtos', href: '/erp/vendas/pedidos', description: 'Vendas de produtos e acompanhamento.' },
-      { id: 'orcamentos-servicos', label: 'Orçamentos de serviços', href: '/erp/vendas/orcamentos-servicos', description: 'Propostas de venda de serviços e conversão em venda.' },
-      { id: 'vendas-servicos', label: 'Vendas de serviços', href: '/erp/vendas/vendas-servicos', description: 'Vendas de serviços e acompanhamento.' },
-      { id: 'parcelas-produtos', label: 'Parcelas a receber de produtos', href: '/erp/vendas/parcelas-produtos', description: 'Parcelas das vendas de produtos.' },
-      { id: 'parcelas-servicos', label: 'Parcelas a receber de serviços', href: '/erp/vendas/parcelas-servicos', description: 'Parcelas das vendas de serviços.' },
-      { id: 'contratos-produtos', label: 'Contratos de produtos', href: '/erp/vendas/contratos-produtos', description: 'Vendas recorrentes de produtos.' },
-      { id: 'notas-produto', label: 'Notas fiscais de produto', href: '/erp/vendas/notas-produto', description: 'NF-e e NFC-e de saída: emissão, arquivos e e-mail.' },
-      { id: 'ordens-servico', label: 'Ordens de serviço', href: '/erp/vendas/ordens-servico', description: 'Execução de serviços, equipamentos e histórico.' },
-      { id: 'contratos', label: 'Contratos de serviços', href: '/erp/vendas/contratos', description: 'Vendas recorrentes de serviços.' },
       { id: 'documentos-fiscais', label: 'Todas as notas', href: '/erp/vendas/documentos-fiscais', description: 'NFS-e, NF-e, NFC-e e notas de compra num lugar: arquivos, e-mail, NF-e em lote e pacote do contador.' },
-      {id:'notas-fiscais',label:'Notas fiscais de serviço',href:'/erp/vendas/notas-fiscais',description:'NFS-e: rascunho, revisão, emissão, cancelamento, histórico e PDF.'},
       { id: 'dados-fiscais', label: 'Fiscal e certificado', href: '/erp/vendas/dados-fiscais', description: 'Dados fiscais da empresa, certificado digital A1, provedor de emissão e numeração das notas.' },
       { id: 'regras-fiscais', label: 'Regras fiscais', href: '/erp/vendas/regras-fiscais', description: 'Cenários da NF-e: CFOP, ICMS, ST, DIFAL, IPI, PIS/COFINS e IBS/CBS por operação e destino.' },
       { id: 'tabelas-preco', label: 'Tabelas de preço', href: '/erp/vendas/tabelas-preco', description: 'Preços por cliente, faixa de quantidade, mínimo e desconto máximo.' },
@@ -195,28 +184,6 @@ export const ERP_TAB_GROUPS: ErpTabGroup[] = [
     ],
   },
   {
-    // Como no Conta Azul: a venda é de produtos ou de serviços. Cada um é um item do menu, com as páginas em abas.
-    id: 'produtos-vendas', label: 'Produtos',
-    tabs: [
-      { id: 'orcamentos', label: 'Orçamentos', section: 'vendas', module: 'orcamentos', href: '/erp/vendas/orcamentos' },
-      { id: 'vendas', label: 'Vendas de produtos', section: 'vendas', module: 'pedidos', href: '/erp/vendas/pedidos' },
-      { id: 'contratos', label: 'Contratos', section: 'vendas', module: 'contratos-produtos', href: '/erp/vendas/contratos-produtos' },
-      { id: 'parcelas', label: 'Parcelas a receber', section: 'vendas', module: 'parcelas-produtos', href: '/erp/vendas/parcelas-produtos' },
-      { id: 'notas', label: 'Notas fiscais de produto', section: 'vendas', module: 'notas-produto', href: '/erp/vendas/notas-produto' },
-    ],
-  },
-  {
-    id: 'servicos-vendas', label: 'Serviços',
-    tabs: [
-      { id: 'orcamentos', label: 'Orçamentos', section: 'vendas', module: 'orcamentos-servicos', href: '/erp/vendas/orcamentos-servicos' },
-      { id: 'vendas', label: 'Vendas de serviços', section: 'vendas', module: 'vendas-servicos', href: '/erp/vendas/vendas-servicos' },
-      { id: 'contratos', label: 'Contratos', section: 'vendas', module: 'contratos', href: '/erp/vendas/contratos' },
-      { id: 'ordens-servico', label: 'Ordens de serviço', section: 'vendas', module: 'ordens-servico', href: '/erp/vendas/ordens-servico' },
-      { id: 'parcelas', label: 'Parcelas a receber', section: 'vendas', module: 'parcelas-servicos', href: '/erp/vendas/parcelas-servicos' },
-      { id: 'notas', label: 'Notas fiscais de serviço', section: 'vendas', module: 'notas-fiscais', href: '/erp/vendas/notas-fiscais' },
-    ],
-  },
-  {
     id: 'fiscal', label: 'Fiscal e certificado',
     tabs: [
       { id: 'dados-fiscais', label: 'Fiscal e certificado', section: 'vendas', module: 'dados-fiscais', href: '/erp/vendas/dados-fiscais' },
@@ -231,7 +198,7 @@ export const ERP_TAB_GROUPS: ErpTabGroup[] = [
     ],
   },
   {
-    // O Estoque é um item só no menu; cada página dele é uma aba (kits e conversões ficam em Produtos).
+    // O Estoque é um item só no menu; cada página dele é uma aba (kits e conversões ficam em Cadastros › Produtos).
     id: 'estoque', label: 'Estoque',
     tabs: [
       { id: 'situacao', label: 'Situação', section: 'estoque', module: 'posicao-estoque', href: '/erp/estoque/posicao-estoque' },

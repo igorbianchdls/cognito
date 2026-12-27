@@ -198,7 +198,7 @@ export async function listReceivables(input: ListInput): Promise<ErpEntityRecord
   const launchType = ['previsao', 'efetivo'].includes(text(input.filters?.tipo_lancamento)) ? text(input.filters?.tipo_lancamento) : ''
   const launchTypeClause = launchType ? ` AND contas.tipo_lancamento = $${params.push(launchType)}` : ''
   const refClause = titleRefFilters(params, input.filters)
-  // Parcelas a receber das vendas de produtos ou de serviços (abas dos menus Produtos e Serviços).
+  // Parcelas a receber das vendas de produtos ou de serviços (filtro da aba Parcelas a receber, em Vendas).
   const saleKind = ['produto', 'servico'].includes(text(input.filters?.tipo_item)) ? text(input.filters?.tipo_item) : ''
   // 'venda' (menu Vendas): parcelas de qualquer venda, com o tipo dos itens na coluna.
   const anySale = text(input.filters?.tipo_item) === 'venda'

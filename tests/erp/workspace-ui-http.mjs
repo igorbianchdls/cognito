@@ -30,7 +30,7 @@ try {
   assert(dashboard.metrics.every(metric => Number.isFinite(metric.value)))
   writeFileSync('.cache/workspace-ui/dashboard-data.json', JSON.stringify(dashboard, null, 2))
   let styles = ''
-  for (const path of dashboardOnly ? ['/erp/dashboards/visao-geral'] : ['/erp/financeiro/contas-a-pagar', '/erp/financeiro/contas-a-receber', '/erp/cadastros/clientes', '/erp/cadastros/fornecedores', '/erp/vendas/pedidos', '/erp/compras/pedidos-compra', '/erp/estoque/posicao-estoque', '/erp/vendas/notas-fiscais', '/erp/dashboards/visao-geral']) {
+  for (const path of dashboardOnly ? ['/erp/dashboards/visao-geral'] : ['/erp/financeiro/contas-a-pagar', '/erp/financeiro/contas-a-receber', '/erp/cadastros/clientes', '/erp/cadastros/fornecedores', '/erp/vendas/todas-vendas', '/erp/compras/pedidos-compra', '/erp/estoque/posicao-estoque', '/erp/vendas/todas-notas?item=servico', '/erp/dashboards/visao-geral']) {
     const response = await get(path), html = await response.text()
     assert(response.headers.get('content-type')?.includes('text/html'))
     if (path === '/erp/dashboards/visao-geral' && !baseline) {

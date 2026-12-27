@@ -45,7 +45,7 @@ try{
  console.log('cadastros:',cliente.status,servico.status,cliente.status>=300?JSON.stringify(cliente.data).slice(0,200):'',servico.status>=300?JSON.stringify(servico.data).slice(0,300):'')
 
  await passo('abrir notas de serviço (simulador)',async()=>{
-  await page.goto(base+'/erp/vendas/notas-fiscais');await page.waitForLoadState('networkidle')
+  await page.goto(base+'/erp/vendas/todas-notas?item=servico');await page.waitForLoadState('networkidle')
   await page.getByText('SIMULAÇÃO - SEM VALIDADE FISCAL').first().waitFor();await shot('lista-simulador')
  })
  await passo('atalho: Ligar emissão real leva à página Fiscal e certificado',async()=>{
@@ -90,7 +90,7 @@ try{
   await page.getByText('As notas de serviço ainda não podem sair.').waitFor();await page.getByLabel(/Percentual aproximado de tributos/).fill('6,00')
   await page.getByRole('button',{name:'Salvar ajustes da NFS-e'}).click();await page.getByText('Ajustes salvos.').waitFor({timeout:15000})
   await page.getByText('Pronto para emitir notas reais').waitFor();await passo3().scrollIntoViewIfNeeded();await shot('governo-ligado')
-  await page.goto(base+'/erp/vendas/notas-fiscais')
+  await page.goto(base+'/erp/vendas/todas-notas?item=servico')
  })
  await passo('lista mostra emissão real em homologação',async()=>{
   await page.reload();await page.waitForLoadState('networkidle')

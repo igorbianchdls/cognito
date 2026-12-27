@@ -80,7 +80,7 @@ async function pdf(client:SQLClient,company:number,actor:number,row:Row){
   emitente_snapshot:row.emitente_snapshot,destinatario_snapshot:row.destinatario_snapshot,valor_total:row.valor_total,items,totals:totals||{},observacoes:(row.metadata as Row)?.observacoes,
   numero_dps:row.numero_dps,serie_dps:row.serie_dps,chave_acesso:row.chave_acesso,codigo_verificacao:row.codigo_verificacao,autorizada_em:row.autorizada_em,emitida_em:row.emitida_em,
   codigo_municipio_prestacao:row.codigo_municipio_prestacao,dps:((row.integracao_snapshot as Row)?.dps||null) as Row|null,
-  consulta_url:new URL(`/erp/vendas/notas-fiscais?nota_id=${row.id}`,process.env.NEXT_PUBLIC_SITE_URL||process.env.CHATGPT_PLUGIN_RESOURCE||'https://cognito-seven.vercel.app').toString()})
+  consulta_url:new URL(`/erp/vendas/todas-notas?item=servico&nota_id=${row.id}`,process.env.NEXT_PUBLIC_SITE_URL||process.env.CHATGPT_PLUGIN_RESOURCE||'https://cognito-seven.vercel.app').toString()})
  const hash=createHash('sha256').update(content).digest('hex'),layout=SERVICE_INVOICE_PDF_LAYOUT_VERSION,version=Number(row.versao),id=Number(row.id)
  const path=fiscalPdfPath(company,id,version,layout,hash),name=(String(row.numero).startsWith('DEMO-')?String(row.numero):'DEMO-NFSe-'+row.numero)+'-v'+version+'-layout'+layout+'.pdf'
  await uploadFiscalPdf({empresaId:company,notaId:id,versao:version,layoutVersao:layout,caminho:path,tamanho:content.length,hash},content)

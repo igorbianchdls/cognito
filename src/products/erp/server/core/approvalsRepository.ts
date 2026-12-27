@@ -27,7 +27,7 @@ export const approvalFiltersSchema = z.object({
   tipo: z.enum(['pagamento', 'compra', 'desconto']).optional(),
 }).strict()
 
-const LINKS: Record<string, string> = { pagamento: '/erp/financeiro/contas-a-pagar', compra: '/erp/compras/pedidos-compra', desconto: '/erp/vendas/pedidos' }
+const LINKS: Record<string, string> = { pagamento: '/erp/financeiro/contas-a-pagar', compra: '/erp/compras/pedidos-compra', desconto: '/erp/vendas/todas-vendas' }
 function publicApproval(row: Row, actor: number) {
   return {
     id: String(row.id), tipo: String(row.tipo), documento_id: String(row.documento_id), valor: Number(row.valor), descricao: String(row.descricao),

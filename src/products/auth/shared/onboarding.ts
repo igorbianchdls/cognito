@@ -12,9 +12,9 @@ export const ONBOARDING_SEGMENTS = [
 ] as const
 
 export const ONBOARDING_START_AREAS = [
-  { id: 'vendas', label: 'Vendas e pedidos', description: 'Orçamentos, pedidos e clientes.', href: '/erp/vendas/pedidos' },
+  { id: 'vendas', label: 'Vendas e pedidos', description: 'Orçamentos, pedidos e clientes.', href: '/erp/vendas/todas-vendas' },
   { id: 'financeiro', label: 'Financeiro', description: 'Contas a pagar e a receber, caixa.', href: '/erp/financeiro/contas-a-receber' },
-  { id: 'notas', label: 'Notas fiscais', description: 'Emissão e histórico de notas.', href: '/erp/vendas/notas-fiscais' },
+  { id: 'notas', label: 'Notas fiscais', description: 'Emissão e histórico de notas.', href: '/erp/vendas/todas-notas' },
   { id: 'estoque', label: 'Estoque', description: 'Produtos, saldos e movimentações.', href: '/erp/estoque/posicao-estoque' },
   { id: 'geral', label: 'Ver tudo', description: 'Começar pela visão geral.', href: '/erp' },
 ] as const

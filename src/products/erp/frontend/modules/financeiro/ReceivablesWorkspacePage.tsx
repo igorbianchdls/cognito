@@ -49,11 +49,10 @@ async function parseResponse<T>(response: Response): Promise<T> {
   return parseErpResponse<T>(response)
 }
 
-/** `saleType`: a aba Parcelas a receber dos menus Produtos e Serviços mostra só as parcelas das vendas daquele tipo. */
 /** `typeFilter`: no menu Vendas, as parcelas de todas as vendas, com o filtro e a coluna do tipo. */
-export function ReceivablesWorkspacePage({ saleType: fixedSaleType, typeFilter }: { saleType?: 'produto' | 'servico'; typeFilter?: SaleTypeFilter } = {}) {
+export function ReceivablesWorkspacePage({ typeFilter }: { typeFilter?: SaleTypeFilter } = {}) {
   // 'venda' = de qualquer venda; sem tipo = todos os recebimentos (Financeiro).
-  const saleType = typeFilter ? typeFilter.value || 'venda' : fixedSaleType
+  const saleType = typeFilter ? typeFilter.value || 'venda' : undefined
   const confirmAction = useErpConfirmation()
 
   const access = useErpAccess()
@@ -200,7 +199,7 @@ export function ReceivablesWorkspacePage({ saleType: fixedSaleType, typeFilter }
   const cashIn = Math.max(0, Number(paymentAmount || 0) + Number(interest || 0) + Number(fine || 0) - Number(discount || 0) - Number(fee || 0))
 
   return <div className="flex min-h-full flex-col bg-white">
-    <ErpWorkspaceHeader section={typeFilter ? 'Vendas' : saleType === 'produto' ? 'Produtos' : saleType === 'servico' ? 'Serviços' : 'Financeiro'} title={saleType ? 'Parcelas a receber' : 'Contas a receber'} menuItems={[{ label: 'Atualizar dados', onSelect: () => void loadData() }, { label: 'Cadastro de categorias', onSelect: () => router.push('/erp/cadastros/categorias') }]} />
+    <ErpWorkspaceHeader section={typeFilter ? 'Vendas' : 'Financeiro'} title={saleType ? 'Parcelas a receber' : 'Contas a receber'} menuItems={[{ label: 'Atualizar dados', onSelect: () => void loadData() }, { label: 'Cadastro de categorias', onSelect: () => router.push('/erp/cadastros/categorias') }]} />
     <ErpActionBar actions={[
       ...(!saleType && access.can('erp.financeiro.gerenciar') ? [{ label: 'Nova receita', primary: true, icon: <Plus className="size-4" />, onClick: () => { setError(null); setIncomeOpen(true) } }] : []),
       ...(!saleType && access.can('erp.financeiro.gerenciar') ? [{ label: 'Importar planilha', icon: <FileSpreadsheet className="size-4" />, onClick: () => router.push('/erp/cadastros/importacoes') }] : []),

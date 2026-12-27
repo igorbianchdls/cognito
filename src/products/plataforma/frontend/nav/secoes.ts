@@ -1,6 +1,6 @@
 // The sections of the Otto menu and the shortcuts of "Novo". Each ERP item shows only to profiles with its capability.
 import {
-  IconActivity, IconAdjustments, IconChartPie, IconHome, IconReportAnalytics, IconApi, IconAppWindow, IconArchive, IconArrowsExchange, IconBasket, IconForms, IconPhoto, IconBellRinging, IconBolt, IconBriefcase, IconBug, IconBuildingSkyscraper, IconBulb, IconCalendar, IconCashBanknote, IconCategory, IconChartArea, IconChartAreaLine, IconCoin, IconCompass, IconCreditCard, IconDatabase, IconFileAnalytics, IconFileText, IconFlag, IconFlame, IconHeadphones, IconLayoutDashboard, IconMessageCircle, IconMessageQuestion, IconPlayerPlay, IconReceipt, IconShoppingCart, IconSparkles2, IconSpeakerphone, IconUser, IconUsers, IconUsersGroup, IconVideo, IconWorld,
+  IconActivity, IconAdjustments, IconChartPie, IconHome, IconReportAnalytics, IconApi, IconAppWindow, IconArchive, IconArrowsExchange, IconBasket, IconForms, IconPhoto, IconBellRinging, IconBolt, IconBriefcase, IconBug, IconBuildingSkyscraper, IconBulb, IconCalendar, IconCashBanknote, IconCategory, IconChartArea, IconChartAreaLine, IconCoin, IconCompass, IconCreditCard, IconDatabase, IconFileAnalytics, IconFileText, IconFlag, IconFlame, IconHeadphones, IconLayoutDashboard, IconMessageCircle, IconMessageQuestion, IconPlayerPlay, IconReceipt, IconSparkles2, IconSpeakerphone, IconUser, IconUsers, IconUsersGroup, IconVideo, IconWorld,
 } from "@tabler/icons-react"
 
 import type { ErpCapability } from "@/products/erp/shared/professionalContracts"
@@ -94,24 +94,12 @@ export const sections: Section[] = [
     ],
   },
   {
-    // Vendas junta tudo, com o filtro Todos | Produtos | Serviços; Produtos e Serviços abrem as mesmas listas já separadas.
+    // Vendas de produtos e de serviços num item só, com o filtro Todos | Produtos | Serviços (o cadastro deles fica em Cadastros).
     id: "vendas", title: "", items: [
       {
         title: "Vendas", url: "/erp/vendas/todas-vendas", icon: IconReceipt, capability: "erp.vendas.visualizar",
         activePaths: ["/erp/vendas/todas-vendas", "/erp/vendas/todos-orcamentos", "/erp/vendas/todos-contratos", "/erp/vendas/todas-ordens", "/erp/vendas/todas-parcelas", "/erp/vendas/todas-notas", "/erp/vendas/gestao-comissoes", "/erp/vendas/metas-vendas"],
         tabs: [{ title: "Todos os orçamentos", url: "/erp/vendas/todos-orcamentos" }, { title: "Todas as vendas", url: "/erp/vendas/todas-vendas" }, { title: "Todos os contratos", url: "/erp/vendas/todos-contratos" }, { title: "Todas as ordens de serviço", url: "/erp/vendas/todas-ordens" }, { title: "Todas as parcelas a receber", url: "/erp/vendas/todas-parcelas" }, { title: "Todas as notas de venda", url: "/erp/vendas/todas-notas" }, { title: "Comissões", url: "/erp/vendas/gestao-comissoes" }, { title: "Metas de venda", url: "/erp/vendas/metas-vendas" }],
-      },
-      {
-        // Orçamentos, vendas, contratos, parcelas e NF-e de produtos (a devolução se registra pela venda).
-        title: "Produtos", url: "/erp/vendas/pedidos", icon: IconShoppingCart, capability: "erp.vendas.visualizar",
-        activePaths: ["/erp/vendas/orcamentos", "/erp/vendas/pedidos", "/erp/vendas/contratos-produtos", "/erp/vendas/parcelas-produtos", "/erp/vendas/notas-produto"],
-        tabs: [{ title: "Orçamentos", url: "/erp/vendas/orcamentos" }, { title: "Vendas de produtos", url: "/erp/vendas/pedidos" }, { title: "Contratos", url: "/erp/vendas/contratos-produtos" }, { title: "Parcelas a receber", url: "/erp/vendas/parcelas-produtos" }, { title: "Notas fiscais de produto", url: "/erp/vendas/notas-produto" }],
-      },
-      {
-        // Orçamentos, vendas, contratos, OS, parcelas e NFS-e de serviços.
-        title: "Serviços", url: "/erp/vendas/vendas-servicos", icon: IconBriefcase, capability: "erp.vendas.visualizar",
-        activePaths: ["/erp/vendas/orcamentos-servicos", "/erp/vendas/vendas-servicos", "/erp/vendas/contratos", "/erp/vendas/ordens-servico", "/erp/vendas/parcelas-servicos", "/erp/vendas/notas-fiscais"],
-        tabs: [{ title: "Orçamentos", url: "/erp/vendas/orcamentos-servicos" }, { title: "Vendas de serviços", url: "/erp/vendas/vendas-servicos" }, { title: "Contratos", url: "/erp/vendas/contratos" }, { title: "Ordens de serviço", url: "/erp/vendas/ordens-servico" }, { title: "Parcelas a receber", url: "/erp/vendas/parcelas-servicos" }, { title: "Notas fiscais de serviço", url: "/erp/vendas/notas-fiscais" }],
       },
     ],
   },
@@ -248,9 +236,9 @@ export const sections: Section[] = [
 export const createActions: { title: string; url: string; capability?: ErpCapability; categorias: Categoria[] }[] = [
   { title: "Novo agendamento", url: "/clinica/agenda?novo=1", categorias: ["clinica"] },
   { title: "Novo paciente", url: "/clinica/pacientes?novo=1", categorias: ["clinica"] },
-  { title: "Nova venda de produto", url: "/erp/vendas/pedidos?novo=venda", capability: "erp.vendas.gerenciar", categorias: ["gestao", "clinica", "completo"] },
-  { title: "Nova venda de serviço", url: "/erp/vendas/vendas-servicos?novo=venda", capability: "erp.vendas.gerenciar", categorias: ["gestao", "clinica", "completo"] },
-  { title: "Novo orçamento", url: "/erp/vendas/orcamentos?novo=orcamento", capability: "erp.vendas.gerenciar", categorias: ["gestao", "clinica", "completo"] },
+  { title: "Nova venda de produto", url: "/erp/vendas/todas-vendas?item=produto&novo=venda", capability: "erp.vendas.gerenciar", categorias: ["gestao", "clinica", "completo"] },
+  { title: "Nova venda de serviço", url: "/erp/vendas/todas-vendas?item=servico&novo=venda", capability: "erp.vendas.gerenciar", categorias: ["gestao", "clinica", "completo"] },
+  { title: "Novo orçamento", url: "/erp/vendas/todos-orcamentos?novo=orcamento", capability: "erp.vendas.gerenciar", categorias: ["gestao", "clinica", "completo"] },
   { title: "Nova receita", url: "/erp/financeiro/contas-a-receber?novo=1", capability: "erp.financeiro.gerenciar", categorias: ["gestao", "clinica", "completo"] },
   { title: "Nova despesa", url: "/erp/financeiro/contas-a-pagar?novo=1", capability: "erp.financeiro.gerenciar", categorias: ["gestao", "clinica", "completo"] },
   { title: "Nova compra", url: "/erp/compras/pedidos-compra?novo=1", capability: "erp.compras.gerenciar", categorias: ["gestao", "clinica", "completo"] },
