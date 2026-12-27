@@ -18,9 +18,9 @@ type Rule = Record<string, Value> & { id: string; nome: string; ativo: boolean; 
 type Template = { id: string; nome: string; descricao: string; regra: Record<string, Value> }
 type Draft = Record<string, string | boolean> & { id?: string; versao?: string }
 
-const TEXT = ['nome', 'operacao', 'destino', 'uf_destino', 'contribuinte', 'ncm_prefixo', 'natureza_operacao', 'cfop', 'cst_icms', 'csosn', 'ipi_cst', 'ipi_enquadramento',
+const TEXT = ['nome', 'operacao', 'destino', 'uf_destino', 'contribuinte', 'ncm_prefixo', 'natureza_operacao', 'cfop', 'cst_icms', 'csosn', 'codigo_beneficio_fiscal', 'ipi_cst', 'ipi_enquadramento',
   'cst_pis', 'cst_cofins', 'ibscbs_classificacao', 'informacoes_complementares'] as const
-const RATES = ['aliquota_icms', 'st_mva', 'st_aliquota', 'st_reducao_bc', 'aliquota_icms_uf_destino', 'fcp_uf_destino', 'ipi_aliquota', 'aliquota_pis', 'aliquota_cofins'] as const
+const RATES = ['aliquota_icms', 'reducao_base_icms', 'st_mva', 'st_aliquota', 'st_reducao_bc', 'aliquota_icms_uf_destino', 'fcp_uf_destino', 'ipi_aliquota', 'aliquota_pis', 'aliquota_cofins'] as const
 const OPERATIONS: Option[] = [{ id: 'venda', nome: 'Venda' }, { id: 'devolucao_venda', nome: 'Devolução de venda' }, { id: 'devolucao_compra', nome: 'Devolução de compra' }]
 const DESTINATIONS: Option[] = [{ id: 'mesmo_estado', nome: 'Mesmo estado' }, { id: 'outro_estado', nome: 'Outro estado' }]
 const BUYERS: Option[] = [{ id: 'contribuinte', nome: 'Contribuinte do ICMS' }, { id: 'nao_contribuinte', nome: 'Não contribuinte (consumidor final)' }]
@@ -44,7 +44,7 @@ function conditions(rule: Rule) {
   return parts.length ? parts.join(' · ') : 'Todas as notas da operação'
 }
 function results(rule: Rule) {
-  return [rule.cfop ? `CFOP ${rule.cfop}` : '', rule.csosn ? `CSOSN ${rule.csosn}` : '', rule.cst_icms ? `CST ${rule.cst_icms}` : '', rule.st_mva != null ? `ST (MVA ${rule.st_mva}%)` : '',
+  return [rule.cfop ? `CFOP ${rule.cfop}` : '', rule.csosn ? `CSOSN ${rule.csosn}` : '', rule.cst_icms ? `CST ${rule.cst_icms}` : '', rule.reducao_base_icms != null ? `Base reduzida em ${String(rule.reducao_base_icms).replace('.', ',')}%` : '', rule.st_mva != null ? `ST (MVA ${rule.st_mva}%)` : '',
     rule.difal ? 'DIFAL' : '', rule.ipi_aliquota != null ? `IPI ${rule.ipi_aliquota}%` : '', rule.aliquota_pis != null ? `PIS ${rule.aliquota_pis}%` : '',
     rule.aliquota_cofins != null ? `COFINS ${rule.aliquota_cofins}%` : '', rule.ibscbs_classificacao ? `IBS/CBS ${rule.ibscbs_classificacao}` : ''].filter(Boolean).join(' · ') || '—'
 }
@@ -159,6 +159,8 @@ function RuleDialog({ initial, onClose, onSaved }: { initial: Draft; onClose: ()
       <Field label="CSOSN (Simples)">{text('csosn', { placeholder: 'Do produto', maxLength: 3, numeric: true })}</Field>
       <Field label="CST do ICMS (regime normal)">{text('cst_icms', { placeholder: 'Do produto', maxLength: 2, numeric: true })}</Field>
       <Field label="Alíquota do ICMS (%)">{rate('aliquota_icms')}</Field>
+      <Field label="Redução da base do ICMS (%)">{rate('reducao_base_icms')}</Field>
+      <Field label="Código de benefício fiscal">{text('codigo_beneficio_fiscal', { placeholder: 'Do produto', maxLength: 10 })}</Field>
 
       {section('ICMS-ST (substituto)')}
       <Field label="MVA (%)">{rate('st_mva')}</Field>

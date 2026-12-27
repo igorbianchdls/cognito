@@ -85,6 +85,7 @@ async function main(){
  const arquivos=load('@/products/erp/server/fiscal/nfe/arquivosNota')
  const repo=load('@/products/erp/server/fiscal/nfe/productInvoiceRepository')
  const returns=load('@/products/erp/server/fiscal/notasPendentes')
+ const {PENDING_FISCAL_COMPANIES_SQL}=returns
  const inut=load('@/products/erp/server/fiscal/nfe/numberDisableRepository')
  const salesRepo=load('@/products/erp/server/vendas/salesRepository')
  const rulesRepo=load('@/products/erp/server/fiscal/nfe/fiscalRulesRepository')
@@ -130,6 +131,9 @@ async function main(){
   await as(()=>settings.setFiscalProvider(1,1,{provedor:'governo_nacional',ambiente:'homologacao'}))
   const saved=(await as(()=>settings.saveFiscalSettings(1,1,{...fiscal,proximo_numero_nfe:1234,serie_nfce:3}))).record
   assert.deepEqual([saved.proximo_numero_nfe,saved.serie_nfce,saved.proximo_numero_nfce],[1234,3,null])
+  // Contador: grava sem pontuação, recusa documento errado e limpa quando vem vazio.
+  const contador=async documento_contador=>(await as(()=>settings.saveFiscalSettings(1,1,{...fiscal,proximo_numero_nfe:1234,serie_nfce:3,documento_contador}))).record.documento_contador
+  assert.equal(await contador('11.222.333/0001-81'),'11222333000181');await assert.rejects(contador('11.222.333/0001-82'),error=>/contador inv/i.test(JSON.stringify(error)+error.message));assert.equal(await contador(''),null)
  })
 
  await check('prévia: itens com NCM, CFOP e CSOSN do cadastro; produto sem NCM e cliente sem endereço bloqueiam com mensagem clara',async()=>{
@@ -211,7 +215,8 @@ async function main(){
  await check('envio que não chegou: a consulta confirma que a SEFAZ não tem a nota e reenvia o mesmo XML, com a mesma chave',async()=>{
   let n=(await create(await sale())).record;sefaz.proxima.autorizacao='perdida';n=(await act(n,'emitir')).record;assert.equal(n.status,'aguardando_retorno')
   const chave=tag(envios().at(-1)?.corpo??'','cNF');sefaz.proxima.consulta='fora';n=(await act(n,'consultar')).record;assert.equal(n.status,'aguardando_retorno','SEFAZ fora do ar na consulta não vira recusa')
-  await envelhecer(n);await as(()=>returns.consultPendingFiscalNotes(1,1));n=await ler(n);assert.deepEqual([n.status,n.numero],['emitida','1236']);assert.equal(tag(enviada(),'cNF'),chave)
+  await envelhecer(n);assert.equal((await db.query(PENDING_FISCAL_COMPANIES_SQL)).rows.length,1,'o relógio acha a NF-e parada')
+  await as(()=>returns.consultPendingFiscalNotes(1,1));n=await ler(n);assert.deepEqual([n.status,n.numero],['emitida','1236']);assert.equal(tag(enviada(),'cNF'),chave)
  })
 
  await check('número já usado fora do ERP (539): vira falha que explica; a próxima emissão pega o número seguinte',async()=>{
@@ -251,17 +256,35 @@ async function main(){
   await assert.rejects(act(n,'cancelar',{motivo:'Venda desfeita a pedido do cliente'}),/não chegou à SEFAZ/)
   n=(await act(n,'consultar')).record;assert.equal(n.contingencia,true,'continua esperando')
   let n2=(await create(s2,65)).record;n2=(await act(n2,'emitir')).record;assert.equal(n2.contingencia,true)
-  sefaz.fora=new Set();await envelhecer(n);await as(()=>returns.consultPendingFiscalNotes(1,1));n=await ler(n)
+  sefaz.fora=new Set();assert.deepEqual((await db.query(PENDING_FISCAL_COMPANIES_SQL)).rows,[],'recente: o relógio espera 10 minutos');await envelhecer(n)
+  // O relógio de minuto tem de achar a empresa pelo cupom em contingência, e parar quando o tempo dele acaba.
+  assert.deepEqual((await db.query(PENDING_FISCAL_COMPANIES_SQL)).rows.map(r=>Number(r.empresa_id)),[1])
+  assert.equal((await as(()=>returns.consultPendingFiscalNotes(1,1,{ate:0}))).consultadas,0)
+  await as(()=>returns.consultPendingFiscalNotes(1,1));n=await ler(n)
   assert.deepEqual([n.status,n.numero,n.contingencia],['emitida','2',false]);assert.equal(tag(enviada(),'tpEmis'),'9');assert.equal(await fiscalStatus(s),'emitida')
   sefaz.proxima.autorizacao={cStat:'778',xMotivo:'Rejeição: Informado NCM inexistente'};n2=(await act(n2,'consultar')).record;assert.equal(n2.status,'falha');const primeira=enviada()
   n2=(await act(n2,'emitir')).record;assert.deepEqual([n2.status,n2.numero],['emitida','3']);for(const campo of ['dhEmi','dhCont','tpEmis','cNF'])assert.equal(tag(enviada(),campo),tag(primeira,campo),campo)
  })
 
- await check('estado não atendido e problemas do emitente bloqueiam na prévia e na criação; nada é enviado',async()=>{
+ await check('empresa sem estado válido bloqueia na prévia e na criação; nada é enviado',async()=>{
   const s=await sale(),antes=envios().length
-  await db.query(`UPDATE erp.configuracoes_fiscais SET endereco_uf='SP' WHERE empresa_id=1`)
-  const p=await as(()=>repo.previewProductInvoice(1,s,55));assert.equal(p.pronta,false);assert.match(p.issues.map(i=>i.mensagem).join(' '),/nestes estados/);await assert.rejects(create(s),/nestes estados/)
+  await db.query(`UPDATE erp.configuracoes_fiscais SET endereco_uf='XX' WHERE empresa_id=1`)
+  const p=await as(()=>repo.previewProductInvoice(1,s,55));assert.equal(p.pronta,false);assert.match(p.issues.map(i=>i.mensagem).join(' '),/Informe o estado/);await assert.rejects(create(s),/Informe o estado/)
   await db.query(`UPDATE erp.configuracoes_fiscais SET endereco_uf='PE' WHERE empresa_id=1`);assert.equal(envios().length,antes)
+ })
+
+ await check('outros estados: cada nota vai ao servidor do estado da empresa, com base reduzida e código de benefício da regra fiscal',async()=>{
+  const antes=(await db.query('SELECT endereco_uf,endereco_codigo_municipio,regime_tributario FROM erp.configuracoes_fiscais WHERE empresa_id=1')).rows[0]
+  const regra=(await as(()=>rulesRepo.saveFiscalRule(1,1,{nome:'Base reduzida',cst_icms:'20',aliquota_icms:18,reducao_base_icms:33.33,codigo_beneficio_fiscal:'sp010101',cst_pis:'01',cst_cofins:'01'}))).record
+  assert.deepEqual([regra.reducao_base_icms,regra.codigo_beneficio_fiscal],[33.33,'SP010101'])
+  await assert.rejects(as(()=>rulesRepo.saveFiscalRule(1,1,{nome:'Código errado',codigo_beneficio_fiscal:'SP01'})),/benefício/);await assert.rejects(as(()=>rulesRepo.saveFiscalRule(1,1,{nome:'Redução errada',reducao_base_icms:100})),/100/)
+  for(const [uf,municipio,onde] of [['SP','3550308','sp'],['MG','3106200','mg'],['MA','2111300','svan'],['MT','5103403','mt'],['SC','4205407','svrs']]){
+   await db.query(`UPDATE erp.configuracoes_fiscais SET endereco_uf=$1,endereco_codigo_municipio=$2,regime_tributario='lucro_presumido' WHERE empresa_id=1`,[uf,municipio])
+   const n=(await act((await create(await sale())).record,'emitir')).record;assert.equal(n.status,'emitida',uf);assert.equal(envios().at(-1).onde,onde)
+   assert.match(enviada(),/<cBenef>SP010101<\/cBenef>.*<ICMS20>.*<pRedBC>33.3300<\/pRedBC>/)
+  }
+  await as(()=>rulesRepo.deleteFiscalRule(1,1,Number(regra.id)))
+  await db.query(`UPDATE erp.configuracoes_fiscais SET endereco_uf=$1,endereco_codigo_municipio=$2,regime_tributario=$3 WHERE empresa_id=1`,[antes.endereco_uf,antes.endereco_codigo_municipio,antes.regime_tributario])
  })
 
  await check('excluir rascunho; outra empresa não vê as notas nem os XML',async()=>{

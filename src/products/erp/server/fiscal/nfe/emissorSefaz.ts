@@ -16,7 +16,7 @@ export const ambienteDe=(row:Row)=>(row.ambiente==='producao'?'producao':'homolo
 export async function configEmissor(client:Pick<SQLClient,'query'>|null,company:number){
  return (await readFiscalConfig<Row>(client,`SELECT id,cnpj,razao_social,nome_fantasia,inscricao_estadual,regime_tributario,ambiente,provedor,endereco_logradouro,endereco_numero,endereco_bairro,
   endereco_codigo_municipio,endereco_municipio,endereco_uf,endereco_cep,serie_nfe,proximo_numero_nfe,serie_nfce,proximo_numero_nfce,natureza_operacao_padrao,ibscbs_cst_padrao,ibscbs_classificacao_padrao,
-  codigo_atividade_simples_padrao,ibscbs_regime_regular,aliquota_cbs,aliquota_ibs_estadual,aliquota_ibs_municipal,aliquota_ibs_simples,aliquota_cbs_simples,percentual_tributos_aproximado
+  codigo_atividade_simples_padrao,ibscbs_regime_regular,aliquota_cbs,aliquota_ibs_estadual,aliquota_ibs_municipal,aliquota_ibs_simples,aliquota_cbs_simples,percentual_tributos_aproximado,documento_contador
   FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1`,[company]))[0]??null
 }
 export function emissorDeProdutos(provedor:unknown):FiscalProductInvoiceAdapter{

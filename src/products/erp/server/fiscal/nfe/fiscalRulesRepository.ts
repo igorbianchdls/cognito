@@ -6,8 +6,8 @@ import {fiscalRuleSchema,type FiscalRuleInput} from '../../../shared/fiscalRuleC
 import {FISCAL_RULE_TEMPLATES} from './fiscalRules'
 
 type Row=Record<string,unknown>
-const RATES=['aliquota_icms','st_mva','st_aliquota','st_reducao_bc','aliquota_icms_uf_destino','aliquota_interestadual','fcp_uf_destino','ipi_aliquota','aliquota_pis','aliquota_cofins']
-const FIELDS=['nome','ativo','prioridade','operacao','destino','uf_destino','contribuinte','ncm_prefixo','produto_id','natureza_operacao','cfop','cst_icms','csosn','aliquota_icms',
+const RATES=['aliquota_icms','reducao_base_icms','st_mva','st_aliquota','st_reducao_bc','aliquota_icms_uf_destino','aliquota_interestadual','fcp_uf_destino','ipi_aliquota','aliquota_pis','aliquota_cofins']
+const FIELDS=['nome','ativo','prioridade','operacao','destino','uf_destino','contribuinte','ncm_prefixo','produto_id','natureza_operacao','cfop','cst_icms','csosn','aliquota_icms','reducao_base_icms','codigo_beneficio_fiscal',
  'st_mva','st_aliquota','st_reducao_bc','difal','aliquota_icms_uf_destino','aliquota_interestadual','fcp_uf_destino','ipi_cst','ipi_enquadramento','ipi_aliquota',
  'cst_pis','aliquota_pis','cst_cofins','aliquota_cofins','ibscbs_cst','ibscbs_classificacao','informacoes_complementares'] as const
 function context(company:number,actor?:number){
@@ -28,7 +28,7 @@ export async function saveFiscalRule(company:number,actor:number,input:FiscalRul
  context(company,actor)
  const data=fiscalRuleSchema.parse(input)
  const values:Record<string,unknown>={...data,destino:data.destino||null,uf_destino:data.uf_destino||null,contribuinte:data.contribuinte||null,ncm_prefixo:data.ncm_prefixo||null,
-  produto_id:data.produto_id??null,natureza_operacao:data.natureza_operacao||null,cfop:data.cfop||null,cst_icms:data.cst_icms||null,csosn:data.csosn||null,
+  produto_id:data.produto_id??null,natureza_operacao:data.natureza_operacao||null,cfop:data.cfop||null,cst_icms:data.cst_icms||null,csosn:data.csosn||null,codigo_beneficio_fiscal:data.codigo_beneficio_fiscal||null,
   ipi_cst:data.ipi_cst||null,ipi_enquadramento:data.ipi_enquadramento||null,cst_pis:data.cst_pis||null,cst_cofins:data.cst_cofins||null,
   ibscbs_classificacao:data.ibscbs_classificacao||null,ibscbs_cst:data.ibscbs_classificacao?data.ibscbs_classificacao.slice(0,3):null,
   informacoes_complementares:data.informacoes_complementares||null}

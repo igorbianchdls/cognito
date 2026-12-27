@@ -53,7 +53,7 @@ O .pfx é validado no upload (senha, CNPJ igual ao da configuração fiscal e va
 
 ## Consulta das notas paradas
 
-O relógio de minuto (`plataforma/server/relogio.ts`, parte `notas_fiscais`) e a automação diária chamam `consultPendingFiscalNotes`: notas reais em "aguardando retorno" ou com evento pedido há mais de 10 minutos são conferidas no governo.
+O relógio de minuto (`plataforma/server/relogio.ts`, parte `notas_fiscais`) e a automação diária chamam `consultPendingFiscalNotes`: notas reais (NFS-e, NF-e e NFC-e) em "aguardando retorno" ou com evento pedido há mais de 10 minutos são conferidas no governo, e as NFC-e em contingência são enviadas. A condição é uma só, em `notasPendentes.ts`, para o relógio (que escolhe as empresas) e a consulta (que escolhe as notas). Cada minuto usa até 25 segundos; o que não couber fica para o seguinte.
 
 ## NF-e e NFC-e de produto
 
@@ -61,7 +61,7 @@ Saem de uma venda confirmada (o simulador não emite). Ações da venda › "Not
 
 - Emissão em duas etapas: primeiro o número e o XML assinado são gravados; depois a nota vai à SEFAZ, fora da transação. Se a resposta se perder, a consulta pela chave resolve; se a SEFAZ não recebeu, o mesmo XML é reenviado.
 - Autorizada na hora, com protocolo. Cancelamento até 24 horas (NF-e) ou 30 minutos (NFC-e). Carta de correção só na NF-e, até 20, em `resposta_provedor.correcoes`.
-- Estados atendidos, contingência, prazos e códigos de recusa: [sefaz/README.md](sefaz/README.md).
+- Exigências de cada estado, contingência, prazos e códigos de recusa: [sefaz/README.md](sefaz/README.md).
 
 ## Devolução, inutilização e cancelamento da venda
 
@@ -105,8 +105,8 @@ Emissão automática ao confirmar a venda não existe: a emissão real fica semp
 
 - Tabela oficial de CST e classificação (`cClassTrib`) em `shared/ibsCbsClassificacoes.ts` (Calculadora da Receita e IT 2025.002), lida por `shared/ibsCbs.ts`. Cadastros e dados fiscais só aceitam códigos dessa tabela; o CST são os 3 primeiros dígitos da classificação. Para atualizar, gere o arquivo de novo com a versão nova da tabela.
 - Classificação padrão da empresa (dados fiscais) vale para produtos e serviços sem a sua, na NF-e e na NFS-e.
-- Alíquotas (`ibsCbsRates`): 2026 CBS 0,9% e IBS 0,1% sozinhas; 2027–2028 IBS 0,05% + 0,05% e a CBS do ano informada pela empresa; depois, as três informadas. Nada é inventado: sem alíquota a prévia diz o que falta.
-- Simples (CRT 1 e 2): obrigatório na NF-e a partir de 01/01/2027 (antes vai se a empresa já configurou). Cada item leva `codigoAtividadeSimples` (produto ou padrão da empresa) e `tributacaoSimples` com os percentuais do IBS e da CBS dentro do Simples; no excesso de sublimite a CBS é 0 e não vai o IBS do Simples; quem optou pelo regime regular manda `tipoRegimeIbsCbs: "1"`. MEI nunca leva esses campos.
+- Alíquotas (`ibsCbsRates`): até 28/02/2027 CBS 0,9% e IBS 0,1% (teste, sem somar ao total da nota); de 01/03/2027 a 2028 IBS 0,05% + 0,05%, com CBS 10,4% em 2027 e informada pela empresa em 2028; depois, as três informadas. Nada é inventado: sem alíquota a prévia diz o que falta.
+- Simples (CRT 1 e 2): obrigatório na NF-e a partir de 01/03/2027 (`COBRANCA_IBSCBS_DESDE`; antes vai se a empresa já configurou). Cada item leva `codigoAtividadeSimples` (produto ou padrão da empresa) e `tributacaoSimples` com os percentuais do IBS e da CBS dentro do Simples; no excesso de sublimite a CBS é 0 e não vai o IBS do Simples; quem optou pelo regime regular manda `tipoRegimeIbsCbs: "1"`. MEI nunca leva esses campos.
 
 ## NFS-e pela API do governo
 

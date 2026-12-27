@@ -181,7 +181,7 @@ export async function getErpEntityRecord(input: {
       produtos.altura, produtos.largura, produtos.profundidade, produtos.estoque_maximo, produtos.centro_custo_id::text AS centro_custo_id,
       produtos.custo AS custo_medio, COALESCE(produtos.descricao, '') AS observacoes,
       CASE WHEN produtos.controla_lote THEN 'sim' ELSE 'nao' END AS controla_lote, CASE WHEN produtos.controla_serie THEN 'sim' ELSE 'nao' END AS controla_serie, produtos.dias_alerta_validade,
-      produtos.cfop, produtos.cst_icms, produtos.csosn, produtos.aliquota_icms, produtos.cst_pis_cofins, produtos.ibscbs_cst, produtos.ibscbs_classificacao, produtos.codigo_atividade_simples,
+      produtos.cfop, produtos.cst_icms, produtos.csosn, produtos.aliquota_icms, produtos.reducao_base_icms, produtos.codigo_beneficio_fiscal, produtos.cst_pis_cofins, produtos.ibscbs_cst, produtos.ibscbs_classificacao, produtos.codigo_atividade_simples,
       CASE WHEN produtos.ativo THEN 'ativo' ELSE 'pausado' END AS status, produtos.versao
       FROM erp.produtos LEFT JOIN erp.categorias_cadastro AS categorias
         ON categorias.empresa_id = produtos.empresa_id AND categorias.id = produtos.categoria_id

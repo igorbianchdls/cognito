@@ -179,7 +179,7 @@ Regras do Anexo I que o `xmlDps.ts` aplica para o prestador emitente (`tpEmit = 
 - **IBS/CBS**: o `CST` e o `cClassTrib` ficam direto em `IBSCBS/valores/trib`, diferente do objeto interno do ERP, que os guarda em `gIBSCBS`.
   - Quando é obrigatório: `exigenciaIbsCbs` (NS-35 em `regras/notas-servico.md`). Com o grupo na nota, faltar NBS (E0322) ou indicador (E0860) impede a emissão.
   - `cIndOp`: lista oficial em `shared/indicadorOperacao.ts`. Nos de local `cliente`, o endereço do tomador é obrigatório (E0239, E0243).
-  - MEI: o grupo só vai a partir de 2027 e só completo; a obrigação do MEI não está confirmada.
+  - MEI: o grupo só vai a partir de março de 2027 e só completo; a obrigação do MEI não está confirmada.
   - Falta o Release 4 da NT 009 (`opSimpNac` 4, `regApIBSCBSSN`, `cAtvSN`): o governo ainda não publicou o XSD.
 - **CNPJ**: pode ter letras (`TSCNPJ`: `[0-9A-Z]{14}`). Use `limparDocumento`, nunca `/\D/g`.
 - **Formatos**:
@@ -216,7 +216,7 @@ O ERP usa o mesmo A1 que a empresa envia em Configurações › Fiscal e certifi
 
 **Renovação:**
 
-- Ao renovar, envie nos dois. A tela lembra isso quando o certificado está vencendo.
+- Envie o novo no passo 2. O Início avisa quando faltam 30 dias ou menos.
 - Vencido, a emissão para até enviar o novo.
 
 ## Municípios
@@ -319,6 +319,7 @@ Esses testes não substituem o teste real: a primeira nota de cada empresa em ho
 
 | Data | Mudança |
 |---|---|
+| 2026-12-27 | IBS/CBS no Simples só a partir de 01/03/2027, em qualquer serviço (Ato Conjunto RFB/CGIBS 27/2026); quem recolhe pelo regime regular segue a data geral. |
 | 2026-12-26 | A Notaas saiu do ERP: a NFS-e real só sai pelo governo. `nfse_rota` e `ERP_NFSE_CUSTO_PROVEDOR` deixaram de ser usados; o que antes ia para a Notaas agora é recusado com o motivo. |
 | 2026-12-25 | IBS/CBS obrigatório por data (Simples e regime normal), com NBS, indicador da operação e endereço do cliente conferidos antes do envio; CNPJ com letras; município do cliente achado pela cidade e UF. |
 | 2026-12-16 | Cancelamento aceita a chave de acesso real, que tem letras (`TSChaveNFSe`: `[0-9]{9}[0-9A-Z]{14}[0-9]{22}[0-9A-Z]{4}[0-9]`); antes exigia só dígitos e recusava toda nota real. E0014 de uma DPS que o governo autorizou (visto na produção restrita) resolve como emitida. |

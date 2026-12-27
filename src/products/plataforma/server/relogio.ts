@@ -18,10 +18,11 @@ type Part = { name: string; run: () => Promise<unknown> }
 const parts: Part[] = [
   { name: 'automacoes', run: () => wakeRuns({ service: appDb.service }) },
   { name: 'gatilhos_marketing', run: () => runMarketingTriggers({ service: appDb.service }) },
-  // Notas fiscais reais paradas no provedor (rede de segurança do aviso; consulta só as paradas há mais de 10 minutos).
+  // Notas fiscais reais (serviço, NF-e e NFC-e) sem resposta do governo há mais de 10 minutos, e as NFC-e em contingência.
   { name: 'notas_fiscais', run: async () => {
     const erp = await import('@/products/erp/server/automacoes/automationSchedule')
-    const rows = await appDb.service<{ empresa_id: string }>(erp.PENDING_FISCAL_COMPANIES_SQL).catch(() => [])
+    const { PENDING_FISCAL_COMPANIES_SQL } = await import('@/products/erp/server/fiscal/notasPendentes')
+    const rows = await appDb.service<{ empresa_id: string }>(PENDING_FISCAL_COMPANIES_SQL)
     return erp.runPendingFiscalNotes(rows.map(row => Number(row.empresa_id)))
   } },
   { name: 'avisos_meta', run: () => retryPending({ service: appDb.service, storeMedia: mediaStore(appDb.service) }, 20) },

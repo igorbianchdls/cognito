@@ -1,5 +1,6 @@
 // Campos completos dos cadastros (padrão de mercado): pessoa (fiscal, endereço, cobrança, papéis), produto (fiscal,
 // pesos e dimensões, estoque máximo, centro de custo) e serviço (tipo e centro de custo). Grava só as chaves enviadas,
+import { CODIGO_BENEFICIO, MENSAGEM_BENEFICIO } from '@/products/erp/shared/fiscalRuleContracts'
 import { indicadorNfse } from '@/products/erp/shared/indicadorOperacao'
 import { findIbsCbsClassification, SIMPLES_ACTIVITY_CODES } from '@/products/erp/shared/ibsCbs'
 // então clientes da API que mandam apenas os campos básicos não apagam o resto.
@@ -151,6 +152,16 @@ export async function saveProductProfile(client: Query, tenantId: number, id: nu
     const rate = numberOrNull(values.aliquota_icms, 'Alíquota de ICMS')
     if (rate != null && rate > 100) fail('Alíquota de ICMS deve ficar entre 0 e 100%.')
     sets.push(['aliquota_icms', rate])
+  }
+  if (has(values, 'reducao_base_icms')) {
+    const rate = numberOrNull(values.reducao_base_icms, 'Redução da base do ICMS')
+    if (rate != null && rate !== 0 && (rate < 0 || rate >= 100)) fail('Redução da base do ICMS deve ficar entre 0 e 100%.')
+    sets.push(['reducao_base_icms', rate || null])
+  }
+  if (has(values, 'codigo_beneficio_fiscal')) {
+    const code = String(values.codigo_beneficio_fiscal ?? '').trim().toUpperCase()
+    if (code && !CODIGO_BENEFICIO.test(code)) fail(MENSAGEM_BENEFICIO)
+    sets.push(['codigo_beneficio_fiscal', code || null])
   }
   ibsCbs(values, sets)
   if (has(values, 'codigo_atividade_simples')) {

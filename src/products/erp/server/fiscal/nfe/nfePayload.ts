@@ -2,9 +2,13 @@
 // que o repositório leu do banco e devolve o pedido da nota (nomes próprios do ERP) e a lista do que falta. A conta dos
 // impostos e o XML são de ../sefaz, que lê este pedido.
 
-import {limparDocumento} from '../../../shared/cpfCnpj'
-import {findIbsCbsClassification,ibsCbsRates,IBSCBS_TAXED_CST} from '../../../shared/ibsCbs'
+import {codigoInterno,gtinValido} from '../../../shared/codigoBarras'
+import {limparDocumento,validCnpj,validCpf} from '../../../shared/cpfCnpj'
+import {inscricaoEstadualValida} from '../../../shared/inscricaoEstadual'
+import {COBRANCA_IBSCBS_DESDE,findIbsCbsClassification,ibsCbsRates,IBSCBS_TAXED_CST} from '../../../shared/ibsCbs'
 import {codigoMunicipioIbge} from '../governo/municipiosIbge'
+import {ESTADOS} from '../sefaz/estados'
+import {NCM_VIGENCIA,ncmExiste} from './ncmTabela'
 import {matchFiscalRule,productWithRule,ruleItemFields} from './fiscalRules'
 
 type Row=Record<string,unknown>
@@ -17,9 +21,11 @@ const str=(value:unknown)=>String(value??'').trim()
 const SIMPLES=['simples_nacional','simples_nacional_excesso']
 const NFCE_CSOSN=['102','103','300','400','500']
 // CST do ICMS em que a alíquota é obrigatória.
-const CST_COM_ALIQUOTA=['00','10','20']
-// IBS/CBS no Simples (CRT 1 e 2) é obrigatório nas notas a partir de 2027; antes vai só se a empresa já configurou.
-const IBSCBS_SIMPLES_DESDE='2027-01-01'
+const CST_COM_ALIQUOTA=['00','10','20','70']
+// CST com isenção, redução ou diferimento: parte dos estados pede o código de benefício fiscal (rejeição 930).
+const CST_COM_BENEFICIO=['20','30','40','41','50','51','70']
+/** NFC-e a partir deste valor precisa do CPF ou CNPJ do cliente (rejeição 750). */
+const NFCE_LIMITE_SEM_CLIENTE=10_000
 const SIMPLES_ACTIVITY=['01','02','03','04','90']
 const PAYMENT:Record<string,string>={dinheiro:'01',cheque:'02',cartao_credito:'03',cartao_debito:'04',boleto:'15',deposito:'16',pix:'17',transferencia:'18'}
 const FREIGHT:Record<string,number>={emitente:0,destinatario:1,terceiros:2,proprio_remetente:3,proprio_destinatario:4,sem_frete:9}
@@ -83,46 +89,52 @@ export function buildNfePayload(input:NfeInput){
  // Emitente: o provedor tem o cadastro completo; conferimos o que muda a nota.
  if(!input.config)error('emitente','Cadastre os dados fiscais da empresa (CNPJ, inscrição estadual, regime e endereço).')
  else{
-  if(limparDocumento(config.cnpj).length!==14)error('emitente.cnpj','CNPJ da empresa ausente nos dados fiscais.')
-  if(!digits(config.inscricao_estadual))error('emitente.ie','Informe a inscrição estadual da empresa nos dados fiscais (obrigatória na NF-e).')
-  if(!/^[A-Z]{2}$/.test(str(config.endereco_uf).toUpperCase()))error('emitente.uf','Informe a UF da empresa nos dados fiscais.')
+  if(!validCnpj(config.cnpj))error('emitente.cnpj','CNPJ da empresa ausente ou inválido nos dados fiscais.')
+  const ie=digits(config.inscricao_estadual),uf=str(config.endereco_uf).toUpperCase()
+  if(!ie)error('emitente.ie','Informe a inscrição estadual da empresa nos dados fiscais (obrigatória na NF-e).')
+  else if(ESTADOS[uf]&&!inscricaoEstadualValida(ie,uf))warn('emitente.ie',`A inscrição estadual da empresa (${ie}) não confere com o formato de ${uf}. Confira nos dados fiscais: se estiver errada, a SEFAZ recusa a nota.`)
+  if(!/^[A-Z]{2}$/.test(uf))error('emitente.uf','Informe a UF da empresa nos dados fiscais.')
   if(!regime||regime==='outro')error('emitente.regime','Informe o regime tributário da empresa.')
  }
  const emitterUf=str(config.endereco_uf).toUpperCase()
 
  // Destinatário. Na NFC-e é opcional (consumidor sem identificação); se houver documento, vai.
  const customer=input.customer,document=limparDocumento(customer.documento),isCompany=document.length===14
- const docOk=document.length===11||document.length===14
+ const docOk=isCompany?validCnpj(document):validCpf(document)
  const address=customer,uf=str(address.uf).toUpperCase()
  // Sem código IBGE no cadastro, vale a cidade e a UF.
  const cMun=digits(address.codigo_municipio)||codigoMunicipioIbge(str(address.cidade),uf)
  const fullAddress=Boolean(str(address.logradouro)&&str(address.bairro)&&/^\d{7}$/.test(cMun)&&str(address.cidade)&&/^[A-Z]{2}$/.test(uf))
  if(!nfce){
-  if(!docOk)error('dest.documento','O cliente precisa de CPF ou CNPJ no cadastro.')
+  if(!docOk)error('dest.documento',document?'O CPF ou CNPJ do cliente está errado: confira os números no cadastro.':'O cliente precisa de CPF ou CNPJ no cadastro.')
   if(!str(customer.nome))error('dest.nome','Informe o nome do cliente.')
   if(!fullAddress)error('dest.endereco',str(address.cidade)&&!/^\d{7}$/.test(cMun)?'O endereço do cliente está sem o código do município: confira a cidade, a UF e o CEP no cadastro.':'Complete o endereço do cliente (logradouro, bairro, cidade, UF e CEP).')
- }else if(document&&!docOk)error('dest.documento','O CPF/CNPJ do cliente está incompleto.')
+ }else if(document&&!docOk)error('dest.documento','O CPF ou CNPJ do cliente está errado: confira os números no cadastro.')
  const indicator=isCompany?(IE_INDICATOR[str(customer.indicador_inscricao_estadual)]??(digits(customer.inscricao_estadual)?1:9)):9
  if(!nfce&&indicator===1&&!digits(customer.inscricao_estadual))error('dest.ie','O cliente é contribuinte do ICMS, mas está sem inscrição estadual no cadastro.')
+ else if(!nfce&&indicator===1&&ESTADOS[uf]&&!inscricaoEstadualValida(customer.inscricao_estadual,uf))warn('dest.ie',`A inscrição estadual do cliente (${str(customer.inscricao_estadual)}) não confere com o formato de ${uf}. Confira no cadastro: se estiver errada, a SEFAZ recusa a nota.`)
  const interestadual=!nfce&&Boolean(uf&&emitterUf&&uf!==emitterUf)
  if(interestadual&&indicator===2&&SEM_ISENTO_DE_IE.includes(uf))error('dest.indicadorIE',`A SEFAZ de ${uf} não aceita cliente "contribuinte isento de IE" em venda de outro estado: marque o cliente como não contribuinte (ou informe a inscrição estadual) no cadastro.`)
  if(nfce&&uf&&emitterUf&&uf!==emitterUf)warn('dest.uf','A NFC-e é só para venda presencial no estado; para outro estado use a NF-e.')
  const consumidorFinal=nfce||indicator===9?1:0
 
- // IBS/CBS. Regime normal: desde 2026. Simples (CRT 1 = simples_nacional, CRT 2 = excesso de sublimite): obrigatório a
- // partir de 2027, por item com código de atividade do Simples; com regime regular (tipoRegimeIbsCbs 1) vai como no normal.
+ // IBS/CBS. Regime normal: obrigatório por lei desde 03/08/2026, mas a SEFAZ só recusa a falta em homologação (rejeição
+ // 1115). Simples (CRT 1 = simples_nacional, CRT 2 = excesso de sublimite): a partir de 01/03/2027, por item com código
+ // de atividade do Simples; com regime regular (tipoRegimeIbsCbs 1) vai como no normal.
  // MEI nunca leva esses campos. Produto sem classificação usa a padrão da empresa.
  const crt2=regime==='simples_nacional_excesso',regular=simples&&config.ibscbs_regime_regular===true
  const simplesConfigured=regular||(config.aliquota_cbs_simples!=null&&(crt2||config.aliquota_ibs_simples!=null))
- const simplesRtc=simples&&(input.hoje>=IBSCBS_SIMPLES_DESDE||simplesConfigured)
+ const simplesRtc=simples&&(input.hoje>=COBRANCA_IBSCBS_DESDE||simplesConfigured)
  const rates=ibsCbsRates(input.hoje,{cbs:config.aliquota_cbs,ibsEstadual:config.aliquota_ibs_estadual,ibsMunicipal:config.aliquota_ibs_municipal})
  const pct=(value:unknown)=>Math.round(Number(value)*10000)/10000
+ const semIbsCbs:string[]=[]
  const ibsCbsFor=(product:Row,label:string,index:number)=>{
   if(mei||(simples&&!simplesRtc))return null
   const own=digits(product.ibscbs_classificacao)
   const cClassTrib=own||digits(config.ibscbs_classificacao_padrao),cst=own?digits(product.ibscbs_cst):digits(config.ibscbs_cst_padrao)
   if(!cClassTrib&&!cst){
-   if(simplesRtc)error(`itens[${index}].ibscbs`,`Informe a classificação do IBS/CBS no produto ${label} ou a padrão nos dados fiscais (obrigatória para o Simples a partir de 2027).`)
+   if(simplesRtc)error(`itens[${index}].ibscbs`,`Informe a classificação do IBS/CBS no produto ${label} ou a padrão nos dados fiscais (${regular?'obrigatória para quem recolhe pelo regime regular':'obrigatória para o Simples a partir de 01/03/2027'}).`)
+   else if(!simples)semIbsCbs.push(label)
    return null
   }
   if(cst.length!==3||cClassTrib.length!==6){error(`itens[${index}].ibscbs`,`Complete o CST (3 dígitos) e a classificação (6 dígitos) do IBS/CBS no produto ${label}.`);return null}
@@ -163,6 +175,7 @@ export function buildNfePayload(input:NfeInput){
   const product=productWithRule(item.produto||{},rule),name=str(product.nome)||item.descricao,label=`"${name}"`
   const ncm=digits(product.ncm),cfop=digits(product.cfop),cst=digits(product.cst_icms),csosn=digits(product.csosn),cest=digits(product.cest)
   if(ncm.length!==8)error(`itens[${index}].ncm`,`Informe o NCM (8 dígitos) no produto ${label}.`)
+  else if(!ncmExiste(ncm))warn(`itens[${index}].ncm`,`O NCM ${ncm} do produto ${label} não está na tabela oficial de ${NCM_VIGENCIA}. Confira o código: se não existir, a SEFAZ recusa a nota.`)
   if(!devolucao&&!/^[5-7]\d{3}$/.test(cfop))error(`itens[${index}].cfop`,`Informe o CFOP de venda (ex.: 5102) no produto ${label}.`)
   const st=csosn==='500'||cst==='60'||['5401','5403','5405'].includes(cfop)
   const ref=devolucao?.referencias[index]??null
@@ -174,29 +187,37 @@ export function buildNfePayload(input:NfeInput){
    if(!/^\d{2}$/.test(cst))error(`itens[${index}].cst`,`Informe o CST do ICMS (ex.: 00) no produto ${label}: a empresa é do regime normal.`)
    else if(CST_COM_ALIQUOTA.includes(cst)&&product.aliquota_icms==null)error(`itens[${index}].aliquotaIcms`,`Informe a alíquota de ICMS no produto ${label} (exigida no CST ${cst}).`)
   }
+  // Tributado por inteiro (CST 00) não leva código de benefício nem redução (rejeição 928).
+  const beneficio=cst==='00'&&!simples&&!mei?'':str(product.codigo_beneficio_fiscal).toUpperCase(),reducao=product.reducao_base_icms==null?null:Number(product.reducao_base_icms)
+  if(!simples&&!mei&&cst==='00'&&(str(product.codigo_beneficio_fiscal)||reducao))warn(`itens[${index}].cst`,`O produto ${label} tem redução da base ou código de benefício fiscal, mas o CST 00 é de tributação integral: a nota sai sem eles. Se há benefício, confira o CST com o contador.`)
+  if(!simples&&!mei&&!beneficio&&CST_COM_BENEFICIO.includes(cst)&&ESTADOS[emitterUf]?.beneficioFiscal)warn(`itens[${index}].codigoBeneficio`,`O produto ${label} está com CST ${cst} e sem código de benefício fiscal: a SEFAZ de ${emitterUf} pode recusar a nota. Peça o código ao contador.`)
   const ibscbs=ibsCbsFor(product,label,index)
   const atividade=simplesRtc?(digits(product.codigo_atividade_simples)||digits(config.codigo_atividade_simples_padrao)):''
   if(simplesRtc&&!SIMPLES_ACTIVITY.includes(atividade))error(`itens[${index}].codigoAtividadeSimples`,`Informe o código de atividade do Simples no produto ${label} ou o padrão nos dados fiscais (ex.: 01 para revenda).`)
-  const ean=digits(product.codigo_barras),unit=str(product.unidade_medida).toUpperCase().slice(0,6)||'UN'
+  const codigoBarras=digits(product.codigo_barras),ean=gtinValido(codigoBarras)&&!codigoInterno(codigoBarras)?codigoBarras:''
+  if(codigoBarras&&!ean)warn(`itens[${index}].ean`,`O código de barras do produto ${label} (${codigoBarras}) ${codigoInterno(codigoBarras)?'é de uso interno da loja':'está errado'}: a nota sai como "SEM GTIN".`)
+  const unit=str(product.unidade_medida).toUpperCase().slice(0,6)||'UN'
   const pisCofins=digits(product.cst_pis_cofins)
   const discount=money(Number(item.desconto||0)+shares[index])
-  const ruled=ruleItemFields(rule,{net:money(gross[index]-discount),cst,csosn:simples||mei?csosn:'',aliquotaIcms:product.aliquota_icms==null?null:Number(product.aliquota_icms),nfce,
+  const ruled=ruleItemFields(rule,{net:money(gross[index]-discount),cst,csosn:simples||mei?csosn:'',aliquotaIcms:product.aliquota_icms==null?null:Number(product.aliquota_icms),reducaoIcms:['20','70','90'].includes(cst)||csosn==='900'?reducao??0:0,nfce,
    difalAplicavel:interestadual&&consumidorFinal===1&&indicator===9,label})
   for(const message of ruled.errors)error(`itens[${index}].regra`,message)
   taxExtra+=ruled.extra
   return {codigo:str(product.sku)||str(product.codigo)||String(product.id??index+1),descricao:item.descricao.slice(0,120)||name.slice(0,120),ncm,cfop:devolucao?returnCfop(devolucao.tipo,cfop||'5102',interestadual,st):cfopFor(cfop,interestadual),
    unidade:unit,quantidade:item.quantidade,valorUnitario:item.valor_unitario,valorTotal:gross[index],...(discount>0?{desconto:discount}:{}),
-   ...([8,12,13,14].includes(ean.length)?{ean}:{}),origem:Number(/^[0-8]$/.test(str(product.origem))?product.origem:0),
+   ...(ean?{ean}:{}),origem:Number(/^[0-8]$/.test(str(product.origem))?product.origem:0),
    ...(simples||mei?{csosn}:{cst}),...(product.aliquota_icms!=null?{aliquotaIcms:Number(product.aliquota_icms)}:{}),
-   ...(cest.length===7?{cest}:{}),...(pisCofins.length===2?{cstPis:pisCofins,cstCofins:pisCofins}:{}),...(ibscbs?{ibscbs}:{}),...(simplesRtc&&atividade?{codigoAtividadeSimples:atividade}:{}),...(ref?{nfeReferenciada:ref}:{}),
+   ...(beneficio?{codigoBeneficio:beneficio}:{}),...(reducao?{percentualReducaoBc:reducao}:{}),...(cest.length===7?{cest}:{}),...(pisCofins.length===2?{cstPis:pisCofins,cstCofins:pisCofins}:{}),...(ibscbs?{ibscbs}:{}),...(simplesRtc&&atividade?{codigoAtividadeSimples:atividade}:{}),...(ref?{nfeReferenciada:ref}:{}),
    ...ruled.fields,...(devolucao&&rule?.cfop?{cfop:str(rule.cfop)}:{})}
  })
  if(devolucao?.tipo==='compra'&&(simples||mei))warn('itens.csosn','Devolução de compra no Simples: confira com o contador o CSOSN (em geral 900) e o ICMS destacado na nota do fornecedor.')
- if(simples&&!simplesRtc&&products.length)warn('ibscbs','Empresa do Simples: o IBS e a CBS passam a ir na nota em 01/01/2027. Configure nos dados fiscais a classificação padrão e as alíquotas do Simples para já emitir com eles.')
+ if(simples&&!simplesRtc&&products.length)warn('ibscbs','Empresa do Simples: o IBS e a CBS passam a ser obrigatórios na nota em 01/03/2027. Configure nos dados fiscais a classificação padrão e as alíquotas do Simples para já emitir com eles.')
+ if(semIbsCbs.length)warn('ibscbs',`A nota sai sem IBS/CBS, que a lei já exige do regime normal: falta a classificação em ${semIbsCbs.slice(0,5).join(', ')}${semIbsCbs.length>5?` e mais ${semIbsCbs.length-5}`:''}. Informe no produto ou a padrão nos dados fiscais (em homologação a SEFAZ recusa a nota sem ela).`)
 
  // Pagamento e cobrança. Parcelas futuras de uma venda a prazo viram a duplicata da NF-e.
  const productsTotal=money(gross.reduce((a,b)=>a+b,0)-items.reduce((sum,item)=>sum+Number(item.desconto||0),0))
  const noteTotal=money(productsTotal+Number(input.sale.frete||0)+taxExtra)
+ if(nfce&&!document&&noteTotal>=NFCE_LIMITE_SEM_CLIENTE)error('dest.documento','NFC-e a partir de R$ 10.000,00 precisa do CPF ou CNPJ do cliente. Identifique o cliente na venda.')
  if(taxExtra>0&&!devolucao)warn('totais',`O IPI e o ICMS-ST das regras fiscais somam ${taxExtra.toFixed(2).replace('.',',')} ao total da nota, que fica maior que o total da venda. Confira o preço com o contador.`)
  const future=input.parcels.filter(parcel=>parcel.vencimento>input.hoje)
  const method=input.paymentMethod||input.parcels.find(parcel=>parcel.metodo)?.metodo||null
@@ -209,9 +230,10 @@ export function buildNfePayload(input:NfeInput){
  // Transporte (só NF-e).
  const freightMode=FREIGHT[str(input.sale.modalidade_frete)]??(Number(input.sale.frete||0)>0?0:9)
  const carrier=input.carrier,carrierDoc=limparDocumento(carrier?.documento)
+ if(!nfce&&carrier&&carrierDoc&&!validCpf(carrierDoc)&&!validCnpj(carrierDoc))warn('transportadora','O CPF ou CNPJ da transportadora está errado: a nota sai sem ela. Confira o cadastro.')
  const volumes=Number(input.sale.volumes||0)
  const transporte={modalidadeFrete:nfce?9:freightMode,
-  ...(!nfce&&carrier&&(carrierDoc.length===11||carrierDoc.length===14)?{transportadora:{...(carrierDoc.length===14?{cnpj:carrierDoc}:{cpf:carrierDoc}),nome:str(carrier.nome).slice(0,60),
+  ...(!nfce&&carrier&&(validCpf(carrierDoc)||validCnpj(carrierDoc))?{transportadora:{...(carrierDoc.length===14?{cnpj:carrierDoc}:{cpf:carrierDoc}),nome:str(carrier.nome).slice(0,60),
    ...(digits(carrier.inscricao_estadual)?{ie:digits(carrier.inscricao_estadual)}:{}),...(str(carrier.logradouro)?{endereco:str(carrier.logradouro).slice(0,60)}:{}),
    ...(str(carrier.cidade)?{cidade:str(carrier.cidade).slice(0,60)}:{}),...(/^[A-Z]{2}$/.test(str(carrier.uf).toUpperCase())?{uf:str(carrier.uf).toUpperCase()}:{})}}:{}),
   ...(!nfce&&volumes>0?{volumes:[{quantidade:volumes,...(str(input.sale.especie_volumes)?{especie:str(input.sale.especie_volumes).slice(0,60)}:{}),

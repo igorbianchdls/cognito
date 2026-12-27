@@ -113,10 +113,7 @@ export async function listAutomationExecutions(tenantId:number,page=1) {
 /** A cada minuto (relógio do servidor): só as empresas com nota real aguardando o provedor ou com cancelamento pedido.
  * Quem lista essas empresas é o relógio, pela conexão de serviço (consulta sem empresa fixa); aqui cada empresa roda
  * no próprio contexto. Sem provedor real registrado ou sem nota pendente, não faz nada. */
-export const PENDING_FISCAL_COMPANIES_SQL = `SELECT DISTINCT empresa_id FROM erp.notas_fiscais WHERE tipo='nfse' AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL
-  AND (status='aguardando_retorno' OR (status='emitida' AND resposta_provedor->'cancelamento'->>'pendente'='true'))
-  AND atualizado_em < now() - interval '10 minutes' LIMIT 50`
-export async function runPendingFiscalNotes(companies: number[]) {
+export async function runPendingFiscalNotes(companies: number[], tempoMs = 25_000) {
   if (!companies.length || !listFiscalProviders().some((provider) => !provider.simulated)) return { empresas: 0, consultadas: 0 }
   const tenants = await runQuery<{ empresa_id: number; actor_id: number; fuso_horario: string | null }>(
     `SELECT DISTINCT ON (memberships.empresa_id) memberships.empresa_id, memberships.usuario_id AS actor_id,
@@ -129,10 +126,13 @@ export async function runPendingFiscalNotes(companies: number[]) {
     [companies],
   )
   let consultadas = 0
+  // O minuto do relógio é dividido com o resto: o que não couber no tempo fica para o próximo.
+  const ate = Date.now() + tempoMs
   for (const tenant of tenants) {
+    if (Date.now() >= ate) break
     try {
       const out = await runWithErpDatabaseContext({ tenantId: Number(tenant.empresa_id), userId: Number(tenant.actor_id), timeZone: normalizeTimeZone(tenant.fuso_horario) },
-        () => consultPendingFiscalNotes(Number(tenant.empresa_id), Number(tenant.actor_id)))
+        () => consultPendingFiscalNotes(Number(tenant.empresa_id), Number(tenant.actor_id), { ate }))
       consultadas += out.consultadas
     } catch (error) {
       console.error(JSON.stringify({ scope: 'erp.fiscal.pendentes', empresa: tenant.empresa_id, error: error instanceof Error ? error.message.slice(0, 300) : 'erro' }))

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { validarCompetencia } from '../../../regras/notas-servico'
-import { findIbsCbsClassification } from '../../../shared/ibsCbs'
+import { COBRANCA_IBSCBS_DESDE, findIbsCbsClassification } from '../../../shared/ibsCbs'
 import { CST_SEM_INDICADOR } from '../../../shared/indicadorOperacao'
 import { limparDocumento, validCnpj, validCpf } from '../../../shared/cpfCnpj'
 import { codigoMunicipioIbge } from '../governo/municipiosIbge'
@@ -66,7 +66,7 @@ export type DpsInput = {
   items: Array<{ descricao: string; quantidade: number; valor_unitario: number; desconto: number; total: number; servico: Row }>
   totals: { total: number; valor_iss: number; retencao_iss: number }; aliquotaIss: number; issRetido: boolean
   retencoesFederais: FederalRetentions; observacoes?: string
-  /** Nota pela API do governo: a partir de 2027 o IBS/CBS vai também na nota do MEI, se o serviço tiver classificação. */
+  /** Nota pela API do governo: a partir de março de 2027 o IBS/CBS vai também na nota do MEI, se o serviço tiver classificação. */
   governo?: boolean
 }
 
@@ -112,9 +112,9 @@ export function buildDps(input: DpsInput) {
   const retained = money(input.totals.retencao_iss + federalTotal)
   require(retained < input.totals.total, 'valores', 'As retenções não podem ser maiores que o valor dos serviços.')
   // IBS/CBS (LC 214/2025): classificação do cadastro do serviço. Todos os serviços da nota com a mesma; MEI fica fora,
-  // menos na API do governo a partir de 2027 (o que falta completar é conferido em governo/xmlDps.ts).
+  // menos na API do governo a partir de março de 2027 (o que falta completar é conferido em governo/xmlDps.ts).
   const ibsCbs = ibsCbsGroup(services, config.regime_tributario, !isCompany, { cst: config.ibscbs_cst_padrao, classificacao: config.ibscbs_classificacao_padrao },
-    Boolean(input.governo) && input.competencia >= '2027-01-01')
+    Boolean(input.governo) && input.competencia >= COBRANCA_IBSCBS_DESDE)
   for (const issue of ibsCbs.issues) issues.push(issue)
 
   const description = input.items.map(item => `${item.descricao} — ${item.quantidade} x ${item.valor_unitario.toFixed(2)}${item.desconto ? ` (desconto ${item.desconto.toFixed(2)})` : ''}`).join('; ')
