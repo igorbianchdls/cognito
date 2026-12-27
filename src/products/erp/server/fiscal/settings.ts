@@ -2,7 +2,7 @@ import {z} from 'zod'
 import {withTransaction} from '@/lib/postgres'
 import {readFiscalConfig} from './acesso'
 import {ErpDomainError} from '../../shared/erpErrors'
-import {limparDocumento,validCnpj} from '../../shared/cpfCnpj'
+import {limparDocumento,validCnpj,validCpf} from '../../shared/cpfCnpj'
 import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
 import {findIbsCbsClassification} from '../../shared/ibsCbs'
 import {lookupIbgeCode} from '../core/publicLookups'
@@ -12,8 +12,8 @@ type Row=Record<string,unknown>
 const digits=(value:string)=>value.replace(/\D/g,'')
 const rate=z.number().min(0).max(100).nullable().optional()
 const RTC_COLUMNS=['codigo_atividade_simples_padrao','ibscbs_regime_regular','aliquota_cbs','aliquota_ibs_estadual','aliquota_ibs_municipal','aliquota_ibs_simples','aliquota_cbs_simples'] as const
-// Numeração da nota de produto: gravada à parte, como os campos da reforma.
-const NUMERO_COLUMNS=['proximo_numero_nfe','serie_nfce','proximo_numero_nfce'] as const
+// Numeração da nota de produto e contador: gravados à parte, como os campos da reforma.
+const NUMERO_COLUMNS=['proximo_numero_nfe','serie_nfce','proximo_numero_nfce','documento_contador'] as const
 const RATE_COLUMNS=['aliquota_cbs','aliquota_ibs_estadual','aliquota_ibs_municipal','aliquota_ibs_simples','aliquota_cbs_simples']
 export const fiscalSettingsSchema=z.object({
  cnpj:z.string().trim().transform(limparDocumento).refine(validCnpj,'CNPJ inválido.'),
@@ -38,6 +38,8 @@ export const fiscalSettingsSchema=z.object({
  serie_nfe:z.number().int().min(0).max(889,'Série de 0 a 889.').nullable().optional(),proximo_numero_nfe:z.number().int().min(1).max(999_999_999).nullable().optional(),
  serie_nfce:z.number().int().min(0).max(889,'Série de 0 a 889.').nullable().optional(),proximo_numero_nfce:z.number().int().min(1).max(999_999_999).nullable().optional(),
  natureza_operacao_padrao:z.string().trim().max(60).optional().default(''),
+ // Contador autorizado a baixar o XML da NF-e (exigido na Bahia).
+ documento_contador:z.string().trim().transform(limparDocumento).refine(value=>!value||validCnpj(value)||validCpf(value),'CNPJ ou CPF do contador inválido.').nullable().optional().transform(value=>value||null),
  // IBS/CBS: classificação padrão (da tabela oficial; o CST são os 3 primeiros dígitos), atividade do Simples e alíquotas.
  ibscbs_classificacao_padrao:z.string().trim().regex(/^(\d{6})?$/,'Classificação do IBS/CBS: 6 dígitos.').refine(code=>!code||Boolean(findIbsCbsClassification(code)),'Classificação fora da tabela oficial do IBS/CBS.').optional().default(''),
  codigo_atividade_simples_padrao:z.enum(['','01','02','03','04','90']).optional().default(''),
@@ -48,7 +50,7 @@ export const fiscalSettingsSchema=z.object({
 }).strict()
 export type FiscalSettings=z.infer<typeof fiscalSettingsSchema>
 
-const COLUMNS='id,cnpj,razao_social,nome_fantasia,inscricao_municipal,regime_tributario,ambiente,provedor,endereco_logradouro,endereco_numero,endereco_bairro,endereco_codigo_municipio,endereco_municipio,endereco_uf,endereco_cep,serie_dps,aliquota_iss_padrao,inscricao_estadual,serie_nfe,proximo_numero_nfe,serie_nfce,proximo_numero_nfce,natureza_operacao_padrao,ibscbs_cst_padrao,ibscbs_classificacao_padrao,codigo_atividade_simples_padrao,ibscbs_regime_regular,aliquota_cbs,aliquota_ibs_estadual,aliquota_ibs_municipal,aliquota_ibs_simples,aliquota_cbs_simples,emitir_nota_ao_confirmar'
+const COLUMNS='id,cnpj,razao_social,nome_fantasia,inscricao_municipal,regime_tributario,ambiente,provedor,endereco_logradouro,endereco_numero,endereco_bairro,endereco_codigo_municipio,endereco_municipio,endereco_uf,endereco_cep,serie_dps,aliquota_iss_padrao,inscricao_estadual,serie_nfe,proximo_numero_nfe,serie_nfce,proximo_numero_nfce,natureza_operacao_padrao,ibscbs_cst_padrao,ibscbs_classificacao_padrao,codigo_atividade_simples_padrao,ibscbs_regime_regular,aliquota_cbs,aliquota_ibs_estadual,aliquota_ibs_municipal,aliquota_ibs_simples,aliquota_cbs_simples,documento_contador,emitir_nota_ao_confirmar'
 const SELECT=`SELECT ${COLUMNS} FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1`
 const numberOrNull=(value:unknown)=>value==null?null:Number(value)
 const publicSettings=(row:Row|undefined)=>row?{...row,id:String(row.id),aliquota_iss_padrao:numberOrNull(row.aliquota_iss_padrao),

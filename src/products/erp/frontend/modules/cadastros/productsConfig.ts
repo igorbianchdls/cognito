@@ -59,7 +59,7 @@ export const productsConfig: ErpEntityConfig<ErpEntityRecord> = {
     { key: 'codigo_beneficio_fiscal', label: 'Código de benefício fiscal', type: 'text', placeholder: 'Ex.: SP010101', section: 'Dados fiscais', help: 'cBenef da tabela do seu estado. Pedido em DF, ES, GO, PR, RJ, RS, SC e SP quando há isenção, redução ou diferimento do ICMS. Peça ao contador.' },
     { key: 'cst_pis_cofins', label: 'CST do PIS/COFINS', type: 'text', placeholder: 'Ex.: 01', section: 'Dados fiscais', help: 'Vazio: o padrão do provedor (01 no regime normal, 07 no Simples).' },
     { key: 'ibscbs_classificacao', label: 'Classificação do IBS/CBS', type: 'text', span: 2, section: 'Reforma tributária (IBS/CBS)', help: 'Tabela oficial da reforma (cClassTrib); o CST vem junto. Vazio: a classificação padrão dos dados fiscais. Não vale para MEI. Confira com o contador.' },
-    { key: 'codigo_atividade_simples', label: 'Atividade no Simples', type: 'select', section: 'Reforma tributária (IBS/CBS)', placeholder: 'Padrão da empresa', options: SIMPLES_ACTIVITY_CODES, help: 'Só para empresa do Simples: vai em cada item da NF-e a partir de 2027.' },
+    { key: 'codigo_atividade_simples', label: 'Atividade no Simples', type: 'select', section: 'Reforma tributária (IBS/CBS)', placeholder: 'Padrão da empresa', options: SIMPLES_ACTIVITY_CODES, help: 'Só para empresa do Simples: vai em cada item da NF-e a partir de março de 2027.' },
     { key: 'peso_bruto', label: 'Peso bruto (kg)', type: 'number', section: 'Pesos e dimensões' },
     { key: 'peso_liquido', label: 'Peso líquido (kg)', type: 'number', section: 'Pesos e dimensões' },
     { key: 'altura', label: 'Altura (cm)', type: 'number', section: 'Pesos e dimensões' },

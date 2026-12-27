@@ -8,6 +8,7 @@ export type Estado={codigo:string;nome:string;/** Hora local, usada nas datas da
  /** Exige os dados da empresa que faz o sistema (rejeição 972). */responsavelTecnico?:true
  /** Exige também o código de segurança que a SEFAZ dá a quem faz o sistema (rejeição 975). */csrt?:true
  /** Tem tabela de código de benefício fiscal e recusa isenção ou redução sem ele (rejeição 930). */beneficioFiscal?:true
+ /** Recusa a NF-e sem o contador autorizado a baixar o XML (rejeição 486); sem contador, vai este CNPJ, o da própria SEFAZ. */contador?:string
  /** Encerrou a inutilização: lá o número pulado não precisa ser informado. */semInutilizacao?:true
  /** Endereço do QR Code e da consulta por chave da NFC-e. */cupom:{qr:Record<AmbienteSefaz,string>;consulta:Record<AmbienteSefaz,string>}}
 const enderecosNfce=(qrProducao:string,qrHomologacao:string,consulta:string,consultaHomologacao=consulta)=>({qr:{producao:qrProducao,homologacao:qrHomologacao},consulta:{producao:consulta,homologacao:consultaHomologacao}})
@@ -18,7 +19,7 @@ export const ESTADOS:Record<string,Estado>={
  AL:{codigo:'27',nome:'Alagoas',fuso:'-03:00',nfe:'svrs',nfce:'svrsNfce',reserva:'svcAn',cupom:enderecosNfce('http://nfce.sefaz.al.gov.br/QRCode/consultarNFCe.jsp','http://nfce.sefaz.al.gov.br/QRCode/consultarNFCe.jsp','http://www.sefaz.al.gov.br/nfce/consulta')},
  AM:{codigo:'13',nome:'Amazonas',fuso:'-04:00',nfe:'am',nfce:'amNfce',reserva:'svcRs',responsavelTecnico:true,cupom:enderecosNfce('https://sistemas.sefaz.am.gov.br/nfceweb/consultarNFCe.jsp','https://sistemas.sefaz.am.gov.br/nfceweb-hom/consultarNFCe.jsp','http://www.sefaz.am.gov.br/nfce/consulta')},
  AP:{codigo:'16',nome:'Amapá',fuso:'-03:00',nfe:'svrs',nfce:'svrsNfce',reserva:'svcAn',cupom:enderecosNfce('https://www.sefaz.ap.gov.br/nfce/nfcep.php','https://www.sefaz.ap.gov.br/nfcehml/nfce.php','https://www.sefaz.ap.gov.br/nfce/consulta')},
- BA:{codigo:'29',nome:'Bahia',fuso:'-03:00',nfe:'ba',nfce:'svrsNfce',reserva:'svcRs',cupom:enderecosNfce('http://nfe.sefaz.ba.gov.br/servicos/nfce/qrcode.aspx','http://hnfe.sefaz.ba.gov.br/servicos/nfce/qrcode.aspx','http://www.sefaz.ba.gov.br/nfce/consulta','http://hinternet.sefaz.ba.gov.br/nfce/consulta')},
+ BA:{codigo:'29',nome:'Bahia',fuso:'-03:00',nfe:'ba',nfce:'svrsNfce',reserva:'svcRs',contador:'13937073000156',cupom:enderecosNfce('http://nfe.sefaz.ba.gov.br/servicos/nfce/qrcode.aspx','http://hnfe.sefaz.ba.gov.br/servicos/nfce/qrcode.aspx','http://www.sefaz.ba.gov.br/nfce/consulta','http://hinternet.sefaz.ba.gov.br/nfce/consulta')},
  CE:{codigo:'23',nome:'Ceará',fuso:'-03:00',nfe:'svrs',nfce:'svrsNfce',reserva:'svcAn',cupom:enderecosNfce('http://nfce.sefaz.ce.gov.br/pages/ShowNFCe.html','http://nfceh.sefaz.ce.gov.br/pages/ShowNFCe.html','http://www.sefaz.ce.gov.br/nfce/consulta')},
  DF:{codigo:'53',nome:'Distrito Federal',fuso:'-03:00',nfe:'svrs',nfce:'svrsNfce',reserva:'svcAn',beneficioFiscal:true,cupom:enderecosNfce('http://www.fazenda.df.gov.br/nfce/qrcode','http://www.fazenda.df.gov.br/nfce/qrcode','http://www.fazenda.df.gov.br/nfce/consulta')},
  ES:{codigo:'32',nome:'Espírito Santo',fuso:'-03:00',nfe:'svrs',nfce:'svrsNfce',reserva:'svcAn',beneficioFiscal:true,cupom:enderecosNfce('http://app.sefaz.es.gov.br/ConsultaNFCe','http://homologacao.sefaz.es.gov.br/ConsultaNFCe','http://www.sefaz.es.gov.br/nfce/consulta')},
