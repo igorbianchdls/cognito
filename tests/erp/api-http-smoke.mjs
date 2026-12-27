@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { readFileSync, existsSync,statSync, mkdirSync, writeFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:http'
@@ -60,7 +60,8 @@ function load(name,parent=resolve(root,'entry.ts')) {
   if(name==='@clerk/nextjs/server') return {auth:async()=>({userId:null}),clerkClient:async()=>clerkDeTeste}
   if(!name.startsWith('.')&&!name.startsWith('@/')&&!name.startsWith(root)) return require(name)
   let file=name.startsWith('@/')?resolve(root,'src',name.slice(2)):resolve(dirname(parent),name)
-  if(!existsSync(file)) file=['.ts','.tsx','/index.ts'].map(suffix=>file+suffix).find(existsSync)
+  // Existe pasta com o mesmo nome do arquivo (ecommerce/canais e ecommerce/canais.ts): só arquivo serve.
+  if(!existsSync(file)||statSync(file).isDirectory()) file=['.ts','.tsx','/index.ts'].map(suffix=>file+suffix).find(existsSync)
   assert(file,`Missing module: ${name}`)
   if(modules.has(file)) return modules.get(file).exports
   const record={exports:{}}; modules.set(file,record)

@@ -110,12 +110,9 @@ export async function listAutomationExecutions(tenantId:number,page=1) {
   return { records:records.slice(0,30),hasMore:records.length>30,saude:{ atrasadas, ultimaExecucao:Object.fromEntries(routineTypes.map(tipo => [tipo, lastRun.get(tipo) ?? null])) } }
 }
 
-/** A cada minuto (relógio do servidor): só as empresas com nota real aguardando o provedor ou com cancelamento pedido.
- * Quem lista essas empresas é o relógio, pela conexão de serviço (consulta sem empresa fixa); aqui cada empresa roda
- * no próprio contexto. Sem provedor real registrado ou sem nota pendente, não faz nada. */
-export async function runPendingFiscalNotes(companies: number[], tempoMs = 25_000) {
-  if (!companies.length || !listFiscalProviders().some((provider) => !provider.simulated)) return { empresas: 0, consultadas: 0 }
-  const tenants = await runQuery<{ empresa_id: number; actor_id: number; fuso_horario: string | null }>(
+/** Dono (ou administrador) em nome de quem as rotinas de cada empresa rodam. */
+export function companyOwners(companies: number[]) {
+  return runQuery<{ empresa_id: number; actor_id: number; fuso_horario: string | null }>(
     `SELECT DISTINCT ON (memberships.empresa_id) memberships.empresa_id, memberships.usuario_id AS actor_id,
        to_jsonb(tenants)->>'fuso_horario' AS fuso_horario
      FROM shared.usuarios_empresas memberships
@@ -125,6 +122,14 @@ export async function runPendingFiscalNotes(companies: number[], tempoMs = 25_00
      ORDER BY memberships.empresa_id, CASE memberships.role WHEN 'owner' THEN 0 ELSE 1 END, memberships.usuario_id`,
     [companies],
   )
+}
+
+/** A cada minuto (relógio do servidor): só as empresas com nota real aguardando o provedor ou com cancelamento pedido.
+ * Quem lista essas empresas é o relógio, pela conexão de serviço (consulta sem empresa fixa); aqui cada empresa roda
+ * no próprio contexto. Sem provedor real registrado ou sem nota pendente, não faz nada. */
+export async function runPendingFiscalNotes(companies: number[], tempoMs = 25_000) {
+  if (!companies.length || !listFiscalProviders().some((provider) => !provider.simulated)) return { empresas: 0, consultadas: 0 }
+  const tenants = await companyOwners(companies)
   let consultadas = 0
   // O minuto do relógio é dividido com o resto: o que não couber no tempo fica para o próximo.
   const ate = Date.now() + tempoMs

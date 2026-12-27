@@ -95,6 +95,13 @@ export function montarXmlNfe(e:EntradaXml):XmlMontado{
    el('xMun',limpar(end.cidade,60)),el('UF',s(end.uf)),el('CEP',digits(end.cep)),el('cPais','1058'),el('xPais','BRASIL'),el('fone',digits(dest.telefone))):'',
   el('indIEDest',nfce?9:n(dest.indicadorIE)||9),!nfce&&n(dest.indicadorIE)===1?el('IE',digits(dest.ie)):'',el('email',limpar(dest.email,60))):''
 
+ // Entrega em outro endereço (só NF-e).
+ const ent=nfce?undefined:payload.entrega as Row|undefined
+ const entrega=ent?grupo('entrega',ent.cnpj?el('CNPJ',s(ent.cnpj)):el('CPF',s(ent.cpf)),el('xNome',limpar(ent.nome,60)),el('xLgr',limpar(ent.logradouro,60)),el('nro',limpar(ent.numero,60)||'SN'),el('xCpl',limpar(ent.complemento,60)),
+  el('xBairro',limpar(ent.bairro,60)),el('cMun',digits(ent.codigoMunicipio)),el('xMun',limpar(ent.cidade,60)),el('UF',s(ent.uf)),el('CEP',digits(ent.cep)),el('cPais','1058'),el('xPais','BRASIL'),el('fone',digits(ent.telefone))):''
+ // Marketplace que intermediou a venda (indIntermed 1).
+ const inter=payload.intermediador as Row|undefined,infIntermed=inter&&n(payload.indicadorIntermediador)===1?grupo('infIntermed',el('CNPJ',s(inter.cnpj)),el('idCadIntTran',limpar(inter.cadastro,60))):''
+
  // Contador autorizado a baixar o XML: só na NF-e, quando a empresa informou ou o estado exige.
  const contador=nfce?'':limparDocumento(emitente.documento_contador)||estado.contador||''
  const autorizado=contador?grupo('autXML',contador.length===14?el('CNPJ',contador):el('CPF',contador)):''
@@ -104,7 +111,7 @@ export function montarXmlNfe(e:EntradaXml):XmlMontado{
   const quantidade=decimal(n(d.quantidade),4),unitario=decimal(n(d.valorUnitario),10),unidade=limpar(d.unidade,6)||'UN'
   return `<det nItem="${item.numero}">`+grupo('prod',el('cProd',limpar(d.codigo,60)||String(item.numero)),el('cEAN',ean),el('xProd',teste&&nfce&&item.numero===1?ITEM_HOMOLOGACAO_NFCE:limpar(d.descricao,120)),el('NCM',s(d.ncm)),el('CEST',s(d.cest)),el('cBenef',s(d.codigoBeneficio)),
     el('CFOP',s(d.cfop)),el('uCom',unidade),el('qCom',quantidade),el('vUnCom',unitario),el('vProd',valor2(n(d.valorTotal))),el('cEANTrib',ean),el('uTrib',unidade),el('qTrib',quantidade),el('vUnTrib',unitario),
-    item.frete>0?el('vFrete',valor2(item.frete)):'',item.desconto>0?el('vDesc',valor2(item.desconto)):'',el('indTot',1),el('cAtivSN',s(d.codigoAtividadeSimples)))
+    item.frete>0?el('vFrete',valor2(item.frete)):'',item.desconto>0?el('vDesc',valor2(item.desconto)):'',item.outros>0?el('vOutro',valor2(item.outros)):'',el('indTot',1),el('cAtivSN',s(d.codigoAtividadeSimples)))
    +grupo('imposto',item.tributos!==null?el('vTotTrib',valor2(item.tributos)):'',xmlIcms(item),xmlIpi(item),xmlContribuicao('PIS',item.pis),xmlContribuicao('COFINS',item.cofins),xmlDifal(item),xmlIbsCbs(item.ibscbs))
    +(exigeTotaisIbs&&!nfce?el('vItem',valor2(totalComIbsCbs(item,dia))):'')
    +(porItem&&referencia?grupo('DFeReferenciado',el('chaveAcesso',s(referencia.chaveAcesso)),el('nItem',n(referencia.nItem))):'')+'</det>'
@@ -113,7 +120,7 @@ export function montarXmlNfe(e:EntradaXml):XmlMontado{
  const t=totais
  const total=grupo('total',grupo('ICMSTot',el('vBC',valor2(t.baseIcms)),el('vICMS',valor2(t.icms)),el('vICMSDeson','0.00'),itens.some(i=>i.difal)?el('vFCPUFDest',valor2(t.fcpDestino))+el('vICMSUFDest',valor2(t.icmsDestino))+el('vICMSUFRemet','0.00'):'',
    el('vFCP','0.00'),el('vBCST',valor2(t.baseSt)),el('vST',valor2(t.st)),el('vFCPST','0.00'),el('vFCPSTRet','0.00'),el('vProd',valor2(t.produtos)),el('vFrete',valor2(t.frete)),el('vSeg','0.00'),el('vDesc',valor2(t.desconto)),el('vII','0.00'),
-   el('vIPI',valor2(t.ipi)),el('vIPIDevol','0.00'),el('vPIS',valor2(t.pis)),el('vCOFINS',valor2(t.cofins)),el('vOutro','0.00'),el('vNF',valor2(t.nota)),t.tributos!==null?el('vTotTrib',valor2(t.tributos)):''),
+   el('vIPI',valor2(t.ipi)),el('vIPIDevol','0.00'),el('vPIS',valor2(t.pis)),el('vCOFINS',valor2(t.cofins)),el('vOutro',valor2(t.outros)),el('vNF',valor2(t.nota)),t.tributos!==null?el('vTotTrib',valor2(t.tributos)):''),
   xmlTotalIbsCbs(t),exigeTotaisIbs&&!nfce?el('vNFTot',valor2(t.notaComIbsCbs)):'')
 
  const tr=(payload.transporte??{}) as Row,transportadora=tr.transportadora as Row|undefined
@@ -131,7 +138,7 @@ export function montarXmlNfe(e:EntradaXml):XmlMontado{
   el('vPag',valor2(tipo==='90'?0:t.nota)),['03','04','17'].includes(tipo)?grupo('card',el('tpIntegra',2)):'')}).join(''))
 
  const infCpl=limpar(payload.infCpl,5000),tecnico=e.responsavelTecnico===undefined?responsavelTecnico():e.responsavelTecnico,csrt=e.csrt===undefined?csrtDo(uf):e.csrt
- const xml=`<NFe xmlns="${NS}"><infNFe versao="4.00" Id="NFe${chave}">${ide}${emit}${destinatario}${autorizado}${det}${total}${transp}${cobr}${pag}`
+ const xml=`<NFe xmlns="${NS}"><infNFe versao="4.00" Id="NFe${chave}">${ide}${emit}${destinatario}${entrega}${autorizado}${det}${total}${transp}${cobr}${pag}${infIntermed}`
   +(infCpl?grupo('infAdic',el('infCpl',infCpl)):'')+(tecnico?grupo('infRespTec',el('CNPJ',tecnico.cnpj),el('xContato',tecnico.contato),el('email',tecnico.email),el('fone',tecnico.telefone),
    csrt?el('idCSRT',csrt.id)+el('hashCSRT',createHash('sha1').update(csrt.codigo+chave).digest('base64')):''):'')+'</infNFe></NFe>'
  return {chave,xml,totais,itens}

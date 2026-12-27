@@ -12,7 +12,7 @@ import { pontuarPendentes } from '@/products/crm/server/contatos/pontuacao'
 import { rodarRegrasVendas } from '@/products/crm/server/vendas/regrasVendas'
 import { enviarLembretes } from '@/products/crm/server/vendas/lembretes'
 import { runMarketingTriggers } from '@/products/crm/server/automacoes/gatilhos'
-import { avisarCanaisParados, avisarProblemas } from '@/products/crm/server/atendimento/saude'
+import { avisar, avisarCanaisParados, avisarProblemas } from '@/products/crm/server/atendimento/saude'
 
 type Part = { name: string; run: () => Promise<unknown> }
 const parts: Part[] = [
@@ -24,6 +24,16 @@ const parts: Part[] = [
     const { PENDING_FISCAL_COMPANIES_SQL } = await import('@/products/erp/server/fiscal/notasPendentes')
     const rows = await appDb.service<{ empresa_id: string }>(PENDING_FISCAL_COMPANIES_SQL)
     return erp.runPendingFiscalNotes(rows.map(row => Number(row.empresa_id)))
+  } },
+  // Lojas e marketplaces ligados ao ERP: pedidos, estoque, notas e rastreio.
+  { name: 'ecommerce', run: async () => {
+    const lojas = await import('@/products/erp/server/ecommerce/rotina')
+    return lojas.rodarLojas(await appDb.service<{ id: string; empresa_id: string }>(lojas.LOJAS_NA_HORA_SQL))
+  } },
+  { name: 'ecommerce_avisos', run: async () => {
+    if (new Date().getUTCMinutes() !== 8) return null
+    const lojas = await import('@/products/erp/server/ecommerce/rotina')
+    return avisar(appDb.service, lojas.problemasDasLojas(await appDb.service(lojas.PROBLEMAS_LOJAS_SQL)))
   } },
   { name: 'avisos_meta', run: () => retryPending({ service: appDb.service, storeMedia: mediaStore(appDb.service) }, 20) },
   // Números por QR Code: a cada 5 minutos confere se continuam ligados e avisa quem resolve se algum caiu.

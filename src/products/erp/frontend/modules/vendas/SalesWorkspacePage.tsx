@@ -361,7 +361,7 @@ export function SalesWorkspacePage({
     }
   }
 
-  async function openDetails(record: SaleRecord) {
+  async function openDetails(record: Pick<SaleRecord, "id" | "tipo_documento">) {
     setDetailsType(record.tipo_documento === "orcamento" ? "orcamento" : "venda");
     setDetailsOpen(true);
     setDetailsLoading(true);
@@ -384,6 +384,12 @@ export function SalesWorkspacePage({
       setDetailsLoading(false);
     }
   }
+
+  // ?venda=<id> (vindo dos pedidos das lojas) abre os detalhes dela, mesmo fora do período da lista.
+  const vendaDoEndereco = searchParams.get("venda");
+  useEffect(() => {
+    if (vendaDoEndereco && /^\d+$/.test(vendaDoEndereco)) void openDetails({ id: vendaDoEndereco, tipo_documento: "venda" });
+  }, [vendaDoEndereco]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function openFiscalPreflight(record: SaleRecord) {
     setFiscalOpen(true); setFiscalLoading(true); setFiscalResult(null); setError(null);

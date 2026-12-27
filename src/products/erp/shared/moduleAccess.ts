@@ -63,7 +63,7 @@ export function getErpModuleCapability(entityId: ErpConnectedModuleId, access: '
 }
 
 const SECTION_CAPABILITY: Partial<Record<string, ErpCapability>> = {
-  vendas: 'erp.vendas.visualizar', financeiro: 'erp.financeiro.visualizar', compras: 'erp.compras.visualizar', estoque: 'erp.estoque.visualizar',
+  vendas: 'erp.vendas.visualizar', ecommerce: 'erp.vendas.visualizar', financeiro: 'erp.financeiro.visualizar', compras: 'erp.compras.visualizar', estoque: 'erp.estoque.visualizar',
   cadastros: 'erp.cadastros.visualizar', relatorios: 'erp.relatorios.visualizar', dashboards: 'erp.relatorios.visualizar',
 }
 // Páginas que ficam numa área mas mostram dados de outra: além da área, pedem esta capacidade.

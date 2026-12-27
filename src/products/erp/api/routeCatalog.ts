@@ -943,6 +943,222 @@ export const ERP_API_ROUTES = [
     "transportOnlyFiscal": false
   },
   {
+    "path": "/api/erp/ecommerce/anuncios/[id]",
+    "route": "src/app/api/erp/ecommerce/anuncios/[id]/route.ts",
+    "handler": "src/products/erp/api/handlers/ecommerce/anuncio.ts",
+    "methods": [
+      "PATCH"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.vendas.gerenciar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/ecommerce/anuncios/ligar",
+    "route": "src/app/api/erp/ecommerce/anuncios/ligar/route.ts",
+    "handler": "src/products/erp/api/handlers/ecommerce/ligar.ts",
+    "methods": [
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.vendas.gerenciar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/ecommerce/anuncios",
+    "route": "src/app/api/erp/ecommerce/anuncios/route.ts",
+    "handler": "src/products/erp/api/handlers/ecommerce/anuncios.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.vendas.gerenciar",
+      "erp.vendas.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/ecommerce/canais/[id]",
+    "route": "src/app/api/erp/ecommerce/canais/[id]/route.ts",
+    "handler": "src/products/erp/api/handlers/ecommerce/canal.ts",
+    "methods": [
+      "PATCH",
+      "DELETE"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.configuracoes.gerenciar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/ecommerce/canais/[id]/sincronizar",
+    "route": "src/app/api/erp/ecommerce/canais/[id]/sincronizar/route.ts",
+    "handler": "src/products/erp/api/handlers/ecommerce/sincronizar.ts",
+    "methods": [
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.vendas.gerenciar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/ecommerce/canais",
+    "route": "src/app/api/erp/ecommerce/canais/route.ts",
+    "handler": "src/products/erp/api/handlers/ecommerce/canais.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.configuracoes.gerenciar",
+      "erp.vendas.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/ecommerce/expedicao/[id]",
+    "route": "src/app/api/erp/ecommerce/expedicao/[id]/route.ts",
+    "handler": "src/products/erp/api/handlers/ecommerce/entrega.ts",
+    "methods": [
+      "PATCH"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.vendas.gerenciar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/ecommerce/expedicao",
+    "route": "src/app/api/erp/ecommerce/expedicao/route.ts",
+    "handler": "src/products/erp/api/handlers/ecommerce/expedicao.ts",
+    "methods": [
+      "GET"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.vendas.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/ecommerce/pedidos/[id]/etiqueta",
+    "route": "src/app/api/erp/ecommerce/pedidos/[id]/etiqueta/route.ts",
+    "handler": "src/products/erp/api/handlers/ecommerce/etiqueta.ts",
+    "methods": [
+      "GET"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.vendas.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/ecommerce/pedidos/[id]",
+    "route": "src/app/api/erp/ecommerce/pedidos/[id]/route.ts",
+    "handler": "src/products/erp/api/handlers/ecommerce/pedido.ts",
+    "methods": [
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.vendas.gerenciar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/ecommerce/pedidos",
+    "route": "src/app/api/erp/ecommerce/pedidos/route.ts",
+    "handler": "src/products/erp/api/handlers/ecommerce/pedidos.ts",
+    "methods": [
+      "GET"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.vendas.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/ecommerce/repasses",
+    "route": "src/app/api/erp/ecommerce/repasses/route.ts",
+    "handler": "src/products/erp/api/handlers/ecommerce/repasses.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.financeiro.gerenciar",
+      "erp.vendas.gerenciar",
+      "erp.vendas.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/ecommerce/retorno/[plataforma]",
+    "route": "src/app/api/erp/ecommerce/retorno/[plataforma]/route.ts",
+    "handler": "src/products/erp/api/handlers/ecommerce/retorno.ts",
+    "methods": [
+      "GET"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.configuracoes.gerenciar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
     "path": "/api/erp/estoque/analise",
     "route": "src/app/api/erp/estoque/analise/route.ts",
     "handler": "src/products/erp/api/handlers/estoque-analise/index.ts",
@@ -1838,6 +2054,44 @@ export const ERP_API_ROUTES = [
     "maxBodyBytes": 1048576,
     "capabilities": [
       "erp.financeiro.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/produtos/[id]/fotos",
+    "route": "src/app/api/erp/produtos/[id]/fotos/route.ts",
+    "handler": "src/products/erp/api/handlers/produtos/fotos.ts",
+    "methods": [
+      "GET",
+      "POST",
+      "PATCH",
+      "DELETE"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.cadastros.gerenciar",
+      "erp.cadastros.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/produtos/[id]/variacoes",
+    "route": "src/app/api/erp/produtos/[id]/variacoes/route.ts",
+    "handler": "src/products/erp/api/handlers/produtos/variacoes.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.cadastros.gerenciar",
+      "erp.cadastros.visualizar"
     ],
     "permissionRule": "Capabilities vary by method; see handler.",
     "idempotency": "Business-operation rules; see handler.",

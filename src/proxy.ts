@@ -9,6 +9,8 @@ const isPublicRoute = createRouteMatcher([
   // CLI da API (arquivo estático .mjs, que o filtro de arquivos do matcher não pega).
   '/sdk/(.*)',
   '/api/crm/webhook/(.*)',
+  // Avisos das lojas (Nuvemshop, Mercado Livre, Shopee): o conector confere a assinatura e o dado é sempre buscado de novo.
+  '/api/public/canais/(.*)',
   '/api/crm/vendas/(.*)',
   '/api/crm/sair',
   // Automações (e-mail): rastreio de aberturas e cliques (token assinado) e avisos do Amazon SES (segredo no endereço).

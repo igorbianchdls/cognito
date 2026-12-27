@@ -12,6 +12,7 @@ import { ErpTaxClassificationSelect } from './ErpTaxClassificationSelect'
 import { ErpFormField, ErpFormGrid, ErpFormSection, ErpFullForm, ErpMoneyInput } from './ErpFullForm'
 import { parseRegistrationRelations, type RegistrationRelations } from '@/products/erp/shared/registrationContracts'
 import { parseErpResponse } from '@/products/erp/frontend/services/erpProfessionalClient'
+import { ProductStoreSection } from '@/products/erp/frontend/modules/cadastros/ProductStoreSection'
 import type { ErpEntityConfig, ErpEntityField } from '@/products/erp/shared/types'
 
 const COLLAPSED_SECTIONS = ['Observações', 'Pesos e dimensões', 'Outros contatos e endereços']
@@ -168,6 +169,8 @@ export function ErpFormDrawer({ config, open, onOpenChange, onSubmit, initialVal
     {hasRelations ? <ErpFormSection title="Outros contatos e endereços" collapsible defaultOpen={(relations.contatos?.length ?? 0) + (relations.enderecos?.length ?? 0) > 0}>
       <ErpRegistrationRelations value={relations} onChange={setRelations} disabled={saving} />
     </ErpFormSection> : null}
+    {config.id === 'produtos' ? initialValues?.id ? <ProductStoreSection id={String(initialValues.id)} formato={String(initialValues.formato || 'simples')} />
+      : <p className="text-[13px] text-[#5f6670]">Fotos e variações (cor, tamanho) ficam disponíveis depois de salvar o produto.</p> : null}
     {saving ? <span className="sr-only">Salvando</span> : null}
   </ErpFullForm>
 }

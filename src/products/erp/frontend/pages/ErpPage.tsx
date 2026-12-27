@@ -38,6 +38,11 @@ import { CorporateCardsPage } from '@/products/erp/frontend/modules/financeiro/C
 import { PurchaseSuggestionsPage } from '@/products/erp/frontend/modules/compras/PurchaseSuggestionsPage'
 import { StockAnalysisPage } from '@/products/erp/frontend/modules/estoque/StockAnalysisPage'
 import { LotsPage } from '@/products/erp/frontend/modules/estoque/LotsPage'
+import { AdsPage } from '@/products/erp/frontend/modules/ecommerce/AdsPage'
+import { PayoutsPage } from '@/products/erp/frontend/modules/ecommerce/PayoutsPage'
+import { ShippingPage } from '@/products/erp/frontend/modules/ecommerce/ShippingPage'
+import { StoreOrdersPage } from '@/products/erp/frontend/modules/ecommerce/StoreOrdersPage'
+import { StoresPage } from '@/products/erp/frontend/modules/ecommerce/StoresPage'
 import { SerialNumbersPage } from '@/products/erp/frontend/modules/estoque/SerialNumbersPage'
 import { ReceivedInvoicesPage } from '@/products/erp/frontend/modules/compras/ReceivedInvoicesPage'
 import { SalesWorkspacePage } from '@/products/erp/frontend/modules/vendas/SalesWorkspacePage'
@@ -121,7 +126,7 @@ function ErpPageContent({
     (sectionConfig.id === 'financeiro' && ['contas-a-pagar', 'contas-a-receber', 'extrato', 'formas-pagamento', 'orcamento', 'fechamentos', 'aprovacoes', 'fluxo-projetado', 'lembretes-cobranca', 'cartoes-corporativos'].includes(moduleConfig?.id ?? '')) ||
     (sectionConfig.id === 'cadastros' && ['centros-custo', 'unidades-medida', 'marcas'].includes(moduleConfig?.id ?? '')) ||
     (sectionConfig.id === 'vendas' && ['orcamentos', 'pedidos', 'orcamentos-servicos', 'vendas-servicos', 'contratos-produtos', 'parcelas-produtos', 'parcelas-servicos', 'notas-produto', 'ordens-servico', 'contratos','notas-fiscais', 'dados-fiscais', 'documentos-fiscais', 'regras-fiscais', 'tabelas-preco', 'gestao-comissoes', 'metas-vendas'].includes(moduleConfig?.id ?? '')) ||
-    ['compras', 'estoque'].includes(sectionConfig.id) || Boolean(entityConfig)
+    ['compras', 'estoque', 'ecommerce'].includes(sectionConfig.id) || Boolean(entityConfig)
 
   return (
     <ErpConfirmationProvider><AppShell insetClassName="h-screen overflow-hidden">
@@ -140,6 +145,8 @@ function ErpPageContent({
               ) : (
                 <DashboardRouter key={moduleConfig?.id} id={moduleConfig!.id as DashboardId} />
               )
+            ) : sectionConfig.id === 'ecommerce' ? (
+              moduleConfig?.id === 'lojas' ? <StoresPage /> : moduleConfig?.id === 'anuncios' ? <AdsPage /> : moduleConfig?.id === 'repasses' ? <PayoutsPage /> : moduleConfig?.id === 'expedicao' ? <ShippingPage /> : <StoreOrdersPage />
             ) : sectionConfig.id === 'financeiro' && moduleConfig?.id === 'aprovacoes' ? (
               <ApprovalsPage />
             ) : sectionConfig.id === 'financeiro' && moduleConfig?.id === 'fluxo-projetado' ? (

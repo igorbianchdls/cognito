@@ -5,6 +5,7 @@ import {
   IconHomeStats,
   IconPackages,
   IconReportAnalytics,
+  IconBuildingStore,
   IconShoppingBag,
 } from '@tabler/icons-react'
 
@@ -64,6 +65,17 @@ const navigation: ErpNavigationItem[] = [
       { id: 'tabelas-preco', label: 'Tabelas de preço', href: '/erp/vendas/tabelas-preco', description: 'Preços por cliente, faixa de quantidade, mínimo e desconto máximo.' },
       { id: 'metas-vendas', label: 'Metas', href: '/erp/vendas/metas-vendas', description: 'Metas de venda por mês e vendedor, com atingimento.' },
       { id: 'gestao-comissoes', label: 'Comissões', href: '/erp/vendas/gestao-comissoes', description: 'Regras, comissões liberadas e pagamento aos vendedores.' },
+    ],
+  },
+  {
+    id: 'ecommerce', label: 'Ecommerce', href: '/erp/ecommerce/pedidos-loja', icon: IconBuildingStore,
+    description: 'Lojas virtuais e marketplaces ligados ao estoque e às vendas.',
+    modules: [
+      { id: 'pedidos-loja', label: 'Pedidos', href: '/erp/ecommerce/pedidos-loja', description: 'Pedidos das lojas e a venda que saiu de cada um.' },
+      { id: 'expedicao', label: 'Expedição', href: '/erp/ecommerce/expedicao', description: 'Vendas a separar e enviar, com rastreio e etiqueta.' },
+      { id: 'anuncios', label: 'Anúncios', href: '/erp/ecommerce/anuncios', description: 'Anúncios de cada loja ligados aos produtos do ERP.' },
+      { id: 'repasses', label: 'Repasses', href: '/erp/ecommerce/repasses', description: 'Tarifas e valor líquido de cada pedido.' },
+      { id: 'lojas', label: 'Lojas', href: '/erp/ecommerce/lojas', description: 'Nuvemshop, Mercado Livre, Shopee e Amazon conectados.' },
     ],
   },
   {
@@ -190,6 +202,16 @@ export const ERP_TAB_GROUPS: ErpTabGroup[] = [
       { id: 'ordens-servico', label: 'Ordens de serviço', section: 'vendas', module: 'ordens-servico', href: '/erp/vendas/ordens-servico' },
       { id: 'parcelas', label: 'Parcelas a receber', section: 'vendas', module: 'parcelas-servicos', href: '/erp/vendas/parcelas-servicos' },
       { id: 'notas', label: 'Notas fiscais de serviço', section: 'vendas', module: 'notas-fiscais', href: '/erp/vendas/notas-fiscais' },
+    ],
+  },
+  {
+    id: 'ecommerce', label: 'Ecommerce',
+    tabs: [
+      { id: 'pedidos', label: 'Pedidos', section: 'ecommerce', module: 'pedidos-loja', href: '/erp/ecommerce/pedidos-loja' },
+      { id: 'expedicao', label: 'Expedição', section: 'ecommerce', module: 'expedicao', href: '/erp/ecommerce/expedicao' },
+      { id: 'anuncios', label: 'Anúncios', section: 'ecommerce', module: 'anuncios', href: '/erp/ecommerce/anuncios' },
+      { id: 'repasses', label: 'Repasses', section: 'ecommerce', module: 'repasses', href: '/erp/ecommerce/repasses' },
+      { id: 'lojas', label: 'Lojas', section: 'ecommerce', module: 'lojas', href: '/erp/ecommerce/lojas' },
     ],
   },
   {

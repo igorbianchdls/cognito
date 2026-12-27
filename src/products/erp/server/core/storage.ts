@@ -6,12 +6,12 @@ type DocumentFile = { bucket: string; caminho: string; nome: string }
 type Configuration = { base?: string; key?: string; send?: typeof fetch }
 
 /** Call only after resolving a document and its linked file in the current tenant. */
-export async function signErpDocumentFile(file: DocumentFile, configuration: Configuration = {}) {
+export async function signErpDocumentFile(file: DocumentFile, configuration: Configuration = {}, expiresIn = 60) {
   const { origin, key, path } = storageTarget(file, configuration)
   try {
     const response = await (configuration.send || fetch)(`${origin.origin}/storage/v1/object/sign/${path}`, {
       method: 'POST', headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ expiresIn: 60 }), cache: 'no-store', signal: AbortSignal.timeout(10000),
+      body: JSON.stringify({ expiresIn }), cache: 'no-store', signal: AbortSignal.timeout(10000),
     })
     if (!response.ok) throw new Error('Storage refused request')
     const body = await response.json() as { signedURL?: string }

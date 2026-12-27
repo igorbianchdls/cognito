@@ -90,6 +90,8 @@ async function restoreCatalog(catalog = baseCatalog, alvo = db) {
   // Migração que ainda não está na estrutura da produção guardada (some daqui quando o catálogo for gerado de novo).
   if (catalog === baseCatalog && !(await db.query("SELECT 1 FROM information_schema.columns WHERE table_schema='erp' AND table_name='configuracoes_fiscais' AND column_name='documento_contador'")).rows.length)
     await db.exec(readFileSync(new URL('supabase/migrations/20261229100000_erp_documento_contador.sql', root), 'utf8'));
+  if (catalog === baseCatalog && !(await db.query("SELECT 1 FROM information_schema.tables WHERE table_schema='erp' AND table_name='canais_venda'")).rows.length)
+    await db.exec(readFileSync(new URL('supabase/migrations/20270101100000_erp_ecommerce.sql', root), 'utf8'));
 }
 
 

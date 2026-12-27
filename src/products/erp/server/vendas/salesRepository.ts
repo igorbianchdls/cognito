@@ -10,7 +10,7 @@ import { runQuery, runErpSystemEffects, withTransaction, type SQLClient } from '
 import { erpToday } from '@/products/erp/server/core/businessDate'
 import { syncDiscountApproval } from '../core/approvalsRepository'
 import { assertSaleStock } from '../core/companySettings'
-import { assertCustomerCredit, assertDiscountLimit, assertTablePriceRules, cancelSaleCommissions, generateSaleCommissions, resolvePriceTable, saleSeller, saleTransport, sellerRules, tablePrice, type TablePrice } from '@/products/erp/server/vendas/commercialRules'
+import { assertCustomerCredit, assertDiscountLimit, assertTablePriceRules, cancelSaleCommissions, generateSaleCommissions, resolvePriceTable, saleSeller, saleDelivery, saleTransport, sellerRules, tablePrice, type TablePrice } from '@/products/erp/server/vendas/commercialRules'
 import { nextDocumentNumber } from '@/products/erp/server/core/documentNumbers'
 import { assertErpPeriodOpen } from '@/products/erp/server/contabilidade/periodRepository'
 import {
@@ -138,7 +138,7 @@ export async function listErpSalesCatalogs(tenantId: number) {
     runQuery(`SELECT id::text, nome, documento FROM erp.entidades
       WHERE empresa_id = $1 AND eh_vendedor = true AND ativo = true AND excluido_em IS NULL ORDER BY nome`, [tenantId]),
     runQuery(`SELECT id::text, nome, COALESCE(sku, codigo, '') AS codigo, COALESCE(unidade_medida, 'UN') AS unidade, preco_venda AS valor_padrao
-      FROM erp.produtos WHERE empresa_id = $1 AND ativo = true AND excluido_em IS NULL ORDER BY nome LIMIT 50`, [tenantId]),
+      FROM erp.produtos WHERE empresa_id = $1 AND ativo = true AND excluido_em IS NULL AND formato <> 'com_variacoes' ORDER BY nome LIMIT 50`, [tenantId]),
     runQuery(`SELECT id::text, nome, COALESCE(codigo, '') AS codigo, 'UN'::text AS unidade, preco AS valor_padrao
       FROM erp.servicos WHERE empresa_id = $1 AND ativo = true AND excluido_em IS NULL ORDER BY nome LIMIT 50`, [tenantId]),
     runQuery(`SELECT categorias.id::text, COALESCE(pai.nome || ' › ', '') || categorias.nome AS nome FROM erp.categorias categorias LEFT JOIN erp.categorias pai ON pai.empresa_id = categorias.empresa_id AND pai.id = categorias.categoria_pai_id WHERE categorias.empresa_id = $1 AND categorias.tipo = 'receita' AND categorias.ativo = true AND categorias.excluido_em IS NULL AND ${FINANCIAL_CATEGORY_LEAF_SQL} ORDER BY 2`, [tenantId]),
@@ -710,6 +710,7 @@ export async function createSaleRecord(client: SQLClient, input: CreateInput) {
   // Tabela de preço (informada, do cliente ou padrão) e dados de transporte para a NF-e.
   const priceTableId = await resolvePriceTable(client, input.tenantId, customerId, input.values.tabela_preco_id, saleDate)
   const transport = await saleTransport(client, input.tenantId, input.values)
+  const delivery = saleDelivery(input.values)
 
   const rawItems = Array.isArray(input.values.itens) && input.values.itens.length > 0
     ? input.values.itens as Record<string, unknown>[]
@@ -743,10 +744,11 @@ export async function createSaleRecord(client: SQLClient, input: CreateInput) {
     const catalog = await client.query(
       tipo === 'servico'
         ? `SELECT nome, custo, preco AS preco_catalogo FROM erp.servicos WHERE empresa_id = $1 AND id = $2 AND ativo = true AND excluido_em IS NULL`
-        : `SELECT nome, custo, preco_venda AS preco_catalogo FROM erp.produtos WHERE empresa_id = $1 AND id = $2 AND ativo = true AND excluido_em IS NULL`,
+        : `SELECT nome, custo, preco_venda AS preco_catalogo, formato FROM erp.produtos WHERE empresa_id = $1 AND id = $2 AND ativo = true AND excluido_em IS NULL`,
       [input.tenantId, itemId],
     )
     if (!catalog.rows[0]) throw new ErpDomainError('VALIDATION_ERROR', `Item ${index + 1} não encontrado.`)
+    if (catalog.rows[0].formato === 'com_variacoes') throw new ErpDomainError('VALIDATION_ERROR', `Item ${index + 1}: escolha a variação (cor, tamanho) de "${catalog.rows[0].nome}".`)
     // Sem valor informado, vale o preço da tabela (faixa de quantidade) ou o do cadastro.
     const listed: TablePrice | null = await tablePrice(client, input.tenantId, priceTableId, tipo, itemId, quantity, Number(catalog.rows[0].preco_catalogo ?? 0))
     const unitValue = positiveMoney(raw.valor_unitario) || (listed ? listed.preco : 0) || positiveMoney(catalog.rows[0].preco_catalogo)
@@ -897,9 +899,11 @@ export async function createSaleRecord(client: SQLClient, input: CreateInput) {
   const saleId = Number(saleResult.rows[0]?.id)
   await client.query(
     `UPDATE erp.vendas SET tabela_preco_id = $3, transportadora_id = $4, modalidade_frete = $5, volumes = $6, especie_volumes = $7,
-       peso_bruto = $8, peso_liquido = $9 WHERE empresa_id = $1 AND id = $2`,
+       peso_bruto = $8, peso_liquido = $9, entrega_endereco = $10::jsonb, presenca_comprador = $11, intermediador_cnpj = $12, intermediador_id = $13
+     WHERE empresa_id = $1 AND id = $2`,
     [input.tenantId, saleId, priceTableId, transport.transportadoraId, transport.modalidadeFrete, transport.volumes,
-      transport.especieVolumes, transport.pesoBruto, transport.pesoLiquido],
+      transport.especieVolumes, transport.pesoBruto, transport.pesoLiquido, delivery.endereco ? JSON.stringify(delivery.endereco) : null,
+      delivery.presenca, delivery.intermediadorCnpj, delivery.intermediadorId],
   )
   await client.query("UPDATE erp.vendas SET metadata=metadata || jsonb_build_object('commercialRequest',$3::jsonb) WHERE empresa_id=$1 AND id=$2",[input.tenantId,saleId,JSON.stringify(input.values)])
 
@@ -984,6 +988,9 @@ export async function updateErpSaleDraft(input: {
          cobranca_whatsapp = source.cobranca_whatsapp, tabela_preco_id = source.tabela_preco_id,
          transportadora_id = source.transportadora_id, modalidade_frete = source.modalidade_frete, volumes = source.volumes,
          especie_volumes = source.especie_volumes, peso_bruto = source.peso_bruto, peso_liquido = source.peso_liquido,
+         -- A tela de venda não edita estes: sem valor novo, ficam os que a venda já tinha.
+         entrega_endereco = coalesce(source.entrega_endereco, target.entrega_endereco), presenca_comprador = coalesce(source.presenca_comprador, target.presenca_comprador),
+         intermediador_cnpj = coalesce(source.intermediador_cnpj, target.intermediador_cnpj), intermediador_id = coalesce(source.intermediador_id, target.intermediador_id),
          versao = target.versao + 1, atualizado_por = $5
        FROM erp.vendas AS source
        WHERE target.empresa_id = $1 AND target.id = $2 AND source.empresa_id = target.empresa_id
