@@ -181,7 +181,7 @@ export const ERP_TAB_GROUPS: ErpTabGroup[] = [
     ],
   },
   {
-    // Produtos e serviços juntos; cada aba tem o filtro Todos | Produtos | Serviços (?item=), menos a de OS.
+    // Produtos e serviços juntos; cada aba tem o filtro Todos | Produtos | Serviços (?item=), menos OS, Comissões e Metas.
     id: 'todas-vendas', label: 'Vendas', keepParam: 'item',
     tabs: [
       { id: 'orcamentos', label: 'Orçamentos', section: 'vendas', module: 'todos-orcamentos', href: '/erp/vendas/todos-orcamentos' },
@@ -190,6 +190,8 @@ export const ERP_TAB_GROUPS: ErpTabGroup[] = [
       { id: 'ordens-servico', label: 'Ordens de serviço', section: 'vendas', module: 'todas-ordens', href: '/erp/vendas/todas-ordens' },
       { id: 'parcelas', label: 'Parcelas a receber', section: 'vendas', module: 'todas-parcelas', href: '/erp/vendas/todas-parcelas' },
       { id: 'notas', label: 'Notas fiscais', section: 'vendas', module: 'todas-notas', href: '/erp/vendas/todas-notas' },
+      { id: 'comissoes', label: 'Comissões', section: 'vendas', module: 'gestao-comissoes', href: '/erp/vendas/gestao-comissoes' },
+      { id: 'metas', label: 'Metas', section: 'vendas', module: 'metas-vendas', href: '/erp/vendas/metas-vendas' },
     ],
   },
   {
@@ -212,13 +214,6 @@ export const ERP_TAB_GROUPS: ErpTabGroup[] = [
       { id: 'ordens-servico', label: 'Ordens de serviço', section: 'vendas', module: 'ordens-servico', href: '/erp/vendas/ordens-servico' },
       { id: 'parcelas', label: 'Parcelas a receber', section: 'vendas', module: 'parcelas-servicos', href: '/erp/vendas/parcelas-servicos' },
       { id: 'notas', label: 'Notas fiscais de serviço', section: 'vendas', module: 'notas-fiscais', href: '/erp/vendas/notas-fiscais' },
-    ],
-  },
-  {
-    id: 'comissoes-metas', label: 'Comissões e metas',
-    tabs: [
-      { id: 'comissoes', label: 'Comissões', section: 'vendas', module: 'gestao-comissoes', href: '/erp/vendas/gestao-comissoes' },
-      { id: 'metas', label: 'Metas', section: 'vendas', module: 'metas-vendas', href: '/erp/vendas/metas-vendas' },
     ],
   },
   {

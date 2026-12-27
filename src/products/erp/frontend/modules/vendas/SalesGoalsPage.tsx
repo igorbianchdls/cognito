@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { ErpKpiCards, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { ErpActionBar, ErpEmptyState, ErpFilterBar, ErpFilterField, ErpRowActions, ErpSelectField } from '@/products/erp/frontend/components/ErpListControls'
 import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone'
+import { useErpConfirmation } from '@/products/erp/frontend/components/ErpConfirmation'
 import { DialogActions, DialogError, ErrorBanner, Field, NativeSelect, currency, erpJson, errorMessage, inputClass, toNumber, type Option } from './commercialUi'
 
 type Goal = { mes: string; vendedor: string; vendedor_id?: string | null; meta: string; realizado: string; atingimento_percentual: string | null }
@@ -31,6 +32,13 @@ export function SalesGoalsPage() {
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState<GoalDraft | null>(null)
 
+  const confirmAction = useErpConfirmation()
+  async function remove(goal: Goal) {
+    if (!(await confirmAction({ title: 'Apagar meta', description: 'A meta deste mês deixa de aparecer aqui e no CRM. As vendas não mudam.', details: `${goal.vendedor} · ${goal.mes.slice(5)}/${goal.mes.slice(0, 4)} · ${currency(goal.meta)}`, confirmLabel: 'Apagar meta', destructive: true }))) return
+    try { await erpJson('/api/erp/metas-vendas', { method: 'POST', body: { values: { mes: goal.mes.slice(0, 7), vendedor_id: goal.vendedor_id ? Number(goal.vendedor_id) : null, valor: null } } }); await load() }
+    catch (removeError) { setError(errorMessage(removeError, 'Não foi possível apagar a meta.')) }
+  }
+
   const load = useCallback(async () => {
     setLoading(true); setError(null)
     try {
@@ -48,7 +56,7 @@ export function SalesGoalsPage() {
   const sellerNames = [...new Set(records.map(goal => goal.vendedor))].map(name => [name, name] as [string, string])
 
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
-    <ErpWorkspaceHeader section="Comissões e metas" title="Metas de venda" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
+    <ErpWorkspaceHeader section="Vendas" title="Metas de venda" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
     <ErpActionBar actions={[{ label: 'Definir meta', primary: true, icon: <Plus className="size-4" />, onClick: () => setOpen({ mes: erpClientToday().slice(0, 7), vendedor_id: '', valor: '' }) }]} />
     <ErpFilterBar>
       <ErpFilterField label="Ano"><div className="erp-period">
@@ -71,7 +79,7 @@ export function SalesGoalsPage() {
               <TableCell>{row.mes.slice(5)}/{row.mes.slice(0, 4)}</TableCell><TableCell className="font-medium">{row.vendedor}</TableCell>
               <TableCell className="text-right tabular-nums">{currency(row.meta)}</TableCell><TableCell className="text-right tabular-nums">{currency(row.realizado)}</TableCell>
               <TableCell><div className="flex items-center gap-2"><div className="h-2 flex-1 overflow-hidden rounded bg-gray-100"><div className={`h-full ${pct >= 100 ? 'bg-emerald-500' : 'bg-[#c9f20a]'}`} style={{ width: `${Math.min(100, pct)}%` }} /></div><span className="w-14 text-right text-sm tabular-nums">{pct.toLocaleString('pt-BR')}%</span></div></TableCell>
-              <TableCell className="text-right"><ErpRowActions items={[{ label: 'Alterar meta', onClick: () => setOpen({ mes: row.mes.slice(0, 7), vendedor_id: row.vendedor_id ?? sellers.find(item => item.nome === row.vendedor)?.id ?? '', valor: String(Number(row.meta)) }) }]} /></TableCell>
+              <TableCell className="text-right"><ErpRowActions items={[{ label: 'Alterar meta', onClick: () => setOpen({ mes: row.mes.slice(0, 7), vendedor_id: row.vendedor_id ?? '', valor: String(Number(row.meta)) }) }, { label: 'Apagar meta', destructive: true, onClick: () => void remove(row) }]} /></TableCell>
             </TableRow> })}
       </TableBody></Table></div>
     {open ? <GoalDialog initial={open} sellers={sellers} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); void load() }} /> : null}

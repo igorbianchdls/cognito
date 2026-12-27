@@ -20,7 +20,7 @@ grant usage on schema auth, storage to anon, authenticated, service_role;
 grant all on storage.objects to anon, authenticated, service_role;
 grant select on storage.buckets to anon, authenticated, service_role;
 create schema shared;
-create table shared.empresas (id bigint primary key, clerk_organization_id text, status text not null default 'active');
+create table shared.empresas (id bigint primary key, clerk_organization_id text, status text not null default 'active', categoria text not null default 'atendimento');
 create table shared.usuarios (id bigint primary key, clerk_user_id text);
 create table shared.usuarios_empresas (empresa_id bigint, usuario_id bigint, role text, status text, suspenso_localmente boolean default false);
 insert into shared.empresas values (1,'org_A','active'),(2,'org_B','active'),(3,'org_OFF','disabled');

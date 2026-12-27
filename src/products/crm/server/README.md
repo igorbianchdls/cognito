@@ -14,7 +14,7 @@ Organizado por domínio desde dezembro de 2026. Antes de criar um arquivo, veja 
 
 ## Operações (API v1, conector, CLI)
 
-Cada pasta tem o seu `operacoes.ts` com as operações do domínio: `atendimento/` (conversas, base de conhecimento), `contatos/` (contatos, empresas, campos, pontuação, segmentos), `vendas/` (funis, negócios, atividades; e `operacoesPacote.ts` com regras, formulários, preferências, metas e o relatório de vendas), `relatorios/`, `integracoes/` (ERP e webhooks de saída). Operação nova entra na pasta do domínio e na lista de `api/operacoes.ts`.
+Cada pasta tem o seu `operacoes.ts` com as operações do domínio: `atendimento/` (conversas, base de conhecimento), `contatos/` (contatos, empresas, campos, pontuação, segmentos), `vendas/` (funis, negócios, atividades; e `operacoesPacote.ts` com regras, formulários, preferências, metas (com o ERP, a meta é a dele, `erp.metas_vendas`; `crm.goals` só nas empresas sem ERP) e o relatório de vendas), `relatorios/`, `integracoes/` (ERP e webhooks de saída). Operação nova entra na pasta do domínio e na lista de `api/operacoes.ts`.
 
 ## Tabelas (schema `crm`) por domínio
 

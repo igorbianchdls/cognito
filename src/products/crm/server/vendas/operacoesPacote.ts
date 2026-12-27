@@ -6,7 +6,8 @@ import { CAMPOS_PADRAO } from './formularios'
 import { period } from '../relatorios/reports'
 import { GATILHOS } from './regrasVendas'
 import type { DepsCrm, OperacaoCrm } from '../api/operacao'
-import { ponteErpPadrao } from '../integracoes/erp'
+import { ponteErpPadrao, type PonteErp } from '../integracoes/erp'
+import { isCategoria, secoesPorCategoria } from '@/products/plataforma/shared/categorias'
 
 type Exec<E> = { p: Person; e: E; origem: string; d: DepsCrm }
 function op<S extends z.AnyZodObject>(o: Omit<OperacaoCrm, 'entrada' | 'executar' | 'impacto'> & { entrada: () => S
@@ -19,6 +20,15 @@ const escrevendo = <T>(x: Exec<unknown>, fn: (q: Query) => Promise<T>) => x.d.db
 const invalido = (m: string) => new InboxError('INVALID', m, 400)
 const r2 = (v: unknown) => Math.round(Number(v ?? 0) * 100) / 100
 const mesDe = (s: string) => { if (!/^\d{4}-\d{2}$/.test(s)) throw invalido('Mês no formato AAAA-MM.'); return `${s}-01` }
+
+/**
+ * Onde fica a meta da empresa: no ERP, quando a categoria dela tem o ERP (uma meta só para os dois produtos, com o
+ * realizado das vendas confirmadas); senão no CRM, com os negócios ganhos.
+ */
+async function metasNoErp(d: DepsCrm, orgId: string): Promise<NonNullable<PonteErp['metas']> | null> {
+  const [e] = await d.db.service<{ categoria: string | null }>('SELECT categoria FROM shared.empresas WHERE clerk_organization_id = $1', [orgId])
+  return isCategoria(e?.categoria) && secoesPorCategoria[e.categoria].includes('vendas') ? (d.erp ?? ponteErpPadrao).metas ?? null : null
+}
 
 const acao = () => z.discriminatedUnion('tipo', [
   z.object({ tipo: z.literal('criar_atividade'), atividade: z.enum(['tarefa', 'ligacao', 'reuniao', 'email', 'visita', 'mensagem']).describe('Tipo da atividade.'),
@@ -128,10 +138,17 @@ export const OPERACOES_VENDAS: OperacaoCrm[] = [
     }) }),
 
   op({ id: 'metas.listar', ferramenta: 'crm_metas', grupo: 'Gestão', titulo: 'Metas de vendas', metodo: 'GET', caminho: '/metas', escopo: 'leitura',
-    descricao: 'As metas do mês (da empresa e por vendedor) com o realizado (valor dos negócios ganhos no mês) e o percentual.',
+    descricao: 'As metas do mês (da empresa e por vendedor) com o realizado e o percentual. Com o ERP (fonte "erp"), é a mesma meta do ERP e o realizado são as vendas confirmadas, por vendedor do ERP; só com o CRM (fonte "crm"), são os negócios ganhos, por pessoa.',
     entrada: () => z.object({ mes: z.string().regex(/^\d{4}-\d{2}$/).optional().describe('Mês AAAA-MM (padrão: o atual).') }).strict(),
-    executar: x => comoPessoa(x, async q => {
+    executar: async x => {
       const mes = mesDe(x.e.mes ?? new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 7))
+      const erp = await metasNoErp(x.d, x.p.orgId)
+      if (erp) {
+        const m = await erp.ler(x.p, mes.slice(0, 7))
+        const linha = <L extends { meta: number | null; percentual: number | null }>(l: L) => ({ ...l, meta: l.meta ?? undefined, percentual: l.percentual ?? undefined })
+        return { mes: mes.slice(0, 7), fonte: 'erp', empresa: m.empresa ? linha(m.empresa) : undefined, vendedores: m.vendedores.map(linha) }
+      }
+      return comoPessoa(x, async q => {
       const linhas = await q<{ user_id: string | null; meta: string | null; realizado: string | null; ganhos: number }>(`
         WITH g AS (SELECT d.owner, d.value FROM crm.deals d JOIN crm.pipeline_stages s ON s.id = d.stage_id
           WHERE d.workspace_id = $1 AND s.kind = 'ganho' AND (d.closed_at AT TIME ZONE 'America/Sao_Paulo') >= $2::date AND (d.closed_at AT TIME ZONE 'America/Sao_Paulo') < ($2::date + interval '1 month'))
@@ -147,13 +164,14 @@ export const OPERACOES_VENDAS: OperacaoCrm[] = [
         por.set(k, atual)
       }
       const empresa = por.get('__empresa__') ?? { realizado: 0, ganhos: 0 }
-      return { mes: mes.slice(0, 7), empresa: { meta: empresa.meta, realizado: r2(empresa.realizado), negocios_ganhos: empresa.ganhos, percentual: empresa.meta ? Math.round(empresa.realizado / empresa.meta * 1000) / 10 : undefined },
+      return { mes: mes.slice(0, 7), fonte: 'crm', empresa: { meta: empresa.meta, realizado: r2(empresa.realizado), negocios_ganhos: empresa.ganhos, percentual: empresa.meta ? Math.round(empresa.realizado / empresa.meta * 1000) / 10 : undefined },
         vendedores: [...por.entries()].filter(([k]) => k !== '__empresa__').map(([k, v]) => ({ responsavel_id: k, meta: v.meta, realizado: r2(v.realizado), negocios_ganhos: v.ganhos,
           percentual: v.meta ? Math.round(v.realizado / v.meta * 1000) / 10 : undefined })).sort((a, b) => b.realizado - a.realizado) }
-    }) }),
+      })
+    } }),
 
   op({ id: 'vendas.painel_vendedor', ferramenta: 'crm_painel_vendedor', grupo: 'Gestão', titulo: 'Painel do vendedor', metodo: 'GET', caminho: '/painel-vendedor', escopo: 'leitura',
-    descricao: 'O mês do vendedor num lugar só: no CRM, a meta, os negócios ganhos, os abertos com previsão no mês (valor e ponderado) e os atrasados; no ERP (quando a pessoa tem acesso), vendido, meta, quanto falta, previsão do mês, comissão prevista, orçamentos abertos e o ranking da equipe. Sem responsável, é o da pessoa conectada.',
+    descricao: 'O mês do vendedor num lugar só: no CRM, os negócios ganhos (e a meta, quando a empresa não usa o ERP), os abertos com previsão no mês (valor e ponderado) e os atrasados; no ERP (quando a pessoa tem acesso), vendido, meta, quanto falta, previsão do mês, comissão prevista, orçamentos abertos e o ranking da equipe. Sem responsável, é o da pessoa conectada.',
     entrada: () => z.object({ mes: z.string().regex(/^\d{4}-\d{2}$/).optional().describe('Mês AAAA-MM (padrão: o atual).'),
       responsavel: z.string().max(80).optional().describe('Pessoa do CRM: "eu" (padrão) ou o id da pessoa.'),
       vendedor_id: z.number().int().positive().optional().describe('Vendedor do ERP (buscar_cadastros tipo vendedores); padrão: o ligado à pessoa conectada.') }).strict(),
@@ -161,6 +179,7 @@ export const OPERACOES_VENDAS: OperacaoCrm[] = [
       const mesTxt = x.e.mes ?? new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 7)
       const mes = mesDe(mesTxt)
       const dono = !x.e.responsavel || x.e.responsavel === 'eu' ? x.p.userId : x.e.responsavel
+      const noErp = Boolean(await metasNoErp(x.d, x.p.orgId))
       const crm = await comoPessoa(x, async q => {
         const [t] = await q<{ meta: string | null; ganhos: number; ganho: string | null; abertos: number; aberto: string | null; ponderado: string | null; atrasados: number; atrasado: string | null }>(`
           WITH d AS (SELECT d.value, d.expected_close, d.closed_at, s.kind, coalesce(s.probability, 50) AS prob FROM crm.deals d JOIN crm.pipeline_stages s ON s.id = d.stage_id
@@ -173,7 +192,8 @@ export const OPERACOES_VENDAS: OperacaoCrm[] = [
             (SELECT sum(value * prob / 100.0) FROM d WHERE kind = 'aberto' AND expected_close >= $2::date AND expected_close < ($2::date + interval '1 month'))::text AS ponderado,
             (SELECT count(*) FROM d WHERE kind = 'aberto' AND expected_close < $2::date)::int AS atrasados,
             (SELECT sum(value) FROM d WHERE kind = 'aberto' AND expected_close < $2::date)::text AS atrasado`, [x.p.orgId, mes, dono])
-        const meta = t.meta === null ? undefined : Number(t.meta)
+        // Com o ERP a meta é uma só e vem no painel do ERP.
+        const meta = noErp || t.meta === null ? undefined : Number(t.meta)
         const ganho = r2(t.ganho)
         return { responsavel_id: dono, meta, negocios_ganhos: t.ganhos, valor_ganho: ganho, percentual: meta ? Math.round(ganho / meta * 1000) / 10 : undefined,
           falta: meta ? r2(Math.max(0, meta - ganho)) : undefined,
@@ -187,22 +207,39 @@ export const OPERACOES_VENDAS: OperacaoCrm[] = [
         catch (e) { aviso_erp = e instanceof Error ? e.message : 'ERP indisponível.' }
         if (!erp && !aviso_erp) aviso_erp = 'Sem acesso ao ERP desta empresa.'
       }
-      return { mes: mesTxt, crm, erp, ...(aviso_erp ? { aviso_erp } : {}), link: `${x.origem}/crm/painel-vendedor` }
+      return { mes: mesTxt, fonte_meta: noErp ? 'erp' : 'crm', crm, erp, ...(aviso_erp ? { aviso_erp } : {}), link: `${x.origem}/crm/painel-vendedor` }
     } }),
 
   op({ id: 'metas.salvar', ferramenta: 'crm_definir_metas', grupo: 'Gestão', titulo: 'Definir metas do mês', metodo: 'PUT', caminho: '/metas', escopo: 'escrita',
-    descricao: 'Define a meta de vendas do mês da empresa e/ou de cada vendedor (valor ganho em reais). Valor null apaga a meta.',
+    descricao: 'Define a meta de vendas do mês da empresa e/ou de cada vendedor, em reais. Valor null apaga a meta. Com o ERP, grava a meta do ERP (a mesma das duas telas) e o vendedor pode ir por vendedor_id (de crm_metas) ou por responsavel_id, quando o cadastro de vendedor tem o e-mail da pessoa.',
     entrada: () => z.object({ mes: z.string().regex(/^\d{4}-\d{2}$/).describe('Mês AAAA-MM.'), empresa: z.number().min(0).max(1e12).nullable().optional().describe('Meta da empresa.'),
-      vendedores: z.array(z.object({ responsavel_id: z.string().min(3).max(80).describe('Id da pessoa.'), meta: z.number().min(0).max(1e12).nullable().describe('Meta.') }).strict()).max(200).optional().describe('Metas por pessoa.') }).strict(),
-    executar: x => escrevendo(x, async q => {
-      const mes = mesDe(x.e.mes)
-      const itens: [string | null, number | null][] = [...(x.e.empresa !== undefined ? [[null, x.e.empresa] as [null, number | null]] : []), ...(x.e.vendedores ?? []).map(v => [v.responsavel_id, v.meta] as [string, number | null])]
+      vendedores: z.array(z.object({ responsavel_id: z.string().min(3).max(80).optional().describe('Id da pessoa.'), vendedor_id: z.number().int().positive().optional().describe('Vendedor do ERP (empresas com o ERP).'), meta: z.number().min(0).max(1e12).nullable().describe('Meta.') }).strict()).max(200).optional().describe('Metas por pessoa.') }).strict(),
+    executar: async x => {
+      const mes = mesDe(x.e.mes), pessoas = x.e.vendedores ?? []
+      if (pessoas.some(v => !v.responsavel_id === !v.vendedor_id)) throw invalido('Informe responsavel_id ou vendedor_id em cada vendedor (um só).')
+      const erp = await metasNoErp(x.d, x.p.orgId)
+      if (erp) {
+        const mapa = pessoas.some(v => v.responsavel_id) ? new Map((await erp.ler(x.p, x.e.mes)).vendedores.map(v => [v.responsavel_id, Number(v.vendedor_id)])) : new Map<string | undefined, number>()
+        // Resolve todos antes de gravar, para não salvar pela metade.
+        const itens = pessoas.map(v => {
+          const vendedor = v.vendedor_id ?? mapa.get(v.responsavel_id)
+          if (!vendedor) throw invalido('Esta pessoa não é vendedor no ERP. Cadastre o vendedor com o mesmo e-mail dela, ou use vendedor_id.')
+          return [vendedor, v.meta] as [number | null, number | null]
+        })
+        if (x.e.empresa !== undefined) itens.unshift([null, x.e.empresa])
+        for (const [vendedor, valor] of itens) await erp.salvar(x.p, x.e.mes, vendedor, valor || null)
+        return { metas: itens.length, fonte: 'erp' }
+      }
+      if (pessoas.some(v => v.vendedor_id)) throw invalido('vendedor_id é do ERP; nesta empresa use responsavel_id.')
+      return escrevendo(x, async q => {
+      const itens: [string | null, number | null][] = [...(x.e.empresa !== undefined ? [[null, x.e.empresa] as [null, number | null]] : []), ...pessoas.map(v => [v.responsavel_id!, v.meta] as [string, number | null])]
       for (const [quem, valor] of itens) {
         if (valor === null) await q('DELETE FROM crm.goals WHERE workspace_id = $1 AND month = $2 AND user_id IS NOT DISTINCT FROM $3', [x.p.orgId, mes, quem])
         else await q(`INSERT INTO crm.goals (workspace_id, month, user_id, value) VALUES ($1, $2, $3, $4) ON CONFLICT (workspace_id, month, user_id) DO UPDATE SET value = excluded.value`, [x.p.orgId, mes, quem, valor])
       }
-      return { metas: itens.length }
-    }) }),
+      return { metas: itens.length, fonte: 'crm' }
+      })
+    } }),
 
   op({ id: 'relatorio.vendas', ferramenta: 'crm_relatorio_vendas', grupo: 'Relatórios', titulo: 'Relatório de vendas', metodo: 'GET', caminho: '/relatorio/vendas', escopo: 'leitura',
     descricao: 'Do período: conversão por etapa do funil (quantos negócios criados chegaram a cada etapa), taxa de ganho, tempo médio até fechar, valor ganho, desempenho por vendedor (criados, ganhos, perdidos, valor, taxa, atividades concluídas) e motivos de perda.',

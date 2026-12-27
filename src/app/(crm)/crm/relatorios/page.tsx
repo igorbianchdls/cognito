@@ -7,7 +7,7 @@ export const metadata = { title: 'Relatórios · CRM · Otto' }
 
 export default function ReportsPage() {
   return <Suspense>
-    <Page title="Relatórios" subtitle="Vendas e metas do time, e o atendimento, as automações e os disparos.">
+    <Page title="Relatórios" subtitle="As vendas do time, e o atendimento, as automações e os disparos.">
       <RelatorioVendas />
     </Page>
     <ReportsView />

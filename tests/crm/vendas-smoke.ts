@@ -216,6 +216,26 @@ async function database(url: string) {
       await rodar(dona, 'metas.salvar', { mes, empresa: null })
       assert.equal((await rodar(dona, 'metas.listar', { mes })).empresa.meta, undefined)
     })
+
+    await check('metas com o ERP: uma só, guardada no ERP; no CRM não se grava nem se mostra outra', async () => {
+      const mes = '2026-11', gravadas: unknown[] = []
+      const linha = (meta: number | null) => ({ meta, realizado: 500, vendas: 1, percentual: meta ? 50 : null })
+      const erp = { criarCliente: async () => ({ id: 1 }), lerCliente: async () => null, criarVenda: async () => ({ id: 1 }), painelVendedor: async () => ({ painel: { meta: 1000 }, equipe: [] }),
+        metas: { ler: async () => ({ empresa: linha(1000), vendedores: [{ ...linha(null), vendedor_id: '7', nome: 'Vend', responsavel_id: vend.userId }] }),
+          salvar: async (_p: Quem, m: string, v: number | null, valor: number | null) => { gravadas.push([m, v, valor]) } } }
+      await rodar(dona, 'metas.salvar', { mes, empresa: 10 })
+      assert.equal((await rodar(dona, 'metas.listar', { mes }, { erp })).fonte, 'crm', 'empresa só com CRM não usa o ERP')
+      await sql(`UPDATE shared.empresas SET categoria = 'completo' WHERE id = $1`, [e])
+      const m = await rodar(dona, 'metas.listar', { mes }, { erp })
+      assert.deepEqual([m.fonte, m.empresa.meta, m.vendedores[0].nome, m.vendedores[0].meta], ['erp', 1000, 'Vend', undefined])
+      await rodar(dona, 'metas.salvar', { mes, empresa: 2000, vendedores: [{ responsavel_id: vend.userId, meta: 300 }, { vendedor_id: 8, meta: null }] }, { erp })
+      assert.deepEqual(gravadas, [[mes, null, 2000], [mes, 7, 300], [mes, 8, null]])
+      await assert.rejects(rodar(dona, 'metas.salvar', { mes, empresa: 1, vendedores: [{ responsavel_id: vend2.userId, meta: 1 }] }, { erp }), /não é vendedor no ERP/)
+      assert.equal(gravadas.length, 3, 'nada pela metade')
+      const painel = await rodar(vend, 'vendas.painel_vendedor', { mes }, { erp })
+      assert.deepEqual([painel.fonte_meta, painel.crm.meta, painel.erp.painel.meta], ['erp', undefined, 1000])
+      assert.equal(Number((await sql('SELECT value FROM crm.goals WHERE workspace_id = $1 AND month = $2 AND user_id IS NULL', [org, mes + '-01']))[0].value), 10, 'a do CRM fica como estava')
+    })
   } finally {
     for (const t of ['deal_rules', 'forms', 'goals', 'views', 'tasks', 'deals', 'pipelines', 'segments', 'channels', 'contacts', 'tags', 'settings', 'companies'])
       await sql(`DELETE FROM crm.${t} WHERE workspace_id = $1`, [org])

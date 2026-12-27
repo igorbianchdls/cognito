@@ -1,5 +1,5 @@
 'use client'
-// Painel do vendedor (no CRM): o mês da pessoa nos negócios do CRM (meta, ganhos, abertos com previsão no mês,
+// Painel do vendedor (no CRM): o mês da pessoa nos negócios do CRM (ganhos, meta quando não há ERP, abertos com previsão no mês,
 // atrasados) e, quando ela tem acesso ao ERP, as vendas de lá (vendido, meta, comissão prevista, orçamentos e o
 // ranking da equipe). Uma chamada só: crm_painel_vendedor, que busca o ERP como a própria pessoa.
 import { useState } from 'react'
@@ -9,7 +9,7 @@ import { dinheiro, data, useCrm, useMembros } from '../api'
 type Equipe = { posicao: number; vendedor_id: string; nome: string; vendido: number; vendas: number; meta: number | null; atingido_pct: number | null; comissao_prevista: number }
 type PainelErp = Equipe & { ticket_medio: number; projecao_mes: number; falta_meta: number | null; comissao_paga: number; vendas_andamento: number; valor_andamento: number
   orcamentos_abertos: number; valor_orcamentos: number; recentes: { id: string; numero: string; data_venda: string; total: number; status: string; tipo_documento: string; cliente: string }[] }
-type Resultado = { mes: string; aviso_erp?: string
+type Resultado = { mes: string; fonte_meta: 'erp' | 'crm'; aviso_erp?: string
   crm: { responsavel_id: string; meta?: number; negocios_ganhos: number; valor_ganho: number; percentual?: number; falta?: number
     abertos_no_mes: { negocios: number; valor: number; ponderado: number }; atrasados: { negocios: number; valor: number } }
   erp: { vendedores: { id: string; nome: string }[]; vendedor_id: string | null; eu: string | null; painel: PainelErp | null; equipe: Equipe[] } | null }
@@ -44,7 +44,7 @@ export function PainelVendedor() {
       <Card title="Negócios no CRM">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Numero rotulo="Ganho no mês" valor={dinheiro(c!.valor_ganho)} sub={`${c!.negocios_ganhos} negócio${c!.negocios_ganhos === 1 ? '' : 's'}`} />
-          <Numero rotulo="Meta" valor={c!.meta ? dinheiro(c!.meta) : 'Sem meta'} sub={c!.meta ? `${pct(c!.percentual)} · falta ${dinheiro(c!.falta)}` : undefined} />
+          {d.fonte_meta === 'erp' ? null : <Numero rotulo="Meta" valor={c!.meta ? dinheiro(c!.meta) : 'Sem meta'} sub={c!.meta ? `${pct(c!.percentual)} · falta ${dinheiro(c!.falta)}` : undefined} />}
           <Numero rotulo="Abertos com previsão no mês" valor={dinheiro(c!.abertos_no_mes.valor)} sub={`${c!.abertos_no_mes.negocios} · ponderado ${dinheiro(c!.abertos_no_mes.ponderado)}`} />
           <Numero rotulo="Atrasados (previsão vencida)" valor={dinheiro(c!.atrasados.valor)} sub={`${c!.atrasados.negocios} negócio${c!.atrasados.negocios === 1 ? '' : 's'}`} />
         </div>

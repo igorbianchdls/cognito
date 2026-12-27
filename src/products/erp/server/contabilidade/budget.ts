@@ -1,4 +1,5 @@
 import { runQuery, withTransaction } from '@/lib/postgres'
+import { getErpDatabaseContext } from '@/lib/erpDatabaseContext'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { dreReport } from './dreReport'
 
@@ -110,9 +111,14 @@ export async function budgetVsActual(tenantId: number, id: number, untilMonth?: 
   return { orcamento: record, ate_mes: last, linhas: rows, resultado: { orcado: total('orcado'), realizado: total('realizado'), desvio: Math.round((total('realizado') - total('orcado')) * 100) / 100 } }
 }
 
-export async function saveSalesGoal(input: Actor & { values: { vendedor_id?: number | null; mes: string; valor: number } }) {
+/** A meta do mês, da empresa ou de um vendedor. Valor nulo apaga. É a única meta: o CRM lê e grava esta (crm/server/integracoes/erp.ts). */
+export async function saveSalesGoal(input: Actor & { values: { vendedor_id?: number | null; mes: string; valor: number | null } }) {
   const month = String(input.values.mes || '').slice(0, 7)
   if (!/^\d{4}-\d{2}$/.test(month)) throw new ErpDomainError('VALIDATION_ERROR', 'Informe o mês da meta (AAAA-MM).', 422)
+  if (input.values.valor === null) return withTransaction(async client => {
+    const removed = await client.query('DELETE FROM erp.metas_vendas WHERE empresa_id = $1 AND vendedor_id IS NOT DISTINCT FROM $2::bigint AND mes = $3::date RETURNING id', [input.tenantId, input.values.vendedor_id || null, `${month}-01`])
+    return { apagada: removed.rows.length > 0 }
+  })
   if (!(input.values.valor > 0)) throw new ErpDomainError('VALIDATION_ERROR', 'A meta deve ser maior que zero.', 422)
   return withTransaction(async client => {
     if (input.values.vendedor_id) {
@@ -133,7 +139,7 @@ export async function salesGoalsReport(tenantId: number, from: string, to: strin
     `WITH metas AS (
        SELECT m.id, m.vendedor_id, m.mes, m.valor FROM erp.metas_vendas m WHERE m.empresa_id = $1 AND m.mes BETWEEN date_trunc('month', $2::date) AND $3::date
      )
-     SELECT to_char(m.mes, 'YYYY-MM') AS mes, coalesce(v.nome, 'Empresa (todos)') AS vendedor, m.valor AS meta,
+     SELECT to_char(m.mes, 'YYYY-MM') AS mes, m.vendedor_id::text AS vendedor_id, coalesce(v.nome, 'Empresa (todos)') AS vendedor, m.valor AS meta,
        coalesce((SELECT sum(s.total) FROM erp.vendas s WHERE s.empresa_id = $1 AND s.excluido_em IS NULL AND s.tipo_documento <> 'orcamento'
          AND s.status NOT IN ('rascunho', 'cancelada', 'cancelado') AND date_trunc('month', s.data_venda) = m.mes
          AND (m.vendedor_id IS NULL OR s.vendedor_id = m.vendedor_id)), 0)::numeric(18,2) AS realizado,
@@ -142,4 +148,37 @@ export async function salesGoalsReport(tenantId: number, from: string, to: strin
          AND (m.vendedor_id IS NULL OR s.vendedor_id = m.vendedor_id)), 0) / m.valor * 100, 1) AS atingimento_percentual
      FROM metas m LEFT JOIN erp.entidades v ON v.empresa_id = $1 AND v.id = m.vendedor_id
      ORDER BY m.mes, vendedor`, [tenantId, from, to])
+}
+
+/**
+ * Um mês inteiro para acompanhar o time: a empresa e todos os vendedores ativos (com ou sem meta), pelas vendas
+ * confirmadas. Quem só vê as próprias vendas recebe só a sua linha, sem o total da empresa.
+ */
+export async function salesGoalsMonth(tenantId: number, month: string) {
+  const start = `${month}-01`
+  // O escopo é lido à parte: o papel das consultas ao ERP não acessa o esquema shared (como em fiscal/acesso.ts).
+  const ctx = getErpDatabaseContext()
+  const [member] = ctx ? await runQuery<{ vendedor_id: string | null }>(`SELECT vendedor_id::text FROM shared.usuarios_empresas
+    WHERE empresa_id = $1 AND usuario_id = $2 AND status = 'active' AND role NOT IN ('owner', 'admin') AND escopo_vendas = 'proprias'`, [ctx.tenantId, ctx.userId]) : []
+  const rows = await runQuery<{ vendedor_id: string | null; nome: string | null; meta: string | null; realizado: string; vendas: number }>(
+    `WITH vendido AS (
+       SELECT s.vendedor_id, sum(s.total) AS total, count(*)::int AS vendas FROM erp.vendas s
+       WHERE s.empresa_id = $1 AND s.excluido_em IS NULL AND s.tipo_documento <> 'orcamento' AND s.status = 'confirmada'
+         AND s.data_venda >= $2::date AND s.data_venda < ($2::date + interval '1 month') GROUP BY 1
+     ), metas AS (SELECT m.vendedor_id, m.valor FROM erp.metas_vendas m WHERE m.empresa_id = $1 AND m.mes = $2::date)
+     SELECT NULL::text AS vendedor_id, NULL::text AS nome, (SELECT valor FROM metas WHERE vendedor_id IS NULL) AS meta,
+       coalesce((SELECT sum(total) FROM vendido), 0) AS realizado, coalesce((SELECT sum(vendas) FROM vendido), 0)::int AS vendas
+     UNION ALL
+     SELECT e.id::text, e.nome, mt.valor, coalesce(vd.total, 0), coalesce(vd.vendas, 0)
+     FROM erp.entidades e LEFT JOIN vendido vd ON vd.vendedor_id = e.id LEFT JOIN metas mt ON mt.vendedor_id = e.id
+     WHERE e.empresa_id = $1 AND e.eh_vendedor AND e.excluido_em IS NULL AND (e.ativo OR vd.total IS NOT NULL OR mt.valor IS NOT NULL)
+       AND ($3::boolean IS NOT TRUE OR e.id = $4::bigint)`, [tenantId, start, Boolean(member), member?.vendedor_id ?? null])
+  const line = (row: (typeof rows)[number]) => {
+    const goal = row.meta == null ? null : Number(row.meta), sold = Math.round(Number(row.realizado) * 100) / 100
+    return { meta: goal, realizado: sold, vendas: Number(row.vendas), percentual: goal ? Math.round(sold / goal * 1000) / 10 : null }
+  }
+  const company = rows.find(row => row.vendedor_id === null)
+  return { mes: month, empresa: company && !member ? line(company) : null,
+    vendedores: rows.filter(row => row.vendedor_id !== null).map(row => ({ vendedor_id: String(row.vendedor_id), nome: String(row.nome), ...line(row) }))
+      .sort((a, b) => b.realizado - a.realizado || a.nome.localeCompare(b.nome, 'pt-BR')) }
 }

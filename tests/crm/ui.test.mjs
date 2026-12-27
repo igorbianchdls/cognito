@@ -153,10 +153,13 @@ test('configurações e relatórios: regra automática, formulário de captura e
   const k = (await api('GET', '/contatos?busca=elisa')).contatos[0]
   assert.equal(k.origem, 'Formulário: Site · instagram')
   assert.equal((await api('GET', `/negocios?contato_id=${k.id}`)).total, 1)
-  await page.goto(`${BASE}/crm/relatorios`)
-  page.once('dialog', d => d.accept('10000'))
-  await page.getByRole('button', { name: 'Meta da empresa' }).click()
+  await page.goto(`${BASE}/crm/metas`)
+  await page.getByRole('listitem', { name: 'Empresa' }).getByRole('button', { name: 'Definir meta' }).click()
+  await page.getByLabel('Meta de Empresa').fill('10.000')
+  await page.getByRole('button', { name: 'Salvar', exact: true }).click()
   await page.getByText(/de R\$\s?10\.000/).waitFor()
+  await foto('metas')
+  await page.goto(`${BASE}/crm/relatorios`)
   await page.getByText('Conversão por etapa', { exact: false }).waitFor()
   await foto('relatorios')
   // Painel do vendedor (veio do ERP para o CRM): o mês da pessoa no CRM, com a meta; o ERP aparece ou explica a falta de acesso.

@@ -38,6 +38,7 @@ class LocalPool {
     tail=new Promise(resolve=>{unlock=resolve}); await previous
     return { async query(sql,params) { return db.query(sql,params) }, release() { if(!released){released=true;unlock()} } }
   }
+  async query(sql,params) { const client=await this.connect(); try { return await client.query(sql,params) } finally { client.release() } }
   async end() { await tail }
 }
 async function resolveIdentity() {
@@ -1221,6 +1222,35 @@ try {
   const dono=await sessoes.sessaoErpDaPessoa('local_owner',{empresaId:1}),leitor=await sessoes.sessaoErpDaPessoa('local_leitor_v1',{empresaId:1})
   const v1call=(op,sessao,{caminho={},query={},corpo,cabecalhos={}}={})=>exec.executarOperacaoErp(op,sessao,{caminho,query:new URLSearchParams(query),corpo,cabecalhos:new Headers(cabecalhos),origem:'http://127.0.0.1'})
   const opV1=id=>v1.OPERACOES_ERP.find(o=>o.id===id)
+  await check('Meta única: o CRM lê e grava a meta do ERP (vendedor pelo e-mail), nulo apaga e quem só vê as próprias vendas vê só a sua linha',async()=>{
+    const {ponteErpPadrao}=load('@/products/crm/server/integracoes/erp')
+    await db.exec(`
+      INSERT INTO erp.entidades(id,empresa_id,nome,email,eh_vendedor) VALUES(970,1,'Dona Vendedora','OWNER@example.invalid',true),(971,1,'Sem Pessoa',null,true)`)
+    const dona={userId:'local_owner',orgId:'org_convite'},mes='2026-10'
+    await ponteErpPadrao.metas.salvar(dona,mes,null,5000);await ponteErpPadrao.metas.salvar(dona,mes,970,800);await ponteErpPadrao.metas.salvar(dona,mes,971,300)
+    const m=await ponteErpPadrao.metas.ler(dona,mes),de=(r,id)=>r.vendedores.find(v=>v.vendedor_id===String(id))
+    assert.equal(m.empresa.meta,5000);assert.deepEqual([de(m,970).meta,de(m,970).responsavel_id],[800,'local_owner']);assert.equal(de(m,971).responsavel_id,undefined)
+    const lista=(await call('/api/erp/metas-vendas?inicio=2026-10-01&fim=2026-10-31')).data.records
+    assert.equal(Number(lista.find(g=>g.vendedor_id==='970').meta),800,'a mesma meta na tela do ERP')
+    assert.equal(Number(lista.find(g=>g.vendedor_id===null).realizado),m.empresa.realizado)
+    assert.equal((await call('/api/erp/metas-vendas?mes=2026-13')).status,422)
+    await ponteErpPadrao.metas.salvar(dona,mes,971,null)
+    assert.equal(de(await ponteErpPadrao.metas.ler(dona,mes),971).meta,null)
+    // Restrito às próprias vendas: só a linha dele, sem o total da empresa; sem gerenciar vendas, não grava.
+    await db.exec(`INSERT INTO shared.usuarios(id,email,full_name,clerk_user_id) VALUES(97,'restrito@example.invalid','Restrito','local_restrito');
+      INSERT INTO shared.usuarios_empresas(empresa_id,usuario_id,role,status,perfil_acesso_id,vendedor_id,escopo_vendas) VALUES(1,97,'member','active','vendas',970,'proprias')`)
+    const dele=await ponteErpPadrao.metas.ler({userId:'local_restrito',orgId:'org_convite'},mes)
+    assert.equal(dele.empresa,null);assert.deepEqual(dele.vendedores.map(v=>[v.vendedor_id,v.meta]),[['970',800]])
+    await assert.rejects(ponteErpPadrao.metas.salvar({userId:'local_leitor_v1',orgId:'org_convite'},mes,null,1),/ERP/)
+    // Migração: copia do CRM o que falta; onde o ERP já tem, fica o do ERP; pessoa sem vendedor não vira meta de ninguém.
+    await db.exec(`CREATE SCHEMA IF NOT EXISTS crm; CREATE TABLE IF NOT EXISTS crm.goals(workspace_id text,month date,user_id text,value numeric);
+      INSERT INTO crm.goals VALUES('org_convite','2026-10-01',NULL,1),('org_convite','2026-11-01',NULL,7000),('org_convite','2026-11-01','local_owner',900),('org_convite','2026-11-01','local_leitor_v1',50),('org_convite','2026-12-01',NULL,0)`)
+    const migracao=readFileSync('supabase/migrations/20261228110000_metas_unificadas.sql','utf8');await db.exec(migracao);await db.exec(migracao)
+    const depois=(await db.query("SELECT to_char(mes,'MM') m,vendedor_id v,valor::float8 FROM erp.metas_vendas WHERE empresa_id=1 AND mes>='2026-10-01' AND mes<='2026-12-01' ORDER BY 1,2 NULLS FIRST")).rows
+    assert.deepEqual(depois.map(r=>[r.m,r.v===null?null:Number(r.v),r.valor]),[['10',null,5000],['10',970,800],['11',null,7000],['11',970,900]])
+    await db.exec("DELETE FROM erp.metas_vendas WHERE empresa_id=1; DELETE FROM shared.usuarios_empresas WHERE usuario_id=97; UPDATE erp.entidades SET ativo=false,excluido_em=now() WHERE id IN (970,971); DROP TABLE crm.goals")
+    return {meta:5000}
+  })
   await check('API v1: sessão da pessoa (perfil, capacidades) sem o login do navegador',async()=>{
     assert.equal(dono.tenantId,1);assert.equal(dono.sharedUserId,1);assert(dono.capabilities.includes('erp.cadastros.gerenciar'))
     assert.equal(leitor.role,'viewer');assert(!leitor.capabilities.includes('erp.cadastros.gerenciar'))

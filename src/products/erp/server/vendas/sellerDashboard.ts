@@ -35,7 +35,7 @@ export async function sellerDashboard(company: number, input: z.infer<typeof sel
   const sellerId = input.vendedor_id ? String(input.vendedor_id) : mine ? String(mine.id) : null
   const ranking = await runQuery<Row>(`WITH vendido AS (
       SELECT v.vendedor_id, sum(v.total) AS total, count(*) AS vendas FROM erp.vendas v
-      WHERE v.empresa_id = $1 AND v.excluido_em IS NULL AND v.tipo_documento = 'venda' AND v.status = 'confirmada' AND v.vendedor_id IS NOT NULL
+      WHERE v.empresa_id = $1 AND v.excluido_em IS NULL AND v.tipo_documento <> 'orcamento' AND v.status = 'confirmada' AND v.vendedor_id IS NOT NULL
         AND v.data_venda >= $2::date AND v.data_venda < ($2::date + interval '1 month') GROUP BY 1),
     comissao AS (SELECT c.vendedor_id, sum(c.valor) AS prevista, sum(c.valor_pago) AS paga FROM erp.comissoes_lancamentos c
       WHERE c.empresa_id = $1 AND c.status = 'ativa' AND c.competencia >= $2::date AND c.competencia < ($2::date + interval '1 month') GROUP BY 1),
@@ -57,7 +57,7 @@ export async function sellerDashboard(company: number, input: z.infer<typeof sel
       coalesce(sum(total) FILTER (WHERE tipo_documento = 'orcamento' AND status = 'rascunho' AND (validade_em IS NULL OR validade_em >= erp.hoje())), 0) AS valor_orcamentos
     FROM erp.vendas WHERE empresa_id = $1 AND vendedor_id = $2 AND excluido_em IS NULL`, [company, sellerId])
   const daily = await runQuery<Row>(`SELECT data_venda::text AS data, sum(total) AS total, count(*) AS vendas FROM erp.vendas
-    WHERE empresa_id = $1 AND vendedor_id = $2 AND excluido_em IS NULL AND tipo_documento = 'venda' AND status = 'confirmada'
+    WHERE empresa_id = $1 AND vendedor_id = $2 AND excluido_em IS NULL AND tipo_documento <> 'orcamento' AND status = 'confirmada'
       AND data_venda >= $3::date AND data_venda < ($3::date + interval '1 month') GROUP BY 1 ORDER BY 1`, [company, sellerId, start])
   const recent = await runQuery<Row>(`SELECT v.id::text, v.numero, v.data_venda::text AS data_venda, v.total, v.status, v.tipo_documento, coalesce(c.nome, v.cliente_snapshot->>'nome') AS cliente
     FROM erp.vendas v LEFT JOIN erp.entidades c ON c.empresa_id = v.empresa_id AND c.id = v.cliente_id

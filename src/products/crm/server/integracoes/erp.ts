@@ -3,18 +3,25 @@
 // Os campos seguem o cadastro de clientes (cadastros/registrationsRepository: nome, tipo, documento, email, telefone) e a venda
 // (erpSalesRepository.createSaleRecord: cliente_id, tipo_documento, data_venda, itens com tipo, item_id, quantidade,
 // valor_unitario e desconto em reais).
-import { InboxError, type Person } from '../core/db'
+import { appDb, InboxError, type Person } from '../core/db'
 
 export type ClienteErp = { nome: string; tipo: 'PF' | 'PJ'; documento: string; email?: string | null; telefone?: string | null }
 export type ItemVendaErp = { produto_id?: number; servico_id?: number; quantidade: number; valor_unitario: number; desconto_percentual?: number; descricao?: string }
 export type VendaErp = { cliente_id: number; tipo: 'venda' | 'orcamento'; observacoes?: string; itens: ItemVendaErp[] }
 export type ItemCatalogoErp = { tipo: 'produto' | 'servico'; id: number; nome: string; preco: number; codigo?: string }
+export type LinhaMeta = { meta: number | null; realizado: number; vendas: number; percentual: number | null }
+export type MetasErp = { empresa: LinhaMeta | null; vendedores: (LinhaMeta & { vendedor_id: string; nome: string; responsavel_id?: string })[] }
 export type PonteErp = {
   criarCliente: (p: Person, c: ClienteErp, chave: string) => Promise<{ id: number; ja_existia?: boolean }>
   lerCliente: (p: Person, id: number) => Promise<{ id: number; nome: string } | null>
   criarVenda: (p: Person, v: VendaErp, chave: string) => Promise<{ id: number }>
   buscarItens?: (p: Person, busca: string) => Promise<ItemCatalogoErp[]>
   /** Painel do vendedor no ERP (vendido, meta, comissão, orçamentos e ranking); null sem acesso ao ERP. */
+  /** Metas de venda guardadas no ERP (a mesma da tela Vendas › Metas), com o realizado das vendas confirmadas. */
+  metas?: {
+    ler: (p: Person, mes: string) => Promise<MetasErp>
+    salvar: (p: Person, mes: string, vendedorId: number | null, valor: number | null) => Promise<void>
+  }
   painelVendedor?: (p: Person, q: { mes?: string; vendedor_id?: number }) => Promise<Record<string, unknown> | null>
 }
 
@@ -77,6 +84,21 @@ export const ponteErpPadrao: PonteErp = {
     const conv = (tipo: 'produto' | 'servico') => (r: { id: string; nome: string; preco?: number; sku?: string; codigo?: string; status?: string }) =>
       ({ tipo, id: Number(r.id), nome: r.nome, preco: Number(r.preco ?? 0), codigo: r.sku || r.codigo || undefined, ativo: r.status === 'ativo' || r.status === undefined })
     return [...(prod?.records ?? []).map(conv('produto')), ...(serv?.records ?? []).map(conv('servico'))].filter(i => i.ativo).map(({ ativo: _a, ...i }) => i)
+  },
+  metas: {
+    async ler(p, mes) {
+      const d = await chamar(p, 'metas.listar', {}, undefined, undefined, { mes }) as MetasErp
+      // A pessoa do CRM é o vendedor do ERP com o mesmo e-mail (como no painel do vendedor).
+      const pares = await appDb.service<{ pessoa: string; vendedor_id: string }>(`SELECT DISTINCT ON (u.clerk_user_id) u.clerk_user_id AS pessoa, e.id::text AS vendedor_id
+        FROM shared.empresas c JOIN shared.usuarios_empresas m ON m.empresa_id = c.id AND m.status = 'active' JOIN shared.usuarios u ON u.id = m.usuario_id
+        JOIN erp.entidades e ON e.empresa_id = c.id AND lower(e.email) = lower(u.email) AND e.eh_vendedor AND e.excluido_em IS NULL
+        WHERE c.clerk_organization_id = $1 AND u.clerk_user_id IS NOT NULL AND coalesce(e.email, '') <> '' ORDER BY u.clerk_user_id, e.ativo DESC, e.id`, [p.orgId])
+      const pessoa = new Map(pares.map(x => [x.vendedor_id, x.pessoa]))
+      return { empresa: d.empresa, vendedores: d.vendedores.map(v => ({ ...v, responsavel_id: pessoa.get(v.vendedor_id) })) }
+    },
+    async salvar(p, mes, vendedorId, valor) {
+      await chamar(p, 'metas.definir', {}, { values: { mes, vendedor_id: vendedorId, valor } }, crypto.randomUUID())
+    },
   },
   async painelVendedor(p, q) {
     const query: Record<string, string> = {}
