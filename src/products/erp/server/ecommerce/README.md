@@ -25,7 +25,7 @@ Regras que não são óbvias:
 
 ## Ativar cada plataforma
 
-Todas usam `NEXT_PUBLIC_APP_URL` e `INBOX_CREDENTIAL_KEY`, que a produção já tem. Sem as variáveis da plataforma, a tela Lojas mostra "Ainda não ativada".
+Todas usam `INBOX_CREDENTIAL_KEY`, que a produção já tem. O `<site>` abaixo é `https://www.ottogestao.com.br` (ou `NEXT_PUBLIC_APP_URL`, se definida). Sem as variáveis da plataforma, a tela Lojas mostra "Ainda não ativada".
 
 - Endereço de retorno: `<site>/api/erp/ecommerce/retorno/<plataforma>`
 - Endereço de avisos: `<site>/api/public/canais/<plataforma>`

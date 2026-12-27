@@ -147,7 +147,7 @@ test('despacho no canal vira entrega e baixa o estoque; o repasse fecha a conta 
 })
 
 test('pedido da loja própria pelo aviso: cliente, venda, falta de ligação, rastreio e valor que mudou', async () => {
-  nuvem.pedidos.set('1', pedidoNuvem(1)); assert.equal(await avisar('order/paid', 1, 'errado'), 401); assert.equal(await avisar('order/paid', 1), 200); assert.equal(await receberAviso('amazon', { corpo: '{}', cabecalhos: new Headers() }), 404)
+  nuvem.pedidos.set('1', pedidoNuvem(1)); assert.equal(await avisar('order/paid', 1, 'errado'), 401); assert.equal(await avisar('order/paid', 1), 200); for (const semChave of ['amazon', 'shopee']) assert.equal(await receberAviso(semChave, { corpo: '{}', cabecalhos: new Headers() }), 404)
   await relogio(); let p = await pedido('101'); assert.equal(p.erro, null, p.erro); assert.deepEqual([p.situacao, p.venda_total, p.venda_status], ['importado', 105, 'confirmada']); assert.deepEqual(await estoque('CAM-AZUL'), { fisica: 10, reservada: 2 }); assert.deepEqual(nuvem.envios.at(-1), { produto: '7', id: 71, inventory_levels: [{ stock: 8 }] })
   const c = await um('SELECT e.* FROM erp.entidades e JOIN erp.vendas v ON v.cliente_id = e.id WHERE v.id = $1', [p.venda_id]); assert.deepEqual([c.nome, c.documento?.replace(/\D/g, ''), c.cidade], ['Ana Souza', '52998224725', 'São Paulo'])
   // Segundo pedido: item sem produto fica parado com o motivo, segura estoque de ninguém e segue depois de ligar.
