@@ -10,8 +10,10 @@ import { lerXmlGuardado } from '../fiscal/nfe/xmlNotas'
 import { comAcesso, lerCanal, type Canal } from './canais'
 import { conectorDe } from './canais/registro'
 import { ErroCanal, type EnderecoCanal, type NotaCanal, type PedidoCanal, type TaxasCanal } from './canais/tipos'
+import { avisarNotaFalhou, limparNotaFalhou } from './avisoNota'
 import { mudarEntrega } from './expedicao'
 import { esperaMs, mensagemDe } from './falhas'
+import { APAGADO, DADOS_APAGADOS } from './privacidade'
 
 const PRECISA_DE_ATENCAO = '(p.erro IS NOT NULL OR p.aviso IS NOT NULL)'
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -52,6 +54,7 @@ export async function agirNoPedido(empresa: number, pessoa: number, id: number, 
     if (!l.venda_id || !['pago', 'enviado'].includes(l.situacao_canal)) throw new ErpDomainError('INVALID_STATE', 'Só pedidos pagos que viraram venda recebem a nota.', 409)
     await runQuery('UPDATE erp.canais_pedidos SET nota_enviada_em = NULL, aviso = NULL WHERE empresa_id = $1 AND id = $2', [empresa, id])
   }
+  if (!l.venda_id && l.dados.dados_apagados) throw new ErpDomainError('INVALID_STATE', 'Os dados do comprador foram apagados a pedido da loja: este pedido não pode mais virar venda.', 409)
   if (l.situacao === 'ignorado') await runQuery("UPDATE erp.canais_pedidos SET situacao = 'novo' WHERE empresa_id = $1 AND id = $2", [empresa, id])
   const canal = await lerCanal(empresa, Number(l.canal_id))
   if (canal.situacao === 'conectado') await receberPedido(empresa, canal, l.externo_id).catch(() => undefined)
@@ -67,13 +70,13 @@ export async function receberPedido(empresa: number, canal: Canal, externo: stri
   if (!p) return null
   const [l] = await runQuery<{ id: string }>(`INSERT INTO erp.canais_pedidos (empresa_id, canal_id, externo_id, numero, situacao_canal, comprador, total, pedido_em, dados, aviso, situacao)
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $9::jsonb->>'aviso', CASE WHEN $10::date IS NOT NULL AND ($8::timestamptz AT TIME ZONE 'America/Sao_Paulo')::date < $10::date THEN 'ignorado' ELSE 'novo' END)
-    ON CONFLICT (empresa_id, canal_id, externo_id) DO UPDATE SET situacao_canal = excluded.situacao_canal, comprador = excluded.comprador, total = excluded.total, proxima_tentativa_em = now(),
+    ON CONFLICT (empresa_id, canal_id, externo_id) DO UPDATE SET situacao_canal = excluded.situacao_canal, comprador = CASE WHEN canais_pedidos.dados ? 'dados_apagados' THEN $13 ELSE excluded.comprador END, total = excluded.total, proxima_tentativa_em = now(),
       aviso = CASE WHEN excluded.situacao_canal = 'devolvido' AND canais_pedidos.situacao_canal <> 'devolvido' AND canais_pedidos.venda_id IS NOT NULL THEN $12
         WHEN excluded.dados->>'aviso' IS DISTINCT FROM canais_pedidos.dados->>'aviso' THEN excluded.dados->>'aviso'
         WHEN canais_pedidos.venda_id IS NOT NULL AND canais_pedidos.total <> excluded.total AND excluded.situacao_canal NOT IN ('cancelado', 'devolvido') THEN $11 ELSE canais_pedidos.aviso END,
-      dados = excluded.dados, situacao = CASE WHEN canais_pedidos.situacao = 'cancelado' AND canais_pedidos.venda_id IS NULL AND excluded.situacao_canal NOT IN ('cancelado', 'devolvido') THEN 'novo' ELSE canais_pedidos.situacao END RETURNING id::text`,
+      dados = CASE WHEN canais_pedidos.dados ? 'dados_apagados' THEN excluded.dados || $14::jsonb ELSE excluded.dados END, situacao = CASE WHEN canais_pedidos.situacao = 'cancelado' AND canais_pedidos.venda_id IS NULL AND excluded.situacao_canal NOT IN ('cancelado', 'devolvido') THEN 'novo' ELSE canais_pedidos.situacao END RETURNING id::text`,
   [empresa, canal.id, p.externo_id, p.numero.slice(0, 100), p.situacao, p.comprador.nome.slice(0, 200), p.total, p.pedido_em, JSON.stringify(p), canal.configuracao.importar_desde, `O valor deste pedido mudou na loja (agora ${brl(p.total)}). Confira a venda.`,
-    'O pedido foi devolvido na loja. Registre a devolução na venda para o estoque e o dinheiro voltarem.'])
+    'O pedido foi devolvido na loja. Registre a devolução na venda para o estoque e o dinheiro voltarem.', APAGADO, DADOS_APAGADOS])
   if (p.taxas) await gravarTaxas(empresa, Number(l.id), p.total, p.taxas)
   return Number(l.id)
 }
@@ -149,7 +152,10 @@ async function importar(empresa: number, pessoa: number, canal: Canal, l: Linha)
   const [v] = await runQuery<{ status: string; versao: number }>('SELECT status, versao FROM erp.vendas WHERE empresa_id = $1 AND id = $2', [empresa, venda])
   if (canal.configuracao.confirmar_venda && v?.status === 'rascunho') {
     await confirmErpSale({ tenantId: empresa, actorId: pessoa, saleId: venda, expectedVersion: Number(v.versao) })
-    if (!l.dados.envio.estoque_do_canal) await emitInvoiceAfterConfirm(empresa, pessoa, venda).catch(() => null)
+    if (!l.dados.envio.estoque_do_canal) {
+      const nota = await emitInvoiceAfterConfirm(empresa, pessoa, venda).catch(() => ({ status: 'falha', mensagem: 'falha ao preparar a nota' }))
+      if (nota?.status === 'falha') await avisarNotaFalhou(empresa, venda, nota.mensagem)
+    }
   }
   if (l.situacao !== 'importado') await marcar(empresa, l.id, 'importado')
   return venda
@@ -220,6 +226,7 @@ async function acompanhar(empresa: number, pessoa: number, canal: Canal, l: Linh
   if (!p.envio.estoque_do_canal && !v.nota_enviada && conector.enviarNota && ['pago', 'enviado'].includes(l.situacao_canal)) {
     const nota = await notaDaVenda(empresa, venda)
     if (nota) {
+      await limparNotaFalhou(empresa, venda)
       const r = await comAcesso(empresa, canal, a => conector.enviarNota!(a, p, nota))
       if (r !== 'aguardar') await runQuery('UPDATE erp.canais_pedidos SET nota_enviada_em = now(), aviso = coalesce($3, aviso) WHERE empresa_id = $1 AND id = $2', [empresa, l.id, typeof r === 'object' ? r.aviso : null])
       else adiar = true

@@ -2,7 +2,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import type { SituacaoPedidoCanal } from '@/products/erp/shared/ecommerce'
 import { chamarCanal, digitos, reais, textoOuNulo, uf, variavel } from './http'
-import { ErroCanal, type Acesso, type AnuncioCanal, type AvisoCanal, type Conector, type EnderecoCanal } from './tipos'
+import { ErroCanal, type Acesso, type AnuncioCanal, type Conector, type EnderecoCanal } from './tipos'
 
 const NOME = 'Nuvemshop', API = 'https://api.nuvemshop.com.br/2025-03'
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -136,11 +136,15 @@ export const nuvemshop: Conector = {
   lerAviso({ cabecalhos, corpo }) {
     const certa = Buffer.from(createHmac('sha256', variavel('NUVEMSHOP_APP_SECRET')).update(corpo).digest('hex')), veio = Buffer.from(cabecalhos.get('x-linkedstore-hmac-sha256') ?? '')
     if (certa.length !== veio.length || !timingSafeEqual(certa, veio)) return null
-    const d = JSON.parse(corpo) as { store_id?: number; event?: string; id?: number }, conta = String(d.store_id ?? ''), evento = String(d.event ?? '')
+    const d = JSON.parse(corpo) as { store_id?: number; event?: string; id?: number; orders_to_redact?: unknown[]; orders_requested?: unknown[] }, conta = String(d.store_id ?? ''), evento = String(d.event ?? '')
     if (evento === 'app/uninstalled') return [{ conta, assunto: 'desconectado', recurso: 'app' }]
+    // Avisos de privacidade: chegam sem o nome do evento, e o conteúdo diz qual é.
+    const ids = (v: unknown[]) => v.map(String)
+    if (evento === 'customers/redact' || Array.isArray(d.orders_to_redact)) return [{ conta, assunto: 'apagar_comprador', pedidos: ids(d.orders_to_redact ?? []) }]
+    if (evento === 'customers/data_request' || Array.isArray(d.orders_requested)) return [{ conta, assunto: 'copia_comprador', pedidos: ids(d.orders_requested ?? []) }]
+    if (evento === 'store/redact' || (!evento && Object.keys(d).join() === 'store_id')) return [{ conta, assunto: 'apagar_loja', pedidos: [] }]
     if (!d.id) return []
-    const assunto: AvisoCanal['assunto'] | null = evento.startsWith('order/') ? 'pedido' : evento.startsWith('product/') ? 'anuncio' : null
-    // Avisos de privacidade (store/redact, customers/redact) só precisam da confirmação de recebimento.
+    const assunto: 'pedido' | 'anuncio' | null = evento.startsWith('order/') ? 'pedido' : evento.startsWith('product/') ? 'anuncio' : null
     return assunto ? [{ conta, assunto, recurso: String(d.id) }] : []
   },
 }
