@@ -25,6 +25,8 @@ export type PedidoCanal = {
     /** O canal cuida do transporte (Mercado Envios, Shopee, DBA). */ pelo_canal: boolean
     /** O estoque está no centro do canal (Full, FBA): a venda não reserva o estoque da empresa e a nota sai pelo canal. */ estoque_do_canal: boolean
     /** Dados do canal para enviar a nota (tipo de logística, marketplace). */ extra?: Record<string, string> }
+  /** O comprador (ou a loja) pediu para apagar os dados: ver privacidade.ts. */
+  dados_apagados?: boolean
   /** Tarifas do canal, quando ele já informa. */
   taxas: { comissao: number; frete: number; outros: number; liberado_em: string | null } | null
 }
@@ -36,6 +38,8 @@ export type EnvioCanal = { rastreio: string | null; link: string | null; transpo
 export type ProdutoPublicar = { nome: string; descricao: string; fotos: string[]
   variacoes: { produto_id: number; sku: string; preco: number; estoque: number | null; codigo_barras: string | null; atributos: { nome: string; valor: string }[]; peso: number | null; altura: number | null; largura: number | null; profundidade: number | null }[] }
 export type AvisoCanal = { conta: string; assunto: 'pedido' | 'anuncio' | 'desconectado'; recurso: string }
+  /** Pedido de privacidade (LGPD): apagar os dados da loja ou do comprador, ou mandar a ele uma cópia. */
+  | { conta: string; assunto: 'apagar_loja' | 'apagar_comprador' | 'copia_comprador'; pedidos: string[] }
 export type RequisicaoAviso = { cabecalhos: Headers; corpo: string; /** Endereço cadastrado no canal (entra em algumas assinaturas). */ endereco: string }
 
 export type TaxasCanal = NonNullable<PedidoCanal['taxas']>

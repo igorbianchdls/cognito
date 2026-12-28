@@ -101,19 +101,24 @@ export async function relerAnuncio(empresa: number, canal: Canal, externo: strin
 }
 
 // O que cada anúncio deve mostrar: físico menos reservado nos locais do canal (kit: o componente que menos rende),
-// menos os pedidos de lojas que ainda não viraram venda, menos a reserva de segurança.
+// menos os pedidos de lojas que ainda não reservaram o estoque, menos a reserva de segurança.
 const ALVOS = `WITH config AS (SELECT $3::bigint AS local_id, $4::int AS seguranca, $5::numeric AS ajuste),
   livre AS (SELECT s.produto_id, sum(s.quantidade_fisica - s.quantidade_reservada) AS livre FROM erp.saldos_estoque s JOIN erp.locais_estoque l ON l.empresa_id = s.empresa_id AND l.id = s.local_estoque_id, config
     WHERE s.empresa_id = $1 AND l.ativo AND l.excluido_em IS NULL AND CASE WHEN config.local_id IS NULL THEN l.permite_venda ELSE l.id = config.local_id END GROUP BY s.produto_id),
-  esperando AS (SELECT x.produto_id, sum((i->>'quantidade')::numeric) AS quantidade FROM erp.canais_pedidos o CROSS JOIN LATERAL jsonb_array_elements(o.dados->'itens') i
-    JOIN erp.canais_anuncios x ON x.empresa_id = o.empresa_id AND x.canal_id = o.canal_id AND x.externo_id = i->>'externo_id' AND x.variacao_id = coalesce(i->>'variacao_id', '') AND x.produto_id IS NOT NULL
-    WHERE o.empresa_id = $1 AND o.situacao IN ('novo', 'aguardando') AND o.venda_id IS NULL AND NOT coalesce((o.dados->'envio'->>'estoque_do_canal')::boolean, false) AND o.pedido_em > now() - interval '10 days' GROUP BY x.produto_id),
   componentes AS (SELECT k.produto_id AS kit, c.produto_componente_id AS produto_id, c.quantidade FROM erp.kits_produtos k JOIN erp.kits_produtos_itens c ON c.empresa_id = k.empresa_id AND c.kit_id = k.id
     JOIN erp.produtos pc ON pc.empresa_id = c.empresa_id AND pc.id = c.produto_componente_id AND pc.controla_estoque WHERE k.empresa_id = $1 AND k.ativo AND k.excluido_em IS NULL),
+  -- Vendido na loja e ainda não reservado: pedido que não virou venda, ou venda que ficou como rascunho. Kit conta pelos componentes.
+  vendido AS (SELECT x.produto_id, (i->>'quantidade')::numeric AS quantidade FROM erp.canais_pedidos o CROSS JOIN LATERAL jsonb_array_elements(o.dados->'itens') i
+      JOIN erp.canais_anuncios x ON x.empresa_id = o.empresa_id AND x.canal_id = o.canal_id AND x.externo_id = i->>'externo_id' AND x.variacao_id = coalesce(i->>'variacao_id', '') AND x.produto_id IS NOT NULL
+      WHERE o.empresa_id = $1 AND o.situacao IN ('novo', 'aguardando') AND o.venda_id IS NULL AND NOT coalesce((o.dados->'envio'->>'estoque_do_canal')::boolean, false) AND o.pedido_em > now() - interval '10 days'
+    UNION ALL SELECT i.produto_id, i.quantidade FROM erp.canais_pedidos o JOIN erp.vendas v ON v.empresa_id = o.empresa_id AND v.id = o.venda_id AND v.status = 'rascunho' AND v.excluido_em IS NULL
+      JOIN erp.vendas_itens i ON i.empresa_id = v.empresa_id AND i.venda_id = v.id AND i.excluido_em IS NULL AND i.produto_id IS NOT NULL
+      WHERE o.empresa_id = $1 AND o.situacao_canal NOT IN ('cancelado', 'devolvido') AND NOT coalesce((o.dados->'envio'->>'estoque_do_canal')::boolean, false)),
+  esperando AS (SELECT coalesce(c.produto_id, x.produto_id) AS produto_id, sum(x.quantidade * coalesce(c.quantidade, 1)) AS quantidade FROM vendido x LEFT JOIN componentes c ON c.kit = x.produto_id GROUP BY 1),
   alvos AS (SELECT a.id, a.externo_id, a.variacao_id, a.sku, a.dados, a.estoque_enviado, a.preco_enviado,
       CASE WHEN a.estoque_do_canal THEN NULL WHEN NOT p.ativo OR p.excluido_em IS NOT NULL THEN 0
-        WHEN EXISTS (SELECT 1 FROM componentes c WHERE c.kit = p.id) THEN greatest(0, least(99999, (SELECT min(floor((coalesce(l.livre, 0) - coalesce(e.quantidade, 0) * c.quantidade) / c.quantidade)) FROM componentes c
-          LEFT JOIN livre l ON l.produto_id = c.produto_id LEFT JOIN esperando e ON e.produto_id = p.id WHERE c.kit = p.id) - config.seguranca))
+        WHEN EXISTS (SELECT 1 FROM componentes c WHERE c.kit = p.id) THEN greatest(0, least(99999, (SELECT min(floor((coalesce(l.livre, 0) - coalesce(e.quantidade, 0)) / c.quantidade)) FROM componentes c
+          LEFT JOIN livre l ON l.produto_id = c.produto_id LEFT JOIN esperando e ON e.produto_id = c.produto_id WHERE c.kit = p.id) - config.seguranca))
         WHEN p.controla_estoque THEN greatest(0, least(99999, floor(coalesce((SELECT livre FROM livre WHERE produto_id = p.id), 0) - coalesce((SELECT quantidade FROM esperando WHERE produto_id = p.id), 0)) - config.seguranca)) END::int AS estoque,
       coalesce(a.preco_proprio, nullif(round(p.preco_venda * (1 + config.ajuste / 100), 2), 0))::float AS preco
     FROM erp.canais_anuncios a JOIN erp.produtos p ON p.empresa_id = a.empresa_id AND p.id = a.produto_id, config

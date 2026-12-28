@@ -1,6 +1,7 @@
 import {runQuery} from '@/lib/postgres'
 import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
 import {ErpDomainError} from '../../shared/erpErrors'
+import {avisarNotaRecusada} from '../ecommerce/avisoNota'
 import {findFiscalProvider} from './providers/registry'
 import {refreshProviderNote} from './nfse/serviceInvoiceRepository'
 import {refreshProductInvoice} from './nfe/productInvoiceRepository'
@@ -34,6 +35,7 @@ export async function consultPendingFiscalNotes(company:number,actor:number,{lim
   if(!provider||provider.simulated){results.push({nota_id:String(note.id),status:'provedor_indisponivel'});continue}
   try{
    const out=note.tipo==='nfse'?await refreshProviderNote(company,actor,Number(note.id)):await refreshProductInvoice(company,actor,Number(note.id))
+   if(out.aplicado&&note.tipo==='nfe'&&['falha','rejeitada'].includes(out.status))await avisarNotaRecusada(company,Number(note.id))
    results.push({nota_id:String(note.id),status:out.aplicado?out.status:'sem_mudanca'})
   }catch(error){
    results.push({nota_id:String(note.id),status:'falha_consulta'})
