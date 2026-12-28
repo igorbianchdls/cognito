@@ -5,6 +5,7 @@ import { isPlataforma } from '@/products/erp/shared/ecommerce'
 import { avisosDe, faltaNoServidor } from './canais'
 import { conectorDe } from './canais/registro'
 import type { RequisicaoAviso } from './canais/tipos'
+import { apagarComprador, apagarLoja, avisarCopia } from './privacidade'
 
 const GRAVAR = `INSERT INTO erp.canais_avisos (empresa_id, canal_id, assunto, recurso) SELECT c.empresa_id, c.id, $3, x.recurso FROM erp.canais_venda c, unnest($4::text[]) x(recurso)
   WHERE c.plataforma = $1 AND c.conta_externa = $2 AND c.situacao IN ('conectado', 'reconectar', 'pausado')
@@ -18,6 +19,11 @@ export async function receberAviso(plataforma: string, requisicao: Omit<Requisic
   const avisos = conector.lerAviso({ ...requisicao, endereco: avisosDe(conector.plataforma) })
   if (!avisos) return 401
   for (const a of avisos) {
+    // Pedido de privacidade: feito na hora, porque a loja pode já não estar conectada.
+    if ('pedidos' in a) {
+      if (a.conta) await (a.assunto === 'apagar_loja' ? apagarLoja(service, conector.plataforma, a.conta) : (a.assunto === 'apagar_comprador' ? apagarComprador : avisarCopia)(service, conector.plataforma, a.conta, a.pedidos))
+      continue
+    }
     if (!a.conta || !a.recurso || a.recurso.length > 200) continue
     await service(GRAVAR, [conector.plataforma, a.conta, a.assunto, [a.recurso]])
     // Atende já no próximo minuto, sem furar uma espera pedida pelo canal.

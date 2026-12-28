@@ -10,6 +10,7 @@ import { unseal } from '../../src/products/crm/server/core/crypto'
 import { appDb } from '../../src/products/crm/server/core/db'
 import { getPool } from '../../src/products/plataforma/server/pg'
 import { criarVariacoes } from '../../src/products/erp/server/cadastros/variacoes'
+import { limparNotaFalhou } from '../../src/products/erp/server/ecommerce/avisoNota'
 import { alterarAnuncio, listarAnuncios, publicarProduto } from '../../src/products/erp/server/ecommerce/anuncios'
 import { receberAviso } from '../../src/products/erp/server/ecommerce/avisos'
 import { alterarCanal, concluirConexao, criarEstado, desconectarCanal, lerCanal, listarCanais } from '../../src/products/erp/server/ecommerce/canais'
@@ -102,6 +103,7 @@ test('conectar: só a mesma empresa e pessoa, credencial cifrada e invisível, u
   await falha(em(() => concluirConexao(1, 1, 'nuvemshop', p(criarEstado(2, 1, 'nuvemshop')))), /outra empresa/); await falha(em(() => concluirConexao(1, 1, 'nuvemshop', p('x.y'))), /venceu/)
   loja = (await em(() => concluirConexao(1, 1, 'nuvemshop', p(criarEstado(1, 1, 'nuvemshop'))))).id; lojaMl = (await em(() => concluirConexao(1, 1, 'mercado_livre', p(criarEstado(1, 1, 'mercado_livre'))))).id
   assert.equal((await em(() => lerCanal(1, loja))).nome, 'Loja da Ana')
+  assert.equal((await em(() => lerCanal(1, loja))).configuracao.importar_desde, new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }), 'o dia do Brasil, também à noite')
   await falha(em(() => concluirConexao(2, 4, 'nuvemshop', p(criarEstado(2, 4, 'nuvemshop'))), 2, 4), /já está ligada a outra empresa/)
   const { segredo } = await um('SELECT segredo FROM erp.canais_credenciais WHERE canal_id = $1', [loja]); assert.match(segredo, /^v1\./); assert.ok(!segredo.includes('token-da-nuvemshop')); assert.equal(JSON.parse(unseal(segredo)).access_token, 'token-da-nuvemshop')
   await assert.rejects(em(() => runQuery('SELECT segredo FROM erp.canais_credenciais WHERE empresa_id = $1', [1])), /permission denied/)
@@ -171,6 +173,43 @@ test('cancelado na loja cancela a venda e devolve a reserva; aguardando pagament
   await em(() => agirNoPedido(1, 1, Number(p.id), 'conferido')); await avisar('order/updated', 1); await relogio(); assert.equal((await pedido('101')).aviso, null)
   nuvem.pedidos.set('5', pedidoNuvem(5, { payment_status: 'refunded' })); await avisar('order/updated', 5); await relogio(); p = await pedido('105'); assert.deepEqual([p.situacao, p.venda_id], ['cancelado', null])
   nuvem.pedidos.set('4', pedidoNuvem(4, { created_at: '2020-01-01T00:00:00+0000' })); await avisar('order/updated', 4); await relogio(); assert.equal((await pedido('104')).situacao, 'ignorado', 'pedido antigo não entra')
+})
+
+test('pedido que fica como rascunho segura o estoque na loja, mesmo depois de reler os anúncios', async () => {
+  const naLoja = () => nuvem.envios.findLast(e => e.id === 71)?.inventory_levels[0].stock
+  await em(() => alterarCanal(1, 1, loja, { configuracao: { confirmar_venda: false } })); nuvem.pedidos.set('50', pedidoNuvem(50)); await avisar('order/paid', 50); await relogio()
+  nuvem.produtos[0].variants[0].stock = 9; await sql('UPDATE erp.canais_venda SET anuncios_lidos_em = NULL WHERE id = $1', [loja]); await relogio(); await relogio()
+  assert.equal((await pedido('150')).venda_status, 'rascunho'); assert.deepEqual(await estoque('CAM-AZUL'), { fisica: 8, reservada: 0 }); assert.equal(naLoja(), 6)
+  // Kit vendido na loja (2 camisetas cada) desconta da camiseta avulsa.
+  const azul = Number((await um(`SELECT id FROM erp.produtos WHERE sku = 'CAM-AZUL'`)).id)
+  await sql(`INSERT INTO erp.produtos (id, empresa_id, nome, sku, unidade_medida, preco_venda, ativo, controla_estoque) VALUES (303, 1, 'Dupla', 'DUPLA', 'UN', 90, true, false)`)
+  const kit = await um('INSERT INTO erp.kits_produtos (empresa_id, produto_id, criado_por, atualizado_por) VALUES (1, 303, 1, 1) RETURNING id'); await sql('INSERT INTO erp.kits_produtos_itens (empresa_id, kit_id, produto_componente_id, quantidade, criado_por, atualizado_por) VALUES (1, $1, $2, 2, 1, 1)', [kit.id, azul])
+  nuvem.pedidos.set('52', pedidoNuvem(52, { total: '90.00', discount: '0', products: [{ product_id: 9, variant_id: 91, name: 'Dupla', price: '90.00', quantity: 1, sku: 'DUPLA' }] })); await avisar('order/paid', 52); await relogio(); await relogio()
+  assert.equal((await pedido('152')).venda_status, 'rascunho'); assert.equal(naLoja(), 4)
+  await em(() => alterarCanal(1, 1, loja, { configuracao: { confirmar_venda: true } })); await relogio(); await sql('UPDATE erp.canais_pedidos SET situacao = \'novo\' WHERE numero IN (\'150\', \'152\')'); await relogio(); await relogio()
+  assert.deepEqual(await estoque('CAM-AZUL'), { fisica: 8, reservada: 4 }); assert.equal(naLoja(), 4, 'confirmar troca a espera pela reserva, sem descontar duas vezes')
+  for (const id of [50, 52]) { nuvem.pedidos.set(String(id), { ...nuvem.pedidos.get(String(id)), status: 'cancelled' }); await avisar('order/cancelled', id) }
+  await relogio(); await relogio(); assert.equal(naLoja(), 8)
+})
+
+test('nota automática que não sai aparece no pedido com o motivo', async () => {
+  await sql(`INSERT INTO erp.configuracoes_fiscais (empresa_id, provedor, ambiente, emitir_nota_ao_confirmar, ativo, padrao, cnpj, razao_social) VALUES (1, 'governo_nacional', 'homologacao', true, true, true, '11222333000181', 'Teste')`)
+  nuvem.pedidos.set('51', pedidoNuvem(51)); await avisar('order/paid', 51); await relogio(); const p = await pedido('151')
+  assert.deepEqual([p.venda_status, p.erro], ['confirmada', null]); assert.match(p.aviso, /^A nota fiscal não saiu: .*NCM.*Notas fiscais de produto\.$/)
+  await relogio(); assert.equal((await pedido('151')).aviso, p.aviso, 'não repete'); await em(() => limparNotaFalhou(1, Number(p.venda_id))); assert.equal((await pedido('151')).aviso, null)
+  await sql('DELETE FROM erp.configuracoes_fiscais WHERE empresa_id = 1'); nuvem.pedidos.set('51', pedidoNuvem(51, { status: 'cancelled' })); await avisar('order/cancelled', 51); await relogio()
+})
+
+test('LGPD: apaga a cópia do comprador, não volta ao reler, e ao remover o aplicativo apaga tudo', async () => {
+  const pedir = (corpo: J) => { const c = JSON.stringify(corpo); return receberAviso('nuvemshop', { corpo: c, cabecalhos: new Headers({ 'x-linkedstore-hmac-sha256': createHmac('sha256', 'seg').update(c).digest('hex') }) }) }
+  assert.equal(await pedir({ store_id: 123, customer: { id: 1 }, orders_requested: [1] }), 200); assert.match((await pedido('101')).aviso, /cópia dos dados/)
+  assert.equal(await pedir({ store_id: 123, customer: { id: 1 }, orders_to_redact: [1, 2] }), 200); const limpo = async (n: string) => { const p = await pedido(n); assert.equal(p.comprador, 'Dados apagados'); assert.ok(!/Ana Souza|ana@x|Rua B|52998224725/.test(JSON.stringify(p.dados)), JSON.stringify(p.dados)); return p }
+  assert.match((await limpo('101')).aviso, /pediu para apagar/); assert.ok((await limpo('102')).venda_id); assert.equal((await pedido('103')).comprador, 'Ana Souza')
+  await avisar('order/updated', 1); await relogio(); await limpo('101'); assert.ok((await pedido('101')).dados.itens.length)
+  nuvem.pedidos.set('60', pedidoNuvem(60, { payment_status: 'pending' })); await avisar('order/created', 60); await relogio(); assert.equal((await pedido('160')).situacao, 'aguardando')
+  assert.equal(await pedir({ store_id: 123 }), 200); assert.equal((await limpo('103')).aviso, null); const novo = await limpo('160'); assert.equal(novo.situacao, 'ignorado'); await falha(em(() => agirNoPedido(1, 1, Number(novo.id), 'tentar')), /foram apagados/)
+  assert.equal((await em(() => lerCanal(1, loja))).situacao, 'reconectar'); assert.equal((await sql('SELECT 1 FROM erp.canais_credenciais WHERE canal_id = $1', [loja])).length, 0); assert.equal((await pedido('900')).comprador, 'Beto Lima', 'outra loja não muda')
+  await em(() => concluirConexao(1, 1, 'nuvemshop', new URLSearchParams({ code: 'c', state: criarEstado(1, 1, 'nuvemshop') }))); await relogio()
 })
 
 test('publicar na Nuvemshop: variações juntas, já ligadas e com estoque', async () => {

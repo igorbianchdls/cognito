@@ -103,7 +103,8 @@ test('Nuvemshop: aviso só com a assinatura certa', () => {
   const ler = (corpo: string, segredo = 'segredo-n') => nuvemshop.lerAviso!({ corpo, endereco: '', cabecalhos: new Headers({ 'x-linkedstore-hmac-sha256': createHmac('sha256', segredo).update(corpo).digest('hex') }) })
   const c = (event: string, id?: number) => JSON.stringify({ store_id: 123, event, id })
   assert.deepEqual(ler(c('order/paid', 5)), [{ conta: '123', assunto: 'pedido', recurso: '5' }]); assert.deepEqual(ler(c('product/updated', 6)), [{ conta: '123', assunto: 'anuncio', recurso: '6' }])
-  assert.deepEqual(ler(c('app/uninstalled')), [{ conta: '123', assunto: 'desconectado', recurso: 'app' }]); assert.deepEqual(ler(c('customers/redact')), []); assert.equal(ler(c('order/paid', 5), 'outro'), null)
+  assert.deepEqual(ler(c('app/uninstalled')), [{ conta: '123', assunto: 'desconectado', recurso: 'app' }]); assert.deepEqual(ler('{"store_id":123}'), [{ conta: '123', assunto: 'apagar_loja', pedidos: [] }]); assert.deepEqual(ler('{"store_id":123,"customer":{"id":1},"orders_to_redact":[213,34]}'), [{ conta: '123', assunto: 'apagar_comprador', pedidos: ['213', '34'] }])
+  assert.deepEqual(ler('{"store_id":123,"customer":{"id":1},"orders_requested":[213]}'), [{ conta: '123', assunto: 'copia_comprador', pedidos: ['213'] }]); assert.equal(ler('{"store_id":123}', 'outro'), null); assert.equal(ler(c('order/paid', 5), 'outro'), null)
 })
 
 // ---------------------------------------------------------------- Mercado Livre

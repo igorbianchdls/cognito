@@ -71,7 +71,8 @@ export async function concluirConexao(empresa: number, pessoa: number, plataform
   const [outra] = await comoServidor(q => q<{ empresa_id: string }>("SELECT empresa_id FROM erp.canais_venda WHERE plataforma = $1 AND conta_externa = $2 AND situacao <> 'desconectado' AND empresa_id <> $3", [plataforma, r.conta, empresa]))
   if (outra) throw new ErpDomainError('INVALID_STATE', `Esta conta do ${info.nome} já está ligada a outra empresa no Otto. Desconecte lá primeiro.`, 409)
   const [antes] = await runQuery<{ id: string; situacao: string }>('SELECT id::text, situacao FROM erp.canais_venda WHERE empresa_id = $1 AND plataforma = $2 AND conta_externa = $3 ORDER BY id DESC LIMIT 1', [empresa, plataforma, r.conta])
-  const hoje = new Date().toISOString().slice(0, 10)
+  // O dia do Brasil: depois das 21h o do servidor já é amanhã, e os pedidos da noite ficariam de fora.
+  const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })
   const configuracao = canalConfiguracaoSchema.parse({ importar_desde: hoje, prazo_recebimento_dias: info.marketplace ? 14 : 2 })
   const [linha] = antes
     ? await runQuery<{ id: string }>(`UPDATE erp.canais_venda SET situacao = 'conectado', erro = NULL, proxima_rotina_em = now(), anuncios_lidos_em = NULL, leitura_cursor = NULL, leitura_inicio = NULL, atualizado_por = $3,
