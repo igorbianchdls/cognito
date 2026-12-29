@@ -1,4 +1,4 @@
-import { runQuery, type SQLClient } from '@/lib/postgres'
+import { runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
 import { ErpDomainError } from '../../shared/erpErrors'
 import type { FecharTurno, Movimento, TurnoPdv } from '../../shared/pdv'
 import { esperadoNoFechamento, validarAberturaDeTurno, validarConferencia, validarSaidaDeDinheiro, type MovimentoDeCaixa, type TipoPagamentoPdv } from '../../regras/pdv'
@@ -41,7 +41,7 @@ async function contadoAntes(client: Pick<SQLClient, 'query'>, empresa: number, c
   return rows[0] ? n(rows[0].informado) : 0
 }
 export async function valorEsperadoNaAbertura(ctx: Pdv, caixa: number) {
-  return noPdv(ctx, () => numaTransacao(async client => ({ valor: await contadoAntes(client, ctx.empresa, caixa) })))
+  return noPdv(ctx, () => withTransaction(async client => ({ valor: await contadoAntes(client, ctx.empresa, caixa) })))
 }
 
 export async function abrirTurno(ctx: Pdv, dados: { caixa_id: number; valor_abertura: number; justificativa?: string }) {
@@ -102,7 +102,7 @@ export async function transferir(_client: SQLClient, ctx: Pdv, origem: number, d
 }
 
 export async function lerTurno(ctx: Pdv, id: number) {
-  return noPdv(ctx, () => numaTransacao(async client => {
+  return noPdv(ctx, () => withTransaction(async client => {
     const row = (await client.query(`${TURNOS} AND t.id = $2 AND ($3 OR t.operador_id = $4)`, [ctx.empresa, id, ctx.supervisor, ctx.pessoa])).rows[0]
     if (!row) throw new ErpDomainError('NOT_FOUND', 'Turno não encontrado.', 404)
     const movimentos = (await client.query('SELECT id::text, tipo, valor::float AS valor, motivo, criado_em FROM erp.pdv_movimentos WHERE empresa_id = $1 AND turno_id = $2 ORDER BY id', [ctx.empresa, id])).rows

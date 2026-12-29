@@ -2060,6 +2060,382 @@ export const ERP_API_ROUTES = [
     "transportOnlyFiscal": false
   },
   {
+    "path": "/api/erp/pdv/ativacao",
+    "route": "src/app/api/erp/pdv/ativacao/route.ts",
+    "handler": "src/products/erp/api/handlers/pdv/ativacao.ts",
+    "methods": [
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.pdv.supervisionar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/pdv/autorizacoes/[id]",
+    "route": "src/app/api/erp/pdv/autorizacoes/[id]/route.ts",
+    "handler": "src/products/erp/api/handlers/pdv/autorizacao.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.pdv.operar",
+      "erp.pdv.supervisionar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/pdv/autorizacoes",
+    "route": "src/app/api/erp/pdv/autorizacoes/route.ts",
+    "handler": "src/products/erp/api/handlers/pdv/autorizacoes.ts",
+    "methods": [
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.pdv.operar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/pdv/caixas/[id]",
+    "route": "src/app/api/erp/pdv/caixas/[id]/route.ts",
+    "handler": "src/products/erp/api/handlers/pdv/caixa.ts",
+    "methods": [
+      "PATCH"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.pdv.supervisionar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/pdv/caixas/opcoes",
+    "route": "src/app/api/erp/pdv/caixas/opcoes/route.ts",
+    "handler": "src/products/erp/api/handlers/pdv/opcoes.ts",
+    "methods": [
+      "GET"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.pdv.supervisionar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/pdv/caixas",
+    "route": "src/app/api/erp/pdv/caixas/route.ts",
+    "handler": "src/products/erp/api/handlers/pdv/caixas.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.pdv.operar",
+      "erp.pdv.supervisionar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/pdv/clientes",
+    "route": "src/app/api/erp/pdv/clientes/route.ts",
+    "handler": "src/products/erp/api/handlers/pdv/clientes.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.pdv.operar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/pdv/eventos",
+    "route": "src/app/api/erp/pdv/eventos/route.ts",
+    "handler": "src/products/erp/api/handlers/pdv/eventos.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.pdv.operar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/pdv/movimentos",
+    "route": "src/app/api/erp/pdv/movimentos/route.ts",
+    "handler": "src/products/erp/api/handlers/pdv/movimentos.ts",
+    "methods": [
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.pdv.operar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Required for one or more writes; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/pdv/precos",
+    "route": "src/app/api/erp/pdv/precos/route.ts",
+    "handler": "src/products/erp/api/handlers/pdv/precos.ts",
+    "methods": [
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.pdv.operar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/pdv/produtos",
+    "route": "src/app/api/erp/pdv/produtos/route.ts",
+    "handler": "src/products/erp/api/handlers/pdv/produtos.ts",
+    "methods": [
+      "GET"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.pdv.operar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/pdv/sessao",
+    "route": "src/app/api/erp/pdv/sessao/route.ts",
+    "handler": "src/products/erp/api/handlers/pdv/sessao.ts",
+    "methods": [
+      "GET"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.pdv.operar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/pdv/turnos/[id]/diferenca",
+    "route": "src/app/api/erp/pdv/turnos/[id]/diferenca/route.ts",
+    "handler": "src/products/erp/api/handlers/pdv/diferenca.ts",
+    "methods": [
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.pdv.supervisionar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/pdv/turnos/[id]/fechar",
+    "route": "src/app/api/erp/pdv/turnos/[id]/fechar/route.ts",
+    "handler": "src/products/erp/api/handlers/pdv/fechar.ts",
+    "methods": [
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.pdv.operar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/pdv/turnos/[id]",
+    "route": "src/app/api/erp/pdv/turnos/[id]/route.ts",
+    "handler": "src/products/erp/api/handlers/pdv/turno.ts",
+    "methods": [
+      "GET"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.pdv.operar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/pdv/turnos",
+    "route": "src/app/api/erp/pdv/turnos/route.ts",
+    "handler": "src/products/erp/api/handlers/pdv/turnos.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.pdv.operar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/pdv/vendas/[id]/cancelar",
+    "route": "src/app/api/erp/pdv/vendas/[id]/cancelar/route.ts",
+    "handler": "src/products/erp/api/handlers/pdv/cancelar.ts",
+    "methods": [
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.pdv.operar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/pdv/vendas/[id]/cupom",
+    "route": "src/app/api/erp/pdv/vendas/[id]/cupom/route.ts",
+    "handler": "src/products/erp/api/handlers/pdv/cupom.ts",
+    "methods": [
+      "GET"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.pdv.operar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/pdv/vendas/[id]/devolver",
+    "route": "src/app/api/erp/pdv/vendas/[id]/devolver/route.ts",
+    "handler": "src/products/erp/api/handlers/pdv/devolver.ts",
+    "methods": [
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.pdv.operar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Required for one or more writes; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/pdv/vendas/[id]/estorno",
+    "route": "src/app/api/erp/pdv/vendas/[id]/estorno/route.ts",
+    "handler": "src/products/erp/api/handlers/pdv/estorno.ts",
+    "methods": [
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.pdv.operar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/pdv/vendas/[id]/nota",
+    "route": "src/app/api/erp/pdv/vendas/[id]/nota/route.ts",
+    "handler": "src/products/erp/api/handlers/pdv/nota.ts",
+    "methods": [
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.pdv.operar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/pdv/vendas/[id]",
+    "route": "src/app/api/erp/pdv/vendas/[id]/route.ts",
+    "handler": "src/products/erp/api/handlers/pdv/venda.ts",
+    "methods": [
+      "GET"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.pdv.operar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/pdv/vendas",
+    "route": "src/app/api/erp/pdv/vendas/route.ts",
+    "handler": "src/products/erp/api/handlers/pdv/vendas.ts",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.pdv.operar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
     "path": "/api/erp/produtos/[id]/fotos",
     "route": "src/app/api/erp/produtos/[id]/fotos/route.ts",
     "handler": "src/products/erp/api/handlers/produtos/fotos.ts",
@@ -2403,6 +2779,22 @@ export const ERP_API_ROUTES = [
     "transportOnlyFiscal": false
   },
   {
+    "path": "/api/erp/vendas/[id]/desfazer",
+    "route": "src/app/api/erp/vendas/[id]/desfazer/route.ts",
+    "handler": "src/products/erp/api/handlers/vendas/desfazer.ts",
+    "methods": [
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.vendas.gerenciar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
     "path": "/api/erp/vendas/[id]/devolucoes",
     "route": "src/app/api/erp/vendas/[id]/devolucoes/route.ts",
     "handler": "src/products/erp/api/handlers/devolucoes/venda.ts",
@@ -2507,6 +2899,38 @@ export const ERP_API_ROUTES = [
     "path": "/api/erp/vendas/catalogos",
     "route": "src/app/api/erp/vendas/catalogos/route.ts",
     "handler": "src/products/erp/api/handlers/vendas/catalogos.ts",
+    "methods": [
+      "GET"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.vendas.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/vendas/estornos/[id]",
+    "route": "src/app/api/erp/vendas/estornos/[id]/route.ts",
+    "handler": "src/products/erp/api/handlers/vendas/estorno.ts",
+    "methods": [
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.financeiro.estornar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/vendas/estornos",
+    "route": "src/app/api/erp/vendas/estornos/route.ts",
+    "handler": "src/products/erp/api/handlers/vendas/estornos.ts",
     "methods": [
       "GET"
     ],
