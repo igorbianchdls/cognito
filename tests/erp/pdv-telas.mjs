@@ -53,7 +53,8 @@ try{
  await passo('operador: o ERP leva direto ao caixa, que abre com o valor da gaveta',async()=>{
   await page.goto(base+'/erp');await page.waitForURL('**/pdv',{timeout:20000});await page.getByRole('heading',{name:'Abrir o caixa'}).waitFor()
   await page.getByLabel('Dinheiro na gaveta agora (R$)').fill('100,00');await page.getByRole('button',{name:'Abrir o caixa'}).click()
-  await page.getByText('O valor é diferente do contado').waitFor({timeout:15000});await page.getByLabel('Motivo da diferença').fill('Troco inicial');await shot('abertura');await page.getByRole('button',{name:'Abrir o caixa'}).click();await busca().waitFor({timeout:15000})
+  await page.getByText('O valor é diferente do contado').waitFor({timeout:15000});await page.getByLabel('Dinheiro na gaveta agora (R$)').fill('0');if(!await page.getByRole('button',{name:'Abrir o caixa'}).isEnabled())throw new Error('corrigir o valor não liberou a abertura');
+  await page.getByLabel('Dinheiro na gaveta agora (R$)').fill('100,00');await page.getByRole('button',{name:'Abrir o caixa'}).click();await page.getByLabel('Motivo da diferença').fill('Troco inicial');await shot('abertura');await page.getByRole('button',{name:'Abrir o caixa'}).click();await busca().waitFor({timeout:15000})
  })
  await passo('venda: leitor, quantidade com asterisco, busca pelo nome e venda em espera',async()=>{
   await lancar('7891000315507');await total('R$ 50,00');await lancar('2*CAN-1');await total('R$ 110,00')
