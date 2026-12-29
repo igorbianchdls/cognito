@@ -7,7 +7,7 @@ import {canonicalRequest} from '../../../shared/commercialContracts'
 import type {FiscalProviderResult,ProductInvoiceContext} from '../../../shared/fiscalContracts'
 import {productInvoiceActionSchema,productInvoiceCreateSchema,returnInvoiceCreateSchema,returnInvoiceOriginSchema,type ProductInvoiceAction,type ProductInvoiceCreate,type ReturnInvoiceCreate,type ReturnInvoiceOrigin} from '../../../shared/productInvoiceContracts'
 import {erpToday} from '../../core/businessDate'
-import {noteScope} from '../acesso'
+import {noteScope,readFiscalConfig} from '../acesso'
 import {emContingencia,fetchProductInvoiceDocuments} from './arquivosNota'
 import {SEM_EMISSAO_REAL,ambienteDe,configEmissor,contextoSefaz,emissorDeProdutos} from './emissorSefaz'
 import {buildNfePayload,type NfeIssue,type NfeModel} from './nfePayload'
@@ -71,11 +71,18 @@ async function saleData(client:SQLClient,company:number,saleId:number,lock:boole
  const parcels=await query(client,`SELECT p.numero_parcela,p.data_vencimento::text AS vencimento,p.valor,m.tipo AS metodo FROM erp.vendas_recebimentos_previstos p
   LEFT JOIN erp.metodos_pagamento m ON m.empresa_id=p.empresa_id AND m.id=p.metodo_pagamento_id
   WHERE p.empresa_id=$1 AND p.venda_id=$2 AND p.excluido_em IS NULL ORDER BY p.data_vencimento,p.numero_parcela`,[company,saleId])
- return {sale,items,customer:customer||{},carrier,parcels}
+ // Venda do PDV: as formas de pagamento reais, o troco e o CPF ou CNPJ pedido só para a nota. Lidas com o papel do servidor:
+ // quem emite pela tela de vendas pode não ter acesso ao turno do caixa.
+ const pdv=(await readFiscalConfig<Row>(client,`SELECT id,documento_nota,troco FROM erp.pdv_vendas WHERE empresa_id=$1 AND venda_id=$2`,[company,saleId]))[0]
+ const pagos=pdv?(await readFiscalConfig<Row>(client,`SELECT tipo,valor,codigo_fiscal,bandeira,autorizacao FROM erp.pdv_transacoes WHERE empresa_id=$1 AND pdv_venda_id=$2 AND sentido='entrada' ORDER BY id`,[company,pdv.id])):[]
+ const pagamentos=pagos.length?pagos.map(p=>({tipo:String(p.tipo),valor:Number(p.valor)+(p.tipo==='dinheiro'?Number(pdv.troco):0),troco:p.tipo==='dinheiro'?Number(pdv.troco):0,
+  codigo:p.codigo_fiscal as string|null,bandeira:p.bandeira as string|null,autorizacao:p.autorizacao as string|null})):null
+ const pessoa=customer||{}
+ return {sale,items,customer:pdv?.documento_nota&&!limparDocumento(pessoa.documento)?{nome:pessoa.nome,documento:pdv.documento_nota}:pessoa,carrier,parcels,pagamentos}
 }
 
 function build(data:Awaited<ReturnType<typeof saleData>>,config:Row|null,modelo:NfeModel,referencia:string,extra:{natureza_operacao?:string;observacoes?:string}){
- const {sale,items,customer,carrier,parcels}=data
+ const {sale,items,customer,carrier,parcels,pagamentos}=data
  return buildNfePayload({modelo,referencia,config,customer,carrier,hoje:erpToday(),rules:(config?.regras_fiscais as Row[]|undefined)??[],naturezaOperacao:extra.natureza_operacao,observacoes:extra.observacoes,
   sale:{numero:sale.numero,total:Number(sale.total),frete:Number(sale.frete||0),acrescimo:Number(sale.acrescimo||0),modalidade_frete:sale.modalidade_frete,volumes:sale.volumes,especie_volumes:sale.especie_volumes,
    peso_bruto:sale.peso_bruto,peso_liquido:sale.peso_liquido,observacoes:sale.observacoes,
@@ -83,7 +90,7 @@ function build(data:Awaited<ReturnType<typeof saleData>>,config:Row|null,modelo:
   items:items.map(item=>({descricao:String(item.descricao||''),quantidade:Number(item.quantidade),valor_unitario:Number(item.valor_unitario),desconto:Number(item.desconto||0),
    produto:(item.produto||null) as Row|null,servico:Boolean(item.servico_id)})),
   parcels:parcels.map(parcel=>({numero:Number(parcel.numero_parcela),vencimento:String(parcel.vencimento).slice(0,10),valor:Number(parcel.valor),metodo:(parcel.metodo as string|null)??null})),
-  paymentMethod:(sale.metodo_tipo as string|null)??null})
+  paymentMethod:(sale.metodo_tipo as string|null)??null,pagamentos})
 }
 function assertSale(sale:Row){
  if(sale.tipo_documento!=='venda')throw new ErpDomainError('INVALID_STATE','NF-e só sai de venda (não de orçamento).',409)

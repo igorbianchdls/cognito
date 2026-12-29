@@ -178,7 +178,7 @@ export async function assertCustomerCredit(client: Query, input: {
   if (!customer) return
   // VD-21 (regras/vendas.ts → validarClienteLiberado)
   exigirRegra(validarClienteLiberado({ bloqueado: Boolean(customer.bloqueio_comercial), motivo: customer.bloqueio_motivo as string | null }))
-  if (customer.limite_credito === null || customer.limite_credito === undefined) return
+  if (customer.limite_credito === null || customer.limite_credito === undefined || input.saleTotal <= 0) return
   const open = (await client.query(
     `SELECT coalesce(sum(greatest(composicao.saldo, 0)), 0) AS aberto
      FROM erp.contas_receber_parcelas p

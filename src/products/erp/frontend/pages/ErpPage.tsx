@@ -4,7 +4,8 @@ import type { ErpCapability } from '@/products/erp/shared/professionalContracts'
 import { getErpPageCapabilities } from '@/products/erp/shared/moduleAccess'
 import { useErpAccess } from '@/products/erp/frontend/hooks/useErpAccess'
 import Link from 'next/link'
-import { Suspense } from 'react'
+import { useRouter } from 'next/navigation'
+import { Suspense, useEffect } from 'react'
 import { ErpConfirmationProvider } from '@/products/erp/frontend/components/ErpConfirmation'
 import { DashboardRouter } from '@/products/erp/frontend/modules/dashboards/DashboardRouter'
 import { DashboardRecordsPage } from '@/products/erp/frontend/modules/dashboards/components/DashboardRecordsPage'
@@ -60,6 +61,10 @@ import { ErpReportsIndex } from '@/products/erp/frontend/modules/relatorios/ErpR
 import { GroupedReportPage, isGroupedReport } from '@/products/erp/frontend/modules/relatorios/GroupedReportPage'
 import { getErpEntityConfig } from '@/products/erp/frontend/modules/entityRegistry'
 import { OverviewPage } from '@/products/erp/frontend/modules/overview/OverviewPage'
+import { AuthorizationsPage } from '@/products/erp/frontend/modules/pdv/AuthorizationsPage'
+import { PdvSalesPage } from '@/products/erp/frontend/modules/pdv/PdvSalesPage'
+import { RegistersPage } from '@/products/erp/frontend/modules/pdv/RegistersPage'
+import { ShiftsPage } from '@/products/erp/frontend/modules/pdv/ShiftsPage'
 import { getErpModule, getErpSection } from '@/products/erp/shared/navigation'
 import { ERP_OPERATION_CONFIGS } from '@/products/erp/shared/operations'
 import type { ErpModuleId, ErpSectionId } from '@/products/erp/shared/types'
@@ -122,11 +127,14 @@ function ErpPageContent({
   const blocked = denied(areaCapability) || denied(pageCapability)
   // No Início, as outras abas são os relatórios: quem não os vê fica só com os atalhos do perfil.
   const homeWithoutReports = sectionConfig.id === 'overview' && !access.loading && !access.error && !access.can('erp.relatorios.visualizar')
+  // Quem só opera o caixa (perfil Caixa) não tem nada no ERP: o Início dele é a tela de venda.
+  const router = useRouter(), soCaixa = !access.loading && access.can('erp.pdv.operar') && access.capabilities.every(item => item.startsWith('erp.pdv.'))
+  useEffect(() => { if (soCaixa) router.replace('/pdv') }, [soCaixa, router])
   const usesWorkspaceChrome =
     (sectionConfig.id === 'financeiro' && ['contas-a-pagar', 'contas-a-receber', 'extrato', 'formas-pagamento', 'orcamento', 'fechamentos', 'aprovacoes', 'fluxo-projetado', 'lembretes-cobranca', 'cartoes-corporativos'].includes(moduleConfig?.id ?? '')) ||
     (sectionConfig.id === 'cadastros' && ['centros-custo', 'unidades-medida', 'marcas'].includes(moduleConfig?.id ?? '')) ||
     (sectionConfig.id === 'vendas' && ['orcamentos', 'pedidos', 'orcamentos-servicos', 'vendas-servicos', 'contratos-produtos', 'parcelas-produtos', 'parcelas-servicos', 'notas-produto', 'ordens-servico', 'contratos','notas-fiscais', 'dados-fiscais', 'documentos-fiscais', 'regras-fiscais', 'tabelas-preco', 'gestao-comissoes', 'metas-vendas'].includes(moduleConfig?.id ?? '')) ||
-    ['compras', 'estoque', 'ecommerce'].includes(sectionConfig.id) || Boolean(entityConfig)
+    ['compras', 'estoque', 'ecommerce', 'pdv'].includes(sectionConfig.id) || Boolean(entityConfig)
 
   return (
     <ErpConfirmationProvider><AppShell insetClassName="h-screen overflow-hidden">
@@ -145,6 +153,8 @@ function ErpPageContent({
               ) : (
                 <DashboardRouter key={moduleConfig?.id} id={moduleConfig!.id as DashboardId} />
               )
+            ) : sectionConfig.id === 'pdv' ? (
+              moduleConfig?.id === 'vendas-caixa' ? <PdvSalesPage /> : moduleConfig?.id === 'autorizacoes' ? <AuthorizationsPage /> : moduleConfig?.id === 'caixas' ? <RegistersPage /> : <ShiftsPage />
             ) : sectionConfig.id === 'ecommerce' ? (
               moduleConfig?.id === 'lojas' ? <StoresPage /> : moduleConfig?.id === 'anuncios' ? <AdsPage /> : moduleConfig?.id === 'repasses' ? <PayoutsPage /> : moduleConfig?.id === 'expedicao' ? <ShippingPage /> : <StoreOrdersPage />
             ) : sectionConfig.id === 'financeiro' && moduleConfig?.id === 'aprovacoes' ? (

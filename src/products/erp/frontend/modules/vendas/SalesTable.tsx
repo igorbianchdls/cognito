@@ -15,7 +15,7 @@ import { SaleRecord, currency } from './salesWorkspaceModel';
 const NOTE_STATUS: Record<string, string> = { nao_emitida: 'Não emitida', pronta_emissao: 'Pronta para emitir', processando: 'Emitindo', emitida: 'Emitida', falha: 'Com falha', cancelada: 'Cancelada' };
 
 // Vendas e orçamentos na mesma tabela; as ações de cada linha ("Ações ▾") dependem do tipo do documento.
-export function SalesTable({ records, loading, showSaleColumns, canManage, page, totalRecords, setPage, selectedIds, setSelectedIds, openDetails, openFiscalPreflight, openProductInvoice, openEdit, openReturns, openEmail, runQuoteAction, runAction, openFulfill }: {
+export function SalesTable({ records, loading, showSaleColumns, canManage, page, totalRecords, setPage, selectedIds, setSelectedIds, openDetails, openFiscalPreflight, openProductInvoice, openEdit, openReturns, openEmail, undoSale, runQuoteAction, runAction, openFulfill }: {
   records: SaleRecord[]; loading: boolean; showSaleColumns: boolean; canManage: boolean; page: number; totalRecords: number;
   setPage: (page: number) => void;
   selectedIds: Set<string>; setSelectedIds: (ids: Set<string>) => void;
@@ -25,6 +25,8 @@ export function SalesTable({ records, loading, showSaleColumns, canManage, page,
   openEmail: (record: SaleRecord) => void;
   openEdit: (record: SaleRecord) => Promise<void>; openFulfill: (record: SaleRecord) => Promise<void>;
   runQuoteAction: (record: SaleRecord, action: "enviar" | "aprovar" | "recusar" | "cancelar" | "converter") => Promise<void>;
+  /** Desfaz a venda confirmada: nota, recebimentos, estoque e venda. */
+  undoSale: (record: SaleRecord) => void;
   runAction: (record: SaleRecord, action: "confirmar" | "cancelar") => Promise<void>;
 }) {
   const columns = showSaleColumns ? 10 : 8;
@@ -62,7 +64,7 @@ export function SalesTable({ records, loading, showSaleColumns, canManage, page,
                 <TableCell className="whitespace-nowrap">{formatErpValue(record.data)}{isQuote && record.validade ? <p className="mt-0.5 text-[12px] text-[#7a7a7a]">Válido até {formatErpValue(record.validade)}</p> : null}</TableCell>
                 <TableCell className="whitespace-nowrap">
                   <button type="button" className="font-medium text-[#245ea6] hover:underline" onClick={() => void openDetails(record)}>{record.numero}</button>
-                  <p className="mt-0.5"><span className={isQuote ? "erp-doc-type erp-doc-type-quote" : "erp-doc-type"}>{isQuote ? "Orçamento" : record.tipo_venda === "recorrente" ? "Recorrente" : "Venda"}</span></p>
+                  <p className="mt-0.5"><span className={isQuote ? "erp-doc-type erp-doc-type-quote" : "erp-doc-type"}>{isQuote ? "Orçamento" : record.tipo_venda === "recorrente" ? "Recorrente" : record.origem === "pdv" ? "Venda no PDV" : "Venda"}</span></p>
                 </TableCell>
                 <TableCell><ErpRecordIdentity name={record.descricao} category={record.categoria} identityKey={'venda:' + record.id} icon={<FileCheck2 className="size-5" />} /></TableCell>
                 <TableCell>{record.cliente}</TableCell>
@@ -85,6 +87,7 @@ export function SalesTable({ records, loading, showSaleColumns, canManage, page,
                     !isQuote && record.status === 'confirmada' && { label: 'Nota fiscal (NF-e)', onClick: () => openProductInvoice(record) },
                     canManage && !isQuote && !["rascunho", "cancelada", "cancelado"].includes(record.status) && { label: 'Registrar devolução', onClick: () => openReturns(record, true) },
                     !isQuote && record.tem_devolucao && { label: 'Ver devoluções', onClick: () => openReturns(record, false) },
+                    canManage && !isQuote && record.status === 'confirmada' && { label: 'Desfazer venda', destructive: true, onClick: () => undoSale(record) },
                     canManage && !isQuote && record.status !== 'cancelada' && { label: 'Cancelar venda', destructive: true, onClick: () => void runAction(record, 'cancelar') },
                   ]} />
                 </TableCell>

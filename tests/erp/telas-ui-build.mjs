@@ -63,6 +63,7 @@ const entry = `import React from 'react'
 import {createRoot} from 'react-dom/client'
 import {usePathname} from 'next/navigation'
 import ErpPage from '@/products/erp/frontend/pages/ErpPage'
+import { CashierPage } from '@/products/erp/frontend/modules/pdv/caixa/CashierPage'
 import SettingsPage from '@/products/auth/frontend/pages/SettingsPage'
 import { ChavesView } from '@/products/plataforma/frontend/ChavesView'
 import { AppShell } from '@/products/plataforma/frontend/shell/AppShell'
@@ -82,6 +83,7 @@ function App(){
   const parts=usePathname().split('/').filter(Boolean)
   // A raiz é a landing (?logado=1: quem já entrou) e /login a entrada, como em produção.
   if(parts.length===0) return <OttoGestaoLanding signedIn={new URLSearchParams(location.search).has('logado')}/>
+  if(parts[0]==='pdv') return <CashierPage/>
   if(parts[0]==='login') return <AuthLayout mode='sign-in'><SignInFlow/></AuthLayout>
   if(parts[0]==='configuracoes'&&parts[1]==='api') return <AppShell insetClassName='bg-[#fafafa]'><ChavesView/></AppShell>
   if(parts[0]==='configuracoes') return <SettingsPage initialState={settings} initialSection={new URLSearchParams(location.search).get('secao')||undefined}/>
@@ -110,7 +112,7 @@ const result = await build({
 function sourceFiles(path) { if (/\.tsx?$/.test(path)) return [path]; return readdirSync(path, { withFileTypes: true }).flatMap(e => e.isDirectory() ? sourceFiles(resolve(path, e.name)) : /\.(ts|tsx)$/.test(e.name) ? [resolve(path, e.name)] : []) }
 const text = ['src/products/erp/frontend', 'src/products/plataforma/frontend', 'src/products/auth/frontend', 'src/components', 'src/assets/landingpages/ottogestao', 'src/assets/landingpages/ottocut'].flatMap(dir => sourceFiles(resolve(root, dir))).map(f => readFileSync(f, 'utf8')).join('\n')
 const css = await compile(readFileSync('src/app/globals.css', 'utf8'), { base: resolve('src/app'), onDependency: () => {} })
-const tailwind = css.build([...new Set([...text.split(/[\s"'`{},;]+/), ...(text.match(/[\w-]+-\[[^\]\s]+\]/g) || [])])])
+const tailwind = css.build([...new Set([...text.split(/[\s"'`{},;]+/), ...(text.match(/[\w:-]+-\[[^\]\s]+\]/g) || [])])])
 const modules = existsSync(resolve(output, 'bundle.css')) ? readFileSync(resolve(output, 'bundle.css'), 'utf8') : ''
 writeFileSync(resolve(output, 'styles.css'), tailwind + '\n' + modules)
 writeFileSync(resolve(output, 'index.html'), '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/styles.css"><style>:root{--font-geist-sans:system-ui,sans-serif}body{margin:0}</style></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>')

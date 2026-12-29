@@ -39,7 +39,8 @@ Enquanto uma regra não migra, a coluna **Onde** aponta para o lugar atual (repo
 | Arquivo | Prefixo | Área |
 |---|---|---|
 | [geral.md](geral.md) | GE | Data da empresa, valores, numeração, versão, idempotência, período fechado, empresa, chat |
-| [vendas.md](vendas.md) | VD | Orçamentos, vendas, crédito, descontos, entrega, cancelamento, devolução |
+| [vendas.md](vendas.md) | VD | Orçamentos, vendas, crédito, descontos, entrega, cancelamento, devolução, desfazer a venda |
+| [pdv.md](pdv.md) | PDV | Frente de caixa: turno, pagamentos e troco, sangria, fechamento, autorizações |
 | [contas-receber.md](contas-receber.md) | CR | Títulos e parcelas a receber, baixas, estornos, previsões, crédito de devolução |
 | [contas-pagar.md](contas-pagar.md) | CPG | Diferenças em relação a contas a receber, recorrência, rateio, classificação, comissões |
 | [compras.md](compras.md) | CP | Cotação, confirmação, recebimento, devolução, cancelamento, NF-e de entrada |

@@ -165,7 +165,7 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/[entityId]/[id]` | GET, PATCH, DELETE | session | 1 MiB | Sessão / regra dinâmica |
 | `/api/erp/[entityId]/resumo` | GET | session | 1 MiB | Sessão / regra dinâmica |
 | `/api/erp/[entityId]` | GET, POST | session | 1 MiB | Sessão / regra dinâmica |
-| `/api/erp/acesso` | GET | session | 1 MiB | Sessão / regra dinâmica |
+| `/api/erp/acesso` | GET | session | 1 MiB | `erp.pdv.supervisionar` |
 | `/api/erp/anexos/[id]/confirmar` | POST | session | 1 MiB | Sessão / regra dinâmica |
 | `/api/erp/anexos/[id]` | GET, DELETE | session | 1 MiB | Sessão / regra dinâmica |
 | `/api/erp/anexos` | GET, POST | session | 1 MiB | `erp.compras.gerenciar`, `erp.compras.visualizar`, `erp.financeiro.baixar`, `erp.financeiro.gerenciar`, `erp.financeiro.visualizar`, `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
@@ -285,6 +285,29 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/ordens-servico` | GET, POST | session | 1 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/pagamentos/[id]/estornar` | POST | session | 1 MiB | `erp.financeiro.estornar` |
 | `/api/erp/pagamentos` | GET | session | 1 MiB | `erp.financeiro.visualizar` |
+| `/api/erp/pdv/ativacao` | POST | session | 1 MiB | `erp.pdv.supervisionar` |
+| `/api/erp/pdv/autorizacoes/[id]` | GET, POST | session | 1 MiB | `erp.pdv.operar`, `erp.pdv.supervisionar` |
+| `/api/erp/pdv/autorizacoes` | POST | session | 1 MiB | `erp.pdv.operar` |
+| `/api/erp/pdv/caixas/[id]` | PATCH | session | 1 MiB | `erp.pdv.supervisionar` |
+| `/api/erp/pdv/caixas/opcoes` | GET | session | 1 MiB | `erp.pdv.supervisionar` |
+| `/api/erp/pdv/caixas` | GET, POST | session | 1 MiB | `erp.pdv.operar`, `erp.pdv.supervisionar` |
+| `/api/erp/pdv/clientes` | GET, POST | session | 1 MiB | `erp.pdv.operar` |
+| `/api/erp/pdv/eventos` | GET, POST | session | 1 MiB | `erp.pdv.operar` |
+| `/api/erp/pdv/movimentos` | POST | session | 1 MiB | `erp.pdv.operar` |
+| `/api/erp/pdv/precos` | POST | session | 1 MiB | `erp.pdv.operar` |
+| `/api/erp/pdv/produtos` | GET | session | 1 MiB | `erp.pdv.operar` |
+| `/api/erp/pdv/sessao` | GET | session | 1 MiB | `erp.pdv.operar` |
+| `/api/erp/pdv/turnos/[id]/diferenca` | POST | session | 1 MiB | `erp.pdv.supervisionar` |
+| `/api/erp/pdv/turnos/[id]/fechar` | POST | session | 1 MiB | `erp.pdv.operar` |
+| `/api/erp/pdv/turnos/[id]` | GET | session | 1 MiB | `erp.pdv.operar` |
+| `/api/erp/pdv/turnos` | GET, POST | session | 1 MiB | `erp.pdv.operar` |
+| `/api/erp/pdv/vendas/[id]/cancelar` | POST | session | 1 MiB | `erp.pdv.operar` |
+| `/api/erp/pdv/vendas/[id]/cupom` | GET | session | 1 MiB | `erp.pdv.operar` |
+| `/api/erp/pdv/vendas/[id]/devolver` | POST | session | 1 MiB | `erp.pdv.operar` |
+| `/api/erp/pdv/vendas/[id]/estorno` | POST | session | 1 MiB | `erp.pdv.operar` |
+| `/api/erp/pdv/vendas/[id]/nota` | POST | session | 1 MiB | `erp.pdv.operar` |
+| `/api/erp/pdv/vendas/[id]` | GET | session | 1 MiB | `erp.pdv.operar` |
+| `/api/erp/pdv/vendas` | GET, POST | session | 1 MiB | `erp.pdv.operar` |
 | `/api/erp/produtos/[id]/fotos` | GET, POST, PATCH, DELETE | session | 1 MiB | `erp.cadastros.gerenciar`, `erp.cadastros.visualizar` |
 | `/api/erp/produtos/[id]/variacoes` | GET, POST | session | 1 MiB | `erp.cadastros.gerenciar`, `erp.cadastros.visualizar` |
 | `/api/erp/recorrencias/processar` | POST | session | 1 MiB | `erp.financeiro.gerenciar` |
@@ -305,6 +328,7 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/vendas/[id]/atender` | POST | session | 1 MiB | `erp.vendas.gerenciar` |
 | `/api/erp/vendas/[id]/cancelar` | POST | session | 1 MiB | `erp.vendas.gerenciar` |
 | `/api/erp/vendas/[id]/confirmar` | POST | session | 1 MiB | `erp.vendas.gerenciar` |
+| `/api/erp/vendas/[id]/desfazer` | POST | session | 1 MiB | `erp.vendas.gerenciar` |
 | `/api/erp/vendas/[id]/devolucoes` | GET, POST | session | 1 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/vendas/[id]/email` | GET, POST | session | 0.0625 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/vendas/[id]/faturar-parcial` | POST | none | 1 MiB | Sessão / regra dinâmica |
@@ -312,6 +336,8 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/vendas/[id]/pre-validacao-fiscal` | GET | session | 1 MiB | `erp.vendas.visualizar` |
 | `/api/erp/vendas/[id]` | GET, PATCH, DELETE | session | 1 MiB | `erp.estoque.visualizar`, `erp.financeiro.visualizar`, `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
 | `/api/erp/vendas/catalogos` | GET | session | 1 MiB | `erp.vendas.visualizar` |
+| `/api/erp/vendas/estornos/[id]` | POST | session | 1 MiB | `erp.financeiro.estornar` |
+| `/api/erp/vendas/estornos` | GET | session | 1 MiB | `erp.vendas.visualizar` |
 | `/api/erp/vendas/painel-vendedor` | GET | session | 0.0625 MiB | `erp.vendas.visualizar` |
 | `/api/erp/vendas` | GET, POST | session | 1 MiB | `erp.vendas.gerenciar`, `erp.vendas.visualizar` |
 <!-- API-CATALOG:END -->

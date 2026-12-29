@@ -47,6 +47,7 @@ export type SaleRecord = {
   situacao: string;
   tipo_documento: string;
   tipo_venda?: string;
+  origem?: string;
   validade?: string;
   versao: number;
 };

@@ -1,8 +1,12 @@
 import type { ComponentType, CSSProperties } from 'react'
 
-export type ErpSectionId = 'overview' | 'dashboards' | 'cadastros' | 'vendas' | 'compras' | 'estoque' | 'financeiro' | 'relatorios' | 'ecommerce'
+export type ErpSectionId = 'overview' | 'dashboards' | 'cadastros' | 'vendas' | 'compras' | 'estoque' | 'financeiro' | 'relatorios' | 'ecommerce' | 'pdv'
 
 export type ErpModuleId =
+  | 'turnos'
+  | 'vendas-caixa'
+  | 'autorizacoes'
+  | 'caixas'
   | 'pedidos-loja'
   | 'expedicao'
   | 'anuncios'

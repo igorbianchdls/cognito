@@ -11,7 +11,7 @@ import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone'
 import { sumMoney } from '@/products/erp/shared/erpMoney'
 import { SaleProductInvoiceDialog, type ReturnInvoiceSource } from './SaleProductInvoiceDialog'
 import {
-  CatalogPicker, DialogActions, DialogError, ErrorBanner, Field, currency, dateLabel, erpJson, errorMessage, inputClass,
+  NativeSelect, CatalogPicker, DialogActions, DialogError, ErrorBanner, Field, currency, dateLabel, erpJson, errorMessage, inputClass,
   toNumber, useCommercialMutation, type Option,
 } from './commercialUi'
 
@@ -24,7 +24,7 @@ type Receivable = { parcela_id: string; entidade_id: string; descricao: string; 
 const treatments: Record<Treatment, { label: string; help: string }> = {
   abater: { label: 'Abater do que o cliente deve', help: 'Quita parcelas em aberto desta venda, sem entrada de dinheiro.' },
   credito: { label: 'Gerar crédito para o cliente', help: 'O valor fica disponível para abater parcelas futuras do cliente.' },
-  reembolso: { label: 'Reembolsar o cliente', help: 'Gera uma conta a pagar ao cliente (pague em Contas a pagar).' },
+  reembolso: { label: 'Reembolsar o cliente', help: 'Devolve o dinheiro agora ou gera uma conta a pagar ao cliente.' },
 }
 
 // Devoluções de venda: itens voltam ao estoque (produtos com controle) e o valor é abatido, vira crédito ou
@@ -86,6 +86,11 @@ export function SaleReturnDialog({ initialSaleId, onClose, onSaved }: { initialS
   const [date, setDate] = useState(erpClientToday())
   const [category, setCategory] = useState<Option | null>(null)
   const [due, setDue] = useState(erpClientToday())
+  // Reembolso na hora (VD-61): sai da conta escolhida e a conta a pagar já nasce paga.
+  const [payNow, setPayNow] = useState(false)
+  const [account, setAccount] = useState('')
+  const [accounts, setAccounts] = useState<Option[]>([])
+  const canPay = useErpAccess().can('erp.financeiro.baixar')
   const mutation = useCommercialMutation()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -112,6 +117,14 @@ export function SaleReturnDialog({ initialSaleId, onClose, onSaved }: { initialS
     return () => { active = false }
   }, [saleId])
 
+  useEffect(() => {
+    if (!payNow) return
+    let active = true
+    erpJson<{ financialAccounts: Option[] }>('/api/erp/vendas/catalogos').then(result => { if (active) setAccounts(result.financialAccounts) })
+      .catch(loadError => { if (active) setError(errorMessage(loadError, 'Não foi possível carregar as contas.')) })
+    return () => { active = false }
+  }, [payNow])
+
   const selected = items.map(item => ({ item, quantidade: toNumber(quantities[item.id] || '') || 0 })).filter(entry => entry.quantidade > 0)
   const estimate = sumMoney(selected.map(({ item, quantidade }) => Number(item.total) / Number(item.quantidade) * quantidade))
 
@@ -121,7 +134,7 @@ export function SaleReturnDialog({ initialSaleId, onClose, onSaved }: { initialS
       await erpJson(`/api/erp/vendas/${saleId}/devolucoes`, { method: 'POST', idempotent: true, mutation, body: { values: {
         tratamento: treatment, motivo: reason, data_devolucao: date,
         itens: selected.map(({ item, quantidade }) => ({ venda_item_id: Number(item.id), quantidade })),
-        ...(treatment === 'reembolso' ? { categoria_id: category ? Number(category.id) : undefined, data_vencimento: due } : {}),
+        ...(treatment === 'reembolso' ? { categoria_id: category ? Number(category.id) : undefined, ...(payNow ? { pagar_agora: true, conta_financeira_id: Number(account) } : { data_vencimento: due }) } : {}),
       } } })
       onSaved()
     } catch (saveError) { setError(errorMessage(saveError, 'Não foi possível registrar a devolução.')) }
@@ -156,7 +169,9 @@ export function SaleReturnDialog({ initialSaleId, onClose, onSaved }: { initialS
         <Field label="Motivo" className="md:col-span-2"><input className={inputClass} value={reason} onChange={event => setReason(event.target.value)} placeholder="Ex.: produto com defeito" /></Field>
         <Field label="Data da devolução"><input type="date" className={inputClass} value={date} onChange={event => setDate(event.target.value)} /></Field>
         {treatment === 'reembolso' ? <>
-          <Field label="Vencimento do reembolso"><input type="date" className={inputClass} value={due} onChange={event => setDue(event.target.value)} /></Field>
+          {payNow ? <div className="grid gap-1.5"><span className="text-xs font-medium text-gray-600">Conta de onde sai o dinheiro</span><NativeSelect label="Conta de onde sai o dinheiro" value={account} placeholder="Selecione" options={accounts} onChange={setAccount} /></div>
+            : <Field label="Vencimento do reembolso"><input type="date" className={inputClass} value={due} onChange={event => setDue(event.target.value)} /></Field>}
+          {canPay ? <label className="flex items-start gap-2 text-sm md:col-span-2"><input type="checkbox" className="mt-0.5 size-4" checked={payNow} onChange={event => setPayNow(event.target.checked)} /><span>Pagar o reembolso agora<span className="block text-xs text-gray-500">Para cartão, Pix ou transferência, faça a devolução na maquininha ou no banco e confirme depois na lista de vendas.</span></span></label> : null}
           <Field label="Categoria de despesa" className="md:col-span-2"><CatalogPicker type="categoria" categoryType="despesa" label="categoria de despesa" value={category} onChange={setCategory} /></Field>
         </> : null}
       </div>
@@ -164,7 +179,7 @@ export function SaleReturnDialog({ initialSaleId, onClose, onSaved }: { initialS
       <DialogError error={error} />
     </div>
     <DialogActions onCancel={onClose} onConfirm={() => void save()} saving={saving} label="Registrar devolução"
-      disabled={!saleId || !selected.length || reason.trim().length < 3 || (treatment === 'reembolso' && (!category || !due))} />
+      disabled={!saleId || !selected.length || reason.trim().length < 3 || (treatment === 'reembolso' && (!category || (payNow ? !account : !due)))} />
   </DialogContent></Dialog>
 }
 

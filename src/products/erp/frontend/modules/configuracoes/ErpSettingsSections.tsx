@@ -17,6 +17,7 @@ export type ErpSettingsSectionId = "notas" | "vendas" | "estoque" | "financeiro"
 type Config = {
   verificar_estoque_venda: boolean;
   estoque_negativo_padrao?: boolean;
+  reembolso_na_hora?: boolean;
   numeracao?: { venda?: number; orcamento?: number };
   email_venda_assunto: string;
   email_venda_mensagem: string;
@@ -217,6 +218,17 @@ function FormularioErp({ secao }: { secao: "vendas" | "estoque" }) {
           </label>
         ))}
       </div>
+    </Bloco>
+    <Bloco titulo="Devolução de dinheiro" descricao="Vale para a devolução de venda e para o PDV.">
+      <label className="flex items-start justify-between gap-6">
+        <span>
+          <span className="block text-sm font-medium text-slate-950">Aceitar devolver o dinheiro na hora</span>
+          <span className="mt-0.5 block text-sm text-slate-600">Desligado, a devolução vira crédito, abatimento ou conta a pagar ao cliente.</span>
+        </span>
+        <Switch aria-label="Aceitar devolver o dinheiro na hora" checked={config.reembolso_na_hora !== false} disabled={salvando === "saving"}
+          onCheckedChange={(ligado) => void salvar({ ...config, reembolso_na_hora: ligado }, "reembolso")} />
+      </label>
+      <div className="mt-3 min-h-5"><Situacao estado={bloco === "reembolso" ? salvando : "idle"} erro={erro} /></div>
     </Bloco>
     <Bloco
       titulo="E-mail de venda e orçamento"

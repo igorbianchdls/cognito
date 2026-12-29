@@ -81,6 +81,19 @@ Venda:      rascunho → confirmada → atendida (entregue) → [devolução par
 | VD-52 | O valor devolvido é proporcional ao preço líquido do item, sem frete, e precisa ser > 0. | `vendas/returnsRepository.ts` → `createSaleReturn()` | "A devolução precisa ter valor maior que zero." | 🧪 1 de 2 unidades → R$ 349 |
 | VD-53 | Tratamento **abater**: reduz as parcelas em aberto da venda; o em aberto precisa cobrir o valor. | `regras/vendas.ts` → `validarAbatimentoDevolucao()` | "A venda tem X em aberto, menos que a devolução (Y). Use crédito ou reembolso." | ✅ `etapas-4-5.test.ts` (VD-51/53) · 🧪 |
 | VD-54 | Tratamento **crédito**: gera crédito para o cliente usar em parcelas dele. | `vendas/returnsRepository.ts` → `createSaleReturn()`, `useCustomerCredit()` | ver CR-40 | ❌ |
-| VD-55 | Tratamento **reembolso**: gera conta a pagar ao cliente (ele precisa estar marcado também como fornecedor) com categoria e vencimento. Não transfere dinheiro. | `vendas/returnsRepository.ts` → `createSaleReturn()` | "Para reembolsar, marque o cliente também como fornecedor …" / "Informe a categoria e o vencimento do reembolso." | ❌ |
+| VD-55 | Tratamento **reembolso**: gera conta a pagar ao cliente, com categoria e vencimento. Com `pagar_agora` e a conta de onde sai o dinheiro, a conta a pagar já nasce paga (VD-58 e VD-59). O cliente não precisa ser fornecedor. | `vendas/returnsRepository.ts` → `createSaleReturn()` | "Informe a categoria e o vencimento do reembolso." | ✅ `pdv-banco.test.ts` |
 | VD-56 | Os produtos devolvidos voltam ao estoque, respeitando o histórico de saídas. | `vendas/returnsRepository.ts` → `createSaleReturn()` | "O histórico de devoluções deste item não corresponde às saídas. …" | 🧪 |
 | VD-57 | O tratamento financeiro escolhido exige a permissão correspondente. | `vendas/returnsRepository.ts` → `createSaleReturn()` | "Seu perfil não permite o tratamento financeiro escolhido para a devolução." | ❌ |
+
+## Desfazer a venda e devolver o dinheiro
+
+Vale para produto, serviço e venda mista, com ou sem PDV. Desfazer é um caminho à parte: cancelar (VD-40 a VD-43) continua recusando venda entregue, paga ou com nota.
+Ordem: notas → recebimentos → estoque → venda. Parou no meio (a prefeitura ainda não respondeu), a venda continua valendo e o mesmo pedido continua de onde parou.
+
+| # | Regra | Onde | Mensagem | Teste |
+|---|---|---|---|---|
+| VD-58 | O reembolso pago na hora não passa do que foi recebido da venda, descontados os reembolsos anteriores. | `regras/vendas.ts` → `validarReembolsoNaHora()` | "Só dá para devolver em dinheiro o que foi recebido: X. Use o abatimento ou o crédito." | ✅ `pdv.test.ts`, `pdv-banco.test.ts` |
+| VD-59 | A empresa escolhe se devolve o dinheiro na hora (Configurações › Vendas). | `regras/vendas.ts` → `validarPoliticaDeReembolso()` | "Esta empresa não devolve o dinheiro na hora. Ofereça crédito ou troca." | ✅ `pdv.test.ts` |
+| VD-60 | Só se desfaz quando todas as notas ainda podem ser canceladas; senão, o caminho é a devolução. Confere todas antes de cancelar a primeira. | `regras/vendas.ts` → `validarNotasCancelaveis()` | "O prazo para cancelar a NFC-e (30 minutos) já passou. Registre uma devolução." (`INVOICE_DEADLINE`) | ✅ `pdv.test.ts`, `pdv-banco.test.ts` |
+| VD-61 | A venda só é cancelada depois de todas as notas canceladas. | `regras/vendas.ts` → `validarNotasCanceladas()` | "Ainda há nota sem o cancelamento confirmado. …" (`INVOICE_PENDING`) | ✅ `pdv.test.ts`, `pdv-banco.test.ts` |
+| VD-62 | Estorno de cartão, Pix ou banco fica pendente até alguém confirmar que devolveu fora do Otto. | `regras/vendas.ts` → `validarConfirmacaoDeEstorno()` | "Este pagamento não tem estorno pendente." | ✅ `pdv.test.ts`, `pdv-banco.test.ts` |

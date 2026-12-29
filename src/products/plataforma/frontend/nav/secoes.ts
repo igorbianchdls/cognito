@@ -1,6 +1,6 @@
 // The sections of the Otto menu and the shortcuts of "Novo". Each ERP item shows only to profiles with its capability.
 import {
-  IconAdjustments, IconBuildingStore, IconChartPie, IconHome, IconReportAnalytics, IconTarget, IconArchive, IconArrowsExchange, IconBasket, IconBellRinging, IconBolt, IconBriefcase, IconCalendar, IconCashBanknote, IconCategory, IconChartArea, IconCoin, IconCreditCard, IconFileText, IconLayoutDashboard, IconMessageCircle, IconShoppingCart, IconUser, IconUsers,
+  IconAdjustments, IconBuildingStore, IconChartPie, IconHome, IconReportAnalytics, IconTarget, IconArchive, IconArrowsExchange, IconBasket, IconBellRinging, IconBolt, IconBriefcase, IconCalendar, IconCashBanknote, IconCashRegister, IconCategory, IconChartArea, IconCoin, IconCreditCard, IconFileText, IconLayoutDashboard, IconMessageCircle, IconShoppingCart, IconUser, IconUsers,
 } from "@tabler/icons-react"
 
 import type { ErpCapability } from "@/products/erp/shared/professionalContracts"
@@ -20,6 +20,8 @@ export type NavigationItem = {
   tabs?: { title: string; url: string }[]
   exactActive?: boolean
   capability?: ErpCapability
+  /** Não aparece para quem tem esta capacidade (o mesmo recurso já está em outro item). */
+  unlessCapability?: ErpCapability
   /** Número de pendências ao lado do item (contadores do menu). */
   badge?: "receber" | "pagar" | "conciliar"
   children?: NavigationItem[]
@@ -61,6 +63,12 @@ export const sections: Section[] = [
         activePaths: ["/erp/vendas/orcamentos-servicos", "/erp/vendas/vendas-servicos", "/erp/vendas/contratos", "/erp/vendas/ordens-servico", "/erp/vendas/parcelas-servicos", "/erp/vendas/notas-fiscais"],
         tabs: [{ title: "Orçamentos", url: "/erp/vendas/orcamentos-servicos" }, { title: "Vendas de serviços", url: "/erp/vendas/vendas-servicos" }, { title: "Contratos", url: "/erp/vendas/contratos" }, { title: "Ordens de serviço", url: "/erp/vendas/ordens-servico" }, { title: "Parcelas a receber", url: "/erp/vendas/parcelas-servicos" }, { title: "Notas fiscais de serviço", url: "/erp/vendas/notas-fiscais" }],
       },
+      {
+        // Frente de caixa. Só aparece na empresa liberada. Quem só opera o caixa vai direto para a tela de venda.
+        title: "PDV", url: "/erp/pdv/turnos", icon: IconCashRegister, capability: "erp.pdv.supervisionar", activePaths: ["/erp/pdv"],
+        tabs: [{ title: "Turnos do caixa", url: "/erp/pdv/turnos" }, { title: "Vendas do PDV", url: "/erp/pdv/vendas-caixa" }, { title: "Autorizações do PDV", url: "/erp/pdv/autorizacoes" }, { title: "Caixas", url: "/erp/pdv/caixas" }],
+      },
+      { title: "PDV", url: "/pdv", icon: IconCashRegister, capability: "erp.pdv.operar", unlessCapability: "erp.pdv.supervisionar" },
       {
         title: "Comissões e metas", url: "/erp/vendas/gestao-comissoes", icon: IconTarget, capability: "erp.vendas.visualizar",
         activePaths: ["/erp/vendas/gestao-comissoes", "/erp/vendas/metas-vendas"],

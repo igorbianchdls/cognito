@@ -17,10 +17,12 @@ export const ERP_CAPABILITIES = [
   'erp.cadastros.visualizar',
   'erp.cadastros.gerenciar',
   'erp.configuracoes.gerenciar',
+  'erp.pdv.operar',
+  'erp.pdv.supervisionar',
 ] as const
 
 export type ErpCapability = (typeof ERP_CAPABILITIES)[number]
-export type ErpAccessProfile = 'administrador' | 'financeiro' | 'vendas' | 'compras' | 'estoque' | 'consulta' | 'contador'
+export type ErpAccessProfile = 'administrador' | 'financeiro' | 'vendas' | 'compras' | 'estoque' | 'consulta' | 'contador' | 'caixa'
 
 const id = z.coerce.number().int().positive()
 const optionalId = z.union([id, z.literal(''), z.null()]).optional().transform((value) => value || null)

@@ -35,6 +35,10 @@ const FREIGHT:Record<string,number>={emitente:0,destinatario:1,terceiros:2,propr
 const SEM_ISENTO_DE_IE=['AL','AM','BA','CE','DF','ES','GO','MG','MS','MT','PB','PE','RJ','RN','RS','SE','SP']
 const IE_INDICATOR:Record<string,number>={contribuinte:1,contribuinte_isento:2,nao_contribuinte:9}
 
+/** `valor` é o que o cliente entregou; `troco`, o que voltou (só em dinheiro). `codigo` troca o tPag padrão do tipo (Pix por chave fixa: 20). */
+export type PagamentoDaNota={tipo:string;valor:number;troco?:number;codigo?:string|null;bandeira?:string|null;autorizacao?:string|null}
+/** Formas do PDV que não são um método de pagamento comum. */
+const TPAG_PDV:Record<string,string>={crediario:'05',outro:'99'}
 export type NfeInput={
  modelo:NfeModel;referencia:string;config:Row|null
  sale:{numero:unknown;total:number;frete:number
@@ -46,6 +50,8 @@ export type NfeInput={
  items:Array<{descricao:string;quantidade:number;valor_unitario:number;desconto:number;produto:Row|null;servico?:boolean}>
  parcels:Array<{numero:number;vencimento:string;valor:number;metodo?:string|null}>
  paymentMethod?:string|null
+ /** Como o cliente pagou de fato (PDV). Sem isto, a nota leva um pagamento só, pelo método ou pelas parcelas da venda. */
+ pagamentos?:PagamentoDaNota[]|null
  naturezaOperacao?:string;observacoes?:string;hoje:string
  /** NF-e de devolução (finalidade 4): de venda (entrada, tipoOperacao 0) ou de compra (saída, 1), citando a nota original. */
  devolucao?:{tipo:'venda'|'compra';chaves:string[];referencias:Array<{chaveAcesso:string;nItem:number}|null>}
@@ -240,9 +246,14 @@ export function buildNfePayload(input:NfeInput){
  const future=input.parcels.filter(parcel=>parcel.vencimento>input.hoje)
  const method=input.paymentMethod||input.parcels.find(parcel=>parcel.metodo)?.metodo||null
  const tipo=method&&PAYMENT[method]?PAYMENT[method]:future.length?'14':'99'
- const pagamentos=devolucao?[{tipoPagamento:'90',valor:0}]:[{tipoPagamento:nfce&&tipo==='14'?'05':tipo,valor:noteTotal,...((nfce&&tipo==='14'?'05':tipo)==='99'?{descricaoPagamento:'A combinar'}:{})}]
+ const recebidos=devolucao?null:input.pagamentos?.length?input.pagamentos:null,troco=money((recebidos??[]).reduce((sum,item)=>sum+(item.troco||0),0))
+ if(recebidos){const pago=money(recebidos.reduce((sum,item)=>sum+item.valor,0)-troco)
+  if(Math.abs(pago-noteTotal)>=0.005)error('pagamentos',`Os pagamentos da venda (R$ ${pago.toFixed(2).replace('.',',')}) não fecham com o total da nota (R$ ${noteTotal.toFixed(2).replace('.',',')}). Se há IPI ou ICMS-ST, inclua-os no preço.`)}
+ const pagamentos=recebidos?recebidos.map(item=>{const codigo=item.codigo||TPAG_PDV[item.tipo]||PAYMENT[item.tipo]||'99'
+  return {tipoPagamento:codigo,valor:money(item.valor),valorInformado:true,...(codigo==='99'?{descricaoPagamento:'Outros'}:{}),...(item.bandeira?{bandeira:item.bandeira}:{}),...(item.autorizacao?{autorizacao:item.autorizacao}:{})}})
+  :devolucao?[{tipoPagamento:'90',valor:0}]:[{tipoPagamento:nfce&&tipo==='14'?'05':tipo,valor:noteTotal,...((nfce&&tipo==='14'?'05':tipo)==='99'?{descricaoPagamento:'A combinar'}:{})}]
  const parcelSum=money(input.parcels.reduce((sum,parcel)=>sum+parcel.valor,0))
- const cobranca=!devolucao&&!nfce&&future.length&&Math.abs(parcelSum-noteTotal)<=0.05?{fatura:{numero:str(input.sale.numero).slice(0,60)||input.referencia.slice(-20),valorOriginal:noteTotal,desconto:0,valorLiquido:noteTotal},
+ const cobranca=!devolucao&&!nfce&&!recebidos&&future.length&&Math.abs(parcelSum-noteTotal)<=0.05?{fatura:{numero:str(input.sale.numero).slice(0,60)||input.referencia.slice(-20),valorOriginal:noteTotal,desconto:0,valorLiquido:noteTotal},
   parcelas:input.parcels.map((parcel,index)=>({numero:String(index+1).padStart(3,'0'),vencimento:parcel.vencimento,valor:parcel.valor}))}:null
 
  // Transporte (só NF-e).
@@ -278,6 +289,6 @@ export function buildNfePayload(input:NfeInput){
  const payload={modelo:input.modelo,...(!nfce&&config.serie_nfe!=null?{serie:Number(config.serie_nfe)}:{}),naturezaOperacao:natureza,tipoOperacao:devolucao?.tipo==='venda'?0:1,finalidade:devolucao?4:1,
   ...(devolucao?{nfesReferenciadas:devolucao.chaves}:{}),...(regular&&simplesRtc?{tipoRegimeIbsCbs:'1'}:{}),
   consumidorFinal,presencaComprador:presenca,...(nfce?{}:{indicadorIntermediador:intermediador?1:0}),...(intermediador?{intermediador}:{}),...(dest?{dest}:{}),...(entrega?{entrega}:{}),items,
-  ...(frete>0?{valorFrete:frete}:{}),...(outros>0?{valorOutros:outros}:{}),pagamentos,transporte,...(cobranca?{cobranca}:{}),infCpl}
+  ...(frete>0?{valorFrete:frete}:{}),...(outros>0?{valorOutros:outros}:{}),pagamentos,...(troco>0?{troco}:{}),transporte,...(cobranca?{cobranca}:{}),infCpl}
  return {payload,issues,totais:{produtos:productsTotal,frete:money(Number(input.sale.frete||0)),impostos:money(taxExtra),total:noteTotal},interestadual,regras:applied}
 }

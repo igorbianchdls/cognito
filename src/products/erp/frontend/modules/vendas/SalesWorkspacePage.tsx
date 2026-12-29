@@ -22,6 +22,7 @@ import { useErpAccess } from "@/products/erp/frontend/hooks/useErpAccess";
 
 import { SaleEditorDialog } from './SaleEditorDialog';
 import { saleRoute, type SaleItemType } from './salesRoutes';
+import { PendingUndoNotice, UndoSaleDialog } from './UndoSale';
 import { SaleReturnDialog, SaleReturnsDialog } from './SaleReturnDialogs';
 import { SaleEmailDialog } from './SaleEmailDialog';
 import { SaleFiscalDialog } from './SaleFiscalDialog';
@@ -69,6 +70,7 @@ export function SalesWorkspacePage({
   const [moreFilters, setMoreFilters] = useState<ErpFilterValues>({ tipo_item: [itemType], ...(searchParams.get("devolucao") === "com" ? { devolucao: ["com"] } : {}) });
   // Devolução pela venda (não há aba própria): registrar uma nova ou ver as da venda.
   const [returnsSale, setReturnsSale] = useState<{ id: string; numero: string; register: boolean } | null>(null);
+  const [undoing, setUndoing] = useState<SaleRecord | null>(null);
   const [emailSaleId, setEmailSaleId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [kpi, setKpi] = useState<SaleKpi>("todos");
@@ -597,6 +599,7 @@ export function SalesWorkspacePage({
         <ErpSelectionAction disabled={selectedIds.size === 0} onClick={() => setSelectedIds(new Set())}>Limpar seleção</ErpSelectionAction>
         <span className="ml-auto">{totalRecords ? (page - 1) * 50 + 1 : 0}–{Math.min(page * 50, totalRecords)} de {totalRecords}</span>
       </ErpSelectionBar>
+      {!isQuotesTab ? <PendingUndoNotice key={`pendencias-${records.length}-${notice ?? ''}`} onChanged={() => void loadData()} /> : null}
       {notice ? (
         <div role="status" className="mx-5 mt-4 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 md:mx-8 lg:mx-10">
           {notice}
@@ -607,12 +610,13 @@ export function SalesWorkspacePage({
           {error}
         </div>
       ) : null}
-      <SalesTable records={records} loading={loading} selectedIds={selectedIds} setSelectedIds={setSelectedIds} showSaleColumns={documentFilter !== "orcamento"} canManage={canManage} page={page} totalRecords={totalRecords} setPage={setPage} openDetails={openDetails} openFiscalPreflight={openFiscalPreflight} openProductInvoice={record => setProductInvoiceSale({ id: record.id, numero: String(record.numero ?? record.id) })} openEdit={openEdit} openReturns={(record, register) => setReturnsSale({ id: record.id, numero: String(record.numero ?? record.id), register })} openEmail={record => { setNotice(null); setEmailSaleId(record.id); }} runQuoteAction={runQuoteAction} runAction={runAction} openFulfill={openFulfill} />
+      <SalesTable records={records} loading={loading} selectedIds={selectedIds} setSelectedIds={setSelectedIds} showSaleColumns={documentFilter !== "orcamento"} canManage={canManage} page={page} totalRecords={totalRecords} setPage={setPage} openDetails={openDetails} openFiscalPreflight={openFiscalPreflight} openProductInvoice={record => setProductInvoiceSale({ id: record.id, numero: String(record.numero ?? record.id) })} openEdit={openEdit} openReturns={(record, register) => setReturnsSale({ id: record.id, numero: String(record.numero ?? record.id), register })} openEmail={record => { setNotice(null); setEmailSaleId(record.id); }} runQuoteAction={runQuoteAction} undoSale={record => { setNotice(null); setUndoing(record); }} runAction={runAction} openFulfill={openFulfill} />
       {kpis ? <ErpTotalsFooter title={documentFilter === "orcamento" ? "Total dos orçamentos" : "Total das vendas"} items={[{ label: "Total (R$)", value: currency(kpis.todos.valor) }]} /> : null}
 
       <SaleEditorDialog editorOpen={editorOpen} setEditorOpen={setEditorOpen} isQuote={isQuote} editingSale={editingSale} catalogs={catalogs} setCatalogs={setCatalogs} saving={saving} saveSale={saveSale} releaseAvailable={releaseAvailable} form={form} error={editorOpen ? error : null}
         onChangeType={type => { if (type === 'recorrente') { setEditorOpen(false); router.push(`${saleRoute(editorKind, 'contrato')}?novo=1`); return; } setEditorType(type); }} itemType={editorKind} />
       <SaleFulfillDialog fulfillOpen={fulfillOpen} setFulfillOpen={setFulfillOpen} fulfillSale={fulfillSale} fulfillItems={fulfillItems} setFulfillItems={setFulfillItems} saving={saving} fulfill={fulfill} />
+      {undoing ? <UndoSaleDialog sale={{ id: undoing.id, numero: undoing.numero, cliente: undoing.cliente, total: undoing.total, versao: undoing.versao }} onClose={() => setUndoing(null)} onDone={message => { setUndoing(null); setNotice(message); void loadData(); }} /> : null}
       {emailSaleId ? <SaleEmailDialog saleId={emailSaleId} onClose={() => setEmailSaleId(null)} onSent={to => { setEmailSaleId(null); setNotice(`E-mail enviado para ${to}.`); }} /> : null}
       {returnsSale?.register ? <SaleReturnDialog initialSaleId={returnsSale.id} onClose={() => setReturnsSale(null)} onSaved={() => { setReturnsSale({ ...returnsSale, register: false }); void loadData(); }} /> : null}
       {returnsSale && !returnsSale.register ? <SaleReturnsDialog sale={returnsSale} canManage={canManage} onClose={() => setReturnsSale(null)} onChanged={() => void loadData()} onRegister={() => setReturnsSale({ ...returnsSale, register: true })} /> : null}

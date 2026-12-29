@@ -25,12 +25,13 @@ const fail=(message:string):never=>{throw new ErpDomainError('VALIDATION_ERROR',
  * Confere e trava (FOR SHARE) o que o título referencia. No banco, travar um cadastro exige poder alterá-lo, e o
  * Financeiro não altera cadastros: por isso a trava roda como efeito da operação, com a capacidade do financeiro.
  */
-export async function validateFinancialReferences(client:Pick<SQLClient,'query'>,tenantId:number,side:FinancialSide,values:Record<string,unknown>,lock=true) {
-  return lock?runErpSystemEffects(client,'erp.financeiro.gerenciar',()=>checkFinancialReferences(client,tenantId,side,values,true)):checkFinancialReferences(client,tenantId,side,values,false)
+export async function validateFinancialReferences(client:Pick<SQLClient,'query'>,tenantId:number,side:FinancialSide,values:Record<string,unknown>,lock=true,anyParty=false) {
+  return lock?runErpSystemEffects(client,'erp.financeiro.gerenciar',()=>checkFinancialReferences(client,tenantId,side,values,true,anyParty)):checkFinancialReferences(client,tenantId,side,values,false,anyParty)
 }
-async function checkFinancialReferences(client:Pick<SQLClient,'query'>,tenantId:number,side:FinancialSide,values:Record<string,unknown>,lock:boolean) {
+/** `anyParty`: título gerado por outra operação (reembolso ao cliente, sobra ou falta de caixa), em que a pessoa não precisa do papel. */
+async function checkFinancialReferences(client:Pick<SQLClient,'query'>,tenantId:number,side:FinancialSide,values:Record<string,unknown>,lock:boolean,anyParty:boolean) {
   const party=side==='pagar'?'fornecedor':'cliente'
-  const r=await client.query(`SELECT id FROM erp.entidades WHERE empresa_id=$1 AND id=$2 AND eh_${party} AND ativo AND excluido_em IS NULL${lock?' FOR SHARE':''}`,[tenantId,values[party+'_id']])
+  const r=await client.query(`SELECT id FROM erp.entidades WHERE empresa_id=$1 AND id=$2${anyParty?'':` AND eh_${party}`} AND ativo AND excluido_em IS NULL${lock?' FOR SHARE':''}`,[tenantId,values[party+'_id']])
   if(!r.rows[0])fail('Escolha um '+party+' ativo desta empresa.')
   const cat=await client.query(`SELECT id FROM erp.categorias WHERE empresa_id=$1 AND id=$2 AND ativo AND excluido_em IS NULL AND tipo=$3 AND NOT EXISTS(SELECT 1 FROM erp.categorias f WHERE f.empresa_id=$1 AND f.categoria_pai_id=$2 AND f.excluido_em IS NULL AND f.ativo)${lock?' FOR SHARE':''}`,[tenantId,values.categoria_id,side==='pagar'?'despesa':'receita'])
   if(!cat.rows[0])fail('Escolha uma categoria financeira compatível desta empresa (sem subcategorias).')
@@ -55,8 +56,8 @@ async function addInstallments(client:SQLClient,tenantId:number,actorId:number,s
 async function titleEvent(client:SQLClient,tenantId:number,actorId:number,side:FinancialSide,id:number,event:string,values:Record<string,unknown>){
   await client.query(`INSERT INTO erp.contas_${side}_eventos(empresa_id,conta_${side}_id,evento,dados,criado_por) VALUES($1,$2,$3,$4::jsonb,$5)`,[tenantId,id,event,JSON.stringify(values),actorId])
 }
-export async function createManualFinancialTitle(client:SQLClient,tenantId:number,actorId:number,side:FinancialSide,values:Record<string,unknown>,key:string,source:'plugin'|'api'='plugin'){
-  await validateFinancialReferences(client,tenantId,side,values);await financialPeriod(client,tenantId,values)
+export async function createManualFinancialTitle(client:SQLClient,tenantId:number,actorId:number,side:FinancialSide,values:Record<string,unknown>,key:string,source:'plugin'|'api'='plugin',anyParty=false){
+  await validateFinancialReferences(client,tenantId,side,values,true,anyParty);await financialPeriod(client,tenantId,values)
   const party=side==='pagar'?'fornecedor':'cliente'
   const result=await client.query(`INSERT INTO erp.contas_${side}(empresa_id,${party}_id,descricao,numero_documento,valor_total,data_competencia,data_emissao,categoria_id,centro_custo_id,observacoes,origem,status,chave_idempotencia,criado_por,atualizado_por,tipo_lancamento,efetivado_em)
     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'manual','aberto',$11,$12,$12,$13::text,CASE WHEN $13::text='efetivo' THEN now() END) RETURNING id`,

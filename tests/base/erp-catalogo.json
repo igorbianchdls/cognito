@@ -1,5 +1,5 @@
 {
- "date": "2026-12-27T21:34:58.747Z",
+ "date": "2026-12-29T20:01:41.414Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -8004,6 +8004,76 @@
    "udt_name": "bool",
    "is_nullable": "NO",
    "column_default": "false",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_empresa",
+   "column_name": "pdv_liberado",
+   "data_type": "boolean",
+   "udt_name": "bool",
+   "is_nullable": "NO",
+   "column_default": "false",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_empresa",
+   "column_name": "pdv_ativado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_empresa",
+   "column_name": "pdv_ativado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_empresa",
+   "column_name": "pdv_uf_confirmada",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_empresa",
+   "column_name": "reembolso_na_hora",
+   "data_type": "boolean",
+   "udt_name": "bool",
+   "is_nullable": "NO",
+   "column_default": "true",
    "numeric_precision": null,
    "numeric_scale": null,
    "is_identity": "NO",
@@ -26016,6 +26086,48 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "pagamentos",
+   "column_name": "estorno_externo",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pagamentos",
+   "column_name": "estorno_confirmado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pagamentos",
+   "column_name": "estorno_confirmado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
    "table_name": "pagamentos_arquivos",
    "column_name": "id",
    "data_type": "bigint",
@@ -26143,6 +26255,1378 @@
   {
    "table_schema": "erp",
    "table_name": "pagamentos_arquivos",
+   "column_name": "criado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_caixas",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_caixas",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_caixas",
+   "column_name": "nome",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_caixas",
+   "column_name": "ativo",
+   "data_type": "boolean",
+   "udt_name": "bool",
+   "is_nullable": "NO",
+   "column_default": "true",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_caixas",
+   "column_name": "local_estoque_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_caixas",
+   "column_name": "conta_dinheiro_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_caixas",
+   "column_name": "conta_cofre_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_caixas",
+   "column_name": "conta_recebimentos_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_caixas",
+   "column_name": "cliente_padrao_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_caixas",
+   "column_name": "tabela_preco_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_caixas",
+   "column_name": "categoria_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_caixas",
+   "column_name": "categoria_saida_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_caixas",
+   "column_name": "configuracao",
+   "data_type": "jsonb",
+   "udt_name": "jsonb",
+   "is_nullable": "NO",
+   "column_default": "'{}'::jsonb",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_caixas",
+   "column_name": "versao",
+   "data_type": "integer",
+   "udt_name": "int4",
+   "is_nullable": "NO",
+   "column_default": "1",
+   "numeric_precision": 32,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_caixas",
+   "column_name": "criado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_caixas",
+   "column_name": "atualizado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_caixas",
+   "column_name": "criado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_caixas",
+   "column_name": "atualizado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_eventos",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_eventos",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_eventos",
+   "column_name": "turno_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_eventos",
+   "column_name": "pdv_venda_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_eventos",
+   "column_name": "tipo",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_eventos",
+   "column_name": "dados",
+   "data_type": "jsonb",
+   "udt_name": "jsonb",
+   "is_nullable": "NO",
+   "column_default": "'{}'::jsonb",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_eventos",
+   "column_name": "assinatura",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_eventos",
+   "column_name": "situacao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'registrado'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_eventos",
+   "column_name": "expira_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_eventos",
+   "column_name": "decidido_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_eventos",
+   "column_name": "decidido_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_eventos",
+   "column_name": "criado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_eventos",
+   "column_name": "criado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_movimentos",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_movimentos",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_movimentos",
+   "column_name": "turno_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_movimentos",
+   "column_name": "tipo",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_movimentos",
+   "column_name": "valor",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 15,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_movimentos",
+   "column_name": "motivo",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_movimentos",
+   "column_name": "transferencia_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_movimentos",
+   "column_name": "chave_idempotencia",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_movimentos",
+   "column_name": "criado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_movimentos",
+   "column_name": "criado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_transacoes",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_transacoes",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_transacoes",
+   "column_name": "turno_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_transacoes",
+   "column_name": "pdv_venda_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_transacoes",
+   "column_name": "pagamento_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_transacoes",
+   "column_name": "devolucao_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_transacoes",
+   "column_name": "metodo_pagamento_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_transacoes",
+   "column_name": "sentido",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_transacoes",
+   "column_name": "tipo",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_transacoes",
+   "column_name": "valor",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 15,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_transacoes",
+   "column_name": "parcelas",
+   "data_type": "integer",
+   "udt_name": "int4",
+   "is_nullable": "NO",
+   "column_default": "1",
+   "numeric_precision": 32,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_transacoes",
+   "column_name": "integracao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'manual'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_transacoes",
+   "column_name": "situacao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'aprovada'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_transacoes",
+   "column_name": "codigo_fiscal",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_transacoes",
+   "column_name": "autorizacao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_transacoes",
+   "column_name": "bandeira",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_transacoes",
+   "column_name": "nsu",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_transacoes",
+   "column_name": "criado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_transacoes",
+   "column_name": "atualizado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_transacoes",
+   "column_name": "criado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_turnos",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_turnos",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_turnos",
+   "column_name": "caixa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_turnos",
+   "column_name": "operador_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_turnos",
+   "column_name": "situacao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": "'aberto'::text",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_turnos",
+   "column_name": "valor_abertura",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 15,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_turnos",
+   "column_name": "valor_anterior",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 15,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_turnos",
+   "column_name": "justificativa_abertura",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_turnos",
+   "column_name": "aberto_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_turnos",
+   "column_name": "fechado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_turnos",
+   "column_name": "fechado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_turnos",
+   "column_name": "observacao",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_turnos",
+   "column_name": "versao",
+   "data_type": "integer",
+   "udt_name": "int4",
+   "is_nullable": "NO",
+   "column_default": "1",
+   "numeric_precision": 32,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_turnos",
+   "column_name": "criado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_turnos",
+   "column_name": "atualizado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_turnos",
+   "column_name": "criado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_turnos_conferencias",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_turnos_conferencias",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_turnos_conferencias",
+   "column_name": "turno_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_turnos_conferencias",
+   "column_name": "tipo",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_turnos_conferencias",
+   "column_name": "esperado",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 15,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_turnos_conferencias",
+   "column_name": "informado",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 15,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_turnos_conferencias",
+   "column_name": "diferenca",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 15,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "ALWAYS",
+   "generation_expression": "(informado - esperado)"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_turnos_conferencias",
+   "column_name": "justificativa",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_turnos_conferencias",
+   "column_name": "pagamento_ajuste_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_turnos_conferencias",
+   "column_name": "criado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_turnos_conferencias",
+   "column_name": "criado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_vendas",
+   "column_name": "id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "YES",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_vendas",
+   "column_name": "empresa_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_vendas",
+   "column_name": "turno_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_vendas",
+   "column_name": "venda_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_vendas",
+   "column_name": "documento_nota",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_vendas",
+   "column_name": "total",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 15,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_vendas",
+   "column_name": "recebido",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "NO",
+   "column_default": null,
+   "numeric_precision": 15,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_vendas",
+   "column_name": "troco",
+   "data_type": "numeric",
+   "udt_name": "numeric",
+   "is_nullable": "NO",
+   "column_default": "0",
+   "numeric_precision": 15,
+   "numeric_scale": 2,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_vendas",
+   "column_name": "criado_em",
+   "data_type": "timestamp with time zone",
+   "udt_name": "timestamptz",
+   "is_nullable": "NO",
+   "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_vendas",
    "column_name": "criado_por",
    "data_type": "bigint",
    "udt_name": "int8",
@@ -32246,6 +33730,48 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "vendas",
+   "column_name": "desfazer_etapa",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "vendas",
+   "column_name": "desfazer_motivo",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "vendas",
+   "column_name": "desfazer_autorizado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
    "table_name": "vendas_arquivos",
    "column_name": "id",
    "data_type": "bigint",
@@ -37653,6 +39179,22 @@
    "type": "f",
    "validated": true,
    "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE CASCADE"
+  },
+  {
+   "schema": "erp",
+   "table_name": "configuracoes_empresa",
+   "name": "configuracoes_empresa_pdv_ativado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (pdv_ativado_por) REFERENCES shared.usuarios(id) ON DELETE SET NULL"
+  },
+  {
+   "schema": "erp",
+   "table_name": "configuracoes_empresa",
+   "name": "configuracoes_empresa_pdv_uf_confirmada_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((pdv_uf_confirmada ~ '^[A-Z]{2}$'::text))"
   },
   {
    "schema": "erp",
@@ -44441,6 +45983,22 @@
   {
    "schema": "erp",
    "table_name": "pagamentos",
+   "name": "pagamentos_estorno_confirmado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (estorno_confirmado_por) REFERENCES shared.usuarios(id) ON DELETE SET NULL"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pagamentos",
+   "name": "pagamentos_estorno_externo_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((estorno_externo = ANY (ARRAY['pendente'::text, 'confirmado'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pagamentos",
    "name": "pagamentos_estorno_fk",
    "type": "f",
    "validated": true,
@@ -44597,6 +46155,766 @@
    "type": "p",
    "validated": true,
    "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_caixas",
+   "name": "pdv_caixas_atualizado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (atualizado_por) REFERENCES shared.usuarios(id) ON DELETE SET NULL"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_caixas",
+   "name": "pdv_caixas_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((conta_dinheiro_id <> conta_cofre_id))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_caixas",
+   "name": "pdv_caixas_configuracao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((jsonb_typeof(configuracao) = 'object'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_caixas",
+   "name": "pdv_caixas_criado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (criado_por) REFERENCES shared.usuarios(id) ON DELETE SET NULL"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_caixas",
+   "name": "pdv_caixas_empresa_id_categoria_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, categoria_id) REFERENCES erp.categorias(empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_caixas",
+   "name": "pdv_caixas_empresa_id_categoria_saida_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, categoria_saida_id) REFERENCES erp.categorias(empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_caixas",
+   "name": "pdv_caixas_empresa_id_cliente_padrao_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, cliente_padrao_id) REFERENCES erp.entidades(empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_caixas",
+   "name": "pdv_caixas_empresa_id_conta_cofre_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, conta_cofre_id) REFERENCES erp.contas_financeiras(empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_caixas",
+   "name": "pdv_caixas_empresa_id_conta_dinheiro_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, conta_dinheiro_id) REFERENCES erp.contas_financeiras(empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_caixas",
+   "name": "pdv_caixas_empresa_id_conta_recebimentos_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, conta_recebimentos_id) REFERENCES erp.contas_financeiras(empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_caixas",
+   "name": "pdv_caixas_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_caixas",
+   "name": "pdv_caixas_empresa_id_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_caixas",
+   "name": "pdv_caixas_empresa_id_local_estoque_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, local_estoque_id) REFERENCES erp.locais_estoque(empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_caixas",
+   "name": "pdv_caixas_empresa_id_tabela_preco_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, tabela_preco_id) REFERENCES erp.tabelas_preco(empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_caixas",
+   "name": "pdv_caixas_nome_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((length(btrim(nome)) >= 1) AND (length(btrim(nome)) <= 60)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_caixas",
+   "name": "pdv_caixas_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_caixas",
+   "name": "pdv_caixas_versao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((versao > 0))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_eventos",
+   "name": "pdv_eventos_assinatura_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((length(assinatura) <= 200))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_eventos",
+   "name": "pdv_eventos_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((situacao = 'registrado'::text) OR ((assinatura IS NOT NULL) AND (expira_em IS NOT NULL))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_eventos",
+   "name": "pdv_eventos_criado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (criado_por) REFERENCES shared.usuarios(id) ON DELETE SET NULL"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_eventos",
+   "name": "pdv_eventos_dados_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((jsonb_typeof(dados) = 'object'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_eventos",
+   "name": "pdv_eventos_decidido_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (decidido_por) REFERENCES shared.usuarios(id) ON DELETE SET NULL"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_eventos",
+   "name": "pdv_eventos_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_eventos",
+   "name": "pdv_eventos_empresa_id_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_eventos",
+   "name": "pdv_eventos_empresa_id_pdv_venda_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, pdv_venda_id) REFERENCES erp.pdv_vendas(empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_eventos",
+   "name": "pdv_eventos_empresa_id_turno_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, turno_id) REFERENCES erp.pdv_turnos(empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_eventos",
+   "name": "pdv_eventos_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_eventos",
+   "name": "pdv_eventos_situacao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((situacao = ANY (ARRAY['registrado'::text, 'aguardando'::text, 'autorizado'::text, 'recusado'::text, 'usado'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_eventos",
+   "name": "pdv_eventos_tipo_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((tipo = ANY (ARRAY['item_removido'::text, 'carrinho_descartado'::text, 'desconto'::text, 'cancelamento'::text, 'devolucao'::text, 'sangria'::text, 'suprimento'::text, 'reimpressao'::text, 'abertura_com_diferenca'::text, 'fechamento_com_diferenca'::text, 'ajuste_de_diferenca'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_movimentos",
+   "name": "pdv_movimentos_chave_idempotencia_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((length(chave_idempotencia) >= 1) AND (length(chave_idempotencia) <= 200)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_movimentos",
+   "name": "pdv_movimentos_criado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (criado_por) REFERENCES shared.usuarios(id) ON DELETE SET NULL"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_movimentos",
+   "name": "pdv_movimentos_empresa_id_chave_idempotencia_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, chave_idempotencia)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_movimentos",
+   "name": "pdv_movimentos_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_movimentos",
+   "name": "pdv_movimentos_empresa_id_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_movimentos",
+   "name": "pdv_movimentos_empresa_id_transferencia_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, transferencia_id) REFERENCES erp.transferencias_financeiras(empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_movimentos",
+   "name": "pdv_movimentos_empresa_id_turno_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, turno_id) REFERENCES erp.pdv_turnos(empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_movimentos",
+   "name": "pdv_movimentos_motivo_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((length(motivo) >= 1) AND (length(motivo) <= 500)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_movimentos",
+   "name": "pdv_movimentos_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_movimentos",
+   "name": "pdv_movimentos_tipo_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((tipo = ANY (ARRAY['sangria'::text, 'suprimento'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_movimentos",
+   "name": "pdv_movimentos_valor_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((valor > (0)::numeric))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_transacoes",
+   "name": "pdv_transacoes_autorizacao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((length(autorizacao) <= 20))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_transacoes",
+   "name": "pdv_transacoes_bandeira_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((bandeira ~ '^[0-9]{2}$'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_transacoes",
+   "name": "pdv_transacoes_codigo_fiscal_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((codigo_fiscal ~ '^[0-9]{2}$'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_transacoes",
+   "name": "pdv_transacoes_criado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (criado_por) REFERENCES shared.usuarios(id) ON DELETE SET NULL"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_transacoes",
+   "name": "pdv_transacoes_empresa_id_devolucao_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, devolucao_id) REFERENCES erp.devolucoes(empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_transacoes",
+   "name": "pdv_transacoes_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_transacoes",
+   "name": "pdv_transacoes_empresa_id_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_transacoes",
+   "name": "pdv_transacoes_empresa_id_metodo_pagamento_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, metodo_pagamento_id) REFERENCES erp.metodos_pagamento(empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_transacoes",
+   "name": "pdv_transacoes_empresa_id_pagamento_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, pagamento_id) REFERENCES erp.pagamentos(empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_transacoes",
+   "name": "pdv_transacoes_empresa_id_pdv_venda_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, pdv_venda_id) REFERENCES erp.pdv_vendas(empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_transacoes",
+   "name": "pdv_transacoes_empresa_id_turno_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, turno_id) REFERENCES erp.pdv_turnos(empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_transacoes",
+   "name": "pdv_transacoes_integracao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((integracao = 'manual'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_transacoes",
+   "name": "pdv_transacoes_nsu_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((length(nsu) <= 60))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_transacoes",
+   "name": "pdv_transacoes_parcelas_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((parcelas >= 1) AND (parcelas <= 24)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_transacoes",
+   "name": "pdv_transacoes_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_transacoes",
+   "name": "pdv_transacoes_sentido_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((sentido = ANY (ARRAY['entrada'::text, 'saida'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_transacoes",
+   "name": "pdv_transacoes_situacao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((situacao = ANY (ARRAY['aprovada'::text, 'estornada'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_transacoes",
+   "name": "pdv_transacoes_tipo_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((tipo = ANY (ARRAY['dinheiro'::text, 'pix'::text, 'cartao_debito'::text, 'cartao_credito'::text, 'crediario'::text, 'outro'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_transacoes",
+   "name": "pdv_transacoes_valor_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((valor > (0)::numeric))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_turnos",
+   "name": "pdv_turnos_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((situacao = 'fechado'::text) = (fechado_em IS NOT NULL)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_turnos",
+   "name": "pdv_turnos_criado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (criado_por) REFERENCES shared.usuarios(id) ON DELETE SET NULL"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_turnos",
+   "name": "pdv_turnos_empresa_id_caixa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, caixa_id) REFERENCES erp.pdv_caixas(empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_turnos",
+   "name": "pdv_turnos_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_turnos",
+   "name": "pdv_turnos_empresa_id_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_turnos",
+   "name": "pdv_turnos_fechado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (fechado_por) REFERENCES shared.usuarios(id) ON DELETE SET NULL"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_turnos",
+   "name": "pdv_turnos_justificativa_abertura_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((length(justificativa_abertura) <= 500))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_turnos",
+   "name": "pdv_turnos_observacao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((length(observacao) <= 1000))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_turnos",
+   "name": "pdv_turnos_operador_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (operador_id) REFERENCES shared.usuarios(id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_turnos",
+   "name": "pdv_turnos_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_turnos",
+   "name": "pdv_turnos_situacao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((situacao = ANY (ARRAY['aberto'::text, 'fechado'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_turnos",
+   "name": "pdv_turnos_valor_abertura_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((valor_abertura >= (0)::numeric))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_turnos",
+   "name": "pdv_turnos_versao_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((versao > 0))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_turnos_conferencias",
+   "name": "pdv_turnos_conferencias_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((informado = esperado) OR (length(btrim(justificativa)) > 0)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_turnos_conferencias",
+   "name": "pdv_turnos_conferencias_criado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (criado_por) REFERENCES shared.usuarios(id) ON DELETE SET NULL"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_turnos_conferencias",
+   "name": "pdv_turnos_conferencias_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_turnos_conferencias",
+   "name": "pdv_turnos_conferencias_empresa_id_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_turnos_conferencias",
+   "name": "pdv_turnos_conferencias_empresa_id_pagamento_ajuste_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, pagamento_ajuste_id) REFERENCES erp.pagamentos(empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_turnos_conferencias",
+   "name": "pdv_turnos_conferencias_empresa_id_turno_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, turno_id) REFERENCES erp.pdv_turnos(empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_turnos_conferencias",
+   "name": "pdv_turnos_conferencias_empresa_id_turno_id_tipo_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, turno_id, tipo)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_turnos_conferencias",
+   "name": "pdv_turnos_conferencias_informado_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((informado >= (0)::numeric))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_turnos_conferencias",
+   "name": "pdv_turnos_conferencias_justificativa_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((length(justificativa) <= 500))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_turnos_conferencias",
+   "name": "pdv_turnos_conferencias_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_turnos_conferencias",
+   "name": "pdv_turnos_conferencias_tipo_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((tipo = ANY (ARRAY['dinheiro'::text, 'pix'::text, 'cartao_debito'::text, 'cartao_credito'::text, 'crediario'::text, 'outro'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_vendas",
+   "name": "pdv_vendas_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((recebido - troco) = total))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_vendas",
+   "name": "pdv_vendas_criado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (criado_por) REFERENCES shared.usuarios(id) ON DELETE SET NULL"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_vendas",
+   "name": "pdv_vendas_documento_nota_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((documento_nota ~ '^([0-9]{11}|[0-9A-Z]{12}[0-9]{2})$'::text))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_vendas",
+   "name": "pdv_vendas_empresa_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id) REFERENCES shared.empresas(id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_vendas",
+   "name": "pdv_vendas_empresa_id_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_vendas",
+   "name": "pdv_vendas_empresa_id_turno_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, turno_id) REFERENCES erp.pdv_turnos(empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_vendas",
+   "name": "pdv_vendas_empresa_id_venda_id_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, venda_id) REFERENCES erp.vendas(empresa_id, id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_vendas",
+   "name": "pdv_vendas_empresa_id_venda_id_key",
+   "type": "u",
+   "validated": true,
+   "definition": "UNIQUE (empresa_id, venda_id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_vendas",
+   "name": "pdv_vendas_pkey",
+   "type": "p",
+   "validated": true,
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_vendas",
+   "name": "pdv_vendas_recebido_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((recebido >= (0)::numeric))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_vendas",
+   "name": "pdv_vendas_total_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((total > (0)::numeric))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_vendas",
+   "name": "pdv_vendas_troco_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((troco >= (0)::numeric))"
   },
   {
    "schema": "erp",
@@ -46929,6 +49247,30 @@
   {
    "schema": "erp",
    "table_name": "vendas",
+   "name": "vendas_desfazer_autorizado_por_fkey",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (desfazer_autorizado_por) REFERENCES shared.usuarios(id) ON DELETE SET NULL"
+  },
+  {
+   "schema": "erp",
+   "table_name": "vendas",
+   "name": "vendas_desfazer_etapa_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((desfazer_etapa = ANY (ARRAY['iniciado'::text, 'notas_canceladas'::text, 'concluido'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "vendas",
+   "name": "vendas_desfazer_motivo_check",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((length(desfazer_motivo) <= 1000))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "vendas",
    "name": "vendas_entrega_endereco_chk",
    "type": "c",
    "validated": true,
@@ -47756,7 +50098,7 @@
    "name": "permissoes_perfil_capacidade_conhecida",
    "type": "c",
    "validated": true,
-   "definition": "CHECK ((capability = ANY (ARRAY['erp.vendas.visualizar'::text, 'erp.vendas.gerenciar'::text, 'erp.compras.visualizar'::text, 'erp.compras.gerenciar'::text, 'erp.financeiro.visualizar'::text, 'erp.financeiro.gerenciar'::text, 'erp.financeiro.baixar'::text, 'erp.financeiro.estornar'::text, 'erp.estoque.visualizar'::text, 'erp.estoque.movimentar'::text, 'erp.estoque.ajustar'::text, 'erp.relatorios.visualizar'::text, 'erp.cadastros.visualizar'::text, 'erp.cadastros.gerenciar'::text, 'erp.configuracoes.gerenciar'::text])))"
+   "definition": "CHECK ((capability = ANY (ARRAY['erp.vendas.visualizar'::text, 'erp.vendas.gerenciar'::text, 'erp.compras.visualizar'::text, 'erp.compras.gerenciar'::text, 'erp.financeiro.visualizar'::text, 'erp.financeiro.gerenciar'::text, 'erp.financeiro.baixar'::text, 'erp.financeiro.estornar'::text, 'erp.estoque.visualizar'::text, 'erp.estoque.movimentar'::text, 'erp.estoque.ajustar'::text, 'erp.relatorios.visualizar'::text, 'erp.cadastros.visualizar'::text, 'erp.cadastros.gerenciar'::text, 'erp.configuracoes.gerenciar'::text, 'erp.pdv.operar'::text, 'erp.pdv.supervisionar'::text])))"
   },
   {
    "schema": "shared",
@@ -51310,6 +53652,13 @@
   {
    "schemaname": "erp",
    "tablename": "pagamentos",
+   "indexname": "pagamentos_estorno_externo",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX pagamentos_estorno_externo ON erp.pagamentos USING btree (empresa_id) WHERE (estorno_externo = 'pendente'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pagamentos",
    "indexname": "pagamentos_metodo_pagamento_id_fk_idx",
    "tablespace": null,
    "indexdef": "CREATE INDEX pagamentos_metodo_pagamento_id_fk_idx ON erp.pagamentos USING btree (empresa_id, metodo_pagamento_id) WHERE (metodo_pagamento_id IS NOT NULL)"
@@ -51362,6 +53711,209 @@
    "indexname": "pagamentos_arquivos_unico",
    "tablespace": null,
    "indexdef": "CREATE UNIQUE INDEX pagamentos_arquivos_unico ON erp.pagamentos_arquivos USING btree (empresa_id, pagamento_id, arquivo_id) WHERE (excluido_em IS NULL)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_caixas",
+   "indexname": "pdv_caixas_conta_dinheiro",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX pdv_caixas_conta_dinheiro ON erp.pdv_caixas USING btree (empresa_id, conta_dinheiro_id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_caixas",
+   "indexname": "pdv_caixas_empresa_id_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX pdv_caixas_empresa_id_id_key ON erp.pdv_caixas USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_caixas",
+   "indexname": "pdv_caixas_nome",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX pdv_caixas_nome ON erp.pdv_caixas USING btree (empresa_id, lower(btrim(nome)))"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_caixas",
+   "indexname": "pdv_caixas_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX pdv_caixas_pkey ON erp.pdv_caixas USING btree (id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_eventos",
+   "indexname": "pdv_eventos_aguardando",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX pdv_eventos_aguardando ON erp.pdv_eventos USING btree (empresa_id, expira_em) WHERE (situacao = 'aguardando'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_eventos",
+   "indexname": "pdv_eventos_empresa_id_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX pdv_eventos_empresa_id_id_key ON erp.pdv_eventos USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_eventos",
+   "indexname": "pdv_eventos_lista",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX pdv_eventos_lista ON erp.pdv_eventos USING btree (empresa_id, criado_em DESC)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_eventos",
+   "indexname": "pdv_eventos_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX pdv_eventos_pkey ON erp.pdv_eventos USING btree (id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_movimentos",
+   "indexname": "pdv_movimentos_empresa_id_chave_idempotencia_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX pdv_movimentos_empresa_id_chave_idempotencia_key ON erp.pdv_movimentos USING btree (empresa_id, chave_idempotencia)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_movimentos",
+   "indexname": "pdv_movimentos_empresa_id_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX pdv_movimentos_empresa_id_id_key ON erp.pdv_movimentos USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_movimentos",
+   "indexname": "pdv_movimentos_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX pdv_movimentos_pkey ON erp.pdv_movimentos USING btree (id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_movimentos",
+   "indexname": "pdv_movimentos_turno",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX pdv_movimentos_turno ON erp.pdv_movimentos USING btree (empresa_id, turno_id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_transacoes",
+   "indexname": "pdv_transacoes_empresa_id_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX pdv_transacoes_empresa_id_id_key ON erp.pdv_transacoes USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_transacoes",
+   "indexname": "pdv_transacoes_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX pdv_transacoes_pkey ON erp.pdv_transacoes USING btree (id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_transacoes",
+   "indexname": "pdv_transacoes_turno",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX pdv_transacoes_turno ON erp.pdv_transacoes USING btree (empresa_id, turno_id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_transacoes",
+   "indexname": "pdv_transacoes_venda",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX pdv_transacoes_venda ON erp.pdv_transacoes USING btree (empresa_id, pdv_venda_id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_turnos",
+   "indexname": "pdv_turnos_caixa",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX pdv_turnos_caixa ON erp.pdv_turnos USING btree (empresa_id, caixa_id, aberto_em DESC)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_turnos",
+   "indexname": "pdv_turnos_caixa_aberto",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX pdv_turnos_caixa_aberto ON erp.pdv_turnos USING btree (empresa_id, caixa_id) WHERE (situacao = 'aberto'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_turnos",
+   "indexname": "pdv_turnos_empresa_id_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX pdv_turnos_empresa_id_id_key ON erp.pdv_turnos USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_turnos",
+   "indexname": "pdv_turnos_lista",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX pdv_turnos_lista ON erp.pdv_turnos USING btree (empresa_id, aberto_em DESC)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_turnos",
+   "indexname": "pdv_turnos_operador_aberto",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX pdv_turnos_operador_aberto ON erp.pdv_turnos USING btree (empresa_id, operador_id) WHERE (situacao = 'aberto'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_turnos",
+   "indexname": "pdv_turnos_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX pdv_turnos_pkey ON erp.pdv_turnos USING btree (id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_turnos_conferencias",
+   "indexname": "pdv_turnos_conferencias_empresa_id_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX pdv_turnos_conferencias_empresa_id_id_key ON erp.pdv_turnos_conferencias USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_turnos_conferencias",
+   "indexname": "pdv_turnos_conferencias_empresa_id_turno_id_tipo_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX pdv_turnos_conferencias_empresa_id_turno_id_tipo_key ON erp.pdv_turnos_conferencias USING btree (empresa_id, turno_id, tipo)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_turnos_conferencias",
+   "indexname": "pdv_turnos_conferencias_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX pdv_turnos_conferencias_pkey ON erp.pdv_turnos_conferencias USING btree (id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_vendas",
+   "indexname": "pdv_vendas_empresa_id_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX pdv_vendas_empresa_id_id_key ON erp.pdv_vendas USING btree (empresa_id, id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_vendas",
+   "indexname": "pdv_vendas_empresa_id_venda_id_key",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX pdv_vendas_empresa_id_venda_id_key ON erp.pdv_vendas USING btree (empresa_id, venda_id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_vendas",
+   "indexname": "pdv_vendas_pkey",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX pdv_vendas_pkey ON erp.pdv_vendas USING btree (id)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_vendas",
+   "indexname": "pdv_vendas_turno",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX pdv_vendas_turno ON erp.pdv_vendas USING btree (empresa_id, turno_id, id DESC)"
   },
   {
    "schemaname": "erp",
@@ -51999,6 +54551,13 @@
    "indexname": "vendas_credito_liberado_por_fk_idx",
    "tablespace": null,
    "indexdef": "CREATE INDEX vendas_credito_liberado_por_fk_idx ON erp.vendas USING btree (credito_liberado_por) WHERE (credito_liberado_por IS NOT NULL)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "vendas",
+   "indexname": "vendas_desfazer_aberto",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX vendas_desfazer_aberto ON erp.vendas USING btree (empresa_id) WHERE (desfazer_etapa = ANY (ARRAY['iniciado'::text, 'notas_canceladas'::text]))"
   },
   {
    "schemaname": "erp",
@@ -56175,6 +58734,76 @@
   },
   {
    "schemaname": "erp",
+   "tablename": "pdv_caixas",
+   "policyname": "pdv_caixas_select_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "SELECT",
+   "qual": "(shared.has_erp_capability(empresa_id, 'erp.pdv.supervisionar'::text) OR (shared.has_erp_capability(empresa_id, 'erp.pdv.operar'::text) AND true))",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_eventos",
+   "policyname": "pdv_eventos_select_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "SELECT",
+   "qual": "(shared.has_erp_capability(empresa_id, 'erp.pdv.supervisionar'::text) OR (shared.has_erp_capability(empresa_id, 'erp.pdv.operar'::text) AND (EXISTS ( SELECT 1\n   FROM erp.pdv_turnos t\n  WHERE ((t.empresa_id = pdv_eventos.empresa_id) AND (t.id = pdv_eventos.turno_id))))))",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_movimentos",
+   "policyname": "pdv_movimentos_select_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "SELECT",
+   "qual": "(shared.has_erp_capability(empresa_id, 'erp.pdv.supervisionar'::text) OR (shared.has_erp_capability(empresa_id, 'erp.pdv.operar'::text) AND (EXISTS ( SELECT 1\n   FROM erp.pdv_turnos t\n  WHERE ((t.empresa_id = pdv_movimentos.empresa_id) AND (t.id = pdv_movimentos.turno_id))))))",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_transacoes",
+   "policyname": "pdv_transacoes_select_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "SELECT",
+   "qual": "(shared.has_erp_capability(empresa_id, 'erp.pdv.supervisionar'::text) OR (shared.has_erp_capability(empresa_id, 'erp.pdv.operar'::text) AND (EXISTS ( SELECT 1\n   FROM erp.pdv_turnos t\n  WHERE ((t.empresa_id = pdv_transacoes.empresa_id) AND (t.id = pdv_transacoes.turno_id))))))",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_turnos",
+   "policyname": "pdv_turnos_select_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "SELECT",
+   "qual": "(shared.has_erp_capability(empresa_id, 'erp.pdv.supervisionar'::text) OR (shared.has_erp_capability(empresa_id, 'erp.pdv.operar'::text) AND (operador_id = shared.current_user_id())))",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_turnos_conferencias",
+   "policyname": "pdv_turnos_conferencias_select_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "SELECT",
+   "qual": "(shared.has_erp_capability(empresa_id, 'erp.pdv.supervisionar'::text) OR (shared.has_erp_capability(empresa_id, 'erp.pdv.operar'::text) AND (EXISTS ( SELECT 1\n   FROM erp.pdv_turnos t\n  WHERE ((t.empresa_id = pdv_turnos_conferencias.empresa_id) AND (t.id = pdv_turnos_conferencias.turno_id))))))",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "pdv_vendas",
+   "policyname": "pdv_vendas_select_policy",
+   "permissive": "PERMISSIVE",
+   "roles": "{erp_runtime}",
+   "cmd": "SELECT",
+   "qual": "(shared.has_erp_capability(empresa_id, 'erp.pdv.supervisionar'::text) OR (shared.has_erp_capability(empresa_id, 'erp.pdv.operar'::text) AND (EXISTS ( SELECT 1\n   FROM erp.pdv_turnos t\n  WHERE ((t.empresa_id = pdv_vendas.empresa_id) AND (t.id = pdv_vendas.turno_id))))))",
+   "with_check": null
+  },
+  {
+   "schemaname": "erp",
    "tablename": "produtos",
    "policyname": "produtos_delete_policy",
    "permissive": "PERMISSIVE",
@@ -57938,6 +60567,62 @@
   {
    "schema": "erp",
    "relname": "pagamentos_arquivos",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "pdv_caixas",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "pdv_eventos",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "pdv_movimentos",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "pdv_transacoes",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "pdv_turnos",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "pdv_turnos_conferencias",
+   "relrowsecurity": true,
+   "relforcerowsecurity": false,
+   "relkind": "r",
+   "reloptions": null
+  },
+  {
+   "schema": "erp",
+   "relname": "pdv_vendas",
    "relrowsecurity": true,
    "relforcerowsecurity": false,
    "relkind": "r",
@@ -59882,6 +62567,62 @@
   },
   {
    "schema": "erp",
+   "table_name": "pdv_caixas",
+   "name": "set_atualizado_em",
+   "tgenabled": "O",
+   "definition": "CREATE TRIGGER set_atualizado_em BEFORE UPDATE ON erp.pdv_caixas FOR EACH ROW EXECUTE FUNCTION erp.set_atualizado_em()"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_eventos",
+   "name": "preservar_evento",
+   "tgenabled": "O",
+   "definition": "CREATE TRIGGER preservar_evento BEFORE DELETE OR UPDATE ON erp.pdv_eventos FOR EACH ROW EXECUTE FUNCTION erp.pdv_preservar_evento()"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_movimentos",
+   "name": "turno_aberto",
+   "tgenabled": "O",
+   "definition": "CREATE TRIGGER turno_aberto BEFORE INSERT ON erp.pdv_movimentos FOR EACH ROW EXECUTE FUNCTION erp.pdv_exigir_turno_aberto()"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_transacoes",
+   "name": "set_atualizado_em",
+   "tgenabled": "O",
+   "definition": "CREATE TRIGGER set_atualizado_em BEFORE UPDATE ON erp.pdv_transacoes FOR EACH ROW EXECUTE FUNCTION erp.set_atualizado_em()"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_transacoes",
+   "name": "turno_aberto",
+   "tgenabled": "O",
+   "definition": "CREATE TRIGGER turno_aberto BEFORE INSERT ON erp.pdv_transacoes FOR EACH ROW EXECUTE FUNCTION erp.pdv_exigir_turno_aberto()"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_turnos",
+   "name": "preservar_turno",
+   "tgenabled": "O",
+   "definition": "CREATE TRIGGER preservar_turno BEFORE UPDATE ON erp.pdv_turnos FOR EACH ROW EXECUTE FUNCTION erp.pdv_preservar_turno()"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_turnos",
+   "name": "set_atualizado_em",
+   "tgenabled": "O",
+   "definition": "CREATE TRIGGER set_atualizado_em BEFORE UPDATE ON erp.pdv_turnos FOR EACH ROW EXECUTE FUNCTION erp.set_atualizado_em()"
+  },
+  {
+   "schema": "erp",
+   "table_name": "pdv_vendas",
+   "name": "turno_aberto",
+   "tgenabled": "O",
+   "definition": "CREATE TRIGGER turno_aberto BEFORE INSERT ON erp.pdv_vendas FOR EACH ROW EXECUTE FUNCTION erp.pdv_exigir_turno_aberto()"
+  },
+  {
+   "schema": "erp",
    "table_name": "produtos",
    "name": "iniciar_lotes_produto",
    "tgenabled": "O",
@@ -60712,6 +63453,33 @@
   },
   {
    "schema": "erp",
+   "name": "pdv_exigir_turno_aberto",
+   "prosecdef": true,
+   "proconfig": [
+    "search_path=pg_catalog"
+   ],
+   "definition": "CREATE OR REPLACE FUNCTION erp.pdv_exigir_turno_aberto()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE atual text;\nBEGIN\n  SELECT situacao INTO atual FROM erp.pdv_turnos WHERE empresa_id = NEW.empresa_id AND id = NEW.turno_id FOR SHARE;\n  IF atual IS DISTINCT FROM 'aberto' THEN RAISE EXCEPTION 'O caixa já foi fechado. Abra um novo turno para continuar.' USING ERRCODE = '23514'; END IF;\n  RETURN NEW;\nEND $function$\n"
+  },
+  {
+   "schema": "erp",
+   "name": "pdv_preservar_evento",
+   "prosecdef": false,
+   "proconfig": [
+    "search_path=pg_catalog"
+   ],
+   "definition": "CREATE OR REPLACE FUNCTION erp.pdv_preservar_evento()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'O histórico do PDV não pode ser apagado.' USING ERRCODE = '23514'; END IF;\n  IF (to_jsonb(OLD) - ARRAY['situacao', 'decidido_por', 'decidido_em', 'expira_em']) IS DISTINCT FROM (to_jsonb(NEW) - ARRAY['situacao', 'decidido_por', 'decidido_em', 'expira_em'])\n    OR NOT (OLD.situacao = 'aguardando' AND NEW.situacao IN ('autorizado', 'recusado') OR OLD.situacao = 'autorizado' AND NEW.situacao = 'usado') THEN\n    RAISE EXCEPTION 'O histórico do PDV não pode ser alterado.' USING ERRCODE = '23514';\n  END IF;\n  RETURN NEW;\nEND $function$\n"
+  },
+  {
+   "schema": "erp",
+   "name": "pdv_preservar_turno",
+   "prosecdef": false,
+   "proconfig": [
+    "search_path=pg_catalog"
+   ],
+   "definition": "CREATE OR REPLACE FUNCTION erp.pdv_preservar_turno()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF OLD.situacao = 'fechado' OR ROW(NEW.empresa_id, NEW.caixa_id, NEW.operador_id, NEW.valor_abertura, NEW.aberto_em) IS DISTINCT FROM ROW(OLD.empresa_id, OLD.caixa_id, OLD.operador_id, OLD.valor_abertura, OLD.aberto_em) THEN\n    RAISE EXCEPTION 'O turno de caixa não pode ser alterado depois de aberto; só fechado.' USING ERRCODE = '23514';\n  END IF;\n  RETURN NEW;\nEND $function$\n"
+  },
+  {
+   "schema": "erp",
    "name": "portal_documentos",
    "prosecdef": true,
    "proconfig": [
@@ -60906,7 +63674,7 @@
    "proconfig": [
     "search_path=pg_catalog"
    ],
-   "definition": "CREATE OR REPLACE FUNCTION erp.registrar_documento_oficial(p_empresa bigint, p_nota bigint, p_finalidade text, p_caminho text, p_nome text, p_mime text, p_tamanho bigint, p_hash text)\n RETURNS bigint\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE n erp.notas_fiscais; a erp.arquivos; actor bigint; extensao text;\nBEGIN\n  actor:=shared.current_user_id();\n  IF p_empresa IS DISTINCT FROM shared.erp_empresa_contexto() OR actor IS NULL THEN\n    RAISE EXCEPTION 'Contexto fiscal inválido' USING ERRCODE='42501'; END IF;\n  SELECT * INTO n FROM erp.notas_fiscais WHERE empresa_id=p_empresa AND id=p_nota AND excluido_em IS NULL;\n  IF n.id IS NULL OR n.tipo NOT IN ('nfse','nfe','nfce') OR n.direcao<>'saida' OR n.modo_operacao<>'real' OR n.status NOT IN ('emitida','cancelada')\n    OR NOT shared.has_erp_capability(p_empresa,'erp.vendas.gerenciar') THEN\n    RAISE EXCEPTION 'Sem permissão para registrar este documento fiscal.' USING ERRCODE='42501'; END IF;\n  extensao:=CASE p_mime WHEN 'application/pdf' THEN 'pdf' WHEN 'application/xml' THEN 'xml' END;\n  IF extensao IS NULL OR p_finalidade NOT IN ('xml_autorizado','documento_auxiliar','xml_evento')\n    OR (p_finalidade='documento_auxiliar')<>(extensao='pdf') OR p_tamanho NOT BETWEEN 1 AND 10485760 OR p_hash !~ '^[0-9a-f]{64}$'\n    OR p_caminho IS DISTINCT FROM p_empresa||'/notas/'||p_nota||'/oficial/'||p_finalidade||'-'||p_hash||'.'||extensao\n    OR p_nome !~ '^[A-Za-z0-9._-]{1,120}$' THEN\n    RAISE EXCEPTION 'Referência do documento fiscal inválida' USING ERRCODE='22023'; END IF;\n  INSERT INTO erp.arquivos(empresa_id,bucket,caminho,nome,mime_type,tamanho_bytes,hash_sha256,criado_por,atualizado_por,metadata)\n    VALUES(p_empresa,'erp-fiscal',p_caminho,p_nome,p_mime,p_tamanho,p_hash,actor,actor,jsonb_build_object('documento','nota_fiscal','nota_fiscal_id',p_nota,'origem','provedor','provedor',n.provedor))\n    ON CONFLICT(bucket,caminho) WHERE bucket='erp-fiscal' DO NOTHING;\n  SELECT * INTO a FROM erp.arquivos WHERE bucket='erp-fiscal' AND caminho=p_caminho;\n  IF a.empresa_id<>p_empresa OR a.hash_sha256<>p_hash OR a.tamanho_bytes<>p_tamanho OR a.excluido_em IS NOT NULL THEN\n    RAISE EXCEPTION 'Arquivo fiscal já registrado com outros metadados' USING ERRCODE='23514'; END IF;\n  INSERT INTO erp.notas_fiscais_arquivos(empresa_id,nota_fiscal_id,arquivo_id,finalidade,descricao,criado_por)\n    VALUES(p_empresa,p_nota,a.id,p_finalidade,CASE p_finalidade WHEN 'xml_autorizado' THEN 'XML oficial da '||(CASE n.tipo WHEN 'nfse' THEN 'NFS-e' WHEN 'nfe' THEN 'NF-e' ELSE 'NFC-e' END)||' (provedor)'\n      WHEN 'documento_auxiliar' THEN CASE n.tipo WHEN 'nfse' THEN 'PDF oficial da NFS-e (provedor)' ELSE 'DANFE da '||(CASE n.tipo WHEN 'nfse' THEN 'NFS-e' WHEN 'nfe' THEN 'NF-e' ELSE 'NFC-e' END)||' (provedor)' END\n      ELSE 'XML de evento da '||(CASE n.tipo WHEN 'nfse' THEN 'NFS-e' WHEN 'nfe' THEN 'NF-e' ELSE 'NFC-e' END)||' (provedor)' END,actor)\n    ON CONFLICT(empresa_id,nota_fiscal_id,arquivo_id) DO NOTHING;\n  RETURN a.id;\nEND $function$\n"
+   "definition": "CREATE OR REPLACE FUNCTION erp.registrar_documento_oficial(p_empresa bigint, p_nota bigint, p_finalidade text, p_caminho text, p_nome text, p_mime text, p_tamanho bigint, p_hash text)\n RETURNS bigint\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE n erp.notas_fiscais; a erp.arquivos; actor bigint; extensao text;\nBEGIN\n  actor:=shared.current_user_id();\n  IF p_empresa IS DISTINCT FROM shared.erp_empresa_contexto() OR actor IS NULL THEN\n    RAISE EXCEPTION 'Contexto fiscal inválido' USING ERRCODE='42501'; END IF;\n  SELECT * INTO n FROM erp.notas_fiscais WHERE empresa_id=p_empresa AND id=p_nota AND excluido_em IS NULL;\n  IF n.id IS NULL OR n.tipo NOT IN ('nfse','nfe','nfce') OR n.direcao<>'saida' OR n.modo_operacao<>'real' OR n.status NOT IN ('emitida','cancelada')\n    OR NOT (shared.has_erp_capability(p_empresa,'erp.vendas.gerenciar')\n      OR (shared.has_erp_capability(p_empresa,'erp.pdv.operar') AND EXISTS (SELECT 1 FROM erp.pdv_vendas pv JOIN erp.pdv_turnos pt ON pt.empresa_id=pv.empresa_id AND pt.id=pv.turno_id\n        WHERE pv.empresa_id=p_empresa AND pv.venda_id=n.venda_id AND pt.operador_id=actor))) THEN\n    RAISE EXCEPTION 'Sem permissão para registrar este documento fiscal.' USING ERRCODE='42501'; END IF;\n  extensao:=CASE p_mime WHEN 'application/pdf' THEN 'pdf' WHEN 'application/xml' THEN 'xml' END;\n  IF extensao IS NULL OR p_finalidade NOT IN ('xml_autorizado','documento_auxiliar','xml_evento')\n    OR (p_finalidade='documento_auxiliar')<>(extensao='pdf') OR p_tamanho NOT BETWEEN 1 AND 10485760 OR p_hash !~ '^[0-9a-f]{64}$'\n    OR p_caminho IS DISTINCT FROM p_empresa||'/notas/'||p_nota||'/oficial/'||p_finalidade||'-'||p_hash||'.'||extensao\n    OR p_nome !~ '^[A-Za-z0-9._-]{1,120}$' THEN\n    RAISE EXCEPTION 'Referência do documento fiscal inválida' USING ERRCODE='22023'; END IF;\n  INSERT INTO erp.arquivos(empresa_id,bucket,caminho,nome,mime_type,tamanho_bytes,hash_sha256,criado_por,atualizado_por,metadata)\n    VALUES(p_empresa,'erp-fiscal',p_caminho,p_nome,p_mime,p_tamanho,p_hash,actor,actor,jsonb_build_object('documento','nota_fiscal','nota_fiscal_id',p_nota,'origem','provedor','provedor',n.provedor))\n    ON CONFLICT(bucket,caminho) WHERE bucket='erp-fiscal' DO NOTHING;\n  SELECT * INTO a FROM erp.arquivos WHERE bucket='erp-fiscal' AND caminho=p_caminho;\n  IF a.empresa_id<>p_empresa OR a.hash_sha256<>p_hash OR a.tamanho_bytes<>p_tamanho OR a.excluido_em IS NOT NULL THEN\n    RAISE EXCEPTION 'Arquivo fiscal já registrado com outros metadados' USING ERRCODE='23514'; END IF;\n  INSERT INTO erp.notas_fiscais_arquivos(empresa_id,nota_fiscal_id,arquivo_id,finalidade,descricao,criado_por)\n    VALUES(p_empresa,p_nota,a.id,p_finalidade,CASE p_finalidade WHEN 'xml_autorizado' THEN 'XML oficial da '||(CASE n.tipo WHEN 'nfse' THEN 'NFS-e' WHEN 'nfe' THEN 'NF-e' ELSE 'NFC-e' END)||' (provedor)'\n      WHEN 'documento_auxiliar' THEN CASE n.tipo WHEN 'nfse' THEN 'PDF oficial da NFS-e (provedor)' ELSE 'DANFE da '||(CASE n.tipo WHEN 'nfse' THEN 'NFS-e' WHEN 'nfe' THEN 'NF-e' ELSE 'NFC-e' END)||' (provedor)' END\n      ELSE 'XML de evento da '||(CASE n.tipo WHEN 'nfse' THEN 'NFS-e' WHEN 'nfe' THEN 'NF-e' ELSE 'NFC-e' END)||' (provedor)' END,actor)\n    ON CONFLICT(empresa_id,nota_fiscal_id,arquivo_id) DO NOTHING;\n  RETURN a.id;\nEND $function$\n"
   },
   {
    "schema": "erp",
@@ -61239,7 +64007,7 @@
    "proconfig": [
     "search_path=pg_catalog"
    ],
-   "definition": "CREATE OR REPLACE FUNCTION erp.validar_movimento_evolucao()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE j jsonb; a erp.adiantamentos; original erp.adiantamentos; ap erp.adiantamentos_aplicacoes;\n r erp.renegociacoes; p record; t bigint; lado text; parcela bigint; pgto erp.pagamentos;\nBEGIN\n j:=CASE WHEN TG_OP='DELETE' THEN to_jsonb(OLD) ELSE to_jsonb(NEW) END;\n t:=(j->>'empresa_id')::bigint;\n PERFORM erp.travar_evolucao(t);\n IF TG_OP='UPDATE' AND (OLD.empresa_id<>NEW.empresa_id OR OLD.id<>NEW.id) THEN RAISE EXCEPTION 'A identificação deste registro não pode mudar.' USING ERRCODE='23514'; END IF;\n IF TG_TABLE_NAME IN ('adiantamentos','adiantamentos_aplicacoes') THEN\n  IF TG_OP<>'INSERT' THEN RAISE EXCEPTION 'Movimento de adiantamento não pode ser alterado; registre uma reversão.' USING ERRCODE='23514'; END IF;\n  IF TG_TABLE_NAME='adiantamentos' THEN\n   PERFORM erp.exigir_periodos_abertos(t,'financeiro',ARRAY[NEW.data_movimento,NEW.data_credito]);\n   IF NOT EXISTS(SELECT 1 FROM erp.entidades WHERE empresa_id=t AND id=NEW.entidade_id AND\n    CASE WHEN NEW.lado='receber' THEN eh_cliente ELSE eh_fornecedor END) THEN RAISE EXCEPTION 'Adiantamento a receber é de cliente, e a pagar é de fornecedor.' USING ERRCODE='23514'; END IF;\n   IF NEW.tipo<>'constituicao' THEN\n    SELECT * INTO a FROM erp.adiantamentos WHERE empresa_id=t AND id=NEW.adiantamento_id;\n    IF a.tipo IS DISTINCT FROM 'constituicao' OR a.entidade_id<>NEW.entidade_id OR a.lado<>NEW.lado OR NEW.data_movimento<a.data_movimento THEN RAISE EXCEPTION 'Este movimento não corresponde ao adiantamento de origem.' USING ERRCODE='23514'; END IF;\n   END IF;\n   IF NEW.tipo='reversao' THEN\n    SELECT * INTO original FROM erp.adiantamentos WHERE empresa_id=t AND id=NEW.reversao_de_id;\n    IF original.tipo NOT IN ('constituicao','devolucao') OR original.id IS NULL\n     OR coalesce(original.adiantamento_id,original.id)<>NEW.adiantamento_id OR original.valor<>NEW.valor\n     OR original.conta_financeira_id<>NEW.conta_financeira_id OR NEW.data_movimento<original.data_movimento THEN\n     RAISE EXCEPTION 'A reversão precisa ser do movimento inteiro, na mesma conta.' USING ERRCODE='23514'; END IF;\n   END IF;\n  ELSE\n   PERFORM erp.exigir_periodos_abertos(t,'financeiro',ARRAY[NEW.data_aplicacao]);\n   SELECT * INTO a FROM erp.adiantamentos WHERE empresa_id=t AND id=NEW.adiantamento_id;\n   lado:=CASE WHEN NEW.conta_receber_parcela_id IS NOT NULL THEN 'receber' ELSE 'pagar' END;\n   parcela:=coalesce(NEW.conta_receber_parcela_id,NEW.conta_pagar_parcela_id);\n   SELECT * INTO p FROM erp.composicao_parcela(t,lado,parcela);\n   IF a.tipo IS DISTINCT FROM 'constituicao' OR a.lado<>lado OR a.entidade_id IS DISTINCT FROM p.entidade_id OR NEW.data_aplicacao<coalesce(a.data_credito,a.data_movimento) THEN\n    RAISE EXCEPTION 'O adiantamento é de outro cliente/fornecedor ou ainda não estava disponível nesta data.' USING ERRCODE='23514'; END IF;\n   IF NEW.reversao_de_id IS NOT NULL THEN\n    SELECT * INTO ap FROM erp.adiantamentos_aplicacoes WHERE empresa_id=t AND id=NEW.reversao_de_id;\n    IF ap.id IS NULL OR ap.reversao_de_id IS NOT NULL OR ap.adiantamento_id<>NEW.adiantamento_id OR ap.valor<>NEW.valor\n     OR ap.conta_receber_parcela_id IS DISTINCT FROM NEW.conta_receber_parcela_id OR ap.conta_pagar_parcela_id IS DISTINCT FROM NEW.conta_pagar_parcela_id OR NEW.data_aplicacao<ap.data_aplicacao THEN\n     RAISE EXCEPTION 'A reversão não corresponde à aplicação original.' USING ERRCODE='23514'; END IF;\n   END IF;\n  END IF;\n ELSIF TG_TABLE_NAME='renegociacoes' THEN\n  IF TG_OP='DELETE' THEN\n   IF OLD.status<>'rascunho' THEN RAISE EXCEPTION 'Acordo efetivado não pode ser apagado; reverta o acordo.' USING ERRCODE='23514'; END IF;\n   RETURN OLD;\n  END IF;\n  PERFORM erp.exigir_periodos_abertos(t,'financeiro',ARRAY[NEW.data_acordo]);\n  IF TG_OP='INSERT' AND NEW.status<>'rascunho' THEN RAISE EXCEPTION 'Crie o acordo em rascunho com as parcelas antes de efetivar.' USING ERRCODE='23514'; END IF;\n  IF TG_OP='UPDATE' AND OLD.status<>'rascunho' THEN\n   PERFORM erp.exigir_periodos_abertos(t,'financeiro',ARRAY[OLD.data_acordo]);\n   IF OLD.status='revertida' OR NEW.status<>'revertida'\n    OR (to_jsonb(OLD)-ARRAY['status','revertida_em','revertida_por','motivo_reversao']) IS DISTINCT FROM (to_jsonb(NEW)-ARRAY['status','revertida_em','revertida_por','motivo_reversao']) THEN\n    RAISE EXCEPTION 'Acordo efetivado não pode ser alterado; só revertido.' USING ERRCODE='23514'; END IF;\n  END IF;\n ELSIF TG_TABLE_NAME='renegociacoes_parcelas' THEN\n  SELECT * INTO r FROM erp.renegociacoes WHERE empresa_id=t AND id=(j->>'renegociacao_id')::bigint;\n  IF r.status IS DISTINCT FROM 'rascunho' THEN RAISE EXCEPTION 'As parcelas de um acordo efetivado não podem mudar.' USING ERRCODE='23514'; END IF;\n  IF TG_OP='UPDATE' AND OLD.renegociacao_id<>NEW.renegociacao_id THEN RAISE EXCEPTION 'Parcela não pode ser movida para outro acordo.' USING ERRCODE='23514'; END IF;\n ELSIF TG_TABLE_NAME='pagamentos' THEN\n  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'Pagamento não pode ser apagado; registre um estorno.' USING ERRCODE='23514'; END IF;\n  IF TG_OP='UPDATE' AND (to_jsonb(OLD)-ARRAY['estornado_em','conciliado','atualizado_em','atualizado_por'])\n   IS DISTINCT FROM (to_jsonb(NEW)-ARRAY['estornado_em','conciliado','atualizado_em','atualizado_por']) THEN\n   RAISE EXCEPTION 'Pagamento registrado não pode ser alterado; estorne e registre de novo.' USING ERRCODE='23514'; END IF;\n  IF TG_OP='UPDATE' AND OLD.estornado_em IS NOT NULL AND OLD.estornado_em IS DISTINCT FROM NEW.estornado_em THEN\n   RAISE EXCEPTION 'Estorno registrado não pode ser alterado.' USING ERRCODE='23514'; END IF;\n  IF NEW.excluido_em IS NOT NULL THEN RAISE EXCEPTION 'Pagamento registrado não pode ser excluído; registre um estorno.' USING ERRCODE='23514'; END IF;\n  IF NEW.estorno_de_pagamento_id IS NOT NULL THEN\n   SELECT * INTO pgto FROM erp.pagamentos WHERE empresa_id=t AND id=NEW.estorno_de_pagamento_id;\n   IF pgto.id IS NULL OR pgto.estorno_de_pagamento_id IS NOT NULL OR pgto.estornado_em IS NULL\n    OR ROW(pgto.tipo,pgto.conta_receber_parcela_id,pgto.conta_pagar_parcela_id,pgto.conta_financeira_id,pgto.valor,pgto.juros,pgto.multa,pgto.desconto,pgto.taxa,pgto.valor_liquido)\n     IS DISTINCT FROM ROW(NEW.tipo,NEW.conta_receber_parcela_id,NEW.conta_pagar_parcela_id,NEW.conta_financeira_id,NEW.valor,NEW.juros,NEW.multa,NEW.desconto,NEW.taxa,NEW.valor_liquido)\n    OR NEW.data_pagamento<pgto.data_pagamento OR nullif(btrim(NEW.motivo_estorno),'') IS NULL THEN\n    RAISE EXCEPTION 'O estorno precisa ser do pagamento inteiro, com motivo.' USING ERRCODE='23514'; END IF;\n  END IF;\n END IF;\n IF TG_OP='DELETE' THEN RETURN OLD; END IF; RETURN NEW;\nEND $function$\n"
+   "definition": "CREATE OR REPLACE FUNCTION erp.validar_movimento_evolucao()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE j jsonb; a erp.adiantamentos; original erp.adiantamentos; ap erp.adiantamentos_aplicacoes;\n r erp.renegociacoes; p record; t bigint; lado text; parcela bigint; pgto erp.pagamentos;\nBEGIN\n j:=CASE WHEN TG_OP='DELETE' THEN to_jsonb(OLD) ELSE to_jsonb(NEW) END;\n t:=(j->>'empresa_id')::bigint;\n PERFORM erp.travar_evolucao(t);\n IF TG_OP='UPDATE' AND (OLD.empresa_id<>NEW.empresa_id OR OLD.id<>NEW.id) THEN RAISE EXCEPTION 'A identificação deste registro não pode mudar.' USING ERRCODE='23514'; END IF;\n IF TG_TABLE_NAME IN ('adiantamentos','adiantamentos_aplicacoes') THEN\n  IF TG_OP<>'INSERT' THEN RAISE EXCEPTION 'Movimento de adiantamento não pode ser alterado; registre uma reversão.' USING ERRCODE='23514'; END IF;\n  IF TG_TABLE_NAME='adiantamentos' THEN\n   PERFORM erp.exigir_periodos_abertos(t,'financeiro',ARRAY[NEW.data_movimento,NEW.data_credito]);\n   IF NOT EXISTS(SELECT 1 FROM erp.entidades WHERE empresa_id=t AND id=NEW.entidade_id AND\n    CASE WHEN NEW.lado='receber' THEN eh_cliente ELSE eh_fornecedor END) THEN RAISE EXCEPTION 'Adiantamento a receber é de cliente, e a pagar é de fornecedor.' USING ERRCODE='23514'; END IF;\n   IF NEW.tipo<>'constituicao' THEN\n    SELECT * INTO a FROM erp.adiantamentos WHERE empresa_id=t AND id=NEW.adiantamento_id;\n    IF a.tipo IS DISTINCT FROM 'constituicao' OR a.entidade_id<>NEW.entidade_id OR a.lado<>NEW.lado OR NEW.data_movimento<a.data_movimento THEN RAISE EXCEPTION 'Este movimento não corresponde ao adiantamento de origem.' USING ERRCODE='23514'; END IF;\n   END IF;\n   IF NEW.tipo='reversao' THEN\n    SELECT * INTO original FROM erp.adiantamentos WHERE empresa_id=t AND id=NEW.reversao_de_id;\n    IF original.tipo NOT IN ('constituicao','devolucao') OR original.id IS NULL\n     OR coalesce(original.adiantamento_id,original.id)<>NEW.adiantamento_id OR original.valor<>NEW.valor\n     OR original.conta_financeira_id<>NEW.conta_financeira_id OR NEW.data_movimento<original.data_movimento THEN\n     RAISE EXCEPTION 'A reversão precisa ser do movimento inteiro, na mesma conta.' USING ERRCODE='23514'; END IF;\n   END IF;\n  ELSE\n   PERFORM erp.exigir_periodos_abertos(t,'financeiro',ARRAY[NEW.data_aplicacao]);\n   SELECT * INTO a FROM erp.adiantamentos WHERE empresa_id=t AND id=NEW.adiantamento_id;\n   lado:=CASE WHEN NEW.conta_receber_parcela_id IS NOT NULL THEN 'receber' ELSE 'pagar' END;\n   parcela:=coalesce(NEW.conta_receber_parcela_id,NEW.conta_pagar_parcela_id);\n   SELECT * INTO p FROM erp.composicao_parcela(t,lado,parcela);\n   IF a.tipo IS DISTINCT FROM 'constituicao' OR a.lado<>lado OR a.entidade_id IS DISTINCT FROM p.entidade_id OR NEW.data_aplicacao<coalesce(a.data_credito,a.data_movimento) THEN\n    RAISE EXCEPTION 'O adiantamento é de outro cliente/fornecedor ou ainda não estava disponível nesta data.' USING ERRCODE='23514'; END IF;\n   IF NEW.reversao_de_id IS NOT NULL THEN\n    SELECT * INTO ap FROM erp.adiantamentos_aplicacoes WHERE empresa_id=t AND id=NEW.reversao_de_id;\n    IF ap.id IS NULL OR ap.reversao_de_id IS NOT NULL OR ap.adiantamento_id<>NEW.adiantamento_id OR ap.valor<>NEW.valor\n     OR ap.conta_receber_parcela_id IS DISTINCT FROM NEW.conta_receber_parcela_id OR ap.conta_pagar_parcela_id IS DISTINCT FROM NEW.conta_pagar_parcela_id OR NEW.data_aplicacao<ap.data_aplicacao THEN\n     RAISE EXCEPTION 'A reversão não corresponde à aplicação original.' USING ERRCODE='23514'; END IF;\n   END IF;\n  END IF;\n ELSIF TG_TABLE_NAME='renegociacoes' THEN\n  IF TG_OP='DELETE' THEN\n   IF OLD.status<>'rascunho' THEN RAISE EXCEPTION 'Acordo efetivado não pode ser apagado; reverta o acordo.' USING ERRCODE='23514'; END IF;\n   RETURN OLD;\n  END IF;\n  PERFORM erp.exigir_periodos_abertos(t,'financeiro',ARRAY[NEW.data_acordo]);\n  IF TG_OP='INSERT' AND NEW.status<>'rascunho' THEN RAISE EXCEPTION 'Crie o acordo em rascunho com as parcelas antes de efetivar.' USING ERRCODE='23514'; END IF;\n  IF TG_OP='UPDATE' AND OLD.status<>'rascunho' THEN\n   PERFORM erp.exigir_periodos_abertos(t,'financeiro',ARRAY[OLD.data_acordo]);\n   IF OLD.status='revertida' OR NEW.status<>'revertida'\n    OR (to_jsonb(OLD)-ARRAY['status','revertida_em','revertida_por','motivo_reversao']) IS DISTINCT FROM (to_jsonb(NEW)-ARRAY['status','revertida_em','revertida_por','motivo_reversao']) THEN\n    RAISE EXCEPTION 'Acordo efetivado não pode ser alterado; só revertido.' USING ERRCODE='23514'; END IF;\n  END IF;\n ELSIF TG_TABLE_NAME='renegociacoes_parcelas' THEN\n  SELECT * INTO r FROM erp.renegociacoes WHERE empresa_id=t AND id=(j->>'renegociacao_id')::bigint;\n  IF r.status IS DISTINCT FROM 'rascunho' THEN RAISE EXCEPTION 'As parcelas de um acordo efetivado não podem mudar.' USING ERRCODE='23514'; END IF;\n  IF TG_OP='UPDATE' AND OLD.renegociacao_id<>NEW.renegociacao_id THEN RAISE EXCEPTION 'Parcela não pode ser movida para outro acordo.' USING ERRCODE='23514'; END IF;\n ELSIF TG_TABLE_NAME='pagamentos' THEN\n  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'Pagamento não pode ser apagado; registre um estorno.' USING ERRCODE='23514'; END IF;\n  IF TG_OP='UPDATE' AND (to_jsonb(OLD)-ARRAY['estornado_em','conciliado','atualizado_em','atualizado_por','estorno_externo','estorno_confirmado_por','estorno_confirmado_em'])\n   IS DISTINCT FROM (to_jsonb(NEW)-ARRAY['estornado_em','conciliado','atualizado_em','atualizado_por','estorno_externo','estorno_confirmado_por','estorno_confirmado_em']) THEN\n   RAISE EXCEPTION 'Pagamento registrado não pode ser alterado; estorne e registre de novo.' USING ERRCODE='23514'; END IF;\n  IF TG_OP='UPDATE' AND OLD.estornado_em IS NOT NULL AND OLD.estornado_em IS DISTINCT FROM NEW.estornado_em THEN\n   RAISE EXCEPTION 'Estorno registrado não pode ser alterado.' USING ERRCODE='23514'; END IF;\n  IF NEW.excluido_em IS NOT NULL THEN RAISE EXCEPTION 'Pagamento registrado não pode ser excluído; registre um estorno.' USING ERRCODE='23514'; END IF;\n  IF NEW.estorno_de_pagamento_id IS NOT NULL THEN\n   SELECT * INTO pgto FROM erp.pagamentos WHERE empresa_id=t AND id=NEW.estorno_de_pagamento_id;\n   IF pgto.id IS NULL OR pgto.estorno_de_pagamento_id IS NOT NULL OR pgto.estornado_em IS NULL\n    OR ROW(pgto.tipo,pgto.conta_receber_parcela_id,pgto.conta_pagar_parcela_id,pgto.conta_financeira_id,pgto.valor,pgto.juros,pgto.multa,pgto.desconto,pgto.taxa,pgto.valor_liquido)\n     IS DISTINCT FROM ROW(NEW.tipo,NEW.conta_receber_parcela_id,NEW.conta_pagar_parcela_id,NEW.conta_financeira_id,NEW.valor,NEW.juros,NEW.multa,NEW.desconto,NEW.taxa,NEW.valor_liquido)\n    OR NEW.data_pagamento<pgto.data_pagamento OR nullif(btrim(NEW.motivo_estorno),'') IS NULL THEN\n    RAISE EXCEPTION 'O estorno precisa ser do pagamento inteiro, com motivo.' USING ERRCODE='23514'; END IF;\n  END IF;\n END IF;\n IF TG_OP='DELETE' THEN RETURN OLD; END IF; RETURN NEW;\nEND $function$\n"
   },
   {
    "schema": "erp",
@@ -63916,6 +66684,48 @@
   },
   {
    "table_schema": "erp",
+   "table_name": "pdv_caixas",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_eventos",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_movimentos",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_transacoes",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_turnos",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_turnos_conferencias",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "pdv_vendas",
+   "grantee": "erp_runtime",
+   "privilege_type": "SELECT"
+  },
+  {
+   "table_schema": "erp",
    "table_name": "produtos",
    "grantee": "erp_runtime",
    "privilege_type": "DELETE"
@@ -65850,6 +68660,9 @@
   },
   {
    "version": "20270101100000"
+  },
+  {
+   "version": "20270102100000"
   },
   {
    "version": "m4b.sql"

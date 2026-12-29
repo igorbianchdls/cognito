@@ -23,6 +23,7 @@ Quem pode fazer o quê no ERP. Caminhos relativos a `src/products/erp/server/` s
 | PE-09 | Quem aceita um convite entra na empresa já no primeiro login: o Otto confere no Clerk as empresas da pessoa, sem depender do aviso (webhook). Começa no perfil Consulta (convite do contador: perfil Contador com o portal liberado). Suspensão e perfil definidos em Membros continuam valendo. | `src/products/auth/server/clerkLoginSync.ts`, `clerkTenantBootstrap.ts` → `completeClerkLogin()` | — | 🧪 `api-http-smoke.mjs` ("Pessoa convidada entra na empresa") |
 | PE-10 | Perfis sem relatórios (Vendas, Compras, Estoque) abrem o ERP num Início com atalhos das áreas do perfil, sem o painel de indicadores. | `frontend/modules/overview/ProfileHome.tsx` | — | 🧪 `telas-ui.mjs` (perfil "vendas") |
 | PE-11 | Página que fica numa área mas mostra dados de outra pede as duas permissões: parcelas a receber (em Vendas) e a pagar (em Compras) pedem financeiro.visualizar; tabelas de preço pedem cadastros.visualizar; rotinas pedem configuracoes.gerenciar. As abas que o perfil não abre somem. O histórico de importações pede cadastros.visualizar. | `shared/moduleAccess.ts` → `getErpPageCapabilities()`, `shared/operationAccess.ts` | "Sem acesso a …" | 🧪 `telas-ui.mjs` (perfil "vendas") |
+| PE-12 | O operador do PDV vende, recebe e devolve sem ter as permissões de vendas, estoque e financeiro: o servidor as empresta só dentro das operações do PDV, depois de conferir o turno. O PDV só aparece em empresa liberada (PDV-11). | `src/lib/postgres.ts` → `runErpDelegated()`; `pdv/acesso.ts` → `noPdv()` | "Seu perfil não permite esta operação." | ✅ `pdv-banco.test.ts` |
 
 ## Perfis padrão
 
@@ -45,6 +46,10 @@ Capacidades sem o prefixo `erp.`. Fonte: `shared.permissoes_perfil` (banco).
 | cadastros.gerenciar | ✅ | | ✅ | ✅ | | | |
 | relatorios.visualizar | ✅ | ✅ | | | | ✅ | ✅ |
 | configuracoes.gerenciar | ✅ | | | | | | |
+| pdv.operar | ✅ | | ✅ | | | | |
+| pdv.supervisionar | ✅ | | | | | | |
+
+Perfil **Caixa**: só `pdv.operar`. Vai direto para `/pdv` e não abre nenhuma área do ERP.
 
 ## Pontos de atenção
 
