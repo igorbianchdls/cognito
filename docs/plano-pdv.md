@@ -20,12 +20,17 @@ Primeira versão **não integrada à maquininha**: o operador digita o valor na 
 - Autorização do supervisor e histórico das ações sensíveis.
 - Fechamento conferido por forma de pagamento e gestão dos caixas.
 
+### Vale para o ERP todo, não só para o PDV
+
+Desfazer venda e reembolso são funções gerais de `vendas/`. Servem a comércio, serviço e negócio misto, com ou sem PDV. Detalhes na seção 6.5.
+
 ### Fica para depois
 
 | Item | Quando |
 |---|---|
 | Maquininha integrada (Mercado Pago Point primeiro; integrador TEF depois) | Versão 2 |
 | Vender sem internet | Versão 2 ou 3 |
+| Vender serviços no PDV, para negócios mistos (exige NFC-e e NFS-e na mesma venda) | Depois do piloto; antes, se a primeira loja for mista |
 | Balança, promoções ("leve 3, pague 2"), vale-troca sem cliente | Conforme o tipo de loja |
 | Venda em espera entre caixas, receber crediário no caixa, senha rápida do supervisor | Depois do piloto |
 | Fidelidade, vale-presente, mesas e comandas | Sem previsão |
@@ -52,7 +57,7 @@ Primeira versão **não integrada à maquininha**: o operador digita o valor na 
 | Venda duplicada | `erp.vendas.chave_idempotencia` | Gerar a chave no navegador |
 | NFC-e | Emissão, contingência com a SEFAZ fora do ar, cancelamento, cupom | Várias formas de pagamento, troco, CPF avulso |
 | Devolução | Abater, crédito ou reembolso como conta a pagar | Devolver o dinheiro na hora, pelo caixa |
-| Cancelar venda entregue | **Bloqueado** (VD-42 e VD-43) | Desfazer venda do PDV, na ordem certa |
+| Cancelar venda entregue e paga | **Bloqueado** (VD-42 e VD-43) | Desfazer venda, na ordem certa, para qualquer venda |
 | Permissões | Perfis e capacidades | Capacidades e perfil do caixa |
 
 ### Problemas que precisam ser resolvidos antes da tela
@@ -60,7 +65,7 @@ Primeira versão **não integrada à maquininha**: o operador digita o valor na 
 1. **Pagamentos na nota.** `nfePayload.ts` monta um único pagamento e `xmlNfe.ts` escreve o total da nota em cada pagamento. Só acrescentar linhas geraria uma nota errada.
 2. **Permissão fixa.** As funções de venda, estoque e certificado exigem `erp.vendas.gerenciar`. Um operador que só tem a permissão do PDV seria recusado. A permissão precisa virar parâmetro, com o valor atual como padrão.
 3. **Cancelamento.** Toda venda do PDV sai entregue e paga, que é exatamente o caso que o ERP hoje se recusa a cancelar.
-4. **Reembolso.** O atual cria uma conta a pagar e exige que o cliente seja também fornecedor. Não serve para "Consumidor final".
+4. **Reembolso.** O atual cria uma conta a pagar e exige que o cliente seja também fornecedor. Não serve para "Consumidor final" nem para o cliente comum de uma empresa de serviço.
 
 ## 4. Banco
 
@@ -80,7 +85,7 @@ Todas com `id`, `empresa_id`, `criado_em`, `criado_por` e `UNIQUE (empresa_id, i
 `turno_id`, `tipo` (`sangria`, `suprimento`), `valor`, `motivo`, `transferencia_id`, `chave_idempotencia`.
 
 **`erp.pdv_vendas`**: liga a venda ao turno.
-`turno_id`, `venda_id`, `situacao` (`concluida`, `cancelando`, `cancelada`), `documento_nota` (CPF ou CNPJ só para a nota), `total`, `recebido`, `troco`, `cancelamento_etapa`, `cancelada_em`, `motivo_cancelamento`.
+`turno_id`, `venda_id`, `documento_nota` (CPF ou CNPJ só para a nota), `total`, `recebido`, `troco`. A situação é a da própria venda.
 
 **`erp.pdv_transacoes`**: cada forma de pagamento usada, e o dinheiro devolvido.
 `turno_id`, `pdv_venda_id`, `pagamento_id`, `devolucao_id`, `metodo_pagamento_id`, `sentido` (`entrada`, `saida`), `tipo`, `valor`, `parcelas`, `integracao` (`manual`; depois `mercado_pago` e outras), `situacao` (`aprovada`, `estornada`; depois `pendente` e `recusada`), `autorizacao`, `bandeira`, `nsu`. O `turno_id` é o turno em que o dinheiro se moveu, que pode não ser o da venda.
@@ -90,6 +95,11 @@ Todas com `id`, `empresa_id`, `criado_em`, `criado_por` e `UNIQUE (empresa_id, i
 
 **`erp.pdv_eventos`**: ações sensíveis e autorizações.
 `turno_id`, `pdv_venda_id`, `tipo` (`item_removido`, `carrinho_descartado`, `desconto`, `cancelamento`, `sangria`, `reimpressao`, `fechamento_com_diferenca`), `dados`, `situacao` (`registrado`, `aguardando`, `autorizado`, `recusado`, `expirado`), `decidido_por`, `decidido_em`.
+
+### Colunas novas em tabelas do ERP
+
+- **`erp.vendas`**: `desfazer_etapa` (nulo, `iniciado`, `notas_canceladas`, `concluido`), `desfazer_motivo` e `desfazer_autorizado_por`. Permite retomar de onde parou em qualquer venda.
+- **`erp.pagamentos`**: `estorno_externo` (nulo, `pendente`, `confirmado`), `estorno_confirmado_por` e `estorno_confirmado_em`. Marca o cartão ou Pix que ainda precisa ser estornado na maquininha ou no banco.
 
 ### Garantias no banco
 
@@ -120,7 +130,11 @@ O operador não recebe `erp.cadastros.visualizar`: a busca do PDV é própria e 
 
 ```text
 src/products/erp/
-  regras/pdv.ts, pdv.md, pdv.test.ts      regras puras
+  regras/pdv.ts, pdv.md, pdv.test.ts      regras só do caixa
+  regras/vendas.ts, vendas.md             regras de desfazer e reembolsar (gerais)
+  server/vendas/
+    desfazerVenda.ts                      cancelar notas, estornar, voltar estoque, cancelar
+    returnsRepository.ts                  devolução, com reembolso sem fornecedor
   shared/pdv.ts                           contratos (zod) e tipos
   server/pdv/
     README.md
@@ -130,8 +144,7 @@ src/products/erp/
     catalogo.ts                           busca rápida e preço
     finalizar.ts                          venda, estoque e recebimento numa transação
     nota.ts                               emissão, nova tentativa e pendências
-    cancelar.ts                           desfazer venda, em etapas
-    devolucoes.ts                         devolução com dinheiro do caixa
+    desfazer.ts                           chama vendas/ e registra o dinheiro no turno
     eventos.ts                            histórico e autorizações
   api/handlers/pdv/                       handlers
   frontend/modules/pdv/                   telas
@@ -197,20 +210,36 @@ A nota leva `tpIntegra = 2`. Pix tem dois códigos fiscais: QR Code gerado para 
 
 Cada um cria uma transferência entre a conta do caixa e a do cofre ou banco. Sangria não pode passar do dinheiro esperado na gaveta. Pagar uma despesa com dinheiro da gaveta não é sangria: na primeira versão, a despesa é lançada no financeiro.
 
-### 6.5 Cancelar e devolver
+### 6.5 Desfazer venda e devolver
 
-**Cancelar** (venda inteira, com a NFC-e ainda no prazo de cancelamento). O ERP trabalha com 30 minutos; confirme o prazo do estado.
+O código fica em `server/vendas/` e as regras em `regras/vendas.ts`. O PDV só acrescenta o turno, de onde sai o dinheiro. Nas outras vendas, a pessoa escolhe a conta. O cancelamento comum não muda.
 
-1. Marcar `cancelando` e pedir a autorização do supervisor.
-2. Cancelar a NFC-e na SEFAZ. Se for recusada, parar: nada mais foi desfeito.
-3. Numa transação: estornar os recebimentos, devolver o estoque, cancelar comissões e venda e registrar o dinheiro devolvido.
-4. No cartão ou Pix, avisar que o estorno **também precisa ser feito na maquininha**.
+| | Comércio | Serviço | Misto |
+|---|---|---|---|
+| Nota | NFC-e ou NF-e | NFS-e | Uma de cada |
+| Estoque | Volta | Não se aplica | Só os produtos |
+| Nota já não pode ser cancelada | Devolução, com nota de devolução | Reembolso ou crédito; a nota segue a regra da prefeitura | Cada parte segue o seu caminho |
+| Estorno, comissão, dinheiro ou crédito | Sim | Sim | Sim |
 
-Cada etapa fica gravada em `cancelamento_etapa`. Se o servidor parar entre a SEFAZ e a transação, a mesma ação continua de onde parou. Nota em contingência ainda não enviada não pode ser cancelada: é preciso esperar o envio.
+**Desfazer** (venda inteira):
 
-**Devolver** (fora do prazo ou só alguns itens): usa a devolução do ERP, com um tratamento novo, `dinheiro_do_caixa`, que devolve o dinheiro pelo turno aberto sem exigir cadastro de fornecedor. A nota de devolução segue o fluxo que já existe. Cliente identificado também pode ficar com crédito.
+1. Conferir **antes** se todas as notas ainda podem ser canceladas. Se alguma não puder, oferecer a devolução.
+2. Pedir motivo e autorização.
+3. Cancelar as notas. Na venda mista, a NFS-e vai primeiro, porque a resposta da prefeitura é a menos previsível. Se ela recusar, nada mais é desfeito. Se demorar, a venda fica em `iniciado` e continua quando a resposta chegar.
+4. Numa transação: estornar os recebimentos, devolver o estoque entregue, cancelar as comissões e a venda e registrar o dinheiro devolvido.
+5. Cartão e Pix ficam com `estorno_externo = 'pendente'` até alguém confirmar **"Já fiz o estorno"**.
+
+Se uma nota for cancelada e a outra recusada, a venda não é cancelada: aparece em "Precisam de atenção", com o que falta. A parte cuja nota foi cancelada é resolvida como devolução. Nota em contingência ainda não enviada não pode ser cancelada: é preciso esperar o envio.
+
+Prazos: NFC-e 30 minutos e NF-e 24 horas, como o ERP já trabalha, a confirmar no estado. NFS-e depende do município.
+
+**Devolver** (alguns itens, ou nota fora do prazo): usa a devolução do ERP, que já aceita serviços (VD-51). O reembolso ganha a opção de pagar na hora, pela conta ou pelo caixa aberto, sem exigir que o cliente seja fornecedor. O reembolso a prazo, como conta a pagar, continua existindo. Cliente identificado também pode ficar com crédito.
 
 **Trocar:** devolução com crédito e uma nova venda usando esse crédito. Sem cliente identificado, só com dinheiro de volta; o vale fica para depois.
+
+Cada empresa escolhe se aceita devolução em dinheiro ou só crédito e troca.
+
+A conferir na implementação: venda que veio de ordem de serviço ou contrato, para não deixar a origem como faturada sem venda.
 
 ### 6.6 Autorização do supervisor
 
@@ -225,14 +254,16 @@ Pedem autorização: cancelar, devolver e desconto acima do limite do operador. 
    `dinheiro esperado = abertura + vendas em dinheiro + suprimentos - sangrias - devoluções em dinheiro`
    Vendas em dinheiro já descontam o troco. Nas outras formas, entradas menos estornos.
 3. Mostra as diferenças. Diferença exige justificativa.
-4. Avisa sobre notas pendentes e cancelamentos no meio. Cancelamento incompleto impede fechar; nota pendente, não.
+4. Avisa sobre notas pendentes, estornos a confirmar e cancelamentos no meio. Cancelamento incompleto impede fechar; nota e estorno pendentes, não.
 5. Imprime o resumo.
 
 A diferença fica registrada e não altera o financeiro sozinha. O gestor a revisa e lança a sobra ou a falta com um clique.
 
 ## 7. Regras
 
-Ficam em `regras/pdv.ts`, com teste para cada uma.
+Toda regra tem teste. As da pasta `regras/` só decidem; quem grava é o servidor.
+
+### Só do caixa (`regras/pdv.ts`)
 
 | # | Regra |
 |---|---|
@@ -244,9 +275,24 @@ Ficam em `regras/pdv.ts`, com teste para cada uma.
 | PDV-06 | Sangria não passa do dinheiro esperado na gaveta |
 | PDV-07 | Desconto acima do limite do operador exige autorização |
 | PDV-08 | O preço vale o do servidor, nunca o enviado pela tela |
-| PDV-09 | Cancelamento só com a nota no prazo; depois, devolução |
-| PDV-10 | Fechamento com diferença exige justificativa |
-| PDV-11 | Autorização vale uma vez, para um valor, por 10 minutos |
+| PDV-09 | Fechamento com diferença exige justificativa |
+| PDV-10 | Autorização vale uma vez, para um valor, por 10 minutos |
+
+### Gerais (`regras/vendas.ts`)
+
+Os números novos são os próximos livres no catálogo, definidos na implementação.
+
+| Regra | Mudança |
+|---|---|
+| VD-42 e VD-43 | Continuam no cancelamento comum; desfazer é um caminho à parte |
+| VD-55 | Reembolso deixa de exigir o cliente como fornecedor |
+| Nova | Só se desfaz com todas as notas canceláveis; o prazo depende do tipo de nota |
+| Nova | A venda só é cancelada depois de todas as notas canceladas |
+| Nova | Reembolso na hora não passa do valor recebido e exige permissão |
+| Nova | Estorno de cartão ou Pix fica pendente até ser confirmado |
+| Nova | A empresa define se aceita devolução em dinheiro |
+
+### Limites
 
 Limites que o ERP já impõe e a tela precisa explicar: até 100 itens por venda (VD-10), estoque disponível, período fechado e CPF ou CNPJ em NFC-e a partir de R$ 10.000.
 
@@ -305,11 +351,11 @@ Cada etapa termina com testes passando e pode ser revisada sozinha. O PDV só ap
 | **2. Caixa** | Cadastro de caixas, abertura, sangria, suprimento e fechamento | Um turno sem vendas abre e fecha com o dinheiro certo |
 | **3. Venda** | Permissão por parâmetro, busca, `finalizar.ts` e tela de venda | Venda com dinheiro e cartão baixa o estoque e o financeiro; repetir o envio não duplica |
 | **4. Nota** | Vários pagamentos, troco, CPF, cupom e notas a resolver | O XML passa no esquema oficial; as notas antigas não mudam |
-| **5. Desfazer** | Cancelar, devolver e autorizar | Falha simulada em cada etapa é retomada sem perder nem duplicar dinheiro |
+| **5. Desfazer** | Desfazer e reembolsar em `vendas/`, com botão nas vendas de produtos e de serviços; depois, no PDV com autorização | Funciona para produto, serviço e misto; falha simulada em cada etapa é retomada sem perder nem duplicar dinheiro |
 | **6. Gestão** | Telas do gestor, lançamento da diferença e aviso por estado | O gestor audita um dia sem abrir o banco |
 | **7. Piloto** | Homologação na SEFAZ e uma loja real | Critérios da seção 12 |
 
-A ordem importa: a etapa 3 depende do turno, e a 5 depende da nota. **Não se deve ir ao piloto sem a etapa 5**, porque erro de operador acontece no primeiro dia.
+A ordem importa: a etapa 3 depende do turno, e a parte da 5 que é do PDV depende da nota. A parte geral da 5 não depende de nenhuma outra e pode sair antes. **Não se deve ir ao piloto sem a etapa 5**, porque erro de operador acontece no primeiro dia.
 
 ## 11. Testes
 
@@ -317,6 +363,7 @@ A ordem importa: a etapa 3 depende do turno, e a 5 depende da nota. **Não se de
 - **Banco:** `tests/erp/pdv-banco.sh`, como o do e-commerce, com isolamento, turno único, turno fechado e repetição do envio.
 - **Simultâneos:** dois caixas vendendo a última unidade; venda entrando enquanto o turno fecha.
 - **Nota:** dinheiro com troco, três formas na mesma nota, crediário, CPF avulso e validação no esquema.
+- **Desfazer:** produto com NFC-e e NF-e, serviço com NFS-e, misto com uma nota recusada, venda sem nota, estorno pendente e venda vinda de OS e contrato.
 - **Permissão:** o perfil Caixa não acessa financeiro, relatórios nem custos.
 - **Tela:** `tests/erp/pdv-telas.mjs`, com venda inteira só pelo teclado e rede caindo no envio.
 
@@ -351,9 +398,9 @@ Novos comandos `erp:pdv`, `erp:pdv-banco` e `erp:pdv-telas`, incluídos em `test
 
 ## 14. Precisa da sua decisão
 
-1. **Estado e tipo da primeira loja.** Define se dá para começar sem integração e se balança ou vale-troca sobem de prioridade.
+1. **Estado e tipo da primeira loja.** Define se dá para começar sem integração e se balança, vale-troca ou serviços no PDV sobem de prioridade.
 2. **Quem pode usar:** todos os planos do Otto ou um adicional pago.
 3. **Venda sem nota.** Sugestão: emitir sempre, com exceção só quando a SEFAZ rejeitar.
 4. **Autorização pelo celular do supervisor** basta no começo? A alternativa é uma senha digitada no caixa, que exige guardar senhas com segurança e mais uma tabela.
 
-As etapas 1 e 2 não dependem dessas respostas.
+As etapas 1 e 2 e a parte geral da 5 não dependem dessas respostas.
