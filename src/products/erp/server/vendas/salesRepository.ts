@@ -274,6 +274,7 @@ export async function listSaleRecords(input: ListInput): Promise<ErpEntityRecord
     situacao: String(row.situacao ?? ''),
     tipo_documento: String(row.tipo_documento ?? 'venda'),
     tipo_venda: row.origem === 'contrato' ? 'recorrente' : 'avulsa',
+    origem: String(row.origem ?? 'manual'),
     tipo_item: row.tipo_item === 'servico' ? 'servico' : 'produto',
     tem_devolucao: row.tem_devolucao === true,
     etapa: String(row.etapa ?? ''),

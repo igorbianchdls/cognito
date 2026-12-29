@@ -36,7 +36,7 @@ export async function criarBanco(nome) {
     try { await c.query(readFileSync(new URL('supabase/migrations/' + f, raiz), 'utf8')) } catch (e) { throw new Error(`${f}: ${e.message}`) }
   }
   // O PDV por cima do catálogo enquanto ele não o traz.
-  if (!(await c.query(`SELECT to_regclass('erp.pdv_turnos') AS t`)).rows[0].t) await c.query(readFileSync(new URL('supabase/migrations/20270102100000_erp_pdv.sql', raiz), 'utf8'))
+  if (!(await c.query(`SELECT to_regclass('erp.pdv_turnos') AS t`)).rows[0].t) for (const m of ['20270102100000_erp_pdv', '20270102110000_erp_pdv_permissoes']) await c.query(readFileSync(new URL(`supabase/migrations/${m}.sql`, raiz), 'utf8'))
   await c.query(`BEGIN;
     INSERT INTO shared.empresas (id, name, slug, clerk_organization_id) VALUES (1, 'Clínica A', 'clinica-a', 'org_a'), (2, 'Clínica B', 'clinica-b', 'org_b');
     INSERT INTO shared.usuarios (id, email, full_name, clerk_user_id) VALUES (1, 'dona@a.invalid', 'Dona da A', 'dona'), (2, 'medica@a.invalid', 'Dra. Médica', 'medica'),

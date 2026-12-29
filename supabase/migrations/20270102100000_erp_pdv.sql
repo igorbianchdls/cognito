@@ -2,18 +2,14 @@
 BEGIN;
 SET LOCAL lock_timeout = '10s';
 
--- 1. Permissões: quem opera o caixa e quem supervisiona.
+-- 1. Permissões novas. Quem as recebe está em 20270102110000_erp_pdv_permissoes.sql, que só entra depois do código: a tela
+-- anterior recusa a lista de permissões inteira quando vê uma que não conhece.
 ALTER TABLE shared.permissoes_perfil DROP CONSTRAINT permissoes_perfil_capacidade_conhecida;
 ALTER TABLE shared.permissoes_perfil ADD CONSTRAINT permissoes_perfil_capacidade_conhecida CHECK (capability IN (
   'erp.vendas.visualizar', 'erp.vendas.gerenciar', 'erp.compras.visualizar', 'erp.compras.gerenciar',
   'erp.financeiro.visualizar', 'erp.financeiro.gerenciar', 'erp.financeiro.baixar', 'erp.financeiro.estornar',
   'erp.estoque.visualizar', 'erp.estoque.movimentar', 'erp.estoque.ajustar', 'erp.relatorios.visualizar',
   'erp.cadastros.visualizar', 'erp.cadastros.gerenciar', 'erp.configuracoes.gerenciar', 'erp.pdv.operar', 'erp.pdv.supervisionar'));
-INSERT INTO shared.perfis_acesso (id, nome, descricao) VALUES ('caixa', 'Caixa', 'Opera o PDV: abre o caixa, vende e fecha o próprio turno.') ON CONFLICT (id) DO NOTHING;
-INSERT INTO shared.permissoes_perfil (perfil_acesso_id, capability)
-SELECT p.perfil, p.capability FROM (VALUES ('administrador', 'erp.pdv.operar'), ('administrador', 'erp.pdv.supervisionar'), ('vendas', 'erp.pdv.operar'), ('caixa', 'erp.pdv.operar')) AS p (perfil, capability)
-JOIN shared.perfis_acesso a ON a.id = p.perfil
-ON CONFLICT DO NOTHING;
 
 -- 2. Desfazer venda e estorno fora do Otto (vale para qualquer venda, com ou sem PDV).
 ALTER TABLE erp.vendas

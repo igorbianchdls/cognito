@@ -63,6 +63,7 @@ const entry = `import React from 'react'
 import {createRoot} from 'react-dom/client'
 import {usePathname} from 'next/navigation'
 import ErpPage from '@/products/erp/frontend/pages/ErpPage'
+import { CashierPage } from '@/products/erp/frontend/modules/pdv/caixa/CashierPage'
 import SettingsPage from '@/products/auth/frontend/pages/SettingsPage'
 import { ChavesView } from '@/products/plataforma/frontend/ChavesView'
 import { AppShell } from '@/products/plataforma/frontend/shell/AppShell'
@@ -82,6 +83,7 @@ function App(){
   const parts=usePathname().split('/').filter(Boolean)
   // A raiz é a landing (?logado=1: quem já entrou) e /login a entrada, como em produção.
   if(parts.length===0) return <OttoGestaoLanding signedIn={new URLSearchParams(location.search).has('logado')}/>
+  if(parts[0]==='pdv') return <CashierPage/>
   if(parts[0]==='login') return <AuthLayout mode='sign-in'><SignInFlow/></AuthLayout>
   if(parts[0]==='configuracoes'&&parts[1]==='api') return <AppShell insetClassName='bg-[#fafafa]'><ChavesView/></AppShell>
   if(parts[0]==='configuracoes') return <SettingsPage initialState={settings} initialSection={new URLSearchParams(location.search).get('secao')||undefined}/>

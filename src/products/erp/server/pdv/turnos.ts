@@ -40,9 +40,6 @@ async function contadoAntes(client: Pick<SQLClient, 'query'>, empresa: number, c
     WHERE t.empresa_id = $1 AND t.caixa_id = $2 AND t.situacao = 'fechado' ORDER BY t.fechado_em DESC, t.id DESC LIMIT 1`, [empresa, caixa])
   return rows[0] ? n(rows[0].informado) : 0
 }
-export async function valorEsperadoNaAbertura(ctx: Pdv, caixa: number) {
-  return noPdv(ctx, () => withTransaction(async client => ({ valor: await contadoAntes(client, ctx.empresa, caixa) })))
-}
 
 export async function abrirTurno(ctx: Pdv, dados: { caixa_id: number; valor_abertura: number; justificativa?: string }) {
   try {
@@ -72,6 +69,10 @@ async function esperado(client: Pick<SQLClient, 'query'>, empresa: number, turno
     (await client.query('SELECT sentido, tipo, sum(valor) AS valor FROM erp.pdv_transacoes WHERE empresa_id = $1 AND turno_id = $2 GROUP BY sentido, tipo', [empresa, turno.id])).rows]
   const de = (tipo: string) => n(mov.find(m => m.tipo === tipo)?.valor)
   return esperadoNoFechamento({ abertura: n(turno.valor_abertura), suprimentos: de('suprimento'), sangrias: de('sangria'), transacoes: tra.map(t => ({ sentido: t.sentido, tipo: t.tipo, valor: n(t.valor) }) as MovimentoDeCaixa) })
+}
+/** Se o dinheiro na gaveta passou do valor em que o caixa pede uma sangria. Só diz sim ou não: o operador fecha sem ver o esperado. */
+export async function pedeSangria(client: Pick<SQLClient, 'query'>, empresa: number, turno: TurnoPdv, limite: number | null) {
+  return limite !== null && ((await esperado(client, empresa, turno)).find(l => l.tipo === 'dinheiro')?.esperado ?? 0) > limite
 }
 /** PDV-06, com o turno já travado com exclusividade por quem chama. */
 export async function exigirDinheiro(client: Pick<SQLClient, 'query'>, empresa: number, turno: Linha, valor: number) {

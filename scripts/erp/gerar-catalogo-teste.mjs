@@ -28,8 +28,8 @@ const consultas = {
     AND NOT EXISTS (SELECT 1 FROM information_schema.role_table_grants t WHERE t.table_schema=c.table_schema AND t.table_name=c.table_name AND t.grantee=c.grantee AND t.privilege_type=c.privilege_type)
     ORDER BY 1,2,4,5,3`,
   // Configuração de referência (não são dados de empresas): os perfis de acesso padrão e suas capacidades.
-  perfis: `SELECT id, nome FROM shared.perfis_acesso WHERE id IN ('administrador','financeiro','vendas','compras','estoque','consulta','contador') ORDER BY id`,
-  permissoes: `SELECT perfil_acesso_id, capability FROM shared.permissoes_perfil WHERE perfil_acesso_id IN ('administrador','financeiro','vendas','compras','estoque','consulta','contador') ORDER BY 1, 2`,
+  perfis: `SELECT id, nome FROM shared.perfis_acesso WHERE id IN ('administrador','financeiro','vendas','compras','estoque','consulta','contador','caixa') ORDER BY id`,
+  permissoes: `SELECT perfil_acesso_id, capability FROM shared.permissoes_perfil WHERE perfil_acesso_id IN ('administrador','financeiro','vendas','compras','estoque','consulta','contador','caixa') ORDER BY 1, 2`,
   roles: `SELECT rolname,rolbypassrls,rolsuper FROM pg_roles WHERE rolname IN ('postgres','erp_runtime','anon','authenticated')`,
   // Migrações já aplicadas quando o catálogo foi gerado: tests/base/migracoes.test.ts pede um catálogo novo quando
   // surge migração do ERP ou do shared que não está aqui.

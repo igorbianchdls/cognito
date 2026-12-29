@@ -6,6 +6,7 @@ import {
   IconPackages,
   IconReportAnalytics,
   IconBuildingStore,
+  IconCashRegister,
   IconShoppingBag,
 } from '@tabler/icons-react'
 
@@ -65,6 +66,16 @@ const navigation: ErpNavigationItem[] = [
       { id: 'tabelas-preco', label: 'Tabelas de preço', href: '/erp/vendas/tabelas-preco', description: 'Preços por cliente, faixa de quantidade, mínimo e desconto máximo.' },
       { id: 'metas-vendas', label: 'Metas', href: '/erp/vendas/metas-vendas', description: 'Metas de venda por mês e vendedor, com atingimento.' },
       { id: 'gestao-comissoes', label: 'Comissões', href: '/erp/vendas/gestao-comissoes', description: 'Regras, comissões liberadas e pagamento aos vendedores.' },
+    ],
+  },
+  {
+    id: 'pdv', label: 'PDV', href: '/erp/pdv/turnos', icon: IconCashRegister,
+    description: 'Frente de caixa: turnos, vendas do balcão, autorizações e cadastro dos caixas.',
+    modules: [
+      { id: 'turnos', label: 'Turnos', href: '/erp/pdv/turnos', description: 'Abertura, fechamento e diferenças de cada caixa.' },
+      { id: 'vendas-caixa', label: 'Vendas', href: '/erp/pdv/vendas-caixa', description: 'Vendas do PDV, notas a resolver e estornos a confirmar.' },
+      { id: 'autorizacoes', label: 'Autorizações e histórico', href: '/erp/pdv/autorizacoes', description: 'Pedidos dos operadores e ações registradas.' },
+      { id: 'caixas', label: 'Caixas', href: '/erp/pdv/caixas', description: 'Cadastro dos caixas e ativação do PDV.' },
     ],
   },
   {
@@ -202,6 +213,15 @@ export const ERP_TAB_GROUPS: ErpTabGroup[] = [
       { id: 'ordens-servico', label: 'Ordens de serviço', section: 'vendas', module: 'ordens-servico', href: '/erp/vendas/ordens-servico' },
       { id: 'parcelas', label: 'Parcelas a receber', section: 'vendas', module: 'parcelas-servicos', href: '/erp/vendas/parcelas-servicos' },
       { id: 'notas', label: 'Notas fiscais de serviço', section: 'vendas', module: 'notas-fiscais', href: '/erp/vendas/notas-fiscais' },
+    ],
+  },
+  {
+    id: 'pdv', label: 'PDV',
+    tabs: [
+      { id: 'turnos', label: 'Turnos', section: 'pdv', module: 'turnos', href: '/erp/pdv/turnos' },
+      { id: 'vendas', label: 'Vendas', section: 'pdv', module: 'vendas-caixa', href: '/erp/pdv/vendas-caixa' },
+      { id: 'autorizacoes', label: 'Autorizações e histórico', section: 'pdv', module: 'autorizacoes', href: '/erp/pdv/autorizacoes' },
+      { id: 'caixas', label: 'Caixas', section: 'pdv', module: 'caixas', href: '/erp/pdv/caixas' },
     ],
   },
   {

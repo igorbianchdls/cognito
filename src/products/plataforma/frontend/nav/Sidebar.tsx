@@ -68,7 +68,7 @@ export function AppSidebar({ className, style, ...props }: React.ComponentProps<
 
   // A categoria da empresa decide os produtos (abas); o perfil do ERP esconde o que não permite.
   const { categoria } = useEmpresaAtiva()
-  const allowed = (item: { capability?: ErpCapability }) => !item.capability || access.can(item.capability)
+  const allowed = (item: { capability?: ErpCapability; unlessCapability?: ErpCapability }) => (!item.capability || access.can(item.capability)) && !(item.unlessCapability && access.can(item.unlessCapability))
   const grupos = (secoes: string[]) => secoes.flatMap((id) => sections.filter((s) => s.id === id))
     .map((section) => ({ section, items: section.items.filter(allowed) })).filter((g) => g.items.length)
   const abas = produtosDaCategoria(categoria).filter((p) => grupos(p.secoes).length > 0 || (access.loading && p.id === "erp"))
