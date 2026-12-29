@@ -3,9 +3,9 @@ import { ErpDomainError } from '../../shared/erpErrors'
 import { sumMoney } from '../../shared/erpMoney'
 import type { CancelarVenda, DevolverVenda } from '../../shared/pdv'
 import { confirmarEstornoExterno } from '../vendas/estornoExterno'
-import { desfazerVenda } from '../vendas/desfazerVenda'
+import { desfazerVenda, type PagamentoDesfeito } from '../vendas/desfazerVenda'
 import { createSaleReturn } from '../vendas/returnsRepository'
-import { n, noPdv, numaTransacao, travarTurno, vendaVisivel, type Linha, type Pdv } from './acesso'
+import { n, noPdv, numaTransacao, travarTurno, TURNO, vendaVisivel, type Linha, type Pdv } from './acesso'
 import { assinaturaCancelamento, assinaturaDevolucao, conferirAutorizacao, usarAutorizacao } from './eventos'
 import { conta } from './finalizar'
 import { exigirDinheiro, transferir } from './turnos'
@@ -40,6 +40,22 @@ export async function cancelarVendaPdv(ctx: Pdv, id: number, dados: CancelarVend
         }
       } })
   })
+}
+
+/**
+ * A venda do PDV desfeita pela lista de vendas também sai do fechamento do caixa. Se o turno dela já fechou, só o dinheiro
+ * conta: ele sai da gaveta do mesmo caixa, no turno que estiver aberto. Roda dentro da transação do desfazer.
+ */
+export async function desfazerNoTurnoAberto(client: SQLClient, empresa: number, pessoa: number, venda: number, desfeitos: PagamentoDesfeito[]) {
+  const { rows: [pdv] } = await client.query(`SELECT p.id, p.turno_id, t.caixa_id FROM erp.pdv_vendas p JOIN erp.pdv_turnos t ON t.empresa_id = p.empresa_id AND t.id = p.turno_id WHERE p.empresa_id = $1 AND p.venda_id = $2`, [empresa, venda])
+  if (!pdv) return
+  const { rows: [turno] } = await client.query(`${TURNO} WHERE t.empresa_id = $1 AND t.caixa_id = $2 AND t.situacao = 'aberto' FOR UPDATE OF t`, [empresa, pdv.caixa_id])
+  const { rows } = await client.query(`SELECT tipo, valor, metodo_pagamento_id, pagamento_id FROM erp.pdv_transacoes WHERE empresa_id = $1 AND pdv_venda_id = $2 AND sentido = 'entrada' AND situacao = 'aprovada' ORDER BY id`, [empresa, pdv.id])
+  const contam = turno ? rows.filter(t => t.tipo === 'dinheiro' || n(turno.id) === n(pdv.turno_id)) : []
+  const dinheiro = sumMoney(contam.filter(t => t.tipo === 'dinheiro').map(t => n(t.valor)))
+  if (dinheiro > 0) await exigirDinheiro(client, empresa, turno, dinheiro)
+  for (const t of contam) await saida(client, { empresa, pessoa, supervisor: true }, turno.id, n(pdv.id), { tipo: t.tipo, valor: n(t.valor), metodo: t.metodo_pagamento_id, pagamento: desfeitos.find(d => d.pagamento_id === n(t.pagamento_id))?.estorno_id })
+  await client.query(`UPDATE erp.pdv_transacoes SET situacao = 'estornada' WHERE empresa_id = $1 AND pdv_venda_id = $2 AND sentido = 'entrada'`, [empresa, pdv.id])
 }
 
 /** Devolve alguns itens. O dinheiro sai do turno aberto; cartão e Pix ficam com o estorno pendente até alguém confirmar. */

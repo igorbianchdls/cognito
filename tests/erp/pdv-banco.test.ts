@@ -16,7 +16,7 @@ import { saveFiscalSettings, setFiscalProvider } from '../../src/products/erp/se
 import { ativarPdv, estadoDoPdv, type Pdv } from '../../src/products/erp/server/pdv/acesso'
 import { alterarCaixa, criarCaixa, listarCaixas, opcoesDoCaixa } from '../../src/products/erp/server/pdv/caixas'
 import { buscarClientes, buscarProdutos, cotar, criarCliente } from '../../src/products/erp/server/pdv/catalogo'
-import { cancelarVendaPdv, confirmarEstornoPdv, devolverVendaPdv } from '../../src/products/erp/server/pdv/desfazer'
+import { cancelarVendaPdv, confirmarEstornoPdv, desfazerNoTurnoAberto, devolverVendaPdv } from '../../src/products/erp/server/pdv/desfazer'
 import { decidirAutorizacao, listarEventos, pedirAutorizacao } from '../../src/products/erp/server/pdv/eventos'
 import { finalizarVenda } from '../../src/products/erp/server/pdv/finalizar'
 import { cupomDaVenda, emitirNotaDaVenda } from '../../src/products/erp/server/pdv/nota'
@@ -256,6 +256,18 @@ test('devolver parte pelo caixa: dinheiro sai da gaveta; Pix espera confirmaçã
   await no(DONO, c => devolverVendaPdv(c, f.id, 'devolucao-3', { motivo: 'Trocou', forma: 'pix', itens: [item], turno_id: Number(turno.id) }))
   const depois = await no(ANA, c => lerVenda(c, f.id)); assert.equal(depois.venda.devolvido, 100); assert.equal(depois.estornos.length, 1)
   await falha(no(DONO, c => cancelarVendaPdv(c, f.id, { motivo: MOTIVO, turno_id: Number(turno.id) })), /devolu/i)
+})
+
+test('venda do PDV desfeita pela lista de vendas sai do fechamento; a gaveta aberta só devolve pelo PDV', async () => {
+  const id = Number(turno.id), gaveta = Number(caixa.conta_dinheiro_id), conferir = async () => (await no(DONO, c => lerTurno(c, id))).esperado!.filter(l => l.esperado).map(l => [l.tipo, l.esperado]).sort()
+  const antes = await conferir(), pela_lista = (venda: number) => em(() => desfazerVenda({ empresa: 1, pessoa: 1, venda, motivo: MOTIVO, aoConcluir: (client, d) => desfazerNoTurnoAberto(client, 1, 1, venda, d) }))
+  const mista = await no(ANA, c => finalizarVenda(c, venda({ itens: [{ produto_id: 301, quantidade: 3, preco: 50 }], pagamentos: [{ tipo: 'dinheiro', valor: 50, recebido: 50 }, { tipo: 'pix', valor: 40 }, { tipo: 'cartao_credito', valor: 60 }] })))
+  assert.notDeepEqual(await conferir(), antes)
+  const v = Number((await um('SELECT venda_id FROM erp.pdv_vendas WHERE id = $1', [mista.id])).venda_id), item = Number((await um('SELECT id FROM erp.vendas_itens WHERE venda_id = $1', [v])).id)
+  await falha(em(() => createSaleReturn({ tenantId: 1, actorId: 1, saleId: v, idempotencyKey: `gaveta-${v}`, values: { tratamento: 'reembolso', motivo: 'Não gostou', itens: [{ venda_item_id: item, quantidade: 1 }], pagar_agora: true, categoria_id: despesa, conta_financeira_id: gaveta } })), /está aberto. Devolva o dinheiro pela tela do PDV/)
+  assert.equal((await pela_lista(v)).situacao, 'concluido'); assert.deepEqual(await conferir(), antes)
+  assert.equal((await pela_lista(v)).situacao, 'concluido'); assert.deepEqual(await conferir(), antes, 'repetir não tira de novo')
+  assert.equal(antes.find(l => l[0] === 'dinheiro')![1], await saldo(gaveta), 'a gaveta bate com a conta')
 })
 
 test('fechamento às cegas: diferença pede justificativa, vira lançamento em um clique e o turno fechado não muda', async () => {

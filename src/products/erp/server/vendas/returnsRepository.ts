@@ -75,6 +75,12 @@ export async function createSaleReturn(input: Actor & { saleId: number; idempote
       if (!(await hasCapability(client, input.tenantId, 'erp.financeiro.baixar'))) throw new ErpDomainError('ACCESS_DENIED', 'Seu perfil não permite pagar o reembolso na hora.', 403)
       const policy = (await client.query('SELECT reembolso_na_hora FROM erp.configuracoes_empresa WHERE empresa_id = $1', [input.tenantId])).rows[0]
       exigirRegra(validarPoliticaDeReembolso({ aceita: policy?.reembolso_na_hora !== false }))
+      // O dinheiro da gaveta de um caixa aberto só sai pelo PDV; senão o fechamento acusaria uma falta que não existe.
+      if (!isErpDelegated()) {
+        const { rows: [aberto] } = await runErpSystemEffects(client, 'erp.financeiro.baixar', () => client.query(`SELECT c.nome FROM erp.pdv_turnos t JOIN erp.pdv_caixas c ON c.empresa_id = t.empresa_id AND c.id = t.caixa_id
+          WHERE t.empresa_id = $1 AND t.situacao = 'aberto' AND c.conta_dinheiro_id = $2`, [input.tenantId, v.conta_financeira_id]))
+        if (aberto) throw new ErpDomainError('INVALID_STATE', `O caixa ${aberto.nome} está aberto. Devolva o dinheiro pela tela do PDV ou escolha outra conta.`, 409)
+      }
     }
 
     // Valor unitário líquido do item, proporcional ao desconto do cabeçalho (o frete não é devolvido).

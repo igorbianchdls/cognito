@@ -46,7 +46,7 @@ export async function ativarPdv(ctx: Pdv, uf: string) {
   })
 }
 
-const TURNO = `SELECT t.*, c.nome AS caixa, c.local_estoque_id, c.conta_dinheiro_id, c.conta_cofre_id, c.conta_recebimentos_id, c.cliente_padrao_id, c.tabela_preco_id, c.categoria_id, c.categoria_saida_id, c.configuracao
+export const TURNO = `SELECT t.*, c.nome AS caixa, c.local_estoque_id, c.conta_dinheiro_id, c.conta_cofre_id, c.conta_recebimentos_id, c.cliente_padrao_id, c.tabela_preco_id, c.categoria_id, c.categoria_saida_id, c.configuracao
   FROM erp.pdv_turnos t JOIN erp.pdv_caixas c ON c.empresa_id = t.empresa_id AND c.id = t.caixa_id`
 /**
  * Trava o turno em que a pessoa trabalha (PDV-01). Quem tira dinheiro da gaveta trava com exclusividade, para duas saídas
