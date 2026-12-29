@@ -388,7 +388,7 @@ async function confirmLockedSale(client: SQLClient, input: ConfirmSaleInput, sal
   }
   // Bloqueio comercial e limite de crédito do cliente (saldo em aberto + esta venda).
   await assertCustomerCredit(client, { tenantId: input.tenantId, actorId: input.actorId, saleId: Number(sale.id), customerId: Number(sale.cliente_id),
-    saleTotal: money(sale.total), override: input.creditOverrideReason ? { motivo: input.creditOverrideReason } : null })
+    saleTotal: input.valorNoCredito ?? money(sale.total), override: input.creditOverrideReason ? { motivo: input.creditOverrideReason } : null })
 
   const updatedSaleResult = await client.query(
     `UPDATE erp.vendas
@@ -551,15 +551,18 @@ export async function cancelErpSale(input: IdActionInput & { reason?: string | n
   })
 }
 /** Travas e efeitos do cancelamento sobre a venda já carregada e travada: entrega, nota, cobrança, pagamento, reserva e parcelas. */
-async function cancelLockedSale(client: SQLClient, input: IdActionInput & { reason?: string | null }, sale: { id: string | number; status: string }) {
+/**
+ * Cancela a venda já travada. `desfazendo` (VD-60, desfazerVenda.ts): o estoque entregue acabou de voltar pela própria
+ * operação; `ensaio` confere tudo antes de cancelar as notas, que por isso ainda podem estar ativas.
+ */
+export async function cancelLockedSale(client: SQLClient, input: IdActionInput & { reason?: string | null; desfazendo?: boolean; ensaio?: boolean }, sale: { id: string | number; status: string }) {
 
   // Devolução já tem tratamento financeiro próprio; cancelar o título de origem
   // apagaria a contrapartida de créditos e reembolsos que permanecem válidos.
   const returns = await client.query('SELECT id FROM erp.devolucoes WHERE empresa_id=$1 AND venda_id=$2 LIMIT 1', [input.tenantId, sale.id])
   exigirRegra(validarCancelamentoVenda({ temDevolucao: returns.rows.length > 0 }))
   const delivered = await client.query("SELECT id FROM erp.movimentacoes_estoque WHERE empresa_id=$1 AND origem_tipo='venda' AND origem_id=$2 AND quantidade<0 LIMIT 1", [input.tenantId, sale.id])
-  exigirRegra(validarCancelamentoVenda({ temEntrega: delivered.rows.length > 0 }))
-
+  exigirRegra(validarCancelamentoVenda({ temEntrega: delivered.rows.length > 0 && !input.desfazendo }))
 
   const invoiceResult = await client.query(
     `SELECT id
@@ -571,7 +574,7 @@ async function cancelLockedSale(client: SQLClient, input: IdActionInput & { reas
      LIMIT 1`,
     [input.tenantId, sale.id],
   )
-  exigirRegra(validarCancelamentoVenda({ temNotaAtiva: Boolean(invoiceResult.rows[0]) }))
+  exigirRegra(validarCancelamentoVenda({ temNotaAtiva: Boolean(invoiceResult.rows[0]) && !input.ensaio }))
   // Rascunho de nota nunca foi ao provedor: some junto com a venda cancelada, sem bloquear o cancelamento.
   await client.query(
     `UPDATE erp.notas_fiscais SET excluido_em = now(), versao = versao + 1, atualizado_por = $3
@@ -795,7 +798,7 @@ export async function createSaleRecord(client: SQLClient, input: CreateInput) {
   const sellerId = saleSeller(seller, input.values.vendedor_id)
   // Acima do limite: recusa, ou (com solicitar_liberacao_desconto) salva o rascunho com o pedido de liberação.
   let discountPending: { percentual: number; maximo: number } | null = null
-  try {
+  if (!input.descontoAutorizado) try {
     assertDiscountLimit(seller, sumMoney(items.map(item => item.total + item.desconto)),
       sumMoney([...items.map(item => item.desconto), appliedDiscount]))
   } catch (error) {

@@ -1,4 +1,4 @@
-import {runErpSystemEffects,runQuery,withTransaction,type SQLClient} from '@/lib/postgres'
+import {isErpDelegated,runErpSystemEffects,runQuery,withTransaction,type SQLClient} from '@/lib/postgres'
 import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
 
 // Quem emite nota (perfil Vendas) usa os dados fiscais da empresa sem poder alterá-los, e quem só vê as próprias vendas
@@ -27,7 +27,8 @@ export async function readFiscalConfig<T=Row>(client:Pick<SQLClient,'query'>|nul
  */
 export async function noteScope(client:Pick<SQLClient,'query'>|null,note:string):Promise<string>{
  const ctx=getErpDatabaseContext()
- if(!ctx)return ''
+ // Operação delegada (PDV): quem chama já limitou as vendas às do operador.
+ if(!ctx||isErpDelegated())return ''
  const sql=`SELECT vendedor_id FROM shared.usuarios_empresas
   WHERE empresa_id=$1 AND usuario_id=$2 AND status='active' AND role NOT IN ('owner','admin') AND escopo_vendas='proprias'`,params=[ctx.tenantId,ctx.userId]
  const [member]=client?(await client.query(sql,params)).rows:await runQuery<Row>(sql,params)

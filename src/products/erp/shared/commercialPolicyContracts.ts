@@ -76,8 +76,10 @@ export const saleReturnSchema = z.object({
   categoria_id: id.optional(),
   data_vencimento: date.optional(),
   conta_financeira_id: id.nullable().optional(),
-}).strict().refine(v => v.tratamento !== 'reembolso' || (v.categoria_id && v.data_vencimento),
-  { message: 'Reembolso exige categoria (despesa) e vencimento.', path: ['categoria_id'] })
+  /** Reembolso pago na hora, com saída da conta escolhida (VD-58, VD-59). Sem isso, vira conta a pagar com vencimento. */
+  pagar_agora: z.boolean().optional(),
+}).strict().refine(v => v.tratamento !== 'reembolso' || (v.categoria_id && (v.pagar_agora ? v.conta_financeira_id : v.data_vencimento)),
+  { message: 'Reembolso exige categoria (despesa) e vencimento; pago na hora, categoria e conta.', path: ['categoria_id'] })
   .refine(v => new Set(v.itens.map(i => i.venda_item_id)).size === v.itens.length, { message: 'Item repetido na devolução.', path: ['itens'] })
 export type SaleReturnValues = z.infer<typeof saleReturnSchema>
 

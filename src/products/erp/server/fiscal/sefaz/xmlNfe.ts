@@ -133,9 +133,10 @@ export function montarXmlNfe(e:EntradaXml):XmlMontado{
  const cobranca=payload.cobranca as Row|undefined,fat=cobranca?.fatura as Row|undefined,somaParcelas=((cobranca?.parcelas as Row[]|undefined)??[]).reduce((soma,p)=>soma+n(p.valor),0)
  const cobr=cobranca?grupo('cobr',fat?grupo('fat',el('nFat',limpar(fat.numero,60)),el('vOrig',valor2(somaParcelas)),el('vDesc','0.00'),el('vLiq',valor2(somaParcelas))):'',
   ((cobranca.parcelas as Row[])??[]).map(p=>grupo('dup',el('nDup',s(p.numero)),el('dVenc',s(p.vencimento)),el('vDup',valor2(n(p.valor))))).join('')):''
- // Cartão e Pix sem integração com a maquininha: tpIntegra 2.
+ // Cartão e Pix sem integração com a maquininha: tpIntegra 2. No PDV, cada pagamento leva o próprio valor e o troco vai no fim.
  const pag=grupo('pag',((payload.pagamentos as Row[])??[]).map(p=>{const tipo=s(p.tipoPagamento);return grupo('detPag',tipo!=='90'?el('indPag',cobranca||tipo==='05'||tipo==='14'?1:0):'',el('tPag',tipo),tipo==='99'?el('xPag',limpar(p.descricaoPagamento,60)||'Outros'):'',
-  el('vPag',valor2(tipo==='90'?0:t.nota)),['03','04','17'].includes(tipo)?grupo('card',el('tpIntegra',2)):'')}).join(''))
+  el('vPag',valor2(tipo==='90'?0:p.valorInformado?n(p.valor):t.nota)),['03','04','17'].includes(tipo)?grupo('card',el('tpIntegra',2),p.bandeira?el('tBand',s(p.bandeira)):'',p.autorizacao?el('cAut',limpar(p.autorizacao,20)):''):'')}).join(''),
+  n(payload.troco)>0?el('vTroco',valor2(n(payload.troco))):'')
 
  const infCpl=limpar(payload.infCpl,5000),tecnico=e.responsavelTecnico===undefined?responsavelTecnico():e.responsavelTecnico,csrt=e.csrt===undefined?csrtDo(uf):e.csrt
  const xml=`<NFe xmlns="${NS}"><infNFe versao="4.00" Id="NFe${chave}">${ide}${emit}${destinatario}${entrega}${autorizado}${det}${total}${transp}${cobr}${pag}${infIntermed}`

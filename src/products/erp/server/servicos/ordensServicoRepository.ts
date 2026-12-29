@@ -302,6 +302,8 @@ async function convertServiceOrder(input: ActorInput & {orderId:number;documentT
     if(!items.length)throw new ErpDomainError('INVALID_STATE','A ordem precisa de pelo menos um item ativo.',409);
     const ids:string[]=[];
     for(const group of serviceOrderGroups(order,items,input.documentType)){
+      // A venda anterior desta OS foi desfeita: a nova precisa de outra identificação.
+      if((await client.query("SELECT 1 FROM erp.vendas WHERE empresa_id=$1 AND chave_idempotencia=$2 AND desfazer_etapa='concluido'",[input.tenantId,group.key])).rows[0])group.key+=`:v${order.versao}`;
       const total=sumMoney([group.subtotal,-group.discount]);
       const record=await createSaleRecord(client,{tenantId:input.tenantId,actorId:input.actorId,entityId:'pedidos',idempotencyKey:group.key,values:{
         cliente_id:order.cliente_id,tipo_documento:input.documentType,tipo_item:group.kind,data_venda:erpToday(),

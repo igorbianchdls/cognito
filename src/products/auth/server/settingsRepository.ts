@@ -296,6 +296,7 @@ export async function updateWorkspaceMember(input: {
     "compras",
     "estoque",
     "contador",
+    "caixa",
   ];
   const values = input.values;
   if (values.role && !allowedRoles.includes(values.role))

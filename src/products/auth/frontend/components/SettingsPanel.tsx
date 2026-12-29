@@ -77,6 +77,7 @@ const ERP_PROFILES: Array<[ErpAccessProfile, string]> = [
   ["consulta", "Consulta"],
   ["financeiro", "Financeiro"],
   ["vendas", "Vendas"],
+  ["caixa", "Caixa (PDV)"],
   ["compras", "Compras"],
   ["estoque", "Estoque"],
   ["contador", "Contador"],

@@ -22,6 +22,8 @@ export type CreateInput = {
   values: Record<string, unknown>
   idempotencyKey?: string
   temporary?: boolean
+  /** Desconto acima do limite da pessoa já autorizado por um supervisor (PDV-07). */
+  descontoAutorizado?: boolean
 }
 export type UpdateInput = CreateInput & {
   id: string | number
@@ -34,6 +36,8 @@ export type ConfirmSaleInput = {
   expectedVersion?: number
   /** Motivo para confirmar acima do limite de crédito (exige erp.financeiro.gerenciar). */
   creditOverrideReason?: string | null
+  /** Quanto da venda fica em aberto para o cliente, quando o resto já foi recebido (PDV). Padrão: o total. */
+  valorNoCredito?: number
 }
 export type IdActionInput = {
   tenantId: number

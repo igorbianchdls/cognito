@@ -212,3 +212,52 @@ export function validarEstoqueNaVenda(itens: Array<{ posicao: number; nome: stri
     : recusa('VD-27', `Item ${falta.posicao}: estoque insuficiente de ${falta.nome}. Disponível: ${Math.max(0, falta.disponivel)}.`,
       { codigo: 'INSUFFICIENT_STOCK', status: 409, detalhes: { item: falta.posicao, disponivel: falta.disponivel } })
 }
+
+// ---------------------------------------------------------------- desfazer e reembolsar (com ou sem PDV)
+
+const dinheiro = (centavos: number) => `R$ ${(centavos / 100).toFixed(2).replace('.', ',')}`
+
+/** VD-58: o reembolso pago na hora não passa do que foi recebido da venda, descontados os reembolsos anteriores. */
+export function validarReembolsoNaHora(dados: { valorCentavos: number; recebidoCentavos: number; reembolsadoCentavos: number }): Resultado {
+  const disponivel = Math.max(0, dados.recebidoCentavos - dados.reembolsadoCentavos)
+  return dados.valorCentavos <= disponivel ? ok()
+    : recusa('VD-58', `Só dá para devolver em dinheiro o que foi recebido: ${dinheiro(disponivel)}. Use o abatimento ou o crédito.`, { status: 409, detalhes: { disponivel: disponivel / 100 } })
+}
+
+/** VD-59: a empresa escolhe se devolve o dinheiro na hora; sem isso, valem crédito, abatimento e reembolso a prazo. */
+export function validarPoliticaDeReembolso(dados: { aceita: boolean }): Resultado {
+  return dados.aceita ? ok() : recusa('VD-59', 'Esta empresa não devolve o dinheiro na hora. Ofereça crédito ou troca.', { codigo: 'INVALID_STATE', status: 409 })
+}
+
+export type NotaDaVenda = {
+  tipo: string; numero?: string | null; situacao: string
+  /** Horas desde a autorização. */
+  horas: number | null
+  cancelamentoPendente?: boolean
+}
+/** Prazo para cancelar cada tipo de nota, em horas. NFS-e: quem decide é a prefeitura. */
+export const PRAZO_CANCELAMENTO_HORAS: Record<string, number> = { nfce: 0.5, nfe: 24 }
+const NOME_NOTA: Record<string, string> = { nfce: 'NFC-e', nfe: 'NF-e', nfse: 'NFS-e' }
+
+/** VD-60: só se desfaz uma venda quando todas as notas ainda podem ser canceladas; senão, o caminho é a devolução. */
+export function validarNotasCancelaveis(notas: NotaDaVenda[]): Resultado {
+  for (const nota of notas) {
+    const nome = `${NOME_NOTA[nota.tipo] ?? 'nota'}${nota.numero ? ` ${nota.numero}` : ''}`, detalhes = { tipo: nota.tipo, numero: nota.numero ?? null }
+    if (nota.cancelamentoPendente) continue
+    if (nota.situacao !== 'emitida') return recusa('VD-60', `A ${nome} ainda não foi autorizada. Consulte a nota e tente de novo depois da resposta.`, { codigo: 'INVOICE_PENDING', status: 409, detalhes })
+    const prazo = PRAZO_CANCELAMENTO_HORAS[nota.tipo]
+    if (prazo !== undefined && (nota.horas === null || nota.horas > prazo))
+      return recusa('VD-60', `O prazo para cancelar a ${nome} (${prazo < 1 ? `${prazo * 60} minutos` : `${prazo} horas`}) já passou. Registre uma devolução.`, { codigo: 'INVOICE_DEADLINE', status: 409, detalhes })
+  }
+  return ok()
+}
+
+/** VD-61: a venda só é cancelada depois de todas as notas; enquanto falta alguma, ela continua valendo e pode ser retomada. */
+export function validarNotasCanceladas(dados: { faltam: number }): Resultado {
+  return dados.faltam === 0 ? ok() : recusa('VD-61', 'Ainda há nota sem o cancelamento confirmado. Continue o cancelamento quando a resposta chegar.', { codigo: 'INVOICE_PENDING', status: 409 })
+}
+
+/** VD-62: só se confirma o estorno de um pagamento que está pendente de estorno fora do Otto (cartão, Pix, banco). */
+export function validarConfirmacaoDeEstorno(dados: { situacao: string | null }): Resultado {
+  return dados.situacao === 'pendente' ? ok() : recusa('VD-62', 'Este pagamento não tem estorno pendente.', { codigo: 'INVALID_STATE', status: 409 })
+}

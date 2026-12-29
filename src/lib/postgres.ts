@@ -44,6 +44,8 @@ export async function runErpSystemEffects<T>(
   const context = getErpDatabaseContext();
   // Sem contexto de pessoa (rotinas do servidor), a transacao ja usa o papel do servidor.
   if (!context) return fn();
+  // Operação delegada: a capacidade dela já foi conferida no começo desta transação.
+  if (delegatedStorage.getStore()) return systemEffectsStorage.run(client, fn);
   await contextAppliers.get(client)?.();
   const allowed =
     !context.portalContador &&
@@ -58,6 +60,48 @@ export async function runErpSystemEffects<T>(
       code: "42501",
     });
   return systemEffectsStorage.run(client, fn);
+}
+
+/**
+ * Operação delegada: a pessoa tem `capability` (conferida no banco em cada transação) e a operação inteira roda com o
+ * papel do servidor, inclusive as funções de venda, estoque, financeiro e nota chamadas dentro dela. Serve a quem só pode
+ * fazer aquela operação, como o operador do PDV, que vende sem ter acesso às áreas de vendas e financeiro.
+ *
+ * Regras de uso: `fn` decide tudo o que o RLS decidiria (de quem é o turno, qual venda pode ser vista). A empresa
+ * continua conferida em toda consulta. Não pode começar dentro de uma transação já aberta.
+ */
+const delegatedStorage = new AsyncLocalStorage<{ capability: string }>();
+export function runErpDelegated<T>(
+  capability: string,
+  fn: () => Promise<T>,
+): Promise<T> {
+  if (!getErpDatabaseContext())
+    throw new Error("Operação delegada exige contexto ERP autenticado.");
+  if (getErpTransactionClient())
+    throw new Error("Operação delegada não pode começar dentro de uma transação.");
+  return delegatedStorage.run({ capability }, fn);
+}
+export const isErpDelegated = () => Boolean(delegatedStorage.getStore());
+/** Aplica a empresa e a pessoa, confere a capacidade e volta ao papel do servidor. */
+async function applyDelegation(
+  client: Pick<SQLClient, "query">,
+  context: Parameters<typeof applyErpRuntimeContext>[1],
+  capability: string,
+) {
+  await applyErpRuntimeContext(client, context);
+  const allowed =
+    !context.portalContador &&
+    (
+      await client.query(
+        "SELECT shared.has_erp_capability($1::bigint, $2::text) AS ok",
+        [context.tenantId, capability],
+      )
+    ).rows[0]?.ok === true;
+  if (!allowed)
+    throw Object.assign(new Error(`Sem a capacidade ${capability}.`), {
+      code: "42501",
+    });
+  await client.query("RESET ROLE");
 }
 
 /** Reutiliza uma transacao aberta; operacoes compostas nao podem confirmar parcialmente. */
@@ -210,7 +254,10 @@ export async function runQuery<T = Record<string, unknown>>(
     if (/\berp\.[a-z_][a-z0-9_]*/i.test(sql) && context) {
       await client.query("BEGIN");
       try {
-        await applyErpRuntimeContext(client, context);
+        const delegated = delegatedStorage.getStore();
+        if (delegated)
+          await applyDelegation(client, context, delegated.capability);
+        else await applyErpRuntimeContext(client, context);
         const result = await client.query(sql, params);
         await client.query("COMMIT");
         return result.rows as T[];
@@ -239,6 +286,7 @@ export async function withTransaction<T>(
   const transactionClient = getErpTransactionClient();
   if (transactionClient) return fn(transactionClient);
   const transactionContext = getErpDatabaseContext();
+  const delegated = delegatedStorage.getStore();
   const rawClient = await getPool().connect();
   // O contexto da empresa vale para a transação inteira: aplica uma vez e só alterna o papel
   // quando uma consulta fora do schema erp (shared/plugin) precisa do papel do servidor.
@@ -281,7 +329,7 @@ export async function withTransaction<T>(
     ) {
       throw new Error("O contexto autenticado mudou durante a transacao.");
     }
-    if (/\berp\.[a-z_][a-z0-9_]*/i.test(sql) && context) {
+    if (/\berp\.[a-z_][a-z0-9_]*/i.test(sql) && context && !delegated) {
       if (systemEffectsStorage.getStore() === client) {
         if (!configured) await restrict(context);
         await unrestrict();
@@ -307,10 +355,16 @@ export async function withTransaction<T>(
   try {
     await client.query("BEGIN");
     try {
+      if (delegated && transactionContext)
+        await applyDelegation(
+          rawClient,
+          transactionContext,
+          delegated.capability,
+        );
       const result = await fn(client);
       // Constraints diferidas tambem devem executar sob o contexto restrito, exceto quando houve efeitos em outras
       // areas: ali a conferencia precisa enxergar as linhas que a propria operacao gravou.
-      if (transactionContext) {
+      if (transactionContext && !delegated) {
         if (systemEffects) await unrestrict();
         else await restrict(transactionContext);
       }

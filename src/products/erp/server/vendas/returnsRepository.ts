@@ -2,8 +2,8 @@ import { adjustSaleCommissions } from './commissionAdjustments'
 import { listKpiAggregates, listKpiClause } from '../core/listKpis'
 import { takeKpis } from '../financeiro/financeKpis'
 import { exigirRegra } from '../core/exigirRegra'
-import { validarAbatimentoDevolucao, validarQuantidadeDevolucao } from '../../regras/vendas'
-import { runErpSystemEffects, runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
+import { validarAbatimentoDevolucao, validarPoliticaDeReembolso, validarQuantidadeDevolucao, validarReembolsoNaHora } from '../../regras/vendas'
+import { isErpDelegated, runErpSystemEffects, runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { erpToday } from '@/products/erp/server/core/businessDate'
 import { financialCompositionSql } from '@/products/erp/server/core/repository'
@@ -11,6 +11,8 @@ import { createManualFinancialTitle } from '@/products/erp/server/core/crudRepos
 import { createFinalStockDocument } from '@/products/erp/server/estoque/stockRepository'
 import { assertErpPeriodOpen } from '@/products/erp/server/contabilidade/periodRepository'
 import { nextDocumentNumber } from '@/products/erp/server/core/documentNumbers'
+import { settlePayableInstallment } from '../financeiro/receivablesPayablesRepository'
+import { marcarEstornoExterno, recebidoDaVenda } from './estornoExterno'
 import { commercialRequest, assertCommercialReplay } from './commercialIdempotency'
 import type { CreditUseValues, SaleReturnValues } from '@/products/erp/shared/commercialPolicyContracts'
 
@@ -21,6 +23,8 @@ const cents = (value: number) => Math.round(value * 100)
 const fromCents = (value: number) => Number((value / 100).toFixed(2))
 
 async function hasCapability(client: Query, tenantId: number, capability: string) {
+  // Operação delegada (PDV): quem chamou já conferiu quem pode e o quê.
+  if (isErpDelegated()) return true
   return Boolean((await client.query('SELECT shared.has_erp_capability($1::bigint, $2::text) AS ok', [tenantId, capability])).rows[0]?.ok)
 }
 async function defaultAccount(client: Query, tenantId: number, preferred: unknown) {
@@ -49,10 +53,17 @@ export async function createSaleReturn(input: Actor & { saleId: number; idempote
       return { ...(await readReturn(client, input.tenantId, Number(replay.rows[0].id))), repetido: true }
     }
     const sale = (await client.query(
-      `SELECT id, cliente_id, status, tipo_documento, atendimento_status, subtotal, total, frete, local_estoque_id, conta_financeira_id FROM erp.vendas
+      `SELECT id, cliente_id, status, tipo_documento, atendimento_status, subtotal, total, frete, local_estoque_id, conta_financeira_id, desfazer_etapa FROM erp.vendas
        WHERE empresa_id = $1 AND id = $2 AND excluido_em IS NULL FOR UPDATE`, [input.tenantId, input.saleId])).rows[0]
     if (!sale) throw new ErpDomainError('NOT_FOUND', 'Venda não encontrada.', 404)
     if (sale.status !== 'confirmada' || sale.tipo_documento !== 'venda') throw new ErpDomainError('VALIDATION_ERROR', 'Só é possível devolver itens de venda confirmada.', 409)
+    // Desfazer interrompido (uma nota recusou o cancelamento): a devolução é o outro caminho e encerra a tentativa.
+    if (sale.desfazer_etapa) {
+      const pending = await client.query(`SELECT id FROM erp.notas_fiscais WHERE empresa_id = $1 AND venda_id = $2 AND excluido_em IS NULL AND status = 'emitida'
+        AND (resposta_provedor #>> '{cancelamento,pendente}') = 'true' LIMIT 1`, [input.tenantId, input.saleId])
+      if (pending.rows[0]) throw new ErpDomainError('INVALID_STATE', 'O cancelamento da nota desta venda está em andamento. Consulte a nota antes de registrar a devolução.', 409)
+      await client.query('UPDATE erp.vendas SET desfazer_etapa = NULL WHERE empresa_id = $1 AND id = $2', [input.tenantId, input.saleId])
+    }
     const date = v.data_devolucao || erpToday()
     await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'vendas', date })
     await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'financeiro', date })
@@ -60,6 +71,11 @@ export async function createSaleReturn(input: Actor & { saleId: number; idempote
     const needed = v.tratamento === 'reembolso' ? 'erp.financeiro.gerenciar' : 'erp.financeiro.baixar'
     if (!(await hasCapability(client, input.tenantId, needed)) && !(await hasCapability(client, input.tenantId, 'erp.financeiro.gerenciar')))
       throw new ErpDomainError('ACCESS_DENIED', 'Seu perfil não permite o tratamento financeiro escolhido para a devolução.', 403)
+    if (v.pagar_agora && v.tratamento === 'reembolso') {
+      if (!(await hasCapability(client, input.tenantId, 'erp.financeiro.baixar'))) throw new ErpDomainError('ACCESS_DENIED', 'Seu perfil não permite pagar o reembolso na hora.', 403)
+      const policy = (await client.query('SELECT reembolso_na_hora FROM erp.configuracoes_empresa WHERE empresa_id = $1', [input.tenantId])).rows[0]
+      exigirRegra(validarPoliticaDeReembolso({ aceita: policy?.reembolso_na_hora !== false }))
+    }
 
     // Valor unitário líquido do item, proporcional ao desconto do cabeçalho (o frete não é devolvido).
     const factor = Number(sale.subtotal) > 0 ? Math.max(Number(sale.total) - Number(sale.frete), 0) / Number(sale.subtotal) : 0
@@ -143,16 +159,25 @@ export async function createSaleReturn(input: Actor & { saleId: number; idempote
     if (total <= 0) throw new ErpDomainError('VALIDATION_ERROR', 'A devolução precisa ter valor maior que zero.')
 
     const numero = await nextDocumentNumber(client, input.tenantId, 'devolucao', date)
-    // Reembolso: conta a pagar ao cliente (precisa estar marcado também como fornecedor).
+    // Reembolso: conta a pagar ao cliente, com vencimento ou paga na hora. O cliente não precisa ser fornecedor (VD-55).
     let payableId: number | null = null
     if (v.tratamento === 'reembolso') {
-      const customer = (await client.query('SELECT nome, eh_fornecedor FROM erp.entidades WHERE empresa_id = $1 AND id = $2', [input.tenantId, sale.cliente_id])).rows[0]
-      if (!customer?.eh_fornecedor) throw new ErpDomainError('VALIDATION_ERROR', 'Para reembolsar, marque o cliente também como fornecedor (o reembolso é uma conta a pagar a ele).')
-      if (!v.categoria_id || !v.data_vencimento) throw new ErpDomainError('VALIDATION_ERROR', 'Informe a categoria e o vencimento do reembolso.')
+      const dueDate = v.pagar_agora ? erpToday() : v.data_vencimento
+      if (!v.categoria_id || !dueDate) throw new ErpDomainError('VALIDATION_ERROR', 'Informe a categoria e o vencimento do reembolso.')
+      if (v.pagar_agora) {
+        const received = await recebidoDaVenda(client, input.tenantId, input.saleId)
+        exigirRegra(validarReembolsoNaHora({ valorCentavos: cents(total), recebidoCentavos: received.recebidoCentavos, reembolsadoCentavos: received.reembolsadoCentavos }))
+      }
       payableId = Number(await createManualFinancialTitle(client as SQLClient, input.tenantId, input.actorId, 'pagar', {
         fornecedor_id: Number(sale.cliente_id), descricao: `Reembolso da devolução ${numero}`, valor_total: total, data_competencia: date, data_emissao: date,
-        categoria_id: v.categoria_id, conta_financeira_id: v.conta_financeira_id ?? null, parcelas: [{ data_vencimento: v.data_vencimento, valor: total }],
-      }, `devolucao:${input.idempotencyKey}`, 'api'))
+        categoria_id: v.categoria_id, conta_financeira_id: v.conta_financeira_id ?? null, parcelas: [{ data_vencimento: dueDate, valor: total }],
+      }, `devolucao:${input.idempotencyKey}`, 'api', true))
+      if (v.pagar_agora) {
+        const installment = (await client.query('SELECT id FROM erp.contas_pagar_parcelas WHERE empresa_id = $1 AND conta_pagar_id = $2 AND excluido_em IS NULL', [input.tenantId, payableId])).rows[0]
+        const paid = await settlePayableInstallment({ tenantId: input.tenantId, actorId: input.actorId, id: Number(installment.id), idempotencyKey: `devolucao:${input.idempotencyKey}:pagamento`,
+          values: { valor: total, data_pagamento: dueDate, conta_financeira_id: v.conta_financeira_id } })
+        await marcarEstornoExterno(client, input.tenantId, Number(paid.payment.id))
+      }
     }
     // Estoque: produtos devolvidos voltam pelo documento de devolução do cliente.
     let stockDocumentId: number | null = null
