@@ -271,4 +271,16 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN EXECUTE format('GRANT ALL ON erp.%I TO service_role', t); END IF;
   END LOOP;
 END $$;
+
+-- 5. O XML e o cupom da NFC-e do caixa são guardados pelo operador, que não tem a capacidade de vendas: vale só para a
+-- nota de uma venda de um turno dele.
+DO $$
+DECLARE def text := pg_get_functiondef('erp.registrar_documento_oficial(bigint,bigint,text,text,text,text,bigint,text)'::regprocedure);
+  antes text := 'OR NOT shared.has_erp_capability(p_empresa,''erp.vendas.gerenciar'') THEN';
+BEGIN
+  IF (length(def) - length(replace(def, antes, ''))) / length(antes) <> 1 THEN RAISE EXCEPTION 'erp.registrar_documento_oficial mudou: revise esta migração.'; END IF;
+  EXECUTE replace(def, antes, 'OR NOT (shared.has_erp_capability(p_empresa,''erp.vendas.gerenciar'')
+      OR (shared.has_erp_capability(p_empresa,''erp.pdv.operar'') AND EXISTS (SELECT 1 FROM erp.pdv_vendas pv JOIN erp.pdv_turnos pt ON pt.empresa_id=pv.empresa_id AND pt.id=pv.turno_id
+        WHERE pv.empresa_id=p_empresa AND pv.venda_id=n.venda_id AND pt.operador_id=actor))) THEN');
+END $$;
 COMMIT;

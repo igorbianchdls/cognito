@@ -10,8 +10,8 @@ import { validarCancelamentoVenda, validarNotasCanceladas, validarNotasCancelave
 import { exigirRegra } from '../core/exigirRegra'
 import { createFinalStockDocument } from '../estoque/stockRepository'
 import { reverseErpPayment } from '../financeiro/receivablesPayablesRepository'
-import { actOnProductInvoice } from '../fiscal/nfe/productInvoiceRepository'
-import { actOnServiceInvoice } from '../fiscal/nfse/serviceInvoiceRepository'
+import { actOnProductInvoice, refreshProductInvoice } from '../fiscal/nfe/productInvoiceRepository'
+import { actOnServiceInvoice, refreshProviderNote } from '../fiscal/nfse/serviceInvoiceRepository'
 import { cancelLockedSale } from './salesRepository'
 import { marcarEstornoExterno } from './estornoExterno'
 
@@ -144,7 +144,11 @@ export async function desfazerVenda(entrada: EntradaDesfazer): Promise<Resultado
 
 /** Pede o cancelamento de cada nota. Se a primeira é recusada, a venda volta ao normal; se outra já foi cancelada, fica para resolver. */
 async function cancelarNotas(empresa: number, pessoa: number, venda: number, motivo: string): Promise<unknown> {
-  const notas = (await withTransaction(client => comoServidor(client, () => notasAtivas(client, empresa, venda)))).filter(n => n.pendente !== true)
+  const ler = () => withTransaction(client => comoServidor(client, () => notasAtivas(client, empresa, venda)))
+  // Pedido anterior sem resposta: pergunta o resultado antes. Se não chegou lá, a nota volta a aceitar o cancelamento.
+  for (const nota of (await ler()).filter(n => n.pendente === true))
+    await (['nfe', 'nfce'].includes(String(nota.tipo)) ? refreshProductInvoice : refreshProviderNote)(empresa, pessoa, Number(nota.id)).catch(() => null)
+  const notas = (await ler()).filter(n => n.pendente !== true)
   for (const nota of notas) {
     const chave = `desfazer:${venda}:nota:${nota.id}:v${nota.versao}`, texto = motivo.slice(0, 255)
     try {

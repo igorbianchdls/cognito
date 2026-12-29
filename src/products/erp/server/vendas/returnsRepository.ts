@@ -3,7 +3,7 @@ import { listKpiAggregates, listKpiClause } from '../core/listKpis'
 import { takeKpis } from '../financeiro/financeKpis'
 import { exigirRegra } from '../core/exigirRegra'
 import { validarAbatimentoDevolucao, validarPoliticaDeReembolso, validarQuantidadeDevolucao, validarReembolsoNaHora } from '../../regras/vendas'
-import { isErpDelegated, runErpSystemEffects, runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
+import { isErpDelegated, runErpSystemEffects, runQuery, runWithErpTransactionClient, withTransaction, type SQLClient } from '@/lib/postgres'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { erpToday } from '@/products/erp/server/core/businessDate'
 import { financialCompositionSql } from '@/products/erp/server/core/repository'
@@ -174,8 +174,8 @@ export async function createSaleReturn(input: Actor & { saleId: number; idempote
       }, `devolucao:${input.idempotencyKey}`, 'api', true))
       if (v.pagar_agora) {
         const installment = (await client.query('SELECT id FROM erp.contas_pagar_parcelas WHERE empresa_id = $1 AND conta_pagar_id = $2 AND excluido_em IS NULL', [input.tenantId, payableId])).rows[0]
-        const paid = await settlePayableInstallment({ tenantId: input.tenantId, actorId: input.actorId, id: Number(installment.id), idempotencyKey: `devolucao:${input.idempotencyKey}:pagamento`,
-          values: { valor: total, data_pagamento: dueDate, conta_financeira_id: v.conta_financeira_id } })
+        const paid = await runWithErpTransactionClient(client as SQLClient, () => settlePayableInstallment({ tenantId: input.tenantId, actorId: input.actorId, id: Number(installment.id), idempotencyKey: `devolucao:${input.idempotencyKey}:pagamento`,
+          values: { valor: total, data_pagamento: dueDate, conta_financeira_id: v.conta_financeira_id } }))
         await marcarEstornoExterno(client, input.tenantId, Number(paid.payment.id))
       }
     }

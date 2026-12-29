@@ -1,4 +1,4 @@
-// Banco de teste da Clínica (e do Ecommerce, tests/erp/ecommerce-banco.sh) num Postgres de verdade: a estrutura do ERP e do shared da produção (o catálogo dos testes
+// Banco de teste da Clínica (e do Ecommerce e do PDV, tests/erp/ecommerce-banco.sh e pdv-banco.sh) num Postgres de verdade: a estrutura do ERP e do shared da produção (o catálogo dos testes
 // do ERP) mais as migrações da clínica, com duas empresas e uma pessoa de cada papel.
 //   PGHOST=localhost PGUSER=postgres PGPASSWORD=… node tests/clinica/banco.mjs clinica_test
 import { readdirSync, readFileSync } from 'node:fs'
@@ -14,7 +14,7 @@ export const urlDoBanco = nome => {
 
 /** Cria (de novo) o banco e devolve a URL. */
 export async function criarBanco(nome) {
-  if (!/^(clinica|ecommerce)_[a-z0-9_]+$/.test(nome)) throw new Error('O banco de teste se chama clinica_… ou ecommerce_…')
+  if (!/^(clinica|ecommerce|pdv)_[a-z0-9_]+$/.test(nome)) throw new Error('O banco de teste se chama clinica_…, ecommerce_… ou pdv_…')
   const admin = new pg.Client({ connectionString: urlDoBanco('postgres') })
   await admin.connect()
   await admin.query(`DROP DATABASE IF EXISTS ${nome} WITH (FORCE)`)
@@ -35,6 +35,8 @@ export async function criarBanco(nome) {
   for (const f of readdirSync(new URL('supabase/migrations/', raiz)).filter(f => /_clinica_[a-z0-9_]+\.sql$/.test(f)).sort()) {
     try { await c.query(readFileSync(new URL('supabase/migrations/' + f, raiz), 'utf8')) } catch (e) { throw new Error(`${f}: ${e.message}`) }
   }
+  // O PDV por cima do catálogo enquanto ele não o traz.
+  if (!(await c.query(`SELECT to_regclass('erp.pdv_turnos') AS t`)).rows[0].t) await c.query(readFileSync(new URL('supabase/migrations/20270102100000_erp_pdv.sql', raiz), 'utf8'))
   await c.query(`BEGIN;
     INSERT INTO shared.empresas (id, name, slug, clerk_organization_id) VALUES (1, 'Clínica A', 'clinica-a', 'org_a'), (2, 'Clínica B', 'clinica-b', 'org_b');
     INSERT INTO shared.usuarios (id, email, full_name, clerk_user_id) VALUES (1, 'dona@a.invalid', 'Dona da A', 'dona'), (2, 'medica@a.invalid', 'Dra. Médica', 'medica'),

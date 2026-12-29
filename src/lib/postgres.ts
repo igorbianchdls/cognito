@@ -82,13 +82,14 @@ export function runErpDelegated<T>(
   return delegatedStorage.run({ capability }, fn);
 }
 export const isErpDelegated = () => Boolean(delegatedStorage.getStore());
-/** Aplica a empresa e a pessoa, confere a capacidade e volta ao papel do servidor. */
+/** Aplica a empresa e a pessoa, volta ao papel do servidor (o restrito não lê o schema shared) e confere a capacidade. */
 async function applyDelegation(
   client: Pick<SQLClient, "query">,
   context: Parameters<typeof applyErpRuntimeContext>[1],
   capability: string,
 ) {
   await applyErpRuntimeContext(client, context);
+  await client.query("RESET ROLE");
   const allowed =
     !context.portalContador &&
     (
@@ -101,7 +102,6 @@ async function applyDelegation(
     throw Object.assign(new Error(`Sem a capacidade ${capability}.`), {
       code: "42501",
     });
-  await client.query("RESET ROLE");
 }
 
 /** Reutiliza uma transacao aberta; operacoes compostas nao podem confirmar parcialmente. */
