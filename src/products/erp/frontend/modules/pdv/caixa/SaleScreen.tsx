@@ -144,7 +144,7 @@ export function SaleScreen({ sessao, recarregar }: { sessao: SessaoPdv; recarreg
         <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-[#e3e3de] bg-white">
           {carrinho.itens.length ? <ul aria-label="Itens da venda" className="divide-y divide-[#ecece8]">{carrinho.itens.map((i, n) => {
             const falta = i.disponivel !== null && i.quantidade > i.disponivel, bruto = totais({ ...carrinho, itens: [i], desconto: 0 })
-            return <li key={i.produto_id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+            return <li key={i.produto_id} className="flex flex-wrap items-center gap-x-2 md:gap-x-4 gap-y-2 px-4 py-3">
               <span className="w-6 text-sm tabular-nums text-gray-400">{n + 1}</span>
               <span className="min-w-[160px] flex-1"><span className="block font-medium">{i.nome}</span><span className="text-xs text-gray-500">{currency(i.preco)} / {i.unidade}{i.codigo ? ` · ${i.codigo}` : ''}</span>
                 {falta ? <span className="block text-xs text-amber-700">Só {quantidade(Math.max(0, i.disponivel!))} em estoque</span> : null}</span>

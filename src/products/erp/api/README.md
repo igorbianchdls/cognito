@@ -165,7 +165,7 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/[entityId]/[id]` | GET, PATCH, DELETE | session | 1 MiB | Sessão / regra dinâmica |
 | `/api/erp/[entityId]/resumo` | GET | session | 1 MiB | Sessão / regra dinâmica |
 | `/api/erp/[entityId]` | GET, POST | session | 1 MiB | Sessão / regra dinâmica |
-| `/api/erp/acesso` | GET | session | 1 MiB | Sessão / regra dinâmica |
+| `/api/erp/acesso` | GET | session | 1 MiB | `erp.pdv.supervisionar` |
 | `/api/erp/anexos/[id]/confirmar` | POST | session | 1 MiB | Sessão / regra dinâmica |
 | `/api/erp/anexos/[id]` | GET, DELETE | session | 1 MiB | Sessão / regra dinâmica |
 | `/api/erp/anexos` | GET, POST | session | 1 MiB | `erp.compras.gerenciar`, `erp.compras.visualizar`, `erp.financeiro.baixar`, `erp.financeiro.gerenciar`, `erp.financeiro.visualizar`, `erp.vendas.gerenciar`, `erp.vendas.visualizar` |

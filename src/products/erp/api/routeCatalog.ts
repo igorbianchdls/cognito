@@ -54,8 +54,10 @@ export const ERP_API_ROUTES = [
     ],
     "authentication": "session",
     "maxBodyBytes": 1048576,
-    "capabilities": [],
-    "permissionRule": "Session or dynamic module/operation capability; see handler.",
+    "capabilities": [
+      "erp.pdv.supervisionar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
     "idempotency": "Business-operation rules; see handler.",
     "transportOnlyFiscal": false
   },

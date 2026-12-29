@@ -75,6 +75,8 @@ jobs:
         run: pnpm erp:operacoes-telas
       - name: Telas do Ecommerce (lojas, anúncios, pedidos, expedição, repasses)
         run: pnpm erp:ecommerce-telas
+      - name: Telas do PDV (caixa, autorizações, turnos, vendas)
+        run: pnpm erp:pdv-telas
       - name: Capturas das telas (se falhar)
         if: failure()
         uses: actions/upload-artifact@v4

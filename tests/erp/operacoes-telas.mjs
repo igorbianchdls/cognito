@@ -38,7 +38,8 @@ const abrir=async(path,titulo)=>{await page.goto(base+path);await page.waitForLo
 try{
  // Dados pela API: cartão com uma compra, venda confirmada (entrega) e conta a receber vencida (lembrete).
  const card=ok(await api('/api/erp/cartoes-corporativos',{method:'POST',body:JSON.stringify({nome:'Visa Teste',final:'4321',emissor_id:101,dia_fechamento:28,dia_vencimento:10})}),'cartão')
- ok(await api('/api/erp/cartoes-corporativos/lancamentos',{method:'POST',body:JSON.stringify({cartao_id:Number(card.id),data:hoje,descricao:'Hotel do teste',valor:450,parcelas:1})}),'lançamento')
+ // Dia 1º, e não hoje: depois do dia 28 a compra cairia na fatura do mês seguinte.
+ ok(await api('/api/erp/cartoes-corporativos/lancamentos',{method:'POST',body:JSON.stringify({cartao_id:Number(card.id),data:hoje.slice(0,8)+'01',descricao:'Hotel do teste',valor:450,parcelas:1})}),'lançamento')
  const venda=ok(await api('/api/erp/vendas',{method:'POST',headers:{'Idempotency-Key':randomUUID()},body:JSON.stringify({values:{cliente_id:101,data_venda:hoje,data_vencimento:hoje,categoria_id:102,conta_financeira_id:101,
   itens:[{tipo:'produto',item_id:101,quantidade:1,valor_unitario:20}]}})}),'venda').record
  ok(await api(`/api/erp/vendas/${venda.id}/confirmar`,{method:'POST',body:JSON.stringify({values:{expectedVersion:Number(venda.versao)}})}),'confirmar venda')

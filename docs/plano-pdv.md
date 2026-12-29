@@ -1,6 +1,6 @@
 # Plano do PDV (frente de caixa)
 
-Data: 29 de dezembro de 2026. Estado: **plano, nada implementado**.
+Data: 29 de dezembro de 2026. Estado: **implementado; falta o piloto com uma loja real (etapa 7)**. O PDV começa desligado em todas as empresas (`pdv_liberado`).
 
 ## 1. Objetivo
 

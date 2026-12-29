@@ -148,6 +148,10 @@ check('devolução: nota citada no cabeçalho sem IBS/CBS e por item com IBS/CBS
 })
 check('NFC-e: QR Code versão 3 sem CSC, com e sem cliente; sem a SEFAZ vai assinado',()=>{
  const nfce=entrada({modelo:65,customer:{nome:''},sale:{numero:'V-1',total:290,frete:0},parcels:[],paymentMethod:'pix'}),p=nota(nfce)
+ // PDV: vários pagamentos na mesma nota, com bandeira, autorização e troco (o dinheiro vai com o valor entregue).
+ const base=buildNfePayload(nfce).payload as Record<string,unknown>,varios=prepararNota({payload:{...base,troco:10,pagamentos:[{tipoPagamento:'01',valor:100,valorInformado:true},{tipoPagamento:'03',valor:80,valorInformado:true,bandeira:'01',autorizacao:'A1B2C3'},{tipoPagamento:'04',valor:60,valorInformado:true},{tipoPagamento:'17',valor:60,valorInformado:true}]},emitente,ambiente:'homologacao',serie:1,numero:7,emissao:EMISSAO,responsavelTecnico:null},cert)
+ validarXsd(varios.xml,'nfe_v4.00.xsd');assert.equal((varios.xml.match(/<detPag>/g)??[]).length,4);assert.match(varios.xml,/<card><tpIntegra>2<\/tpIntegra><tBand>01<\/tBand><cAut>A1B2C3<\/cAut><\/card>/);assert.match(varios.xml,/<vTroco>10.00<\/vTroco><\/pag>/)
+ assert.equal([...varios.xml.matchAll(/<vPag>([^<]+)</g)].reduce((soma,m)=>soma+Number(m[1]),0)-10,Number(tag(varios.xml,'vNF')))
  assert.equal(p.qrCode,`http://nfcehomolog.sefaz.pe.gov.br/nfce/consulta?p=${p.chave}|3|2`);assert.doesNotMatch(p.xml,/<dest>/);assert.match(p.xml,/<xProd>NOTA FISCAL EMITIDA EM AMBIENTE DE HOMOLOGACAO/)
  assert.equal(tag(p.xml,'tpImp'),'4');assert.match(p.xml,/<tPag>17<\/tPag><vPag>290.00<\/vPag><card><tpIntegra>2/)
  const off=nota({...nfce,customer:consumidor},{contingencia:{tpEmis:9,desde:EMISSAO,motivo:'SEFAZ fora do ar no momento da venda'}})
