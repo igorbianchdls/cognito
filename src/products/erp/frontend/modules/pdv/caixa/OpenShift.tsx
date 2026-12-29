@@ -19,7 +19,7 @@ export function OpenShift({ sessao, onOpened }: { sessao: SessaoPdv; onOpened: (
     setEnviando(true); setErro(null)
     try { await erpJson('/api/erp/pdv/turnos', { method: 'POST', body: { caixa_id: Number(caixa), valor_abertura: contado, ...(motivo?.trim() ? { justificativa: motivo.trim() } : {}) } }); onOpened() }
     catch (e) {
-      if (codigoDoErro(e) === 'JUSTIFICATION_REQUIRED') { setMotivo(m => m ?? ''); setErro('O valor é diferente do contado no último fechamento deste caixa. Conte de novo ou explique o motivo.') }
+      if (codigoDoErro(e) === 'JUSTIFICATION_REQUIRED') { setMotivo(m => m ?? ''); setErro('O valor é diferente do contado no último fechamento deste caixa. Se você colocou troco agora, abra com o valor que já estava na gaveta (0 no primeiro uso) e registre o troco em Sangria e suprimento (F8). Senão, conte de novo ou explique o motivo.') }
       else setErro(errorMessage(e, 'Não foi possível abrir o caixa.'))
       setEnviando(false)
     }
