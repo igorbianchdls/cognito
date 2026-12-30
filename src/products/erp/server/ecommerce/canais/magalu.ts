@@ -125,7 +125,9 @@ export const magalu: Conector = {
     const linhas = ((r?.transactions ?? []) as J[]).filter(t => ['CREDIT', 'DEBIT'].includes(t.type) && !(t.type === 'DEBIT' && t.subcategory === 'ABSOLUTE_DISCOUNT'))
     if (!linhas.length) return null
     const liquido = (v: J[]) => somar(v, t => (t.type === 'CREDIT' ? 1 : -1) * dinheiro(t, 'value')), de = (...c: string[]) => linhas.filter(t => c.includes(t.category))
-    const comissao = reais(-liquido(de('COMMISSION'))), frete = reais(-liquido(de('SHIPPING_COST', 'SHIPPING_SHARE', 'SHIPPING_SUBSIDY')))
+    const doFrete = linhas.filter(t => [t.category, t.subcategory].some(x => ['SHIPPING_COST', 'SHIPPING_SHARE', 'SHIPPING_SUBSIDY'].includes(x)))
+    // Frete próprio vem como crédito: é o que o comprador pagou, já está na venda e não é tarifa.
+    const comissao = reais(-liquido(de('COMMISSION'))), frete = Math.max(0, reais(-liquido(doFrete)))
     const pago = linhas.every(t => t.status === 'concluded') ? linhas.map(t => String(t.transaction_at ?? '')).sort().at(-1) : ''
     return { comissao, frete, outros: reais(pedido.total - comissao - frete - liquido(linhas)), liberado_em: pago ? pago.slice(0, 10) : null }
   },

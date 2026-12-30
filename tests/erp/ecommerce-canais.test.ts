@@ -317,6 +317,8 @@ test('Magalu: nota, envio, etiqueta, tarifas, anúncios e avisos', async () => {
 
   const t = (type: string, category: string, value: number, subcategory = 'SALES', status = 'concluded') => ({ type, category, value, subcategory, status, normalizer: 100, transaction_at: '2027-01-15T10:00:00Z' })
   quando('GET', /financial-analysis/, { transactions: [t('CREDIT', 'SALE', 11500), t('DEBIT', 'COMMISSION', 1500), t('DEBIT', 'FEES', 300), t('DEBIT', 'SHIPPING_COST', 2000), t('DEBIT', 'PROMOTION', 900, 'ABSOLUTE_DISCOUNT'), t('INFO', 'TAXES', 100)] }); assert.deepEqual(await magalu.lerTaxas!(a, p), { comissao: 15, frete: 20, outros: 3, liberado_em: '2027-01-15' })
+  quando('GET', /financial-analysis/, { transactions: [t('CREDIT', 'SALE', 11500), t('DEBIT', 'SHIPPING_COST', 2000), t('CREDIT', 'MARKETPLACE', 500, 'SHIPPING_SUBSIDY')] }); assert.deepEqual(await magalu.lerTaxas!(a, p).then(x => [x!.frete, x!.outros]), [15, 0], 'a parte do frete que a Magalu paga')
+  quando('GET', /financial-analysis/, { transactions: [t('CREDIT', 'SALE', 9500), t('CREDIT', 'SHIPPING_COST', 2000), t('DEBIT', 'COMMISSION', 1500)] }); assert.deepEqual(await magalu.lerTaxas!(a, p).then(x => [x!.comissao, x!.frete, x!.outros]), [15, 0, 0], 'frete próprio é da loja')
   quando('GET', /financial-analysis/, { transactions: [] }); assert.equal(await magalu.lerTaxas!(a, p), null)
 
   quando('GET', /portfolios\/skus\?/, { results: [{ sku: 'CAM-P', title: 'Camiseta', attributes: [{ name: 'Tamanho', value: 'P' }], status: 'PUBLISHED', fulfillment: false, url_marketplace: [{ channel: 'canal-1', url: 'https://m/x' }] }, { sku: 'NOVO', title: 'Novo', status: 'UNPUBLISHED', fulfillment: false }] })
@@ -361,6 +363,7 @@ test('TikTok Shop: nota, envio, etiqueta, tarifas, anúncios e avisos', async ()
   const a = acesso('L1', { cifra: 'CIF' }), verPedido = (x: J = {}) => quando('GET', /\/order\/202507\/orders/, ok({ orders: [{ ...pedidoTk, ...x }] })); verPedido(); const p = (await tiktokShop.lerPedido(a, '1'))!
   quando('POST', /invoice\/upload/, ok({})); assert.equal(await tiktokShop.enviarNota!(a, p, nota), 'aguardar', 'enviar não é ser aceita'); const n = feitas('POST', /invoice/)[0].corpo.invoices[0]; assert.deepEqual([n.package_id, n.order_ids, Buffer.from(n.file, 'base64').toString()], ['pk1', [pedidoTk.id], nota.xml])
   for (const [fase, esperado] of [['INVOICE_PROCESSING', 'aguardar'], ['UNKNOWN', 'aguardar'], ['INVOICE_UPLOADED', 'enviada'], ['NO_NEED', 'dispensada']]) { verPedido({ need_upload_invoice: fase }); assert.equal(await tiktokShop.enviarNota!(a, p, nota), esperado) } assert.equal(feitas('POST', /invoice/).length, 1)
+  verPedido({ need_upload_invoice: 'INVOICE_UPLOADED', packages: [{ id: 'k1' }, { id: 'k2' }] }); assert.match((await tiktokShop.enviarNota!(a, p, nota) as { aviso: string }).aviso, /mais de um pacote/); verPedido()
   verPedido({ seller_invoice_upload_status: 'INVALID' }); await erro(tiktokShop.enviarNota!(a, p, nota) as Promise<unknown>, 'temporario', /recusou a nota/); verPedido()
   quando('POST', /invoice\/upload/, ok({ errors: [{ code: 10007014, message: 'exists' }] })); assert.equal(await tiktokShop.enviarNota!(a, p, nota), 'aguardar'); quando('POST', /invoice\/upload/, ok({ errors: [{ code: 1, message: 'bad xml' }] })); await erro(tiktokShop.enviarNota!(a, p, nota) as Promise<unknown>, 'definitivo', /bad xml/)
 

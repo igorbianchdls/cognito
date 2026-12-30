@@ -154,14 +154,15 @@ export const tiktokShop: Conector = {
   async enviarNota(a, pedido, nota) {
     const p = await pedidoDe(a, pedido.externo_id), fase = String(p?.need_upload_invoice ?? '')
     if (!p || p.status === 'CANCELLED' || fase === 'NO_NEED') return 'dispensada'
-    if (fase === 'INVOICE_UPLOADED') return 'enviada'
     const pacotes = pacotesDe(p)
+    // Pedido dividido: o TikTok marca como enviada já na nota do primeiro pacote.
+    if (fase === 'INVOICE_UPLOADED') return pacotes.length > 1 ? { aviso: 'O TikTok Shop dividiu este pedido em mais de um pacote. Confira no painel dele se a nota fiscal foi aceita em todos.' } : 'enviada'
     if (fase !== 'NEED_INVOICE' || !pacotes.length) return 'aguardar'
     const r = await chamar(a, '/fulfillment/202502/invoice/upload', { json: { invoices: pacotes.map(package_id => ({ package_id, order_ids: [pedido.externo_id], file_type: 'XML', file: Buffer.from(nota.xml).toString('base64') })) } })
     // 10007014: a nota já foi enviada e está na conferência.
     semFalha({ errors: ((r?.errors ?? []) as J[]).filter(e => Number(e.code) !== 10007014) })
     // Recusada antes: vai de novo (a SEFAZ pode ter demorado), e a pessoa vê o problema enquanto isso.
-    if (p.seller_invoice_upload_status === 'INVALID') throw new ErroCanal('O TikTok Shop recusou a nota fiscal. Enviamos de novo; se continuar, confira se o CNPJ e o estado da nota são os mesmos da loja lá.', 'temporario', 600_000)
+    if (p.seller_invoice_upload_status === 'INVALID') throw new ErroCanal('O TikTok Shop recusou a nota fiscal. Enviamos de novo; se continuar, veja o motivo no painel dele. Os mais comuns: CNPJ diferente do cadastrado lá, nota cancelada ou já usada em outro pedido, e depósito em outro estado sem o local de retirada na nota.', 'temporario', 600_000)
     return 'aguardar'
   },
   async informarEnvio(a, pedido, envio) {
