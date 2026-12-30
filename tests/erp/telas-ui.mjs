@@ -60,18 +60,17 @@ try {
     // Uma venda só: Vendas e Notas fiscais no topo; produtos e serviços são cadastro, e comissões ficam em Vendas › Mais.
     for (const item of ['Vendas', 'Notas fiscais']) await itemMenu(item).waitFor()
     for (const item of ['Produtos', 'Serviços', 'Comissões e metas']) assert.equal(await itemMenu(item).count(), 0, 'sem item ' + item)
-    // Cadastros é um item só (como a Conta Azul): abas no alto, as de uso eventual em "Mais".
+    // Cadastros é um item só: os grupos no alto e os cadastros do grupo acima da tabela.
     for (const item of ['Clientes', 'Fornecedores', 'Catálogo de produtos', 'Categorias e centros de custo', 'Formas de pagamento', 'Vendedores e transportadoras']) assert.equal(await itemMenu(item).count(), 0, item + ' virou aba de Cadastros')
     await itemMenu('Cadastros').click(); await page.waitForURL(/cadastros\/clientes/); await page.waitForLoadState('networkidle')
     const abas = page.locator('main [aria-label="Cadastros"]').first()
-    assert.deepEqual((await abas.getByRole('button').allInnerTexts()).map(t => t.trim()), ['Clientes', 'Fornecedores', 'Produtos', 'Serviços', 'Categorias', 'Centros de custo'])
-    await page.getByRole('button', { name: 'Mais', exact: true }).click()
-    for (const nome of ['Vendedores', 'Transportadoras', 'Formas de pagamento']) await page.getByRole('menuitem', { name: nome }).waitFor()
-    await page.getByRole('menuitem', { name: 'Formas de pagamento' }).click(); await page.waitForURL(/formas-pagamento/); await page.waitForLoadState('networkidle')
-    assert.equal(await page.locator('[aria-current="page"]', { hasText: 'Formas de pagamento' }).count(), 1, 'o "Mais" mostra a aba aberta')
+    assert.deepEqual((await abas.getByRole('button').allInnerTexts()).map(t => t.trim()), ['Pessoas', 'Produtos e serviços', 'Financeiro'])
+    await abas.getByRole('button', { name: 'Financeiro', exact: true }).click(); await page.waitForURL(/contas-financeiras/)
+    await page.locator('nav.erp-subtabs').getByRole('button', { name: 'Formas de pagamento' }).click(); await page.waitForURL(/formas-pagamento/); await page.waitForLoadState('networkidle')
+    assert.equal(await page.locator('[aria-current="page"]', { hasText: 'Formas de pagamento' }).count(), 1, 'a aba de baixo mostra a página aberta')
     assert.equal(await itemMenu('Cadastros').getAttribute('aria-current'), 'page')
     await page.screenshot({ path: resolve(shots, 'cadastros-abas.png') })
-    await itemMenu('Estoque').waitFor(); assert.equal(await itemMenu('Tabelas de preço').count(), 0, 'tabelas de preço viraram aba de Produtos')
+    await itemMenu('Estoque').waitFor(); assert.equal(await itemMenu('Tabelas de preço').count(), 0, 'tabelas de preço viraram aba de Cadastros')
     // Configurações é um item só (como no Conta Azul): abre a página de Configurações nas seções do ERP.
     for (const item of ['Fiscal e certificado', 'Contabilidade', 'Importar e exportar', 'Tokens']) assert.equal(await itemMenu(item).count(), 0, item + ' foi para a página de Configurações')
     await itemMenu('Configurações').click(); await page.waitForURL(/\/configuracoes\?secao=notas/); await page.waitForLoadState('networkidle')
@@ -80,15 +79,15 @@ try {
     assert.equal(await itemMenu('Configurações').getAttribute('aria-current'), 'page', 'as telas do ERP que a página abre acendem o item')
     await page.getByRole('heading', { name: 'Fiscal e certificado' }).first().waitFor()
     await page.getByRole('heading', { name: /Certificado digital/ }).first().waitFor()
-    // Marcas, unidades, kits e tabelas de preço: segunda linha dentro da aba Produtos.
+    // Marcas, unidades, kits e tabelas de preço: abas de baixo de Produtos e serviços.
     await abrir('/erp/cadastros/marcas')
     await page.getByRole('button', { name: 'Kits', exact: true }).first().waitFor()
     assert.equal(await itemMenu('Cadastros').getAttribute('aria-current'), 'page')
-    assert.equal(await page.locator('main [aria-label="Cadastros"]').first().getByRole('button', { name: 'Produtos', exact: true }).getAttribute('aria-current'), 'page')
+    assert.equal(await page.locator('main [aria-label="Cadastros"]').first().getByRole('button', { name: 'Produtos e serviços', exact: true }).getAttribute('aria-current'), 'page')
     assert.equal(await page.getByRole('button', { name: 'Marcas', exact: true }).getAttribute('aria-current'), 'page')
     await page.screenshot({ path: resolve(shots, 'cadastros-produtos-marcas.png') })
     await abrir('/erp/cadastros/centros-custo')
-    await page.getByRole('button', { name: 'Categorias', exact: true }).first().waitFor()
+    await page.getByRole('button', { name: 'Categorias financeiras', exact: true }).first().waitFor()
     await menu.locator('button[aria-expanded]', { hasText: /^Financeiro$/ }).click()
     assert.equal(await itemMenu('Contas a pagar').count(), 0, 'Financeiro recolhido')
     await menu.locator('button[aria-expanded]', { hasText: /^Financeiro$/ }).click()
@@ -225,7 +224,7 @@ try {
     await page.getByRole('button', { name: /Conciliação bancária/ }).click()
     await page.waitForURL('**/erp/financeiro/conciliacao-bancaria')
     await page.waitForLoadState('networkidle')
-    assert.equal(await itemMenu('Contas bancárias').getAttribute('aria-current'), 'page', 'o item que agrupa a aba fica marcado')
+    assert.equal(await itemMenu('Extrato').getAttribute('aria-current'), 'page', 'o item que agrupa a aba fica marcado')
   })
 
   await check('Relatórios: página com os cartões; o cartão abre o relatório', async () => {
@@ -361,22 +360,50 @@ try {
     // Um item só, sem título de grupo; as outras páginas não aparecem no menu.
     assert.equal(await itemMenu('Locais de estoque').count(), 0); assert.equal(await itemMenu('Inventários').count(), 0)
     assert.equal(await itemMenu('Estoque').getAttribute('aria-current'), 'page')
-    const abas = ['Situação', 'Movimentações', 'Transferências', 'Inventários', 'Lotes e validade', 'Números de série', 'Curva ABC e giro', 'Locais']
+    const abas = ['Situação', 'Movimentações', 'Transferências', 'Inventários', 'Lotes e validade', 'Números de série', 'Curva ABC e giro']
     for (const aba of abas) await page.getByRole('button', { name: aba, exact: true }).first().waitFor()
     await page.screenshot({ path: resolve(shots, 'estoque-abas.png') })
     await page.getByRole('button', { name: 'Lotes e validade', exact: true }).first().click(); await page.waitForURL(/estoque\/lotes/); await page.waitForLoadState('networkidle')
     assert.equal(await itemMenu('Estoque').getAttribute('aria-current'), 'page')
     assert.equal(await page.locator('[aria-current="page"]', { hasText: 'Lotes e validade' }).count(), 1)
     await page.getByRole('button', { name: 'Curva ABC e giro', exact: true }).first().click(); await page.waitForURL(/analise-estoque/)
-    // Kits e conversões ficam em Cadastros › Produtos.
+    // Kits, conversões e locais ficam em Cadastros › Produtos e serviços.
     await abrir('/erp/estoque/kits')
     assert.equal(await itemMenu('Cadastros').getAttribute('aria-current'), 'page'); assert.notEqual(await itemMenu('Estoque').getAttribute('aria-current'), 'page')
     // No celular a barra de abas rola para o lado e a aba aberta fica à vista.
     const celular = await context.newPage(); await celular.setViewportSize({ width: 390, height: 800 })
-    try { await celular.goto(base + '/erp/estoque/locais-estoque'); await celular.waitForLoadState('networkidle')
-      const aba = celular.locator('[aria-current="page"]', { hasText: 'Locais' }); await aba.waitFor()
+    try { await celular.goto(base + '/erp/estoque/analise-estoque'); await celular.waitForLoadState('networkidle')
+      const aba = celular.locator('[aria-current="page"]', { hasText: 'Curva ABC e giro' }); await aba.waitFor()
       const caixa = await aba.boundingBox(); assert(caixa && caixa.x >= 0 && caixa.x + caixa.width <= 390, 'aba aberta à vista no celular')
       await celular.screenshot({ path: resolve(shots, 'estoque-abas-celular.png') }) } finally { await celular.close() }
+  })
+  await check('Cadastros: três grupos em cima e os cadastros do grupo aberto logo acima da tabela', async () => {
+    await abrir('/erp/cadastros/clientes')
+    const cima = nome => page.locator('main [aria-label="Cadastros"]').first().getByRole('button', { name: nome, exact: true })
+    const baixo = page.locator('nav.erp-subtabs')
+    const grupos = {
+      Pessoas: ['Clientes', 'Fornecedores', 'Vendedores', 'Transportadoras'],
+      'Produtos e serviços': ['Produtos', 'Serviços', 'Categorias', 'Tabelas de preço', 'Kits', 'Marcas', 'Unidades de medida', 'Conversões', 'Locais de estoque'],
+      Financeiro: ['Contas bancárias', 'Categorias financeiras', 'Formas de pagamento', 'Centros de custo'],
+    }
+    for (const [grupo, paginas] of Object.entries(grupos)) {
+      await cima(grupo).click()
+      for (const pagina of paginas) {
+        await baixo.getByRole('button', { name: pagina, exact: true }).click()
+        await page.locator('nav.erp-subtabs [aria-current="page"]', { hasText: pagina }).waitFor()
+        assert.deepEqual(await baixo.getByRole('button').allInnerTexts(), paginas, grupo)
+        assert.equal(await cima(grupo).getAttribute('aria-current'), 'page', pagina)
+        assert.equal(await itemMenu('Cadastros').getAttribute('aria-current'), 'page', pagina)
+        await page.waitForLoadState('networkidle')
+        // Entre o título e os filtros da tabela.
+        const [titulo, abas, filtros] = await Promise.all([page.locator('main .erp-workspace-title').boundingBox(), baixo.boundingBox(), page.locator('.erp-filterbar').boundingBox()])
+        assert(titulo.y < abas.y && abas.y + abas.height <= filtros.y + 1, 'posição das abas em ' + pagina)
+      }
+    }
+    // Contas bancárias saiu do Financeiro; conciliar e transferir ficam no Extrato.
+    assert.equal(await itemMenu('Contas bancárias').count(), 0)
+    await itemMenu('Extrato').click(); await page.waitForURL(/financeiro\/extrato/)
+    for (const nome of ['Conciliação', 'Transferências']) { await page.locator('main [aria-label="Extrato"]').first().getByRole('button', { name: nome, exact: true }).click(); await page.waitForLoadState('networkidle'); assert.equal(await itemMenu('Extrato').getAttribute('aria-current'), 'page', nome) }
   })
   await check('Vendas e Notas fiscais: abas, filtro por tipo de item, endereços antigos, Compras sem abas com cartões que filtram', async () => {
     const abas = nome => page.locator(`main [aria-label="${nome}"]`).first(), aba = (grupo, nome) => abas(grupo).getByRole('button', { name: nome, exact: true })
@@ -463,9 +490,9 @@ try {
     assert.equal(Number(depois.quantidade_fisica ?? depois.fisico), antes + 5, JSON.stringify(depois))
   })
 
-  await check('Nova conta financeira: escolhe o tipo primeiro; os campos mudam com o tipo; salva', async () => {
+  await check('Nova conta bancária: escolhe o tipo primeiro; os campos mudam com o tipo; salva', async () => {
     await abrir('/erp/financeiro/contas-financeiras')
-    await page.getByRole('button', { name: 'Nova conta financeira' }).first().click()
+    await page.getByRole('button', { name: 'Nova conta bancária' }).first().click()
     await page.getByText('Que tipo de conta você quer cadastrar?').waitFor()
     await page.getByRole('button', { name: /Conta corrente ou poupança/ }).click()
     await page.getByLabel('Agência').waitFor()
@@ -1040,7 +1067,7 @@ try {
   })
 
   for (const [perfil, gruposEsperados, novosEsperados, semAcesso] of [
-    ['financeiro', ['Financeiro', 'Compras', 'Relatórios', 'Configurações'], ['Nova receita', 'Nova despesa'], ['/erp/estoque/posicao-estoque', 'Estoque']],
+    ['financeiro', ['Financeiro', 'Compras', 'Relatórios', 'Cadastros', 'Configurações'], ['Nova receita', 'Nova despesa'], ['/erp/estoque/posicao-estoque', 'Estoque']],
     ['compras', ['Compras', 'Estoque', 'Cadastros', 'Configurações'], ['Nova compra', 'Novo cliente', 'Novo produto'], ['/erp/financeiro/contas-a-pagar', 'Financeiro']],
     ['contador', ['Financeiro', 'Compras', 'Relatórios', 'Cadastros', 'Configurações'], [], ['/erp/estoque/posicao-estoque', 'Estoque']],
   ]) {
@@ -1052,6 +1079,13 @@ try {
         const novo = nav.getByRole('button', { name: 'Novo' })
         if (novosEsperados.length) { await novo.click(); assert.deepEqual(await p.getByRole('menuitem').allInnerTexts(), novosEsperados); await p.keyboard.press('Escape') }
         else assert.equal(await novo.count(), 0, 'sem botão Novo')
+        if (perfil === 'financeiro') {
+          // Sem acesso aos cadastros gerais, ainda chega às contas bancárias; os cadastros de fora do perfil não aparecem.
+          await nav.locator('li').getByRole('button', { name: 'Cadastros', exact: true }).click(); await p.waitForURL(/contas-financeiras/)
+          await p.locator('nav.erp-subtabs').getByRole('button', { name: 'Formas de pagamento' }).waitFor()
+          assert.equal(await p.getByRole('button', { name: 'Pessoas', exact: true }).count(), 0)
+          assert.equal(await p.getByRole('button', { name: 'Categorias financeiras', exact: true }).count(), 0)
+        }
         await ir(semAcesso[0])
         await p.getByRole('heading', { name: 'Sem acesso a ' + semAcesso[1] }).waitFor()
       } finally { await ctx.close() }

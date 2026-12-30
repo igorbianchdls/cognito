@@ -26,10 +26,10 @@ export function RegistersPage() {
     try { await erpJson(`/api/erp/pdv/caixas/${c.id}`, { method: 'PATCH', body: { ativo: !c.ativo, versao: c.versao } }); setAviso(c.ativo ? 'Caixa desativado.' : 'Caixa ativado.'); reload() } catch (e) { setErro(errorMessage(e, 'Não foi possível mudar.')) }
   }
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
-    <ErpWorkspaceHeader section="PDV" title="Caixas" menuItems={[{ label: 'Atualizar dados', onSelect: reload }]} />
+    <ErpWorkspaceHeader section="Frente de caixa" title="Caixas" menuItems={[{ label: 'Atualizar dados', onSelect: reload }]} />
     <ErpActionBar actions={[{ label: 'Novo caixa', primary: true, disabled: !opcoes.data, onClick: () => setEditando('novo') }]} />
     <ErrorBanner error={erro ?? error ?? opcoes.error ?? sessao.error} />{aviso ? <Aviso>{aviso}</Aviso> : null}
-    {estado && !estado.ativo ? <Ativacao estado={estado} onDone={() => { setAviso('PDV ativado.'); sessao.reload() }} /> : null}
+    {estado && !estado.ativo ? <Ativacao estado={estado} onDone={() => { setAviso('Frente de caixa ativada.'); sessao.reload() }} /> : null}
     <Tabela colunas={['Caixa', 'Formas de pagamento', 'Nota', 'Em uso por', 'Situação', '']} loading={loading} tem={Boolean(data?.registros.length)} vazio="Nenhum caixa cadastrado" vazioTexto="Cadastre um caixa para cada gaveta da loja.">
       {data?.registros.map(c => <TableRow key={c.id}><TableCell className="font-medium">{c.nome}</TableCell><TableCell className="whitespace-normal">{c.configuracao.formas.map(f => nomeForma(f.tipo)).join(', ')}</TableCell><TableCell>{c.configuracao.emitir_nota === 'sempre' ? 'Em toda venda' : 'O operador escolhe'}</TableCell><TableCell>{c.operador ?? '—'}</TableCell>
         <TableCell><ErpStatusBadge status={c.ativo ? 'ativo' : 'inativo'} tone={c.ativo ? 'success' : 'default'} /></TableCell><TableCell className="text-right"><ErpRowActions items={[{ label: 'Editar', onClick: () => setEditando(c) }, { label: c.ativo ? 'Desativar' : 'Ativar', destructive: c.ativo, onClick: () => void alternar(c) }]} /></TableCell></TableRow>)}
@@ -44,11 +44,11 @@ function Ativacao({ estado, onDone }: { estado: SessaoPdv['estado']; onDone: () 
     setSalvando(true); setErro(null)
     try { await erpJson('/api/erp/pdv/ativacao', { method: 'POST', body: { uf, confirmo: true } }); onDone() } catch (e) { setErro(errorMessage(e, 'Não foi possível ativar.')); setSalvando(false) }
   }
-  return <section aria-label="Ativar o PDV" className="mx-5 my-5 grid max-w-2xl gap-3 rounded-md border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950 md:mx-8 lg:mx-10"><h2 className="text-base font-semibold">Ative o PDV</h2>
-    <p>O PDV do Otto não é ligado à maquininha: a pessoa cobra nela e informa a forma de pagamento aqui. {estado.aviso.mensagem}</p>
+  return <section aria-label="Ativar a frente de caixa" className="mx-5 my-5 grid max-w-2xl gap-3 rounded-md border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950 md:mx-8 lg:mx-10"><h2 className="text-base font-semibold">Ative a frente de caixa</h2>
+    <p>A frente de caixa do Otto não é ligada à maquininha: a pessoa cobra nela e informa a forma de pagamento aqui. {estado.aviso.mensagem}</p>
     {!estado.uf ? <Field label="Estado da empresa" className="max-w-40"><select className={inputClass} value={uf} onChange={e => setUf(e.target.value)}><option value="">Selecione</option>{UFS.map(u => <option key={u}>{u}</option>)}</select></Field> : null}
     <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5 size-4" checked={confirmo} onChange={e => setConfirmo(e.target.checked)} /><span>Confirmei com o contador que a empresa pode usar a maquininha não integrada{uf ? ` em ${uf}` : ''}.</span></label><DialogError error={erro} />
-    <Button className="w-fit" disabled={!uf || !confirmo || salvando} onClick={() => void ativar()}>{salvando ? <Loader2 className="size-4 animate-spin" /> : null}Ativar o PDV</Button></section>
+    <Button className="w-fit" disabled={!uf || !confirmo || salvando} onClick={() => void ativar()}>{salvando ? <Loader2 className="size-4 animate-spin" /> : null}Ativar a frente de caixa</Button></section>
 }
 
 function Formulario({ caixa, opcoes, onClose, onDone }: { caixa: CaixaPdv | null; opcoes: Opcoes; onClose: () => void; onDone: () => void }) {

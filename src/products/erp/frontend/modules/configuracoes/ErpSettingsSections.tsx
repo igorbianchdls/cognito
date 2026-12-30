@@ -219,7 +219,7 @@ function FormularioErp({ secao }: { secao: "vendas" | "estoque" }) {
         ))}
       </div>
     </Bloco>
-    <Bloco titulo="Devolução de dinheiro" descricao="Vale para a devolução de venda e para o PDV.">
+    <Bloco titulo="Devolução de dinheiro" descricao="Vale para a devolução de venda e para a frente de caixa.">
       <label className="flex items-start justify-between gap-6">
         <span>
           <span className="block text-sm font-medium text-slate-950">Aceitar devolver o dinheiro na hora</span>

@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { ErpSubTabs } from '@/products/erp/frontend/layout/ErpSubTabs'
 import { ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { ErpActionBar, ErpEmptyState, ErpFilterBar, ErpFilterField, ErpRowActions, ErpSegmentedField, ErpSelectField, ErpTotalsFooter } from '@/products/erp/frontend/components/ErpListControls'
 import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone'
@@ -75,6 +76,7 @@ export function CommissionsPage() {
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
     <ErpWorkspaceHeader section="Vendas" title="Comissões" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
     <ErpActionBar actions={tab === 'regras' ? [{ label: 'Nova regra', primary: true, icon: <Plus className="size-4" />, onClick: () => editRule() }] : []} />
+    <ErpSubTabs />
     <ErpFilterBar>
       <ErpSegmentedField label="Ver" value={tab} options={[['apagar', 'Comissões a pagar'], ['regras', 'Regras']]} onChange={setTab} />
       {tab === 'apagar' ? <>

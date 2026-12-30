@@ -89,7 +89,7 @@ export function CorporateCardsPage() {
     <ErrorBanner error={error} />
     {loading && !data ? <div className="flex h-40 items-center justify-center"><Loader2 className="size-5 animate-spin" /></div>
       : account ? <div className="px-5 py-6 md:px-8 lg:px-10"><ErpEmptyAction title={`Configure o cartão ${account.nome}`} description="Informe o banco emissor e os dias de fechamento e vencimento para lançar as compras, importar e fechar as faturas." actionLabel="Configurar cartão" onAction={() => setEditingCard('novo')} /></div>
-      : !data?.cartoes.length ? <div className="px-5 py-6 md:px-8 lg:px-10"><ErpEmptyAction title="Nenhum cartão de crédito" description="Cadastre o cartão em Contas bancárias › Nova conta financeira › Cartão de crédito." actionLabel="Ir para Contas bancárias" onAction={() => router.push('/erp/financeiro/contas-financeiras')} /></div>
+      : !data?.cartoes.length ? <div className="px-5 py-6 md:px-8 lg:px-10"><ErpEmptyAction title="Nenhum cartão de crédito" description="Cadastre o cartão em Contas bancárias › Nova conta bancária › Cartão de crédito." actionLabel="Ir para Contas bancárias" onAction={() => router.push('/erp/financeiro/contas-financeiras')} /></div>
       : <>
         <div className="mx-5 mt-4 flex flex-wrap items-end gap-3 md:mx-8 lg:mx-10">
           <Field label="Cartão" className="w-72"><ErpChoice label="Cartão" value={cardId} onChange={next => { const chosen = data.cartoes.find(item => item.id === next); if (chosen?.conta_cartao_id) router.replace(cardAccountHref(chosen.conta_cartao_id)); else setCardId(next) }} options={data.cartoes.map(item => [item.id, `${item.nome}${item.final ? ` •••• ${item.final}` : ''}${item.ativo ? '' : ' (inativo)'}`] as [string, string])} /></Field>

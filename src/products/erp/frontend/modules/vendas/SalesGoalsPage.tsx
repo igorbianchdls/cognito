@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Loader2, Plus } from 'lucide-react'
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { ErpSubTabs } from '@/products/erp/frontend/layout/ErpSubTabs'
 import { ErpKpiCards, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { ErpActionBar, ErpEmptyState, ErpFilterBar, ErpFilterField, ErpRowActions, ErpSelectField } from '@/products/erp/frontend/components/ErpListControls'
 import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone'
@@ -50,6 +51,7 @@ export function SalesGoalsPage() {
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
     <ErpWorkspaceHeader section="Vendas" title="Metas de venda" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
     <ErpActionBar actions={[{ label: 'Definir meta', primary: true, icon: <Plus className="size-4" />, onClick: () => setOpen({ mes: erpClientToday().slice(0, 7), vendedor_id: '', valor: '' }) }]} />
+    <ErpSubTabs />
     <ErpFilterBar>
       <ErpFilterField label="Ano"><div className="erp-period">
         <button type="button" className="erp-period-arrow" aria-label="Ano anterior" onClick={() => setYear(String(Number(year) - 1))}><ChevronLeft className="size-4" /></button>

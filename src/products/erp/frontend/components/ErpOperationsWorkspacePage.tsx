@@ -1,6 +1,7 @@
 'use client'
 
 import { ContractForm } from '@/products/erp/frontend/modules/vendas/ContractForm'
+import { ErpSubTabs } from '@/products/erp/frontend/layout/ErpSubTabs'
 import { ErpContractDetails } from './ErpContractDetails'
 import { ErpStockCountEditor } from './ErpStockCountEditor'
 import { ErpMutation } from '@/products/erp/frontend/services/erpMutation'
@@ -23,7 +24,7 @@ import { ErpActionBar, ErpRowActions, ErpFilterBar, ErpTotalsFooter, ErpMonthFie
 import { listKpiCards, type KpiValues, type ListKpiKind } from '@/products/erp/shared/listKpis'
 import { erpClientMonthStart } from '@/products/erp/frontend/services/erpTimeZone'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { ERP_NAVIGATION, getErpSection } from '@/products/erp/shared/navigation'
+import { ERP_NAVIGATION, getErpSection, getErpTabGroup } from '@/products/erp/shared/navigation'
 import { parseErpResponse } from '@/products/erp/frontend/services/erpProfessionalClient'
 import type { ErpOperationConfig, ErpOperationField } from '@/products/erp/shared/operations'
 import { getErpOperationCapability } from '@/products/erp/shared/operationAccess'
@@ -360,8 +361,9 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
     <div className="flex min-h-full min-w-0 flex-col bg-white">
       {contractId && <ErpContractDetails id={contractId} onClose={()=>setContractId(null)} onSaved={()=>void load()} />}
       <>
-        <ErpWorkspaceHeader section={config.menuLabel ?? ownerSection?.label ?? (isStockWorkspace ? 'Estoque' : 'Vendas')} title={isSalesWorkspace ? 'Contratos' : workspaceTitles[config.moduleId] ?? config.title} menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
+        <ErpWorkspaceHeader section={getErpTabGroup(ownerSection?.id, config.moduleId)?.id === 'cadastros' ? 'Cadastros' : config.menuLabel ?? ownerSection?.label ?? (isStockWorkspace ? 'Estoque' : 'Vendas')} title={isSalesWorkspace ? 'Contratos' : workspaceTitles[config.moduleId] ?? config.title} menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
         <ErpActionBar actions={workspaceActions} />
+        <ErpSubTabs />
         <ErpFilterBar more={{ filters: workspaceFilters, values: moreFilters, onChange: values => { setMoreFilters(values); setPage(1) } }}>
           {hasPeriod ? <ErpMonthField label={config.resource === 'inventarios' ? 'Período de criação' : 'Período'} month={period} onChange={month => { setPeriod(month); setPage(1) }} /> : null}
           <ErpSearchField value={query} onChange={value => { setQuery(value); setPage(1) }} label={hasPeriod ? 'Pesquisar no período selecionado' : 'Pesquisar'} />

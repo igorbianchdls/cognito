@@ -117,14 +117,14 @@ export function validarDecisao(pedido: { situacao: string; expiraEm: Date | stri
  */
 const UF_EXIGE = ['RS', 'MT', 'PB', 'GO', 'CE'], UF_DUVIDA = ['SC', 'PE', 'AL', 'MS', 'RN', 'BA', 'ES', 'PR', 'SP', 'MG', 'DF']
 export function avisoDoEstado(uf: string | null | undefined): { nivel: 'exige' | 'duvida' | 'sem_registro'; mensagem: string } {
-  if (uf && UF_EXIGE.includes(uf)) return { nivel: 'exige', mensagem: `Encontramos indicação de que ${uf} exige, em vários casos, a maquininha integrada à nota. O PDV ainda não é integrado: confirme com o seu contador antes de usar.` }
+  if (uf && UF_EXIGE.includes(uf)) return { nivel: 'exige', mensagem: `Encontramos indicação de que ${uf} exige, em vários casos, a maquininha integrada à nota. A frente de caixa ainda não é integrada: confirme com o seu contador antes de usar.` }
   if (uf && UF_DUVIDA.includes(uf)) return { nivel: 'duvida', mensagem: `As informações sobre ${uf} são contraditórias quanto à maquininha integrada à nota. Confirme com o seu contador antes de usar.` }
   return { nivel: 'sem_registro', mensagem: `Não encontramos exigência de maquininha integrada${uf ? ` em ${uf}` : ''}, mas a regra pode ter mudado. Confirme com o seu contador antes de usar.` }
 }
 /** PDV-11: o PDV só funciona depois de um administrador confirmar a regra do estado da empresa. */
 export function validarPdvAtivo(dados: { liberado: boolean; ufConfirmada: string | null; ufAtual: string | null }): Resultado {
-  if (!dados.liberado) return recusa('PDV-11', 'O PDV ainda não está disponível para esta empresa.', { codigo: 'ACCESS_DENIED', status: 403 })
+  if (!dados.liberado) return recusa('PDV-11', 'A frente de caixa ainda não está disponível para esta empresa.', { codigo: 'ACCESS_DENIED', status: 403 })
   if (!dados.ufConfirmada || (dados.ufAtual && dados.ufConfirmada !== dados.ufAtual))
-    return recusa('PDV-11', 'Um administrador precisa ativar o PDV em Vendas › PDV › Caixas.', { codigo: 'INVALID_STATE', status: 409 })
+    return recusa('PDV-11', 'Um administrador precisa ativar a frente de caixa em Frente de caixa › Caixas.', { codigo: 'INVALID_STATE', status: 409 })
   return ok()
 }

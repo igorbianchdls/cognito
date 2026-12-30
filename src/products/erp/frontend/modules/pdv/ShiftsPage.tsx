@@ -20,7 +20,7 @@ export function ShiftsPage() {
   const router = useRouter(), [filtro, setFiltro] = useState({ situacao: '', caixa: '', pagina: 1 }), { data, loading, error, reload } = useLista<{ registros: TurnoPdv[]; tem_mais: boolean }>(endereco('/api/erp/pdv/turnos', filtro))
   const { data: caixas } = useLista<{ registros: CaixaPdv[] }>('/api/erp/pdv/caixas'), [aberto, setAberto] = useState<string | null>(null), [fechando, setFechando] = useState<TurnoPdv | null>(null)
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
-    <ErpWorkspaceHeader section="PDV" title="Turnos" menuItems={[{ label: 'Atualizar dados', onSelect: reload }]} />
+    <ErpWorkspaceHeader section="Frente de caixa" title="Turnos" menuItems={[{ label: 'Atualizar dados', onSelect: reload }]} />
     <ErpActionBar actions={[{ label: 'Abrir a tela do caixa', primary: true, onClick: () => router.push('/pdv') }]} />
     <ErpFilterBar><ErpSegmentedField label="Situação" value={filtro.situacao} options={[['', 'Todos'], ['aberto', 'Abertos'], ['fechado', 'Fechados']]} onChange={situacao => setFiltro({ ...filtro, situacao, pagina: 1 })} />
       {(caixas?.registros.length ?? 0) > 1 ? <ErpSelectField label="Caixa" allLabel="Todos" value={filtro.caixa} options={caixas!.registros.map(c => [c.id, c.nome])} onChange={caixa => setFiltro({ ...filtro, caixa, pagina: 1 })} /> : null}</ErpFilterBar>

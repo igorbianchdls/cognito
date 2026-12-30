@@ -22,7 +22,7 @@ export function SaleStatus({ record }: { record: SaleRecord }) {
   return <ErpStatusBadge pill status={record.status} />;
 }
 
-const origin = (record: SaleRecord) => record.origem === 'pdv' ? 'Venda no PDV' : record.origem === 'ecommerce' ? 'Loja virtual' : null;
+const origin = (record: SaleRecord) => record.origem === 'pdv' ? 'Frente de caixa' : record.origem === 'ecommerce' ? 'Loja virtual' : null;
 
 // Vendas e orçamentos na mesma tabela; as ações de cada linha ("Ações ▾") ficam em saleActions.ts.
 export function SalesTable({ records, loading, showSaleColumns, canManage, page, totalRecords, setPage, selectedIds, setSelectedIds, handlers, onEmailNote }: {

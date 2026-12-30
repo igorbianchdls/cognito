@@ -3,6 +3,7 @@
 import { useErpConfirmation } from '@/products/erp/frontend/components/ErpConfirmation'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { ErpSubTabs } from '@/products/erp/frontend/layout/ErpSubTabs'
 import { ErpListPagination } from '@/products/erp/frontend/components/ErpListPagination'
 import { Loader2, Plus, Trash2 } from 'lucide-react'
 
@@ -73,6 +74,7 @@ export function PriceTablesPage() {
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
     <ErpWorkspaceHeader section="Cadastros" title="Tabelas de preço" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
     <ErpActionBar actions={[{ label: 'Nova tabela de preços', primary: true, icon: <Plus className="size-4" />, onClick: () => setDraft(emptyDraft()) }]} />
+    <ErpSubTabs />
     <ErpFilterBar><ErpSearchField label="Pesquisar" value={query} onChange={value => { setQuery(value); setPage(1) }} placeholder="Nome da tabela" /></ErpFilterBar>
     <div className="erp-tablebar"><span>{visible.length} de {total} tabelas</span></div>
     <ErrorBanner error={error} />

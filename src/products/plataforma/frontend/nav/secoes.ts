@@ -1,6 +1,6 @@
 // The sections of the Otto menu and the shortcuts of "Novo". Each ERP item shows only to profiles with its capability.
 import {
-  IconAdjustments, IconBuildingStore, IconChartPie, IconHome, IconReportAnalytics, IconArchive, IconArrowsExchange, IconBasket, IconBellRinging, IconBolt, IconBriefcase, IconCalendar, IconCashBanknote, IconCashRegister, IconCategory, IconChartArea, IconCoin, IconCreditCard, IconFileText, IconLayoutDashboard, IconMessageCircle, IconShoppingCart, IconUser, IconUsers,
+  IconAdjustments, IconBuildingStore, IconChartPie, IconHome, IconReportAnalytics, IconArchive, IconArrowsExchange, IconBasket, IconBellRinging, IconBolt, IconBriefcase, IconCalendar, IconCashRegister, IconCategory, IconChartArea, IconCoin, IconCreditCard, IconFileText, IconLayoutDashboard, IconMessageCircle, IconShoppingCart, IconUser, IconUsers,
 } from "@tabler/icons-react"
 
 import type { ErpCapability } from "@/products/erp/shared/professionalContracts"
@@ -66,10 +66,10 @@ export const sections: Section[] = [
       },
       {
         // Frente de caixa. Só aparece na empresa liberada. Quem só opera o caixa vai direto para a tela de venda.
-        title: "PDV", url: "/erp/pdv/turnos", icon: IconCashRegister, capability: "erp.pdv.supervisionar", activePaths: ["/erp/pdv"],
-        tabs: [{ title: "Turnos do caixa", url: "/erp/pdv/turnos" }, { title: "Vendas do PDV", url: "/erp/pdv/vendas-caixa" }, { title: "Autorizações do PDV", url: "/erp/pdv/autorizacoes" }, { title: "Caixas", url: "/erp/pdv/caixas" }],
+        title: "Frente de caixa", url: "/erp/pdv/turnos", icon: IconCashRegister, capability: "erp.pdv.supervisionar", activePaths: ["/erp/pdv"],
+        tabs: [{ title: "Turnos do caixa", url: "/erp/pdv/turnos" }, { title: "Vendas da frente de caixa", url: "/erp/pdv/vendas-caixa" }, { title: "Autorizações da frente de caixa", url: "/erp/pdv/autorizacoes" }, { title: "Caixas", url: "/erp/pdv/caixas" }],
       },
-      { title: "PDV", url: "/pdv", icon: IconCashRegister, capability: "erp.pdv.operar", unlessCapability: "erp.pdv.supervisionar" },
+      { title: "Frente de caixa", url: "/pdv", icon: IconCashRegister, capability: "erp.pdv.operar", unlessCapability: "erp.pdv.supervisionar" },
     ],
   },
   {
@@ -87,11 +87,11 @@ export const sections: Section[] = [
       { title: "Contas a receber", url: "/erp/financeiro/contas-a-receber", icon: IconCoin, capability: "erp.financeiro.visualizar", badge: "receber" },
       { title: "Contas a pagar", url: "/erp/financeiro/contas-a-pagar", icon: IconCreditCard, capability: "erp.financeiro.visualizar", badge: "pagar",
         activePaths: ["/erp/compras/parcelas-a-pagar"] },
-      { title: "Extrato", url: "/erp/financeiro/extrato", icon: IconArrowsExchange, capability: "erp.financeiro.visualizar" },
       {
-        title: "Contas bancárias", url: "/erp/financeiro/contas-financeiras", icon: IconCashBanknote, capability: "erp.financeiro.visualizar", badge: "conciliar",
-        activePaths: ["/erp/financeiro/contas-financeiras", "/erp/financeiro/transferencias-financeiras", "/erp/financeiro/conciliacao-bancaria", "/erp/financeiro/cartoes-corporativos"],
-        tabs: [{ title: "Transferências entre contas", url: "/erp/financeiro/transferencias-financeiras" }, { title: "Conciliação bancária", url: "/erp/financeiro/conciliacao-bancaria" }],
+        // Conciliar e transferir são o dia a dia do banco; a conta em si fica em Cadastros › Financeiro.
+        title: "Extrato", url: "/erp/financeiro/extrato", icon: IconArrowsExchange, capability: "erp.financeiro.visualizar", badge: "conciliar",
+        activePaths: ["/erp/financeiro/extrato", "/erp/financeiro/conciliacao-bancaria", "/erp/financeiro/transferencias-financeiras"],
+        tabs: [{ title: "Conciliação bancária", url: "/erp/financeiro/conciliacao-bancaria" }, { title: "Transferências entre contas", url: "/erp/financeiro/transferencias-financeiras" }],
       },
       {
         title: "Orçamento", url: "/erp/financeiro/orcamento", icon: IconChartPie, capability: "erp.financeiro.visualizar",
@@ -112,15 +112,15 @@ export const sections: Section[] = [
     ],
   },
   {
-    // Um item só: situação, movimentos, inventários, lotes, séries, curva ABC e locais são abas da página de Estoque.
+    // Um item só: situação, movimentos, inventários, lotes, séries e curva ABC são abas da página de Estoque.
     id: "estoque", title: "Estoque", items: [
       {
         title: "Estoque", url: "/erp/estoque/posicao-estoque", icon: IconArchive, capability: "erp.estoque.visualizar",
-        activePaths: ["/erp/estoque"], excludePaths: ["/erp/estoque/kits", "/erp/estoque/conversoes-unidades"],
+        activePaths: ["/erp/estoque"], excludePaths: ["/erp/estoque/kits", "/erp/estoque/conversoes-unidades", "/erp/estoque/locais-estoque"],
         tabs: [{ title: "Situação do estoque", url: "/erp/estoque/posicao-estoque" }, { title: "Movimentações de estoque", url: "/erp/estoque/movimentacoes" },
           { title: "Transferências de estoque", url: "/erp/estoque/transferencias" }, { title: "Inventários", url: "/erp/estoque/inventarios" },
           { title: "Lotes e validade", url: "/erp/estoque/lotes" }, { title: "Números de série", url: "/erp/estoque/numeros-serie" },
-          { title: "Curva ABC e giro", url: "/erp/estoque/analise-estoque" }, { title: "Locais de estoque", url: "/erp/estoque/locais-estoque" }],
+          { title: "Curva ABC e giro", url: "/erp/estoque/analise-estoque" }],
       },
     ],
   },
@@ -137,22 +137,29 @@ export const sections: Section[] = [
     ],
   },
   {
-    // Cadastros num item só (como a Conta Azul junta os cadastros em poucas telas): as abas ficam no alto da página
-    // (ERP_TAB_GROUPS › cadastros). Os tabs abaixo servem à busca do menu.
+    // Cadastros num item só: os grupos (Pessoas, Produtos e serviços, Financeiro) são abas no alto da página e os
+    // cadastros do grupo, abas acima da tabela (ERP_TAB_GROUPS › cadastros). Os tabs abaixo servem à busca do menu.
     id: "cadastros", title: "Cadastros", items: [
       {
         title: "Cadastros", url: "/erp/cadastros/clientes", icon: IconCategory, capability: "erp.cadastros.visualizar",
-        activePaths: ["/erp/cadastros/clientes", "/erp/cadastros/fornecedores", "/erp/cadastros/produtos", "/erp/cadastros/servicos", "/erp/cadastros/categorias",
-          "/erp/cadastros/centros-custo", "/erp/cadastros/vendedores", "/erp/cadastros/transportadoras", "/erp/financeiro/formas-pagamento",
-          "/erp/vendas/tabelas-preco", "/erp/estoque/kits", "/erp/cadastros/unidades-medida", "/erp/cadastros/marcas", "/erp/estoque/conversoes-unidades"],
-        excludePaths: ["/erp/cadastros/categorias-cadastro"],
+        activePaths: ["/erp/cadastros/clientes", "/erp/cadastros/fornecedores", "/erp/cadastros/vendedores", "/erp/cadastros/transportadoras",
+          "/erp/cadastros/produtos", "/erp/cadastros/servicos", "/erp/cadastros/categorias-cadastro", "/erp/vendas/tabelas-preco", "/erp/estoque/kits", "/erp/cadastros/marcas",
+          "/erp/cadastros/unidades-medida", "/erp/estoque/conversoes-unidades", "/erp/estoque/locais-estoque",
+          "/erp/financeiro/contas-financeiras", "/erp/financeiro/cartoes-corporativos", "/erp/cadastros/categorias", "/erp/financeiro/formas-pagamento", "/erp/cadastros/centros-custo"],
         tabs: [{ title: "Clientes", url: "/erp/cadastros/clientes" }, { title: "Fornecedores", url: "/erp/cadastros/fornecedores" },
-          { title: "Produtos", url: "/erp/cadastros/produtos" }, { title: "Serviços", url: "/erp/cadastros/servicos" },
-          { title: "Categorias financeiras", url: "/erp/cadastros/categorias" }, { title: "Centros de custo", url: "/erp/cadastros/centros-custo" },
           { title: "Vendedores", url: "/erp/cadastros/vendedores" }, { title: "Transportadoras", url: "/erp/cadastros/transportadoras" },
-          { title: "Formas de pagamento", url: "/erp/financeiro/formas-pagamento" }, { title: "Tabelas de preço", url: "/erp/vendas/tabelas-preco" },
-          { title: "Kits", url: "/erp/estoque/kits" }, { title: "Unidades de medida", url: "/erp/cadastros/unidades-medida" },
-          { title: "Marcas", url: "/erp/cadastros/marcas" }, { title: "Conversões de unidade", url: "/erp/estoque/conversoes-unidades" }],
+          { title: "Produtos", url: "/erp/cadastros/produtos" }, { title: "Serviços", url: "/erp/cadastros/servicos" },
+          { title: "Categorias de cadastro", url: "/erp/cadastros/categorias-cadastro" }, { title: "Tabelas de preço", url: "/erp/vendas/tabelas-preco" },
+          { title: "Kits", url: "/erp/estoque/kits" }, { title: "Marcas", url: "/erp/cadastros/marcas" }, { title: "Unidades de medida", url: "/erp/cadastros/unidades-medida" },
+          { title: "Conversões de unidade", url: "/erp/estoque/conversoes-unidades" }, { title: "Locais de estoque", url: "/erp/estoque/locais-estoque" },
+          { title: "Contas bancárias", url: "/erp/financeiro/contas-financeiras" }, { title: "Categorias financeiras", url: "/erp/cadastros/categorias" },
+          { title: "Formas de pagamento", url: "/erp/financeiro/formas-pagamento" }, { title: "Centros de custo", url: "/erp/cadastros/centros-custo" }],
+      },
+      {
+        // Quem vê o financeiro mas não os cadastros entra direto nas contas bancárias.
+        title: "Cadastros", url: "/erp/financeiro/contas-financeiras", icon: IconCategory, capability: "erp.financeiro.visualizar", unlessCapability: "erp.cadastros.visualizar",
+        activePaths: ["/erp/financeiro/contas-financeiras", "/erp/financeiro/cartoes-corporativos", "/erp/financeiro/formas-pagamento"],
+        tabs: [{ title: "Contas bancárias", url: "/erp/financeiro/contas-financeiras" }, { title: "Formas de pagamento", url: "/erp/financeiro/formas-pagamento" }],
       },
     ],
   },

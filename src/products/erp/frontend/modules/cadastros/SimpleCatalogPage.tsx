@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { ErpSubTabs } from '@/products/erp/frontend/layout/ErpSubTabs'
 import { ErpPagination } from '@/products/erp/frontend/components/ErpPagination'
 import { ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { ErpActionBar, ErpEmptyState, ErpFilterBar, ErpRowActions, ErpSearchField, ErpSegmentedField } from '@/products/erp/frontend/components/ErpListControls'
@@ -85,6 +86,7 @@ function SimpleCatalogPage({ config }: { config: CatalogConfig }) {
   return <div className="flex min-h-full flex-col bg-white">
     <ErpWorkspaceHeader section="Cadastros" title={config.title} menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
     <ErpActionBar actions={canManage ? [{ label: config.newLabel, primary: true, icon: <Plus className="size-4" />, onClick: () => open(null) }] : []} />
+    <ErpSubTabs />
     <ErpFilterBar>
       <ErpSearchField label="Pesquisar" value={query} onChange={value => { setQuery(value); setPage(1) }} placeholder={config.searchPlaceholder} />
       <ErpSegmentedField label="Situação" value={situation} options={[['ativo', 'Ativas'], ['inativo', 'Inativas'], ['', 'Todas']]} onChange={value => { setSituation(value); setPage(1) }} />

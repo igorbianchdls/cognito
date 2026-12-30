@@ -108,7 +108,7 @@ export const financialAccountsConfig: ErpEntityConfig<ErpEntityRecord> = {
   description: 'Cadastre caixas, bancos, carteiras e cartoes usados em recebimentos e pagamentos.',
   route: '/erp/financeiro/contas-financeiras',
   searchPlaceholder: 'Buscar por nome, banco, agência ou conta',
-  primaryActionLabel: 'Nova conta financeira',
+  primaryActionLabel: 'Nova conta bancária',
   columns: [
     { key: 'nome', label: 'Nome', width: 'min-w-[220px]' },
     { key: 'tipo_nome', label: 'Tipo' },

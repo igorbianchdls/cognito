@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { ErpSubTabs } from '@/products/erp/frontend/layout/ErpSubTabs'
 import { ErpPagination } from '@/products/erp/frontend/components/ErpPagination'
 import { ErpKpiCards, ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { ErpActionBar, ErpEmptyState, ErpFilterBar, ErpRowActions, ErpSearchField } from '@/products/erp/frontend/components/ErpListControls'
@@ -61,6 +62,7 @@ export function CostCentersPage() {
   return <div className="flex min-h-full flex-col bg-white">
     <ErpWorkspaceHeader section="Cadastros" title="Centros de custo" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
     <ErpActionBar actions={canManage ? [{ label: 'Novo centro de custo', primary: true, icon: <Plus className="size-4" />, onClick: () => open(null) }] : []} />
+    <ErpSubTabs />
     <ErpFilterBar><ErpSearchField label="Pesquisar" value={query} onChange={value => { setQuery(value); setPage(1) }} placeholder="Nome ou código" /></ErpFilterBar>
     <ErpKpiCards countOnly loading={!kpis} activeId={kpi} onSelect={id => { setKpi(id); setPage(1) }}
       cards={listKpiCards('itens', kpis).map(card => ({ ...card, label: card.id === 'ativos' ? 'Ativos' : card.label, value: String(card.count) }))} />

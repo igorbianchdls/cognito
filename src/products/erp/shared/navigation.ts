@@ -58,7 +58,7 @@ const navigation: ErpNavigationItem[] = [
       { id: 'parcelas-servicos', label: 'Parcelas a receber de serviços', href: '/erp/vendas/parcelas-servicos', description: 'Parcelas das vendas de serviços.' },
       { id: 'contratos-produtos', label: 'Contratos de produtos', href: '/erp/vendas/contratos-produtos', description: 'Vendas recorrentes de produtos.' },
       { id: 'notas-produto', label: 'Notas fiscais de produto', href: '/erp/vendas/notas-produto', description: 'NF-e de saída: emissão, arquivos e e-mail.' },
-      { id: 'notas-consumidor', label: 'Notas ao consumidor', href: '/erp/vendas/notas-consumidor', description: 'NFC-e do balcão e do PDV: emissão, arquivos e e-mail.' },
+      { id: 'notas-consumidor', label: 'Notas ao consumidor', href: '/erp/vendas/notas-consumidor', description: 'NFC-e do balcão e da frente de caixa: emissão, arquivos e e-mail.' },
       { id: 'ordens-servico', label: 'Ordens de serviço', href: '/erp/vendas/ordens-servico', description: 'Execução de serviços, equipamentos e histórico.' },
       { id: 'contratos', label: 'Contratos', href: '/erp/vendas/contratos', description: 'Vendas recorrentes de produtos e serviços.' },
       { id: 'documentos-fiscais', label: 'Todas as notas', href: '/erp/vendas/documentos-fiscais', description: 'NFS-e, NF-e, NFC-e e notas de compra num lugar: arquivos, e-mail, NF-e em lote e pacote do contador.' },
@@ -71,13 +71,13 @@ const navigation: ErpNavigationItem[] = [
     ],
   },
   {
-    id: 'pdv', label: 'PDV', href: '/erp/pdv/turnos', icon: IconCashRegister,
-    description: 'Frente de caixa: turnos, vendas do balcão, autorizações e cadastro dos caixas.',
+    id: 'pdv', label: 'Frente de caixa', href: '/erp/pdv/turnos', icon: IconCashRegister,
+    description: 'Turnos, vendas do balcão, autorizações e cadastro dos caixas.',
     modules: [
       { id: 'turnos', label: 'Turnos', href: '/erp/pdv/turnos', description: 'Abertura, fechamento e diferenças de cada caixa.' },
-      { id: 'vendas-caixa', label: 'Vendas', href: '/erp/pdv/vendas-caixa', description: 'Vendas do PDV, notas a resolver e estornos a confirmar.' },
+      { id: 'vendas-caixa', label: 'Vendas', href: '/erp/pdv/vendas-caixa', description: 'Vendas da frente de caixa, notas a resolver e estornos a confirmar.' },
       { id: 'autorizacoes', label: 'Autorizações e histórico', href: '/erp/pdv/autorizacoes', description: 'Pedidos dos operadores e ações registradas.' },
-      { id: 'caixas', label: 'Caixas', href: '/erp/pdv/caixas', description: 'Cadastro dos caixas e ativação do PDV.' },
+      { id: 'caixas', label: 'Caixas', href: '/erp/pdv/caixas', description: 'Cadastro dos caixas e ativação da frente de caixa.' },
     ],
   },
   {
@@ -185,18 +185,19 @@ export type ErpTab = {
   aliases?: string[]
   /** Só aparece para a empresa que vende isto (ver `companySells`). */
   sells?: 'produtos' | 'servicos'
-  /** Páginas que ficam numa segunda linha quando esta aba está aberta (Produtos: tabelas de preço, kits…). */
+  /** Páginas desta aba: viram as abas de baixo, logo acima da tabela (ErpSubTabs). */
   children?: ErpTab[]
 }
 export type ErpTabGroup = { id: string; label: string; tabs: ErpTab[] }
 
 export const ERP_TAB_GROUPS: ErpTabGroup[] = [
   {
-    id: 'contas-bancarias', label: 'Contas bancárias',
+    // O dia a dia do banco. A conta em si é um cadastro (Cadastros › Financeiro › Contas bancárias).
+    id: 'extrato', label: 'Extrato',
     tabs: [
-      { id: 'contas', label: 'Contas', section: 'financeiro', module: 'contas-financeiras', href: '/erp/financeiro/contas-financeiras' },
-      { id: 'transferencias', label: 'Transferências', section: 'financeiro', module: 'transferencias-financeiras', href: '/erp/financeiro/transferencias-financeiras' },
+      { id: 'extrato', label: 'Extrato', section: 'financeiro', module: 'extrato', href: '/erp/financeiro/extrato' },
       { id: 'conciliacao', label: 'Conciliação', section: 'financeiro', module: 'conciliacao-bancaria', href: '/erp/financeiro/conciliacao-bancaria' },
+      { id: 'transferencias', label: 'Transferências', section: 'financeiro', module: 'transferencias-financeiras', href: '/erp/financeiro/transferencias-financeiras' },
     ],
   },
   {
@@ -229,7 +230,7 @@ export const ERP_TAB_GROUPS: ErpTabGroup[] = [
     ],
   },
   {
-    id: 'pdv', label: 'PDV',
+    id: 'pdv', label: 'Frente de caixa',
     tabs: [
       { id: 'turnos', label: 'Turnos', section: 'pdv', module: 'turnos', href: '/erp/pdv/turnos' },
       { id: 'vendas', label: 'Vendas', section: 'pdv', module: 'vendas-caixa', href: '/erp/pdv/vendas-caixa' },
@@ -262,7 +263,7 @@ export const ERP_TAB_GROUPS: ErpTabGroup[] = [
     ],
   },
   {
-    // O Estoque é um item só no menu; cada página dele é uma aba (kits e conversões ficam em Produtos).
+    // O Estoque é um item só no menu; cada página dele é uma aba (kits, conversões e locais ficam em Cadastros).
     id: 'estoque', label: 'Estoque',
     tabs: [
       { id: 'situacao', label: 'Situação', section: 'estoque', module: 'posicao-estoque', href: '/erp/estoque/posicao-estoque' },
@@ -272,33 +273,45 @@ export const ERP_TAB_GROUPS: ErpTabGroup[] = [
       { id: 'lotes', label: 'Lotes e validade', section: 'estoque', module: 'lotes', href: '/erp/estoque/lotes' },
       { id: 'numeros-serie', label: 'Números de série', section: 'estoque', module: 'numeros-serie', href: '/erp/estoque/numeros-serie' },
       { id: 'analise', label: 'Curva ABC e giro', section: 'estoque', module: 'analise-estoque', href: '/erp/estoque/analise-estoque' },
-      { id: 'locais', label: 'Locais', section: 'estoque', module: 'locais-estoque', href: '/erp/estoque/locais-estoque' },
     ],
   },
   {
-    // Cadastros num item só (dezembro de 2026): as abas do dia a dia na barra, as de uso eventual em "Mais" e o que só
-    // existe por causa do produto numa segunda linha dentro de Produtos, como a tela de produtos da Conta Azul.
+    // Cadastros num item só: três grupos na barra de cima e, logo acima da tabela, os cadastros do grupo aberto.
     id: 'cadastros', label: 'Cadastros',
     tabs: [
-      { id: 'clientes', label: 'Clientes', section: 'cadastros', module: 'clientes', href: '/erp/cadastros/clientes' },
-      { id: 'fornecedores', label: 'Fornecedores', section: 'cadastros', module: 'fornecedores', href: '/erp/cadastros/fornecedores' },
       {
-        id: 'produtos', label: 'Produtos', section: 'cadastros', module: 'produtos', href: '/erp/cadastros/produtos',
+        id: 'pessoas', label: 'Pessoas', section: 'cadastros', module: 'clientes', href: '/erp/cadastros/clientes',
         children: [
-          { id: 'produtos', label: 'Produtos', section: 'cadastros', module: 'produtos', href: '/erp/cadastros/produtos' },
-          { id: 'tabelas-preco', label: 'Tabelas de preço', section: 'vendas', module: 'tabelas-preco', href: '/erp/vendas/tabelas-preco' },
-          { id: 'kits', label: 'Kits', section: 'estoque', module: 'kits', href: '/erp/estoque/kits' },
-          { id: 'unidades', label: 'Unidades de medida', section: 'cadastros', module: 'unidades-medida', href: '/erp/cadastros/unidades-medida' },
-          { id: 'marcas', label: 'Marcas', section: 'cadastros', module: 'marcas', href: '/erp/cadastros/marcas' },
-          { id: 'conversoes', label: 'Conversões', section: 'estoque', module: 'conversoes-unidades', href: '/erp/estoque/conversoes-unidades' },
+          { id: 'clientes', label: 'Clientes', section: 'cadastros', module: 'clientes', href: '/erp/cadastros/clientes' },
+          { id: 'fornecedores', label: 'Fornecedores', section: 'cadastros', module: 'fornecedores', href: '/erp/cadastros/fornecedores' },
+          { id: 'vendedores', label: 'Vendedores', section: 'cadastros', module: 'vendedores', href: '/erp/cadastros/vendedores' },
+          { id: 'transportadoras', label: 'Transportadoras', section: 'cadastros', module: 'transportadoras', href: '/erp/cadastros/transportadoras' },
         ],
       },
-      { id: 'servicos', label: 'Serviços', section: 'cadastros', module: 'servicos', href: '/erp/cadastros/servicos' },
-      { id: 'categorias', label: 'Categorias', section: 'cadastros', module: 'categorias', href: '/erp/cadastros/categorias' },
-      { id: 'centros-custo', label: 'Centros de custo', section: 'cadastros', module: 'centros-custo', href: '/erp/cadastros/centros-custo' },
-      { id: 'vendedores', label: 'Vendedores', section: 'cadastros', module: 'vendedores', href: '/erp/cadastros/vendedores', more: true },
-      { id: 'transportadoras', label: 'Transportadoras', section: 'cadastros', module: 'transportadoras', href: '/erp/cadastros/transportadoras', more: true },
-      { id: 'formas-pagamento', label: 'Formas de pagamento', section: 'financeiro', module: 'formas-pagamento', href: '/erp/financeiro/formas-pagamento', more: true },
+      {
+        id: 'produtos-servicos', label: 'Produtos e serviços', section: 'cadastros', module: 'produtos', href: '/erp/cadastros/produtos',
+        children: [
+          { id: 'produtos', label: 'Produtos', section: 'cadastros', module: 'produtos', href: '/erp/cadastros/produtos' },
+          { id: 'servicos', label: 'Serviços', section: 'cadastros', module: 'servicos', href: '/erp/cadastros/servicos' },
+          { id: 'categorias-cadastro', label: 'Categorias', section: 'cadastros', module: 'categorias-cadastro', href: '/erp/cadastros/categorias-cadastro' },
+          { id: 'tabelas-preco', label: 'Tabelas de preço', section: 'vendas', module: 'tabelas-preco', href: '/erp/vendas/tabelas-preco' },
+          { id: 'kits', label: 'Kits', section: 'estoque', module: 'kits', href: '/erp/estoque/kits' },
+          { id: 'marcas', label: 'Marcas', section: 'cadastros', module: 'marcas', href: '/erp/cadastros/marcas' },
+          { id: 'unidades', label: 'Unidades de medida', section: 'cadastros', module: 'unidades-medida', href: '/erp/cadastros/unidades-medida' },
+          { id: 'conversoes', label: 'Conversões', section: 'estoque', module: 'conversoes-unidades', href: '/erp/estoque/conversoes-unidades' },
+          { id: 'locais', label: 'Locais de estoque', section: 'estoque', module: 'locais-estoque', href: '/erp/estoque/locais-estoque' },
+        ],
+      },
+      {
+        id: 'financeiro', label: 'Financeiro', section: 'financeiro', module: 'contas-financeiras', href: '/erp/financeiro/contas-financeiras',
+        children: [
+          // O cartão de crédito é uma conta desta lista; a fatura dele abre daqui.
+          { id: 'contas-bancarias', label: 'Contas bancárias', section: 'financeiro', module: 'contas-financeiras', href: '/erp/financeiro/contas-financeiras', aliases: ['cartoes-corporativos'] },
+          { id: 'categorias', label: 'Categorias financeiras', section: 'cadastros', module: 'categorias', href: '/erp/cadastros/categorias' },
+          { id: 'formas-pagamento', label: 'Formas de pagamento', section: 'financeiro', module: 'formas-pagamento', href: '/erp/financeiro/formas-pagamento' },
+          { id: 'centros-custo', label: 'Centros de custo', section: 'cadastros', module: 'centros-custo', href: '/erp/cadastros/centros-custo' },
+        ],
+      },
     ],
   },
   {

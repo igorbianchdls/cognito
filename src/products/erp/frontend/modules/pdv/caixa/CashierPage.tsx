@@ -18,9 +18,9 @@ export function CashierPage() {
       {data?.turno && data.caixa && data.estado.liberado ? <SaleScreen key={data.turno.id} sessao={data} recarregar={reload} />
         : <div className="grid min-h-0 flex-1 place-items-center overflow-y-auto p-5">
           {!data && loading ? <Loader2 className="size-7 animate-spin" aria-label="Carregando" />
-            : !data ? <Aviso titulo="Não foi possível abrir o PDV" texto={error ?? 'Tente de novo.'}><Button onClick={reload}>Tentar de novo</Button></Aviso>
-            : !data.estado.ativo ? <Aviso titulo={data.estado.liberado ? 'Falta ativar o PDV' : 'PDV indisponível'} texto={!data.estado.liberado ? 'O PDV ainda não está disponível para esta empresa.' : data.supervisor ? 'Confirme a regra do estado da empresa para começar a usar.' : 'Peça a quem administra a empresa para ativar em PDV › Caixas.'}>
-              {data.estado.liberado && data.supervisor ? <Button asChild><Link href="/erp/pdv/caixas">Ativar o PDV</Link></Button> : null}</Aviso>
+            : !data ? <Aviso titulo="Não foi possível abrir a frente de caixa" texto={error ?? 'Tente de novo.'}><Button onClick={reload}>Tentar de novo</Button></Aviso>
+            : !data.estado.ativo ? <Aviso titulo={data.estado.liberado ? 'Falta ativar a frente de caixa' : 'Frente de caixa indisponível'} texto={!data.estado.liberado ? 'A frente de caixa ainda não está disponível para esta empresa.' : data.supervisor ? 'Confirme a regra do estado da empresa para começar a usar.' : 'Peça a quem administra a empresa para ativar em Frente de caixa › Caixas.'}>
+              {data.estado.liberado && data.supervisor ? <Button asChild><Link href="/erp/pdv/caixas">Ativar a frente de caixa</Link></Button> : null}</Aviso>
             : <OpenShift sessao={data} onOpened={reload} />}
         </div>}
     </div>

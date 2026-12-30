@@ -43,9 +43,9 @@ const total=async valor=>page.getByLabel('Total da venda').getByText(valor).wait
 const novaVenda=async()=>{await page.getByRole('button',{name:/Nova venda/}).click();await page.getByText('Caixa livre').waitFor()}
 try{
  await passo('supervisor ativa o PDV e cadastra o caixa',async()=>{
-  await dono.goto(base+'/erp/pdv/caixas');const ativar=dono.getByRole('region',{name:'Ativar o PDV'});await ativar.waitFor({timeout:20000});await shot('ativacao',dono)
+  await dono.goto(base+'/erp/pdv/caixas');const ativar=dono.getByRole('region',{name:'Ativar a frente de caixa'});await ativar.waitFor({timeout:20000});await shot('ativacao',dono)
   if(await ativar.getByLabel('Estado da empresa').count())await ativar.getByLabel('Estado da empresa').selectOption('RJ')
-  await ativar.getByRole('checkbox').check();await ativar.getByRole('button',{name:'Ativar o PDV'}).click();await ativar.waitFor({state:'hidden',timeout:15000})
+  await ativar.getByRole('checkbox').check();await ativar.getByRole('button',{name:'Ativar a frente de caixa'}).click();await ativar.waitFor({state:'hidden',timeout:15000})
   await dono.getByRole('button',{name:'Novo caixa'}).click();await dialogo(dono).getByLabel('Nome',{exact:true}).fill('Caixa 1');await dialogo(dono).getByLabel('Conta de cartão e Pix').selectOption('951')
   await dialogo(dono).getByLabel('Categoria das devoluções em dinheiro').selectOption('952');await dialogo(dono).getByLabel('Sugerir sangria acima de (R$)').fill('200');await shot('caixa-novo',dono)
   await dialogo(dono).getByRole('button',{name:'Salvar'}).click();await dono.getByRole('cell',{name:'Caixa 1'}).waitFor({timeout:15000})
@@ -105,8 +105,8 @@ try{
   await dono.goto(base+'/erp/pdv/turnos');await dono.getByRole('button',{name:'Caixa 1'}).click({timeout:20000});await dialogo(dono).getByLabel('Pesquisar Categoria do lançamento').fill('Devolu');await dialogo(dono).locator('option',{hasText:'Devoluções a clientes'}).waitFor({state:'attached',timeout:15000});await dialogo(dono).getByLabel('Categoria do lançamento',{exact:true}).selectOption('952')
   await dialogo(dono).getByRole('button',{name:'Lançar no financeiro'}).click();await dialogo(dono).getByText('já foi lançada no financeiro').waitFor({timeout:15000});await shot('turno',dono);await dono.keyboard.press('Escape')
  })
- await passo('vendas de produtos: aparece "Venda no PDV" e a venda se desfaz pela lista, sem PDV',async()=>{
-  await dono.goto(base+'/erp/vendas/pedidos');const linha=dono.getByRole('row').filter({hasText:'R$ 250,00'});await linha.getByText('Venda no PDV').waitFor({timeout:20000});await linha.getByRole('button',{name:'Ações'}).click();await dono.getByRole('menuitem',{name:'Desfazer venda'}).click()
+ await passo('vendas de produtos: aparece "Frente de caixa" e a venda se desfaz pela lista, sem PDV',async()=>{
+  await dono.goto(base+'/erp/vendas/pedidos');const linha=dono.getByRole('row').filter({hasText:'R$ 250,00'});await linha.getByText('Frente de caixa').waitFor({timeout:20000});await linha.getByRole('button',{name:'Ações'}).click();await dono.getByRole('menuitem',{name:'Desfazer venda'}).click()
   await dialogo(dono).getByLabel(/^Motivo/).fill('Cliente desistiu da compra');await shot('desfazer',dono);await dialogo(dono).getByRole('button',{name:'Desfazer a venda'}).click();await dono.getByText(/^Venda .*: /).waitFor({timeout:20000});await linha.getByText('Cancelada').first().waitFor({timeout:15000});await shot('vendas',dono)
  })
  await passo('celular e tablet: as telas cabem',async()=>{

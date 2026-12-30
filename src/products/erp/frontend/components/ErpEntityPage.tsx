@@ -4,6 +4,7 @@ import { createdRangeOptions, valueRangeOptions } from '@/products/erp/shared/li
 import { useErpConfirmation, useErpPrompt } from '@/products/erp/frontend/components/ErpConfirmation'
 
 import { useErpAccess } from '@/products/erp/frontend/hooks/useErpAccess'
+import { ErpSubTabs } from '@/products/erp/frontend/layout/ErpSubTabs'
 import { ErpMutation } from '@/products/erp/frontend/services/erpMutation'
 import { getErpModuleCapability, isErpConnectedModuleId } from '@/products/erp/shared/moduleAccess'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -19,7 +20,7 @@ import { ErpKpiCards, ErpWorkspaceHeader } from '@/products/erp/frontend/compone
 import { ErpActionBar, ErpFilterBar, ErpSegmentedField, ErpSearchField, type ErpFilterValues, type ErpMoreFilter } from '@/products/erp/frontend/components/ErpListControls'
 import { listKpiCards, type KpiValues, type ListKpiKind } from '@/products/erp/shared/listKpis'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { getErpSection } from '@/products/erp/shared/navigation'
+import { getErpSection, getErpTabGroup } from '@/products/erp/shared/navigation'
 import { ERP_STATUS_ALL_VALUE } from '@/products/erp/shared/constants'
 import { erpClient } from '@/products/erp/frontend/services/erpClient'
 import type { ErpEntityAction, ErpEntityConfig, ErpEntityRecord } from '@/products/erp/shared/types'
@@ -204,8 +205,8 @@ export function ErpEntityPage({ config }: { config: ErpEntityConfig }) {
   return (
     <div className="flex min-h-full min-w-0 flex-col bg-white">
       <ErpWorkspaceHeader
-        section={['produtos', 'servicos'].includes(config.id) ? 'Produtos e serviços' : ['categorias', 'categorias-cadastro'].includes(config.id) ? 'Categorias' : getErpSection(config.sectionId).label}
-        title={config.id === 'servicos' ? 'Serviços' : config.label}
+        section={getErpTabGroup(config.sectionId, config.id)?.label ?? getErpSection(config.sectionId).label}
+        title={config.id === 'servicos' ? 'Serviços' : config.id === 'contas-financeiras' ? 'Contas bancárias' : config.label}
         menuItems={[
           { label: 'Atualizar dados', onSelect: () => void loadRecords() },
           // Atalho para Configurações › Estoque (verificar estoque ao criar venda), como no Conta Azul.
@@ -217,6 +218,7 @@ export function ErpEntityPage({ config }: { config: ErpEntityConfig }) {
         ...(canManage && config.id === 'produtos' ? [{ label: 'Novo kit de produtos', accent: true, onClick: () => router.push('/erp/estoque/kits') }] : []),
         ...(canManage && ['clientes', 'fornecedores', 'produtos', 'servicos'].includes(config.id) ? [{ label: 'Importar planilha', onClick: () => router.push('/erp/cadastros/importacoes') }] : []),
       ]} />
+      <ErpSubTabs />
       <ErpFilterBar more={{ filters: moreFilters, values: moreValues, onChange: applyMoreFilters }}>
         <ErpSearchField value={query} onChange={value => { setQuery(value); setPage(1) }} label="Pesquisar" placeholder={config.searchPlaceholder} />
         {config.id === 'categorias' ? <ErpSegmentedField label="Categorias de" value={filters.tipo ?? ''} options={[['', 'Todas'], ['receita', 'Receita'], ['despesa', 'Despesa']]} onChange={value => { setFilters(current => ({ ...current, tipo: value })); setPage(1) }} /> : null}
