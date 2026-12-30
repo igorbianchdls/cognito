@@ -201,9 +201,9 @@ export function OverviewDashboardView({ data }: { data: DashboardResponse }) {
                     <span className="erp-dashboard-attention-value tabular-nums">
                       {dashboardValue(metric.value, metric.format)}
                       {metric.key.endsWith("-repor")
-                        ? " produtos"
+                        ? metric.value === 1 ? " produto" : " produtos"
                         : metric.key.endsWith("-atrasadas")
-                          ? " ordens"
+                          ? metric.value === 1 ? " ordem" : " ordens"
                           : ""}
                     </span>
                   </span>

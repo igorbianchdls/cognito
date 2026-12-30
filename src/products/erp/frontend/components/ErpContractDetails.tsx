@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
-} from "@/components/ui/dialog";
+} from "@/products/erp/frontend/components/FormDialog";
 import { parseErpResponse } from "@/products/erp/frontend/services/erpProfessionalClient";
 import { useErpAccess } from "@/products/erp/frontend/hooks/useErpAccess";
 import { useErpPrompt } from './ErpConfirmation';

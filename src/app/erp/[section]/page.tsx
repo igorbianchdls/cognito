@@ -1,6 +1,5 @@
 import { redirect } from 'next/navigation'
 
-import ErpPage from '@/products/erp/frontend/pages/ErpPage'
 import { getErpSection } from '@/products/erp/shared/navigation'
 
 export default async function ErpSectionRoute({
@@ -9,8 +8,8 @@ export default async function ErpSectionRoute({
   params: Promise<{ section: string }>
 }) {
   const { section } = await params
-  // /erp/relatorios: todos os relatórios e dashboards em cartões.
-  if (section === 'relatorios') return <ErpPage section="relatorios" reportsIndex />
+  // Endereço antigo da lista de relatórios: hoje eles são abas de Meu Negócio.
+  if (section === 'relatorios') redirect('/erp')
   const sectionConfig = getErpSection(section)
 
   if (sectionConfig.id === 'overview' || sectionConfig.modules.length === 0) {

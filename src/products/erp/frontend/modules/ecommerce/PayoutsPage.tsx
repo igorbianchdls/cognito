@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/products/erp/frontend/components/FormDialog'
 import { TableCell, TableRow } from '@/components/ui/table'
 import { ErpKpiCards, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { ErpFilterBar, ErpMonthField, ErpSelectionAction, ErpSelectionBar, monthBounds } from '@/products/erp/frontend/components/ErpListControls'

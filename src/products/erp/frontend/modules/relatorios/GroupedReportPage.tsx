@@ -39,15 +39,12 @@ export function GroupedReportPage({ id }: { id: GroupedReportId }) {
   const fromUrl = useSyncExternalStore(subscribeToNothing, () => new URLSearchParams(window.location.search).get(variant.param), () => null)
   const selected = picked ?? (fromUrl && variant.options.some(option => option.value === fromUrl) ? fromUrl : variant.options[0].value)
   const option = variant.options.find(item => item.value === selected) || variant.options[0]
-  return <div className="flex min-h-full flex-col gap-4">
-    <div className="flex flex-wrap items-center gap-2 print:hidden">
-      <span className="text-sm text-gray-600">{variant.label}</span>
-      <div className="flex rounded-md border border-[#dfdfdc] p-0.5" role="tablist" aria-label={variant.label}>
-        {variant.options.map(item => <button key={item.value} role="tab" aria-selected={item.value === option.value}
-          className={`rounded px-3 py-1.5 text-sm ${item.value === option.value ? 'bg-[#111] text-white' : 'text-gray-600'}`}
-          onClick={() => setSelected(item.value)}>{item.label}</button>)}
-      </div>
+  return <ProfessionalReportPage key={option.report} reportId={option.report} toolbar={<div className="grid gap-1">
+    <span className="text-xs text-gray-500">{variant.label}</span>
+    <div className="flex rounded-md border border-[#dfdfdc] p-0.5" role="tablist" aria-label={variant.label}>
+      {variant.options.map(item => <button key={item.value} role="tab" aria-selected={item.value === option.value}
+        className={`rounded px-3 py-1.5 text-sm ${item.value === option.value ? 'bg-[#111] text-white' : 'text-gray-600'}`}
+        onClick={() => setSelected(item.value)}>{item.label}</button>)}
     </div>
-    <ProfessionalReportPage key={option.report} reportId={option.report} />
-  </div>
+  </div>} />
 }

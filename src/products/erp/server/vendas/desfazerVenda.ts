@@ -8,7 +8,7 @@ import { ErpDomainError } from '../../shared/erpErrors'
 import { conferirVersao } from '../../regras/geral'
 import { validarCancelamentoVenda, validarNotasCanceladas, validarNotasCancelaveis } from '../../regras/vendas'
 import { exigirRegra } from '../core/exigirRegra'
-import { createFinalStockDocument } from '../estoque/stockRepository'
+import { returnDeliveredStock } from '../estoque/stockRepository'
 import { reverseErpPayment } from '../financeiro/receivablesPayablesRepository'
 import { actOnProductInvoice, refreshProductInvoice } from '../fiscal/nfe/productInvoiceRepository'
 import { actOnServiceInvoice, refreshProviderNote } from '../fiscal/nfse/serviceInvoiceRepository'
@@ -58,14 +58,7 @@ async function reverter(client: SQLClient, entrada: EntradaDesfazer, venda: Row,
     desfeitos.push({ pagamento_id: Number(p.id), estorno_id: estorno, valor: Number(p.valor), conta_id: Number(p.conta_financeira_id),
       metodo_id: p.metodo_pagamento_id ? Number(p.metodo_pagamento_id) : null, externo: await marcarEstornoExterno(client, empresa, estorno) })
   }
-  // O que saiu do estoque volta para o mesmo local, pelo custo da saída.
-  const entregues = (await client.query(
-    `SELECT produto_id, local_estoque_id, sum(-quantidade)::float AS quantidade, (sum(-quantidade * custo_unitario) / nullif(sum(-quantidade), 0))::float AS custo
-     FROM erp.movimentacoes_estoque WHERE empresa_id = $1 AND origem_tipo = 'venda' AND origem_id = $2 GROUP BY 1, 2 HAVING sum(-quantidade) > 0.00001 ORDER BY 2, 1`, [empresa, id])).rows
-  for (const local of new Set(entregues.map(e => Number(e.local_estoque_id))))
-    await createFinalStockDocument(client, { ...autor, tipo: 'devolucao_cliente', localEstoqueId: local, entidadeId: Number(venda.cliente_id), vendaId: id,
-      motivo: `Venda ${venda.numero} desfeita: ${motivo}`.slice(0, 1000), chaveIdempotencia: `desfazer:${id}:local:${local}`,
-      items: entregues.filter(e => Number(e.local_estoque_id) === local).map(e => ({ produtoId: Number(e.produto_id), quantidade: Number(e.quantidade), custoUnitario: Number(e.custo) })) })
+  await returnDeliveredStock(client, { ...autor, saleId: id, customerId: Number(venda.cliente_id), motivo: `Venda ${venda.numero} desfeita: ${motivo}` })
   await entrada.aoConcluir?.(client, desfeitos)
   await cancelLockedSale(client, { ...autor, id, reason: motivo, desfazendo: true, ensaio }, { id, status: String(venda.status) })
   // OS sem proposta: volta a poder gerar a venda. A que veio de uma proposta segue ligada a ela (a proposta já foi usada).

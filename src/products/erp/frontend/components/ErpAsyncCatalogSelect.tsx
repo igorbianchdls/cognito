@@ -101,5 +101,5 @@ export function ErpAsyncCatalogSelect({ label, type, value, selectedLabel, categ
       onCreated={record => { setCreating(null); setChoice({ id: record.id, label: record.nome }); onChange(record.id, record) }} /> : null}
   </div>
 
-  return label ? <div className="grid gap-2"><Label>{label}</Label>{control}</div> : control
+  return label ? <div className="grid content-start gap-1.5"><Label className="text-[13px] font-normal leading-[1.5] text-[#3d434a]">{label}</Label>{control}</div> : control
 }

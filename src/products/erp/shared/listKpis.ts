@@ -73,9 +73,11 @@ export const LIST_KPIS = {
     { id: 'todos', label: 'Todas', tone: 'info' },
   ],
   notas: [
-    { id: 'canceladas', label: 'Notas canceladas', tone: 'danger' },
-    { id: 'pendentes', label: 'Pendentes', tone: 'warning' },
+    { id: 'rascunhos', label: 'Rascunho' },
+    { id: 'transmissao', label: 'Em transmissão', tone: 'warning' },
     { id: 'emitidas', label: 'Emitidas', tone: 'success' },
+    { id: 'falhas', label: 'Com falha', tone: 'danger' },
+    { id: 'canceladas', label: 'Canceladas' },
     { id: 'todos', label: 'Total do período', tone: 'info' },
   ],
   extrato: [

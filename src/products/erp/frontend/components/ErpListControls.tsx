@@ -1,10 +1,10 @@
 'use client'
 
-import { useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Search, Trash2, X } from 'lucide-react'
 
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 
 /*
@@ -129,12 +129,24 @@ export function ErpSelectionAction({ children, onClick, disabled }: { children: 
 
 /** "Ações ▾" no fim de cada linha da tabela. */
 export function ErpRowActions({ items }: { items: Array<{ label: string; onClick: () => void; destructive?: boolean; disabled?: boolean } | false | null | undefined> }) {
-  const list = items.filter(Boolean) as Array<{ label: string; onClick: () => void; destructive?: boolean; disabled?: boolean }>
+  const list = items.filter(Boolean) as ErpMenuAction[]
   if (!list.length) return null
   return <DropdownMenu>
-    <DropdownMenuTrigger asChild><button type="button" className="erp-row-actions">Ações<ChevronDown className="size-3.5" /></button></DropdownMenuTrigger>
-    <DropdownMenuContent align="end">{list.map(item => <DropdownMenuItem key={item.label} disabled={item.disabled} className={item.destructive ? 'text-red-600' : undefined} onSelect={item.onClick}>{item.label}</DropdownMenuItem>)}</DropdownMenuContent>
+    <DropdownMenuTrigger asChild><button type="button" className="erp-row-actions">Ações<ChevronDown className="size-4" /></button></DropdownMenuTrigger>
+    <ErpActionMenu items={list} />
   </DropdownMenu>
+}
+
+export type ErpMenuAction = { label: string; onClick: () => void; destructive?: boolean; disabled?: boolean }
+
+/** Opções do "Ações ▾" (da linha e do resumo da venda); o que desfaz ou cancela vai no fim, separado. */
+export function ErpActionMenu({ items, side }: { items: ErpMenuAction[]; side?: 'top' | 'bottom' }) {
+  const ordered = [...items.filter(item => !item.destructive), ...items.filter(item => item.destructive)]
+  const first = ordered.findIndex(item => item.destructive)
+  return <DropdownMenuContent align="end" side={side} className="erp-row-menu">{ordered.map((item, index) => <Fragment key={item.label}>
+    {index === first && index > 0 ? <DropdownMenuSeparator /> : null}
+    <DropdownMenuItem disabled={item.disabled} className={item.destructive ? 'erp-row-menu-danger' : undefined} onSelect={item.onClick}>{item.label}</DropdownMenuItem>
+  </Fragment>)}</DropdownMenuContent>
 }
 
 /** Rodapé de totais da lista ("Totais do período", "Total das vendas", "Resumo dos produtos filtrados"). */

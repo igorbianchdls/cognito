@@ -8,7 +8,7 @@ const hooks={Fragment:'Fragment',useState(initial){const i=cursor++;slots[i] ||=
  useCallback(fn,deps){return hooks.useMemo(()=>fn,deps)},useEffect(fn,deps){const i=cursor++;if(!slots[i]||!same(slots[i].deps,deps)){const old=slots[i];slots[i]={deps,cleanup:old?.cleanup};queue.push(()=>{old?.cleanup?.();slots[i].cleanup=fn()})}}}
 const components=names=>Object.fromEntries(names.map(n=>[n,n]))
 const jsx={jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props}),Fragment:'Fragment'}
-const load=sourceLoader({'react':hooks,'react/jsx-runtime':jsx,'next/link':'Link',
+const load=sourceLoader({'react':hooks,'./ReportHeader':components(['ReportHeader']),'react/jsx-runtime':jsx,'next/link':'Link',
  'lucide-react':components(['AlertTriangle','ChevronDown','ChevronRight','Download','Loader2','Printer','RefreshCw']),
  '@/components/ui/button':components(['Button']),'@/components/ui/dialog':components(['Dialog','DialogContent','DialogHeader','DialogTitle']),
  '@/components/ui/table':components(['Table','TableBody','TableCell','TableHead','TableHeader','TableRow']),

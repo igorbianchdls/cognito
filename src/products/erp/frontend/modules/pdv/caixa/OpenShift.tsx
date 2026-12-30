@@ -37,8 +37,8 @@ export function OpenShift({ sessao, onOpened }: { sessao: SessaoPdv; onOpened: (
       {motivo !== null ? <Field label="Motivo da diferença"><input className={inputClass} value={motivo} maxLength={500} onChange={e => setMotivo(e.target.value)} /></Field> : null}
       <DialogError error={erro} />
       <Button type="submit" className="h-12 text-base" disabled={!caixa || contado === null || enviando || (motivo !== null && !motivo.trim())}>{enviando ? <Loader2 className="size-4 animate-spin" /> : null}Abrir o caixa</Button>
-    </> : <p className="text-sm text-gray-600">{sessao.caixas.some(c => c.ativo) ? 'Todos os caixas estão em uso.' : sessao.supervisor ? 'Cadastre o primeiro caixa em PDV › Caixas.' : 'Nenhum caixa cadastrado. Peça a quem administra a empresa.'}</p>}
+    </> : <p className="text-sm text-gray-600">{sessao.caixas.some(c => c.ativo) ? 'Todos os caixas estão em uso.' : sessao.supervisor ? 'Cadastre o primeiro caixa em Frente de caixa › Caixas.' : 'Nenhum caixa cadastrado. Peça a quem administra a empresa.'}</p>}
     {ocupados.length ? <p className="text-xs text-gray-500">Em uso: {ocupados.map(c => `${c.nome} (${c.operador ?? 'outra pessoa'})`).join(', ')}.</p> : null}
-    <Link href={sessao.supervisor ? '/erp/pdv/turnos' : '/configuracoes'} className="text-sm text-[#245ea6] hover:underline">{sessao.supervisor ? 'Ir para a gestão do PDV' : 'Minha conta'}</Link>
+    <Link href={sessao.supervisor ? '/erp/pdv/turnos' : '/configuracoes'} className="text-sm text-[#245ea6] hover:underline">{sessao.supervisor ? 'Ir para a gestão da frente de caixa' : 'Minha conta'}</Link>
   </form>
 }

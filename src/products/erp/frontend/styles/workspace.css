@@ -62,8 +62,25 @@
 .erp-selection-action { height: 26px; padding: 0 10px; border: 1px solid #dcdcd8; border-radius: 4px; background: #fff; color: #2b2b2b; font-size: 12.5px; cursor: pointer; }
 .erp-selection-action:hover:not(:disabled) { background: #f1f1ef; }
 .erp-selection-action:disabled { opacity: .5; cursor: default; }
-.erp-row-actions { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px 0 10px; border: 1px solid #dcdcd8; border-radius: 4px; background: #fff; color: #2b2b2b; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
-.erp-row-actions:hover { background: #f5f5f3; }
+.erp-row-actions { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 14px; border: 1px solid #cddcf0; border-radius: 5px; background: #eef4fb; color: #1f5fae; font-size: 13.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.erp-row-actions:hover, .erp-row-actions[data-state="open"] { border-color: #a9c5e8; background: #e0ecf9; }
+.erp-row-actions:focus-visible { outline: 2px solid rgba(35, 131, 226, .5); outline-offset: 1px; }
+/* Menu das ações: opções altas, separadas do que não tem volta. */
+.erp-row-menu { min-width: 200px; padding: 6px; border-color: #dfe3e8; box-shadow: 0 6px 20px rgba(31, 45, 61, .14); }
+.erp-row-menu [role="menuitem"] { padding: 9px 12px; border-radius: 4px; color: #2f3a47; font-size: 14px; cursor: pointer; }
+.erp-row-menu [role="menuitem"][data-highlighted] { background: #eef4fb; color: #1f4f9a; }
+.erp-row-menu .erp-row-menu-danger, .erp-row-menu .erp-row-menu-danger[data-highlighted] { color: #c0362c; }
+.erp-row-menu .erp-row-menu-danger[data-highlighted] { background: #fdf0ef; }
+
+/* Última coluna (Ações) sempre à vista quando a tabela rola para o lado. */
+.erp-col-actions { position: sticky; right: 0; z-index: 1; background: #fff; box-shadow: -8px 0 8px -8px rgba(31, 45, 61, .12); }
+thead .erp-col-actions { background: #fbfbfa; }
+tr:hover > .erp-col-actions { background: #fafafa; }
+@media (max-width: 639px) { .erp-col-actions { position: static; box-shadow: none; } }
+.erp-row-failed > td:first-child { box-shadow: inset 4px 0 0 #d44c47; }
+.erp-row-failed > td { background: #fffafa; }
+.erp-linkbtn { color: #1f66c1; font-weight: 500; text-align: left; cursor: pointer; }
+.erp-linkbtn:hover { text-decoration: underline; }
 
 /* Rodapé de totais e lista vazia. */
 .erp-totals { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin: 12px var(--erp-gutter) 16px; padding: 14px 20px; border: 1px solid #e3e3df; border-radius: 6px; }
@@ -100,6 +117,12 @@
 .erp-action-accent:hover:not(:disabled) { background: #1b6fc2; }
 
 /* Barra de filtros: rótulo pequeno em cima de cada campo. */
+/* Abas de baixo (ErpSubTabs): encostam na linha de cima dos filtros. */
+.erp-subtabs { display: flex; gap: 22px; padding: 0 var(--erp-gutter); overflow-x: auto; scrollbar-width: none; }
+.erp-subtabs::-webkit-scrollbar { display: none; }
+.erp-subtab { flex-shrink: 0; height: 38px; border-bottom: 2px solid transparent; color: #5f5f5c; font-size: 13.5px; white-space: nowrap; cursor: pointer; }
+.erp-subtab:hover { color: #111; }
+.erp-subtab[aria-current="page"] { border-color: #2383e2; color: #1f5fa8; font-weight: 600; }
 .erp-filterbar { padding: 14px var(--erp-gutter) 4px; border-top: 1px solid var(--erp-rule); }
 .erp-filterbar-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 16px; }
 .erp-filterfield { display: flex; min-width: 0; flex-direction: column; gap: 5px; }
@@ -178,7 +201,16 @@
 .erp-workspace-surface .erp-workspace-table td p:first-child { font-weight: 400; }
 .erp-workspace-surface .erp-workspace-table td p + p { font-size: 12px; }
 .erp-workspace-surface .erp-workspace-table td button { box-shadow: none; font-weight: 400; }
+.erp-workspace-surface .erp-workspace-table td .erp-row-actions { font-weight: 600; }
+.erp-workspace-surface .erp-workspace-table td .erp-linkbtn { font-weight: 500; }
+/* Lista de vendas: nove colunas cabem num notebook; descrição e cliente cedem o espaço que faltar. */
+.erp-workspace-surface .erp-sales-table th, .erp-workspace-surface .erp-sales-table td { padding-inline: 12px; }
+.erp-workspace-surface .erp-sales-table th:last-child, .erp-workspace-surface .erp-sales-table td:last-child { padding-right: 24px; }
+.erp-sales-table .erp-col-text { max-width: 0; }
+.erp-sales-table .erp-record-identity { min-width: 0; }
+@media (max-width: 1599px) { .erp-sales-table .erp-record-avatar { display: none; } }
 .erp-workspace-status { min-height: 24px; white-space: nowrap; }
+.erp-status-pill { display: flex; width: 100%; min-width: 128px; justify-content: center; font-weight: 600; }
 .erp-workspace-bulk-bar { display: flex; flex-wrap: wrap; min-height: 60px; align-items: center; justify-content: space-between; gap: 12px; padding: 12px var(--erp-gutter); border-top: 1px solid var(--erp-rule); background: #fff; }
 
 .erp-record-identity { display: flex; min-width: 180px; align-items: center; gap: 14px; }
@@ -225,12 +257,14 @@
 
 /* Imprimir: só a lista (cartões e tabela), sem menu, ações e filtros. */
 @media print {
-  [data-sidebar="sidebar"], [data-slot="sidebar"], .erp-actions, .erp-filterbar, .erp-selected, .erp-workspace-header-actions { display: none !important; }
+  [data-sidebar="sidebar"], [data-slot="sidebar"], .erp-actions, .erp-subtabs, .erp-filterbar, .erp-selected, .erp-workspace-header-actions { display: none !important; }
   .erp-kpi { break-inside: avoid; }
 }
 
-/* Formulários em tela cheia (ErpFullForm). */
+/* Formulários: página inteira (ErpFullForm) e janela (FormDialog), com os mesmos campos e botões. */
 .erp-fullform-cancel { height: 40px; padding: 0 18px; border: 1px solid #c9ced4; border-radius: 6px; background: #f6f8fb; color: #1f4f9a; font-size: 14px; font-weight: 600; }
+.erp-fullform-cancel, .erp-fullform-save { white-space: nowrap; }
+.erp-fullform-cancel:disabled { opacity: .55; }
 .erp-fullform-cancel:hover { background: #eaf1fb; }
 .erp-fullform-save { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 20px; border-radius: 6px; background: #1a8a3c; color: #fff; font-size: 14px; font-weight: 600; }
 .erp-fullform-save:hover { background: #157432; }
@@ -245,3 +279,22 @@ textarea.erp-field { height: auto; min-height: 72px; padding: 8px 12px; }
 .erp-items-table { width: 100%; border-collapse: separate; border-spacing: 0; }
 .erp-items-table th { background: #f1f4f8; padding: 10px 8px; text-align: left; font-size: 13px; font-weight: 600; color: #3d434a; }
 .erp-items-table td { padding: 8px; vertical-align: top; border-bottom: 1px solid #eef0f3; }
+/* A regra acima vence as classes do Tailwind: número à direita e texto alinhado com o meio do campo ao lado. */
+.erp-items-table tbody th { background: none; border-bottom: 1px solid #eef0f3; font-weight: 500; }
+.erp-items-table th.text-right { text-align: right; }
+.erp-items-table td.pt-4 { padding-top: 17px; }
+
+/* Peças do sistema dentro dos formulários: campo branco com borda, escolha azul e botão principal verde. */
+:is(.erp-dialog, .erp-fullform) :is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"], select, textarea) { border: 1px solid #c9ced4; background-color: #fff; box-shadow: none; }
+:is(.erp-dialog, .erp-fullform) :is([data-slot="input"], [data-slot="textarea"], select, textarea):focus { outline: 2px solid #1f6feb33; border-color: #1f6feb; }
+:is(.erp-dialog, .erp-fullform) :is([data-slot="input"], [data-slot="textarea"], select, textarea):disabled { background-color: #f1f4f8; }
+:is(.erp-dialog, .erp-fullform) button[role="switch"][data-state="checked"] { background-color: #1f6feb; }
+/* !important: o globals.css pinta .bg-primary com !important. */
+.erp-dialog [data-slot="button"].bg-primary { background-color: #1a8a3c !important; color: #fff !important; }
+.erp-dialog [data-slot="button"].bg-primary:hover { background-color: #157432 !important; }
+/* Mesmo rótulo do ErpFormField. */
+.erp-dialog :is(label[class*="leading-none"], label > span[class*="leading-none"], label > span.text-xs.font-medium) { font-size: 13px; font-weight: 400; color: #3d434a; }
+.erp-dialog-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.erp-dialog-actions > :first-child:not(:last-child) { margin-right: auto; }
+.erp-dialog-actions > [data-slot="button"].bg-background { border-color: #c9ced4; background-color: #f6f8fb; color: #1f4f9a; box-shadow: none; }
+.erp-dialog-actions > [data-slot="button"].bg-background:hover { background-color: #eaf1fb; }

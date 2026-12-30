@@ -10,8 +10,7 @@ const bundle = await build({ stdin: { contents: `
   import {ErpStockCountEditor} from '@/products/erp/frontend/components/ErpStockCountEditor';
   window.saved=[];
   function Test(){const[reason,setReason]=useState('Contagem física'),[error,setError]=useState('');
-    return <><label>Motivo<input aria-label="Motivo" value={reason} onChange={e=>setReason(e.target.value)}/></label>
-      <p role="status">{error}</p><ErpStockCountEditor localId="1" reason={reason} saving={false} onSave={async values=>{window.saved.push(values);setError(window.saved.length===1?'O saldo mudou. Revise novamente.':'Contagem confirmada')}}/></>}
+    return <><ErpStockCountEditor onClose={()=>{}} fields={<><label>Motivo<input aria-label="Motivo" value={reason} onChange={e=>setReason(e.target.value)}/></label><p role="status">{error}</p></>} localId="1" reason={reason} saving={false} onSave={async values=>{window.saved.push(values);setError(window.saved.length===1?'O saldo mudou. Revise novamente.':'Contagem confirmada')}}/></>}
   createRoot(document.getElementById('root')).render(<Test/>);
 `, loader: 'tsx', resolveDir: process.cwd() }, bundle: true, platform: 'browser', format: 'iife', jsx: 'automatic', write: false, define: { 'process.env.NODE_ENV': '"production"' } })
 
@@ -30,7 +29,7 @@ const server = createServer((req, res) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.end('<!doctype html><html><body><div id="root"></div><script src="/app.js"></script></body></html>')
 })
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
-const executablePath = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(existsSync)
+const executablePath = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/opt/pw-browsers/chromium'].find(existsSync)
 assert(executablePath, 'Local browser required')
 const browser = await chromium.launch({ executablePath, headless: true })
 try {
@@ -47,15 +46,15 @@ try {
   await page.getByRole('spinbutton').nth(1).fill('12.1234')
   await page.getByRole('button', { name: 'Revisar diferenças', exact: true }).click()
   await page.getByRole('button', { name: 'Confirmar contagem', exact: true }).waitFor()
-  assert.equal(await page.locator('tbody tr').count(), 2)
-  assert((await page.locator('tbody').innerText()).includes('-2'))
+  assert.equal(await page.locator('tbody').last().locator('tr').count(), 2)
+  assert((await page.locator('tbody').last().innerText()).includes('-2'))
   assert.equal(await page.evaluate(() => window.saved.length), 0)
   await page.getByRole('button', { name: 'Confirmar contagem', exact: true }).click()
   await page.getByRole('status').filter({ hasText: 'O saldo mudou' }).waitFor()
   assert.deepEqual(await page.evaluate(() => window.saved[0].itens), [{ produto_id: 101, quantidade_contada: 8, quantidade_sistema: 10 }, { produto_id: 102, quantidade_contada: 12.1234, quantidade_sistema: 10 }])
   balance = 11
   await page.getByRole('button', { name: 'Revisar novamente', exact: true }).click()
-  await page.waitForFunction(() => document.querySelector('tbody').textContent.includes('-3'))
+  await page.waitForFunction(() => [...document.querySelectorAll('tbody')].at(-1).textContent.includes('-3'))
   await page.getByRole('button', { name: 'Confirmar contagem', exact: true }).click()
   await page.getByRole('status').filter({ hasText: 'Contagem confirmada' }).waitFor()
   assert.equal((await page.evaluate(() => window.saved[1].itens))[0].quantidade_sistema, 11)

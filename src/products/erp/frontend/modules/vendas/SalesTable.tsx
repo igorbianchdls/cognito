@@ -9,43 +9,45 @@ import { ErpRecordIdentity } from '@/products/erp/frontend/components/ErpRecordI
 import { ErpEmptyState, ErpRowActions } from "@/products/erp/frontend/components/ErpListControls";
 import { ErpStatusBadge } from "@/products/erp/frontend/components/ErpWorkspaceChrome";
 import { formatErpValue } from "@/products/erp/frontend/services/erpProfessionalClient";
+import { contractLabel, type SaleNote } from '@/products/erp/shared/saleNotes';
 
+import { SaleNoteCell } from './SaleNoteCell';
+import { isQuote, pendingDelivery, saleActions, type SaleHandlers } from './saleActions';
 import { SaleRecord, currency } from './salesWorkspaceModel';
 
-const NOTE_STATUS: Record<string, string> = { nao_emitida: 'Não emitida', pronta_emissao: 'Pronta para emitir', processando: 'Emitindo', emitida: 'Emitida', falha: 'Com falha', cancelada: 'Cancelada' };
+/** Situação da venda numa etiqueta só; a gerada por contrato mostra a parcela dele ("Contrato 2 de 12"). */
+export function SaleStatus({ record }: { record: SaleRecord }) {
+  if (isQuote(record)) return <ErpStatusBadge pill status={record.status === 'cancelada' ? record.status : record.situacao} />;
+  if (record.contrato && record.status !== 'cancelada') return <ErpStatusBadge pill status={record.status} tone="warning" label={contractLabel(record.contrato)} />;
+  return <ErpStatusBadge pill status={record.status} />;
+}
 
-// Vendas e orçamentos na mesma tabela; as ações de cada linha ("Ações ▾") dependem do tipo do documento.
-export function SalesTable({ records, loading, showSaleColumns, canManage, page, totalRecords, setPage, selectedIds, setSelectedIds, openDetails, openFiscalPreflight, openProductInvoice, openEdit, openReturns, openEmail, undoSale, runQuoteAction, runAction, openFulfill }: {
+const origin = (record: SaleRecord) => record.origem === 'pdv' ? 'Frente de caixa' : record.origem === 'ecommerce' ? 'Loja virtual' : null;
+
+// Vendas e orçamentos na mesma tabela; as ações de cada linha ("Ações ▾") ficam em saleActions.ts.
+export function SalesTable({ records, loading, showSaleColumns, canManage, page, totalRecords, setPage, selectedIds, setSelectedIds, handlers, onEmailNote }: {
   records: SaleRecord[]; loading: boolean; showSaleColumns: boolean; canManage: boolean; page: number; totalRecords: number;
   setPage: (page: number) => void;
   selectedIds: Set<string>; setSelectedIds: (ids: Set<string>) => void;
-  openDetails: (record: SaleRecord) => Promise<void>; openFiscalPreflight: (record: SaleRecord) => Promise<void>;
-  openProductInvoice: (record: SaleRecord) => void;
-  openReturns: (record: SaleRecord, register: boolean) => void;
-  openEmail: (record: SaleRecord) => void;
-  openEdit: (record: SaleRecord) => Promise<void>; openFulfill: (record: SaleRecord) => Promise<void>;
-  runQuoteAction: (record: SaleRecord, action: "enviar" | "aprovar" | "recusar" | "cancelar" | "converter") => Promise<void>;
-  /** Desfaz a venda confirmada: nota, recebimentos, estoque e venda. */
-  undoSale: (record: SaleRecord) => void;
-  runAction: (record: SaleRecord, action: "confirmar" | "cancelar") => Promise<void>;
+  handlers: SaleHandlers;
+  onEmailNote: (record: SaleRecord, note: SaleNote) => void;
 }) {
-  const columns = showSaleColumns ? 10 : 8;
+  const columns = showSaleColumns ? 9 : 8;
   const allSelected = records.length > 0 && records.every(record => selectedIds.has(record.id));
   return (
     <div className="min-h-[300px] min-w-0 flex-1 overflow-x-auto">
-      <Table className="erp-workspace-table min-w-[1180px] border-b border-[#e7e7e4]">
+      <Table className="erp-workspace-table erp-sales-table min-w-[1040px] border-b border-[#e7e7e4]">
         <TableHeader>
           <TableRow className="bg-[#fbfbfa] hover:bg-[#fbfbfa]">
             <TableHead className="w-12 px-4"><Checkbox checked={allSelected} onCheckedChange={checked => setSelectedIds(checked ? new Set(records.map(record => record.id)) : new Set())} aria-label="Selecionar todos desta página" /></TableHead>
             <TableHead>{showSaleColumns ? "Data da venda" : "Data"}</TableHead>
             <TableHead>Número</TableHead>
-            <TableHead className="erp-table-identity-heading">Descrição</TableHead>
-            <TableHead>Cliente</TableHead>
+            <TableHead className="erp-table-identity-heading erp-col-text w-[24%]">Descrição</TableHead>
+            <TableHead className="erp-col-text w-[16%]">Cliente</TableHead>
             <TableHead className="text-right">Valor (R$)</TableHead>
-            <TableHead>Situação</TableHead>
-            {showSaleColumns ? <TableHead>Atendimento</TableHead> : null}
-            {showSaleColumns ? <TableHead>Nota fiscal</TableHead> : null}
-            <TableHead className="w-28" />
+            <TableHead className="w-40">Situação</TableHead>
+            {showSaleColumns ? <TableHead className="w-36">Nota fiscal</TableHead> : null}
+            <TableHead className="erp-col-actions w-32" />
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -54,43 +56,21 @@ export function SalesTable({ records, loading, showSaleColumns, canManage, page,
           ) : records.length === 0 ? (
             <TableRow><TableCell colSpan={columns}><ErpEmptyState /></TableCell></TableRow>
           ) : records.map((record) => {
-            const isQuote = record.tipo_documento === "orcamento";
-            const draft = record.status === "rascunho" && (!isQuote || !["recusado", "cancelado", "convertido"].includes(record.situacao));
-            const openQuote = ["em_andamento", "enviada"].includes(record.situacao);
-            const checked = selectedIds.has(record.id);
+            const checked = selectedIds.has(record.id), from = origin(record);
             return (
               <TableRow key={record.id} data-state={checked ? 'selected' : undefined}>
                 <TableCell className="px-4"><Checkbox checked={checked} onCheckedChange={next => { const copy = new Set(selectedIds); if (next) copy.add(record.id); else copy.delete(record.id); setSelectedIds(copy) }} aria-label={`Selecionar ${record.numero}`} /></TableCell>
-                <TableCell className="whitespace-nowrap">{formatErpValue(record.data)}{isQuote && record.validade ? <p className="mt-0.5 text-[12px] text-[#7a7a7a]">Válido até {formatErpValue(record.validade)}</p> : null}</TableCell>
+                <TableCell className="whitespace-nowrap">{formatErpValue(record.data)}{isQuote(record) && record.validade ? <p className="mt-0.5 text-[12px] text-[#7a7a7a]">Válido até {formatErpValue(record.validade)}</p> : null}</TableCell>
                 <TableCell className="whitespace-nowrap">
-                  <button type="button" className="font-medium text-[#245ea6] hover:underline" onClick={() => void openDetails(record)}>{record.numero}</button>
-                  <p className="mt-0.5"><span className={isQuote ? "erp-doc-type erp-doc-type-quote" : "erp-doc-type"}>{isQuote ? "Orçamento" : record.tipo_venda === "recorrente" ? "Recorrente" : record.origem === "pdv" ? "Venda no PDV" : "Venda"}</span></p>
+                  <button type="button" className="erp-linkbtn" onClick={() => handlers.openDetails(record)}>{record.numero}</button>
+                  {from ? <p className="mt-0.5"><span className="erp-doc-type">{from}</span></p> : null}
                 </TableCell>
-                <TableCell><ErpRecordIdentity name={record.descricao} category={record.categoria} identityKey={'venda:' + record.id} icon={<FileCheck2 className="size-5" />} /></TableCell>
-                <TableCell>{record.cliente}</TableCell>
+                <TableCell className="erp-col-text"><ErpRecordIdentity name={record.descricao} category={record.categoria} identityKey={'venda:' + record.id} icon={<FileCheck2 className="size-5" />} /></TableCell>
+                <TableCell className="erp-col-text" title={record.cliente}><span className="line-clamp-2 whitespace-normal">{record.cliente}</span></TableCell>
                 <TableCell className="text-right font-medium tabular-nums">{currency(record.total)}</TableCell>
-                <TableCell><ErpStatusBadge status={isQuote && record.status !== 'cancelada' ? record.situacao : record.status} /></TableCell>
-                {showSaleColumns ? <TableCell>{isQuote ? <span className="text-[#aaa]">—</span> : <ErpStatusBadge status={record.atendimento_status} label={record.atendimento_status === 'parcial' ? 'Parcial' : undefined} />}</TableCell> : null}
-                {showSaleColumns ? <TableCell>{isQuote ? <span className="text-[#aaa]">—</span> : <span className="text-[13px] text-[#555]">{NOTE_STATUS[record.fiscal_status] ?? record.fiscal_status}</span>}</TableCell> : null}
-                <TableCell className="text-right">
-                  <ErpRowActions items={[
-                    { label: 'Ver detalhes', onClick: () => void openDetails(record) },
-                    canManage && draft && { label: isQuote ? 'Editar orçamento' : 'Editar venda', onClick: () => void openEdit(record) },
-                    canManage && record.status !== 'cancelada' && { label: 'Enviar por e-mail', onClick: () => openEmail(record) },
-                    canManage && isQuote && openQuote && { label: 'Registrar envio', onClick: () => void runQuoteAction(record, 'enviar') },
-                    canManage && isQuote && openQuote && { label: 'Aprovar', onClick: () => void runQuoteAction(record, 'aprovar') },
-                    canManage && isQuote && record.situacao === 'aprovado' && { label: 'Converter em venda', onClick: () => void runQuoteAction(record, 'converter') },
-                    canManage && isQuote && !["recusado", "cancelado", "convertido"].includes(record.situacao) && record.status !== 'cancelada' && { label: 'Recusar', destructive: true, onClick: () => void runQuoteAction(record, 'recusar') },
-                    canManage && !isQuote && draft && { label: 'Confirmar venda', onClick: () => void runAction(record, 'confirmar') },
-                    canManage && !isQuote && record.status === 'confirmada' && ['pendente', 'parcial'].includes(record.atendimento_status) && { label: 'Registrar atendimento', onClick: () => void openFulfill(record) },
-                    !isQuote && { label: 'Pré-validação fiscal', onClick: () => void openFiscalPreflight(record) },
-                    !isQuote && record.status === 'confirmada' && { label: 'Nota fiscal (NF-e)', onClick: () => openProductInvoice(record) },
-                    canManage && !isQuote && !["rascunho", "cancelada", "cancelado"].includes(record.status) && { label: 'Registrar devolução', onClick: () => openReturns(record, true) },
-                    !isQuote && record.tem_devolucao && { label: 'Ver devoluções', onClick: () => openReturns(record, false) },
-                    canManage && !isQuote && record.status === 'confirmada' && { label: 'Desfazer venda', destructive: true, onClick: () => undoSale(record) },
-                    canManage && !isQuote && record.status !== 'cancelada' && { label: 'Cancelar venda', destructive: true, onClick: () => void runAction(record, 'cancelar') },
-                  ]} />
-                </TableCell>
+                <TableCell><SaleStatus record={record} />{pendingDelivery(record) ? <p className="mt-1 text-center text-[12px] text-[#8a6418]">{record.atendimento_status === 'parcial' ? 'Entrega parcial' : 'Entrega pendente'}</p> : null}</TableCell>
+                {showSaleColumns ? <TableCell><SaleNoteCell record={record} canManage={canManage} onOpen={() => handlers.openDetails(record)} onEmail={note => onEmailNote(record, note)} /></TableCell> : null}
+                <TableCell className="erp-col-actions text-right"><ErpRowActions items={saleActions(record, handlers, canManage)} /></TableCell>
               </TableRow>
             );
           })}

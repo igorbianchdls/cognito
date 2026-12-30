@@ -2,9 +2,9 @@
 import {useCallback,useEffect,useState} from 'react'
 import {FileText,FileCode,Loader2,RefreshCw} from 'lucide-react'
 import {Button} from '@/components/ui/button'
-import {Input} from '@/components/ui/input'
 import {Label} from '@/components/ui/label'
-import {Dialog,DialogContent,DialogHeader,DialogTitle} from '@/components/ui/dialog'
+import {Dialog,DialogContent,DialogHeader,DialogTitle} from '@/products/erp/frontend/components/FormDialog'
+import {ErpFormField,ErpFormGrid,ErpFormSection,ErpFormTotals,ErpFullForm} from '../../components/ErpFullForm'
 import {ErpStatusBadge} from '../../components/ErpWorkspaceChrome'
 import {parseErpResponse,ErpRequestError} from '../../services/erpProfessionalClient'
 import {ErpChoice} from '../../components/ErpChoice'
@@ -27,11 +27,11 @@ const key=()=>globalThis.crypto?.randomUUID?.()??`${Date.now()}-${Math.random().
 async function json<T>(url:string,init?:RequestInit){return parseErpResponse<T>(await fetch(url,{cache:'no-store',...init}))}
 const issuesOf=(error:unknown)=>error instanceof ErpRequestError&&Array.isArray((error.details as {campos?:unknown})?.campos)?(error.details as {campos:Issue[]}).campos:[]
 
-export function SaleProductInvoiceDialog({sale,devolucao=null,canManage,onClose,onChanged}:{sale:{id:string;numero:string}|null;devolucao?:ReturnInvoiceSource|null;canManage:boolean;onClose:()=>void;onChanged:()=>void}){
+export function SaleProductInvoiceDialog({sale,devolucao=null,initialModel=55,canManage,onClose,onChanged}:{sale:{id:string;numero:string}|null;devolucao?:ReturnInvoiceSource|null;/** 65 quando a venda já tem NFC-e (PDV). */initialModel?:55|65;canManage:boolean;onClose:()=>void;onChanged:()=>void}){
  const open=Boolean(sale||devolucao)
  const origem=devolucao?(devolucao.tipo==='devolucao_venda'?{tipo:devolucao.tipo,devolucao_id:Number(devolucao.id)}:{tipo:devolucao.tipo,compra_id:Number(devolucao.id)}):null
  const previewUrl=devolucao?`/api/erp/notas-devolucao?${devolucao.tipo==='devolucao_venda'?'devolucao_id':'compra_id'}=${devolucao.id}`:sale?`/api/erp/notas-produto/previa?venda_id=${sale.id}`:''
- const [modelo,setModelo]=useState<55|65>(55),[preview,setPreview]=useState<Preview|null>(null),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false)
+ const [modelo,setModelo]=useState<55|65>(initialModel),[preview,setPreview]=useState<Preview|null>(null),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false)
  const [error,setError]=useState(''),[issues,setIssues]=useState<Issue[]>([]),[message,setMessage]=useState(''),[natureza,setNatureza]=useState(''),[obs,setObs]=useState('')
  const [action,setAction]=useState<{name:Action;note:Note}|null>(null),[text,setText]=useState('')
  const load=useCallback(async()=>{
@@ -40,6 +40,7 @@ export function SaleProductInvoiceDialog({sale,devolucao=null,canManage,onClose,
   try{setPreview(await json<Preview>(devolucao?previewUrl:`${previewUrl}&modelo=${modelo}`))}
   catch(e){setError(e instanceof Error?e.message:'Não foi possível montar a prévia da nota.')}finally{setLoading(false)}
  },[previewUrl,devolucao,modelo])
+ useEffect(()=>{if(open)setModelo(initialModel)},[open,initialModel])
  useEffect(()=>{if(open){setMessage('');setIssues([]);void load()}else{setPreview(null);setAction(null)}},[open,load])
  const fail=(e:unknown,fallback:string)=>{setError(e instanceof Error?e.message:fallback);setIssues(issuesOf(e))}
  const tipo=devolucao?'nfe':modelo===65?'nfce':'nfe'
@@ -74,7 +75,7 @@ export function SaleProductInvoiceDialog({sale,devolucao=null,canManage,onClose,
  const list=(items:Issue[],tone:'red'|'amber')=>items.length?<ul role={tone==='red'?'alert':undefined} className={`list-disc rounded-lg border py-2 pl-8 pr-3 text-sm ${tone==='red'?'border-red-200 bg-red-50 text-red-800':'border-amber-200 bg-amber-50 text-amber-900'}`}>
   {items.map((issue,i)=><li key={i}>{issue.mensagem}</li>)}</ul>:null
  const errorsList=(preview?.issues??[]).filter(issue=>issue.gravidade!=='aviso'),warnings=(preview?.issues??[]).filter(issue=>issue.gravidade==='aviso')
- const noteCard=(note:Note,main:boolean)=><div key={note.id} className="space-y-2 rounded-lg border p-3 text-sm">
+ const noteCard=(note:Note,main:boolean)=><div key={note.id} className="space-y-2 rounded-lg border bg-white p-4 text-sm">
   <div className="flex flex-wrap items-center gap-2"><strong>{note.tipo==='nfce'?'NFC-e':'NF-e'}{note.numero?` nº ${note.numero}`:''}{note.serie?` · série ${note.serie}`:''}</strong>
    <ErpStatusBadge status={note.status} label={STATUS[note.status]??note.status}/><span className="text-gray-500">{money(note.valor_total)} · {note.ambiente==='producao'?'Produção':'Homologação'}</span></div>
   {note.chave_acesso&&<p className="break-all font-mono text-xs text-gray-600">Chave {note.chave_acesso}{note.protocolo?` · protocolo ${note.protocolo}`:''}</p>}
@@ -91,43 +92,45 @@ export function SaleProductInvoiceDialog({sale,devolucao=null,canManage,onClose,
    {note.xml_url&&<a className="inline-flex items-center gap-1 rounded border px-2 py-1 text-sky-700" href={note.xml_url}><FileCode className="size-4"/>XML</a>}
    {note.xml_cancelamento_url&&<a className="inline-flex items-center gap-1 rounded border px-2 py-1 text-sky-700" href={note.xml_cancelamento_url}><FileCode className="size-4"/>XML do cancelamento</a>}
    {main&&canManage&&<>
-    {['rascunho','falha'].includes(note.status)&&!note.envio_incerto&&<Button size="sm" disabled={busy||!preview?.pronta} onClick={()=>void run('emitir',note)}>{note.status==='falha'?'Corrigi os dados, emitir de novo':'Emitir'}</Button>}
-    {(note.status==='aguardando_retorno'||note.cancelamento_pendente||note.correcao_pendente)&&<Button size="sm" variant="outline" disabled={busy} onClick={()=>void run('consultar',note)}><RefreshCw className="size-4"/>Consultar</Button>}
-    {note.status==='emitida'&&!note.cancelamento_pendente&&note.tipo==='nfe'&&!note.correcao_pendente&&<Button size="sm" variant="outline" disabled={busy} onClick={()=>{setText('');setAction({name:'corrigir',note})}}>Carta de correção</Button>}
-    {note.status==='emitida'&&!note.cancelamento_pendente&&<Button size="sm" variant="outline" className="text-red-700" disabled={busy} onClick={()=>{setText('');setAction({name:'cancelar',note})}}>Cancelar nota</Button>}
-    {note.status==='rascunho'&&<Button size="sm" variant="outline" disabled={busy} onClick={()=>void run('excluir',note)}>Excluir rascunho</Button>}
+    {['rascunho','falha'].includes(note.status)&&!note.envio_incerto&&<Button type="button" size="sm" disabled={busy||!preview?.pronta} onClick={()=>void run('emitir',note)}>{note.status==='falha'?'Corrigi os dados, emitir de novo':'Emitir'}</Button>}
+    {(note.status==='aguardando_retorno'||note.cancelamento_pendente||note.correcao_pendente)&&<Button type="button" size="sm" variant="outline" disabled={busy} onClick={()=>void run('consultar',note)}><RefreshCw className="size-4"/>Consultar</Button>}
+    {note.status==='emitida'&&!note.cancelamento_pendente&&note.tipo==='nfe'&&!note.correcao_pendente&&<Button type="button" size="sm" variant="outline" disabled={busy} onClick={()=>{setText('');setAction({name:'corrigir',note})}}>Carta de correção</Button>}
+    {note.status==='emitida'&&!note.cancelamento_pendente&&<Button type="button" size="sm" variant="outline" className="text-red-700" disabled={busy} onClick={()=>{setText('');setAction({name:'cancelar',note})}}>Cancelar nota</Button>}
+    {note.status==='rascunho'&&<Button type="button" size="sm" variant="outline" disabled={busy} onClick={()=>void run('excluir',note)}>Excluir rascunho</Button>}
    </>}
   </div></div>
 
- return <Dialog open={open} onOpenChange={next=>{if(!next&&!busy)onClose()}}><DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
-  <DialogHeader><DialogTitle>{devolucao?`NF-e de devolução · ${devolucao.numero}`:`Nota fiscal de produto · venda ${sale?.numero}`}</DialogTitle></DialogHeader>
-  {devolucao?<p className="text-sm text-gray-600">{devolucao.tipo==='devolucao_venda'?'NF-e de entrada (finalidade devolução) emitida pela empresa, citando a nota da venda.':'NF-e de saída para o fornecedor (finalidade devolução), citando a nota dele importada na compra.'}
+ const canIssue=canManage&&Boolean(preview)&&!loading&&!current
+ return <><ErpFullForm open={open} onOpenChange={next=>{if(!next&&!busy)onClose()}} title={devolucao?`NF-e de devolução · ${devolucao.numero}`:`Nota fiscal de produto · venda ${sale?.numero}`}
+  saving={busy} enterSaves={false} onSubmit={create} saveDisabled={!preview?.pronta} cancelLabel="Voltar"
+  saveLabel={canIssue?(devolucao?'Emitir NF-e de devolução':`Emitir ${modelo===65?'NFC-e':'NF-e'}`):null}>
+  {devolucao?<p className="text-[14px] text-[#5f6670]">{devolucao.tipo==='devolucao_venda'?'NF-e de entrada (finalidade devolução) emitida pela empresa, citando a nota da venda.':'NF-e de saída para o fornecedor (finalidade devolução), citando a nota dele importada na compra.'}
    {preview?.destinatario?` Destinatário: ${preview.destinatario}.`:''}{preview?.referencias?.length?` Nota citada: ${preview.referencias.join(', ')}.`:''}</p>
-  :<div className="flex flex-wrap items-end gap-3">
-   <Label className="grid gap-2">Modelo<ErpChoice label="Modelo da nota" className="min-w-64" value={String(modelo)} disabled={busy} onChange={value=>setModelo(Number(value) as 55|65)} options={[['55','NF-e (modelo 55)'],['65','NFC-e (modelo 65, consumidor)']]}/></Label>
-   {preview&&<p className="pb-2 text-sm text-gray-600">{preview.provedor==='simulador_local'?'Simulador: ligue a emissão pelo governo para emitir.':preview.ambiente==='producao'?'Produção: a nota tem validade fiscal.':'Homologação: nota de teste, sem validade fiscal.'}{preview.interestadual?' · Operação interestadual (CFOP 6xxx).':''}</p>}
-  </div>}
+  :<ErpFormSection title="Dados da nota"><ErpFormGrid cols={4}>
+   <ErpFormField label="Modelo" span={2}><ErpChoice label="Modelo da nota" value={String(modelo)} disabled={busy} onChange={value=>setModelo(Number(value) as 55|65)} options={[['55','NF-e (modelo 55)'],['65','NFC-e (modelo 65, consumidor)']]}/></ErpFormField>
+   {canIssue&&preview&&<ErpFormField label="Natureza da operação" span={2}><input className="erp-field" maxLength={60} placeholder={preview.natureza_operacao} value={natureza} onChange={e=>setNatureza(e.target.value)}/></ErpFormField>}
+  </ErpFormGrid>
+  {preview&&<p className="mt-3 text-[13px] text-[#5f6670]">{preview.provedor==='simulador_local'?'Simulador: ligue a emissão pelo governo para emitir.':preview.ambiente==='producao'?'Produção: a nota tem validade fiscal.':'Homologação: nota de teste, sem validade fiscal.'}{preview.interestadual?' · Operação interestadual (CFOP 6xxx).':''}</p>}
+  </ErpFormSection>}
   {loading&&<p className="flex items-center gap-2 text-sm text-gray-600"><Loader2 className="size-4 animate-spin"/>Montando a nota…</p>}
   {message&&<p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{message}</p>}
   {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}{list(issues,'red')}
   {preview&&!loading&&<>
    {current?noteCard(current,true):<>
     {list(errorsList,'red')}{list(warnings,'amber')}
-    <table className="w-full text-sm"><thead><tr className="text-left text-gray-500"><th>Item</th><th>NCM</th><th>CFOP</th><th>{preview.itens.some(item=>item.csosn)?'CSOSN':'CST'}</th><th>IBS/CBS</th><th>Regra</th><th className="text-right">Qtd.</th><th className="text-right">Total</th></tr></thead>
-     <tbody>{preview.itens.map((item,i)=><tr key={i} className="border-t"><td className="py-1">{item.descricao}</td><td>{item.ncm||'—'}</td><td>{item.cfop||'—'}</td><td>{item.csosn??item.cst??'—'}</td><td>{item.ibscbs?.cClassTrib||'—'}</td>
+    <ErpFormSection title="Itens da nota"><div className="mb-4 overflow-x-auto">
+    <table className="erp-items-table min-w-[760px]"><thead><tr><th>Item</th><th>NCM</th><th>CFOP</th><th>{preview.itens.some(item=>item.csosn)?'CSOSN':'CST'}</th><th>IBS/CBS</th><th>Regra</th><th className="text-right">Qtd.</th><th className="text-right">Total</th></tr></thead>
+     <tbody>{preview.itens.map((item,i)=><tr key={i}><td>{item.descricao}</td><td>{item.ncm||'—'}</td><td>{item.cfop||'—'}</td><td>{item.csosn??item.cst??'—'}</td><td>{item.ibscbs?.cClassTrib||'—'}</td>
       <td className="text-xs text-gray-600">{[item.regra,item.st?`ST ${money(item.st)}`:'',item.ipi?`IPI ${money(item.ipi)}`:'',item.difal?'DIFAL':''].filter(Boolean).join(' · ')||'Cadastro'}</td>
       <td className="text-right">{item.quantidade}</td><td className="text-right">{money(item.valor_total)}</td></tr>)}</tbody></table>
-    <p className="text-right text-sm">Produtos {money(preview.totais.produtos)} · Frete {money(preview.totais.frete)}{preview.totais.impostos?` · ST e IPI ${money(preview.totais.impostos)}`:''} · <strong>Total {money(preview.totais.total)}</strong></p>
-    {canManage&&<div className="grid gap-3 sm:grid-cols-2">
-     {!devolucao&&<Label>Natureza da operação<Input className="mt-2" maxLength={60} placeholder={preview.natureza_operacao} value={natureza} onChange={e=>setNatureza(e.target.value)}/></Label>}
-     <Label>Informações complementares<Input className="mt-2" maxLength={2000} value={obs} onChange={e=>setObs(e.target.value)}/></Label>
-    </div>}
-    {canManage&&<div className="flex flex-wrap justify-end gap-2">
-     <Button disabled={busy||!preview.pronta} onClick={()=>void create()}>{busy?<Loader2 className="size-4 animate-spin"/>:null}{devolucao?'Emitir NF-e de devolução':`Emitir ${modelo===65?'NFC-e':'NF-e'}`}</Button>
-    </div>}
+    </div>
+    <ErpFormTotals title="Total da nota" items={[{label:'Produtos',value:money(preview.totais.produtos)},{label:'Frete',value:money(preview.totais.frete)},...(preview.totais.impostos?[{label:'ST e IPI',value:money(preview.totais.impostos)}]:[]),{label:'Total',value:money(preview.totais.total),tone:'strong' as const}]}/>
+    </ErpFormSection>
+    {canManage&&<ErpFormSection title="Observações"><ErpFormField label="Informações complementares"><input className="erp-field" maxLength={2000} value={obs} onChange={e=>setObs(e.target.value)}/></ErpFormField></ErpFormSection>}
    </>}
    {history.length>0&&<div className="space-y-2"><p className="text-sm font-medium text-gray-700">{devolucao?'Outras notas desta devolução':'Outras notas desta venda'}</p>{history.map(note=>noteCard(note,false))}</div>}
   </>}
+ </ErpFullForm>
   <Dialog open={!!action} onOpenChange={open=>{if(!open&&!busy)setAction(null)}}><DialogContent>
    <DialogHeader><DialogTitle>{action?.name==='cancelar'?'Cancelar nota':'Carta de correção'}</DialogTitle></DialogHeader>
    <p className="text-sm text-gray-600">{action?.name==='cancelar'?'O cancelamento vai à SEFAZ (prazo: 24 horas depois da autorização na NF-e e 30 minutos na NFC-e). Depois do prazo, faça uma nota de devolução.'
@@ -135,7 +138,7 @@ export function SaleProductInvoiceDialog({sale,devolucao=null,canManage,onClose,
    <Label>{action?.name==='cancelar'?'Justificativa (mínimo 15 caracteres)':'Texto da correção (15 a 1.000 caracteres)'}
     <textarea className="mt-2 min-h-24 w-full rounded border px-3 py-2" maxLength={action?.name==='cancelar'?255:1000} value={text} onChange={e=>setText(e.target.value)}/></Label>
    {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
-   <Button disabled={busy||text.trim().length<15} onClick={()=>action&&void run(action.name,action.note,action.name==='cancelar'?{motivo:text.trim()}:{correcao:text.trim()})}>Confirmar</Button>
+   <Button className="justify-self-end" disabled={busy||text.trim().length<15} onClick={()=>action&&void run(action.name,action.note,action.name==='cancelar'?{motivo:text.trim()}:{correcao:text.trim()})}>Confirmar</Button>
   </DialogContent></Dialog>
- </DialogContent></Dialog>
+ </>
 }

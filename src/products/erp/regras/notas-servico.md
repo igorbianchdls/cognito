@@ -26,6 +26,7 @@ emitida → cancelada          rascunho → excluída
 | NS-03 | A nota guarda uma **fotografia do cliente** no rascunho; corrigir o cadastro depois não muda a nota sozinha — editar o rascunho atualiza a fotografia. | `serviceInvoiceRepository.ts` → criação/`editServiceInvoice()`; `prepareDps()` usa `destinatario_snapshot` | "CPF/CNPJ do cliente ausente ou inválido. Se o cadastro foi corrigido depois de criar o rascunho, edite a nota para atualizar o cliente." | 🧪 |
 | NS-04 | Só rascunho é editável; versão antiga é recusada. | `editServiceInvoice()` | "Somente rascunhos disponíveis podem ser editados." / "A nota mudou. Consulte os dados atuais antes de confirmar." | 🧪 |
 | NS-05 | Só rascunho é excluído, com motivo; nota emitida se cancela. | `actOnServiceInvoice()` | "Só rascunhos podem ser excluídos. Para notas emitidas, use cancelamento." / "Informe o motivo da exclusão." | 🧪 |
+| NS-06 | A venda mostra a situação da NFS-e ligada a ela (emitida, com falha, cancelada), inclusive nas vendas antigas. A venda mista tem uma nota para os serviços e outra para os produtos; o desconto da venda é dividido entre os itens. | `shared/saleNotes.ts` → `saleFiscalStatus()`, `saleNoteSlots()`; `server/fiscal/` | — | ✅ `saleNotes.test.ts` · 🧪 `api-http-smoke.mjs` |
 
 ## Emitir (validação da DPS)
 

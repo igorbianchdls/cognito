@@ -4,7 +4,7 @@
 // cartões (as opcionais recolhíveis), campos com asterisco e ajuda, e rodapé fixo com "Cancelar" à esquerda e
 // "Salvar ▾" à direita (com "Salvar e criar outro" e outras ações no menu).
 import * as DialogPrimitive from '@radix-ui/react-dialog'
-import { cloneElement, isValidElement, useId, useState, type FormEvent, type InputHTMLAttributes, type ReactElement, type ReactNode } from 'react'
+import { cloneElement, isValidElement, useId, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactElement, type ReactNode } from 'react'
 import { ChevronDown, CircleHelp, Loader2, X } from 'lucide-react'
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -15,7 +15,7 @@ export type ErpFormSaveAction = { label: string; onSelect: () => void; disabled?
 
 export function ErpFullForm({
   open, onOpenChange, title, number, subtitle, headerExtra, children, onSubmit, saving, error,
-  saveLabel = 'Salvar', saveDisabled, saveMenu, cancelLabel = 'Cancelar', footerExtra, onCancel,
+  saveLabel = 'Salvar', enterSaves = true, saveDisabled, saveMenu, cancelLabel = 'Cancelar', footerExtra, onCancel,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -29,7 +29,10 @@ export function ErpFullForm({
   onSubmit: () => void | Promise<void>
   saving?: boolean
   error?: string | null
-  saveLabel?: string
+  /** `null` esconde o botão (consulta, nota já emitida). */
+  saveLabel?: string | null
+  /** `false`: Enter num campo não salva (emitir nota, devolução e formulários com busca). */
+  enterSaves?: boolean
   saveDisabled?: boolean
   /** Ações do menu ▾ ao lado de Salvar ("Salvar e criar outro"...). */
   saveMenu?: ErpFormSaveAction[]
@@ -37,7 +40,14 @@ export function ErpFullForm({
   footerExtra?: ReactNode
   onCancel?: () => void
 }) {
-  const submit = (event: FormEvent) => { event.preventDefault(); if (!saving && !saveDisabled) void onSubmit() }
+  const saveButton = useRef<HTMLButtonElement>(null)
+  const save = () => { if (!saving && !saveDisabled) void onSubmit() }
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    // Só o botão Salvar (ou Enter, que o navegador atribui a ele) envia: um botão de dentro do formulário sem `type` não salva.
+    const submitter = (event.nativeEvent as SubmitEvent).submitter
+    if (enterSaves && saveButton.current && (!submitter || submitter === saveButton.current)) save()
+  }
   const menu = (saveMenu || []).filter(Boolean)
   return <DialogPrimitive.Root open={open} onOpenChange={next => { if (!saving) onOpenChange(next) }}>
     <DialogPrimitive.Portal>
@@ -59,20 +69,20 @@ export function ErpFullForm({
               {error ? <div className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-[14px] text-rose-700">{error}</div> : null}
             </div>
           </div>
-          <footer className="flex items-center gap-3 border-t border-[#dfe3e8] bg-white px-5 py-3 md:px-8">
+          <footer className="flex flex-wrap items-center gap-3 border-t border-[#dfe3e8] bg-white px-5 py-3 md:px-8">
             <button type="button" className="erp-fullform-cancel" disabled={saving} onClick={() => (onCancel ? onCancel() : onOpenChange(false))}>{cancelLabel}</button>
             {footerExtra}
             {/* O erro também aparece aqui, ao lado do Salvar: no fim da página ele pode estar fora de vista. */}
-            {error ? <p role="alert" title={error} className="ml-auto min-w-0 truncate text-[13px] font-medium text-rose-700">{error}</p> : null}
-            <div className={cn('flex', !error && 'ml-auto')}>
-              <button type="submit" className={cn('erp-fullform-save', menu.length && 'rounded-r-none')} disabled={saving || saveDisabled}>
+            {error ? <p role="alert" title={error} className="ml-auto min-w-0 flex-1 basis-40 truncate text-right text-[13px] font-medium text-rose-700">{error}</p> : null}
+            {saveLabel === null ? null : <div className={cn('flex', !error && 'ml-auto')}>
+              <button ref={saveButton} type={enterSaves ? 'submit' : 'button'} onClick={enterSaves ? undefined : save} className={cn('erp-fullform-save', menu.length && 'rounded-r-none')} disabled={saving || saveDisabled}>
                 {saving ? <Loader2 className="size-4 animate-spin" /> : null}{saveLabel}
               </button>
               {menu.length ? <DropdownMenu>
                 <DropdownMenuTrigger asChild><button type="button" aria-label="Mais opções de salvar" className="erp-fullform-save rounded-l-none border-l border-white/30 px-2.5" disabled={saving || saveDisabled}><ChevronDown className="size-4" /></button></DropdownMenuTrigger>
                 <DropdownMenuContent align="end" side="top">{menu.map(item => <DropdownMenuItem key={item.label} disabled={item.disabled} onSelect={item.onSelect}>{item.label}</DropdownMenuItem>)}</DropdownMenuContent>
               </DropdownMenu> : null}
-            </div>
+            </div>}
           </footer>
         </form>
       </DialogPrimitive.Content>
@@ -150,7 +160,7 @@ export function ErpFormSegmented<T extends string>({ value, options, onChange, d
 
 /** Quadro de totais no fim de itens ("Total da venda": Itens, Desconto, Total líquido). */
 export function ErpFormTotals({ title, items }: { title: string; items: Array<{ label: string; value: string; tone?: 'danger' | 'strong' }> }) {
-  return <div className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-[#e6e9ee] px-4 py-3">
+  return <div className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-[#e6e9ee] bg-white px-4 py-3">
     <p className="text-[16px] font-semibold text-[#1f2328]">{title}</p>
     <div className="flex flex-wrap gap-6">{items.map(item => <div key={item.label} className="text-right">
       <p className="text-[12px] text-[#6f757c]">{item.label}</p>

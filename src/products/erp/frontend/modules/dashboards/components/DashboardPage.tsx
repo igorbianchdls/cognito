@@ -24,6 +24,7 @@ import {
   dashboardDate,
 } from "./DashboardViews";
 import { OverviewDashboardView } from "../visao-geral/OverviewDashboardView";
+import { ErpSubTabs } from '@/products/erp/frontend/layout/ErpSubTabs'
 import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone'
 export function DashboardPage({ id }: { id: DashboardId }) {
   const search = useSearchParams(),
@@ -86,7 +87,7 @@ function DashboardPageContent({
           setError(
             e instanceof Error
               ? e.message
-              : "Não foi possível carregar o dashboard.",
+              : "Não foi possível carregar os indicadores.",
           );
       } finally {
         if (!signal.aborted) setLoading(false);
@@ -156,41 +157,11 @@ function DashboardPageContent({
     return label.charAt(0).toUpperCase() + label.slice(1);
   };
   const isOverview = id === "visao-geral";
-  const control = isOverview
-    ? "erp-dashboard-control"
-    : "h-10 min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:outline-2 focus:outline-blue-600";
-  const dashboardSelector = (
-    <select
-      aria-label="Dashboard"
-      value={id}
-      disabled={!data}
-      className={control + " max-w-full flex-1 sm:w-44 sm:flex-none"}
-      onChange={(e) =>
-        router.push(
-          "/erp/dashboards/" +
-            e.target.value +
-            "?" +
-            new URLSearchParams({
-              from,
-              to,
-              compare: String(compare),
-              includeForecast: String(includeForecast),
-            }),
-        )
-      }
-    >
-      {(data?.availableDashboards || [id]).map((d) => (
-        <option key={d} value={d}>
-          {DASHBOARDS[d].title}
-        </option>
-      ))}
-    </select>
-  );
   const periodSelector = (
     <select
       aria-label="Período"
       value={preset}
-      className={control + " max-w-full flex-1 sm:w-52 sm:flex-none"}
+      className="erp-dashboard-control"
       onChange={(e) => {
         if (e.target.value === "current")
           apply(today.slice(0, 7) + "-01", today);
@@ -210,11 +181,7 @@ function DashboardPageContent({
   const refreshAction = (
     <Button
       variant="outline"
-      className={
-        isOverview
-          ? "erp-dashboard-refresh"
-          : "h-10 border-slate-200 bg-white text-blue-700"
-      }
+      className="erp-dashboard-refresh"
       disabled={loading}
       onClick={() => setRevision((r) => r + 1)}
     >
@@ -229,11 +196,7 @@ function DashboardPageContent({
   const filterAction = (
     <Button
       variant="outline"
-      className={
-        isOverview
-          ? "erp-dashboard-filter-button"
-          : "h-8 border-slate-200 bg-white text-xs"
-      }
+      className="erp-dashboard-filter-button"
       aria-expanded={filtersOpen}
       aria-controls="dashboard-filters"
       onClick={() => setFiltersOpen(!filtersOpen)}
@@ -244,75 +207,27 @@ function DashboardPageContent({
   );
   return (
     <div
-      className={
-        isOverview
-          ? "erp-dashboard-overview"
-          : "mx-auto flex min-h-full w-full max-w-[1600px] flex-col gap-5 bg-white p-4 text-slate-900 md:p-7"
-      }
+      className="erp-dashboard-overview"
       data-dashboard={id}
     >
       <div
-        className={
-          isOverview
-            ? "erp-dashboard-header"
-            : "flex flex-wrap items-start justify-between gap-4"
-        }
+        className="erp-dashboard-header"
       >
         <div>
-          {isOverview ? (
-            <p className="erp-workspace-eyebrow">Dashboards</p>
-          ) : null}
-          <h1 className="text-3xl font-semibold tracking-tight text-slate-950">
-            {DASHBOARDS[id].title}
-          </h1>
-          {!isOverview ? (
-            <p className="mt-1.5 text-sm text-slate-500">
-              {DASHBOARDS[id].description}
-            </p>
-          ) : null}
+          <p className="erp-workspace-eyebrow">Meu Negócio</p>
+          <h1 className="erp-workspace-title">{DASHBOARDS[id].title}</h1>
         </div>
-        <div
-          className={
-            isOverview
-              ? "erp-dashboard-header-controls"
-              : "flex flex-wrap items-center gap-2"
-          }
-        >
-          {isOverview ? (
-            <>
-              <label className="erp-dashboard-dashboard-picker">
-                <span>Visualização</span>
-                {dashboardSelector}
-              </label>
-              <label className="erp-dashboard-period-picker">
-                <span>Período</span>
-                {periodSelector}
-              </label>
-            </>
-          ) : (
-            <>
-              {dashboardSelector}
-              {periodSelector}
-            </>
-          )}
+        <div className="erp-dashboard-header-controls">
+          <label className="erp-dashboard-period-picker">
+            <span>Período</span>
+            {periodSelector}
+          </label>
           {refreshAction}
-          {isOverview ? filterAction : null}
-        </div>
-      </div>
-      {!isOverview ? (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-slate-500">
-            Período: {dashboardDate(from)} a {dashboardDate(to)}
-            {includeForecast && ["financeiro", "visao-geral"].includes(id) ? (
-              <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-amber-800">
-                Inclui previsões
-              </span>
-            ) : null}
-          </p>
           {filterAction}
         </div>
-      ) : null}
-      <div className={isOverview ? "erp-dashboard-content" : "contents"}>
+      </div>
+      <ErpSubTabs />
+      <div className="erp-dashboard-content">
         {filtersOpen ? (
           <form
             id="dashboard-filters"
@@ -320,11 +235,7 @@ function DashboardPageContent({
               e.preventDefault();
               apply(draftFrom, draftTo);
             }}
-            className={
-              isOverview
-                ? "erp-dashboard-filter-panel"
-                : "flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4"
-            }
+            className="erp-dashboard-filter-panel"
           >
             <CalendarDays
               className="mb-2 size-5 text-slate-400"
@@ -403,7 +314,7 @@ function DashboardPageContent({
         {loading ? (
           <div
             role="status"
-            aria-label="Carregando dashboard"
+            aria-label="Carregando indicadores"
             className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
           >
             {[1, 2, 3, 4].map((n) => (
@@ -418,27 +329,22 @@ function DashboardPageContent({
         {!loading && data ? (
           <>
             <div
-              className={
-                isOverview
-                  ? "erp-dashboard-meta"
-                  : "flex flex-wrap justify-between gap-2 text-xs text-slate-500"
-              }
+              className="erp-dashboard-meta"
             >
               <span>
-                {isOverview ? "Período: " : ""}
-                {dashboardDate(data.period.from)} a{" "}
+                Período: {dashboardDate(data.period.from)} a{" "}
                 {dashboardDate(data.period.to)}
-                {isOverview && includeForecast ? (
-                  <span className="erp-dashboard-forecast-note">
-                    Inclui previsões
-                  </span>
-                ) : null}
                 {!isOverview && data.previousPeriod
                   ? " · Comparação: " +
                     dashboardDate(data.previousPeriod.from) +
                     " a " +
                     dashboardDate(data.previousPeriod.to)
                   : ""}
+                {includeForecast && ["financeiro", "visao-geral"].includes(id) ? (
+                  <span className="erp-dashboard-forecast-note">
+                    Inclui previsões
+                  </span>
+                ) : null}
               </span>
               <span>
                 Posição: {dashboardDate(data.reference)} · Atualizado às{" "}
@@ -449,12 +355,12 @@ function DashboardPageContent({
                 }).format(new Date(data.generatedAt))}
               </span>
             </div>
-            {id === "visao-geral" ? (
+            {isOverview ? (
               <OverviewDashboardView data={data} />
             ) : (
               <>
                 {data.metrics.length ? (
-                  <DashboardMetrics metrics={data.metrics} />
+                  <DashboardMetrics metrics={data.metrics} appearance="ramp" />
                 ) : (
                   <p className="rounded-xl border border-slate-200 p-6 text-sm text-slate-500">
                     Seu perfil não tem áreas disponíveis para este resumo.
@@ -462,12 +368,12 @@ function DashboardPageContent({
                 )}
                 <div className="grid gap-5 lg:grid-cols-2">
                   {data.charts.map((chart) => (
-                    <DashboardChartView key={chart.key} chart={chart} />
+                    <DashboardChartView key={chart.key} chart={chart} appearance="ramp" />
                   ))}
                 </div>
                 <div className="grid gap-5 lg:grid-cols-2">
                   {data.lists.map((list) => (
-                    <DashboardListView key={list.key} list={list} />
+                    <DashboardListView key={list.key} list={list} appearance="ramp" />
                   ))}
                 </div>
               </>

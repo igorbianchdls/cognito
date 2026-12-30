@@ -245,7 +245,7 @@ async function main(){
   await check('Confirmacao e atendimento usam a transacao auditada do ERP',async()=>{
     const sale=await prepare({tipo:'venda',dados:{cliente_id:101,data_venda:'2026-10-03',data_vencimento:'2026-10-10',itens:[{tipo:'produto',item_id:101,quantidade:1,valor_unitario:12}]}});
     saleId=Number((await decideApproval(sale.rascunho_id,session,'save','chatgpt')).registro_id);
-    const confirmation=await prepare({tipo:'confirmar_venda',dados:{registro_id:saleId}});
+    const confirmation=await prepare({tipo:'confirmar_venda',dados:{registro_id:saleId,entregar_depois:true}});
     const results=await Promise.all([decideApproval(confirmation.rascunho_id,session,'save','chatgpt'),decideApproval(confirmation.rascunho_id,session,'save','chatgpt')]);assert.equal(results[0].registro_id,results[1].registro_id);
     assert.equal((await db.query('SELECT status FROM erp.vendas WHERE id=$1',[saleId])).rows[0].status,'confirmada');
     assert.equal((await db.query('SELECT count(*)::int AS n FROM erp.contas_receber WHERE venda_id=$1',[saleId])).rows[0].n,1);
@@ -540,8 +540,7 @@ async function main(){
     const report=await call(owner,'consultar_relatorio',{empresa_id:1,tipo:'comissoes',inicio:'2026-11-01',fim:'2026-11-30'});
     assert.equal(report.records.length,1);assert.equal(Number(report.summary.vendedores[0].valor),1);
     // Devolução pelo chat: prévia com valor estimado; produto entregue volta e vira crédito.
-    const attend=await call(owner,'atender_venda',{empresa_id:1,chave_operacao:randomUUID(),dados:{registro_id:Number(saved.registro_id)}});
-    assert.equal((await call(owner,'atender_venda',{empresa_id:1,rascunho_id:attend.rascunho_id})).status,'saved');
+    assert.equal((await db.query('SELECT atendimento_status FROM erp.vendas WHERE id=$1',[saved.registro_id])).rows[0].atendimento_status,'atendido','confirmar já dá a baixa no estoque');
     const item=(await db.query('SELECT id FROM erp.vendas_itens WHERE venda_id=$1',[saved.registro_id])).rows[0].id;
     const ret=await call(owner,'registrar_devolucao',{empresa_id:1,chave_operacao:randomUUID(),dados:{registro_id:Number(saved.registro_id),tratamento:'credito',motivo:'Cliente devolveu uma unidade',data_devolucao:'2026-11-10',itens:[{venda_item_id:Number(item),quantidade:1}]}});
     assert.equal(ret.proposta.total,12.5);

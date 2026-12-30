@@ -45,7 +45,7 @@ export function resumoDoEvento(e: EventoPdv) {
   return partes.filter(Boolean).join(' · ')
 }
 
-/** Pede a autorização e espera a resposta do supervisor, que decide na tela dele (ERP › PDV › Autorizações). */
+/** Pede a autorização e espera a resposta do supervisor, que decide na tela dele (ERP › Frente de caixa › Autorizações). */
 export function EsperaAutorizacao({ pedido, texto, onAutorizado }: { pedido: PedirAutorizacao; texto: string; onAutorizado: (id: number) => void }) {
   const [id, setId] = useState<string | null>(null), [erro, setErro] = useState<string | null>(null), [enviando, setEnviando] = useState(false)
   const avisar = useRef(onAutorizado)
@@ -69,7 +69,7 @@ export function EsperaAutorizacao({ pedido, texto, onAutorizado }: { pedido: Ped
   }
   return <div className="grid gap-3 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
     <p>{texto}</p>
-    {id ? <p role="status" className="flex items-center gap-2 font-medium"><Loader2 className="size-4 animate-spin" />Aguardando o supervisor responder em PDV › Autorizações…</p>
+    {id ? <p role="status" className="flex items-center gap-2 font-medium"><Loader2 className="size-4 animate-spin" />Aguardando o supervisor responder em Frente de caixa › Autorizações…</p>
       : <Button className="w-fit" disabled={enviando} onClick={() => void pedir()}>{enviando ? <Loader2 className="size-4 animate-spin" /> : null}Pedir autorização</Button>}
     <DialogError error={erro} />
   </div>

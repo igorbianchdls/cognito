@@ -5,7 +5,7 @@ import {parseErpResponse} from '../../services/erpProfessionalClient'
 
 type Certificate={record:{valido_ate:string}|null;situacao:'ausente'|'valido'|'vencendo'|'vencido';dias_para_vencer:number|null}
 
-/** No Início: aviso quando o certificado digital da empresa vence em até 30 dias ou já venceu (sem certificado, nada aparece). */
+/** Em Meu Negócio: aviso quando o certificado digital da empresa vence em até 30 dias ou já venceu (sem certificado, nada aparece). */
 export function CertificateAlert(){
  const [data,setData]=useState<Certificate|null>(null)
  useEffect(()=>{

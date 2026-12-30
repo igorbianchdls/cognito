@@ -1,7 +1,9 @@
 "use client";
 
 import { csvCell } from "@/products/erp/shared/csv";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { ReportHeader } from "./ReportHeader";
+import { reportColumnLabel, reportValue } from "./reportColumns";
 import { Download, Loader2, Printer, RefreshCw } from "lucide-react";
 import {
   Bar,
@@ -202,7 +204,8 @@ function today() {
   return erpClientToday();
 }
 
-export function ProfessionalReportPage({ reportId }: { reportId: ReportId }) {
+/** `toolbar`: escolha da variante do relatório (agrupar por…), antes do período. */
+export function ProfessionalReportPage({ reportId, toolbar }: { reportId: ReportId; toolbar?: ReactNode }) {
   const definition = reports[reportId];
   const [from, setFrom] = useState(() => definition.period?.().from ?? firstDayOfYear());
   const [to, setTo] = useState(() => definition.period?.().to ?? today());
@@ -246,7 +249,7 @@ export function ProfessionalReportPage({ reportId }: { reportId: ReportId }) {
   const chartData = useMemo(
     () =>
       records.slice(0, 16).map((record) => ({
-        label: String(record[definition.chartLabel] || "-").slice(0, 24),
+        label: formatErpValue(record[definition.chartLabel]).slice(0, 24),
         value: Number(record[definition.chartValue] || 0),
       })),
     [definition, records],
@@ -255,7 +258,7 @@ export function ProfessionalReportPage({ reportId }: { reportId: ReportId }) {
   function exportCsv() {
     if (!records.length) return;
     const csv = [
-      columns.join(";"),
+      columns.map((column) => csvCell(reportColumnLabel(column))).join(";"),
       ...records.map((record) =>
         columns.map((column) => csvCell(record[column])).join(";"),
       ),
@@ -270,16 +273,8 @@ export function ProfessionalReportPage({ reportId }: { reportId: ReportId }) {
   }
 
   return (
-    <div className="flex min-h-full flex-col gap-5 print:block">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <p className="text-xs font-medium text-gray-500">ERP / Relatórios</p>
-          <h1 className="mt-1 text-2xl font-semibold text-gray-950">
-            {definition.title}
-          </h1>
-          <p className="mt-1 text-sm text-gray-600">{definition.description}</p>
-        </div>
-        <div className="flex gap-2 print:hidden">
+    <div className="erp-report">
+      <ReportHeader title={definition.title} description={definition.description}>
           <Button
             variant="outline"
             size="icon"
@@ -296,9 +291,10 @@ export function ProfessionalReportPage({ reportId }: { reportId: ReportId }) {
             <Printer className="size-4" />
             Imprimir / PDF
           </Button>
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-3 border-y py-3 print:hidden">
+      </ReportHeader>
+      <div className="erp-report-content">
+      <div className="flex flex-wrap items-end gap-3 print:hidden">
+        {toolbar}
         <label className="grid gap-1 text-xs text-gray-500">
           De
           <Input
@@ -350,8 +346,16 @@ export function ProfessionalReportPage({ reportId }: { reportId: ReportId }) {
           <TableHeader>
             <TableRow className="bg-gray-50">
               {columns.map((column) => (
-                <TableHead key={column}>
-                  {column.replaceAll("_", " ")}
+                <TableHead
+                  key={column}
+                  className={
+                    definition.currency.includes(column) ||
+                    definition.numeric.includes(column)
+                      ? "text-right"
+                      : ""
+                  }
+                >
+                  {reportColumnLabel(column)}
                 </TableHead>
               ))}
             </TableRow>
@@ -391,7 +395,7 @@ export function ProfessionalReportPage({ reportId }: { reportId: ReportId }) {
                     >
                       {definition.currency.includes(column)
                         ? formatErpCurrency(record[column])
-                        : formatErpValue(record[column])}
+                        : reportValue(column, record[column])}
                     </TableCell>
                   ))}
                 </TableRow>
@@ -399,6 +403,7 @@ export function ProfessionalReportPage({ reportId }: { reportId: ReportId }) {
             )}
           </TableBody>
         </Table>
+      </div>
       </div>
     </div>
   );

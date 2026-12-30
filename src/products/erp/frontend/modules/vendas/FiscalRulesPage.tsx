@@ -3,15 +3,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Loader2, Plus } from 'lucide-react'
 
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Switch } from '@/components/ui/switch'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/products/erp/frontend/components/FormDialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useErpConfirmation } from '@/products/erp/frontend/components/ErpConfirmation'
 import { ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { ErpActionBar, ErpEmptyState, ErpFilterBar, ErpRowActions, ErpSearchField } from '@/products/erp/frontend/components/ErpListControls'
 import { ErpChoice } from '@/products/erp/frontend/components/ErpChoice'
 import { ErpTaxClassificationSelect } from '@/products/erp/frontend/components/ErpTaxClassificationSelect'
-import { CatalogPicker, DialogActions, DialogError, ErrorBanner, Field, erpJson, errorMessage, inputClass, toNumber, type Option } from './commercialUi'
+import { ErpFormGrid, ErpFormSection, ErpFormToggle, ErpFullForm } from '@/products/erp/frontend/components/ErpFullForm'
+import { CatalogPicker, ErrorBanner, Field, erpJson, errorMessage, inputClass, toNumber, type Option } from './commercialUi'
 
 type Value = string | number | boolean | null
 type Rule = Record<string, Value> & { id: string; nome: string; ativo: boolean; prioridade: number; operacao: string; versao: number; produto_nome?: string | null }
@@ -136,61 +136,70 @@ function RuleDialog({ initial, onClose, onSaved }: { initial: Draft; onClose: ()
     finally { setSaving(false) }
   }
 
-  const section = (title: string) => <h3 className="col-span-full mt-2 text-sm font-semibold text-gray-800">{title}</h3>
-  return <Dialog open onOpenChange={value => { if (!value) onClose() }}><DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
-    <DialogHeader><DialogTitle>{draft.id ? 'Alterar regra fiscal' : 'Nova regra fiscal'}</DialogTitle></DialogHeader>
-    <div className="grid grid-cols-1 gap-4 py-2 sm:grid-cols-3">
-      <Field label="Nome" className="sm:col-span-2">{text('nome', { maxLength: 120 })}</Field>
-      <Field label="Prioridade (menor vence no empate)">{text('prioridade', { numeric: true })}</Field>
-      <label className="col-span-full flex items-center gap-2 text-sm"><Switch checked={Boolean(draft.ativo)} onCheckedChange={set('ativo')} /> Regra ativa</label>
-
-      {section('Quando vale')}
-      <Field label="Operação"><ErpChoice label="Operação" value={String(draft.operacao)} onChange={set('operacao')} options={pairs(OPERATIONS)} /></Field>
-      <Field label="Destino"><ErpChoice label="Destino" value={String(draft.destino)} onChange={set('destino')} options={pairs(DESTINATIONS)} emptyLabel="Qualquer" /></Field>
-      <Field label="UF de destino">{text('uf_destino', { placeholder: 'Qualquer', maxLength: 2 })}</Field>
-      <Field label="Comprador"><ErpChoice label="Comprador" value={String(draft.contribuinte)} onChange={set('contribuinte')} options={pairs(BUYERS)} emptyLabel="Qualquer" /></Field>
-      <Field label="NCM começa com">{text('ncm_prefixo', { placeholder: 'Qualquer', maxLength: 8, numeric: true })}</Field>
-      <Field label="Produto"><CatalogPicker type="produto" value={draft.produto_id ? { id: String(draft.produto_id), nome: String(draft.produto_nome || `Produto ${draft.produto_id}`) } : null}
-        onChange={option => setDraft(current => ({ ...current, produto_id: option?.id ?? '', produto_nome: option?.nome ?? '' }))} placeholder="Qualquer" /></Field>
-
-      {section('ICMS')}
-      <Field label="Natureza da operação" className="sm:col-span-2">{text('natureza_operacao', { placeholder: 'A informada na nota', maxLength: 60 })}</Field>
-      <Field label="CFOP">{text('cfop', { placeholder: 'Do produto', maxLength: 4, numeric: true })}</Field>
-      <Field label="CSOSN (Simples)">{text('csosn', { placeholder: 'Do produto', maxLength: 3, numeric: true })}</Field>
-      <Field label="CST do ICMS (regime normal)">{text('cst_icms', { placeholder: 'Do produto', maxLength: 2, numeric: true })}</Field>
-      <Field label="Alíquota do ICMS (%)">{rate('aliquota_icms')}</Field>
-      <Field label="Redução da base do ICMS (%)">{rate('reducao_base_icms')}</Field>
-      <Field label="Código de benefício fiscal">{text('codigo_beneficio_fiscal', { placeholder: 'Do produto', maxLength: 10 })}</Field>
-
-      {section('ICMS-ST (substituto)')}
-      <Field label="MVA (%)">{rate('st_mva')}</Field>
-      <Field label="Alíquota interna (%)">{rate('st_aliquota')}</Field>
-      <Field label="Redução da base (%)">{rate('st_reducao_bc')}</Field>
-
-      {section('DIFAL (consumidor final de outro estado)')}
-      <label className="col-span-full flex items-center gap-2 text-sm"><Switch checked={Boolean(draft.difal)} onCheckedChange={set('difal')} /> Calcular o DIFAL</label>
-      {draft.difal ? <>
+  return <ErpFullForm open onOpenChange={value => { if (!value) onClose() }} title={draft.id ? 'Alterar regra fiscal' : 'Nova regra fiscal'}
+    saving={saving} error={error} enterSaves={false} onSubmit={save} saveLabel="Salvar regra" saveDisabled={String(draft.nome).trim().length < 2}>
+    <ErpFormSection title="Regra" aside={<ErpFormToggle label="Regra ativa" checked={Boolean(draft.ativo)} onChange={set('ativo')} />}>
+      <ErpFormGrid cols={4}>
+        <Field label="Nome" className="md:col-span-3">{text('nome', { maxLength: 120 })}</Field>
+        <Field label="Prioridade (menor vence no empate)">{text('prioridade', { numeric: true })}</Field>
+      </ErpFormGrid>
+    </ErpFormSection>
+    <ErpFormSection title="Quando vale">
+      <ErpFormGrid cols={3}>
+        <Field label="Operação"><ErpChoice label="Operação" value={String(draft.operacao)} onChange={set('operacao')} options={pairs(OPERATIONS)} /></Field>
+        <Field label="Destino"><ErpChoice label="Destino" value={String(draft.destino)} onChange={set('destino')} options={pairs(DESTINATIONS)} emptyLabel="Qualquer" /></Field>
+        <Field label="UF de destino">{text('uf_destino', { placeholder: 'Qualquer', maxLength: 2 })}</Field>
+        <Field label="Comprador"><ErpChoice label="Comprador" value={String(draft.contribuinte)} onChange={set('contribuinte')} options={pairs(BUYERS)} emptyLabel="Qualquer" /></Field>
+        <Field label="NCM começa com">{text('ncm_prefixo', { placeholder: 'Qualquer', maxLength: 8, numeric: true })}</Field>
+        <Field label="Produto"><CatalogPicker type="produto" value={draft.produto_id ? { id: String(draft.produto_id), nome: String(draft.produto_nome || `Produto ${draft.produto_id}`) } : null}
+          onChange={option => setDraft(current => ({ ...current, produto_id: option?.id ?? '', produto_nome: option?.nome ?? '' }))} placeholder="Qualquer" /></Field>
+      </ErpFormGrid>
+    </ErpFormSection>
+    <ErpFormSection title="ICMS">
+      <ErpFormGrid cols={4}>
+        <Field label="Natureza da operação" className="md:col-span-2">{text('natureza_operacao', { placeholder: 'A informada na nota', maxLength: 60 })}</Field>
+        <Field label="CFOP">{text('cfop', { placeholder: 'Do produto', maxLength: 4, numeric: true })}</Field>
+        <Field label="CSOSN (Simples)">{text('csosn', { placeholder: 'Do produto', maxLength: 3, numeric: true })}</Field>
+        <Field label="CST do ICMS (regime normal)">{text('cst_icms', { placeholder: 'Do produto', maxLength: 2, numeric: true })}</Field>
+        <Field label="Alíquota do ICMS (%)">{rate('aliquota_icms')}</Field>
+        <Field label="Redução da base do ICMS (%)">{rate('reducao_base_icms')}</Field>
+        <Field label="Código de benefício fiscal">{text('codigo_beneficio_fiscal', { placeholder: 'Do produto', maxLength: 10 })}</Field>
+      </ErpFormGrid>
+    </ErpFormSection>
+    <ErpFormSection title="ICMS-ST (substituto)">
+      <ErpFormGrid cols={3}>
+        <Field label="MVA (%)">{rate('st_mva')}</Field>
+        <Field label="Alíquota interna (%)">{rate('st_aliquota')}</Field>
+        <Field label="Redução da base (%)">{rate('st_reducao_bc')}</Field>
+      </ErpFormGrid>
+    </ErpFormSection>
+    <ErpFormSection title="DIFAL (consumidor final de outro estado)" aside={<ErpFormToggle label="Calcular o DIFAL" checked={Boolean(draft.difal)} onChange={set('difal')} />}>
+      {draft.difal ? <ErpFormGrid cols={3}>
         <Field label="Alíquota interna do destino (%)">{rate('aliquota_icms_uf_destino')}</Field>
         <Field label="Alíquota interestadual"><ErpChoice label="Alíquota interestadual" value={String(draft.aliquota_interestadual)} onChange={set('aliquota_interestadual')} options={pairs(INTERSTATE)} emptyLabel="Escolha" /></Field>
         <Field label="FCP do destino (%)">{rate('fcp_uf_destino')}</Field>
-      </> : null}
-
-      {section('IPI (NF-e)')}
-      <Field label="CST do IPI">{text('ipi_cst', { placeholder: 'Sem IPI', maxLength: 2, numeric: true })}</Field>
-      <Field label="Enquadramento">{text('ipi_enquadramento', { placeholder: '999', maxLength: 3, numeric: true })}</Field>
-      <Field label="Alíquota do IPI (%)">{rate('ipi_aliquota')}</Field>
-
-      {section('PIS e COFINS')}
-      <Field label="CST do PIS">{text('cst_pis', { placeholder: 'Do produto', maxLength: 2, numeric: true })}</Field>
-      <Field label="Alíquota do PIS (%)" className="sm:col-span-2">{rate('aliquota_pis')}</Field>
-      <Field label="CST da COFINS">{text('cst_cofins', { placeholder: 'Do produto', maxLength: 2, numeric: true })}</Field>
-      <Field label="Alíquota da COFINS (%)" className="sm:col-span-2">{rate('aliquota_cofins')}</Field>
-
-      {section('Reforma tributária e observações')}
-      <Field label="Classificação do IBS/CBS" className="col-span-full"><ErpTaxClassificationSelect documento="nfe" value={String(draft.ibscbs_classificacao)} onChange={set('ibscbs_classificacao')} emptyLabel="Do produto ou da empresa" /></Field>
-      <Field label="Informações complementares" className="col-span-full"><textarea className={`${inputClass} h-20 py-2`} maxLength={500} value={String(draft.informacoes_complementares)} onChange={event => set('informacoes_complementares')(event.target.value)} /></Field>
-      <div className="col-span-full"><DialogError error={error} /></div>
-    </div>
-    <DialogActions onCancel={onClose} onConfirm={() => void save()} saving={saving} label="Salvar regra" disabled={String(draft.nome).trim().length < 2} />
-  </DialogContent></Dialog>
+      </ErpFormGrid> : <p className="text-[14px] text-[#5f6670]">Esta regra não calcula o DIFAL.</p>}
+    </ErpFormSection>
+    <ErpFormSection title="IPI (NF-e)">
+      <ErpFormGrid cols={3}>
+        <Field label="CST do IPI">{text('ipi_cst', { placeholder: 'Sem IPI', maxLength: 2, numeric: true })}</Field>
+        <Field label="Enquadramento">{text('ipi_enquadramento', { placeholder: '999', maxLength: 3, numeric: true })}</Field>
+        <Field label="Alíquota do IPI (%)">{rate('ipi_aliquota')}</Field>
+      </ErpFormGrid>
+    </ErpFormSection>
+    <ErpFormSection title="PIS e COFINS">
+      <ErpFormGrid cols={4}>
+        <Field label="CST do PIS">{text('cst_pis', { placeholder: 'Do produto', maxLength: 2, numeric: true })}</Field>
+        <Field label="Alíquota do PIS (%)">{rate('aliquota_pis')}</Field>
+        <Field label="CST da COFINS">{text('cst_cofins', { placeholder: 'Do produto', maxLength: 2, numeric: true })}</Field>
+        <Field label="Alíquota da COFINS (%)">{rate('aliquota_cofins')}</Field>
+      </ErpFormGrid>
+    </ErpFormSection>
+    <ErpFormSection title="Reforma tributária e observações">
+      <ErpFormGrid cols={4}>
+        <Field label="Classificação do IBS/CBS" className="md:col-span-full"><ErpTaxClassificationSelect documento="nfe" value={String(draft.ibscbs_classificacao)} onChange={set('ibscbs_classificacao')} emptyLabel="Do produto ou da empresa" /></Field>
+        <Field label="Informações complementares" className="md:col-span-full"><textarea className={`${inputClass} h-20 py-2`} maxLength={500} value={String(draft.informacoes_complementares)} onChange={event => set('informacoes_complementares')(event.target.value)} /></Field>
+      </ErpFormGrid>
+    </ErpFormSection>
+  </ErpFullForm>
 }

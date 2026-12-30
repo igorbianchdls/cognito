@@ -302,7 +302,7 @@ async function main(){let before='';try{
   assert.equal(await balance(),initial);assert.equal((await call('obter_compra',{compra_id:purchase})).data.purchase.status,'confirmada')
   for(const treatment of ['abater','credito','reembolso']){
    const id=await mutate('criar_venda',{tipo:'venda',dados:{...commercial(true,product,'produto',1),cliente_id:stockCustomer}})
-   await mutate('confirmar_venda',{dados:{registro_id:id}})
+   await mutate('confirmar_venda',{dados:{registro_id:id,entregar_depois:true}})
    const reservation=(await sql('SELECT quantidade,status FROM erp.reservas_estoque WHERE empresa_id=$1 AND venda_id=$2',[company,id]))[0];assert.equal(Number(reservation.quantidade),1)
    const beforeSale=await balance();await mutate('atender_venda',{dados:{registro_id:id}});assert.equal(await balance(),beforeSale-1)
    const item=(await call('obter_venda',{venda_id:id})).data.items[0]

@@ -8,9 +8,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { Loader2, Plus, Trash2 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Switch } from '@/components/ui/switch'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/products/erp/frontend/components/FormDialog'
+import { ErpFormGrid, ErpFormSection, ErpFormToggle, ErpFullForm } from '@/products/erp/frontend/components/ErpFullForm'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { ErpSubTabs } from '@/products/erp/frontend/layout/ErpSubTabs'
 import { ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { ErpActionBar, ErpEmptyState, ErpFilterBar, ErpFilterField, ErpRowActions, ErpSegmentedField, ErpSelectField, ErpTotalsFooter } from '@/products/erp/frontend/components/ErpListControls'
 import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone'
@@ -73,8 +74,9 @@ export function CommissionsPage() {
   const total = (key: 'valor' | 'liberado' | 'pago' | 'a_pagar') => currency(sumMoney(summary.map(row => Number(row[key]))))
 
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
-    <ErpWorkspaceHeader section="Comissões e metas" title="Comissões" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
+    <ErpWorkspaceHeader section="Vendas" title="Comissões" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
     <ErpActionBar actions={tab === 'regras' ? [{ label: 'Nova regra', primary: true, icon: <Plus className="size-4" />, onClick: () => editRule() }] : []} />
+    <ErpSubTabs />
     <ErpFilterBar>
       <ErpSegmentedField label="Ver" value={tab} options={[['apagar', 'Comissões a pagar'], ['regras', 'Regras']]} onChange={setTab} />
       {tab === 'apagar' ? <>
@@ -153,30 +155,29 @@ function RuleDialog({ draft: initial, sellers, onClose, onSaved }: { draft: Rule
     finally { setSaving(false) }
   }
 
-  return <Dialog open onOpenChange={value => { if (!value) onClose() }}><DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto">
-    <DialogHeader><DialogTitle>{draft.id ? 'Editar regra de comissão' : 'Nova regra de comissão'}</DialogTitle></DialogHeader>
-    <div className="grid gap-4 py-2 md:grid-cols-2">
-      <Field label="Nome" className="md:col-span-2"><input className={inputClass} value={draft.nome} onChange={event => update({ nome: event.target.value })} /></Field>
-      <Field label="Vendedor"><NativeSelect label="Vendedor" value={draft.vendedor_id} onChange={vendedor_id => update({ vendedor_id })} options={sellers} placeholder="Todos os vendedores" /></Field>
-      <Field label="Percentual (%)"><input className={inputClass} inputMode="decimal" value={draft.percentual} onChange={event => update({ percentual: event.target.value })} /></Field>
-      <Field label="Vale para"><select aria-label="Vale para" className={inputClass} value={draft.alvo} onChange={event => update({ alvo: event.target.value as Target, item: null })}>
-        <option value="todos">Todas as vendas</option><option value="produto">Um produto</option><option value="servico">Um serviço</option><option value="categoria">Uma categoria de receita</option>
-      </select></Field>
-      <Field label="Base"><select aria-label="Base" className={inputClass} value={draft.base} onChange={event => update({ base: event.target.value as RuleDraft['base'] })}>
-        <option value="faturamento">Faturamento (na confirmação)</option><option value="recebimento">Recebimento (quando o cliente paga)</option>
-      </select></Field>
-      {draft.alvo !== 'todos' ? <Field label={draft.alvo === 'produto' ? 'Produto' : draft.alvo === 'servico' ? 'Serviço' : 'Categoria'} className="md:col-span-2">
-        <CatalogPicker key={draft.alvo} type={draft.alvo} label={draft.alvo} categoryType={draft.alvo === 'categoria' ? 'receita' : undefined} value={draft.item} onChange={item => update({ item })} />
-      </Field> : null}
-      <Field label="Vigência — início"><input type="date" className={inputClass} value={draft.vigencia_inicio} onChange={event => update({ vigencia_inicio: event.target.value })} /></Field>
-      <Field label="Vigência — fim"><input type="date" className={inputClass} value={draft.vigencia_fim} onChange={event => update({ vigencia_fim: event.target.value })} /></Field>
-      <label className="flex items-center gap-2 text-sm"><Switch checked={draft.ativo} onCheckedChange={ativo => update({ ativo })} />Ativa</label>
-      <div className="md:col-span-2"><DialogError error={error} /></div>
-    </div>
-    <DialogActions onCancel={onClose} onConfirm={() => void save()} saving={saving} label="Salvar regra"
-      disabled={!draft.nome.trim() || !(Number(toNumber(draft.percentual)) > 0) || (draft.alvo !== 'todos' && !draft.item)}
-      extra={draft.id ? <Button variant="ghost" className="text-rose-700" disabled={saving} onClick={() => void remove()}><Trash2 className="size-4" />Excluir</Button> : null} />
-  </DialogContent></Dialog>
+  return <ErpFullForm open onOpenChange={value => { if (!value) onClose() }} title={draft.id ? 'Editar regra de comissão' : 'Nova regra de comissão'}
+    saving={saving} error={error} enterSaves={false} onSubmit={save} saveLabel="Salvar regra"
+    saveDisabled={!draft.nome.trim() || !(Number(toNumber(draft.percentual)) > 0) || (draft.alvo !== 'todos' && !draft.item)}
+    footerExtra={draft.id ? <Button type="button" variant="ghost" className="text-rose-700" disabled={saving} onClick={() => void remove()}><Trash2 className="size-4" />Excluir</Button> : null}>
+    <ErpFormSection title="Regra" aside={<ErpFormToggle label="Ativa" checked={draft.ativo} onChange={ativo => update({ ativo })} />}>
+      <ErpFormGrid cols={4}>
+        <Field label="Nome" className="md:col-span-2"><input className={inputClass} value={draft.nome} onChange={event => update({ nome: event.target.value })} /></Field>
+        <Field label="Vendedor"><NativeSelect label="Vendedor" value={draft.vendedor_id} onChange={vendedor_id => update({ vendedor_id })} options={sellers} placeholder="Todos os vendedores" /></Field>
+        <Field label="Percentual (%)"><input className={inputClass} inputMode="decimal" value={draft.percentual} onChange={event => update({ percentual: event.target.value })} /></Field>
+        <Field label="Vale para"><select aria-label="Vale para" className={inputClass} value={draft.alvo} onChange={event => update({ alvo: event.target.value as Target, item: null })}>
+          <option value="todos">Todas as vendas</option><option value="produto">Um produto</option><option value="servico">Um serviço</option><option value="categoria">Uma categoria de receita</option>
+        </select></Field>
+        <Field label="Base"><select aria-label="Base" className={inputClass} value={draft.base} onChange={event => update({ base: event.target.value as RuleDraft['base'] })}>
+          <option value="faturamento">Faturamento (na confirmação)</option><option value="recebimento">Recebimento (quando o cliente paga)</option>
+        </select></Field>
+        {draft.alvo !== 'todos' ? <Field label={draft.alvo === 'produto' ? 'Produto' : draft.alvo === 'servico' ? 'Serviço' : 'Categoria'} className="md:col-span-2">
+          <CatalogPicker key={draft.alvo} type={draft.alvo} label={draft.alvo} categoryType={draft.alvo === 'categoria' ? 'receita' : undefined} value={draft.item} onChange={item => update({ item })} />
+        </Field> : null}
+        <Field label="Vigência — início"><input type="date" className={inputClass} value={draft.vigencia_inicio} onChange={event => update({ vigencia_inicio: event.target.value })} /></Field>
+        <Field label="Vigência — fim"><input type="date" className={inputClass} value={draft.vigencia_fim} onChange={event => update({ vigencia_fim: event.target.value })} /></Field>
+      </ErpFormGrid>
+    </ErpFormSection>
+  </ErpFullForm>
 }
 
 function PayDialog({ row, until, accounts, onClose, onPaid }: { row: Summary; until: string; accounts: Option[]; onClose: () => void; onPaid: () => void }) {

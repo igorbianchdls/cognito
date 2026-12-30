@@ -42,7 +42,7 @@ export function SaleEditorDialog({ editorOpen, setEditorOpen, isQuote, editingSa
   catalogs: Catalogs; setCatalogs: Dispatch<SetStateAction<Catalogs>>; saving: boolean; saveSale: (again?: boolean, requestRelease?: boolean) => Promise<void>; releaseAvailable?: boolean; form: SaleForm;
   /** Troca entre orçamento e venda avulsa; "recorrente" leva ao cadastro de contrato. */
   onChangeType: (type: 'orcamento' | 'venda' | 'recorrente') => void; error?: string | null;
-  /** Tipo padrão dos itens novos e do título; cada linha pode ser produto ou serviço. */
+  /** Tipo padrão dos itens novos; cada linha pode ser produto ou serviço. */
   itemType?: 'produto' | 'servico';
 }) {
   const { extras, setExtras, customerId, sellerId, setSellerId, number, setNumber, saleDate, setSaleDate, competence, setCompetence, validity, setValidity, deliveryForecast, setDeliveryForecast, categoryId, setCategoryId, costCenterId, setCostCenterId, items, setItems, discountType, setDiscountType, discount, setDiscount, freight, setFreight, installments, setInstallments, billingEmails, setBillingEmails, billingWhatsapp, setBillingWhatsapp, notes, setNotes, subtotal, appliedDiscount, discountError, total, selectCustomer, selectCatalogItem, changeInstallmentCount } = form;
@@ -84,13 +84,12 @@ export function SaleEditorDialog({ editorOpen, setEditorOpen, isQuote, editingSa
 
   const updateItem = (rowId: string, patch: Partial<SaleItem>) => setItems(current => current.map(row => row.rowId === rowId ? { ...row, ...patch } : row));
   const typeValue = isQuote ? 'orcamento' : 'venda';
-  const kind = itemType === 'servico' ? 'de serviço' : 'de produto';
-  const title = `${editingSale ? (isQuote ? 'Editar orçamento' : 'Editar venda') : (isQuote ? 'Novo orçamento' : 'Nova venda')} ${kind}`;
+  const title = `${editingSale ? (isQuote ? 'Editar orçamento' : 'Editar venda') : (isQuote ? 'Novo orçamento' : 'Nova venda')}`;
   const situations: Array<[string, string]> = isQuote ? [['em_andamento', 'Em andamento']] : [['aprovado', 'Aprovado'], ['em_andamento', 'Em andamento']];
 
   return <ErpFullForm open={editorOpen} onOpenChange={setEditorOpen} title={title} number={number || (editingSale ? '' : null)} saving={saving}
     error={error || discountError || tableError || null}
-    subtitle={isQuote ? 'Orçamentos não movimentam financeiro nem estoque' : extras.situacao === 'aprovado' && !editingSale ? 'Ao salvar, a venda é confirmada e gera as contas a receber' : 'A confirmação gera as contas a receber'}
+    subtitle={isQuote ? 'Orçamentos não movimentam financeiro nem estoque' : extras.situacao === 'aprovado' && !editingSale ? `Ao salvar, a venda é confirmada, gera as contas a receber${hasProducts ? extras.entregarDepois ? ' e reserva o estoque' : ' e dá baixa no estoque' : ''}` : 'A confirmação gera as contas a receber'}
     onSubmit={() => saveSale(false)} saveLabel={editingSale ? 'Salvar alterações' : 'Salvar'}
     saveMenu={[...(releaseAvailable ? [{ label: 'Salvar e pedir liberação do desconto', onSelect: () => void saveSale(false, true) }] : []),
       ...(editingSale ? [] : [{ label: isQuote ? 'Salvar e criar outro' : 'Salvar e criar outra', onSelect: () => void saveSale(true) }])]}>
@@ -98,10 +97,13 @@ export function SaleEditorDialog({ editorOpen, setEditorOpen, isQuote, editingSa
       <div className="mb-4 flex flex-wrap items-end gap-6">
         <ErpFormField label="Tipo da venda"><ErpFormSegmented ariaLabel="Tipo da venda" value={typeValue} disabled={Boolean(editingSale)}
           options={[['orcamento', 'Orçamento'], ['venda', 'Venda avulsa'], ['recorrente', 'Venda recorrente (contrato)']]} onChange={value => onChangeType(value as 'orcamento' | 'venda' | 'recorrente')} /></ErpFormField>
-        <ErpFormField label="Situação da negociação" required help={isQuote ? 'Orçamentos começam em andamento; aprove ou recuse pela lista.' : '"Aprovado" confirma a venda ao salvar (gera contas a receber e reserva estoque). "Em andamento" salva sem confirmar.'}>
+        <ErpFormField label="Situação da negociação" required help={isQuote ? 'Orçamentos começam em andamento; aprove ou recuse pela lista.' : '"Aprovado" confirma a venda ao salvar (gera contas a receber e dá baixa no estoque). "Em andamento" salva sem confirmar.'}>
           <select className="erp-field w-48" value={isQuote ? 'em_andamento' : extras.situacao} disabled={isQuote || Boolean(editingSale)} onChange={event => setExtra('situacao', event.target.value as typeof extras.situacao)}>
             {situations.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
         </ErpFormField>
+        {hasProducts && !isQuote && !editingSale && extras.situacao === 'aprovado' ? <label className="flex items-center gap-2 pb-2.5 text-[14px] text-[#1f2328]">
+          <input type="checkbox" className="size-4" checked={extras.entregarDepois} onChange={event => setExtra('entregarDepois', event.target.checked)} />
+          Entregar depois<span className="text-[13px] text-[#5f6670]">(reserva agora; a baixa no estoque é na entrega)</span></label> : null}
       </div>
       <ErpFormGrid cols={4}>
         <ErpFormField label={isQuote ? 'Número do orçamento' : 'Número da venda'} help="Deixe em branco para numerar automaticamente.">

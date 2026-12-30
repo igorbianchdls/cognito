@@ -24,7 +24,7 @@ export function AuthorizationsPage() {
     setDecidindo(null); atualizar(); historico.reload()
   }
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
-    <ErpWorkspaceHeader section="PDV" title="Autorizações e histórico" menuItems={[{ label: 'Atualizar dados', onSelect: () => { atualizar(); historico.reload() } }]} />
+    <ErpWorkspaceHeader section="Frente de caixa" title="Autorizações e histórico" menuItems={[{ label: 'Atualizar dados', onSelect: () => { atualizar(); historico.reload() } }]} />
     <ErrorBanner error={erro ?? pedidos.error ?? historico.error} />
     <section aria-label="Pedidos aguardando" className="grid gap-3 px-5 py-5 md:px-8 lg:px-10"><h2 className="text-[15px] font-semibold">Aguardando a sua resposta</h2>
       {pedidos.data?.registros.length ? pedidos.data.registros.map(e => <div key={e.id} className="flex flex-wrap items-center gap-3 rounded-md border border-amber-200 bg-amber-50 p-4"><div className="min-w-[220px] flex-1"><p className="font-medium">{EVENTOS[e.tipo] ?? e.tipo}{e.venda ? ` ${e.venda}` : ''}</p><p className="text-sm text-gray-700">{resumoDoEvento(e)}</p><p className="text-xs text-gray-500">{e.pessoa}, {e.caixa} · {dataHora(e.criado_em)}</p></div>

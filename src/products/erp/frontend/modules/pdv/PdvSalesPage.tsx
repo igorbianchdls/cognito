@@ -17,7 +17,7 @@ export function PdvSalesPage() {
   const params = useSearchParams(), [filtro, setFiltro] = useState({ busca: '', resolver: params.get('resolver') === '1' ? 1 : 0, turno: params.get('turno') ?? '', pagina: 1 }), [aberta, setAberta] = useState<string | null>(null)
   const { data, loading, error, reload } = useLista<{ registros: VendaDoPdv[]; tem_mais: boolean }>(endereco('/api/erp/pdv/vendas', filtro))
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
-    <ErpWorkspaceHeader section="PDV" title="Vendas do PDV" menuItems={[{ label: 'Atualizar dados', onSelect: reload }]} />
+    <ErpWorkspaceHeader section="Frente de caixa" title="Vendas da frente de caixa" menuItems={[{ label: 'Atualizar dados', onSelect: reload }]} />
     <ErpFilterBar><ErpSegmentedField label="Mostrar" value={filtro.resolver ? 'resolver' : 'todas'} options={[['todas', 'Todas'], ['resolver', 'A resolver']]} onChange={v => setFiltro({ ...filtro, resolver: v === 'resolver' ? 1 : 0, pagina: 1 })} />
       <ErpSearchField label="Pesquisar" placeholder="Número ou cliente" value={filtro.busca} onChange={busca => setFiltro({ ...filtro, busca, pagina: 1 })} /></ErpFilterBar>
     {filtro.turno ? <p className="px-5 pt-3 text-sm text-gray-600 md:px-8 lg:px-10">Só as vendas do turno {filtro.turno}. <button type="button" className="text-[#245ea6] hover:underline" onClick={() => setFiltro({ ...filtro, turno: '', pagina: 1 })}>Ver todas</button></p> : null}

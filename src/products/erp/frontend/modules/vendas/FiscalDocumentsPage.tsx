@@ -2,133 +2,127 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ChevronLeft, ChevronRight, Download, Loader2, Send } from 'lucide-react'
+import { Download, Loader2, Plus, Send } from 'lucide-react'
 
 import { Checkbox } from '@/components/ui/checkbox'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/products/erp/frontend/components/FormDialog'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { useErpPrompt } from '@/products/erp/frontend/components/ErpConfirmation'
-import { ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
-import { ErpActionBar, ErpEmptyState, ErpFilterBar, ErpFilterField, ErpRowActions, ErpSearchField, ErpSelectField } from '@/products/erp/frontend/components/ErpListControls'
+import { ErpKpiCards, ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { ErpActionBar, ErpEmptyState, ErpFilterBar, ErpMonthField, ErpRowActions, ErpSearchField, ErpSelectField, monthBounds } from '@/products/erp/frontend/components/ErpListControls'
 import { ErpListPagination } from '@/products/erp/frontend/components/ErpListPagination'
-import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone'
+import { useErpAccess } from '@/products/erp/frontend/hooks/useErpAccess'
+import { erpClientMonthStart } from '@/products/erp/frontend/services/erpTimeZone'
+import { listKpiCards, type KpiValues } from '@/products/erp/shared/listKpis'
+import { NOTE_TYPE_LABEL, noteStatusLabel, noteStatusTone } from '@/products/erp/shared/saleNotes'
 import { DialogActions, DialogError, ErrorBanner, currency, dateLabel, erpJson, errorMessage } from './commercialUi'
+import { saleRoute, saleSummaryRoute } from './salesRoutes'
+import { useNoteEmail } from './useNoteEmail'
 
 type Doc = { id: string; tipo: 'nfse' | 'nfe' | 'nfce'; direcao: 'saida' | 'entrada'; finalidade: string; modo_operacao: 'real' | 'simulacao'; numero: string | null; serie: string | null
-  status: string; chave_acesso: string | null; valor_total: number | null; venda_id: string | null; compra_id: string | null; data: string; contraparte: string | null; email: string | null; erro_mensagem: string | null }
-type Summary = { emitidas: number; com_erro: number; em_andamento: number; rascunhos: number; total_emitido: number }
+  status: string; chave_acesso: string | null; valor_total: number | null; venda_id: string | null; venda_numero: string | null; compra_id: string | null; data: string; contraparte: string | null; email: string | null; erro_mensagem: string | null }
 type Eligible = { id: string; numero: string; data_venda: string; total: number; cliente: string | null }
 type BatchResult = { venda_id: string; nota_id: string | null; status: 'emitida' | 'aguardando' | 'falha'; mensagem: string }
 
-const TYPES: Array<[string, string]> = [['nfse', 'NFS-e'], ['nfe', 'NF-e'], ['nfce', 'NFC-e']]
 const DIRECTIONS: Array<[string, string]> = [['saida', 'Emitidas pela empresa'], ['entrada', 'Recebidas / compras']]
-const STATUSES: Array<[string, string]> = [['emitida', 'Emitida'], ['aguardando_retorno', 'Aguardando retorno'], ['falha', 'Com erro'], ['rascunho', 'Rascunho'], ['cancelada', 'Cancelada']]
-const STATUS_TONE: Record<string, 'success' | 'warning' | 'danger' | 'default'> = { emitida: 'success', cancelada: 'danger', falha: 'danger', rejeitada: 'danger', aguardando_retorno: 'warning', rascunho: 'default' }
-const STATUS_LABEL: Record<string, string> = { emitida: 'Emitida', cancelada: 'Cancelada', falha: 'Com erro', rejeitada: 'Rejeitada', aguardando_retorno: 'Aguardando retorno', rascunho: 'Rascunho', processando: 'Processando' }
-const monthShift = (month: string, delta: number) => { const [y, m] = month.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + delta, 1)); return d.toISOString().slice(0, 7) }
-const monthEnd = (month: string) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).toISOString().slice(0, 10)
-const kind = (doc: Doc) => `${doc.tipo === 'nfse' ? 'NFS-e' : doc.tipo === 'nfce' ? 'NFC-e' : 'NF-e'}${doc.finalidade === 'devolucao' ? ' de devolução' : ''}`
+const SCREENS = { todas: 'Todas as notas', nfe: 'Notas fiscais de produto', nfce: 'Notas fiscais ao consumidor' } as const
+const typeLabel = (doc: Doc) => `${NOTE_TYPE_LABEL[doc.tipo]}${doc.finalidade === 'devolucao' ? ' de devolução' : ''}`
+const finished = (doc: Doc) => ['emitida', 'cancelada'].includes(doc.status)
 function files(doc: Doc) {
-  if (!['emitida', 'cancelada'].includes(doc.status) || doc.direcao !== 'saida') return []
+  if (!finished(doc) || doc.direcao !== 'saida') return []
   if (doc.tipo === 'nfse') return [['PDF', `/api/erp/notas-servico/${doc.id}/pdf`], ...(doc.modo_operacao === 'real' || doc.status === 'emitida' ? [['XML', `/api/erp/notas-servico/${doc.id}/xml`]] : [])]
   return doc.modo_operacao === 'real' ? [['DANFE', `/api/erp/notas-produto/${doc.id}/danfe`], ['XML', `/api/erp/notas-produto/${doc.id}/xml`]] : []
 }
-const screenOf = (doc: Doc) => doc.tipo === 'nfse' ? '/erp/vendas/notas-fiscais' : doc.direcao === 'entrada' && doc.finalidade !== 'devolucao' ? '/erp/compras/notas-compra' : doc.compra_id ? '/erp/compras/pedidos-compra' : '/erp/vendas/pedidos'
+/** Onde a nota é tratada: a venda dela, a tela da NFS-e ou a compra. */
+const screenOf = (doc: Doc) => doc.tipo === 'nfse' ? `/erp/vendas/notas-fiscais?nota_id=${doc.id}` : doc.direcao === 'entrada' && doc.finalidade !== 'devolucao' ? '/erp/compras/notas-compra'
+  : doc.compra_id ? '/erp/compras/pedidos-compra' : doc.venda_id ? saleSummaryRoute(doc.venda_id) : saleRoute('venda')
 
-// Todas as notas fiscais num lugar: NFS-e, NF-e, NFC-e (inclusive devoluções) e notas de compra, com filtros, arquivos,
-// envio por e-mail, emissão de NF-e em lote e o pacote do mês para o contador.
-/** `productOnly`: a aba Notas fiscais de produto (menu Produtos) mostra só NF-e e NFC-e emitidas pela empresa. */
-export function FiscalDocumentsPage({ productOnly = false }: { productOnly?: boolean } = {}) {
-  const [month, setMonth] = useState(erpClientToday().slice(0, 7))
-  const [filters, setFilters] = useState({ tipo: productOnly ? 'produto' : '', direcao: productOnly ? 'saida' : '', status: '', busca: '' })
+// As notas da empresa com a mesma cara em todas as abas: mês, busca, totais em reais por situação, a venda de cada nota
+// e o motivo da falha à vista. `kind`: "todas" (com as de compra e o pacote do contador), só NF-e ou só NFC-e.
+export function FiscalDocumentsPage({ kind = 'todas' }: { kind?: keyof typeof SCREENS } = {}) {
+  const all = kind === 'todas'
+  const [month, setMonth] = useState(() => erpClientMonthStart())
+  const [direction, setDirection] = useState(all ? '' : 'saida')
+  const [query, setQuery] = useState('')
+  const [kpi, setKpi] = useState('todos')
+  const [kpis, setKpis] = useState<KpiValues | null>(null)
   const [page, setPage] = useState(1)
   const [records, setRecords] = useState<Doc[]>([])
-  const [summary, setSummary] = useState<Summary | null>(null)
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [batch, setBatch] = useState(false)
-  const prompt = useErpPrompt()
+  const canManage = useErpAccess().can('erp.vendas.gerenciar')
+  const emailNote = useNoteEmail()
   const router = useRouter()
   const download = (url: string) => { window.open(url, '_blank', 'noopener') }
 
   const load = useCallback(async () => {
     setLoading(true); setError(null)
-    const params = new URLSearchParams({ inicio: `${month}-01`, fim: monthEnd(month), pagina: String(page), por_pagina: '50' })
-    for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value)
-    try { const result = await erpJson<{ records: Doc[]; total: number; summary: Summary }>(`/api/erp/documentos-fiscais?${params}`); setRecords(result.records); setTotal(result.total); setSummary(result.summary) }
+    const range = monthBounds(month)
+    const params = new URLSearchParams({ inicio: range.start, fim: range.end, pagina: String(page), por_pagina: '50' })
+    if (!all) params.set('tipo', kind)
+    if (direction) params.set('direcao', direction)
+    if (query) params.set('busca', query)
+    if (kpi !== 'todos') params.set('kpi', kpi)
+    try { const result = await erpJson<{ records: Doc[]; total: number; kpis: KpiValues }>(`/api/erp/documentos-fiscais?${params}`); setRecords(result.records); setTotal(result.total); setKpis(result.kpis) }
     catch (loadError) { setError(errorMessage(loadError, 'Não foi possível carregar as notas.')) }
     finally { setLoading(false) }
-  }, [month, filters, page])
+  }, [month, all, kind, direction, query, kpi, page])
   useEffect(() => { void load() }, [load])
-  const setFilter = (key: keyof typeof filters) => (value: string) => { setFilters(current => ({ ...current, [key]: value })); setPage(1) }
 
   async function email(doc: Doc) {
-    const to = await prompt({ title: `Enviar ${kind(doc)} ${doc.numero ?? ''} por e-mail`, description: 'Vão anexados o PDF e o XML da nota.', inputLabel: 'E-mail do destinatário', type: 'text', minimumLength: 5, maximum: 254,
-      defaultValue: doc.email ?? '', details: `${doc.contraparte ?? ''} · ${currency(doc.valor_total)}`, confirmLabel: 'Enviar' })
-    if (!to) return
     setError(null); setNotice(null)
-    try { const result = await erpJson<{ para: string }>(`/api/erp/documentos-fiscais/${doc.id}/email`, { method: 'POST', body: { para: to.trim() } }); setNotice(`Nota enviada para ${result.para}.`) }
+    try { const sent = await emailNote({ ...doc, rotulo: typeLabel(doc), valor: doc.valor_total, cliente: doc.contraparte ?? '', email: doc.email ?? '' }); if (sent) setNotice(sent) }
     catch (sendError) { setError(errorMessage(sendError, 'Não foi possível enviar o e-mail.')) }
   }
 
-  const cards: Array<[string, string, string]> = summary ? [['Emitidas no mês', String(summary.emitidas), 'emitida'], ['Total emitido', currency(summary.total_emitido), ''],
-    ['Em andamento', String(summary.em_andamento), 'aguardando_retorno'], ['Com erro', String(summary.com_erro), 'falha'], ['Rascunhos', String(summary.rascunhos), 'rascunho']] : []
+  const packageMonth = monthBounds(month).start.slice(0, 7)
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
-    <ErpWorkspaceHeader section={productOnly ? 'Produtos' : 'Configurações'} title={productOnly ? 'Notas fiscais de produto' : 'Todas as notas'} menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }, { label: 'Configurar notas fiscais', onSelect: () => router.push('/configuracoes?secao=notas') }]} />
+    <ErpWorkspaceHeader section="Notas fiscais" title={SCREENS[kind]} menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }, { label: 'Configurar notas fiscais', onSelect: () => router.push('/configuracoes?secao=notas') }]} />
     <ErpActionBar actions={[
-      { label: 'Emitir NF-e em lote', primary: true, icon: <Send className="size-4" />, onClick: () => setBatch(true) },
-      ...(productOnly ? [] : [{ label: 'Pacote do contador', icon: <Download className="size-4" />, onClick: () => download(`/api/erp/documentos-fiscais/pacote-contador?mes=${month}`) }]),
+      ...(canManage ? [{ label: 'Nova venda', primary: true, icon: <Plus className="size-4" />, onClick: () => router.push(`${saleRoute('venda')}?novo=venda`) },
+        { label: `Emitir ${kind === 'nfce' ? 'NFC-e' : 'NF-e'} em lote`, icon: <Send className="size-4" />, onClick: () => setBatch(true) }] : []),
+      ...(all ? [{ label: 'Pacote do contador', icon: <Download className="size-4" />, onClick: () => download(`/api/erp/documentos-fiscais/pacote-contador?mes=${packageMonth}`) }] : []),
     ]} />
     <ErpFilterBar>
-      <ErpFilterField label="Mês"><div className="erp-period">
-        <button type="button" className="erp-period-arrow" aria-label="Mês anterior" onClick={() => { setMonth(monthShift(month, -1)); setPage(1) }}><ChevronLeft className="size-4" /></button>
-        <span className="erp-period-month">{month.slice(5)}/{month.slice(0, 4)}</span>
-        <button type="button" className="erp-period-arrow" aria-label="Próximo mês" onClick={() => { setMonth(monthShift(month, 1)); setPage(1) }}><ChevronRight className="size-4" /></button>
-      </div></ErpFilterField>
-      {productOnly ? <ErpSelectField label="Tipo" value={filters.tipo === 'produto' ? '' : filters.tipo} options={TYPES.filter(([id]) => id !== 'nfse')} onChange={value => setFilter('tipo')(value || 'produto')} allLabel="NF-e e NFC-e" /> : <>
-        <ErpSelectField label="Tipo" value={filters.tipo} options={TYPES} onChange={setFilter('tipo')} allLabel="Todos" />
-        <ErpSelectField label="Direção" value={filters.direcao} options={DIRECTIONS} onChange={setFilter('direcao')} allLabel="Todas" />
-      </>}
-      <ErpSelectField label="Situação" value={filters.status} options={STATUSES} onChange={setFilter('status')} allLabel="Todas" />
-      <ErpSearchField value={filters.busca} onChange={setFilter('busca')} label="Pesquisar notas" placeholder="Número, chave ou cliente" />
+      <ErpMonthField month={month} onChange={value => { setMonth(value); setPage(1) }} />
+      {all ? <ErpSelectField label="Direção" value={direction} options={DIRECTIONS} onChange={value => { setDirection(value); setPage(1) }} allLabel="Emitidas e recebidas" /> : null}
+      <ErpSearchField value={query} onChange={value => { setQuery(value); setPage(1) }} placeholder="Número, venda ou cliente" />
     </ErpFilterBar>
-    {cards.length ? <div className="mx-5 mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5 md:mx-8 lg:mx-10">{cards.map(([title, value, status]) =>
-      <button key={title} type="button" disabled={!status} onClick={() => setFilter('status')(filters.status === status ? '' : status)}
-        className={`rounded-md border p-3 text-left ${filters.status && filters.status === status ? 'border-[#9fbf00] bg-[#f7fde0]' : 'border-[#e7e7e4]'} ${status ? 'hover:bg-[#fbfbfa]' : 'cursor-default'}`}>
-        <div className="text-xs text-gray-500">{title}</div><div className="text-lg font-semibold tabular-nums">{value}</div></button>)}</div> : null}
+    <ErpKpiCards loading={!kpis} activeId={kpi} onSelect={id => { setKpi(id); setPage(1) }} cards={listKpiCards('notas', kpis).map(card => ({ ...card, value: currency(card.amount) }))} />
     {notice ? <div role="status" className="mx-5 mt-3 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 md:mx-8 lg:mx-10">{notice}</div> : null}
     <ErrorBanner error={error} />
-    <div className="min-w-0 overflow-x-auto"><Table className="erp-workspace-table mt-3 min-w-[920px] border-b border-[#e7e7e4]">
-      <TableHeader><TableRow className="bg-[#fbfbfa] hover:bg-[#fbfbfa]"><TableHead>Data</TableHead><TableHead>Nota</TableHead><TableHead className="erp-table-identity-heading">Contraparte</TableHead><TableHead className="text-right">Valor</TableHead><TableHead>Situação</TableHead><TableHead className="w-28" /></TableRow></TableHeader>
+    <div className="min-w-0 overflow-x-auto"><Table className="erp-workspace-table mt-3 min-w-[960px] border-b border-[#e7e7e4]">
+      <TableHeader><TableRow className="bg-[#fbfbfa] hover:bg-[#fbfbfa]"><TableHead>Data</TableHead><TableHead>Número</TableHead><TableHead>Venda</TableHead><TableHead className="erp-table-identity-heading">{all ? 'Cliente ou fornecedor' : 'Cliente'}</TableHead><TableHead className="text-right">Valor (R$)</TableHead><TableHead>Situação</TableHead><TableHead className="erp-col-actions w-32" /></TableRow></TableHeader>
       <TableBody>
-        {loading ? <TableRow><TableCell colSpan={6} className="h-28 text-center"><Loader2 className="mx-auto size-5 animate-spin" /></TableCell></TableRow>
-          : records.length === 0 ? <TableRow><TableCell colSpan={6}><ErpEmptyState title="Nenhuma nota neste mês" description="Mude o mês ou os filtros." /></TableCell></TableRow>
-          : records.map(doc => <TableRow key={doc.id}>
-            <TableCell>{dateLabel(doc.data)}</TableCell>
-            <TableCell><div className="font-medium">{kind(doc)} {doc.numero ?? '—'}{doc.serie ? `-${doc.serie}` : ''}</div>
-              <div className="text-xs text-gray-500">{doc.direcao === 'entrada' ? 'Entrada' : 'Saída'}{doc.modo_operacao === 'simulacao' ? ' · simulada, sem validade fiscal' : ''}</div></TableCell>
+        {loading ? <TableRow><TableCell colSpan={7} className="h-28 text-center"><Loader2 className="mx-auto size-5 animate-spin" /></TableCell></TableRow>
+          : records.length === 0 ? <TableRow><TableCell colSpan={7}><ErpEmptyState title="Nenhuma nota neste mês" description="Mude o mês ou os filtros." /></TableCell></TableRow>
+          : records.map(doc => { const failed = noteStatusTone(doc.status) === 'danger'; return <TableRow key={doc.id} className={failed ? 'erp-row-failed' : undefined}>
+            <TableCell className="whitespace-nowrap">{dateLabel(doc.data)}</TableCell>
+            <TableCell><div className="whitespace-nowrap font-medium">{typeLabel(doc)} {finished(doc) ? `${doc.numero ?? ''}${doc.serie ? `-${doc.serie}` : ''}` : ''}</div>
+              {doc.direcao === 'entrada' || doc.modo_operacao === 'simulacao' ? <div className="text-xs text-gray-500">{[doc.direcao === 'entrada' && 'Recebida', doc.modo_operacao === 'simulacao' && 'Simulada, sem validade fiscal'].filter(Boolean).join(' · ')}</div> : null}</TableCell>
+            <TableCell>{doc.venda_id ? <button type="button" className="erp-linkbtn whitespace-nowrap" onClick={() => router.push(saleSummaryRoute(doc.venda_id!))}>{doc.venda_numero ?? doc.venda_id}</button> : <span className="text-[#aaa]">—</span>}</TableCell>
             <TableCell>{doc.contraparte ?? '—'}</TableCell>
-            <TableCell className="text-right tabular-nums">{currency(doc.valor_total)}</TableCell>
-            <TableCell><span title={doc.erro_mensagem ?? ''}><ErpStatusBadge status={doc.status} label={STATUS_LABEL[doc.status] ?? doc.status.replaceAll('_', ' ')} tone={STATUS_TONE[doc.status] ?? 'default'} /></span></TableCell>
-            <TableCell className="text-right"><ErpRowActions items={[
-              { label: 'Abrir na tela de origem', onClick: () => router.push(screenOf(doc)) },
+            <TableCell className="text-right font-medium tabular-nums">{currency(doc.valor_total)}</TableCell>
+            <TableCell><ErpStatusBadge status={doc.status} label={noteStatusLabel(doc.status)} tone={noteStatusTone(doc.status)} />{failed && doc.erro_mensagem ? <p className="mt-1 max-w-[320px] text-[12px] leading-4 text-[#b3382f]">{doc.erro_mensagem}</p> : null}</TableCell>
+            <TableCell className="erp-col-actions text-right"><ErpRowActions items={[
+              { label: doc.tipo === 'nfse' ? 'Abrir nota' : doc.venda_id ? 'Abrir venda' : 'Abrir na tela de origem', onClick: () => router.push(screenOf(doc)) },
               ...files(doc).map(([name, url]) => ({ label: `Baixar ${name}`, onClick: () => download(url) })),
-              doc.modo_operacao === 'real' && doc.direcao === 'saida' && ['emitida', 'cancelada'].includes(doc.status) && { label: 'Enviar por e-mail', onClick: () => void email(doc) },
+              doc.modo_operacao === 'real' && doc.direcao === 'saida' && finished(doc) && { label: 'Enviar por e-mail', onClick: () => void email(doc) },
             ]} /></TableCell>
-          </TableRow>)}
+          </TableRow> })}
       </TableBody></Table></div>
     <ErpListPagination page={page} count={records.length} total={total} hasMore={page * 50 < total} loading={loading} onPage={setPage} />
-    {batch ? <BatchDialog onClose={() => setBatch(false)} onDone={() => void load()} /> : null}
+    {batch ? <BatchDialog initialModel={kind === 'nfce' ? 65 : 55} onClose={() => setBatch(false)} onDone={() => void load()} /> : null}
   </div>
 }
 
-function BatchDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+function BatchDialog({ initialModel, onClose, onDone }: { initialModel: 55 | 65; onClose: () => void; onDone: () => void }) {
   const [sales, setSales] = useState<Eligible[] | null>(null)
   const [picked, setPicked] = useState<Set<string>>(new Set())
-  const [modelo, setModelo] = useState<55 | 65>(55)
+  const [modelo, setModelo] = useState<55 | 65>(initialModel)
   const [query, setQuery] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -147,7 +141,7 @@ function BatchDialog({ onClose, onDone }: { onClose: () => void; onDone: () => v
     finally { setSaving(false) }
   }
   return <Dialog open onOpenChange={value => { if (!value && !saving) onClose() }}><DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
-    <DialogHeader><DialogTitle>Emitir NF-e em lote</DialogTitle></DialogHeader>
+    <DialogHeader><DialogTitle>Emitir notas em lote</DialogTitle></DialogHeader>
     {results ? <div className="grid gap-2 py-2">
       <p className="text-sm text-gray-600">{results.filter(item => item.status === 'emitida').length} autorizada(s), {results.filter(item => item.status === 'aguardando').length} aguardando a SEFAZ, {results.filter(item => item.status === 'falha').length} com erro.</p>
       {results.map(item => <div key={item.venda_id} className="flex items-start justify-between gap-3 rounded-md border border-[#e7e7e4] p-2 text-sm">

@@ -74,13 +74,13 @@ try{
   await page.getByText('Compra criada a partir da nota.').waitFor({timeout:20000});await shot('recebidas-importada')
   await page.getByLabel('Mostrar').selectOption('importadas');await linha('702').waitFor({state:'detached',timeout:10000});await linha('701').waitFor()
  })
- await passo('todas as notas: a nota de compra aparece; filtros por direção e tipo',async()=>{
+ await passo('todas as notas: a nota de compra aparece; filtros por direção e abas por tipo',async()=>{
   await page.goto(base+'/erp/vendas/documentos-fiscais');await page.waitForLoadState('networkidle')
   await linha('Fornecedor Tela SA').waitFor({timeout:15000});await shot('todas-lista')
   await page.getByLabel('Direção').selectOption('saida');await page.getByText('Nenhuma nota neste mês').waitFor()
   await page.getByLabel('Direção').selectOption('entrada');await linha('Fornecedor Tela SA').waitFor()
-  await page.getByLabel('Tipo').selectOption('nfse');await page.getByText('Nenhuma nota neste mês').waitFor()
-  await page.getByLabel('Tipo').selectOption('');await page.getByLabel('Direção').selectOption('');await linha('Fornecedor Tela SA').waitFor()
+  await page.goto(base+'/erp/vendas/notas-produto');await page.getByText('Nenhuma nota neste mês').waitFor()
+  await page.goto(base+'/erp/vendas/documentos-fiscais');await linha('Fornecedor Tela SA').waitFor()
  })
  await passo('todas as notas: pacote do contador baixa o zip do mês',async()=>{
   const resposta=page.context().waitForEvent('response',r=>r.url().includes('/documentos-fiscais/pacote-contador'),{timeout:20000})
@@ -103,7 +103,7 @@ try{
   const v=ok(await api('/api/erp/vendas',{method:'POST',headers:{'Idempotency-Key':randomUUID()},body:JSON.stringify({values:{cliente_id:Number(cliente.id),data_venda:hoje,data_vencimento:hoje,categoria_id:102,conta_financeira_id:101,itens:[{tipo:'produto',item_id:Number(produto.id),quantidade:2,valor_unitario:250}]}})}),'venda').record
   ok(await api(`/api/erp/vendas/${v.id}/confirmar`,{method:'POST',body:JSON.stringify({values:{expectedVersion:Number(v.versao)}})}),'confirmar')
   await page.goto(base+'/erp/vendas/pedidos');await page.waitForLoadState('networkidle')
-  await acao(v.numero,'Nota fiscal (NF-e)');await dialog().getByText('Cadeira da tela').waitFor({timeout:15000});await shot('nfe-previa')
+  await linha(v.numero).getByRole('button',{name:'Emitir NF-e'}).click();await page.getByRole('button',{name:'Nota fiscal',exact:true}).click();await page.getByRole('menuitem',{name:'Emitir NF-e ou NFC-e (produtos)'}).click();await dialog().last().getByText('Cadeira da tela').waitFor({timeout:15000});await shot('nfe-previa')
   await dialog().getByRole('button',{name:'Emitir NF-e',exact:true}).click()
   await dialog().getByText(/NF-e nº 1/).waitFor({timeout:20000});await dialog().getByRole('link',{name:'DANFE'}).waitFor();await shot('nfe-emitida')
   await dialog().getByRole('button',{name:'Carta de correção'}).click()

@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Loader2, Plus } from 'lucide-react'
 
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/products/erp/frontend/components/FormDialog'
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { ErpSubTabs } from '@/products/erp/frontend/layout/ErpSubTabs'
 import { ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { ErpActionBar, ErpEmptyState, ErpFilterBar, ErpRowActions, ErpSearchField, ErpSegmentedField, ErpSelectField } from '@/products/erp/frontend/components/ErpListControls'
 import {
@@ -56,8 +57,9 @@ export function PaymentMethodsPage() {
     && (situation === 'todas' || record.ativo === (situation === 'ativas'))) }, [kind, query, records, situation])
 
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
-    <ErpWorkspaceHeader section="Financeiro" title="Formas de pagamento" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
+    <ErpWorkspaceHeader section="Cadastros" title="Formas de pagamento" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
     <ErpActionBar actions={[{ label: 'Nova forma de pagamento', primary: true, icon: <Plus className="size-4" />, onClick: () => setEditing({ tipo: 'pix', ativo: true, repasse: 'unico', taxa_percentual: 0, taxa_fixa: 0, prazo_repasse_dias: 0 }) }]} />
+    <ErpSubTabs />
     <ErpFilterBar>
       <ErpSearchField label="Pesquisar" value={query} onChange={setQuery} placeholder="Nome da forma" />
       <ErpSelectField label="Tipo" value={kind} options={TYPES.map(item => [item.id, item.nome] as [string, string])} onChange={setKind} allLabel="Todos" />

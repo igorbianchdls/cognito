@@ -9,7 +9,7 @@ function nextSteps(tipo,id,dados){
   if(tipo==='venda')return [{label:'Confirmar venda',primary:true,run:()=>preview('confirmar_venda',{dados:{registro_id:id}})},view('obter_venda',{venda_id:id})];
   if(tipo==='orcamento'||tipo==='editar_venda'||tipo==='editar_orcamento')return [view('obter_venda',{venda_id:id})];
   if(tipo==='converter_orcamento')return [{label:'Confirmar venda',primary:true,run:()=>preview('confirmar_venda',{dados:{registro_id:id}})},{label:'Ver venda',run:()=>(open('obter_venda',withCompany({venda_id:id})))}];
-  if(tipo==='confirmar_venda')return [{label:'Atender venda',primary:true,run:()=>preview('atender_venda',{dados:{registro_id:id}})},view('obter_venda',{venda_id:id})];
+  if(tipo==='confirmar_venda')return [dados.entregar_depois?{label:'Registrar entrega',primary:true,run:()=>preview('atender_venda',{dados:{registro_id:id}})}:null,view('obter_venda',{venda_id:id})].filter(Boolean);
   if(tipo==='atender_venda'||tipo==='cancelar_venda')return [view('obter_venda',{venda_id:id})];
   if(/nota_servico$/.test(tipo)&&tipo!=='excluir_nota_servico'){const note=tipo==='nota_servico'?id:Number(dados.registro_id)||id;
     return [tipo==='nota_servico'||tipo==='editar_nota_servico'?{label:'Emitir',primary:true,run:()=>preview('emitir_nota_servico',{dados:{registro_id:note}})}:null,view('obter_nota_servico',{nota_id:note})].filter(Boolean)}

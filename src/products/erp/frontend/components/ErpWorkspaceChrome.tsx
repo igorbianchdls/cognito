@@ -167,7 +167,8 @@ export function ErpFilterButton({ active, onClick }: { active?: boolean; onClick
   )
 }
 
-export function ErpStatusBadge({ status, label: customLabel, tone }: { status: string; label?: string; tone?: 'default' | 'success' | 'warning' | 'danger' }) {
+/** `pill`: etiqueta larga e centralizada, para a coluna Situação das listas. */
+export function ErpStatusBadge({ status, label: customLabel, tone, pill }: { status: string; label?: string; tone?: 'default' | 'success' | 'warning' | 'danger'; pill?: boolean }) {
   const normalized = status.toLocaleLowerCase('pt-BR')
   const label: Record<string, string> = {
     aberto: 'Em aberto', parcial: 'Pago parcial', vencido: 'Vencido',
@@ -187,6 +188,7 @@ export function ErpStatusBadge({ status, label: customLabel, tone }: { status: s
   return (
     <span className={cn(
       'erp-workspace-status inline-flex items-center rounded px-2 text-[12px] font-normal',
+      pill && 'erp-status-pill',
       (tone ? tone === 'success' : ['pago', 'confirmada', 'aprovado', 'aprovada', 'atendido', 'emitida', 'concluida', 'ativo', 'convertido', 'compra', 'recebida', 'importada', 'normal', 'finalizado', 'finalizada', 'entrada', 'ajuste_entrada'].includes(normalized)) && 'bg-[#e4f6e7] text-[#21683a]',
       (tone ? tone === 'danger' : ['vencido', 'recusado', 'bloqueada', 'repor'].includes(normalized)) && 'bg-[#fbe9e7] text-[#9b392a]',
       !tone && ['parcial', 'em_execucao', 'parcialmente_recebida'].includes(normalized) && 'bg-[#e7f0fb] text-[#285d96]',

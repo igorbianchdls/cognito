@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { FileUp, Loader2, Plus, Scale, Trash2, Wand2 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/products/erp/frontend/components/FormDialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
   CatalogPicker, DialogActions, DialogError, Field, NativeSelect, currency, dateLabel, erpJson, errorMessage, inputClass, type Option,

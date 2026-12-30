@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/products/erp/frontend/components/FormDialog'
 import type { ClientePdv } from '@/products/erp/server/pdv/catalogo'
 import { limparDocumento, validCnpj, validCpf } from '@/products/erp/shared/cpfCnpj'
 import { discountAmount } from '@/products/erp/shared/erpMoney'
@@ -39,7 +39,7 @@ export function CustomerDialog({ cliente, documento, onClose, onSave }: { client
         <Field label="Nome"><input className={inputClass} autoFocus maxLength={200} value={novo.nome} onChange={e => setNovo({ ...novo, nome: e.target.value })} /></Field>
         <div className="grid gap-3 sm:grid-cols-2"><Field label="CPF ou CNPJ"><input className={inputClass} inputMode="numeric" value={novo.documento} onChange={e => setNovo({ ...novo, documento: e.target.value })} /></Field>
           <Field label="Celular"><input className={inputClass} inputMode="tel" maxLength={30} value={novo.celular} onChange={e => setNovo({ ...novo, celular: e.target.value })} /></Field></div>
-        <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setNovo(null)}>Voltar</Button><Button type="submit" disabled={salvando || novo.nome.trim().length < 2 || !valido(novo.documento)}>Cadastrar</Button></div>
+        <div className="erp-dialog-actions"><Button type="button" variant="outline" onClick={() => setNovo(null)}>Voltar</Button><Button type="submit" disabled={salvando || novo.nome.trim().length < 2 || !valido(novo.documento)}>Cadastrar</Button></div>
       </fieldset> : <>
         <Field label="Procurar cliente"><input className={inputClass} placeholder="Nome, documento ou celular" value={busca} onChange={e => { setBusca(e.target.value); setAchados(null) }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (achados?.length === 1) { setEscolhido(achados[0]); setBusca('') } } }} /></Field>
         {busca.trim().length > 1 && achados ? <ul className="max-h-52 overflow-y-auto rounded-md border">{achados.map(c => <li key={c.id}><button type="button" className="flex w-full justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-[#f4f4f1]" onClick={() => { setEscolhido({ id: c.id, nome: c.nome }); if (!doc && c.documento) setDoc(c.documento); setBusca('') }}><span>{c.nome}</span><span className="text-gray-500">{c.bloqueado ? 'bloqueado' : c.documento ?? c.celular}</span></button></li>)}
@@ -47,7 +47,7 @@ export function CustomerDialog({ cliente, documento, onClose, onSave }: { client
         <button type="button" className="w-fit text-sm text-[#245ea6] hover:underline" onClick={() => setNovo({ nome: /\d{4}/.test(busca) ? '' : busca.trim(), documento: doc, celular: '' })}>Cadastrar cliente novo</button>
       </>}
       <DialogError error={erro} />
-      {!novo ? <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>Cancelar</Button><Button type="submit" disabled={!valido(doc)}>Confirmar</Button></div> : null}
+      {!novo ? <div className="erp-dialog-actions"><Button type="button" variant="outline" onClick={onClose}>Cancelar</Button><Button type="submit" disabled={!valido(doc)}>Confirmar</Button></div> : null}
     </form></DialogContent></Dialog>
 }
 
@@ -61,7 +61,7 @@ export function DiscountDialog({ carrinho, produto, limite, onClose, onSave }: {
       <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tipo de desconto">{(['percentual', 'valor'] as const).map(t => <button key={t} type="button" role="radio" aria-checked={tipo === t} onClick={() => { setTipo(t); setTexto('') }} className={`h-10 rounded-md border text-sm ${tipo === t ? 'border-[#111] font-medium' : 'border-[#dfdfdc] text-gray-600'}`}>{t === 'percentual' ? 'Em %' : 'Em R$'}</button>)}</div>
       <Field label={tipo === 'percentual' ? 'Desconto (%)' : 'Desconto (R$)'}><input autoFocus className={`${inputClass} h-12 text-lg`} inputMode="decimal" value={texto} placeholder="0" onChange={e => setTexto(e.target.value)} /></Field>
       <p className="text-sm text-gray-600">{depois ? <>De {currency(depois.bruto)} por <strong>{currency(depois.total)}</strong>.</> : 'O desconto é maior que o valor.'}{depois && limite !== null && depois.percentual > limite + 1e-6 ? ` Acima do seu limite de ${String(limite).replace('.', ',')}%: o supervisor autoriza na hora de receber.` : ''}</p>
-      <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>Cancelar</Button><Button type="submit" disabled={valor === null}>Aplicar</Button></div>
+      <div className="erp-dialog-actions"><Button type="button" variant="outline" onClick={onClose}>Cancelar</Button><Button type="submit" disabled={valor === null}>Aplicar</Button></div>
     </form></DialogContent></Dialog>
 }
 

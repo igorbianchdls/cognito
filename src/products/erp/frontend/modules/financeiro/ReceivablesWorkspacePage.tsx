@@ -16,7 +16,7 @@ import { Banknote, FileSpreadsheet, Loader2, Plus, RotateCcw } from 'lucide-reac
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/products/erp/frontend/components/FormDialog'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ErpColumnSelector, useErpTableColumns } from '@/products/erp/frontend/components/ErpTableColumns'
@@ -26,7 +26,7 @@ import { parseErpResponse } from '@/products/erp/frontend/services/erpProfession
 import { FinancialInstallmentActions } from './FinancialInstallmentActions'
 import { DeleteFinancialTitleDialog, FinancialEntryForm } from './FinancialEntryForm'
 import { financeKpiCards, type FinanceKpi, type FinanceKpiValues } from '@/products/erp/shared/financeKpis'
-import { ErpActionBar, ErpRowActions, ErpFilterBar, monthBounds, ErpSelectField, ErpSelectionBar, ErpSelectionAction, ErpTotalsFooter, ErpMonthField, ErpSearchField, appendFilterParams, type ErpFilterValues, type ErpMoreFilter } from '@/products/erp/frontend/components/ErpListControls'
+import { ErpActionBar, ErpRowActions, ErpFilterBar, monthBounds, ErpSegmentedField, ErpSelectField, ErpSelectionBar, ErpSelectionAction, ErpTotalsFooter, ErpMonthField, ErpSearchField, appendFilterParams, type ErpFilterValues, type ErpMoreFilter } from '@/products/erp/frontend/components/ErpListControls'
 import { ErpKpiCards, ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { erpClientToday, erpClientMonthStart } from '@/products/erp/frontend/services/erpTimeZone'
 
@@ -48,8 +48,9 @@ async function parseResponse<T>(response: Response): Promise<T> {
   return parseErpResponse<T>(response)
 }
 
-/** `saleType`: a aba Parcelas a receber dos menus Produtos e Serviços mostra só as parcelas das vendas daquele tipo. */
-export function ReceivablesWorkspacePage({ saleType }: { saleType?: 'produto' | 'servico' } = {}) {
+/** `salesOnly`: a aba Parcelas a receber de Vendas, só com o que veio de vendas; `saleType` abre já filtrada (endereços antigos). */
+export function ReceivablesWorkspacePage({ salesOnly = false, saleType: initialSaleType = '' }: { salesOnly?: boolean; saleType?: '' | 'produto' | 'servico' } = {}) {
+  const [saleType, setSaleType] = useState(initialSaleType)
   const confirmAction = useErpConfirmation()
 
   const access = useErpAccess()
@@ -116,6 +117,7 @@ export function ReceivablesWorkspacePage({ saleType }: { saleType?: 'produto' | 
       appendFilterParams(params, moreFilters)
       if (account) params.set('filter.conta_financeira_id', account)
       if (kpi !== 'todos') params.set('filter.kpi', kpi)
+      if (salesOnly) params.set('filter.de_venda', 'sim')
       if (saleType) params.set('filter.tipo_item', saleType)
       const range = monthRange(period)
       params.set('filter.vencimento_inicio', range.start)
@@ -130,7 +132,7 @@ export function ReceivablesWorkspacePage({ saleType }: { saleType?: 'produto' | 
       setCatalogs(await parseResponse<Catalogs>(catalogsResponse))
     } catch (loadError) { setError(loadError instanceof Error ? loadError.message : 'Não foi possível carregar contas a receber.') }
     finally { setLoading(false) }
-  }, [deferredQuery, page, period, moreFilters, kpi, account, saleType])
+  }, [deferredQuery, page, period, moreFilters, kpi, account, saleType, salesOnly])
 
   useEffect(() => { void loadData() }, [loadData])
 
@@ -196,14 +198,15 @@ export function ReceivablesWorkspacePage({ saleType }: { saleType?: 'produto' | 
   const cashIn = Math.max(0, Number(paymentAmount || 0) + Number(interest || 0) + Number(fine || 0) - Number(discount || 0) - Number(fee || 0))
 
   return <div className="flex min-h-full flex-col bg-white">
-    <ErpWorkspaceHeader section={saleType === 'produto' ? 'Produtos' : saleType === 'servico' ? 'Serviços' : 'Financeiro'} title={saleType ? 'Parcelas a receber' : 'Contas a receber'} menuItems={[{ label: 'Atualizar dados', onSelect: () => void loadData() }, { label: 'Cadastro de categorias', onSelect: () => router.push('/erp/cadastros/categorias') }]} />
+    <ErpWorkspaceHeader section={salesOnly ? 'Vendas' : 'Financeiro'} title={salesOnly ? 'Parcelas a receber' : 'Contas a receber'} menuItems={[{ label: 'Atualizar dados', onSelect: () => void loadData() }, { label: 'Cadastro de categorias', onSelect: () => router.push('/erp/cadastros/categorias') }]} />
     <ErpActionBar actions={[
-      ...(!saleType && access.can('erp.financeiro.gerenciar') ? [{ label: 'Nova receita', primary: true, icon: <Plus className="size-4" />, onClick: () => { setError(null); setIncomeOpen(true) } }] : []),
-      ...(!saleType && access.can('erp.financeiro.gerenciar') ? [{ label: 'Importar planilha', icon: <FileSpreadsheet className="size-4" />, onClick: () => router.push('/erp/cadastros/importacoes') }] : []),
+      ...(!salesOnly && access.can('erp.financeiro.gerenciar') ? [{ label: 'Nova receita', primary: true, icon: <Plus className="size-4" />, onClick: () => { setError(null); setIncomeOpen(true) } }] : []),
+      ...(!salesOnly && access.can('erp.financeiro.gerenciar') ? [{ label: 'Importar planilha', icon: <FileSpreadsheet className="size-4" />, onClick: () => router.push('/erp/cadastros/importacoes') }] : []),
     ]} />
     <ErpFilterBar more={{ filters: [...RECEIVABLE_FILTERS, ...catalogFilters(catalogs)], values: moreFilters, onChange: values => { setMoreFilters(values); setPage(1) } }}>
       <ErpMonthField month={period} onChange={month => { setPeriod(month); setPage(1); setSelectedIds(new Set()) }} />
       <ErpSearchField value={query} onChange={value => { setQuery(value); setPage(1) }} />
+      {salesOnly ? <ErpSegmentedField label="Tipo de item" value={saleType} options={[['', 'Todos'], ['produto', 'Produtos'], ['servico', 'Serviços']]} onChange={value => { setSaleType(value); setPage(1) }} /> : null}
       <ErpSelectField label="Conta" value={account} options={catalogs.financialAccounts.map(item => [item.id, item.nome])} onChange={value => { setAccount(value); setPage(1) }} />
     </ErpFilterBar>
     <ErpKpiCards loading={!kpis} activeId={kpi} noun={['lançamento', 'lançamentos']} onSelect={id => { setKpi(id as FinanceKpi); setPage(1); setSelectedIds(new Set()) }}
@@ -243,7 +246,7 @@ export function ReceivablesWorkspacePage({ saleType }: { saleType?: 'produto' | 
     {editTitle ? <FinancialEntryForm key={editTitle.contaId} side="receber" open onOpenChange={open => { if (!open) setEditTitle(null) }} catalogs={{ ...catalogs, categories: catalogs.categories ?? [], costCenters: catalogs.costCenters ?? [] }} canSettle={canSettle} onSaved={loadData} editing={editTitle} /> : null}
     {deleteTitle ? <DeleteFinancialTitleDialog side="receber" contaId={deleteTitle.contaId} label={deleteTitle.label} onClose={() => setDeleteTitle(null)} onDone={loadData} /> : null}
     {operationsRecord ? <FinancialInstallmentActions key={operationsRecord.parcela_id} record={operationsRecord} side="receber" entityName={operationsRecord.cliente} accounts={catalogs.financialAccounts} methods={catalogs.paymentMethods} categories={catalogs.categories} costCenters={catalogs.costCenters} canManage={access.can('erp.financeiro.gerenciar')} canReverse={canReverse} onChanged={loadData} onClose={() => setOperationsRecord(null)} /> : null}
-    <Dialog open={paymentOpen} onOpenChange={setPaymentOpen}><DialogContent className="max-w-xl"><DialogHeader><DialogTitle>Registrar recebimento</DialogTitle></DialogHeader><div className="grid gap-4 py-2 md:grid-cols-2"><FormInput label="Valor principal" value={paymentAmount} onChange={setPaymentAmount} type="number" /><FormInput label="Data do recebimento" value={paymentDate} onChange={setPaymentDate} type="date" /><FormSelect label="Conta de recebimento" value={financialAccountId} onChange={setFinancialAccountId} options={catalogs.financialAccounts} /><FormSelect label="Forma de recebimento" value={paymentMethodId} onChange={setPaymentMethodId} options={catalogs.paymentMethods} /><FormInput label="Juros" value={interest} onChange={setInterest} type="number" /><FormInput label="Multa" value={fine} onChange={setFine} type="number" /><FormInput label="Desconto" value={discount} onChange={setDiscount} type="number" /><FormInput label="Tarifa" value={fee} onChange={setFee} type="number" /><div className="md:col-span-2 rounded-md bg-gray-50 p-4"><p className="text-xs text-gray-500">Entrada liquida na conta</p><p className="mt-1 text-xl font-semibold">{currency(cashIn)}</p></div>{catalogs.paymentMethods.find((method) => String(method.id) === String(paymentMethodId))?.tipo === 'cartao_credito' ? <label className="grid gap-1 text-sm"><span className="text-xs font-medium text-gray-600">Parcelas no cartão</span><input type="number" min={1} max={24} className="h-10 rounded-md border px-3 text-sm" value={cardInstallments} onChange={(event) => setCardInstallments(event.target.value)} /></label> : null}<label className="grid gap-1 text-sm md:col-span-2"><span className="text-xs font-medium text-gray-600">Comprovante (opcional)</span><input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" className="text-sm" onChange={(event) => setReceiptFile(event.target.files?.[0] || null)} /></label></div><div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setPaymentOpen(false)}>Cancelar</Button><Button disabled={saving || !canSettle} onClick={() => void savePayment()}>{saving ? <Loader2 className="size-4 animate-spin" /> : null}Confirmar recebimento</Button></div></DialogContent></Dialog>
+    <Dialog open={paymentOpen} onOpenChange={setPaymentOpen}><DialogContent className="max-w-xl"><DialogHeader><DialogTitle>Registrar recebimento</DialogTitle></DialogHeader><div className="grid gap-4 py-2 md:grid-cols-2"><FormInput label="Valor principal" value={paymentAmount} onChange={setPaymentAmount} type="number" /><FormInput label="Data do recebimento" value={paymentDate} onChange={setPaymentDate} type="date" /><FormSelect label="Conta de recebimento" value={financialAccountId} onChange={setFinancialAccountId} options={catalogs.financialAccounts} /><FormSelect label="Forma de recebimento" value={paymentMethodId} onChange={setPaymentMethodId} options={catalogs.paymentMethods} /><FormInput label="Juros" value={interest} onChange={setInterest} type="number" /><FormInput label="Multa" value={fine} onChange={setFine} type="number" /><FormInput label="Desconto" value={discount} onChange={setDiscount} type="number" /><FormInput label="Tarifa" value={fee} onChange={setFee} type="number" /><div className="md:col-span-2 rounded-md bg-gray-50 p-4"><p className="text-xs text-gray-500">Entrada liquida na conta</p><p className="mt-1 text-xl font-semibold">{currency(cashIn)}</p></div>{catalogs.paymentMethods.find((method) => String(method.id) === String(paymentMethodId))?.tipo === 'cartao_credito' ? <label className="grid gap-1 text-sm"><span className="text-xs font-medium text-gray-600">Parcelas no cartão</span><input type="number" min={1} max={24} className="h-10 rounded-md border px-3 text-sm" value={cardInstallments} onChange={(event) => setCardInstallments(event.target.value)} /></label> : null}<label className="grid gap-1 text-sm md:col-span-2"><span className="text-xs font-medium text-gray-600">Comprovante (opcional)</span><input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" className="text-sm" onChange={(event) => setReceiptFile(event.target.files?.[0] || null)} /></label></div><div className="erp-dialog-actions"><Button variant="outline" onClick={() => setPaymentOpen(false)}>Cancelar</Button><Button disabled={saving || !canSettle} onClick={() => void savePayment()}>{saving ? <Loader2 className="size-4 animate-spin" /> : null}Confirmar recebimento</Button></div></DialogContent></Dialog>
 
     <Dialog open={historyOpen} onOpenChange={setHistoryOpen}><DialogContent className="max-w-5xl"><DialogHeader><DialogTitle>Histórico de recebimentos</DialogTitle></DialogHeader>{selected ? <ErpAttachments documento="conta_receber" registroId={selected.conta_id} canManage={access.can('erp.financeiro.gerenciar')} title="Anexos do título" /> : null}{selected && payments.length ? <ErpPaymentReceipts payments={payments} canManage={canSettle} /> : null}<div className="max-h-[60vh] overflow-auto rounded-md border"><Table><TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Parcela</TableHead><TableHead>Conta / metodo</TableHead><TableHead className="text-right">Principal</TableHead><TableHead className="text-right">Encargos</TableHead><TableHead className="text-right">Desconto</TableHead><TableHead className="text-right">Taxa</TableHead><TableHead className="text-right">Dinheiro</TableHead><TableHead>Situacao</TableHead><TableHead className="w-12" /></TableRow></TableHeader><TableBody>{payments.length === 0 ? <TableRow><TableCell colSpan={10} className="h-24 text-center text-gray-500">Nenhum recebimento registrado.</TableCell></TableRow> : payments.map((payment) => { const reversed = Boolean(payment.estornado_em || payment.estorno_de_pagamento_id); return <TableRow key={payment.id}><TableCell>{payment.data_pagamento}</TableCell><TableCell>{payment.numero_parcela}</TableCell><TableCell><p>{payment.conta_financeira || '-'}</p><p className="text-xs text-gray-500">{payment.metodo_pagamento || '-'}</p></TableCell><TableCell className="text-right">{currency(payment.valor)}</TableCell><TableCell className="text-right">{currency(payment.juros + payment.multa)}</TableCell><TableCell className="text-right">{currency(payment.desconto)}</TableCell><TableCell className="text-right">{currency(payment.taxa)}</TableCell><TableCell className="text-right font-medium">{currency(payment.valor_liquido)}</TableCell><TableCell><Badge variant="outline">{payment.estorno_de_pagamento_id ? 'Estorno' : payment.estornado_em ? 'Estornado' : 'Confirmado'}</Badge></TableCell><TableCell>{canReverse && !reversed ? <Button variant="ghost" size="icon" title="Estornar" disabled={saving} onClick={() => void reversePayment(payment)}><RotateCcw className="size-4" /></Button> : null}</TableCell></TableRow> })}</TableBody></Table></div></DialogContent></Dialog>
   </div>

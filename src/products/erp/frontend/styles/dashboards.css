@@ -1,6 +1,6 @@
 /* Reporting reference: white canvas, rectangular cards and quiet controls.
-   Only the overview opts into this appearance; other dashboards keep theirs. */
-.erp-workspace-surface [data-dashboard="visao-geral"] {
+   Todos os painéis de Meu Negócio e o cabeçalho dos relatórios usam este visual. */
+.erp-workspace-surface :is([data-dashboard], .erp-report) {
   --erp-dashboard-border: #e0e1d9;
   display: flex;
   min-width: 0;
@@ -21,6 +21,11 @@
 .erp-dashboard-header h1 {
   margin: 0;
 }
+/* Com abas de baixo, a linha do cabeçalho passa para debaixo delas. */
+.erp-dashboard-header:has(+ .erp-subtabs) { padding-bottom: 18px; border-bottom: 0; }
+.erp-subtabs + :is(.erp-dashboard-content, .erp-report-content) { border-top: 1px solid #eaeae5; }
+.erp-report-content { display: flex; min-width: 0; flex-direction: column; gap: 20px; padding: 20px var(--erp-gutter) 48px; }
+@media print { .erp-report-content { display: block; } }
 .erp-dashboard-refresh {
   height: 38px;
   border: 1px solid var(--erp-dashboard-border);
@@ -403,6 +408,11 @@
   .erp-dashboard-metrics {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+}
+/* Três, cinco ou seis indicadores: três por linha, sem cartão sozinho no fim. */
+@media (min-width: 1024px) {
+  .erp-dashboard-metrics:has(> :nth-child(3):last-child),
+  .erp-dashboard-metrics:has(> :nth-child(5)):not(:has(> :nth-child(7))) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (min-width: 1900px) {
   .erp-dashboard-tables-grid {

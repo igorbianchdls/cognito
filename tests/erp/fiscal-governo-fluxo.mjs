@@ -275,12 +275,12 @@ async function main(){
   await assert.rejects(act(n,'emitir'),/código NBS.*indicador da operação/);assert.equal(gov.posts.length,enviadas,'nada vai ao governo')
   await db.exec(`UPDATE erp.servicos SET codigo_nbs='120012000',ibscbs_indicador_operacao='100301' WHERE id=301;
    UPDATE erp.entidades_enderecos SET codigo_municipio=NULL WHERE entidade_id=101;UPDATE erp.entidades SET documento='12.ABC.345/01DE-35' WHERE id=101`)
-  const sugestao=await as(()=>repo.suggestServiceInvoiceFields(1,101))
+  const sugestao=await as(()=>repo.suggestServiceInvoiceFields(1,{clienteId:101}))
   assert.deepEqual([sugestao.municipio.codigo,sugestao.municipio.origem,sugestao.avisos],['2611606','cliente',[]])
   const letras=(await act(await create(),'emitir')).record
   assert.equal(letras.status,'emitida');assert.match(gov.posts.at(-1),/<toma><CNPJ>12ABC34501DE35<\/CNPJ>.*<cMun>2611606<\/cMun>.*<cIndOp>100301<\/cIndOp>/)
   await db.exec(`UPDATE erp.entidades_enderecos SET cep=NULL WHERE entidade_id=101`)
-  assert.match((await as(()=>repo.suggestServiceInvoiceFields(1,101))).avisos.join(' '),/incompleto/)
+  assert.match((await as(()=>repo.suggestServiceInvoiceFields(1,{clienteId:101}))).avisos.join(' '),/incompleto/)
   await assert.rejects(act(await create(),'emitir'),/Complete o endereço do cliente/)
   await db.exec(`UPDATE erp.entidades_enderecos SET cep='50010000',codigo_municipio='2611606' WHERE entidade_id=101;UPDATE erp.entidades SET documento='11222333000181' WHERE id=101`)
  })

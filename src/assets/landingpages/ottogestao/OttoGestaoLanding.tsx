@@ -248,7 +248,7 @@ export function OttoGestaoLanding({ signedIn = false }: { signedIn?: boolean }) 
 
     <footer className={base.footer}>
       <Logo />
-      <p>© {new Date().getFullYear()} Otto. Todos os direitos reservados.</p>
+      <p>© {new Date().getFullYear()} Otto. Todos os direitos reservados. <Link href="/privacidade">Política de privacidade</Link></p>
       <p className={base.disclaimer}>ChatGPT é marca registrada da OpenAI e Claude é marca registrada da Anthropic. A OttoGestão é um produto independente e não é afiliada, patrocinada nem endossada pela OpenAI ou pela Anthropic.</p>
     </footer>
   </div>

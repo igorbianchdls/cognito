@@ -79,7 +79,7 @@ export async function createSaleReturn(input: Actor & { saleId: number; idempote
       if (!isErpDelegated()) {
         const { rows: [aberto] } = await runErpSystemEffects(client, 'erp.financeiro.baixar', () => client.query(`SELECT c.nome FROM erp.pdv_turnos t JOIN erp.pdv_caixas c ON c.empresa_id = t.empresa_id AND c.id = t.caixa_id
           WHERE t.empresa_id = $1 AND t.situacao = 'aberto' AND c.conta_dinheiro_id = $2`, [input.tenantId, v.conta_financeira_id]))
-        if (aberto) throw new ErpDomainError('INVALID_STATE', `O caixa ${aberto.nome} está aberto. Devolva o dinheiro pela tela do PDV ou escolha outra conta.`, 409)
+        if (aberto) throw new ErpDomainError('INVALID_STATE', `O caixa ${aberto.nome} está aberto. Devolva o dinheiro pela tela da frente de caixa ou escolha outra conta.`, 409)
       }
     }
 

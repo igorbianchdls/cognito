@@ -10,7 +10,6 @@ import { runQuery } from '../../src/lib/postgres'
 import { getPool } from '../../src/products/plataforma/server/pg'
 import { confirmErpSale, createErpEntityRecord } from '../../src/products/erp/server/core/repository'
 import { createStockOperation } from '../../src/products/erp/server/estoque/stockRepository'
-import { attendStockForSale } from '../../src/products/erp/server/estoque/stockRepository'
 import { settleReceivableInstallment } from '../../src/products/erp/server/financeiro/receivablesPayablesRepository'
 import { saveFiscalCertificate } from '../../src/products/erp/server/fiscal/certificados'
 import { saveFiscalSettings, setFiscalProvider } from '../../src/products/erp/server/fiscal/settings'
@@ -265,7 +264,7 @@ test('venda do PDV desfeita pela lista de vendas sai do fechamento; a gaveta abe
   const mista = await no(ANA, c => finalizarVenda(c, venda({ itens: [{ produto_id: 301, quantidade: 3, preco: 50 }], pagamentos: [{ tipo: 'dinheiro', valor: 50, recebido: 50 }, { tipo: 'pix', valor: 40 }, { tipo: 'cartao_credito', valor: 60 }] })))
   assert.notDeepEqual(await conferir(), antes)
   const v = Number((await um('SELECT venda_id FROM erp.pdv_vendas WHERE id = $1', [mista.id])).venda_id), item = Number((await um('SELECT id FROM erp.vendas_itens WHERE venda_id = $1', [v])).id)
-  await falha(em(() => createSaleReturn({ tenantId: 1, actorId: 1, saleId: v, idempotencyKey: `gaveta-${v}`, values: { tratamento: 'reembolso', motivo: 'Não gostou', itens: [{ venda_item_id: item, quantidade: 1 }], pagar_agora: true, categoria_id: despesa, conta_financeira_id: gaveta } })), /está aberto. Devolva o dinheiro pela tela do PDV/)
+  await falha(em(() => createSaleReturn({ tenantId: 1, actorId: 1, saleId: v, idempotencyKey: `gaveta-${v}`, values: { tratamento: 'reembolso', motivo: 'Não gostou', itens: [{ venda_item_id: item, quantidade: 1 }], pagar_agora: true, categoria_id: despesa, conta_financeira_id: gaveta } })), /está aberto. Devolva o dinheiro pela tela da frente de caixa/)
   assert.equal((await pela_lista(v)).situacao, 'concluido'); assert.deepEqual(await conferir(), antes)
   assert.equal((await pela_lista(v)).situacao, 'concluido'); assert.deepEqual(await conferir(), antes, 'repetir não tira de novo')
   assert.equal(antes.find(l => l[0] === 'dinheiro')![1], await saldo(gaveta), 'a gaveta bate com a conta')
@@ -334,7 +333,7 @@ test('desfazer sem PDV: produto entregue, serviço e venda mista, com parte rece
   const produto = { tipo: 'produto', item_id: 301, quantidade: 2, valor_unitario: 50 }, servico = { tipo: 'servico', item_id: 401, quantidade: 1, valor_unitario: 200 }
   for (const [nome, itens] of Object.entries({ comercio: [produto], servico: [servico], mista: [produto, servico] })) {
     const q = await estoque(301), banco = await saldo(101), id = await vender(itens, 2)
-    if (itens.includes(produto)) { await em(() => attendStockForSale({ tenantId: 1, actorId: 1, saleId: id })); assert.equal(await estoque(301), q - 2) }
+    if (itens.includes(produto)) { assert.equal(await estoque(301), q - 2, 'confirmar já deu a baixa') }
     await receber(id)
     const r = await desfazer(id); assert.equal(r.situacao, 'concluido', nome)
     assert.deepEqual([await estoque(301), await saldo(101), (await um('SELECT status FROM erp.vendas WHERE id = $1', [id])).status], [q, banco, 'cancelada'], nome)

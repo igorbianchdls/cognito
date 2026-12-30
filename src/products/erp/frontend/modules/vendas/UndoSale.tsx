@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/products/erp/frontend/components/FormDialog'
 import { useErpAccess } from '@/products/erp/frontend/hooks/useErpAccess'
 import { DialogActions, DialogError, Field, currency, dateLabel, erpJson, errorMessage, inputClass } from './commercialUi'
 

@@ -1,5 +1,7 @@
 # PDV, a frente de caixa (PDV)
 
+Nas telas, o nome é **Frente de caixa**. "PDV" continua só no código, nos endereços (`/erp/pdv`) e nos números das regras.
+
 Regras que só existem no balcão. Desfazer venda e reembolso valem para qualquer venda e ficam em [vendas.md](vendas.md) (VD-58 a VD-62).
 Caminhos relativos a `src/products/erp/server/` salvo indicação. Legenda no [README](README.md).
 
@@ -17,4 +19,4 @@ A decisão é de `regras/pdv.ts`; a tabela mostra a função e quem a chama. Tes
 | PDV-08 | Vale o preço do servidor. Se mudou com a venda aberta, a pessoa confere antes de finalizar. | `pdv/finalizar.ts` → `finalizarVenda()` | "O preço mudou: … Confira com o cliente e finalize de novo." | ✅ |
 | PDV-09 | Diferença na abertura ou no fechamento exige justificativa. O valor esperado só aparece depois da contagem. | `pdv/turnos.ts` → `abrirTurno()`, `fecharTurno()` | "Há diferença em Dinheiro. Conte de novo ou explique o motivo." | ✅ |
 | PDV-10 | A autorização vale uma vez, por 10 minutos, só para o que foi pedido e só para quem pediu. Quem pediu não autoriza a si mesmo. | `pdv/eventos.ts` → `usarAutorizacao()`, `decidirAutorizacao()` | "O pedido venceu. …" / "Outra pessoa precisa autorizar o seu pedido." | ✅ |
-| PDV-11 | O PDV só funciona em empresa liberada (`configuracoes_empresa.pdv_liberado`) e depois de um administrador confirmar a regra da maquininha não integrada no estado dela. | `pdv/acesso.ts` → `exigirPdv()`, `ativarPdv()` | "O PDV ainda não está disponível para esta empresa." / "Um administrador precisa ativar o PDV em Vendas › PDV › Caixas." | ✅ |
+| PDV-11 | O PDV só funciona em empresa liberada (`configuracoes_empresa.pdv_liberado`) e depois de um administrador confirmar a regra da maquininha não integrada no estado dela. | `pdv/acesso.ts` → `exigirPdv()`, `ativarPdv()` | "A frente de caixa ainda não está disponível para esta empresa." / "Um administrador precisa ativar a frente de caixa em Frente de caixa › Caixas." | ✅ |

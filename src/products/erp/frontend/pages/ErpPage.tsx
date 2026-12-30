@@ -57,7 +57,6 @@ import {
   ProfessionalReportPage,
 } from '@/products/erp/frontend/modules/relatorios/ProfessionalReportPage'
 import { DreReportPage } from '@/products/erp/frontend/modules/relatorios/DreReportPage'
-import { ErpReportsIndex } from '@/products/erp/frontend/modules/relatorios/ErpReportsIndex'
 import { GroupedReportPage, isGroupedReport } from '@/products/erp/frontend/modules/relatorios/GroupedReportPage'
 import { getErpEntityConfig } from '@/products/erp/frontend/modules/entityRegistry'
 import { OverviewPage } from '@/products/erp/frontend/modules/overview/OverviewPage'
@@ -109,12 +108,10 @@ function ErpPageContent({
   section = 'overview',
   module,
   dashboardRecords,
-  reportsIndex,
 }: {
   section?: ErpSectionId
   module?: ErpModuleId
   dashboardRecords?: boolean
-  reportsIndex?: boolean
 }) {
   const entityConfig = getErpEntityConfig(section, module)
   const sectionConfig = getErpSection(section)
@@ -122,18 +119,19 @@ function ErpPageContent({
   const operationConfig = moduleConfig ? ERP_OPERATION_CONFIGS[moduleConfig.id] : undefined
   // Área que o perfil não pode ver: uma tela clara de "sem acesso" (e não a lista vazia com erro).
   const access = useErpAccess()
-  const [areaCapability, pageCapability] = getErpPageCapabilities(reportsIndex ? 'relatorios' : sectionConfig.id, moduleConfig?.id)
+  const [areaCapability, pageCapability] = getErpPageCapabilities(sectionConfig.id, moduleConfig?.id)
   const denied = (capability?: ErpCapability) => Boolean(capability && !access.loading && !access.error && !access.can(capability))
   const blocked = denied(areaCapability) || denied(pageCapability)
-  // No Início, as outras abas são os relatórios: quem não os vê fica só com os atalhos do perfil.
+  // Em Meu Negócio, as abas são painéis e relatórios: quem não os vê fica só com os atalhos do perfil.
   const homeWithoutReports = sectionConfig.id === 'overview' && !access.loading && !access.error && !access.can('erp.relatorios.visualizar')
   // Quem só opera o caixa (perfil Caixa) não tem nada no ERP: o Início dele é a tela de venda.
   const router = useRouter(), soCaixa = !access.loading && access.can('erp.pdv.operar') && access.capabilities.every(item => item.startsWith('erp.pdv.'))
   useEffect(() => { if (soCaixa) router.replace('/pdv') }, [soCaixa, router])
   const usesWorkspaceChrome =
     (sectionConfig.id === 'financeiro' && ['contas-a-pagar', 'contas-a-receber', 'extrato', 'formas-pagamento', 'orcamento', 'fechamentos', 'aprovacoes', 'fluxo-projetado', 'lembretes-cobranca', 'cartoes-corporativos'].includes(moduleConfig?.id ?? '')) ||
+    (sectionConfig.id === 'relatorios' && moduleConfig?.id !== 'orcado-realizado') ||
     (sectionConfig.id === 'cadastros' && ['centros-custo', 'unidades-medida', 'marcas'].includes(moduleConfig?.id ?? '')) ||
-    (sectionConfig.id === 'vendas' && ['orcamentos', 'pedidos', 'orcamentos-servicos', 'vendas-servicos', 'contratos-produtos', 'parcelas-produtos', 'parcelas-servicos', 'notas-produto', 'ordens-servico', 'contratos','notas-fiscais', 'dados-fiscais', 'documentos-fiscais', 'regras-fiscais', 'tabelas-preco', 'gestao-comissoes', 'metas-vendas'].includes(moduleConfig?.id ?? '')) ||
+    (sectionConfig.id === 'vendas' && ['orcamentos', 'pedidos', 'orcamentos-servicos', 'vendas-servicos', 'contratos-produtos', 'parcelas', 'parcelas-produtos', 'parcelas-servicos', 'notas-produto', 'notas-consumidor', 'ordens-servico', 'contratos','notas-fiscais', 'dados-fiscais', 'documentos-fiscais', 'regras-fiscais', 'tabelas-preco', 'gestao-comissoes', 'metas-vendas'].includes(moduleConfig?.id ?? '')) ||
     ['compras', 'estoque', 'ecommerce', 'pdv'].includes(sectionConfig.id) || Boolean(entityConfig)
 
   return (
@@ -141,10 +139,11 @@ function ErpPageContent({
         <PageContainer className="h-auto min-h-0 flex-1 bg-white">
           <ErpShell
             sectionId={sectionConfig.id}
-            moduleId={reportsIndex ? undefined : moduleConfig?.id}
-            hideSectionTabs={blocked || homeWithoutReports || reportsIndex || usesWorkspaceChrome || ['overview', 'dashboards'].includes(sectionConfig.id)}
+            moduleId={moduleConfig?.id}
+            hideSectionTabs={blocked || usesWorkspaceChrome || ['overview', 'dashboards'].includes(sectionConfig.id)}
+            noTabs={homeWithoutReports}
           >
-            {blocked ? <ErpNoAccess area={!denied(areaCapability) && moduleConfig ? moduleConfig.label : sectionConfig.label} /> : reportsIndex ? <ErpReportsIndex /> : sectionConfig.id === 'overview' ? (
+            {blocked ? <ErpNoAccess area={!denied(areaCapability) && moduleConfig ? moduleConfig.label : sectionConfig.label} /> : sectionConfig.id === 'overview' ? (
               <OverviewPage />
             ) : sectionConfig.id === 'dashboards' &&
               DASHBOARD_IDS.includes(moduleConfig?.id as DashboardId) ? (
@@ -186,19 +185,23 @@ function ErpPageContent({
             ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'gestao-comissoes' ? (
               <CommissionsPage />
             ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'pedidos' ? (
-              <SalesWorkspacePage />
+              <SalesWorkspacePage key="vendas" />
             ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'orcamentos' ? (
-              <SalesWorkspacePage initialDocumentType="orcamento" />
+              <SalesWorkspacePage key="orcamentos" initialDocumentType="orcamento" />
             ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'vendas-servicos' ? (
-              <SalesWorkspacePage itemType="servico" />
+              <SalesWorkspacePage key="vendas-servicos" itemType="servico" />
             ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'orcamentos-servicos' ? (
-              <SalesWorkspacePage initialDocumentType="orcamento" itemType="servico" />
+              <SalesWorkspacePage key="orcamentos-servicos" initialDocumentType="orcamento" itemType="servico" />
             ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'parcelas-produtos' ? (
-              <ReceivablesWorkspacePage saleType="produto" />
+              <ReceivablesWorkspacePage key="produto" salesOnly saleType="produto" />
+            ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'parcelas' ? (
+              <ReceivablesWorkspacePage key="vendas" salesOnly />
             ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'parcelas-servicos' ? (
-              <ReceivablesWorkspacePage saleType="servico" />
+              <ReceivablesWorkspacePage key="servico" salesOnly saleType="servico" />
             ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'notas-produto' ? (
-              <FiscalDocumentsPage productOnly />
+              <FiscalDocumentsPage key="nfe" kind="nfe" />
+            ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'notas-consumidor' ? (
+              <FiscalDocumentsPage key="nfce" kind="nfce" />
             ) : sectionConfig.id === 'vendas' && moduleConfig?.id === 'ordens-servico' ? (
               <ServiceOrdersWorkspacePage />
             ) : sectionConfig.id === 'compras' && moduleConfig?.id === 'pedidos-compra' ? (
@@ -260,7 +263,6 @@ export default function ErpPage(props: {
   section?: ErpSectionId
   module?: ErpModuleId
   dashboardRecords?: boolean
-  reportsIndex?: boolean
 }) {
   return (
     <Suspense fallback={<div className="p-8 text-sm text-slate-500">Carregando ERP…</div>}>

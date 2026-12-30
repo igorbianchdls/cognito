@@ -151,7 +151,8 @@ async function importar(empresa: number, pessoa: number, canal: Canal, l: Linha)
   }
   const [v] = await runQuery<{ status: string; versao: number }>('SELECT status, versao FROM erp.vendas WHERE empresa_id = $1 AND id = $2', [empresa, venda])
   if (canal.configuracao.confirmar_venda && v?.status === 'rascunho') {
-    await confirmErpSale({ tenantId: empresa, actorId: pessoa, saleId: venda, expectedVersion: Number(v.versao) })
+    // Na loja virtual o estoque baixa quando o pedido sai (expedicao.ts).
+    await confirmErpSale({ tenantId: empresa, actorId: pessoa, saleId: venda, expectedVersion: Number(v.versao), entregarDepois: true })
     if (!l.dados.envio.estoque_do_canal) {
       const nota = await emitInvoiceAfterConfirm(empresa, pessoa, venda).catch(() => ({ status: 'falha', mensagem: 'falha ao preparar a nota' }))
       if (nota?.status === 'falha') await avisarNotaFalhou(empresa, venda, nota.mensagem)

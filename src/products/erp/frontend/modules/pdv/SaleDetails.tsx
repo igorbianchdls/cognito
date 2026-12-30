@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/products/erp/frontend/components/FormDialog'
 import { ErpStatusBadge } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import type { DevolverVenda, NotaPdv, PedirAutorizacao, TurnoPdv, VendaDoPdv } from '@/products/erp/shared/pdv'
 import { dataHora, endereco, useLista } from '../ecommerce/comum'
@@ -87,7 +87,7 @@ function useAutorizada(acao: (autorizacao?: number) => Promise<string>, onDone: 
   return { pedindo, erro, fazendo, fazer, desistir: () => setPedindo(false) }
 }
 function Rodape({ fazendo, disabled, label, onCancel, onConfirm }: { fazendo: boolean; disabled: boolean; label: string; onCancel: () => void; onConfirm: () => void }) {
-  return <div className="flex justify-end gap-2"><Button variant="outline" disabled={fazendo} onClick={onCancel}>Voltar</Button><Button disabled={fazendo || disabled} onClick={onConfirm}>{fazendo ? <Loader2 className="size-4 animate-spin" /> : null}{label}</Button></div>
+  return <div className="erp-dialog-actions"><Button variant="outline" disabled={fazendo} onClick={onCancel}>Voltar</Button><Button disabled={fazendo || disabled} onClick={onConfirm}>{fazendo ? <Loader2 className="size-4 animate-spin" /> : null}{label}</Button></div>
 }
 
 function Cancelar({ data: { venda, estornos }, metade, supervisor, turnos, onCancel, onDone }: Etapa & { metade: boolean }) {
@@ -110,7 +110,7 @@ function Devolver({ data: { venda, itens, cliente_identificado }, supervisor, tu
   const formas = (['dinheiro', 'pix', 'cartao_debito', 'cartao_credito', 'credito', 'abater'] as const).filter(f => f === 'credito' ? cliente_identificado : f === 'abater' ? venda.formas.some(x => x.tipo === 'crediario') : true)
   const { pedindo, erro, fazendo, fazer } = useAutorizada(async autorizacao_id => {
     const r = await erpJson<{ numero: string; valor: number; nota_de_devolucao: boolean }>(`/api/erp/pdv/vendas/${venda.id}/devolver`, { method: 'POST', idempotent: true, mutation, body: { ...corpo, ...(autorizacao_id ? { autorizacao_id } : {}), ...(turno ? { turno_id: Number(turno) } : {}) } })
-    return `Devolução ${r.numero} registrada: ${currency(r.valor)} em ${nomeForma(corpo.forma).toLowerCase()}.${r.nota_de_devolucao ? ' Falta a NF-e de devolução: emita em Vendas de produtos, na venda, em Ver devoluções.' : ''}`
+    return `Devolução ${r.numero} registrada: ${currency(r.valor)} em ${nomeForma(corpo.forma).toLowerCase()}.${r.nota_de_devolucao ? ' Falta a NF-e de devolução: emita em Vendas, na venda, em Ver devoluções.' : ''}`
   }, onDone)
   return <section aria-label="Devolver itens" className="grid gap-3 rounded-md border p-4"><h3 className="font-medium">Devolver itens</h3>
     {itens.filter(i => i.quantidade > i.devolvido).map(i => <label key={i.id} className="flex items-center gap-3"><span className="flex-1">{i.descricao} <span className="text-gray-500">(até {quantidade(i.quantidade - i.devolvido)})</span></span><input aria-label={`Quantidade a devolver de ${i.descricao}`} disabled={pedindo} className={`${inputClass} w-24`} inputMode="decimal" placeholder="0" value={qtds[i.id] ?? ''} onChange={e => setQtds({ ...qtds, [i.id]: e.target.value })} /></label>)}

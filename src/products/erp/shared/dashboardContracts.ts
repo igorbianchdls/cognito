@@ -43,8 +43,8 @@ export const DASHBOARDS: Record<
     capabilities: ['erp.estoque.visualizar'],
   },
   resultados: {
-    title: 'Resultados',
-    description: 'Entradas e saídas realizadas, pelo critério de caixa.',
+    title: 'Entradas e saídas',
+    description: 'O dinheiro que entrou e saiu, pelo critério de caixa.',
     capabilities: ['erp.financeiro.visualizar', 'erp.relatorios.visualizar'],
   },
   servicos: {

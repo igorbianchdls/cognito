@@ -195,7 +195,7 @@ test('pedido que fica como rascunho segura o estoque na loja, mesmo depois de re
 test('nota automática que não sai aparece no pedido com o motivo', async () => {
   await sql(`INSERT INTO erp.configuracoes_fiscais (empresa_id, provedor, ambiente, emitir_nota_ao_confirmar, ativo, padrao, cnpj, razao_social) VALUES (1, 'governo_nacional', 'homologacao', true, true, true, '11222333000181', 'Teste')`)
   nuvem.pedidos.set('51', pedidoNuvem(51)); await avisar('order/paid', 51); await relogio(); const p = await pedido('151')
-  assert.deepEqual([p.venda_status, p.erro], ['confirmada', null]); assert.match(p.aviso, /^A nota fiscal não saiu: .*NCM.*Notas fiscais de produto\.$/)
+  assert.deepEqual([p.venda_status, p.erro], ['confirmada', null]); assert.match(p.aviso, /^A nota fiscal não saiu: .*NCM.*Notas fiscais › Produto \(NF-e\)\.$/)
   await relogio(); assert.equal((await pedido('151')).aviso, p.aviso, 'não repete'); await em(() => limparNotaFalhou(1, Number(p.venda_id))); assert.equal((await pedido('151')).aviso, null)
   await sql('DELETE FROM erp.configuracoes_fiscais WHERE empresa_id = 1'); nuvem.pedidos.set('51', pedidoNuvem(51, { status: 'cancelled' })); await avisar('order/cancelled', 51); await relogio()
 })
