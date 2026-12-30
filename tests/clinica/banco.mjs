@@ -38,6 +38,8 @@ export async function criarBanco(nome) {
   // O PDV por cima do catálogo enquanto ele não o traz.
   if (!(await c.query(`SELECT to_regclass('erp.pdv_turnos') AS t`)).rows[0].t) await c.query(readFileSync(new URL('supabase/migrations/20270102100000_erp_pdv.sql', raiz), 'utf8'))
   if (!(await c.query(`SELECT 1 FROM shared.perfis_acesso WHERE id = 'caixa'`)).rows[0]) await c.query(readFileSync(new URL('supabase/migrations/20270102110000_erp_pdv_permissoes.sql', raiz), 'utf8'))
+  // Magalu e TikTok Shop por cima do catálogo enquanto ele não as traz.
+  if (!(await c.query(`SELECT 1 FROM pg_constraint WHERE conname = 'canais_venda_plataforma_check' AND pg_get_constraintdef(oid) LIKE '%tiktok_shop%'`)).rows[0]) await c.query(readFileSync(new URL('supabase/migrations/20270103100000_erp_ecommerce_magalu_tiktok.sql', raiz), 'utf8'))
   await c.query(`BEGIN;
     INSERT INTO shared.empresas (id, name, slug, clerk_organization_id) VALUES (1, 'Clínica A', 'clinica-a', 'org_a'), (2, 'Clínica B', 'clinica-b', 'org_b');
     INSERT INTO shared.usuarios (id, email, full_name, clerk_user_id) VALUES (1, 'dona@a.invalid', 'Dona da A', 'dona'), (2, 'medica@a.invalid', 'Dra. Médica', 'medica'),

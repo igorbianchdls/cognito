@@ -1,4 +1,4 @@
-// O que cada canal (Nuvemshop, Mercado Livre, Shopee, Amazon) precisa saber fazer. O resto do Ecommerce só conhece este
+// O que cada canal (Nuvemshop, Mercado Livre, Shopee, Magalu...) precisa saber fazer. O resto do Ecommerce só conhece este
 // contrato: incluir um canal novo é escrever mais um arquivo desta pasta e registrá-lo em registro.ts.
 import type { Plataforma, SituacaoPedidoCanal } from '@/products/erp/shared/ecommerce'
 
@@ -21,6 +21,8 @@ export type PedidoCanal = {
   acrescimo?: number
   /** Algo que a pessoa precisa ver neste pedido, mesmo importado (risco de fraude, nota recusada). */
   aviso?: string | null
+  /** CNPJ do marketplace para a nota, quando o próprio pedido informa (a Magalu vende em mais de um site). */
+  intermediador_cnpj?: string | null
   envio: { id: string | null; transportadora: string | null; rastreio: string | null; link: string | null
     /** O canal cuida do transporte (Mercado Envios, Shopee, DBA). */ pelo_canal: boolean
     /** O estoque está no centro do canal (Full, FBA): a venda não reserva o estoque da empresa e a nota sai pelo canal. */ estoque_do_canal: boolean

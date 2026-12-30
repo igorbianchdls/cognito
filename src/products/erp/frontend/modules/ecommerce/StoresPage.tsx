@@ -109,7 +109,7 @@ function Configurar({ loja, opcoes, onClose, onDone }: { loja: Loja; opcoes: Loj
       {lista('metodo_pagamento_id', 'Forma de pagamento', opcoes.formas, 'Não informar')}
       <Field label="Categoria da receita"><CatalogPicker type="categoria" categoryType="receita" label="Categoria da receita" value={categoria} onChange={setCategoria} /></Field>
       <Field label="Importar pedidos feitos a partir de"><input type="date" className={inputClass} value={c.importar_desde ?? ''} onChange={e => mudar('importar_desde', e.target.value || null)} /></Field>
-      {marketplace ? <Field label="CNPJ do marketplace na nota (se for outro)"><input className={inputClass} maxLength={14} placeholder={PLATAFORMA_INFO[loja.plataforma].cnpj ?? ''} value={c.intermediador_cnpj ?? ''} onChange={e => mudar('intermediador_cnpj', e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '') || null)} /></Field> : null}
+      {marketplace ? <Field label={PLATAFORMA_INFO[loja.plataforma].cnpj ? 'CNPJ do marketplace na nota (se for outro)' : 'CNPJ do marketplace na nota (obrigatório)'}><input className={inputClass} maxLength={14} placeholder={PLATAFORMA_INFO[loja.plataforma].cnpj ?? ''} value={c.intermediador_cnpj ?? ''} onChange={e => mudar('intermediador_cnpj', e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '') || null)} /></Field> : null}
     </div>
     <DialogError error={error} />
     <DialogActions onCancel={onClose} onConfirm={() => void salvar()} saving={saving} label="Salvar" disabled={!nome.trim()} />

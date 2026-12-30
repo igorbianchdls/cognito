@@ -1,7 +1,7 @@
 // Ecommerce: o que as telas, o servidor e os conectores combinam sobre lojas e marketplaces.
 import { z } from 'zod'
 
-export const PLATAFORMAS = ['nuvemshop', 'mercado_livre', 'shopee', 'amazon'] as const
+export const PLATAFORMAS = ['nuvemshop', 'mercado_livre', 'shopee', 'amazon', 'magalu', 'tiktok_shop'] as const
 export type Plataforma = typeof PLATAFORMAS[number]
 export const isPlataforma = (v: unknown): v is Plataforma => typeof v === 'string' && (PLATAFORMAS as readonly string[]).includes(v)
 
@@ -11,6 +11,9 @@ export const PLATAFORMA_INFO: Record<Plataforma, { nome: string; marketplace: bo
   mercado_livre: { nome: 'Mercado Livre', marketplace: true, cnpj: '03007331000141', descricao: 'Pedidos, estoque, nota fiscal para liberar a etiqueta e as tarifas de cada venda.' },
   shopee: { nome: 'Shopee', marketplace: true, cnpj: '35635824000112', descricao: 'Pedidos, estoque, nota fiscal e o repasse de cada venda.' },
   amazon: { nome: 'Amazon', marketplace: true, cnpj: '15436940000103', descricao: 'Pedidos, estoque, nota fiscal e o repasse de cada venda.' },
+  magalu: { nome: 'Magalu', marketplace: true, cnpj: '47960950000121', descricao: 'Pedidos, estoque, preço, nota fiscal para liberar a etiqueta e o repasse de cada venda.' },
+  // CNPJ sem fonte oficial confirmada: a empresa informa em Lojas › Configurar, e sem ele o pedido não vira venda.
+  tiktok_shop: { nome: 'TikTok Shop', marketplace: true, cnpj: null, descricao: 'Pedidos, estoque, preço, nota fiscal para liberar a etiqueta e o repasse de cada venda.' },
 }
 
 const idOpcional = z.number().int().positive().nullable().default(null)

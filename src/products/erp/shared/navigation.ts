@@ -88,7 +88,7 @@ const navigation: ErpNavigationItem[] = [
       { id: 'expedicao', label: 'Expedição', href: '/erp/ecommerce/expedicao', description: 'Vendas a separar e enviar, com rastreio e etiqueta.' },
       { id: 'anuncios', label: 'Anúncios', href: '/erp/ecommerce/anuncios', description: 'Anúncios de cada loja ligados aos produtos do ERP.' },
       { id: 'repasses', label: 'Repasses', href: '/erp/ecommerce/repasses', description: 'Tarifas e valor líquido de cada pedido.' },
-      { id: 'lojas', label: 'Lojas', href: '/erp/ecommerce/lojas', description: 'Nuvemshop, Mercado Livre, Shopee e Amazon conectados.' },
+      { id: 'lojas', label: 'Lojas', href: '/erp/ecommerce/lojas', description: 'Nuvemshop, Mercado Livre, Shopee, Amazon, Magalu e TikTok Shop conectados.' },
     ],
   },
   {

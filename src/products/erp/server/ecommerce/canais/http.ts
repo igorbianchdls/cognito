@@ -42,7 +42,7 @@ async function motivoDoErro(r: Response) {
   let m: unknown
   try {
     const d = JSON.parse(texto)
-    m = d?.cause?.[0]?.message ?? d?.errors?.[0]?.message ?? d?.description ?? d?.error_description ?? d?.message ?? d?.error
+    m = d?.cause?.[0]?.message ?? d?.errors?.[0]?.message ?? d?.details?.[0]?.message ?? d?.description ?? d?.error_description ?? d?.message ?? d?.error
     if (m && typeof m === 'object') m = JSON.stringify(m)
   } catch { m = '' }
   return m ? `: ${String(m).slice(0, 300).replace(/\.$/, '')}` : ''

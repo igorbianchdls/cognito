@@ -13,12 +13,14 @@ import { criarVariacoes } from '../../src/products/erp/server/cadastros/variacoe
 import { limparNotaFalhou } from '../../src/products/erp/server/ecommerce/avisoNota'
 import { alterarAnuncio, listarAnuncios, publicarProduto } from '../../src/products/erp/server/ecommerce/anuncios'
 import { receberAviso } from '../../src/products/erp/server/ecommerce/avisos'
-import { alterarCanal, concluirConexao, criarEstado, desconectarCanal, lerCanal, listarCanais } from '../../src/products/erp/server/ecommerce/canais'
+import { alterarCanal, concluirConexao, criarEstado, desconectarCanal, lerCanal, listarCanais, type Canal } from '../../src/products/erp/server/ecommerce/canais'
 import { listarExpedicao, mudarEntrega } from '../../src/products/erp/server/ecommerce/expedicao'
-import { agirNoPedido, etiquetaDoPedido, listarPedidos } from '../../src/products/erp/server/ecommerce/pedidos'
+import { agirNoPedido, etiquetaDoPedido, listarPedidos, valoresDaVenda } from '../../src/products/erp/server/ecommerce/pedidos'
 import { listarRepasses, receberRepasses } from '../../src/products/erp/server/ecommerce/repasses'
 import { createStockOperation } from '../../src/products/erp/server/estoque/stockRepository'
 import { LOJAS_NA_HORA_SQL, PROBLEMAS_LOJAS_SQL, problemasDasLojas, rodarLojas } from '../../src/products/erp/server/ecommerce/rotina'
+import type { PedidoCanal } from '../../src/products/erp/server/ecommerce/canais/tipos'
+import { lerConfiguracao, type Plataforma } from '../../src/products/erp/shared/ecommerce'
 
 type J = any // eslint-disable-line @typescript-eslint/no-explicit-any
 Object.assign(process.env, { NEXT_PUBLIC_APP_URL: 'https://otto.test', INBOX_CREDENTIAL_KEY: Buffer.alloc(32, 7).toString('base64'), NUVEMSHOP_APP_ID: '77', NUVEMSHOP_APP_SECRET: 'seg', MERCADOLIVRE_APP_ID: '88', MERCADOLIVRE_APP_SECRET: 'seg' })
@@ -229,4 +231,12 @@ test('token vencido renova uma vez; acesso revogado pede para conectar de novo; 
 test('nada de uma empresa aparece na outra', async () => {
   for (const t of ['canais_venda', 'canais_anuncios', 'canais_pedidos', 'canais_repasses', 'produtos_fotos']) assert.equal((await em(() => runQuery<{ n: number }>(`SELECT count(*)::int AS n FROM erp.${t} WHERE empresa_id = $1`, [1]), 2, 4).catch(() => [{ n: 0 }]))[0].n, 0, t)
   await falha(em(() => agirNoPedido(2, 4, 1, 'ignorar'), 2, 4), /não encontrado/)
+})
+
+test('Magalu e TikTok Shop: o banco aceita as duas e o CNPJ do marketplace vai na venda', async () => {
+  for (const plataforma of ['magalu', 'tiktok_shop']) { const { id } = await um("INSERT INTO erp.canais_venda (empresa_id, plataforma, nome, conta_externa, situacao, criado_por, atualizado_por) VALUES (1, $1, 'Teste', 'x', 'desconectado', 1, 1) RETURNING id", [plataforma]); await um('DELETE FROM erp.canais_venda WHERE id = $1 RETURNING id', [id]) }
+  const canal = (plataforma: Plataforma, cnpj: string | null = null): Canal => ({ id: 1, plataforma, nome: 'Loja', conta: 'c1', situacao: 'conectado', configuracao: lerConfiguracao({ intermediador_cnpj: cnpj }), criado_em: '' })
+  const pedido = { numero: '1', pedido_em: '2027-01-05T10:00:00Z', entrega: null, frete: 0, desconto: 0, envio: { pelo_canal: true } } as unknown as PedidoCanal, cnpjDe = (c: Canal, p = pedido) => valoresDaVenda(c, p, 1, []).intermediador_cnpj
+  assert.equal(cnpjDe(canal('magalu')), '47960950000121'); assert.equal(cnpjDe(canal('magalu'), { ...pedido, intermediador_cnpj: '11222333000181' }), '11222333000181', 'o que o pedido informa vale mais que o padrão')
+  assert.throws(() => cnpjDe(canal('tiktok_shop')), /Informe o CNPJ do TikTok Shop/); assert.equal(cnpjDe(canal('tiktok_shop', '11222333000181')), '11222333000181')
 })
