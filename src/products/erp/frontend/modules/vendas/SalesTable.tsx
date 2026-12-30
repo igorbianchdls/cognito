@@ -36,17 +36,17 @@ export function SalesTable({ records, loading, showSaleColumns, canManage, page,
   const allSelected = records.length > 0 && records.every(record => selectedIds.has(record.id));
   return (
     <div className="min-h-[300px] min-w-0 flex-1 overflow-x-auto">
-      <Table className="erp-workspace-table min-w-[1040px] border-b border-[#e7e7e4]">
+      <Table className="erp-workspace-table erp-sales-table min-w-[1040px] border-b border-[#e7e7e4]">
         <TableHeader>
           <TableRow className="bg-[#fbfbfa] hover:bg-[#fbfbfa]">
             <TableHead className="w-12 px-4"><Checkbox checked={allSelected} onCheckedChange={checked => setSelectedIds(checked ? new Set(records.map(record => record.id)) : new Set())} aria-label="Selecionar todos desta página" /></TableHead>
             <TableHead>{showSaleColumns ? "Data da venda" : "Data"}</TableHead>
             <TableHead>Número</TableHead>
-            <TableHead className="erp-table-identity-heading">Descrição</TableHead>
-            <TableHead>Cliente</TableHead>
+            <TableHead className="erp-table-identity-heading erp-col-text w-[24%]">Descrição</TableHead>
+            <TableHead className="erp-col-text w-[16%]">Cliente</TableHead>
             <TableHead className="text-right">Valor (R$)</TableHead>
-            <TableHead className="w-44">Situação</TableHead>
-            {showSaleColumns ? <TableHead className="w-44">Nota fiscal</TableHead> : null}
+            <TableHead className="w-40">Situação</TableHead>
+            {showSaleColumns ? <TableHead className="w-36">Nota fiscal</TableHead> : null}
             <TableHead className="erp-col-actions w-32" />
           </TableRow>
         </TableHeader>
@@ -65,8 +65,8 @@ export function SalesTable({ records, loading, showSaleColumns, canManage, page,
                   <button type="button" className="erp-linkbtn" onClick={() => handlers.openDetails(record)}>{record.numero}</button>
                   {from ? <p className="mt-0.5"><span className="erp-doc-type">{from}</span></p> : null}
                 </TableCell>
-                <TableCell><ErpRecordIdentity name={record.descricao} category={record.categoria} identityKey={'venda:' + record.id} icon={<FileCheck2 className="size-5" />} /></TableCell>
-                <TableCell>{record.cliente}</TableCell>
+                <TableCell className="erp-col-text"><ErpRecordIdentity name={record.descricao} category={record.categoria} identityKey={'venda:' + record.id} icon={<FileCheck2 className="size-5" />} /></TableCell>
+                <TableCell className="erp-col-text" title={record.cliente}><span className="line-clamp-2 whitespace-normal">{record.cliente}</span></TableCell>
                 <TableCell className="text-right font-medium tabular-nums">{currency(record.total)}</TableCell>
                 <TableCell><SaleStatus record={record} />{pendingDelivery(record) ? <p className="mt-1 text-center text-[12px] text-[#8a6418]">{record.atendimento_status === 'parcial' ? 'Entrega parcial' : 'Entrega pendente'}</p> : null}</TableCell>
                 {showSaleColumns ? <TableCell><SaleNoteCell record={record} canManage={canManage} onOpen={() => handlers.openDetails(record)} onEmail={note => onEmailNote(record, note)} /></TableCell> : null}

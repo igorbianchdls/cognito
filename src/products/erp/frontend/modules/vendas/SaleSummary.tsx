@@ -12,6 +12,7 @@ import { ErpFormSection } from '@/products/erp/frontend/components/ErpFullForm'
 import { ErpHistoryPanel } from '@/products/erp/frontend/components/ErpHistoryPanel'
 import { ErpActionMenu, type ErpMenuAction } from '@/products/erp/frontend/components/ErpListControls'
 import { ErpStatusBadge } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
+import { formatarDocumento } from '@/products/erp/shared/cpfCnpj'
 import { NOTE_TYPE_LABEL, canIssue, noteStatusLabel, noteStatusTone, saleNoteSlots, type SaleContract, type SaleNote } from '@/products/erp/shared/saleNotes'
 import { currency, dateLabel, erpJson, errorMessage } from './commercialUi'
 import { SaleProductInvoiceDialog } from './SaleProductInvoiceDialog'
@@ -105,7 +106,7 @@ export function SaleSummary({ saleId, revision, canManage, handlers, onClose, on
         {!details || !record ? error ? null : <div className="py-24 text-center text-[#5f6670]"><Loader2 className="mx-auto size-6 animate-spin" /></div> : <>
           <ErpFormSection title="Informações da venda">
             <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
-              <Info label="Cliente">{record.cliente}{details.sale.cliente_documento ? <span className="block text-[13px] text-[#5f6670]">{String(details.sale.cliente_documento)}</span> : null}</Info>
+              <Info label="Cliente">{record.cliente}{details.sale.cliente_documento ? <span className="block text-[13px] text-[#5f6670]">{formatarDocumento(details.sale.cliente_documento)}</span> : null}</Info>
               <Info label="Data da venda">{dateLabel(details.sale.data_venda)}</Info>
               <Info label="Vendedor responsável">{text(details.sale.vendedor_nome)}</Info>
               <Info label="Situação da venda"><span className="block max-w-[180px]"><SaleStatus record={record} /></span>{pendingDelivery(record) ? <span className="mt-1 block text-[12px] text-[#8a6418]">{record.atendimento_status === 'parcial' ? 'Entrega parcial' : 'Entrega pendente'}</span> : null}</Info>

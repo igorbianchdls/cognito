@@ -124,7 +124,7 @@ export function SaleProductInvoiceDialog({sale,devolucao=null,initialModel=55,ca
      <Label>Informações complementares<Input className="mt-2" maxLength={2000} value={obs} onChange={e=>setObs(e.target.value)}/></Label>
     </div>}
     {canManage&&<div className="flex flex-wrap justify-end gap-2">
-     <Button disabled={busy||!preview.pronta} onClick={()=>void create()}>{busy?<Loader2 className="size-4 animate-spin"/>:null}{devolucao?'Emitir NF-e de devolução':`Emitir ${modelo===65?'NFC-e':'NF-e'}`}</Button>
+     <Button className="bg-[#1a8a3c] text-white hover:bg-[#157032]" disabled={busy||!preview.pronta} onClick={()=>void create()}>{busy?<Loader2 className="size-4 animate-spin"/>:null}{devolucao?'Emitir NF-e de devolução':`Emitir ${modelo===65?'NFC-e':'NF-e'}`}</Button>
     </div>}
    </>}
    {history.length>0&&<div className="space-y-2"><p className="text-sm font-medium text-gray-700">{devolucao?'Outras notas desta devolução':'Outras notas desta venda'}</p>{history.map(note=>noteCard(note,false))}</div>}

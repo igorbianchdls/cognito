@@ -79,7 +79,7 @@ export function SaleServiceInvoiceDialog({ sale, note, canManage, onClose, onCha
       setCurrent(saved)
       const result = await send(`/api/erp/notas-servico/${saved.id}/${saved.modo_operacao === 'real' ? 'emitir' : 'simular'}`, 'POST', { versao: saved.versao, ...(saved.modo_operacao === 'real' ? {} : { cenario: 'sucesso' }) })
       setCurrent(result); pending.current = null
-      if (result.status === 'falha') setIssues(result.resposta_provedor?.erros ?? [])
+      if (result.status === 'falha' && (result.resposta_provedor?.erros?.length ?? 0) > 1) setIssues(result.resposta_provedor!.erros!)
       setMessage(result.status === 'emitida' ? `NFS-e ${result.numero} emitida${result.modo_operacao === 'real' ? '' : ' na simulação, sem validade fiscal'}.` : result.status === 'falha' ? '' : 'Nota enviada à prefeitura. O resultado chega em instantes e aparece na venda.')
       if (result.status === 'falha') setError(result.erro_mensagem || 'A prefeitura recusou a nota. Corrija os dados e emita de novo.')
     } catch (cause) { setError(errorMessage(cause, 'Não foi possível emitir a nota.')); setIssues(issuesOf(cause)) }

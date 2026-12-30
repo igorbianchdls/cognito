@@ -76,6 +76,7 @@
 .erp-col-actions { position: sticky; right: 0; z-index: 1; background: #fff; box-shadow: -8px 0 8px -8px rgba(31, 45, 61, .12); }
 thead .erp-col-actions { background: #fbfbfa; }
 tr:hover > .erp-col-actions { background: #fafafa; }
+@media (max-width: 639px) { .erp-col-actions { position: static; box-shadow: none; } }
 .erp-row-failed > td:first-child { box-shadow: inset 4px 0 0 #d44c47; }
 .erp-row-failed > td { background: #fffafa; }
 .erp-linkbtn { color: #1f66c1; font-weight: 500; text-align: left; cursor: pointer; }
@@ -194,6 +195,14 @@ tr:hover > .erp-col-actions { background: #fafafa; }
 .erp-workspace-surface .erp-workspace-table td p:first-child { font-weight: 400; }
 .erp-workspace-surface .erp-workspace-table td p + p { font-size: 12px; }
 .erp-workspace-surface .erp-workspace-table td button { box-shadow: none; font-weight: 400; }
+.erp-workspace-surface .erp-workspace-table td .erp-row-actions { font-weight: 600; }
+.erp-workspace-surface .erp-workspace-table td .erp-linkbtn { font-weight: 500; }
+/* Lista de vendas: nove colunas cabem num notebook; descrição e cliente cedem o espaço que faltar. */
+.erp-workspace-surface .erp-sales-table th, .erp-workspace-surface .erp-sales-table td { padding-inline: 12px; }
+.erp-workspace-surface .erp-sales-table th:last-child, .erp-workspace-surface .erp-sales-table td:last-child { padding-right: 24px; }
+.erp-sales-table .erp-col-text { max-width: 0; }
+.erp-sales-table .erp-record-identity { min-width: 0; }
+@media (max-width: 1599px) { .erp-sales-table .erp-record-avatar { display: none; } }
 .erp-workspace-status { min-height: 24px; white-space: nowrap; }
 .erp-status-pill { display: flex; width: 100%; min-width: 128px; justify-content: center; font-weight: 600; }
 .erp-workspace-bulk-bar { display: flex; flex-wrap: wrap; min-height: 60px; align-items: center; justify-content: space-between; gap: 12px; padding: 12px var(--erp-gutter); border-top: 1px solid var(--erp-rule); background: #fff; }

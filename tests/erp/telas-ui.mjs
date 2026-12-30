@@ -25,6 +25,7 @@ const base = await new Promise((done, fail) => {
   server.once('exit', code => fail(new Error('O servidor de teste saiu com ' + code)))
 })
 const api = async (path, init) => { const r = await fetch(base + path, { ...init, headers: { 'content-type': 'application/json', ...(init?.headers || {}) } }); return { status: r.status, data: await r.json().catch(() => null) } }
+const postApi = (path, body, key) => api(path, { method: 'POST', headers: key ? { 'Idempotency-Key': key } : {}, body: JSON.stringify(body) })
 
 const browser = await chromium.launch(launchOptions)
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' })
@@ -379,9 +380,16 @@ try {
   })
   await check('Vendas e Notas fiscais: abas, filtro por tipo de item, endereços antigos, Compras sem abas com cartões que filtram', async () => {
     const abas = nome => page.locator(`main [aria-label="${nome}"]`).first(), aba = (grupo, nome) => abas(grupo).getByRole('button', { name: nome, exact: true })
+    // Uma venda em rascunho para a lista nunca estar vazia, mesmo rodando só este roteiro.
+    assert.equal((await postApi('/api/erp/vendas', { values: { cliente_id: 101, data_venda: new Date().toLocaleDateString('en-CA'), categoria_id: 102, conta_financeira_id: 101, local_estoque_id: 101, itens: [{ tipo: 'produto', item_id: 101, quantidade: 1, valor_unitario: 20 }] } }, 'telas-abas-venda')).status, 201)
     await abrir('/erp/vendas/pedidos')
     for (const item of ['Ordens de serviço', 'Contratos', 'Devoluções', 'Entregas', 'Notas de compra']) assert.equal(await itemMenu(item).count(), 0, item)
     assert.equal(await itemMenu('Vendas').getAttribute('aria-current'), 'page')
+    // Empresa que só tem produtos não vê o que é de serviço; com o primeiro serviço cadastrado, as abas aparecem.
+    await aba('Vendas', 'Parcelas a receber').waitFor()
+    assert.equal(await aba('Vendas', 'Ordens de serviço').count(), 0, 'só produtos: sem ordens de serviço')
+    assert.equal((await postApi('/api/erp/servicos', { values: { nome: 'Serviço das abas', preco: 100 } }, 'telas-abas-servico')).status, 201)
+    await abrir('/erp/vendas/pedidos')
     for (const nome of ['Vendas', 'Orçamentos', 'Contratos', 'Ordens de serviço', 'Parcelas a receber']) await aba('Vendas', nome).waitFor()
     await page.getByRole('heading', { name: 'Vendas', exact: true }).first().waitFor()
     // Um botão só de venda; o tipo de item é filtro.
@@ -408,7 +416,7 @@ try {
       assert.equal(await itemMenu('Vendas').getAttribute('aria-current'), 'page', endereco)
     }
     // Comissões e metas ficam em "Mais".
-    await abrir('/erp/vendas/pedidos'); await abas('Vendas').locator('..').getByRole('button', { name: 'Mais', exact: true }).click()
+    await abrir('/erp/vendas/pedidos'); await page.getByRole('button', { name: 'Mais', exact: true }).first().click()
     await page.getByRole('menuitem', { name: 'Comissões e metas' }).click(); await page.waitForURL(/gestao-comissoes/)
     await abrir('/erp/vendas/metas-vendas')
     assert.equal(await itemMenu('Vendas').getAttribute('aria-current'), 'page')
@@ -600,7 +608,10 @@ try {
   })
 
   await check('Cancelar venda pela tela: pede o motivo e a venda fica cancelada', async () => {
-    const venda = (await api('/api/erp/vendas?pageSize=10')).data.records.find(v => Number(v.total ?? v.valor) === 58.5)
+    // Cancelar aparece enquanto nada foi entregue; depois da baixa, o caminho é "Desfazer venda".
+    const criada = (await postApi('/api/erp/vendas', { values: { cliente_id: 101, data_venda: new Date().toLocaleDateString('en-CA'), categoria_id: 102, conta_financeira_id: 101, local_estoque_id: 101, itens: [{ tipo: 'produto', item_id: 101, quantidade: 1, valor_unitario: 20 }] } }, 'telas-cancelar')).data.record
+    assert.equal((await postApi(`/api/erp/vendas/${criada.id}/confirmar`, { values: { expectedVersion: Number(criada.versao ?? 1), entregarDepois: true } })).status, 200)
+    const venda = (await api('/api/erp/vendas?pageSize=20')).data.records.find(v => String(v.id) === String(criada.id))
     await abrir('/erp/vendas/pedidos')
     await acao(new RegExp(venda.numero), 'Cancelar venda')
     await dialogo().getByRole('button', { name: 'Cancelar venda' }).click()
@@ -823,7 +834,6 @@ try {
 
   // ---------------------------------------------------------------- Quarta leva: telas que faltavam e os outros perfis
   const hojeISO = new Date().toLocaleDateString('en-CA')
-  const postApi = (path, body, key) => api(path, { method: 'POST', headers: key ? { 'Idempotency-Key': key } : {}, body: JSON.stringify(body) })
   await postApi('/api/erp/servicos', { values: { nome: 'Consultoria tela', preco: 250, status: 'ativo' } })
   await postApi('/api/erp/contas-financeiras', { values: { nome: 'Caixa tela', tipo: 'caixa', saldo_inicial: 0, data_saldo_inicial: hojeISO, status: 'ativo' } })
 

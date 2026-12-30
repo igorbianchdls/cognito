@@ -797,6 +797,8 @@ try {
     const directSale=(await call('/api/erp/vendas/'+direct)).data;assert.equal(directSale.sale.atendimento_status,'atendido');assert.equal(Number(directSale.items[0].quantidade_atendida),3)
     assert.equal((await run(direct,'atender')).status,200);assert.equal((await flow.stock()).fisica,17,'Delivering again never takes the stock out twice')
     const directCancel=await run(direct,'cancelar','Cliente desistiu');assert.equal(directCancel.status,200,JSON.stringify(directCancel.data));assert.deepEqual(await flow.stock(),{fisica:20,reservada:0,custo:400},'Cancelling returns the stock')
+    // Rascunho também pode ser cancelado pela lista: some das vendas em aberto sem mexer em estoque nem títulos.
+    const draft=await sale('flow-sale-draft',[{data_vencimento:'2026-11-10',valor:1000}]);const draftCancel=await run(draft,'cancelar','Desistiu');assert.equal(draftCancel.status,200,JSON.stringify(draftCancel.data));assert.deepEqual([(await receivables(draft)).length,await flow.stock()],[0,{fisica:20,reservada:0,custo:400}])
     // Entregue: sai do estoque pelo custo médio e não pode mais ser cancelada (só devolução).
     const delivered=await sale('flow-sale-2',[{data_vencimento:'2026-11-10',valor:2000}],2)
     assert.equal((await later(delivered)).status,200);assert.equal((await run(delivered,'atender')).status,200)

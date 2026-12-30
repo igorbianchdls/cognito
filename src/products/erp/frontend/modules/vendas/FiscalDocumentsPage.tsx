@@ -101,9 +101,9 @@ export function FiscalDocumentsPage({ kind = 'todas' }: { kind?: keyof typeof SC
           : records.length === 0 ? <TableRow><TableCell colSpan={7}><ErpEmptyState title="Nenhuma nota neste mês" description="Mude o mês ou os filtros." /></TableCell></TableRow>
           : records.map(doc => { const failed = noteStatusTone(doc.status) === 'danger'; return <TableRow key={doc.id} className={failed ? 'erp-row-failed' : undefined}>
             <TableCell className="whitespace-nowrap">{dateLabel(doc.data)}</TableCell>
-            <TableCell><div className="font-medium">{typeLabel(doc)} {finished(doc) ? `${doc.numero ?? ''}${doc.serie ? `-${doc.serie}` : ''}` : ''}</div>
+            <TableCell><div className="whitespace-nowrap font-medium">{typeLabel(doc)} {finished(doc) ? `${doc.numero ?? ''}${doc.serie ? `-${doc.serie}` : ''}` : ''}</div>
               {doc.direcao === 'entrada' || doc.modo_operacao === 'simulacao' ? <div className="text-xs text-gray-500">{[doc.direcao === 'entrada' && 'Recebida', doc.modo_operacao === 'simulacao' && 'Simulada, sem validade fiscal'].filter(Boolean).join(' · ')}</div> : null}</TableCell>
-            <TableCell>{doc.venda_id ? <button type="button" className="erp-linkbtn" onClick={() => router.push(saleSummaryRoute(doc.venda_id!))}>{doc.venda_numero ?? doc.venda_id}</button> : <span className="text-[#aaa]">—</span>}</TableCell>
+            <TableCell>{doc.venda_id ? <button type="button" className="erp-linkbtn whitespace-nowrap" onClick={() => router.push(saleSummaryRoute(doc.venda_id!))}>{doc.venda_numero ?? doc.venda_id}</button> : <span className="text-[#aaa]">—</span>}</TableCell>
             <TableCell>{doc.contraparte ?? '—'}</TableCell>
             <TableCell className="text-right font-medium tabular-nums">{currency(doc.valor_total)}</TableCell>
             <TableCell><ErpStatusBadge status={doc.status} label={noteStatusLabel(doc.status)} tone={noteStatusTone(doc.status)} />{failed && doc.erro_mensagem ? <p className="mt-1 max-w-[320px] text-[12px] leading-4 text-[#b3382f]">{doc.erro_mensagem}</p> : null}</TableCell>
