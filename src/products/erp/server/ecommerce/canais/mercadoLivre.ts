@@ -11,7 +11,7 @@ type Opcoes = { metodo?: string; json?: unknown; corpo?: BodyInit; cabecalhos?: 
 
 const pedir = (a: Acesso, caminho: string, { cabecalhos, ...extra }: Opcoes = {}) => chamarCanal({ canal: NOME, url: `${API}${caminho}`, cabecalhos: { authorization: `Bearer ${a.credenciais.access_token}`, ...cabecalhos }, ...extra })
 const chamar = async (a: Acesso, caminho: string, extra: Opcoes = {}) => (await pedir(a, caminho, extra)).dados as J
-const NOVO = { 'x-format-new': 'true' }, DOMINIO = { 'X-New-Domain': 'true' }
+const NOVO = { 'x-format-new': 'true' }
 
 async function token(campos: Record<string, string>): Promise<Renovacao & { conta: string }> {
   const { dados } = await chamarCanal({ canal: NOME, url: `${API}/oauth/token`, metodo: 'POST', cabecalhos: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -28,8 +28,7 @@ const comPerfil = (c: Credenciais, eu: J): Credenciais => ({ ...c, depositos: (e
 async function pacoteDe(a: Acesso, id: string): Promise<{ pack: string | null; pedidos: J[]; envio: string | null } | null> {
   let pack: string | null = null
   if (id.startsWith('envio-')) {
-    const r = await chamar(a, `/shipments/${id.slice(6)}/orders`, { cabecalhos: DOMINIO, vazioEm404: true })
-    const primeiro = (Array.isArray(r) ? r : r?.orders ?? r?.results ?? [])[0], achado = primeiro?.order_id ?? primeiro?.id
+    const itens = await chamar(a, `/shipments/${id.slice(6)}/items`, { cabecalhos: NOVO, vazioEm404: true }), achado = (Array.isArray(itens) ? itens as J[] : []).find(i => i.order_id)?.order_id
     if (!achado) return null
     return pacoteDe(a, String(achado))
   }

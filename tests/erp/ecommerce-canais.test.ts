@@ -115,7 +115,7 @@ const envioMl = (extra = {}) => ({ id: 4000, status: 'ready_to_ship', substatus:
   shipping_address: { street_name: 'Rua C', street_number: '5', comment: 'casa', neighborhood: { name: 'Lapa' }, city: { name: 'São Paulo' }, state: { id: 'BR-SP' }, zip_code: '05000000' } }, ...extra })
 function cenarioMl(ordens = [ordem(1), ordem(2)], envio: J = envioMl()) {
   quando('GET', /\/packs\/900/, { orders: ordens.map(o => ({ id: o.id })), shipment: { id: 4000 } }); for (const o of ordens) quando('GET', new RegExp(`/orders/${o.id}$`), o)
-  quando('GET', /\/shipments\/4000$/, envio); quando('GET', /\/shipments\/4000\/costs/, { senders: [{ cost: 9.5 }], receiver: { cost: 15 } }); quando('GET', /\/shipments\/4000\/orders/, [{ order_id: '1' }])
+  quando('GET', /\/shipments\/4000$/, envio); quando('GET', /\/shipments\/4000\/costs/, { senders: [{ cost: 9.5 }], receiver: { cost: 15 } }); quando('GET', /\/shipments\/4000\/items/, [{ item_id: 'MLB1', quantity: 1, order_id: 1 }])
   quando('GET', /billing-info/, { buyer: { billing_info: { name: 'Beto', last_name: 'Lima', identification: { type: 'CPF', number: '52998224725' }, address: { street_name: 'Rua D', street_number: '6', city_name: 'Campinas', neighborhood: 'Centro', state: { name: 'São Paulo' }, zip_code: '13000000' } } } })
 }
 
@@ -226,6 +226,8 @@ test('Shopee: anúncios, estoque, nota, etiqueta e aviso', async () => {
   quando('GET', /get_order_detail/, ok({ order_list: [{ ...pedidoShopee, order_status: 'INVOICE_PENDING' }] })); await erro(shopee.etiqueta!(a, p), 'definitivo', /espera a nota/)
   const endereco = 'https://otto.test/w', ler = (d: J, chave = 'chave-s') => { const corpo = JSON.stringify(d); return shopee.lerAviso!({ corpo, endereco, cabecalhos: new Headers({ authorization: createHmac('sha256', chave).update(`${endereco}|${corpo}`).digest('hex') }) }) }
   assert.deepEqual(ler({ code: 3, shop_id: 321, data: { ordersn: 'S1' } }), [{ conta: '321', assunto: 'pedido', recurso: 'S1' }]); assert.deepEqual(ler({ code: 2, shop_id: 321 })![0].assunto, 'desconectado'); assert.equal(ler({ code: 3 }, 'x'), null)
+  process.env.SHOPEE_PUSH_KEY = 'chave-push'
+  try { const d = { code: 3, shop_id: 321, data: { ordersn: 'S1' } }; assert.equal(ler(d, 'chave-push')!.length, 1); assert.equal(ler(d), null, 'com a chave dos avisos, a do aplicativo não serve') } finally { delete process.env.SHOPEE_PUSH_KEY }
 })
 
 test('Shopee: nota recusada vira aviso com o motivo; nota só esperada, não', async () => {

@@ -226,7 +226,9 @@ export const shopee: Conector = {
     throw new ErroCanal('A Shopee ainda está gerando a etiqueta. Tente de novo em um minuto.', 'temporario')
   },
   lerAviso({ cabecalhos, corpo, endereco }) {
-    const certa = Buffer.from(createHmac('sha256', variavel('SHOPEE_PARTNER_KEY')).update(`${endereco}|${corpo}`).digest('hex')), veio = Buffer.from(cabecalhos.get('authorization') ?? '')
+    // Os avisos têm chave própria no painel (Push Partner Key). Sem ela configurada, vale a do aplicativo.
+    const chave = process.env.SHOPEE_PUSH_KEY?.trim() || variavel('SHOPEE_PARTNER_KEY')
+    const certa = Buffer.from(createHmac('sha256', chave).update(`${endereco}|${corpo}`).digest('hex')), veio = Buffer.from(cabecalhos.get('authorization') ?? '')
     if (certa.length !== veio.length || !timingSafeEqual(certa, veio)) return null
     const d = JSON.parse(corpo) as { code?: number; shop_id?: number; data?: J }, conta = String(d.shop_id ?? d.data?.shop_id ?? '')
     if (d.code === 2) return conta ? [{ conta, assunto: 'desconectado', recurso: 'app' }] : []

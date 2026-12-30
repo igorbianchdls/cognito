@@ -40,7 +40,7 @@ Todas usam `INBOX_CREDENTIAL_KEY`, que a produção já tem. O `<site>` abaixo �
 |---|---|---|
 | Nuvemshop | `NUVEMSHOP_APP_ID`, `NUVEMSHOP_APP_SECRET` | App com o endereço de retorno e permissões de pedidos (ler, escrever), produtos (ler, escrever), clientes (ler) e logística de pedidos. Os avisos são registrados sozinhos ao conectar, menos os três da LGPD (`store/redact`, `customers/redact`, `customers/data_request`): informe no painel o endereço de avisos nos três |
 | Mercado Livre | `MERCADOLIVRE_APP_ID`, `MERCADOLIVRE_APP_SECRET` | Endereço de retorno, acesso offline, endereço de avisos com os tópicos `orders_v2`, `items` e `shipments` |
-| Shopee | `SHOPEE_PARTNER_ID`, `SHOPEE_PARTNER_KEY` (`SHOPEE_API_URL` para o ambiente de teste) | Domínio do retorno liberado e endereço de push com os avisos de pedido e de autorização |
+| Shopee | `SHOPEE_PARTNER_ID`, `SHOPEE_PARTNER_KEY`, `SHOPEE_PUSH_KEY` (a Push Partner Key, que assina os avisos: sem ela, eles podem ser recusados) (`SHOPEE_API_URL` para o ambiente de teste) | Domínio do retorno liberado e endereço de push com os avisos de pedido e de autorização |
 | Amazon | `AMAZON_SP_APP_ID`, `AMAZON_LWA_CLIENT_ID`, `AMAZON_LWA_CLIENT_SECRET` (`AMAZON_SP_RASCUNHO=1` enquanto o app não foi publicado) | Endereço de retorno e as funções Inventory and Order Tracking, Product Listing, Finance and Accounting e, restritas, Tax Invoicing e Direct-to-Consumer Shipping (dados do comprador). Sem avisos: o Otto consulta a cada 5 minutos |
 
 ## Testes
