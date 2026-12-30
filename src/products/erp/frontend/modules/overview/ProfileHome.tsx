@@ -1,6 +1,6 @@
 'use client'
 
-// Início de quem não vê relatórios (perfis Vendas, Compras e Estoque): atalhos das áreas do perfil, no lugar do painel
+// Meu Negócio de quem não vê relatórios (perfis Vendas, Compras e Estoque): atalhos das áreas do perfil, no lugar do painel
 // de indicadores, que responderia "sem permissão".
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
@@ -23,7 +23,7 @@ export function ProfileHome() {
   const areas = AREAS.filter(area => access.can(area.capability))
   return <div className="space-y-8 px-5 py-6 md:px-8 lg:px-10">
     <header>
-      <h1 className="text-[22px] font-semibold text-[#1f2328]">Início</h1>
+      <h1 className="text-[22px] font-semibold text-[#1f2328]">Meu Negócio</h1>
       <p className="mt-1 text-[14px] text-[#5b6470]">{areas.length ? 'Atalhos das áreas do seu perfil.' : 'O seu perfil ainda não inclui nenhuma área do ERP. Peça a quem administra a empresa para ajustar em Configurações.'}</p>
     </header>
     {areas.map(area => {

@@ -97,10 +97,10 @@ export function AppSidebar({ className, style, ...props }: React.ComponentProps<
   const shortcuts = createActions.filter((action) => action.categorias.includes(categoria) && allowed(action))
   const searchable = abas.flatMap((p) => grupos(p.secoes)).flatMap(({ section, items }) => items.flatMap((item) => [
     { ...item, context: section.title }, ...(item.children ?? []).map((child) => ({ ...child, icon: undefined, context: item.title })),
-    ...(item.tabs ?? []).map((tab) => ({ title: tab.title, url: tab.url, icon: undefined, context: item.title })),
+    ...(item.tabs ?? []).filter((tab) => (tab.capabilities ?? []).every((c) => access.can(c))).map((tab) => ({ title: tab.title, url: tab.url, icon: undefined, context: item.title })),
   ]))
   const searchResults = searchable.filter((item) =>
-    ((item.context ?? "") + " " + item.title).toLocaleLowerCase("pt-BR").includes(query.trim().toLocaleLowerCase("pt-BR")))
+    ((item.context ?? "") + " " + item.title + " " + ("busca" in item ? item.busca ?? "" : "")).toLocaleLowerCase("pt-BR").includes(query.trim().toLocaleLowerCase("pt-BR")))
 
   const fecharNoCelular = React.useCallback(() => { if (isMobile) setOpenMobile(false) }, [isMobile, setOpenMobile])
   const navigate = (url: string) => {

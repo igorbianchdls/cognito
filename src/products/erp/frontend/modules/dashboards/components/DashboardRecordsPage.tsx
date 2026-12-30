@@ -54,10 +54,10 @@ function DashboardRecordsContent({ id }: { id: DashboardId }) {
     <div className="mx-auto flex min-h-full w-full max-w-[1600px] flex-col gap-5 p-5 md:p-8">
       <Link
         className="inline-flex items-center gap-2 text-sm text-blue-700"
-        href={'/erp/dashboards/' + id + (back.size ? '?' + back : '')}
+        href={(id === 'visao-geral' ? '/erp' : '/erp/dashboards/' + id) + (back.size ? '?' + back : '')}
       >
         <ArrowLeft className="size-4" />
-        Voltar ao dashboard
+        Voltar ao resumo
       </Link>
       <div>
         <p className="text-xs font-medium uppercase tracking-widest text-slate-500">

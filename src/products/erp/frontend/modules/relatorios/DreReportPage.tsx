@@ -8,6 +8,7 @@ import { AlertTriangle, ChevronDown, ChevronRight, Download, Loader2, Printer, R
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { ReportHeader } from './ReportHeader'
 import { parseErpResponse } from '@/products/erp/frontend/services/erpProfessionalClient'
 import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone'
 
@@ -108,20 +109,13 @@ export function DreReportPage() {
     <TableCell className="text-right tabular-nums text-gray-500">{anterior === null ? '' : money(anterior)}</TableCell>
   </>
 
-  return <div className="flex min-h-full flex-col gap-5 print:block">
-    <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-      <div>
-        <p className="text-xs font-medium text-gray-500">ERP / Relatórios</p>
-        <h1 className="mt-1 text-2xl font-semibold text-gray-950">DRE</h1>
-        <p className="mt-1 text-sm text-gray-600">Resultado do período pelos grupos da DRE: receita líquida, lucro bruto, resultado operacional e lucro líquido.</p>
-      </div>
-      <div className="flex gap-2 print:hidden">
+  return <div className="erp-report">
+    <ReportHeader title="DRE" description="Resultado do período pelos grupos da DRE: receita líquida, lucro bruto, resultado operacional e lucro líquido.">
         <Button variant="outline" size="icon" title="Atualizar" onClick={() => void load()}><RefreshCw className="size-4" /></Button>
         <Button variant="outline" size="icon" title="Exportar CSV" disabled={!data} onClick={exportCsv}><Download className="size-4" /></Button>
         <Button variant="outline" size="icon" title="Imprimir" onClick={() => window.print()}><Printer className="size-4" /></Button>
-      </div>
-    </div>
-
+    </ReportHeader>
+    <div className="erp-report-content">
     <div className="flex flex-wrap items-end gap-3 print:hidden">
       <div className="flex rounded-md border border-[#dfdfdc] p-0.5" role="tablist" aria-label="Visão">
         {([['competencia', 'Competência'], ['caixa', 'Caixa']] as const).map(([id, label]) =>
@@ -193,6 +187,7 @@ export function DreReportPage() {
     <p className="text-xs text-gray-500">DRE gerencial · {view === 'competencia' ? 'Receitas e despesas pela data de competência; inclui o custo das mercadorias vendidas.' : 'Recebimentos e pagamentos pela data da baixa, líquidos de estornos. Títulos não pagos ficam fora desta visão.'}</p>
     {data && data.fora_dre !== 0 ? <p className="text-xs text-gray-500">Fora da DRE no período (estoque, empréstimos, aportes, distribuição de lucros, equipamentos): {money(data.fora_dre)}. Esses valores aparecem no fluxo de caixa.</p> : null}
     {detail ? <EntriesDialog key={detail.query} title={detail.title} query={detail.query} onClose={() => setDetail(null)} /> : null}
+    </div>
   </div>
 }
 

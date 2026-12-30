@@ -64,6 +64,12 @@ function dashboardSignColor(value: number) {
       : "";
 }
 
+/** Valor vencido ou atrasado é sempre vermelho; quantidade não tem sinal; o resto segue o sinal. */
+function metricColor({ tone, value, format }: DashboardMetric) {
+  if (tone === "danger" && value !== 0) return "erp-dashboard-danger";
+  return (format ?? "currency") === "currency" ? dashboardSignColor(value) : "";
+}
+
 export function DashboardMetrics({
   metrics,
   appearance = "default",
@@ -89,7 +95,7 @@ export function DashboardMetrics({
             <div
               className={
                 "erp-dashboard-metric-amount tabular-nums " +
-                dashboardSignColor(metric.value)
+                metricColor(metric)
               }
             >
               {dashboardValue(metric.value, metric.format)}

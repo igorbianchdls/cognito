@@ -11,7 +11,7 @@ export default async function ErpModuleRoute({
   params: Promise<{ section: string; module: string }>
 }) {
   const { section, module } = await params
-  if (isRetiredErpReport(module)) return <main className="mx-auto max-w-2xl p-10"><h1 className="text-2xl font-semibold">Relatório descontinuado</h1><p className="my-4">Este relatório foi retirado da operação.</p><Link className="underline" href="/erp">Abrir visão geral</Link><p className="mt-4"><Link className="underline" href="/erp/relatorios/posicao-financeira">Relatórios disponíveis</Link></p></main>
+  if (isRetiredErpReport(module)) return <main className="mx-auto max-w-2xl p-10"><h1 className="text-2xl font-semibold">Relatório descontinuado</h1><p className="my-4">Este relatório foi retirado da operação.</p><Link className="underline" href="/erp">Abrir Meu Negócio</Link><p className="mt-4"><Link className="underline" href="/erp/relatorios/posicao-financeira">Relatórios disponíveis</Link></p></main>
   if (section === 'relatorios' && module === 'automacoes') redirect('/erp/cadastros/automacoes')
   if (section === 'relatorios' && ERP_MOVED_REPORTS[module]) redirect(ERP_MOVED_REPORTS[module])
   if (!ERP_NAVIGATION.some(item => item.id === section && item.modules.some(entry => entry.id === module))) notFound()

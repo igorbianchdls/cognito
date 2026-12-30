@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 
 import { getErpPageCapabilities } from '@/products/erp/shared/moduleAccess'
+import { hrefWithPeriod } from '@/products/erp/frontend/layout/tabHref'
 import { useErpAccess } from '@/products/erp/frontend/hooks/useErpAccess'
 import { getErpModule, getErpOpenTab, getErpTabGroup } from '@/products/erp/shared/navigation'
 
@@ -21,6 +22,6 @@ export function ErpSubTabs() {
   if (!tab.children) return null
   const items = tab.children.filter(item => item === child || getErpPageCapabilities(item.section, item.module).every(capability => access.can(capability)))
   return <nav ref={bar} aria-label={`Páginas de ${tab.label}`} className="erp-subtabs">
-    {items.map(item => <button key={item.id} type="button" className="erp-subtab" aria-current={item === child ? 'page' : undefined} onClick={() => router.push(item.href)}>{item.label}</button>)}
+    {items.map(item => <button key={item.id} type="button" className="erp-subtab" aria-current={item === child ? 'page' : undefined} onClick={() => router.push(hrefWithPeriod(item))}>{item.label}</button>)}
   </nav>
 }

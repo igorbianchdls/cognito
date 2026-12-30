@@ -1,5 +1,6 @@
 import type { ErpModuleId } from '@/products/erp/shared/types'
 import type { ErpCapability } from '@/products/erp/shared/professionalContracts'
+import { DASHBOARDS, type DashboardId } from '@/products/erp/shared/dashboardContracts'
 
 export type ErpConnectedModuleId = Extract<
   ErpModuleId,
@@ -75,5 +76,7 @@ const PAGE_CAPABILITY: Partial<Record<string, ErpCapability>> = {
 
 /** O que o perfil precisa ter para abrir uma página do ERP: a mesma regra para a página, as abas e os atalhos. */
 export function getErpPageCapabilities(section: string, module?: string): ErpCapability[] {
-  return [SECTION_CAPABILITY[section], PAGE_CAPABILITY[`${section}/${module}`]].filter((item): item is ErpCapability => Boolean(item))
+  // Cada painel pede também o acesso à área dele (o de vendas pede vendas), como a API.
+  const painel = section === 'dashboards' ? DASHBOARDS[module as DashboardId]?.capabilities ?? [] : []
+  return [...new Set([SECTION_CAPABILITY[section], PAGE_CAPABILITY[`${section}/${module}`], ...painel])].filter((item): item is ErpCapability => Boolean(item))
 }

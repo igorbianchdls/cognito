@@ -56,7 +56,7 @@ try {
   await check('Menu: grupos na ordem, Configurações num item só, recolher e lembrar um grupo', async () => {
     await abrir('/erp')
     const titulos = await menu.locator('[role=group]').evaluateAll(gs => gs.map(g => g.getAttribute('aria-label')).filter(Boolean))
-    assert.deepEqual(titulos, ['Financeiro', 'Compras', 'Estoque', 'Relatórios', 'Cadastros', 'Configurações'])
+    assert.deepEqual(titulos, ['Financeiro', 'Compras', 'Estoque', 'Cadastros', 'Configurações'])
     // Uma venda só: Vendas e Notas fiscais no topo; produtos e serviços são cadastro, e comissões ficam em Vendas › Mais.
     for (const item of ['Vendas', 'Notas fiscais']) await itemMenu(item).waitFor()
     for (const item of ['Produtos', 'Serviços', 'Comissões e metas']) assert.equal(await itemMenu(item).count(), 0, 'sem item ' + item)
@@ -227,13 +227,39 @@ try {
     assert.equal(await itemMenu('Extrato').getAttribute('aria-current'), 'page', 'o item que agrupa a aba fica marcado')
   })
 
-  await check('Relatórios: página com os cartões; o cartão abre o relatório', async () => {
+  await check('Meu Negócio: um item no lugar de Início, Relatórios e Dashboards; áreas em cima, resumo e relatórios embaixo', async () => {
     await abrir('/erp')
-    await itemMenu('Relatórios').click()
-    await page.waitForURL('**/erp/relatorios')
-    for (const nome of ['DRE', 'Fluxo de caixa', 'Contas em atraso', 'Margem']) await page.getByRole('link', { name: new RegExp('^' + nome) }).first().waitFor()
-    await page.getByRole('link', { name: /^DRE/ }).first().click()
-    await page.waitForURL('**/erp/relatorios/dre')
+    for (const item of ['Início', 'Relatórios', 'Dashboards']) assert.equal(await itemMenu(item).count(), 0, 'sem item ' + item)
+    const aceso = async () => assert.equal(await itemMenu('Meu Negócio').getAttribute('aria-current'), 'page')
+    const abas = page.locator('main [aria-label="Meu Negócio"]').first(), baixo = page.locator('nav.erp-subtabs')
+    await aceso(); await page.getByRole('heading', { name: 'Visão geral', level: 1 }).waitFor()
+    assert.deepEqual(await abas.getByRole('button').allInnerTexts(), ['Visão geral', 'Financeiro', 'Vendas', 'Compras', 'Estoque'])
+    assert.equal(await baixo.count(), 0, 'a visão geral não tem abas de baixo')
+    // O período escolhido acompanha de um painel para o outro.
+    await page.getByLabel('Período', { exact: true }).selectOption('previous'); await page.waitForURL(/from=/)
+    const periodo = new URL(page.url()).searchParams.get('from')
+    for (const [area, esperadas] of [['Financeiro', ['Resumo', 'DRE', 'Fluxo de caixa', 'Entradas e saídas', 'Contas em atraso']],
+      ['Vendas', ['Resumo', 'Relatório de vendas', 'Margem', 'Serviços e contratos']], ['Compras', ['Resumo', 'Relatório de compras']]]) {
+      await abas.getByRole('button', { name: area, exact: true }).click()
+      await page.getByRole('heading', { name: area, level: 1 }).waitFor(); await page.getByRole('region', { name: 'Indicadores' }).waitFor()
+      assert.equal(new URL(page.url()).searchParams.get('from'), periodo, 'período mantido em ' + area)
+      assert.deepEqual(await baixo.getByRole('button').allInnerTexts(), esperadas)
+    }
+    for (const [area, aba, titulo] of [['Financeiro', 'DRE', 'DRE'], ['Financeiro', 'Fluxo de caixa', 'Fluxo de caixa'], ['Financeiro', 'Entradas e saídas', 'Entradas e saídas'], ['Financeiro', 'Contas em atraso', 'Contas a receber por atraso'],
+      ['Vendas', 'Relatório de vendas', 'Vendas por cliente'], ['Vendas', 'Margem', 'Margem por venda'], ['Vendas', 'Serviços e contratos', 'Serviços e contratos'], ['Compras', 'Relatório de compras', 'Compras por fornecedor']]) {
+      await abas.getByRole('button', { name: area, exact: true }).click(); await baixo.getByRole('button', { name: 'Resumo' }).and(page.locator('[aria-current="page"]')).waitFor()
+      await baixo.getByRole('button', { name: aba, exact: true }).click(); await page.getByRole('heading', { name: titulo, level: 1 }).waitFor()
+      assert.equal(await baixo.locator('[aria-current="page"]').innerText(), aba); await aceso()
+      assert.equal(await abas.getByRole('button', { name: area, exact: true }).getAttribute('aria-current'), 'page')
+    }
+    await abas.getByRole('button', { name: 'Estoque', exact: true }).click(); await page.waitForURL(/dashboards\/estoque/); await page.getByRole('region', { name: 'Indicadores' }).waitFor()
+    // Endereços antigos: a lista de relatórios cai em Meu Negócio; orçado × realizado continua no Orçamento.
+    await abrir('/erp/relatorios'); assert.equal(new URL(page.url()).pathname, '/erp')
+    await abrir('/erp/dashboards/visao-geral'); await page.getByRole('heading', { name: 'Visão geral', level: 1 }).waitFor(); await aceso()
+    await abrir('/erp/relatorios/orcado-realizado'); assert.equal(await itemMenu('Orçamento').getAttribute('aria-current'), 'page')
+    // Quem procura pelos nomes antigos acha o item novo.
+    await page.keyboard.press('Control+k'); await page.keyboard.type('dashboards')
+    await page.getByRole('dialog').getByText('Meu Negócio').first().waitFor(); await page.keyboard.press('Escape')
   })
 
   await check('Nova venda pelo botão Novo: cliente, produto, quantidade, desconto "1,50", salvar → venda confirmada de R$ 58,50', async () => {
@@ -763,7 +789,7 @@ try {
     const { ctx, p, ir, nav, grupos, foto } = await comPerfil('consulta')
     try {
       await ir('/erp')
-      assert.deepEqual(await grupos(), ['Financeiro', 'Compras', 'Estoque', 'Relatórios', 'Cadastros', 'Configurações'])
+      assert.deepEqual(await grupos(), ['Financeiro', 'Compras', 'Estoque', 'Cadastros', 'Configurações'])
       assert.equal(await nav.getByRole('button', { name: 'Novo' }).count(), 0, 'sem botão Novo')
       await ir('/erp/financeiro/contas-a-pagar')
       for (const botao of ['Nova despesa', 'Importar planilha']) assert.equal(await p.getByRole('button', { name: botao }).count(), 0, botao)
@@ -782,11 +808,11 @@ try {
     try {
       await ir('/erp')
       assert.deepEqual(await grupos(), ['Cadastros', 'Configurações'])
-      // Sem acesso a relatórios, o Início traz atalhos das áreas do perfil, e não o painel com erro de permissão.
-      await p.getByRole('heading', { name: 'Início' }).waitFor()
+      // Sem acesso a relatórios, Meu Negócio traz atalhos das áreas do perfil, e não o painel com erro de permissão.
+      await p.getByRole('heading', { name: 'Meu Negócio' }).waitFor()
       assert.deepEqual(await p.locator('main section[aria-label], section[aria-label]').evaluateAll(all => all.map(x => x.getAttribute('aria-label')).filter(x => ['Vendas', 'Compras', 'Estoque', 'Financeiro', 'Cadastros'].includes(x))), ['Vendas', 'Cadastros'])
       assert.equal(await p.getByRole('alert').filter({ hasText: /permissão/ }).count(), 0)
-      assert.equal(await p.getByRole('tab', { name: 'DRE' }).count(), 0, 'sem abas de relatórios')
+      for (const aba of ['Visão geral', 'Financeiro']) assert.equal(await p.locator('main, [aria-label="Meu Negócio"]').getByRole('button', { name: aba, exact: true }).count(), 0, 'sem abas de painéis e relatórios')
       await foto('perfil-vendas-inicio')
       for (const item of ['Vendas', 'Notas fiscais']) await nav.locator('li').getByRole('button', { name: item, exact: true }).waitFor()
       await nav.getByRole('button', { name: 'Novo' }).click()
@@ -1067,9 +1093,9 @@ try {
   })
 
   for (const [perfil, gruposEsperados, novosEsperados, semAcesso] of [
-    ['financeiro', ['Financeiro', 'Compras', 'Relatórios', 'Cadastros', 'Configurações'], ['Nova receita', 'Nova despesa'], ['/erp/estoque/posicao-estoque', 'Estoque']],
+    ['financeiro', ['Financeiro', 'Compras', 'Cadastros', 'Configurações'], ['Nova receita', 'Nova despesa'], ['/erp/estoque/posicao-estoque', 'Estoque']],
     ['compras', ['Compras', 'Estoque', 'Cadastros', 'Configurações'], ['Nova compra', 'Novo cliente', 'Novo produto'], ['/erp/financeiro/contas-a-pagar', 'Financeiro']],
-    ['contador', ['Financeiro', 'Compras', 'Relatórios', 'Cadastros', 'Configurações'], [], ['/erp/estoque/posicao-estoque', 'Estoque']],
+    ['contador', ['Financeiro', 'Compras', 'Cadastros', 'Configurações'], [], ['/erp/estoque/posicao-estoque', 'Estoque']],
   ]) {
     await check(`Perfil "${perfil}": menu, botão Novo e área sem acesso conforme o perfil`, async () => {
       const { ctx, p, ir, nav, grupos } = await comPerfil(perfil)

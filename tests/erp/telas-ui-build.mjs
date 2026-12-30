@@ -61,7 +61,8 @@ const byPath = [[/\/useEmpresaAtiva$/, 'useEmpresaAtiva'], [/\/empresa\/Seletor$
 // A mesma escolha de página das rotas /erp, /erp/[section] e /erp/[section]/[module].
 const entry = `import React from 'react'
 import {createRoot} from 'react-dom/client'
-import {usePathname} from 'next/navigation'
+import {useEffect} from 'react'
+import {redirect,usePathname} from 'next/navigation'
 import ErpPage from '@/products/erp/frontend/pages/ErpPage'
 import { CashierPage } from '@/products/erp/frontend/modules/pdv/caixa/CashierPage'
 import SettingsPage from '@/products/auth/frontend/pages/SettingsPage'
@@ -79,6 +80,8 @@ const settings={currentUserRole:'owner',sellers:[{id:1,name:'Vendedora Ana'}],
   workspace:{id:1,name:'Empresa fictícia A',slug:'empresa-ficticia-a',status:'active'},
   members:[{userId:1,email:'owner@example.invalid',fullName:'Pessoa de teste',role:'owner',status:'active',profileId:'administrador'},
     {userId:2,email:'vendas@example.invalid',fullName:'Ana Vendas',role:'member',status:'active',profileId:'vendas',sellerId:1,salesScope:'proprias',maxDiscountPercent:10,portalAccess:false}]}
+// Como a rota /erp/relatorios (src/app/erp/[section]/page.tsx): manda para Meu Negócio.
+function IrPara({url}){useEffect(()=>redirect(url),[url]);return null}
 function App(){
   const parts=usePathname().split('/').filter(Boolean)
   // A raiz é a landing (?logado=1: quem já entrou) e /login a entrada, como em produção.
@@ -88,7 +91,7 @@ function App(){
   if(parts[0]==='configuracoes'&&parts[1]==='api') return <AppShell insetClassName='bg-[#fafafa]'><ChavesView/></AppShell>
   if(parts[0]==='configuracoes') return <SettingsPage initialState={settings} initialSection={new URLSearchParams(location.search).get('secao')||undefined}/>
   if(parts.length<=1) return <ErpPage key='/erp'/>
-  if(parts.length===2) return parts[1]==='relatorios'?<ErpPage key='rel' section='relatorios' reportsIndex/>:<ErpPage key={parts[1]} section={parts[1]}/>
+  if(parts.length===2) return parts[1]==='relatorios'?<IrPara key='rel' url='/erp'/>:<ErpPage key={parts[1]} section={parts[1]}/>
   return <ErpPage key={parts.join('/')} section={parts[1]} module={parts[2]}/>
 }
 createRoot(document.getElementById('root')).render(<><App/><SessionGuard/></>)`

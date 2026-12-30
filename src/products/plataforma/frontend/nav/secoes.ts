@@ -1,6 +1,6 @@
 // The sections of the Otto menu and the shortcuts of "Novo". Each ERP item shows only to profiles with its capability.
 import {
-  IconAdjustments, IconBuildingStore, IconChartPie, IconHome, IconReportAnalytics, IconArchive, IconArrowsExchange, IconBasket, IconBellRinging, IconBolt, IconBriefcase, IconCalendar, IconCashRegister, IconCategory, IconChartArea, IconCoin, IconCreditCard, IconFileText, IconLayoutDashboard, IconMessageCircle, IconShoppingCart, IconUser, IconUsers,
+  IconAdjustments, IconBuildingStore, IconChartPie, IconHome, IconArchive, IconArrowsExchange, IconBasket, IconBellRinging, IconBolt, IconBriefcase, IconCalendar, IconCashRegister, IconCategory, IconChartArea, IconCoin, IconCreditCard, IconFileText, IconMessageCircle, IconShoppingCart, IconUser, IconUsers,
 } from "@tabler/icons-react"
 
 import type { ErpCapability } from "@/products/erp/shared/professionalContracts"
@@ -17,7 +17,10 @@ export type NavigationItem = {
   /** Pages under the item's url that belong to another item. */
   excludePaths?: string[]
   /** Pages shown as tabs inside the item: found by the search, not listed in the menu. */
-  tabs?: { title: string; url: string }[]
+  /** Páginas do item na busca do menu; `capabilities` esconde as que o perfil não abre. */
+  tabs?: { title: string; url: string; capabilities?: ErpCapability[] }[]
+  /** Outras palavras que acham o item na busca. */
+  busca?: string
   exactActive?: boolean
   capability?: ErpCapability
   /** Não aparece para quem tem esta capacidade (o mesmo recurso já está em outro item). */
@@ -43,9 +46,18 @@ export const sections: Section[] = [
     ],
   },
   {
-    // Início do ERP: o resumo do dia, sem título de grupo.
+    // Meu Negócio: a visão geral, os painéis e os relatórios de cada área, em abas (ERP_TAB_GROUPS › meu-negocio).
     id: "inicio", title: "", items: [
-      { title: "Início", url: "/erp", icon: IconHome, exactActive: true },
+      {
+        title: "Meu Negócio", url: "/erp", icon: IconHome, exactActive: true, busca: "início relatórios dashboards painel visão geral",
+        activePaths: ["/erp/dashboards", "/erp/relatorios"], excludePaths: ["/erp/relatorios/orcado-realizado"],
+        tabs: ([["Resumo do financeiro", "/erp/dashboards/financeiro", "erp.financeiro.visualizar"], ["DRE", "/erp/relatorios/dre"], ["Fluxo de caixa", "/erp/relatorios/fluxo-de-caixa"],
+          ["Entradas e saídas", "/erp/dashboards/resultados", "erp.financeiro.visualizar"], ["Contas em atraso", "/erp/relatorios/contas-em-atraso"],
+          ["Resumo de vendas", "/erp/dashboards/vendas", "erp.vendas.visualizar"], ["Relatório de vendas", "/erp/relatorios/vendas"], ["Margem", "/erp/relatorios/margem"],
+          ["Serviços e contratos", "/erp/dashboards/servicos", "erp.vendas.visualizar"], ["Resumo de compras", "/erp/dashboards/compras", "erp.compras.visualizar"],
+          ["Relatório de compras", "/erp/relatorios/compras"], ["Resumo do estoque", "/erp/dashboards/estoque", "erp.estoque.visualizar"],
+        ] as [string, string, ErpCapability?][]).map(([title, url, area]) => ({ title, url, capabilities: ["erp.relatorios.visualizar", ...(area ? [area] : [])] as ErpCapability[] })),
+      },
     ],
   },
   {
@@ -122,18 +134,6 @@ export const sections: Section[] = [
           { title: "Lotes e validade", url: "/erp/estoque/lotes" }, { title: "Números de série", url: "/erp/estoque/numeros-serie" },
           { title: "Curva ABC e giro", url: "/erp/estoque/analise-estoque" }],
       },
-    ],
-  },
-  {
-    id: "relatorios", title: "Relatórios", items: [
-      {
-        title: "Relatórios", url: "/erp/relatorios", icon: IconReportAnalytics, capability: "erp.relatorios.visualizar",
-        activePaths: ["/erp/relatorios"], excludePaths: ["/erp/relatorios/orcado-realizado"],
-        tabs: [{ title: "DRE", url: "/erp/relatorios/dre" }, { title: "Fluxo de caixa", url: "/erp/relatorios/fluxo-de-caixa" },
-          { title: "Contas em atraso", url: "/erp/relatorios/contas-em-atraso" }, { title: "Margem", url: "/erp/relatorios/margem" },
-          { title: "Relatório de vendas", url: "/erp/relatorios/vendas" }, { title: "Relatório de compras", url: "/erp/relatorios/compras" }],
-      },
-      { title: "Dashboards", url: "/erp/dashboards/visao-geral", icon: IconLayoutDashboard, capability: "erp.relatorios.visualizar", activePaths: ["/erp/dashboards"] },
     ],
   },
   {
@@ -241,7 +241,7 @@ export type ProdutoId = "clinica" | "erp" | "crm"
 export type Produto = { id: ProdutoId; nome: string; inicio: string; secoes: SecaoId[]; caminhos: string[] }
 export const produtos: Produto[] = [
   { id: "clinica", nome: "Clínica", inicio: "/clinica/agenda", secoes: ["clinica"], caminhos: ["/clinica"] },
-  { id: "erp", nome: "ERP", inicio: "/erp", secoes: ["inicio", "vendas", "ecommerce", "financeiro", "compras", "estoque", "relatorios", "cadastros", "ajustes"], caminhos: ["/erp"] },
+  { id: "erp", nome: "ERP", inicio: "/erp", secoes: ["inicio", "vendas", "ecommerce", "financeiro", "compras", "estoque", "cadastros", "ajustes"], caminhos: ["/erp"] },
   { id: "crm", nome: "CRM", inicio: "/atendimento", secoes: ["crm"], caminhos: ["/atendimento", "/crm", "/automacoes"] },
 ]
 /** Os produtos que a categoria da empresa usa, na ordem das abas. */

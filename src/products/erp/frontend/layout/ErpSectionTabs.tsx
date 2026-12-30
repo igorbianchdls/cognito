@@ -9,9 +9,10 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getErpPageCapabilities } from '@/products/erp/shared/moduleAccess'
 import { useErpAccess } from '@/products/erp/frontend/hooks/useErpAccess'
+import { hrefWithPeriod } from '@/products/erp/frontend/layout/tabHref'
 import type { ErpModuleId, ErpSectionId } from '@/products/erp/shared/types'
 import { useContadores } from '@/products/plataforma/frontend/nav/useContadores'
-import { companySells, ERP_SUMMARY_TAB, getErpOpenTab, getErpSection, getErpTabGroup, type ErpTab } from '@/products/erp/shared/navigation'
+import { companySells, getErpOpenTab, getErpSection, getErpTabGroup, type ErpTab } from '@/products/erp/shared/navigation'
 
 export function ErpSectionTabs({
   sectionId,
@@ -41,7 +42,7 @@ export function ErpSectionTabs({
     const moreOpen = more.includes(current)
     return <div ref={bar} className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <div className="flex w-max items-center gap-6">
-        <Tabs value={moreOpen ? '' : current.id} onValueChange={(value) => { const tab = main.find(t => t.id === value); if (tab) router.push((target(tab) ?? tab).href) }}>
+        <Tabs value={moreOpen ? '' : current.id} onValueChange={(value) => { const tab = main.find(t => t.id === value); if (tab) router.push(hrefWithPeriod(target(tab) ?? tab)) }}>
           <TabsList variant="underline" className="h-11 w-max gap-6" aria-label={group.label}>
             {main.map(tab => <TabsTrigger key={tab.id} value={tab.id} variant="underline" className="h-11 shrink-0 whitespace-nowrap text-sm" aria-current={tab.id === current.id ? 'page' : undefined}>{tab.label}</TabsTrigger>)}
           </TabsList>
@@ -53,21 +54,19 @@ export function ErpSectionTabs({
             {moreOpen ? current.label : 'Mais'}<ChevronDown className="size-3.5" aria-hidden />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
-            {more.map(tab => <DropdownMenuItem key={tab.id} onSelect={() => router.push((target(tab) ?? tab).href)}>{tab.label}</DropdownMenuItem>)}
+            {more.map(tab => <DropdownMenuItem key={tab.id} onSelect={() => router.push(hrefWithPeriod(target(tab) ?? tab))}>{tab.label}</DropdownMenuItem>)}
           </DropdownMenuContent>
         </DropdownMenu> : null}
       </div>
     </div>
   }
   const section = getErpSection(sectionId)
-  // The overview and the reports share one tab bar: Resumo first, then each report.
-  const reports = sectionId === 'overview' || sectionId === 'relatorios'
-  const modules = reports ? [ERP_SUMMARY_TAB, ...getErpSection('relatorios').modules] : section.modules.filter(module => module.id === moduleId || canOpen(section.id, module.id))
+  const modules = section.modules.filter(module => module.id === moduleId || canOpen(section.id, module.id))
 
   if (modules.length === 0) return null
 
   return (
-    <Tabs value={sectionId === 'overview' ? ERP_SUMMARY_TAB.id : moduleId ?? modules[0]?.id ?? ''} onValueChange={(value) => {
+    <Tabs value={moduleId ?? modules[0]?.id ?? ''} onValueChange={(value) => {
       const nextModule = modules.find((module) => module.id === value)
       if (nextModule) router.push(nextModule.href)
     }}>

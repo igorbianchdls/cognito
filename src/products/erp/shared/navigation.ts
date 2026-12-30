@@ -19,11 +19,11 @@ export const ERP_DEFAULT_MODULE: ErpModuleId = 'overview'
 
 const navigation: ErpNavigationItem[] = [
   {
-    id: 'overview', label: 'Visão geral', href: '/erp', icon: IconHomeStats,
+    id: 'overview', label: 'Meu Negócio', href: '/erp', icon: IconHomeStats,
     description: 'Resumo operacional do ERP.', modules: [],
   },
   {
-    id: 'dashboards', label: 'Dashboards', href: '/erp/dashboards/visao-geral', icon: IconReportAnalytics,
+    id: 'dashboards', label: 'Meu Negócio', href: '/erp', icon: IconReportAnalytics,
     description: 'Indicadores e análises da empresa.', modules: DASHBOARD_IDS.map(id=>({id,label:DASHBOARDS[id].title,href:'/erp/dashboards/'+id,description:DASHBOARDS[id].description})),
   },
   {
@@ -160,9 +160,6 @@ ERP_NAVIGATION.find(section => section.id === 'cadastros')!.modules.push({
   id: 'automacoes', label: 'Rotinas e recorrências', href: '/erp/cadastros/automacoes', description: 'Execuções, resultados e próximas ocorrências.',
 })
 
-/** First tab of the overview, before the reports. */
-export const ERP_SUMMARY_TAB = { id: 'resumo', label: 'Resumo', href: '/erp', description: 'Resumo operacional do ERP.' }
-
 export function getErpSection(sectionId?: string) {
   return ERP_NAVIGATION.find((section) => section.id === sectionId) ?? ERP_NAVIGATION[0]
 }
@@ -191,6 +188,41 @@ export type ErpTab = {
 export type ErpTabGroup = { id: string; label: string; tabs: ErpTab[] }
 
 export const ERP_TAB_GROUPS: ErpTabGroup[] = [
+  {
+    // Painéis e relatórios num item só: a área na barra de cima e, embaixo, o resumo (painel) e os relatórios dela.
+    // Orçado × realizado fica com o Orçamento, no Financeiro.
+    id: 'meu-negocio', label: 'Meu Negócio',
+    tabs: [
+      { id: 'visao-geral', label: 'Visão geral', section: 'dashboards', module: 'visao-geral', href: '/erp' },
+      {
+        id: 'financeiro', label: 'Financeiro', section: 'dashboards', module: 'financeiro', href: '/erp/dashboards/financeiro',
+        children: [
+          { id: 'resumo', label: 'Resumo', section: 'dashboards', module: 'financeiro', href: '/erp/dashboards/financeiro' },
+          { id: 'dre', label: 'DRE', section: 'relatorios', module: 'dre', href: '/erp/relatorios/dre' },
+          { id: 'fluxo-de-caixa', label: 'Fluxo de caixa', section: 'relatorios', module: 'fluxo-de-caixa', href: '/erp/relatorios/fluxo-de-caixa' },
+          { id: 'entradas-saidas', label: 'Entradas e saídas', section: 'dashboards', module: 'resultados', href: '/erp/dashboards/resultados' },
+          { id: 'contas-em-atraso', label: 'Contas em atraso', section: 'relatorios', module: 'contas-em-atraso', href: '/erp/relatorios/contas-em-atraso' },
+        ],
+      },
+      {
+        id: 'vendas', label: 'Vendas', section: 'dashboards', module: 'vendas', href: '/erp/dashboards/vendas',
+        children: [
+          { id: 'resumo', label: 'Resumo', section: 'dashboards', module: 'vendas', href: '/erp/dashboards/vendas' },
+          { id: 'relatorio', label: 'Relatório de vendas', section: 'relatorios', module: 'vendas', href: '/erp/relatorios/vendas' },
+          { id: 'margem', label: 'Margem', section: 'relatorios', module: 'margem', href: '/erp/relatorios/margem' },
+          { id: 'servicos', label: 'Serviços e contratos', section: 'dashboards', module: 'servicos', href: '/erp/dashboards/servicos' },
+        ],
+      },
+      {
+        id: 'compras', label: 'Compras', section: 'dashboards', module: 'compras', href: '/erp/dashboards/compras',
+        children: [
+          { id: 'resumo', label: 'Resumo', section: 'dashboards', module: 'compras', href: '/erp/dashboards/compras' },
+          { id: 'relatorio', label: 'Relatório de compras', section: 'relatorios', module: 'compras', href: '/erp/relatorios/compras' },
+        ],
+      },
+      { id: 'estoque', label: 'Estoque', section: 'dashboards', module: 'estoque', href: '/erp/dashboards/estoque' },
+    ],
+  },
   {
     // O dia a dia do banco. A conta em si é um cadastro (Cadastros › Financeiro › Contas bancárias).
     id: 'extrato', label: 'Extrato',
@@ -338,13 +370,15 @@ export function companySells(sales: CompanySales | null | undefined, kind?: 'pro
 
 const isTab = (tab: ErpTab, sectionId?: string, moduleId?: string) => tab.section === sectionId && (tab.module === moduleId || Boolean(moduleId && tab.aliases?.includes(moduleId)))
 
-/** The tab group a page belongs to, if any (also through a tab's second row). */
+/** The tab group a page belongs to, if any (also through a tab's second row). The home page (/erp) is the Visão geral tab. */
 export function getErpTabGroup(sectionId?: string, moduleId?: string) {
+  if (sectionId === 'overview') return ERP_TAB_GROUPS.find(group => group.id === 'meu-negocio')
   return ERP_TAB_GROUPS.find(group => group.tabs.some(tab => isTab(tab, sectionId, moduleId) || tab.children?.some(child => isTab(child, sectionId, moduleId))))
 }
 
 /** The open tab of a group and, when it has a second row, the open page in that row. */
 export function getErpOpenTab(group: ErpTabGroup, sectionId?: string, moduleId?: string) {
+  if (sectionId === 'overview') return { tab: group.tabs[0], child: null }
   const tab = group.tabs.find(item => isTab(item, sectionId, moduleId) || item.children?.some(child => isTab(child, sectionId, moduleId)))!
   return { tab, child: tab.children?.find(child => isTab(child, sectionId, moduleId)) ?? null }
 }
