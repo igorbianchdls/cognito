@@ -73,7 +73,7 @@ export async function finalizarVenda(ctx: Pdv, dados: VendaPdv): Promise<{ id: n
       parcelas: parcelas.map((p, i) => ({ numero_parcela: i + 1, descricao: NOME_PAGAMENTO_PDV[dados.pagamentos[p.pagamento].tipo], data_vencimento: p.vencimento, valor: p.valor, conta_financeira_id: conta(turno, dados.pagamentos[p.pagamento].tipo), metodo_pagamento_id: p.metodo })),
     } })).id)
     await client.query(`UPDATE erp.vendas SET origem = 'pdv', presenca_comprador = 1 WHERE empresa_id = $1 AND id = $2`, [ctx.empresa, venda])
-    await confirmErpSale({ ...autor, saleId: venda, valorNoCredito: sumMoney(dados.pagamentos.filter(p => p.tipo === 'crediario').map(p => p.valor)) })
+    await confirmErpSale({ ...autor, saleId: venda, entregarDepois: true, valorNoCredito: sumMoney(dados.pagamentos.filter(p => p.tipo === 'crediario').map(p => p.valor)) })
     if ((await client.query('SELECT atendimento_status FROM erp.vendas WHERE empresa_id = $1 AND id = $2', [ctx.empresa, venda])).rows[0]?.atendimento_status !== 'nao_aplicavel') await attendStockForSale({ ...autor, saleId: venda })
 
     const abertas = (await client.query(`SELECT x.id, x.numero_parcela FROM erp.contas_receber_parcelas x JOIN erp.contas_receber c ON c.empresa_id = x.empresa_id AND c.id = x.conta_receber_id

@@ -65,7 +65,8 @@ export const proposalSchema = z.discriminatedUnion('tipo', [
   z.object({tipo:z.literal('editar_produto'),dados:z.object({registro_id:z.number().int().positive(),nome:name.optional(),
     sku:z.string().trim().max(60).optional(),preco:money.optional(),controla_estoque:z.enum(['sim','nao']).optional(),status:z.enum(['ativo','pausado']).optional()}).strict()
     .refine(d=>Object.keys(d).length>1,'Informe ao menos uma alteração.')}).strict(),
-  z.object({tipo:z.literal('confirmar_venda'),dados:z.object({registro_id:z.number().int().positive(),liberar_credito_motivo:z.string().trim().min(3).max(500).optional().describe('Só quando a venda passar do limite de crédito do cliente e o usuário (do financeiro) pedir para liberar.')}).strict()}).strict(),
+  z.object({tipo:z.literal('confirmar_venda'),dados:z.object({registro_id:z.number().int().positive(),liberar_credito_motivo:z.string().trim().min(3).max(500).optional().describe('Só quando a venda passar do limite de crédito do cliente e o usuário (do financeiro) pedir para liberar.'),
+    entregar_depois:z.boolean().optional().describe('true só quando o usuário disser que vai entregar os produtos em outro dia: reserva agora, e a baixa no estoque é em atender_venda. Sem isso, o estoque baixa ao confirmar.')}).strict()}).strict(),
   ...(['confirmar_compra','cancelar_compra','atender_venda','converter_orcamento'] as const).map(tipo=>z.object({tipo:z.literal(tipo),dados:z.object({registro_id:z.number().int().positive()}).strict()}).strict()),
   // Devolução: itens da venda confirmada e tratamento financeiro; o valor é calculado pelo ERP (estimado na prévia).
   z.object({tipo:z.literal('devolucao_venda'),dados:z.object({registro_id:z.number().int().positive(),tratamento:z.enum(['abater','credito','reembolso']),

@@ -2,6 +2,7 @@
 
 
 
+import type { SaleContract, SaleNote } from '@/products/erp/shared/saleNotes'
 import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone';
 
 
@@ -50,6 +51,12 @@ export type SaleRecord = {
   origem?: string;
   validade?: string;
   versao: number;
+  cliente_email?: string;
+  tem_produto?: boolean;
+  tem_servico?: boolean;
+  /** Notas da venda, da mais nova para a mais antiga. */
+  notas?: SaleNote[];
+  contrato?: SaleContract | null;
 };
 export type SaleItem = {
   rowId: string;
@@ -140,6 +147,8 @@ export async function parseResponse<T>(response: Response): Promise<T> {
 /** Campos da venda que ficam fora das seções principais (situação, tabela de preços, pagamento, transporte). */
 export type SaleExtras = {
   situacao: 'aprovado' | 'em_andamento';
+  /** Os produtos ficam reservados, e a baixa do estoque acontece ao registrar a entrega. */
+  entregarDepois: boolean;
   tabelaPrecoId: string;
   tabelaPrecoNome: string;
   observacoesPagamento: string;
@@ -149,7 +158,7 @@ export type SaleExtras = {
   pesoBruto: string;
   pesoLiquido: string;
 };
-export const emptySaleExtras = (): SaleExtras => ({ situacao: 'aprovado', tabelaPrecoId: '', tabelaPrecoNome: '', observacoesPagamento: '', transportadoraId: '', modalidadeFrete: '', volumes: '', pesoBruto: '', pesoLiquido: '' });
+export const emptySaleExtras = (): SaleExtras => ({ situacao: 'aprovado', entregarDepois: false, tabelaPrecoId: '', tabelaPrecoNome: '', observacoesPagamento: '', transportadoraId: '', modalidadeFrete: '', volumes: '', pesoBruto: '', pesoLiquido: '' });
 
 /** Descrição gravada no item: nome do cadastro e, se houver, os detalhes. */
 export function itemDescription(item: SaleItem) {

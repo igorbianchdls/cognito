@@ -27,11 +27,11 @@ const key=()=>globalThis.crypto?.randomUUID?.()??`${Date.now()}-${Math.random().
 async function json<T>(url:string,init?:RequestInit){return parseErpResponse<T>(await fetch(url,{cache:'no-store',...init}))}
 const issuesOf=(error:unknown)=>error instanceof ErpRequestError&&Array.isArray((error.details as {campos?:unknown})?.campos)?(error.details as {campos:Issue[]}).campos:[]
 
-export function SaleProductInvoiceDialog({sale,devolucao=null,canManage,onClose,onChanged}:{sale:{id:string;numero:string}|null;devolucao?:ReturnInvoiceSource|null;canManage:boolean;onClose:()=>void;onChanged:()=>void}){
+export function SaleProductInvoiceDialog({sale,devolucao=null,initialModel=55,canManage,onClose,onChanged}:{sale:{id:string;numero:string}|null;devolucao?:ReturnInvoiceSource|null;/** 65 quando a venda já tem NFC-e (PDV). */initialModel?:55|65;canManage:boolean;onClose:()=>void;onChanged:()=>void}){
  const open=Boolean(sale||devolucao)
  const origem=devolucao?(devolucao.tipo==='devolucao_venda'?{tipo:devolucao.tipo,devolucao_id:Number(devolucao.id)}:{tipo:devolucao.tipo,compra_id:Number(devolucao.id)}):null
  const previewUrl=devolucao?`/api/erp/notas-devolucao?${devolucao.tipo==='devolucao_venda'?'devolucao_id':'compra_id'}=${devolucao.id}`:sale?`/api/erp/notas-produto/previa?venda_id=${sale.id}`:''
- const [modelo,setModelo]=useState<55|65>(55),[preview,setPreview]=useState<Preview|null>(null),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false)
+ const [modelo,setModelo]=useState<55|65>(initialModel),[preview,setPreview]=useState<Preview|null>(null),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false)
  const [error,setError]=useState(''),[issues,setIssues]=useState<Issue[]>([]),[message,setMessage]=useState(''),[natureza,setNatureza]=useState(''),[obs,setObs]=useState('')
  const [action,setAction]=useState<{name:Action;note:Note}|null>(null),[text,setText]=useState('')
  const load=useCallback(async()=>{
@@ -40,6 +40,7 @@ export function SaleProductInvoiceDialog({sale,devolucao=null,canManage,onClose,
   try{setPreview(await json<Preview>(devolucao?previewUrl:`${previewUrl}&modelo=${modelo}`))}
   catch(e){setError(e instanceof Error?e.message:'Não foi possível montar a prévia da nota.')}finally{setLoading(false)}
  },[previewUrl,devolucao,modelo])
+ useEffect(()=>{if(open)setModelo(initialModel)},[open,initialModel])
  useEffect(()=>{if(open){setMessage('');setIssues([]);void load()}else{setPreview(null);setAction(null)}},[open,load])
  const fail=(e:unknown,fallback:string)=>{setError(e instanceof Error?e.message:fallback);setIssues(issuesOf(e))}
  const tipo=devolucao?'nfe':modelo===65?'nfce':'nfe'

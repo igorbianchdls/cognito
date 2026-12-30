@@ -64,10 +64,11 @@ const DEFINITIONS: Record<ListKpiKind, KpiDefinition<string>> = {
   },
   notas: {
     condicao: {
-      canceladas: `status IN ('cancelada', 'denegada')`, pendentes: `status NOT IN ('emitida', 'corrigida', 'cancelada', 'denegada')`,
+      canceladas: `status IN ('cancelada', 'denegada')`,
+      rascunhos: `status = 'rascunho'`, falhas: `status IN ('falha', 'rejeitada')`, transmissao: `status NOT IN ('rascunho', 'falha', 'rejeitada', 'emitida', 'corrigida', 'cancelada', 'denegada')`,
       emitidas: `status IN ('emitida', 'corrigida')`, todos: 'true',
     },
-    valor: { canceladas: 'valor_total', pendentes: 'valor_total', emitidas: 'valor_total', todos: `CASE WHEN status IN ('cancelada', 'denegada') THEN 0 ELSE valor_total END` },
+    valor: { canceladas: 'valor_total', rascunhos: 'valor_total', falhas: 'valor_total', transmissao: 'valor_total', emitidas: 'valor_total', todos: `CASE WHEN status IN ('cancelada', 'denegada') THEN 0 ELSE valor_total END` },
   },
   // Extrato: cada linha é uma parcela a receber (valor positivo) ou a pagar (negativo) do período.
   extrato: {

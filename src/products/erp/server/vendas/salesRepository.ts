@@ -17,8 +17,7 @@ import { nextDocumentNumber } from '@/products/erp/server/core/documentNumbers'
 import { assertErpPeriodOpen } from '@/products/erp/server/contabilidade/periodRepository'
 import {
     releaseStockForSale,
-    reserveStockForSale
-} from '@/products/erp/server/estoque/stockRepository'
+    reserveStockForSale, deliverLockedSale, returnDeliveredStock } from '@/products/erp/server/estoque/stockRepository'
 import { assertCommercialReplay } from '@/products/erp/shared/commercialContracts'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { discountAmount, lineTotal, sumMoney } from '@/products/erp/shared/erpMoney'
@@ -155,7 +154,8 @@ export async function getErpSaleDetails(tenantId: number, idValue: string | numb
   const [sales, items, installments, events] = await Promise.all([
     runQuery<Record<string, unknown>>(
       `SELECT vendas.*, ${SALE_NOTES_COLUMNS}, coalesce(entidades.email, '') AS cliente_email, vendedores.nome AS vendedor_nome, categorias.nome AS categoria_nome,
-         centros.nome AS centro_custo_nome, COALESCE(vendas.cliente_snapshot->>'nome',entidades.nome) AS cliente_nome, COALESCE(vendas.cliente_snapshot->>'documento',entidades.documento) AS cliente_documento
+         centros.nome AS centro_custo_nome, COALESCE(vendas.cliente_snapshot->>'nome',entidades.nome) AS cliente_nome, COALESCE(vendas.cliente_snapshot->>'documento',entidades.documento) AS cliente_documento,
+         EXISTS (SELECT 1 FROM erp.devolucoes AS dv WHERE dv.empresa_id = vendas.empresa_id AND dv.venda_id = vendas.id) AS tem_devolucao
        FROM erp.vendas JOIN erp.entidades
          ON entidades.empresa_id = vendas.empresa_id AND entidades.id = vendas.cliente_id
        LEFT JOIN erp.entidades AS vendedores ON vendedores.empresa_id = vendas.empresa_id AND vendedores.id = vendas.vendedor_id
@@ -166,8 +166,11 @@ export async function getErpSaleDetails(tenantId: number, idValue: string | numb
     runQuery<Record<string, unknown>>(
       `SELECT itens.id::text, CASE WHEN itens.produto_id IS NOT NULL THEN 'produto' ELSE 'servico' END AS tipo,
          COALESCE(itens.produto_id, itens.servico_id)::text AS item_id, itens.descricao, itens.quantidade,
-         itens.valor_unitario, itens.desconto, itens.total, itens.quantidade_atendida
-       FROM erp.vendas_itens itens WHERE itens.empresa_id = $1 AND itens.venda_id = $2
+         itens.valor_unitario, itens.desconto, itens.total, itens.quantidade_atendida, coalesce(produtos.nome, servicos.nome) AS nome
+       FROM erp.vendas_itens itens
+       LEFT JOIN erp.produtos AS produtos ON produtos.empresa_id = itens.empresa_id AND produtos.id = itens.produto_id
+       LEFT JOIN erp.servicos AS servicos ON servicos.empresa_id = itens.empresa_id AND servicos.id = itens.servico_id
+       WHERE itens.empresa_id = $1 AND itens.venda_id = $2
          AND itens.excluido_em IS NULL ORDER BY itens.id`, [tenantId, id],
     ),
     runQuery<Record<string, unknown>>(
@@ -186,7 +189,7 @@ export async function getErpSaleDetails(tenantId: number, idValue: string | numb
   ])
   if (!sales[0]) throw new ErpDomainError('VALIDATION_ERROR', 'Venda não encontrada.')
   const notes = readSaleNotes(sales[0])
-  const sale = { ...sales[0], ...notes, fiscal_status: saleFiscalStatus(String(sales[0].fiscal_status ?? 'nao_emitida'), notes, notes.notas) }
+  const sale: Record<string, unknown> & typeof notes = { ...sales[0], ...notes, fiscal_status: saleFiscalStatus(String(sales[0].fiscal_status ?? 'nao_emitida'), notes, notes.notas) }
   return { sale, items, installments, events }
 }
 export async function listSaleRecords(input: ListInput): Promise<ErpEntityRecord[]> {
@@ -203,7 +206,7 @@ export async function listSaleRecords(input: ListInput): Promise<ErpEntityRecord
   const saleKinds = text(f.tipo_venda).split(',').filter(kind => kind === 'avulsa' || kind === 'recorrente')
   const kindClause = saleKinds.length === 1 ? (saleKinds[0] === 'recorrente' ? ` AND vendas.origem = 'contrato'` : ` AND vendas.origem IS DISTINCT FROM 'contrato'`) : ''
   const itemKinds = text(f.tipo_item).split(',').filter(kind => kind === 'produto' || kind === 'servico')
-  // Vendas de produtos ou de serviços (VD-26): a venda que tem algum item do tipo (a mista aparece nas duas listas).
+  // Filtro "Tipo de item" (VD-26): a venda que tem algum item do tipo (a mista aparece nos dois).
   const itemClause = itemKinds.length === 1
     ? ` AND EXISTS (SELECT 1 FROM erp.vendas_itens AS vi WHERE vi.empresa_id = vendas.empresa_id AND vi.venda_id = vendas.id AND vi.excluido_em IS NULL AND vi.${itemKinds[0] === 'servico' ? 'servico_id' : 'produto_id'} IS NOT NULL)`
     : ''
@@ -301,7 +304,7 @@ export async function listSaleRecords(input: ListInput): Promise<ErpEntityRecord
     __total: Number(row.__total ?? 0),
     __vazio: row.id == null,
     ...kpiColumns(row),
-  }))
+  })) as unknown as ErpEntityRecord[]
 }
 export async function confirmErpSale(input: ConfirmSaleInput): Promise<ConfirmErpSaleResult> {
   return withTransaction(async (client) => {
@@ -549,6 +552,9 @@ async function confirmLockedSale(client: SQLClient, input: ConfirmSaleInput, sal
 
   // Comissões por item, pela regra mais específica do vendedor da venda.
   await generateSaleCommissions(client, input.tenantId, Number(sale.id), input.actorId)
+  // VD-28: confirmar já dá baixa no estoque, na mesma transação; quem entrega em outro dia escolhe "Entregar depois".
+  if (!input.entregarDepois && Number(itemsResult.rows[0]?.produtos || 0) > 0)
+    await deliverLockedSale(client, { tenantId: input.tenantId, actorId: input.actorId, saleId: Number(sale.id), automatica: true })
   return mapConfirmSaleResult(updatedSale, receivable, createdInstallments)
 }
 export async function cancelErpSale(input: IdActionInput & { reason?: string | null; expectedVersion?: number }) {
@@ -566,7 +572,14 @@ export async function cancelErpSale(input: IdActionInput & { reason?: string | n
     if (!sale) throw new ErpDomainError('VALIDATION_ERROR', 'Venda não encontrada.')
     if(input.expectedVersion !== undefined)exigirRegra(conferirVersao({atual:Number(saleResult.rows[0].versao),esperada:input.expectedVersion,documento:'Esta venda'}))
     if (sale.status === 'cancelada') return { id: String(sale.id), status: 'cancelada' }
-    return runErpSystemEffects(client, 'erp.vendas.gerenciar', () => cancelLockedSale(client, input, sale))
+    return runErpSystemEffects(client, 'erp.vendas.gerenciar', async () => {
+      // VD-44: a baixa feita sozinha na confirmação volta junto com o cancelamento; a entrega registrada por alguém pede devolução (VD-42).
+      const { rows } = await client.query(`SELECT v.numero, v.cliente_id FROM erp.vendas v WHERE v.empresa_id = $1 AND v.id = $2 AND v.atendimento_status = 'atendido'
+        AND NOT EXISTS (SELECT 1 FROM erp.devolucoes d WHERE d.empresa_id = v.empresa_id AND d.venda_id = v.id)
+        AND EXISTS (SELECT 1 FROM erp.vendas_eventos e WHERE e.empresa_id = v.empresa_id AND e.venda_id = v.id AND e.evento = 'atendimento_concluido' AND e.dados ->> 'automatica' = 'true')`, [input.tenantId, sale.id])
+      if (rows[0]) await returnDeliveredStock(client, { tenantId: input.tenantId, actorId: input.actorId, saleId: Number(sale.id), customerId: Number(rows[0].cliente_id), motivo: `Venda ${rows[0].numero} cancelada` })
+      return cancelLockedSale(client, { ...input, desfazendo: Boolean(rows[0]) }, sale)
+    })
   })
 }
 /** Travas e efeitos do cancelamento sobre a venda já carregada e travada: entrega, nota, cobrança, pagamento, reserva e parcelas. */

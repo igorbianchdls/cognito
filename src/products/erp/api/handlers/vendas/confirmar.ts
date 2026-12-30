@@ -10,7 +10,7 @@ import { confirmErpSale } from '@/products/erp/server/core/repository'
 import { emitInvoiceAfterConfirm } from '@/products/erp/server/vendas/autoInvoice'
 
 /** Corpo aceito (também documenta a API v1). */
-export const corpoConfirmar = z.object({values:z.object({expectedVersion:erpVersionSchema,motivo:z.string().max(1000).optional(),liberarCreditoMotivo:z.string().trim().min(3).max(500).optional()}).strict()}).strict()
+export const corpoConfirmar = z.object({values:z.object({expectedVersion:erpVersionSchema,motivo:z.string().max(1000).optional(),liberarCreditoMotivo:z.string().trim().min(3).max(500).optional(),entregarDepois:z.boolean().optional()}).strict()}).strict()
 
 type RouteContext = {
   params: Promise<{ id: string }>
@@ -36,6 +36,7 @@ type RouteContext = {
       saleId,
       tenantId: tenant.tenantId,
       creditOverrideReason: action.values.liberarCreditoMotivo,
+      entregarDepois: action.values.entregarDepois,
     })
 
     // Opção da empresa: emite a NF-e logo depois de confirmar; o resultado vai junto, sem desfazer a venda.

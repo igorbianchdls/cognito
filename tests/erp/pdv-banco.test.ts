@@ -10,7 +10,6 @@ import { runQuery } from '../../src/lib/postgres'
 import { getPool } from '../../src/products/plataforma/server/pg'
 import { confirmErpSale, createErpEntityRecord } from '../../src/products/erp/server/core/repository'
 import { createStockOperation } from '../../src/products/erp/server/estoque/stockRepository'
-import { attendStockForSale } from '../../src/products/erp/server/estoque/stockRepository'
 import { settleReceivableInstallment } from '../../src/products/erp/server/financeiro/receivablesPayablesRepository'
 import { saveFiscalCertificate } from '../../src/products/erp/server/fiscal/certificados'
 import { saveFiscalSettings, setFiscalProvider } from '../../src/products/erp/server/fiscal/settings'
@@ -334,7 +333,7 @@ test('desfazer sem PDV: produto entregue, serviço e venda mista, com parte rece
   const produto = { tipo: 'produto', item_id: 301, quantidade: 2, valor_unitario: 50 }, servico = { tipo: 'servico', item_id: 401, quantidade: 1, valor_unitario: 200 }
   for (const [nome, itens] of Object.entries({ comercio: [produto], servico: [servico], mista: [produto, servico] })) {
     const q = await estoque(301), banco = await saldo(101), id = await vender(itens, 2)
-    if (itens.includes(produto)) { await em(() => attendStockForSale({ tenantId: 1, actorId: 1, saleId: id })); assert.equal(await estoque(301), q - 2) }
+    if (itens.includes(produto)) { assert.equal(await estoque(301), q - 2, 'confirmar já deu a baixa') }
     await receber(id)
     const r = await desfazer(id); assert.equal(r.situacao, 'concluido', nome)
     assert.deepEqual([await estoque(301), await saldo(101), (await um('SELECT status FROM erp.vendas WHERE id = $1', [id])).status], [q, banco, 'cancelada'], nome)

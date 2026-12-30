@@ -12,7 +12,7 @@ function operationLabel(key){return label(key).replace(/ \(ID\)$/,'')}
 // O que muda no ERP ao confirmar, em uma frase; operações de risco aparecem em vermelho.
 function operationOutcome(data){const tipo=(data.proposta||{}).tipo,dados=(data.proposta||{}).dados||{},names=(data.referencias||{}).nomes||{},doc=(data.referencias||{}).documento||{};
   const conta=names.conta_financeira_id?' '+names.conta_financeira_id:'';
-  const texts={confirmar_venda:'A venda sai de rascunho: as parcelas viram contas a receber e os produtos ficam reservados no estoque.',
+  const texts={confirmar_venda:dados.entregar_depois?'A venda sai de rascunho: as parcelas viram contas a receber e os produtos ficam reservados até a entrega.':'A venda sai de rascunho: as parcelas viram contas a receber e os produtos saem do estoque.',
     atender_venda:'Os produtos da venda saem do estoque e a venda fica atendida.',
     converter_orcamento:'O orçamento vira uma venda em rascunho com os mesmos itens e condições. Depois é só confirmar a venda.',
     devolucao_venda:'Os itens devolvidos voltam ao estoque. Valor: '+((operationChoices.tratamento[dados.tratamento]||'conforme o tratamento escolhido').toLowerCase())+'.',

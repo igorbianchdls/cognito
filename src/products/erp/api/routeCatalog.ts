@@ -1574,7 +1574,8 @@ export const ERP_API_ROUTES = [
     "authentication": "session",
     "maxBodyBytes": 1048576,
     "capabilities": [
-      "erp.financeiro.visualizar"
+      "erp.financeiro.visualizar",
+      "erp.vendas.visualizar"
     ],
     "permissionRule": "Capabilities vary by method; see handler.",
     "idempotency": "Business-operation rules; see handler.",

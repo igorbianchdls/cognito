@@ -38,6 +38,8 @@ export type ConfirmSaleInput = {
   creditOverrideReason?: string | null
   /** Quanto da venda fica em aberto para o cliente, quando o resto já foi recebido (PDV). Padrão: o total. */
   valorNoCredito?: number
+  /** Só reserva os produtos; a entrega (baixa no estoque) é registrada depois. Padrão: o estoque baixa ao confirmar (VD-28). */
+  entregarDepois?: boolean
 }
 export type IdActionInput = {
   tenantId: number

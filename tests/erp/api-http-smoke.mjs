@@ -266,7 +266,7 @@ try {
     const values={local_estoque_id:101,produto_id:101,tipo:'entrada',quantidade:2,custo_unitario:0},body={values},headers={'Idempotency-Key':'local-stock'}
     const a=await call('/api/erp/operacoes/movimentacoes',{method:'POST',body,headers});assert.equal(a.status,201,JSON.stringify(a.data))
     const b=await call('/api/erp/operacoes/movimentacoes',{method:'POST',body,headers});assert.equal(b.status,201);assert.equal(a.data.record.id,b.data.record.id)
-    assert.equal(Number((await db.query('SELECT quantidade_fisica FROM erp.saldos_estoque WHERE empresa_id=1 AND produto_id=101')).rows[0].quantidade_fisica),12)
+    assert.equal(Number((await db.query('SELECT quantidade_fisica FROM erp.saldos_estoque WHERE empresa_id=1 AND produto_id=101')).rows[0].quantidade_fisica),11,'12 menos a venda confirmada acima')
   })
   await check('Existing GET groups return compatible data envelopes',async()=>{
     const paths=['/api/erp/acesso','/api/erp/resumo','/api/erp/resumo/profissional','/api/erp/clientes','/api/erp/produtos','/api/erp/categorias','/api/erp/contas-financeiras','/api/erp/vendas','/api/erp/vendas/catalogos','/api/erp/compras','/api/erp/compras/catalogos','/api/erp/catalogos/busca?tipo=produto','/api/erp/catalogos/categorias','/api/erp/operacoes/movimentacoes','/api/erp/operacoes/catalogos?resource=movimentacoes&source=products','/api/erp/automacoes','/api/erp/conciliacao/concluidas','/api/erp/conciliacao/regras','/api/erp/conciliacao/sugestoes','/api/erp/recorrencias','/api/erp/pagamentos?tipo=pagar&conta_id='+paid.id,'/api/erp/fechamentos','/api/erp/estoque/contagem?local=101&produtos=101','/api/erp/notas-compra','/api/erp/ordens-servico','/api/erp/financeiro/adiantamentos','/api/erp/relatorios/posicao-financeira?from=2026-10-01&to=2026-10-31']
@@ -363,7 +363,7 @@ try {
     const sale=await call('/api/erp/vendas',{method:'POST',body:{values:{cliente_id:101,data_venda:'2026-10-06',data_vencimento:'2026-10-20',categoria_id:102,conta_financeira_id:101,local_estoque_id:101,
       itens:[{tipo:'produto',item_id:101,quantidade:3,valor_unitario:20}]}},headers:{'Idempotency-Key':'dev-venda'}})
     assert.equal(sale.status,201,JSON.stringify(sale.data));const saleId=Number(sale.data.record.id)
-    assert.equal((await call('/api/erp/vendas/'+saleId+'/confirmar',{method:'POST',body:{values:{expectedVersion:await version(saleId)}}})).status,200)
+    assert.equal((await call('/api/erp/vendas/'+saleId+'/confirmar',{method:'POST',body:{values:{expectedVersion:await version(saleId),entregarDepois:true}}})).status,200)
     const item=(await db.query('SELECT id FROM erp.vendas_itens WHERE venda_id=$1',[saleId])).rows[0].id
     const ret=(key,values)=>call('/api/erp/vendas/'+saleId+'/devolucoes',{method:'POST',body:{values:{data_devolucao:'2026-10-20',...values}},headers:{'Idempotency-Key':key}})
     // Produto ainda não entregue não pode ser devolvido.
@@ -727,6 +727,24 @@ try {
     assert.deepEqual((await db.query("SELECT valor::text,desconto::text,valor_liquido::text FROM erp.pagamentos WHERE nota_fiscal_id=$1 AND origem='retencao'",[id])).rows,[{valor:'65.00',desconto:'65.00',valor_liquido:'0.00'}])
     const dps=(await db.query('SELECT payload_enviado FROM erp.notas_fiscais WHERE id=$1',[id])).rows[0].payload_enviado.infDPS
     assert.equal(dps.prest.CNPJ,'11222333000181');assert.equal(dps.toma.CNPJ,'11444777000161');assert.equal(dps.serv.cServ.cTribNac,'010701');assert.equal(dps.valores.trib.tribMun.tpRetISSQN,2);assert.equal(dps.tpAmb,2)
+    // A venda de serviço mostra a nota emitida, na lista e no resumo, e o cancelamento volta a liberar a emissão.
+    const naLista=async()=>(await call('/api/erp/vendas?query=&filter.tipo_item=servico&pageSize=100')).data.records.find(r=>r.id===String(saleId))
+    const comNota=await naLista();assert.equal(comNota.fiscal_status,'emitida');assert.deepEqual(comNota.notas.map(n=>[n.tipo,n.status,n.numero]),[['nfse','emitida','1']])
+    assert.equal((await db.query('SELECT fiscal_status FROM erp.vendas WHERE id=$1',[saleId])).rows[0].fiscal_status,'emitida')
+    const nasNotas=(await call('/api/erp/documentos-fiscais?tipo=nfse&inicio=2026-01-01&fim=2099-12-31')).data
+    assert.equal(nasNotas.records.find(r=>r.id===String(id)).venda_numero,comNota.numero);assert.equal(nasNotas.kpis.emitidas.valor,1000)
+    assert.equal((await call('/api/erp/notas-servico?kpi=emitidas')).data.records.find(r=>String(r.id)===String(id)).venda_numero,comNota.numero)
+    // Venda mista com desconto no total: a NFS-e já vem com os serviços, o cliente e a parte dela no desconto.
+    const mixed=await call('/api/erp/vendas',{method:'POST',body:{values:{cliente_id:401,data_venda:'2026-10-06',data_vencimento:'2026-10-30',categoria_id:102,conta_financeira_id:101,desconto:100,tipo_desconto:'valor',
+      itens:[{tipo:'servico',item_id:serviceId,quantidade:1,valor_unitario:750},{tipo:'produto',item_id:101,quantidade:1,valor_unitario:250}]}},headers:{'Idempotency-Key':'nfse-mista'}})
+    assert.equal(mixed.status,201,JSON.stringify(mixed.data));const mixedId=Number(mixed.data.record.id)
+    assert.equal((await call('/api/erp/notas-servico/sugestao?venda_id='+mixedId)).status,409,'rascunho não emite')
+    assert.equal((await call('/api/erp/vendas/'+mixedId+'/confirmar',{method:'POST',body:{values:{expectedVersion:1,entregarDepois:true}}})).status,200)
+    const suggested=await call('/api/erp/notas-servico/sugestao?venda_id='+mixedId);assert.equal(suggested.status,200,JSON.stringify(suggested.data))
+    assert.deepEqual([suggested.data.venda.cliente.id,suggested.data.venda.itens.map(i=>[i.item_id,i.valor_unitario,i.desconto])],[401,[[serviceId,750,75]]])
+    const mixedDetail=(await call('/api/erp/vendas/'+mixedId)).data.sale;assert.deepEqual([mixedDetail.tem_produto,mixedDetail.tem_servico,mixedDetail.notas],[true,true,[]])
+    assert.equal((await call('/api/erp/vendas/'+mixedId+'/cancelar',{method:'POST',body:{values:{expectedVersion:Number(mixedDetail.versao),motivo:'Só para o teste'}}})).status,200)
+    assert.equal((await call('/api/erp/contas-a-receber?filter.de_venda=sim&pageSize=100')).status,200)
     // XML e DANFSe da nota autorizada.
     const xml=await fetch(base+'/api/erp/notas-servico/'+id+'/xml',{headers:{'x-test-identity':'owner-a'}})
     assert.equal(xml.status,200);const content=await xml.text()
@@ -762,20 +780,26 @@ try {
     flow.stock=async()=>{const r=(await q('SELECT quantidade_fisica,quantidade_reservada,custo_medio FROM erp.saldos_estoque WHERE empresa_id=1 AND produto_id=901 AND local_estoque_id=101'))[0];return {fisica:Number(r.quantidade_fisica),reservada:Number(r.quantidade_reservada),custo:Number(r.custo_medio)}}
     const version=async id=>Number((await q('SELECT versao FROM erp.vendas WHERE id=$1',[id]))[0].versao)
     const sale=async(key,parcelas,quantidade=1)=>{const r=await call('/api/erp/vendas',{method:'POST',body:{values:{cliente_id:901,data_venda:'2026-10-10',categoria_id:102,conta_financeira_id:101,local_estoque_id:101,itens:[{tipo:'produto',item_id:901,quantidade,valor_unitario:1000}],parcelas}},headers:{'Idempotency-Key':key}});assert.equal(r.status,201,JSON.stringify(r.data));return Number(r.data.record.id)}
-    const run=async(id,action,motivo)=>call('/api/erp/vendas/'+id+'/'+action,{method:'POST',body:{values:{expectedVersion:await version(id),...(motivo?{motivo}:{})}}})
+    const run=async(id,action,motivo,extra)=>call('/api/erp/vendas/'+id+'/'+action,{method:'POST',body:{values:{expectedVersion:await version(id),...(motivo?{motivo}:{}),...extra}}}),later=id=>run(id,'confirmar',undefined,{entregarDepois:true})
     const receivables=id=>q("SELECT p.numero_parcela,p.valor::text,p.data_vencimento::text,p.status FROM erp.contas_receber c JOIN erp.contas_receber_parcelas p ON p.empresa_id=c.empresa_id AND p.conta_receber_id=c.id WHERE c.venda_id=$1 ORDER BY p.numero_parcela",[id])
     // R$ 1.000 em 3 parcelas: centavos ficam na última.
     const first=await sale('flow-sale-1',[{data_vencimento:'2026-11-10',valor:333.33},{data_vencimento:'2026-12-10',valor:333.33},{data_vencimento:'2027-01-10',valor:333.34}])
     assert.deepEqual(await flow.stock(),{fisica:20,reservada:0,custo:400})
-    assert.equal((await run(first,'confirmar')).status,200)
+    assert.equal((await later(first)).status,200)
     assert.deepEqual((await receivables(first)).map(r=>[r.numero_parcela,r.valor,r.data_vencimento,r.status]),[[1,'333.33','2026-11-10','aberto'],[2,'333.33','2026-12-10','aberto'],[3,'333.34','2027-01-10','aberto']])
-    assert.deepEqual(await flow.stock(),{fisica:20,reservada:1,custo:400},'Confirming reserves stock without taking it out')
+    assert.deepEqual(await flow.stock(),{fisica:20,reservada:1,custo:400},'"Entregar depois" reserves stock without taking it out')
     assert.equal((await run(first,'cancelar','Cliente desistiu')).status,200)
     assert.deepEqual((await q("SELECT v.status,(SELECT string_agg(DISTINCT c.status,',') FROM erp.contas_receber c WHERE c.venda_id=v.id) titulos,(SELECT string_agg(DISTINCT p.status,',') FROM erp.contas_receber c JOIN erp.contas_receber_parcelas p ON p.empresa_id=c.empresa_id AND p.conta_receber_id=c.id WHERE c.venda_id=v.id) parcelas FROM erp.vendas v WHERE v.id=$1",[first]))[0],{status:'cancelada',titulos:'cancelado',parcelas:'cancelado'})
     assert.deepEqual(await flow.stock(),{fisica:20,reservada:0,custo:400},'Cancelling releases the reservation')
+    // Sem "Entregar depois": confirmar já baixa o estoque e deixa a venda entregue; cancelar devolve o que saiu (VD-28 e VD-44).
+    const direct=await sale('flow-sale-direct',[{data_vencimento:'2026-11-10',valor:3000}],3)
+    assert.equal((await run(direct,'confirmar')).status,200);assert.deepEqual(await flow.stock(),{fisica:17,reservada:0,custo:400})
+    const directSale=(await call('/api/erp/vendas/'+direct)).data;assert.equal(directSale.sale.atendimento_status,'atendido');assert.equal(Number(directSale.items[0].quantidade_atendida),3)
+    assert.equal((await run(direct,'atender')).status,200);assert.equal((await flow.stock()).fisica,17,'Delivering again never takes the stock out twice')
+    const directCancel=await run(direct,'cancelar','Cliente desistiu');assert.equal(directCancel.status,200,JSON.stringify(directCancel.data));assert.deepEqual(await flow.stock(),{fisica:20,reservada:0,custo:400},'Cancelling returns the stock')
     // Entregue: sai do estoque pelo custo médio e não pode mais ser cancelada (só devolução).
     const delivered=await sale('flow-sale-2',[{data_vencimento:'2026-11-10',valor:2000}],2)
-    assert.equal((await run(delivered,'confirmar')).status,200);assert.equal((await run(delivered,'atender')).status,200)
+    assert.equal((await later(delivered)).status,200);assert.equal((await run(delivered,'atender')).status,200)
     assert.deepEqual(await flow.stock(),{fisica:18,reservada:0,custo:400})
     assert.deepEqual((await q("SELECT tipo,quantidade::text,custo_unitario::text FROM erp.movimentacoes_estoque WHERE empresa_id=1 AND produto_id=901 ORDER BY id DESC LIMIT 1"))[0],{tipo:'saida',quantidade:'-2.0000',custo_unitario:'400.000000'})
     const deliveredCancel=await run(delivered,'cancelar','Tentativa após entrega');assert.equal(deliveredCancel.status,409);assert.equal(deliveredCancel.data.error.code,'SALE_HAS_DELIVERIES')
@@ -863,19 +887,19 @@ try {
     await send('owner-a','operacoes/movimentacoes',{local_estoque_id:101,produto_id:960,tipo:'entrada',quantidade:50,custo_unitario:2},201)
     const version=async(table,id)=>Number((await one('SELECT versao FROM erp.'+table+' WHERE id=$1',[id])).versao)
     const sale=async(token='vendas',extra={})=>Number((await send(token,'vendas',{cliente_id:960,data_venda:'2026-10-06',data_vencimento:'2026-10-20',categoria_id:102,conta_financeira_id:101,local_estoque_id:101,itens:[{tipo:'produto',item_id:960,quantidade:5,valor_unitario:10}],...extra},201)).record.id)
-    const act=async(token,id,action,status)=>send(token,`vendas/${id}/${action}`,{expectedVersion:await version('vendas',id),motivo:'Teste de perfil'},status)
+    const act=async(token,id,action,status,extra)=>send(token,`vendas/${id}/${action}`,{expectedVersion:await version('vendas',id),motivo:'Teste de perfil',...extra},status),later=id=>act('vendas',id,'confirmar',200,{entregarDepois:true})
     const receivable=id=>one(`SELECT c.status titulo,p.status parcela,p.id::text parcela_id FROM erp.contas_receber c JOIN erp.contas_receber_parcelas p ON p.empresa_id=c.empresa_id AND p.conta_receber_id=c.id WHERE c.venda_id=$1`,[id])
     const saleStatus=async id=>(await one('SELECT status FROM erp.vendas WHERE id=$1',[id])).status
 
     // Vendas confirma (parcela e reserva), repete sem duplicar e cancela (parcela cancelada, reserva liberada).
-    const first=await sale();await act('vendas',first,'confirmar');await act('vendas',first,'confirmar')
+    const first=await sale();await later(first);await later(first)
     assert.deepEqual([(await receivable(first)).parcela,await stock()],['aberto',[50,5]])
     await act('vendas',first,'cancelar');const undone=await receivable(first)
     assert.deepEqual([await saleStatus(first),undone.titulo,undone.parcela,await stock()],['cancelada','cancelado','cancelado',[50,0]])
     // Entrega total e parcial baixam o estoque; depois de entregue, não cancela.
-    const second=await sale();await act('vendas',second,'confirmar');await send('vendas',`vendas/${second}/atender`,{});assert.deepEqual(await stock(),[45,0])
+    const second=await sale();await later(second);await send('vendas',`vendas/${second}/atender`,{});assert.deepEqual(await stock(),[45,0])
     await act('vendas',second,'cancelar',409);assert.equal(await saleStatus(second),'confirmada')
-    const third=await sale();await act('vendas',third,'confirmar')
+    const third=await sale();await later(third)
     const item=Number((await one('SELECT id FROM erp.vendas_itens WHERE venda_id=$1',[third])).id)
     await send('vendas',`vendas/${third}/atender-parcial`,{items:[{item_id:item,quantidade:2}]});assert.deepEqual(await stock(),[43,3])
     // Venda paga: Vendas recebe a mesma recusa do administrador e nada muda.
@@ -935,7 +959,7 @@ try {
       assert.equal((await call('/api/erp/titulos/'+side,{token:'vendas',method:'POST',body:{values:financialValues(side)},headers:{'Idempotency-Key':'perfis-titulo-vendas-'+side}})).status,403)
     }
     // Financeiro usa o crédito de uma devolução (registrar baixas basta, CR-42); Compras e Vendas não.
-    const sold=await sale();await act('vendas',sold,'confirmar');await send('vendas',`vendas/${sold}/atender`,{})
+    const beforeSold=(await stock())[0],sold=await sale();await act('vendas',sold,'confirmar');assert.equal((await stock())[0],beforeSold-5,'Vendas sem perfil de estoque também dá a baixa ao confirmar')
     const soldItem=Number((await one('SELECT id FROM erp.vendas_itens WHERE venda_id=$1',[sold])).id)
     const returned=await send('owner-a',`vendas/${sold}/devolucoes`,{data_devolucao:'2026-10-07',tratamento:'credito',motivo:'Troca',itens:[{venda_item_id:soldItem,quantidade:2}]},201)
     const use={parcela_id:Number((await receivable(sold)).parcela_id),valor:15,data:'2026-10-08'},creditPath=`devolucoes/${returned.record.id}/usar-credito`
@@ -1041,7 +1065,7 @@ try {
   sf.bal=async(prod,local=101)=>{const r=(await sf.q('SELECT quantidade_fisica,quantidade_reservada,custo_medio FROM erp.saldos_estoque WHERE empresa_id=1 AND produto_id=$1 AND local_estoque_id=$2',[prod,local]))[0];return r?{fisica:Number(r.quantidade_fisica),reservada:Number(r.quantidade_reservada),custo:Number(Number(r.custo_medio).toFixed(4))}:null}
   sf.version=async id=>Number((await sf.q('SELECT versao FROM erp.vendas WHERE id=$1',[id]))[0].versao)
   sf.sale=async(key,produto,quantidade,local=101)=>{const r=await call('/api/erp/vendas',{method:'POST',body:{values:{cliente_id:101,data_venda:sf.today,categoria_id:102,conta_financeira_id:101,local_estoque_id:local,itens:[{tipo:'produto',item_id:produto,quantidade,valor_unitario:300}]}},headers:{'Idempotency-Key':key}});assert.equal(r.status,201,JSON.stringify(r.data));return Number(r.data.record.id)}
-  sf.run=async(id,action)=>{const r=await call('/api/erp/vendas/'+id+'/'+action,{method:'POST',body:{values:{expectedVersion:await sf.version(id)}}});assert.equal(r.status,200,action+': '+JSON.stringify(r.data))}
+  sf.run=async(id,action,extra)=>{const r=await call('/api/erp/vendas/'+id+'/'+action,{method:'POST',body:{values:{expectedVersion:await sf.version(id),...extra}}});assert.equal(r.status,200,action+': '+JSON.stringify(r.data))}
   await check('Estoque: ajuste manual com motivo e custo médio; saída sem saldo recusada; produto que permite negativo',async()=>{
     await db.exec(`INSERT INTO erp.produtos(id,empresa_id,nome,sku,preco_venda,custo,controla_estoque,permite_estoque_negativo) VALUES
       (911,1,'Componente A','CA',100,50,true,false),(912,1,'Produto negativo','PN',100,10,true,true),(913,1,'Kit AB','KAB',300,0,false,false),(914,1,'Componente B','CB',80,30,true,false);
@@ -1064,7 +1088,7 @@ try {
     for(const [comp,quantidade,key] of [[911,2,'k1'],[914,1,'k2']])assert.equal((await call('/api/erp/operacoes/kits',{method:'POST',body:{values:{produto_id:913,produto_componente_id:comp,quantidade}},headers:{'Idempotency-Key':'kit-'+key}})).status,201)
     // 3 kits = 6 de A e 3 de B.
     const sale=await sf.sale('kit-sale-1',913,3)
-    await sf.run(sale,'confirmar')
+    await sf.run(sale,'confirmar',{entregarDepois:true})
     assert.deepEqual([(await sf.bal(911)).reservada,(await sf.bal(914)).reservada],[6,3])
     await sf.run(sale,'atender')
     assert.deepEqual([await sf.bal(911),await sf.bal(914)],[{fisica:3,reservada:0,custo:55},{fisica:7,reservada:0,custo:30}])
@@ -1085,7 +1109,7 @@ try {
     assert.equal((await sf.move('st-l2',{produto_id:914,tipo:'entrada',quantidade:5,custo_unitario:30,local_estoque_id:102})).status,201)
     const main=await sf.bal(914)
     const sale=await sf.sale('loc-sale',914,2,102)
-    await sf.run(sale,'confirmar');await sf.run(sale,'atender')
+    await sf.run(sale,'confirmar')
     assert.deepEqual([await sf.bal(914),(await sf.bal(914,102)).fisica],[main,3])
     const purchase=await call('/api/erp/compras',{method:'POST',body:{values:{fornecedor_id:101,data_compra:sf.today,categoria_id:101,conta_financeira_id:101,local_estoque_id:102,tipo_movimento:'compra',gera_financeiro:false,itens:[{produto_id:914,quantidade:4,valor_unitario:40}]}},headers:{'Idempotency-Key':'loc-purchase'}})
     assert.equal(purchase.status,201,JSON.stringify(purchase.data));const id=Number(purchase.data.record.id)

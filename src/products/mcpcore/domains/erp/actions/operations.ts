@@ -236,7 +236,7 @@ export async function executeOperation(tenantId:number,actorId:number,proposal:P
       await updateErpEntityRecord({...input,entityId,expectedVersion:Number(current.versao),values:withContactChanges(await registrationValues(tenantId,proposal.tipo,current),changes)})
       break
     }
-    case 'confirmar_venda': await confirmErpSale({tenantId,actorId,saleId:id,creditOverrideReason:proposal.dados.liberar_credito_motivo});break
+    case 'confirmar_venda': await confirmErpSale({tenantId,actorId,saleId:id,creditOverrideReason:proposal.dados.liberar_credito_motivo,entregarDepois:proposal.dados.entregar_depois});break
     case 'cancelar_venda': await cancelErpSale({...input,reason:proposal.dados.motivo});break
     case 'confirmar_compra': await confirmErpPurchase(input);break
     case 'receber_compra': {

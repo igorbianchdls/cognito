@@ -1,22 +1,26 @@
 'use client'
-import { ErpRowActions } from '@/products/erp/frontend/components/ErpListControls'
+import { ErpActionBar, ErpEmptyState, ErpFilterBar, ErpMonthField, ErpRowActions, ErpSearchField, monthBounds } from '@/products/erp/frontend/components/ErpListControls'
+import { ErpListPagination } from '@/products/erp/frontend/components/ErpListPagination'
+import { erpClientMonthStart } from '@/products/erp/frontend/services/erpTimeZone'
+import { noteStatusLabel, noteStatusTone } from '@/products/erp/shared/saleNotes'
+import { saleRoute, saleSummaryRoute } from './salesRoutes'
+import { useRouter } from 'next/navigation'
 import { ErpMoneyInput } from '@/products/erp/frontend/components/ErpFullForm';
 import { listKpiCards, type KpiValues } from '@/products/erp/shared/listKpis'
 import {useCallback,useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
-import {FileText,FileCode,Plus,Trash2,Loader2,Building2} from 'lucide-react'
+import {FileText,FileCode,Plus,Trash2,Loader2} from 'lucide-react'
 import {Button} from '@/components/ui/button'
 import {Input} from '@/components/ui/input'
 import {Label} from '@/components/ui/label'
 import {Dialog,DialogContent,DialogHeader,DialogTitle} from '@/components/ui/dialog'
 import {Table,TableHeader,TableBody,TableHead,TableRow,TableCell} from '@/components/ui/table'
-import {ErpWorkspaceHeader,ErpSearchToolbar,ErpKpiCards,ErpStatusBadge} from '../../components/ErpWorkspaceChrome'
-import {ErpRecordIdentity} from '../../components/ErpRecordIdentity'
+import {ErpWorkspaceHeader,ErpKpiCards,ErpStatusBadge} from '../../components/ErpWorkspaceChrome'
 import {parseErpResponse,ErpRequestError} from '../../services/erpProfessionalClient'
 import {ErpChoice} from '../../components/ErpChoice'
 import {serviceInvoiceInputSchema,serviceInvoiceTotals,SIMULATION_NOTICE,type ServiceInvoiceInput} from '../../../shared/serviceInvoiceContracts'
 
-type Note={id:string;numero:string;cliente:string;status:string;versao:number;valor_total:number;data_competencia:string;erro_mensagem?:string;pdf_url:string|null
+type Note={id:string;venda_id?:string|number|null;venda_numero?:string|null;numero:string;cliente:string;status:string;versao:number;valor_total:number;data_competencia:string;erro_mensagem?:string;pdf_url:string|null
  modo_operacao?:'simulacao'|'real';ambiente?:string;envio_incerto?:boolean;pelo_governo?:boolean;rota_emissao?:{destino?:string;motivo?:string}|null;cancelamento_pendente?:boolean;cancelamento_mensagem?:string|null
  numero_dps?:string;serie_dps?:string;chave_acesso?:string|null;codigo_verificacao?:string|null;protocolo?:string|null;xml_url?:string|null
  retencoes?:{iss:number;federais:number;total:number}|null;resposta_provedor?:{erros?:FieldIssue[]}}
@@ -38,7 +42,8 @@ const empty=(fiscal?:Fiscal|null):ServiceInvoiceInput=>({cliente_id:0,data_compe
  aliquota_iss:fiscal?.regime_tributario==='mei'?0:Number(fiscal?.aliquota_iss_padrao||0),iss_retido:false,retencoes_federais:{},observacoes:''})
 async function json<T>(url:string,init?:RequestInit){return parseErpResponse<T>(await fetch(url,{cache:'no-store',...init}))}
 export function ServiceInvoicesPage(){
- const [records,setRecords]=useState<Note[]>([]),[total,setTotal]=useState(0),[page,setPage]=useState(1),[query,setQuery]=useState(''),[status,setStatus]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState('')
+ const [records,setRecords]=useState<Note[]>([]),[total,setTotal]=useState(0),[page,setPage]=useState(1),[query,setQuery]=useState(''),[month,setMonth]=useState(()=>erpClientMonthStart())
+ const router=useRouter()
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('')
  const [form,setForm]=useState<ServiceInvoiceInput>(empty),[editor,setEditor]=useState(false),[editing,setEditing]=useState<Note|null>(null),[review,setReview]=useState(false)
  const [detail,setDetail]=useState<Details|null>(null),[customers,setCustomers]=useState<Option[]>([]),[services,setServices]=useState<Option[]>([])
@@ -63,11 +68,11 @@ export function ServiceInvoicesPage(){
  const [kpi,setKpi]=useState('todos'),[kpis,setKpis]=useState<KpiValues|null>(null)
  const load=useCallback(async()=>{
   setLoading(true)
-  try{const p=new URLSearchParams({pagina:String(page),por_pagina:'20'});if(query)p.set('busca',query);if(status)p.set('status',status);if(from)p.set('inicio',from);if(to)p.set('fim',to);if(kpi!=='todos')p.set('kpi',kpi)
+  try{const p=new URLSearchParams({pagina:String(page),por_pagina:'20'});const range=monthBounds(month);p.set('inicio',range.start);p.set('fim',range.end);if(query)p.set('busca',query);if(kpi!=='todos')p.set('kpi',kpi)
    const data=await json<{records:Note[];total:number;kpis?:KpiValues;modo_operacao?:'simulacao'|'real';ambiente?:string}>('/api/erp/notas-servico?'+p);setRecords(data.records);setTotal(data.total);setKpis(data.kpis??null);setError('')
    setMode({modo:data.modo_operacao==='real'?'real':'simulacao',ambiente:data.ambiente??'homologacao'})
   }catch(e){setError(e instanceof Error?e.message:'Não foi possível carregar as notas.')}finally{setLoading(false)}
- },[page,query,status,from,to,kpi])
+ },[page,query,month,kpi])
  useEffect(()=>{const timer=setTimeout(()=>void load(),200);return()=>clearTimeout(timer)},[load])
  // O QR do PDF abre a nota específica; a API mantém o isolamento da empresa selecionada.
  useEffect(()=>{
@@ -121,21 +126,24 @@ export function ServiceInvoicesPage(){
  let totals:ReturnType<typeof serviceInvoiceTotals>|null=null;try{totals=serviceInvoiceTotals(mei?{...form,aliquota_iss:0,iss_retido:false}:form)}catch{}
  const change=<K extends keyof ServiceInvoiceInput>(key:K,value:ServiceInvoiceInput[K])=>setForm(current=>({...current,[key]:value}))
  return <div className="flex min-h-full min-w-0 flex-col bg-white">
-  <ErpWorkspaceHeader section="Serviços" title="Notas fiscais de serviço" primaryAction={<div className="flex gap-2"><Button variant="outline" asChild><Link href="/configuracoes?secao=notas"><Building2 className="size-4"/>Configurar notas fiscais</Link></Button><Button disabled={busy} onClick={()=>void openEditor()}><Plus className="size-4"/>{mode.modo==='real'?'Nova nota':'Nova nota simulada'}</Button></div>}/>
+  <ErpWorkspaceHeader section="Notas fiscais" title="Notas fiscais de serviço" menuItems={[{label:'Atualizar dados',onSelect:()=>void load()},{label:'Configurar notas fiscais',onSelect:()=>router.push('/configuracoes?secao=notas')}]}/>
+  <ErpActionBar actions={[{label:'Nova venda',primary:true,icon:<Plus className="size-4"/>,onClick:()=>router.push(`${saleRoute('venda')}?novo=venda`)},{label:mode.modo==='real'?'Nova nota':'Nova nota simulada',icon:<Plus className="size-4"/>,disabled:busy,onClick:()=>void openEditor()}]}/>
   {mode.modo==='real'?<div className={`border-y px-5 py-3 text-sm md:px-8 lg:px-10 ${mode.ambiente==='producao'?'border-emerald-200 bg-emerald-50 text-emerald-900':'border-sky-200 bg-sky-50 text-sky-900'}`}>{mode.ambiente==='producao'?'Emissão real em produção: as notas novas têm validade fiscal e vão à prefeitura.':'Emissão real em homologação: as notas novas vão ao ambiente de teste da prefeitura, sem validade fiscal.'} Notas criadas antes continuam no modo em que nasceram.</div>
   :<div className="border-y border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900 md:px-8 lg:px-10">{SIMULATION_NOTICE}. O DPS é montado e validado como no padrão NFS-e Nacional (ambiente de homologação), sem transmissão externa. <Link href={FISCAL_SETTINGS} className="font-medium underline">Ligar emissão real →</Link></div>}
   {!fiscal&&!loading&&<p className="mx-5 mt-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">Cadastre os dados fiscais da empresa (CNPJ, inscrição municipal, regime e município) para emitir: eles entram como prestador no DPS. <Link href={FISCAL_SETTINGS} className="font-medium underline">Abrir Fiscal e certificado →</Link></p>}
   {!editor&&!action&&issueList}
   {error&&<p role="alert" className="m-5 rounded-lg border border-red-200 p-3 text-red-700">{error}</p>}
   {message&&<p role="status" className="px-5 py-3 text-sm">{message}</p>}
-  <ErpSearchToolbar query={query} onQueryChange={v=>{setQuery(v);setPage(1)}} placeholder="Buscar por número ou cliente" resultLabel={`${total} ${mode.modo==='real'?'notas':'notas simuladas'}`}>
-   <ErpChoice label="Situação" className="w-52" value={status} onChange={value=>{setStatus(value);setPage(1)}} emptyLabel="Todas as situações" options={['rascunho','aguardando_retorno','emitida','falha','cancelada'].map(s=>[s,s.replaceAll('_',' ')] as [string,string])}/>
-   <Input aria-label="Competência inicial" type="date" value={from} onChange={e=>{setFrom(e.target.value);setPage(1)}} className="w-40"/><Input aria-label="Competência final" type="date" value={to} onChange={e=>{setTo(e.target.value);setPage(1)}} className="w-40"/>
-  </ErpSearchToolbar>
-  <ErpKpiCards loading={!kpis} activeId={kpi} onSelect={id=>{setKpi(id);setPage(1)}} cards={listKpiCards('notas',kpis).map(card=>({...card,value:new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(card.amount)}))}/>
-  <div className="min-w-0 flex-1 overflow-x-auto"><Table className="erp-workspace-table min-w-[980px]"><TableHeader><TableRow><TableHead className="erp-table-identity-heading">Cliente</TableHead><TableHead>Nota</TableHead><TableHead>Competência</TableHead><TableHead>Valor</TableHead><TableHead>Situação</TableHead><TableHead>Ações</TableHead></TableRow></TableHeader><TableBody>
-   {loading?<TableRow><TableCell colSpan={6}><Loader2 className="mx-auto my-10 size-5 animate-spin"/></TableCell></TableRow>:records.length?records.map(note=><TableRow key={note.id}><TableCell><ErpRecordIdentity name={note.cliente} category={note.modo_operacao==='real'?`Nota de serviço${note.ambiente==='homologacao'?' (homologação)':''}`:'Nota de serviço simulada'} identityKey={note.id}/></TableCell><TableCell>{noteLabel(note)}</TableCell><TableCell>{String(note.data_competencia).slice(0,10).split('-').reverse().join('/')}</TableCell><TableCell>{money(note.valor_total)}</TableCell><TableCell><ErpStatusBadge status={note.status}/></TableCell><TableCell className="text-right"><ErpRowActions items={[{label:'Ver detalhes',onClick:()=>void show(note)}]}/></TableCell></TableRow>):<TableRow><TableCell colSpan={6} className="py-16 text-center text-gray-500">Nenhuma nota encontrada.</TableCell></TableRow>}
-  </TableBody></Table><div className="flex items-center justify-end gap-3 px-5 py-4 md:px-8 lg:px-10"><Button variant="outline" disabled={page===1} onClick={()=>setPage(p=>p-1)}>Anterior</Button><span>Página {page}</span><Button variant="outline" disabled={page*20>=total} onClick={()=>setPage(p=>p+1)}>Próxima</Button></div></div>
+  <ErpFilterBar><ErpMonthField month={month} label="Competência" onChange={value=>{setMonth(value);setPage(1)}}/><ErpSearchField value={query} onChange={value=>{setQuery(value);setPage(1)}} placeholder="Número, venda ou cliente"/></ErpFilterBar>
+  <ErpKpiCards loading={!kpis} activeId={kpi} onSelect={id=>{setKpi(id);setPage(1)}} cards={listKpiCards('notas',kpis).map(card=>({...card,value:money(card.amount)}))}/>
+  <div className="min-w-0 overflow-x-auto"><Table className="erp-workspace-table mt-3 min-w-[960px] border-b border-[#e7e7e4]"><TableHeader><TableRow className="bg-[#fbfbfa] hover:bg-[#fbfbfa]"><TableHead>Competência</TableHead><TableHead>Número</TableHead><TableHead>Venda</TableHead><TableHead className="erp-table-identity-heading">Cliente</TableHead><TableHead className="text-right">Valor (R$)</TableHead><TableHead>Situação</TableHead><TableHead className="erp-col-actions w-32"/></TableRow></TableHeader><TableBody>
+   {loading?<TableRow><TableCell colSpan={7}><Loader2 className="mx-auto my-10 size-5 animate-spin"/></TableCell></TableRow>:records.length?records.map(note=><TableRow key={note.id} className={note.status==='falha'?'erp-row-failed':undefined}><TableCell className="whitespace-nowrap">{String(note.data_competencia).slice(0,10).split('-').reverse().join('/')}</TableCell>
+    <TableCell><div className="font-medium">NFS-e {['emitida','cancelada'].includes(note.status)?note.numero:''}</div>{note.modo_operacao!=='real'?<div className="text-xs text-gray-500">Simulada, sem validade fiscal</div>:note.ambiente==='homologacao'?<div className="text-xs text-gray-500">Homologação</div>:null}</TableCell>
+    <TableCell>{note.venda_id?<button type="button" className="erp-linkbtn" onClick={()=>router.push(saleSummaryRoute(String(note.venda_id)))}>{note.venda_numero??note.venda_id}</button>:<span className="text-[#aaa]">—</span>}</TableCell><TableCell>{note.cliente}</TableCell><TableCell className="text-right font-medium tabular-nums">{money(note.valor_total)}</TableCell>
+    <TableCell><ErpStatusBadge status={note.status} label={noteStatusLabel(note.status)} tone={noteStatusTone(note.status)}/>{note.status==='falha'&&note.erro_mensagem?<p className="mt-1 max-w-[320px] text-[12px] leading-4 text-[#b3382f]">{note.erro_mensagem}</p>:null}</TableCell>
+    <TableCell className="erp-col-actions text-right"><ErpRowActions items={[{label:'Abrir nota',onClick:()=>void show(note)},Boolean(note.venda_id)&&{label:'Abrir venda',onClick:()=>router.push(saleSummaryRoute(String(note.venda_id)))},Boolean(note.pdf_url&&['emitida','cancelada'].includes(note.status))&&{label:'Baixar PDF',onClick:()=>{window.open(note.pdf_url!,'_blank','noopener')}},Boolean(note.xml_url)&&{label:'Baixar XML',onClick:()=>{window.open(note.xml_url!,'_blank','noopener')}}]}/></TableCell></TableRow>):<TableRow><TableCell colSpan={7}><ErpEmptyState title="Nenhuma nota neste mês" description="Mude o mês ou os filtros."/></TableCell></TableRow>}
+  </TableBody></Table></div>
+  <ErpListPagination page={page} count={records.length} total={total} hasMore={page*20<total} loading={loading} onPage={setPage}/>
   <Dialog open={editor} onOpenChange={v=>{if(!busy)setEditor(v)}}><DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto"><DialogHeader><DialogTitle>{(editing?.modo_operacao??mode.modo)==='real'?(review?'Revisar nota':editing?'Editar rascunho':'Nova nota de serviço'):(review?'Revisar nota simulada':editing?'Editar rascunho':'Nova nota de serviço simulada')}</DialogTitle></DialogHeader>
    {(editing?.modo_operacao??mode.modo)==='real'?<p className="rounded border border-sky-200 bg-sky-50 p-3 text-sm">{(editing?.ambiente??mode.ambiente)==='producao'?'Produção: depois de emitida, a nota tem validade fiscal.':'Homologação: nota de teste, sem validade fiscal.'} Salvar só guarda o rascunho; a nota vai à prefeitura quando você emitir.</p>
     :<p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm">{SIMULATION_NOTICE}</p>}
@@ -165,7 +173,7 @@ export function ServiceInvoicesPage(){
    {detail.record.modo_operacao==='real'&&detail.record.rota_emissao?.motivo?<p className="rounded border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700">{detail.record.rota_emissao.motivo}</p>:null}
    {detail.record.envio_incerto&&<p role="status" className="rounded border border-amber-200 bg-amber-50 p-3 text-sm">O governo não respondeu ao envio. A nota é consultada automaticamente; não emita de novo.</p>}
    {detail.record.cancelamento_pendente&&<p role="status" className="rounded border border-amber-200 bg-amber-50 p-3 text-sm">Cancelamento em andamento no governo. A nota continua válida até a confirmação.</p>}
-   {!detail.record.cancelamento_pendente&&detail.record.cancelamento_mensagem&&<p className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800">{detail.record.cancelamento_mensagem}</p>}<p>{detail.record.cliente} · <ErpStatusBadge status={detail.record.status}/></p><p>Total: <strong>{money(detail.record.valor_total)}</strong> · Líquido: {money(detail.totals.valor_liquido)}{detail.record.retencoes?.total?<> · Retido: {money(detail.record.retencoes.total)}</>:null}</p>
+   {!detail.record.cancelamento_pendente&&detail.record.cancelamento_mensagem&&<p className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800">{detail.record.cancelamento_mensagem}</p>}<p>{detail.record.cliente} · <ErpStatusBadge status={detail.record.status} label={noteStatusLabel(detail.record.status)} tone={noteStatusTone(detail.record.status)}/></p><p>Total: <strong>{money(detail.record.valor_total)}</strong> · Líquido: {money(detail.totals.valor_liquido)}{detail.record.retencoes?.total?<> · Retido: {money(detail.record.retencoes.total)}</>:null}</p>
    {detail.record.numero_dps&&/^\d+$/.test(detail.record.numero_dps)&&<dl className="grid gap-x-4 gap-y-1 rounded-lg border p-3 text-sm sm:grid-cols-2"><dt className="text-gray-500">DPS</dt><dd>{detail.record.numero_dps} · série {detail.record.serie_dps}</dd>
     {detail.record.protocolo&&<><dt className="text-gray-500">Protocolo</dt><dd className="break-all">{detail.record.protocolo}</dd></>}
     {detail.record.chave_acesso&&<><dt className="text-gray-500">Chave de acesso</dt><dd className="break-all font-mono text-xs">{detail.record.chave_acesso}</dd>{detail.record.codigo_verificacao&&<><dt className="text-gray-500">Código de verificação</dt><dd>{detail.record.codigo_verificacao}</dd></>}</>}</dl>}

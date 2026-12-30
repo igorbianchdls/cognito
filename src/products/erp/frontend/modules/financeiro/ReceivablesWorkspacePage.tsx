@@ -26,7 +26,7 @@ import { parseErpResponse } from '@/products/erp/frontend/services/erpProfession
 import { FinancialInstallmentActions } from './FinancialInstallmentActions'
 import { DeleteFinancialTitleDialog, FinancialEntryForm } from './FinancialEntryForm'
 import { financeKpiCards, type FinanceKpi, type FinanceKpiValues } from '@/products/erp/shared/financeKpis'
-import { ErpActionBar, ErpRowActions, ErpFilterBar, monthBounds, ErpSelectField, ErpSelectionBar, ErpSelectionAction, ErpTotalsFooter, ErpMonthField, ErpSearchField, appendFilterParams, type ErpFilterValues, type ErpMoreFilter } from '@/products/erp/frontend/components/ErpListControls'
+import { ErpActionBar, ErpRowActions, ErpFilterBar, monthBounds, ErpSegmentedField, ErpSelectField, ErpSelectionBar, ErpSelectionAction, ErpTotalsFooter, ErpMonthField, ErpSearchField, appendFilterParams, type ErpFilterValues, type ErpMoreFilter } from '@/products/erp/frontend/components/ErpListControls'
 import { ErpKpiCards, ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { erpClientToday, erpClientMonthStart } from '@/products/erp/frontend/services/erpTimeZone'
 
@@ -48,8 +48,9 @@ async function parseResponse<T>(response: Response): Promise<T> {
   return parseErpResponse<T>(response)
 }
 
-/** `saleType`: a aba Parcelas a receber dos menus Produtos e Serviços mostra só as parcelas das vendas daquele tipo. */
-export function ReceivablesWorkspacePage({ saleType }: { saleType?: 'produto' | 'servico' } = {}) {
+/** `salesOnly`: a aba Parcelas a receber de Vendas, só com o que veio de vendas; `saleType` abre já filtrada (endereços antigos). */
+export function ReceivablesWorkspacePage({ salesOnly = false, saleType: initialSaleType = '' }: { salesOnly?: boolean; saleType?: '' | 'produto' | 'servico' } = {}) {
+  const [saleType, setSaleType] = useState(initialSaleType)
   const confirmAction = useErpConfirmation()
 
   const access = useErpAccess()
@@ -116,6 +117,7 @@ export function ReceivablesWorkspacePage({ saleType }: { saleType?: 'produto' | 
       appendFilterParams(params, moreFilters)
       if (account) params.set('filter.conta_financeira_id', account)
       if (kpi !== 'todos') params.set('filter.kpi', kpi)
+      if (salesOnly) params.set('filter.de_venda', 'sim')
       if (saleType) params.set('filter.tipo_item', saleType)
       const range = monthRange(period)
       params.set('filter.vencimento_inicio', range.start)
@@ -130,7 +132,7 @@ export function ReceivablesWorkspacePage({ saleType }: { saleType?: 'produto' | 
       setCatalogs(await parseResponse<Catalogs>(catalogsResponse))
     } catch (loadError) { setError(loadError instanceof Error ? loadError.message : 'Não foi possível carregar contas a receber.') }
     finally { setLoading(false) }
-  }, [deferredQuery, page, period, moreFilters, kpi, account, saleType])
+  }, [deferredQuery, page, period, moreFilters, kpi, account, saleType, salesOnly])
 
   useEffect(() => { void loadData() }, [loadData])
 
@@ -196,14 +198,15 @@ export function ReceivablesWorkspacePage({ saleType }: { saleType?: 'produto' | 
   const cashIn = Math.max(0, Number(paymentAmount || 0) + Number(interest || 0) + Number(fine || 0) - Number(discount || 0) - Number(fee || 0))
 
   return <div className="flex min-h-full flex-col bg-white">
-    <ErpWorkspaceHeader section={saleType === 'produto' ? 'Produtos' : saleType === 'servico' ? 'Serviços' : 'Financeiro'} title={saleType ? 'Parcelas a receber' : 'Contas a receber'} menuItems={[{ label: 'Atualizar dados', onSelect: () => void loadData() }, { label: 'Cadastro de categorias', onSelect: () => router.push('/erp/cadastros/categorias') }]} />
+    <ErpWorkspaceHeader section={salesOnly ? 'Vendas' : 'Financeiro'} title={salesOnly ? 'Parcelas a receber' : 'Contas a receber'} menuItems={[{ label: 'Atualizar dados', onSelect: () => void loadData() }, { label: 'Cadastro de categorias', onSelect: () => router.push('/erp/cadastros/categorias') }]} />
     <ErpActionBar actions={[
-      ...(!saleType && access.can('erp.financeiro.gerenciar') ? [{ label: 'Nova receita', primary: true, icon: <Plus className="size-4" />, onClick: () => { setError(null); setIncomeOpen(true) } }] : []),
-      ...(!saleType && access.can('erp.financeiro.gerenciar') ? [{ label: 'Importar planilha', icon: <FileSpreadsheet className="size-4" />, onClick: () => router.push('/erp/cadastros/importacoes') }] : []),
+      ...(!salesOnly && access.can('erp.financeiro.gerenciar') ? [{ label: 'Nova receita', primary: true, icon: <Plus className="size-4" />, onClick: () => { setError(null); setIncomeOpen(true) } }] : []),
+      ...(!salesOnly && access.can('erp.financeiro.gerenciar') ? [{ label: 'Importar planilha', icon: <FileSpreadsheet className="size-4" />, onClick: () => router.push('/erp/cadastros/importacoes') }] : []),
     ]} />
     <ErpFilterBar more={{ filters: [...RECEIVABLE_FILTERS, ...catalogFilters(catalogs)], values: moreFilters, onChange: values => { setMoreFilters(values); setPage(1) } }}>
       <ErpMonthField month={period} onChange={month => { setPeriod(month); setPage(1); setSelectedIds(new Set()) }} />
       <ErpSearchField value={query} onChange={value => { setQuery(value); setPage(1) }} />
+      {salesOnly ? <ErpSegmentedField label="Tipo de item" value={saleType} options={[['', 'Todos'], ['produto', 'Produtos'], ['servico', 'Serviços']]} onChange={value => { setSaleType(value); setPage(1) }} /> : null}
       <ErpSelectField label="Conta" value={account} options={catalogs.financialAccounts.map(item => [item.id, item.nome])} onChange={value => { setAccount(value); setPage(1) }} />
     </ErpFilterBar>
     <ErpKpiCards loading={!kpis} activeId={kpi} noun={['lançamento', 'lançamentos']} onSelect={id => { setKpi(id as FinanceKpi); setPage(1); setSelectedIds(new Set()) }}

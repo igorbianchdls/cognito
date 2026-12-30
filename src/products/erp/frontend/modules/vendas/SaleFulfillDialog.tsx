@@ -27,11 +27,11 @@ export function SaleFulfillDialog({ fulfillOpen, setFulfillOpen, fulfillSale, fu
       <Dialog open={fulfillOpen} onOpenChange={setFulfillOpen}>
         <DialogContent className="max-w-[min(760px,96vw)]">
           <DialogHeader>
-            <DialogTitle>Atender produtos de {fulfillSale?.numero}</DialogTitle>
+            <DialogTitle>Registrar entrega da venda {fulfillSale?.numero}</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-gray-600">
-            Informe as quantidades entregues agora. O saldo restante continuara
-            reservado e pendente.
+            Informe as quantidades entregues agora. O estoque baixa por elas, e o
+            restante continua reservado.
           </p>
           <div className="grid max-h-[55vh] gap-2 overflow-y-auto">
             {fulfillItems.map((item) => (

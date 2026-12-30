@@ -56,9 +56,9 @@ try {
     await abrir('/erp')
     const titulos = await menu.locator('[role=group]').evaluateAll(gs => gs.map(g => g.getAttribute('aria-label')).filter(Boolean))
     assert.deepEqual(titulos, ['Financeiro', 'Compras', 'Estoque', 'Relatórios', 'Cadastros', 'Configurações'])
-    // Como no Conta Azul, não há grupo Vendas: Produtos, Serviços e Comissões e metas ficam no topo.
-    for (const item of ['Produtos', 'Serviços', 'Comissões e metas']) await itemMenu(item).waitFor()
-    assert.equal(await itemMenu('Vendas').count(), 0, 'sem item Vendas')
+    // Uma venda só: Vendas e Notas fiscais no topo; produtos e serviços são cadastro, e comissões ficam em Vendas › Mais.
+    for (const item of ['Vendas', 'Notas fiscais']) await itemMenu(item).waitFor()
+    for (const item of ['Produtos', 'Serviços', 'Comissões e metas']) assert.equal(await itemMenu(item).count(), 0, 'sem item ' + item)
     // Cadastros é um item só (como a Conta Azul): abas no alto, as de uso eventual em "Mais".
     for (const item of ['Clientes', 'Fornecedores', 'Catálogo de produtos', 'Categorias e centros de custo', 'Formas de pagamento', 'Vendedores e transportadoras']) assert.equal(await itemMenu(item).count(), 0, item + ' virou aba de Cadastros')
     await itemMenu('Cadastros').click(); await page.waitForURL(/cadastros\/clientes/); await page.waitForLoadState('networkidle')
@@ -238,7 +238,7 @@ try {
 
   await check('Nova venda pelo botão Novo: cliente, produto, quantidade, desconto "1,50", salvar → venda confirmada de R$ 58,50', async () => {
     await abrir('/erp')
-    await novo('Nova venda de produto')
+    await novo('Nova venda')
     await page.getByRole('heading', { name: 'Nova venda' }).waitFor()
     await escolher(page.getByPlaceholder('Buscar por nome ou código'), 'Parceiro', /Parceiro A/)
     await page.locator('select').filter({ hasText: 'Receita A' }).first().selectOption({ label: 'Receita A' })
@@ -258,18 +258,56 @@ try {
     await page.getByText(venda.numero).first().waitFor()
   })
 
-  await check('NF-e da venda pela tela: Ações › Nota fiscal (NF-e) abre a prévia com os itens; no simulador diz para ligar a emissão pelo governo e não deixa emitir', async () => {
+  await check('Resumo da venda: abre pelo número; estoque já baixado; a NF-e abre com os itens e, no simulador, diz para ligar a emissão pelo governo', async () => {
     await abrir('/erp/vendas/pedidos')
     const venda = (await api('/api/erp/vendas?pageSize=10')).data.records.find(v => Number(v.total ?? v.valor) === 58.5)
-    await page.getByRole('row').filter({ hasText: venda.numero }).first().getByRole('button', { name: 'Ações' }).click()
-    await page.getByRole('menuitem', { name: 'Nota fiscal (NF-e)' }).click()
-    const dialogo = page.getByRole('dialog').filter({ hasText: 'Nota fiscal de produto' })
+    assert.equal(venda.atendimento_status, 'atendido', 'salvar aprovado já dá a baixa no estoque')
+    const linha = page.getByRole('row').filter({ hasText: venda.numero }).first()
+    // "Ações" só com o que serve para a venda; nada de imprimir, e-mail, nota ou atendimento.
+    await linha.getByRole('button', { name: 'Ações' }).click()
+    assert.deepEqual(await page.getByRole('menuitem').allInnerTexts(), ['Ver resumo', 'Duplicar', 'Registrar devolução', 'Desfazer venda'])
+    await page.screenshot({ path: resolve(shots, 'venda-acoes.png') })
+    await page.keyboard.press('Escape')
+    await linha.getByRole('button', { name: venda.numero }).click()
+    const resumo = page.getByRole('dialog').filter({ hasText: 'Resumo da venda ' + venda.numero })
+    await resumo.getByText('Total da venda').waitFor(); await resumo.getByText('58,50').first().waitFor()
+    await page.screenshot({ path: resolve(shots, 'venda-resumo.png') })
+    await resumo.getByRole('button', { name: 'Nota fiscal', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Emitir NF-e ou NFC-e (produtos)' }).click()
+    const dialogo = page.getByRole('dialog').filter({ hasText: 'Nota fiscal de produto' }).last()
     await dialogo.getByText(/ligue a emissão pelo governo/).first().waitFor()
     await dialogo.getByRole('cell', { name: /Produto A|Item/ }).first().waitFor()
     assert.equal(await dialogo.getByRole('button', { name: 'Emitir NF-e' }).isDisabled(), true)
     await dialogo.getByRole('combobox', { name: 'Modelo da nota' }).click(); await page.getByRole('option', { name: /NFC-e/ }).click()
     await dialogo.getByRole('button', { name: 'Emitir NFC-e' }).waitFor()
-    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape'); await dialogo.waitFor({ state: 'detached' })
+    await resumo.getByRole('button', { name: 'Voltar' }).click(); await resumo.waitFor({ state: 'detached' })
+  })
+
+  await check('Entregar depois: a venda reserva, "Registrar entrega" aparece e só então o estoque baixa; duplicar abre outra venda igual', async () => {
+    const saldo = async () => { const r = (await api('/api/erp/operacoes/posicao-estoque?query=Produto A')).data.records.find(x => String(x.id) === '101'); return [Number(r.quantidade_fisica), Number(r.quantidade_reservada)] }
+    const [fisica, reservada] = await saldo()
+    await abrir('/erp/vendas/pedidos')
+    const antiga = (await api('/api/erp/vendas?pageSize=10')).data.records.find(v => Number(v.total ?? v.valor) === 58.5)
+    await page.getByRole('row').filter({ hasText: antiga.numero }).first().getByRole('button', { name: 'Ações' }).click()
+    await page.getByRole('menuitem', { name: 'Duplicar' }).click()
+    await page.getByRole('heading', { name: 'Nova venda' }).waitFor(); await page.getByText('R$ 58,50').first().waitFor()
+    await page.getByLabel('Quantidade').first().fill('4')
+    await page.getByRole('checkbox', { name: /Entregar depois/ }).check()
+    await page.screenshot({ path: resolve(shots, 'venda-entregar-depois.png'), fullPage: true })
+    await salvar(); await page.getByRole('heading', { name: 'Nova venda' }).waitFor({ state: 'detached' })
+    const venda = (await api('/api/erp/vendas?pageSize=10')).data.records.find(v => Number(v.total ?? v.valor) === 78.5)
+    assert.ok(venda && venda.numero !== antiga.numero && venda.status === 'confirmada' && venda.atendimento_status === 'pendente', JSON.stringify(venda))
+    assert.deepEqual(await saldo(), [fisica, reservada + 4])
+    const linha = page.getByRole('row').filter({ hasText: venda.numero }).first()
+    await linha.getByText('Entrega pendente').waitFor()
+    await linha.getByRole('button', { name: 'Ações' }).click()
+    assert.deepEqual(await page.getByRole('menuitem').allInnerTexts(), ['Ver resumo', 'Duplicar', 'Registrar entrega', 'Desfazer venda', 'Cancelar venda'])
+    await page.getByRole('menuitem', { name: 'Registrar entrega' }).click()
+    await page.getByRole('heading', { name: 'Registrar entrega da venda ' + venda.numero }).waitFor()
+    await page.getByRole('dialog').last().getByRole('button', { name: /^(Registrar entrega|Confirmar)/ }).click()
+    await linha.getByText('Entrega pendente').waitFor({ state: 'detached' })
+    assert.deepEqual(await saldo(), [fisica - 4, reservada])
   })
 
   await check('Nova despesa pelo botão Novo: valor com vírgula e milhar, salvar → conta a pagar de R$ 1.234,56 e contador do menu', async () => {
@@ -339,60 +377,64 @@ try {
       const caixa = await aba.boundingBox(); assert(caixa && caixa.x >= 0 && caixa.x + caixa.width <= 390, 'aba aberta à vista no celular')
       await celular.screenshot({ path: resolve(shots, 'estoque-abas-celular.png') }) } finally { await celular.close() }
   })
-  await check('Produtos e Serviços: cada um com as suas abas, venda mista como no Conta Azul, Compras sem abas com cartões que filtram', async () => {
+  await check('Vendas e Notas fiscais: abas, filtro por tipo de item, endereços antigos, Compras sem abas com cartões que filtram', async () => {
+    const abas = nome => page.locator(`main [aria-label="${nome}"]`).first(), aba = (grupo, nome) => abas(grupo).getByRole('button', { name: nome, exact: true })
     await abrir('/erp/vendas/pedidos')
-    for (const item of ['Ordens de serviço', 'Contratos', 'Devoluções', 'Entregas', 'Notas fiscais', 'Notas de compra']) assert.equal(await itemMenu(item).count(), 0, item)
-    assert.equal(await itemMenu('Produtos').getAttribute('aria-current'), 'page')
-    for (const aba of ['Orçamentos', 'Vendas de produtos', 'Contratos', 'Parcelas a receber', 'Notas fiscais de produto']) await page.getByRole('button', { name: aba, exact: true }).first().waitFor()
-    await page.getByRole('heading', { name: 'Vendas de produtos' }).first().waitFor()
-    // Como no Conta Azul: os dois botões nas duas listas, e o filtro "Tipo de item" já aplicado.
-    for (const botao of ['Nova venda de produto', 'Nova venda de serviço', 'Novo orçamento']) await page.getByRole('button', { name: botao, exact: true }).first().waitFor()
+    for (const item of ['Ordens de serviço', 'Contratos', 'Devoluções', 'Entregas', 'Notas de compra']) assert.equal(await itemMenu(item).count(), 0, item)
+    assert.equal(await itemMenu('Vendas').getAttribute('aria-current'), 'page')
+    for (const nome of ['Vendas', 'Orçamentos', 'Contratos', 'Ordens de serviço', 'Parcelas a receber']) await aba('Vendas', nome).waitFor()
+    await page.getByRole('heading', { name: 'Vendas', exact: true }).first().waitFor()
+    // Um botão só de venda; o tipo de item é filtro.
+    await page.getByRole('button', { name: 'Nova venda', exact: true }).first().waitFor()
+    assert.equal(await page.getByRole('button', { name: /Nova venda de/ }).count(), 0)
     await page.getByText('Tipo de item', { exact: false }).first().waitFor()
-    assert.equal(await page.getByText('Tipo de negociação').count(), 0, 'as abas substituem o seletor')
-    // O filtro do servidor traz as vendas que têm algum item do tipo (a mista aparece nas duas listas).
+    // O filtro do servidor traz as vendas que têm algum item do tipo (a mista aparece nos dois).
     const servicos = (await api('/api/erp/vendas?pageSize=50&filter.tipo_item=servico')).data.records
     assert.ok(Array.isArray(servicos), 'filtro por tipo no servidor')
-    await page.screenshot({ path: resolve(shots, 'produtos-abas.png') })
-    await page.locator('[aria-label="Produtos"]:not([role=group]) button', { hasText: 'Orçamentos' }).first().click(); await page.waitForURL(/vendas\/orcamentos/); await page.waitForLoadState('networkidle')
+    await page.screenshot({ path: resolve(shots, 'vendas-abas.png') })
+    // As Ações ficam sempre à vista, mesmo com a tabela mais larga que a tela.
+    for (const largura of [1440, 1180]) { await page.setViewportSize({ width: largura, height: 900 }); const caixa = await page.getByRole('row').nth(1).getByRole('button', { name: 'Ações' }).boundingBox(); assert(caixa && caixa.x + caixa.width <= largura, 'Ações cortada em ' + largura) }
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await aba('Vendas', 'Orçamentos').click(); await page.waitForURL(/vendas\/orcamentos/); await page.waitForLoadState('networkidle')
     await page.getByRole('heading', { name: 'Orçamentos' }).first().waitFor()
     await page.getByRole('button', { name: 'Novo orçamento' }).first().waitFor()
-    assert.equal(await itemMenu('Produtos').getAttribute('aria-current'), 'page')
-    // O endereço antigo leva para a aba.
+    assert.equal(await itemMenu('Vendas').getAttribute('aria-current'), 'page')
+    // Os endereços antigos continuam abrindo.
     await abrir('/erp/vendas/pedidos?tipo=orcamento'); await page.waitForURL(/vendas\/orcamentos/)
-    // Serviços: vendas, contratos, OS, parcelas e NFS-e.
-    await itemMenu('Serviços').click(); await page.waitForURL(/vendas-servicos/); await page.waitForLoadState('networkidle')
-    assert.equal(await itemMenu('Serviços').getAttribute('aria-current'), 'page')
-    for (const aba of ['Orçamentos', 'Vendas de serviços', 'Contratos', 'Ordens de serviço', 'Parcelas a receber', 'Notas fiscais de serviço']) await page.getByRole('button', { name: aba, exact: true }).first().waitFor()
-    await page.getByRole('button', { name: 'Nova venda de serviço' }).first().click()
-    const tipoLinha = page.locator('.erp-items-table select:has(option[value="servico"])').first()
-    assert.equal(await tipoLinha.inputValue(), 'servico', 'o primeiro item já é serviço, e pode virar produto')
-    await page.screenshot({ path: resolve(shots, 'venda-servico-form.png') })
-    await abrir('/erp/vendas/parcelas-servicos')
-    await page.getByRole('heading', { name: 'Parcelas a receber' }).first().waitFor()
-    assert.equal(await itemMenu('Serviços').getAttribute('aria-current'), 'page')
-    await abrir('/erp/vendas/contratos-produtos')
-    assert.equal(await itemMenu('Produtos').getAttribute('aria-current'), 'page')
-    await abrir('/erp/vendas/notas-produto')
-    await page.getByRole('heading', { name: 'Notas fiscais de produto' }).first().waitFor()
+    for (const [endereco, titulo] of [['vendas-servicos', 'Vendas'], ['orcamentos-servicos', 'Orçamentos'], ['contratos-produtos', 'Contratos'], ['parcelas-produtos', 'Parcelas a receber'], ['parcelas-servicos', 'Parcelas a receber'], ['parcelas', 'Parcelas a receber']]) {
+      await abrir('/erp/vendas/' + endereco)
+      await page.getByRole('heading', { name: titulo }).first().waitFor()
+      assert.equal(await aba('Vendas', titulo).getAttribute('aria-current'), 'page', endereco)
+      assert.equal(await itemMenu('Vendas').getAttribute('aria-current'), 'page', endereco)
+    }
+    // Comissões e metas ficam em "Mais".
+    await abrir('/erp/vendas/pedidos'); await abas('Vendas').locator('..').getByRole('button', { name: 'Mais', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Comissões e metas' }).click(); await page.waitForURL(/gestao-comissoes/)
     await abrir('/erp/vendas/metas-vendas')
-    assert.equal(await itemMenu('Comissões e metas').getAttribute('aria-current'), 'page')
+    assert.equal(await itemMenu('Vendas').getAttribute('aria-current'), 'page')
     await page.getByRole('button', { name: 'Comissões', exact: true }).first().waitFor()
+    // Notas fiscais: todas, por tipo e as recebidas.
+    await itemMenu('Notas fiscais').click(); await page.waitForURL(/documentos-fiscais/); await page.waitForLoadState('networkidle')
+    for (const nome of ['Todas', 'Serviço (NFS-e)', 'Produto (NF-e)', 'Consumidor (NFC-e)', 'Recebidas']) await aba('Notas fiscais', nome).waitFor()
+    await page.getByRole('button', { name: 'Pacote do contador' }).waitFor()
+    for (const [endereco, nome] of [['vendas/notas-fiscais', 'Serviço (NFS-e)'], ['vendas/notas-produto', 'Produto (NF-e)'], ['vendas/notas-consumidor', 'Consumidor (NFC-e)'], ['compras/notas-recebidas', 'Recebidas']]) {
+      await abrir('/erp/' + endereco)
+      assert.equal(await aba('Notas fiscais', nome).getAttribute('aria-current'), 'page', endereco)
+      assert.equal(await itemMenu('Notas fiscais').getAttribute('aria-current'), 'page', endereco)
+    }
     // Tabelas de preço em Produtos; regras fiscais e todas as notas acendem Configurações.
     await abrir('/erp/vendas/tabelas-preco')
     assert.equal(await itemMenu('Cadastros').getAttribute('aria-current'), 'page')
     await page.getByRole('button', { name: 'Kits', exact: true }).first().waitFor()
     await abrir('/erp/vendas/regras-fiscais')
     assert.equal(await itemMenu('Configurações').getAttribute('aria-current'), 'page')
-    await abrir('/erp/vendas/documentos-fiscais')
-    assert.equal(await itemMenu('Configurações').getAttribute('aria-current'), 'page')
-    await page.getByRole('button', { name: 'Plano de contas', exact: true }).first().waitFor()
     // Compras: um item, sem abas; os cartões filtram e as notas abrem pelos botões.
     await abrir('/erp/compras/pedidos-compra')
     assert.equal(await page.locator('main [aria-current="page"]').count(), 0, 'Compras sem abas')
     for (const cartao of ['Cotação de compra', 'Pedido de compra', 'Compra', 'Cancelada', 'Todos']) await page.getByText(cartao, { exact: true }).first().waitFor()
     await page.screenshot({ path: resolve(shots, 'compras-cartoes.png') })
     await page.getByRole('button', { name: 'Notas recebidas' }).first().click(); await page.waitForURL(/notas-recebidas/)
-    assert.equal(await itemMenu('Compras').getAttribute('aria-current'), 'page')
+    assert.equal(await itemMenu('Notas fiscais').getAttribute('aria-current'), 'page')
   })
   await check('Movimentação de estoque em 2 etapas: entrada de 5 a R$ 8 no Local A', async () => {
     const saldo = async () => (await api('/api/erp/operacoes/posicao-estoque?query=Produto A')).data.records.find(r => String(r.id) === '101')
@@ -697,7 +739,7 @@ try {
     } finally { await ctx.close() }
   })
 
-  await check('Perfil "vendas": menu só com Produtos, Serviços e Cadastros; abrir o financeiro pelo endereço mostra "Sem acesso"', async () => {
+  await check('Perfil "vendas": menu só com Vendas, Notas fiscais e Cadastros; abrir o financeiro pelo endereço mostra "Sem acesso"', async () => {
     const { ctx, p, ir, nav, grupos, foto } = await comPerfil('vendas')
     try {
       await ir('/erp')
@@ -708,17 +750,17 @@ try {
       assert.equal(await p.getByRole('alert').filter({ hasText: /permissão/ }).count(), 0)
       assert.equal(await p.getByRole('tab', { name: 'DRE' }).count(), 0, 'sem abas de relatórios')
       await foto('perfil-vendas-inicio')
-      for (const item of ['Produtos', 'Serviços']) await nav.locator('li').getByRole('button', { name: item, exact: true }).waitFor()
+      for (const item of ['Vendas', 'Notas fiscais']) await nav.locator('li').getByRole('button', { name: item, exact: true }).waitFor()
       await nav.getByRole('button', { name: 'Novo' }).click()
       const novos = await p.getByRole('menuitem').allInnerTexts()
-      assert.ok(novos.includes('Nova venda de produto') && novos.includes('Nova venda de serviço') && !novos.includes('Nova despesa') && !novos.includes('Nova compra'), JSON.stringify(novos))
+      assert.ok(novos.includes('Nova venda') && novos.includes('Novo orçamento') && !novos.includes('Nova despesa') && !novos.includes('Nova compra'), JSON.stringify(novos))
       await p.keyboard.press('Escape')
       // Página de outra área dentro de Vendas: a aba some e o endereço mostra "Sem acesso"; o histórico de importações abre.
       await ir('/erp/vendas/pedidos')
-      await p.getByRole('button', { name: 'Notas fiscais de produto', exact: true }).waitFor()
+      await p.getByRole('button', { name: 'Orçamentos', exact: true }).first().waitFor()
       assert.equal(await p.getByRole('button', { name: 'Parcelas a receber', exact: true }).count(), 0)
       await ir('/erp/vendas/parcelas-produtos')
-      await p.getByRole('heading', { name: 'Sem acesso a Parcelas a receber de produtos' }).waitFor()
+      await p.getByRole('heading', { name: 'Sem acesso a Parcelas a receber' }).waitFor()
       await ir('/erp/cadastros/importacoes')
       await p.getByRole('button', { name: 'Importar e exportar', exact: true }).first().waitFor()
       assert.equal(await p.getByRole('button', { name: 'Rotinas e recorrências', exact: true }).count(), 0)
@@ -823,10 +865,8 @@ try {
   await check('Devolução pela venda: Ações › Registrar devolução devolve 1 unidade e gera crédito; Ver devoluções e o filtro Com devolução mostram', async () => {
     const criada = (await postApi('/api/erp/vendas', { values: { cliente_id: 101, data_venda: hojeISO, categoria_id: 102, conta_financeira_id: 101, local_estoque_id: 101,
       itens: [{ tipo: 'produto', item_id: 101, quantidade: 2, valor_unitario: 20 }] } }, 'telas-devolucao')).data.record
-    for (const acaoVenda of ['confirmar', 'atender']) {
-      const atual = (await api('/api/erp/vendas?pageSize=50')).data.records.find(v => String(v.id) === String(criada.id))
-      assert.equal((await postApi(`/api/erp/vendas/${criada.id}/${acaoVenda}`, { values: { expectedVersion: Number(atual.versao) } })).status, 200, acaoVenda)
-    }
+    // Confirmar já dá a baixa no estoque.
+    assert.equal((await postApi(`/api/erp/vendas/${criada.id}/confirmar`, { values: { expectedVersion: Number(criada.versao ?? 1) } })).status, 200)
     const venda = (await api('/api/erp/vendas?pageSize=50')).data.records.find(v => String(v.id) === String(criada.id))
     // Sem aba própria (como no Conta Azul): a devolução sai da linha da venda.
     await abrir('/erp/vendas/pedidos')
@@ -850,7 +890,7 @@ try {
     assert.ok(devolucoes.some(d => (d.tratamento ?? '').includes('credito') || Number(d.credito_disponivel) > 0), JSON.stringify(devolucoes).slice(0, 300))
   })
 
-  await check('Configurações do ERP: modelo do e-mail, verificar estoque ao criar venda e Enviar por e-mail na venda', async () => {
+  await check('Configurações do ERP: modelo do e-mail, verificar estoque ao criar venda e Enviar por e-mail no orçamento', async () => {
     // Vendas: o modelo do e-mail fica em Configurações (como no Conta Azul).
     await abrir('/configuracoes?secao=vendas')
     await page.getByRole('heading', { name: 'Vendas', level: 2 }).waitFor()
@@ -875,11 +915,11 @@ try {
     const atual = (await api('/api/erp/configuracoes')).data.config
     assert.equal((await api('/api/erp/configuracoes', { method: 'PUT', body: JSON.stringify({ ...atual, verificar_estoque_venda: false, estoque_negativo_padrao: false }) })).status, 200)
     // Enviar por e-mail: abre com o modelo; sem SES no servidor, diz que o envio não foi ligado.
-    const venda = (await api('/api/erp/vendas?pageSize=50')).data.records.find(v => v.status === 'confirmada') ?? (await api('/api/erp/vendas?pageSize=50')).data.records.find(v => v.tipo_documento !== 'orcamento' && v.status !== 'cancelada')
-    await abrir('/erp/vendas/pedidos')
+    const venda = (await api('/api/erp/vendas?pageSize=50&tipo_documento=orcamento')).data.records.find(v => v.tipo_documento === 'orcamento' && v.status !== 'cancelada')
+    await abrir('/erp/vendas/orcamentos')
     await page.getByRole('row').filter({ hasText: venda.numero }).first().getByRole('button', { name: /Ações/ }).click()
     await page.getByRole('menuitem', { name: 'Enviar por e-mail' }).click()
-    await page.getByRole('heading', { name: new RegExp('Enviar venda ' + venda.numero) }).waitFor()
+    await page.getByRole('heading', { name: new RegExp('Enviar .*' + venda.numero) }).waitFor()
     assert.match(await dialogo().getByLabel('Assunto').inputValue(), new RegExp('^Pedido ' + venda.numero))
     await dialogo().getByLabel('Para').fill('cliente@exemplo.com.br')
     await page.screenshot({ path: resolve(shots, 'venda-enviar-email.png') })

@@ -471,7 +471,7 @@ export async function attendStockForSale(input: ActorInput & { saleId: number })
   })
 }
 /** Baixa do estoque reservado e fechamento da entrega da venda já carregada e travada. */
-async function deliverLockedSale(client: SQLClient, input: ActorInput & { saleId: number }) {
+export async function deliverLockedSale(client: SQLClient, input: ActorInput & { saleId: number; automatica?: boolean }) {
 
   const reservations = await client.query(
     `SELECT * FROM erp.reservas_estoque
@@ -521,9 +521,20 @@ async function deliverLockedSale(client: SQLClient, input: ActorInput & { saleId
        (empresa_id, venda_id, evento, status_anterior, status_novo, versao, dados, criado_por)
      VALUES ($1, $2, 'atendimento_concluido', 'confirmada', 'confirmada', $3, $4::jsonb, $5)`,
     [input.tenantId, input.saleId, Number(updated.rows[0].versao),
-      JSON.stringify({ movimenta_estoque: reservations.rows.length > 0 }), input.actorId],
+      JSON.stringify({ movimenta_estoque: reservations.rows.length > 0, ...(input.automatica ? { automatica: true } : {}) }), input.actorId],
   )
   return updated.rows[0]
+}
+
+/** O que saiu do estoque pela venda volta para o mesmo local, pelo custo da saída (desfazer e cancelar a venda). */
+export async function returnDeliveredStock(client: SQLClient, input: ActorInput & { saleId: number; customerId: number; motivo: string }) {
+  const { rows } = await client.query(
+    `SELECT produto_id, local_estoque_id, sum(-quantidade)::float AS quantidade, (sum(-quantidade * custo_unitario) / nullif(sum(-quantidade), 0))::float AS custo
+     FROM erp.movimentacoes_estoque WHERE empresa_id = $1 AND origem_tipo = 'venda' AND origem_id = $2 GROUP BY 1, 2 HAVING sum(-quantidade) > 0.00001 ORDER BY 2, 1`, [input.tenantId, input.saleId])
+  for (const local of new Set(rows.map(row => Number(row.local_estoque_id))))
+    await createFinalStockDocument(client, { tenantId: input.tenantId, actorId: input.actorId, tipo: 'devolucao_cliente', localEstoqueId: local, entidadeId: input.customerId, vendaId: input.saleId,
+      motivo: input.motivo.slice(0, 1000), chaveIdempotencia: `desfazer:${input.saleId}:local:${local}`,
+      items: rows.filter(row => Number(row.local_estoque_id) === local).map(row => ({ produtoId: Number(row.produto_id), quantidade: Number(row.quantidade), custoUnitario: Number(row.custo) })) })
 }
 
 export async function receiveStockForPurchase(client: Pick<SQLClient, 'query'>, input: ActorInput & { purchaseId: number }) {

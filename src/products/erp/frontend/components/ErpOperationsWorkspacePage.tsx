@@ -196,7 +196,8 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
   const hasPeriod = ['movimentacoes', 'inventarios', 'transferencias'].includes(config.resource)
   const [kpis, setKpis] = useState<KpiValues | null>(null)
   const [kpi, setKpi] = useState('todos')
-  const [moreFilters, setMoreFilters] = useState<ErpFilterValues>({})
+  // Endereço antigo dos contratos de produtos: abre já filtrado, e o filtro pode ser tirado.
+  const [moreFilters, setMoreFilters] = useState<ErpFilterValues>(config.moduleId === 'contratos-produtos' ? { tipo_item: ['produto'] } : {})
   const [period, setPeriod] = useState(() => erpClientMonthStart())
   const [locations, setLocations] = useState<CatalogOption[]>([])
   useEffect(() => {
@@ -348,6 +349,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
     ...(isSalesWorkspace ? [{ label: 'Imprimir', onClick: () => window.print() }] : []),
   ]
   const workspaceFilters: ErpMoreFilter[] = config.resource === 'contratos' ? [
+    { id: 'tipo_item', label: 'Tipo de item', options: [['produto', 'Produtos'], ['servico', 'Serviços']] },
     { id: 'periodicidade', label: 'Periodicidade', options: [['mensal', 'Mensal'], ['trimestral', 'Trimestral'], ['semestral', 'Semestral'], ['anual', 'Anual']] },
     { id: 'status', label: 'Situação', options: [['rascunho', 'Rascunho'], ['ativo', 'Ativo'], ['pausado', 'Pausado'], ['encerrado', 'Encerrado'], ['cancelado', 'Cancelado']] },
   ] : config.resource === 'posicao-estoque' ? (locations.length ? [{ id: 'local_estoque_id', label: 'Local de estoque', options: locations.map(option => [option.value, option.label] as [string, string]) }] : [])

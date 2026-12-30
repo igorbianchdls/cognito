@@ -376,7 +376,8 @@ async function historico() {
       // Obra acima do limite de crédito: o financeiro libera com motivo, como faria na tela.
       const confirmada = await confirmar().catch(e => e.corpo?.error?.code === 'CREDIT_LIMIT_EXCEEDED'
         ? confirmar({ liberarCreditoMotivo: 'Obra aprovada pela diretoria; cliente com histórico de pagamento em dia.' }) : Promise.reject(e))
-      if (temProduto) { await erp('POST', `/vendas/${id}/atender`, {}); estado.estoque.venda[id] = dia }
+      // A confirmação já dá baixa no estoque.
+      if (temProduto) estado.estoque.venda[id] = dia
       return { id, parcelas: confirmada.installments.map(x => x.id) }
     })
     agendarBaixas(`venda:${chave}`, 'receber', ps, cliente, metodo)

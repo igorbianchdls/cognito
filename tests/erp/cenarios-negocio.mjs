@@ -4,7 +4,8 @@
 export async function cenariosNegocio({ check, call, db, assert }) {
   const q = async (sql, params) => (await db.query(sql, params)).rows
   const versaoVenda = async id => Number((await q('SELECT versao FROM erp.vendas WHERE id=$1', [id]))[0].versao)
-  const acaoVenda = async (id, acao) => call(`/api/erp/vendas/${id}/${acao}`, { method: 'POST', body: { values: { expectedVersion: await versaoVenda(id) } } })
+  const acaoVenda = async (id, acao, extra) => call(`/api/erp/vendas/${id}/${acao}`, { method: 'POST', body: { values: { expectedVersion: await versaoVenda(id), ...extra } } })
+  const entregarDepois = { entregarDepois: true }
   const estoque = async (produto, local = 101) => {
     const [r] = await q('SELECT quantidade_fisica::float8 AS fisica, quantidade_reservada::float8 AS reservada, custo_medio::float8 AS custo FROM erp.saldos_estoque WHERE empresa_id=1 AND produto_id=$1 AND local_estoque_id=$2', [produto, local])
     return r ?? { fisica: 0, reservada: 0, custo: 0 }
@@ -53,8 +54,8 @@ export async function cenariosNegocio({ check, call, db, assert }) {
     assert.deepEqual(itens.map(i => i.total), ['145.00', '100.00'], 'total de cada item')
     assert.deepEqual(await parcelasReceber(id), [], 'rascunho ainda não gera conta a receber')
 
-    // Confirmar: gera a conta a receber e reserva o estoque, sem tirar.
-    const confirmada = await acaoVenda(id, 'confirmar')
+    // Confirmar com "Entregar depois": gera a conta a receber e reserva o estoque, sem tirar.
+    const confirmada = await acaoVenda(id, 'confirmar', entregarDepois)
     assert.equal(confirmada.status, 200, JSON.stringify(confirmada.data))
     const [parcela] = await parcelasReceber(id)
     assert.deepEqual([parcela.numero_parcela, parcela.valor, parcela.data_vencimento, parcela.status], [1, '235.50', '2026-10-20', 'aberto'])
@@ -244,7 +245,7 @@ export async function cenariosNegocio({ check, call, db, assert }) {
     const id = await venda('c6-venda', { vendedor_id: 2203, tabela_preco_id: tabela, itens: [{ tipo: 'produto', item_id: 2201, quantidade: 2 }], parcelas: [{ data_vencimento: '2026-09-05', valor: 100 }] })
     const [item] = await q('SELECT valor_unitario::float8 AS unit, preco_tabela::float8 AS tabela, total::text FROM erp.vendas_itens WHERE venda_id=$1', [id])
     assert.deepEqual(item, { unit: 50, tabela: 50, total: '100.00' }, 'sem preço informado, usa o da tabela (não o do cadastro, 60)')
-    ok(await acaoVenda(id, 'confirmar'))
+    ok(await acaoVenda(id, 'confirmar', entregarDepois))
     assert.deepEqual((await q('SELECT vendedor_id::text, percentual::float8 AS pct, valor::text FROM erp.comissoes_lancamentos WHERE venda_id=$1', [id])),
       [{ vendedor_id: '2203', pct: 8, valor: '8.00' }], '8% de 100')
     assert.deepEqual(await deposito(2201), { fisica: 15, reservada: 2, custo: 34 })
@@ -257,7 +258,7 @@ export async function cenariosNegocio({ check, call, db, assert }) {
   await check('Cenário 12 — venda depois das compras: sai do estoque pelo custo médio (34) e o CMV do mês sobe 3 × 34', async () => {
     const cmvAntes = await cmvDoMes()
     vendaC12 = await venda('c12-venda', { itens: [{ tipo: 'produto', item_id: 2201, quantidade: 3, valor_unitario: 60 }], parcelas: [{ data_vencimento: '2026-08-15', valor: 180 }] })
-    ok(await acaoVenda(vendaC12, 'confirmar')); ok(await acaoVenda(vendaC12, 'atender'))
+    ok(await acaoVenda(vendaC12, 'confirmar'))
     assert.deepEqual(await deposito(2201), { fisica: 10, reservada: 0, custo: 34 })
     const [saida] = await q('SELECT tipo, quantidade::float8 AS q, custo_unitario::float8 AS custo FROM erp.movimentacoes_estoque WHERE empresa_id=1 AND produto_id=2201 ORDER BY id DESC LIMIT 1')
     assert.deepEqual(saida, { tipo: 'saida', q: -3, custo: 34 })
@@ -282,7 +283,7 @@ export async function cenariosNegocio({ check, call, db, assert }) {
 
   await check('Cenário 9 — venda cancelada: parcelas canceladas e reserva de estoque desfeita', async () => {
     const id = await venda('c9-venda', { itens: [{ tipo: 'produto', item_id: 2201, quantidade: 2, valor_unitario: 60 }], parcelas: [{ data_vencimento: '2026-09-10', valor: 120 }] })
-    ok(await acaoVenda(id, 'confirmar'))
+    ok(await acaoVenda(id, 'confirmar', entregarDepois))
     assert.equal((await deposito(2201)).reservada, 2)
     ok(await call(`/api/erp/vendas/${id}/cancelar`, { method: 'POST', body: { values: { expectedVersion: await versaoVenda(id), motivo: 'Cliente desistiu' } } }))
     assert.deepEqual(await deposito(2201), { fisica: 11, reservada: 0, custo: 34 })

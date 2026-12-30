@@ -625,10 +625,10 @@ export async function listServiceInvoices(company:number,input:{busca?:string;st
  // Busca e competência valem para a tabela e para os cartões (Canceladas, Pendentes, Emitidas, Total); situação e cartão escolhido, só para a tabela.
  const base=`FROM erp.notas_fiscais n
   WHERE empresa_id=$1 AND tipo='nfse' AND direcao='saida' AND excluido_em IS NULL${await noteScope(null,'n')}
-  AND ($2::text IS NULL OR numero ILIKE '%'||$2||'%' OR destinatario_snapshot->>'nome' ILIKE '%'||$2||'%')
+  AND ($2::text IS NULL OR numero ILIKE '%'||$2||'%' OR destinatario_snapshot->>'nome' ILIKE '%'||$2||'%' OR EXISTS(SELECT 1 FROM erp.vendas v WHERE v.empresa_id=n.empresa_id AND v.id=n.venda_id AND v.numero ILIKE '%'||$2||'%'))
   AND ($3::date IS NULL OR data_competencia>=$3) AND ($4::date IS NULL OR data_competencia<=$4)`
  const [rows,totals]=await Promise.all([
-  runQuery<Row>(`SELECT n.*,count(*) OVER()::int __total ${base} AND ($5::text IS NULL OR status=$5)${listKpiClause('notas',input.kpi)}
+  runQuery<Row>(`SELECT n.*,(SELECT v.numero FROM erp.vendas v WHERE v.empresa_id=n.empresa_id AND v.id=n.venda_id) AS venda_numero,count(*) OVER()::int __total ${base} AND ($5::text IS NULL OR status=$5)${listKpiClause('notas',input.kpi)}
   ORDER BY criado_em DESC,id DESC LIMIT $6 OFFSET $7`,[company,input.busca||null,input.inicio||null,input.fim||null,input.status||null,size,(page-1)*size]),
   runQuery<Row>(`SELECT ${listKpiAggregates('notas')} ${base}`,[company,input.busca||null,input.inicio||null,input.fim||null]),
  ])
@@ -636,7 +636,7 @@ export async function listServiceInvoices(company:number,input:{busca?:string;st
  // Modo atual da empresa (para o aviso da tela): notas novas saem no provedor da configuração fiscal.
  const [config]=await readFiscalConfig(null,`SELECT provedor,ambiente FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id LIMIT 1`,[company])
  const real=Boolean(config?.provedor&&config.provedor!==SIMULATOR)
- return {records:rows.map(publicRecord),total:Number(rows[0]?.__total||0),page,pageSize:size,hasMore:page*size<Number(rows[0]?.__total||0),
+ return {records:rows.map(row=>({...publicRecord(row),venda_numero:row.venda_numero??null} as ReturnType<typeof publicRecord>&{venda_numero:unknown})),total:Number(rows[0]?.__total||0),page,pageSize:size,hasMore:page*size<Number(rows[0]?.__total||0),
   modo_operacao:real?'real':'simulacao',aviso:real?null:SIMULATION_NOTICE,provedor:config?.provedor??SIMULATOR,ambiente:config?.ambiente??'homologacao',kpis}
 }
 export async function getServiceInvoice(company:number,id:number){

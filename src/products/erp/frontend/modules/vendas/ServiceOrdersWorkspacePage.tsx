@@ -341,7 +341,7 @@ export function ServiceOrdersWorkspacePage() {
 
   return (
     <div className="flex min-h-full min-w-0 flex-col bg-white">
-      <ErpWorkspaceHeader section="Serviços" title="Ordens de serviço" menuItems={[{ label: "Atualizar dados", onSelect: () => void load() }]} />
+      <ErpWorkspaceHeader section="Vendas" title="Ordens de serviço" menuItems={[{ label: "Atualizar dados", onSelect: () => void load() }]} />
       <ErpActionBar actions={[
         ...(canManage ? [{ label: "Nova ordem de serviço", primary: true, icon: <Plus className="size-4" />, onClick: () => { reset(); setEditorOpen(true); } }] : []),
         { label: "Imprimir", onClick: () => window.print() },

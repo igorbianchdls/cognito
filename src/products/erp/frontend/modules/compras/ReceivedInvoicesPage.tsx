@@ -98,7 +98,7 @@ export function ReceivedInvoicesPage() {
   const records = data?.records ?? []
   const lastSync = data?.sincronizacao?.sincronizada_em
   return <div className="flex min-h-full min-w-0 flex-col bg-white">
-    <ErpWorkspaceHeader section="Compras" title="Notas recebidas" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
+    <ErpWorkspaceHeader section="Notas fiscais" title="Notas recebidas" menuItems={[{ label: 'Atualizar dados', onSelect: () => void load() }]} />
     <ErpActionBar actions={[{ label: busy === 'sync' ? 'Buscando…' : 'Buscar na SEFAZ', primary: true, icon: <RefreshCw className={`size-4 ${busy === 'sync' ? 'animate-spin' : ''}`} />, onClick: () => void sync(), disabled: busy !== null || data?.provedor_real === false }]} />
     {data?.provedor_real === false ? <div role="status" className="mx-5 mt-3 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 md:mx-8 lg:mx-10">Para ver as notas emitidas contra o CNPJ da empresa, ligue a emissão pelo governo em Configurações › Fiscal e certificado, passo 3 (só nos estados atendidos).</div> : null}
     <ErpFilterBar><ErpSelectField label="Mostrar" value={filter} options={FILTERS} onChange={value => { setFilter(value); setPage(1) }} allLabel="Todas" /></ErpFilterBar>

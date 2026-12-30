@@ -62,8 +62,24 @@
 .erp-selection-action { height: 26px; padding: 0 10px; border: 1px solid #dcdcd8; border-radius: 4px; background: #fff; color: #2b2b2b; font-size: 12.5px; cursor: pointer; }
 .erp-selection-action:hover:not(:disabled) { background: #f1f1ef; }
 .erp-selection-action:disabled { opacity: .5; cursor: default; }
-.erp-row-actions { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px 0 10px; border: 1px solid #dcdcd8; border-radius: 4px; background: #fff; color: #2b2b2b; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
-.erp-row-actions:hover { background: #f5f5f3; }
+.erp-row-actions { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 14px; border: 1px solid #cddcf0; border-radius: 5px; background: #eef4fb; color: #1f5fae; font-size: 13.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.erp-row-actions:hover, .erp-row-actions[data-state="open"] { border-color: #a9c5e8; background: #e0ecf9; }
+.erp-row-actions:focus-visible { outline: 2px solid rgba(35, 131, 226, .5); outline-offset: 1px; }
+/* Menu das ações: opções altas, separadas do que não tem volta. */
+.erp-row-menu { min-width: 200px; padding: 6px; border-color: #dfe3e8; box-shadow: 0 6px 20px rgba(31, 45, 61, .14); }
+.erp-row-menu [role="menuitem"] { padding: 9px 12px; border-radius: 4px; color: #2f3a47; font-size: 14px; cursor: pointer; }
+.erp-row-menu [role="menuitem"][data-highlighted] { background: #eef4fb; color: #1f4f9a; }
+.erp-row-menu .erp-row-menu-danger, .erp-row-menu .erp-row-menu-danger[data-highlighted] { color: #c0362c; }
+.erp-row-menu .erp-row-menu-danger[data-highlighted] { background: #fdf0ef; }
+
+/* Última coluna (Ações) sempre à vista quando a tabela rola para o lado. */
+.erp-col-actions { position: sticky; right: 0; z-index: 1; background: #fff; box-shadow: -8px 0 8px -8px rgba(31, 45, 61, .12); }
+thead .erp-col-actions { background: #fbfbfa; }
+tr:hover > .erp-col-actions { background: #fafafa; }
+.erp-row-failed > td:first-child { box-shadow: inset 4px 0 0 #d44c47; }
+.erp-row-failed > td { background: #fffafa; }
+.erp-linkbtn { color: #1f66c1; font-weight: 500; text-align: left; cursor: pointer; }
+.erp-linkbtn:hover { text-decoration: underline; }
 
 /* Rodapé de totais e lista vazia. */
 .erp-totals { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin: 12px var(--erp-gutter) 16px; padding: 14px 20px; border: 1px solid #e3e3df; border-radius: 6px; }
@@ -179,6 +195,7 @@
 .erp-workspace-surface .erp-workspace-table td p + p { font-size: 12px; }
 .erp-workspace-surface .erp-workspace-table td button { box-shadow: none; font-weight: 400; }
 .erp-workspace-status { min-height: 24px; white-space: nowrap; }
+.erp-status-pill { display: flex; width: 100%; min-width: 128px; justify-content: center; font-weight: 600; }
 .erp-workspace-bulk-bar { display: flex; flex-wrap: wrap; min-height: 60px; align-items: center; justify-content: space-between; gap: 12px; padding: 12px var(--erp-gutter); border-top: 1px solid var(--erp-rule); background: #fff; }
 
 .erp-record-identity { display: flex; min-width: 180px; align-items: center; gap: 14px; }

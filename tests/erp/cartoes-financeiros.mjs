@@ -121,7 +121,7 @@ const LISTAS = [
   { nome: 'centros de custo', url: (q, page) => `/api/erp/centros-custo?pageSize=100&page=${page}${q.kpi ? `&filter.kpi=${q.kpi}` : ''}${q.status ? `&filter.status=${q.status}` : ''}`,
     cartoes: ['ativos', 'inativos', 'todos'], valor: () => 0 },
   { nome: 'notas de serviço', url: (q, page) => `/api/erp/notas-servico?por_pagina=50&pagina=${page}${q.kpi ? `&kpi=${q.kpi}` : ''}`,
-    cartoes: ['canceladas', 'pendentes', 'emitidas', 'todos'], valor: (r, c) => c === 'todos' && ['cancelada', 'denegada'].includes(r.status) ? 0 : r.valor_total },
+    cartoes: ['rascunhos', 'transmissao', 'falhas', 'canceladas', 'emitidas', 'todos'], valor: (r, c) => c === 'todos' && ['cancelada', 'denegada'].includes(r.status) ? 0 : r.valor_total },
   { nome: 'extrato', url: (q, page) => `/api/erp/extrato?pageSize=100&page=${page}${q.kpi ? `&filter.kpi=${q.kpi}` : ''}`,
     cartoes: ['receitas_abertas', 'receitas_realizadas', 'despesas_abertas', 'despesas_realizadas', 'todos'],
     valor: (r, c) => c === 'todos' ? r.valor : c.endsWith('_abertas') ? r.saldo_aberto : r.realizado },
