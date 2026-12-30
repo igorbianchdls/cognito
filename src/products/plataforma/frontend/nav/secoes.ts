@@ -1,6 +1,6 @@
 // The sections of the Otto menu and the shortcuts of "Novo". Each ERP item shows only to profiles with its capability.
 import {
-  IconAdjustments, IconBuildingStore, IconChartPie, IconHome, IconReportAnalytics, IconTarget, IconArchive, IconArrowsExchange, IconBasket, IconBellRinging, IconBolt, IconBriefcase, IconCalendar, IconCashBanknote, IconCashRegister, IconCategory, IconChartArea, IconCoin, IconCreditCard, IconFileText, IconLayoutDashboard, IconMessageCircle, IconShoppingCart, IconUser, IconUsers,
+  IconAdjustments, IconBuildingStore, IconChartPie, IconHome, IconReportAnalytics, IconArchive, IconArrowsExchange, IconBasket, IconBellRinging, IconBolt, IconBriefcase, IconCalendar, IconCashBanknote, IconCashRegister, IconCategory, IconChartArea, IconCoin, IconCreditCard, IconFileText, IconLayoutDashboard, IconMessageCircle, IconShoppingCart, IconUser, IconUsers,
 } from "@tabler/icons-react"
 
 import type { ErpCapability } from "@/products/erp/shared/professionalContracts"
@@ -23,7 +23,7 @@ export type NavigationItem = {
   /** Não aparece para quem tem esta capacidade (o mesmo recurso já está em outro item). */
   unlessCapability?: ErpCapability
   /** Número de pendências ao lado do item (contadores do menu). */
-  badge?: "receber" | "pagar" | "conciliar"
+  badge?: "receber" | "pagar" | "conciliar" | "notas"
   children?: NavigationItem[]
 }
 /** alwaysOpen: the section has no open/close arrow; its items always show. */
@@ -49,19 +49,20 @@ export const sections: Section[] = [
     ],
   },
   {
-    // Como no Conta Azul, não há "Vendas" no menu: a venda é de produtos ou de serviços, e cada um tem as suas abas.
+    // Uma venda só, de produtos, serviços ou os dois; as notas têm item próprio, com o aviso das que falharam.
     id: "vendas", title: "", items: [
       {
-        // Orçamentos, vendas, contratos, parcelas e NF-e de produtos (a devolução se registra pela venda).
-        title: "Produtos", url: "/erp/vendas/pedidos", icon: IconShoppingCart, capability: "erp.vendas.visualizar",
-        activePaths: ["/erp/vendas/orcamentos", "/erp/vendas/pedidos", "/erp/vendas/contratos-produtos", "/erp/vendas/parcelas-produtos", "/erp/vendas/notas-produto"],
-        tabs: [{ title: "Orçamentos", url: "/erp/vendas/orcamentos" }, { title: "Vendas de produtos", url: "/erp/vendas/pedidos" }, { title: "Contratos", url: "/erp/vendas/contratos-produtos" }, { title: "Parcelas a receber", url: "/erp/vendas/parcelas-produtos" }, { title: "Notas fiscais de produto", url: "/erp/vendas/notas-produto" }],
+        title: "Vendas", url: "/erp/vendas/pedidos", icon: IconShoppingCart, capability: "erp.vendas.visualizar",
+        activePaths: ["/erp/vendas/pedidos", "/erp/vendas/vendas-servicos", "/erp/vendas/orcamentos", "/erp/vendas/orcamentos-servicos", "/erp/vendas/contratos", "/erp/vendas/contratos-produtos",
+          "/erp/vendas/ordens-servico", "/erp/vendas/parcelas", "/erp/vendas/parcelas-produtos", "/erp/vendas/parcelas-servicos", "/erp/vendas/gestao-comissoes", "/erp/vendas/metas-vendas"],
+        tabs: [{ title: "Orçamentos", url: "/erp/vendas/orcamentos" }, { title: "Contratos", url: "/erp/vendas/contratos" }, { title: "Ordens de serviço", url: "/erp/vendas/ordens-servico" },
+          { title: "Parcelas a receber", url: "/erp/vendas/parcelas" }, { title: "Comissões", url: "/erp/vendas/gestao-comissoes" }, { title: "Metas de venda", url: "/erp/vendas/metas-vendas" }],
       },
       {
-        // Orçamentos, vendas, contratos, OS, parcelas e NFS-e de serviços.
-        title: "Serviços", url: "/erp/vendas/vendas-servicos", icon: IconBriefcase, capability: "erp.vendas.visualizar",
-        activePaths: ["/erp/vendas/orcamentos-servicos", "/erp/vendas/vendas-servicos", "/erp/vendas/contratos", "/erp/vendas/ordens-servico", "/erp/vendas/parcelas-servicos", "/erp/vendas/notas-fiscais"],
-        tabs: [{ title: "Orçamentos", url: "/erp/vendas/orcamentos-servicos" }, { title: "Vendas de serviços", url: "/erp/vendas/vendas-servicos" }, { title: "Contratos", url: "/erp/vendas/contratos" }, { title: "Ordens de serviço", url: "/erp/vendas/ordens-servico" }, { title: "Parcelas a receber", url: "/erp/vendas/parcelas-servicos" }, { title: "Notas fiscais de serviço", url: "/erp/vendas/notas-fiscais" }],
+        title: "Notas fiscais", url: "/erp/vendas/documentos-fiscais", icon: IconFileText, capability: "erp.vendas.visualizar", badge: "notas",
+        activePaths: ["/erp/vendas/documentos-fiscais", "/erp/vendas/notas-fiscais", "/erp/vendas/notas-produto", "/erp/vendas/notas-consumidor", "/erp/compras/notas-recebidas"],
+        tabs: [{ title: "Notas de serviço (NFS-e)", url: "/erp/vendas/notas-fiscais" }, { title: "Notas de produto (NF-e)", url: "/erp/vendas/notas-produto" },
+          { title: "Notas ao consumidor (NFC-e)", url: "/erp/vendas/notas-consumidor" }, { title: "Pacote do contador", url: "/erp/vendas/documentos-fiscais" }],
       },
       {
         // Frente de caixa. Só aparece na empresa liberada. Quem só opera o caixa vai direto para a tela de venda.
@@ -69,11 +70,6 @@ export const sections: Section[] = [
         tabs: [{ title: "Turnos do caixa", url: "/erp/pdv/turnos" }, { title: "Vendas do PDV", url: "/erp/pdv/vendas-caixa" }, { title: "Autorizações do PDV", url: "/erp/pdv/autorizacoes" }, { title: "Caixas", url: "/erp/pdv/caixas" }],
       },
       { title: "PDV", url: "/pdv", icon: IconCashRegister, capability: "erp.pdv.operar", unlessCapability: "erp.pdv.supervisionar" },
-      {
-        title: "Comissões e metas", url: "/erp/vendas/gestao-comissoes", icon: IconTarget, capability: "erp.vendas.visualizar",
-        activePaths: ["/erp/vendas/gestao-comissoes", "/erp/vendas/metas-vendas"],
-        tabs: [{ title: "Comissões", url: "/erp/vendas/gestao-comissoes" }, { title: "Metas de venda", url: "/erp/vendas/metas-vendas" }],
-      },
     ],
   },
   {
@@ -167,7 +163,7 @@ export const sections: Section[] = [
       {
         title: "Configurações", url: "/configuracoes?secao=notas", icon: IconAdjustments,
         activePaths: ["/configuracoes", "/erp/vendas/dados-fiscais", "/erp/vendas/regras-fiscais", "/erp/cadastros/contas-contabeis", "/erp/financeiro/fechamentos",
-          "/erp/vendas/documentos-fiscais", "/erp/cadastros/importacoes", "/erp/cadastros/automacoes"],
+          "/erp/cadastros/importacoes", "/erp/cadastros/automacoes"],
         tabs: [{ title: "Notas fiscais e certificado", url: "/configuracoes?secao=notas" }, { title: "E-mail de venda", url: "/configuracoes?secao=vendas" },
           { title: "Verificar estoque ao criar venda", url: "/configuracoes?secao=estoque" }, { title: "Aprovações e lembretes", url: "/configuracoes?secao=financeiro" },
           { title: "Plano de contas e fechamentos", url: "/configuracoes?secao=contabilidade" }, { title: "Importar e exportar", url: "/configuracoes?secao=importar" },
@@ -212,8 +208,7 @@ export const sections: Section[] = [
 export const createActions: { title: string; url: string; capability?: ErpCapability; categorias: Categoria[] }[] = [
   { title: "Novo agendamento", url: "/clinica/agenda?novo=1", categorias: ["clinica"] },
   { title: "Novo paciente", url: "/clinica/pacientes?novo=1", categorias: ["clinica"] },
-  { title: "Nova venda de produto", url: "/erp/vendas/pedidos?novo=venda", capability: "erp.vendas.gerenciar", categorias: ["gestao", "clinica", "completo"] },
-  { title: "Nova venda de serviço", url: "/erp/vendas/vendas-servicos?novo=venda", capability: "erp.vendas.gerenciar", categorias: ["gestao", "clinica", "completo"] },
+  { title: "Nova venda", url: "/erp/vendas/pedidos?novo=venda", capability: "erp.vendas.gerenciar", categorias: ["gestao", "clinica", "completo"] },
   { title: "Novo orçamento", url: "/erp/vendas/orcamentos?novo=orcamento", capability: "erp.vendas.gerenciar", categorias: ["gestao", "clinica", "completo"] },
   { title: "Nova receita", url: "/erp/financeiro/contas-a-receber?novo=1", capability: "erp.financeiro.gerenciar", categorias: ["gestao", "clinica", "completo"] },
   { title: "Nova despesa", url: "/erp/financeiro/contas-a-pagar?novo=1", capability: "erp.financeiro.gerenciar", categorias: ["gestao", "clinica", "completo"] },

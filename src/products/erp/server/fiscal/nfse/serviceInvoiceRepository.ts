@@ -1,3 +1,5 @@
+import {saleHeaderDiscount} from '../../../shared/saleNotes'
+import {spreadDiscount} from '../nfe/nfePayload'
 import { listKpiAggregates, listKpiClause } from '../../core/listKpis'
 import { takeKpis } from '../../financeiro/financeKpis'
 import {erpToday} from '../../core/businessDate'
@@ -67,6 +69,16 @@ async function history(client:SQLClient,company:number,actor:number,row:Row,even
  const sim=isSim(row),mark=markersOf(row)
  await effects(client,()=>client.query(`INSERT INTO erp.notas_fiscais_eventos(empresa_id,nota_fiscal_id,provedor,evento,status_anterior,status_novo,payload,metadata,criado_por,atualizado_por,processado_em)
  VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9,$9,now())`,[company,row.id,sim?SIMULATOR:row.provedor,(sim?'simulacao_':'')+event,previous,next,JSON.stringify({...mark,...payload}),JSON.stringify(mark),actor]))
+}
+/** Venda só de serviços: a situação da nota na venda acompanha a NFS-e que vale (a da venda com produtos é a da nota de produto). */
+async function syncSale(client:SQLClient,company:number,row:Row){
+ if(!row.venda_id)return
+ await effects(client,()=>client.query(`UPDATE erp.vendas v SET fiscal_status=s.situacao
+  FROM (SELECT coalesce((SELECT CASE n.status WHEN 'rascunho' THEN 'pronta_emissao' WHEN 'aguardando_retorno' THEN 'processando' ELSE n.status END FROM erp.notas_fiscais n
+   WHERE n.empresa_id=$1 AND n.venda_id=$2 AND n.tipo='nfse' AND n.direcao='saida' AND n.excluido_em IS NULL AND n.status IN ('rascunho','aguardando_retorno','emitida','falha','cancelada')
+   ORDER BY (n.status='emitida') DESC,(n.status<>'cancelada') DESC,n.id DESC LIMIT 1),'nao_emitida') AS situacao) s
+  WHERE v.empresa_id=$1 AND v.id=$2 AND v.fiscal_status IS DISTINCT FROM s.situacao
+   AND NOT EXISTS(SELECT 1 FROM erp.vendas_itens i WHERE i.empresa_id=v.empresa_id AND i.venda_id=v.id AND i.produto_id IS NOT NULL AND i.excluido_em IS NULL)`,[company,row.venda_id]))
 }
 async function pdf(client:SQLClient,company:number,actor:number,row:Row){
  context(company,actor)
@@ -191,7 +203,7 @@ export async function createServiceInvoice(company:number,actor:number,input:Ser
     JSON.stringify(issuerSnapshot(config,company)),JSON.stringify({...refs.customer,...markers}),JSON.stringify({...markers,sem_envio_externo:true}),JSON.stringify({...markers,observacoes:data.observacoes,retencoes_federais:data.retencoes_federais}),actor,config?.endereco_codigo_municipio||null]))[0]
   }
   await children(client,company,actor,created,refs);await history(client,company,actor,created,'criada',null,'rascunho')
-  await recordOperation(client,company,actor,created,'criar',key,data);await pdf(client,company,actor,created)
+  await recordOperation(client,company,actor,created,'criar',key,data);await pdf(client,company,actor,created);await syncSale(client,company,created)
   return {record:publicRecord(created),reused:false}
  })
 }
@@ -213,6 +225,8 @@ export async function editServiceInvoice(company:number,actor:number,id:number,i
   [company,id,data.cliente_id,data.venda_id||null,data.data_competencia,data.codigo_municipio_prestacao,data.modelo_emissao,total.total,JSON.stringify({...refs.customer,...mark}),JSON.stringify({...mark,observacoes:data.observacoes,retencoes_federais:data.retencoes_federais}),actor]))[0]
   await children(client,company,actor,updated,refs);await history(client,company,actor,updated,'editada','rascunho','rascunho')
   await recordOperation(client,company,actor,updated,'editar',key,payload);await pdf(client,company,actor,updated)
+  // A nota pode ter trocado de venda: as duas são conferidas.
+  await syncSale(client,company,updated);if(row.venda_id!==updated.venda_id)await syncSale(client,company,row)
   return {record:publicRecord(updated),reused:false}
  })
 }
@@ -324,7 +338,7 @@ export async function actOnServiceInvoice(company:number,actor:number,id:number,
    if(!data.motivo)throw new ErpDomainError('VALIDATION_ERROR','Informe o motivo da exclusão.')
    await client.query('UPDATE erp.notas_fiscais SET excluido_em=now(),versao=versao+1,atualizado_por=$3 WHERE empresa_id=$1 AND id=$2',[company,id,actor])
    row=await noteRow(client,company,id,true);await recordOperation(client,company,actor,row,data.acao,data.chave_operacao,data)
-   await history(client,company,actor,row,'excluida','rascunho','rascunho',{motivo:data.motivo})
+   await history(client,company,actor,row,'excluida','rascunho','rascunho',{motivo:data.motivo});await syncSale(client,company,row)
    return {record:publicRecord(row),reused:false,final:false}
   }
   // Nota real: o provedor decide (assíncrono); nada de autorização calculada aqui.
@@ -332,6 +346,7 @@ export async function actOnServiceInvoice(company:number,actor:number,id:number,
    const done=await realAction(client,company,actor,row,data)
    // A emissão registra a tentativa dentro de realAction (com a nota já "aguardando"); as demais, aqui.
    if(data.acao!=='emitir')await recordOperation(client,company,actor,done,data.acao,data.chave_operacao,data)
+   await syncSale(client,company,done)
    return {record:publicRecord(done),reused:false,final:['emitida','cancelada'].includes(String(done.status))}
   }
   const provider=providerOf(row)
@@ -376,7 +391,7 @@ export async function actOnServiceInvoice(company:number,actor:number,id:number,
    WHERE empresa_id=$1 AND id=$2 RETURNING *`,[company,id,result.status,JSON.stringify({...returned,...(result.erros?{erros:result.erros}:{})}),result.status==='falha'||result.codigo==='SIMULADO_TIMEOUT'?result.codigo:null,result.status==='falha'||result.codigo==='SIMULADO_TIMEOUT'?result.mensagem:null,actor,auth?.numero||null,auth?.chave||null,auth?.codigo||null]))[0]
   // Autorizada: número da NFS-e, código de verificação e chave de acesso; retenções abatidas no contas a receber.
   if(auth&&auth.retido>0&&row.venda_id)await effects(client,()=>applyRetention(client,company,actor,row,auth.retido))
-  await history(client,company,actor,row,data.acao,before,result.status,returned);await pdf(client,company,actor,row)
+  await history(client,company,actor,row,data.acao,before,result.status,returned);await pdf(client,company,actor,row);await syncSale(client,company,row)
   return {record:publicRecord(row),reused:false,final:false}
  })
  // Depois de gravada a autorização (ou o cancelamento), os arquivos oficiais vêm do provedor, fora da transação.
@@ -536,6 +551,7 @@ export async function refreshProviderNote(company:number,actor:number,id:number)
   if(!pending)return {aplicado:false,motivo:'sem_pendencia',status:String(row.status),final:false}
   const certificado=await certificadoDaEmpresa(client,company)
   const done=await refreshInTransaction(client,company,actor,row,certificado)
+  await syncSale(client,company,done.row)
   return {aplicado:done.aplicado,status:String(done.row.status),final:done.aplicado&&['emitida','cancelada'].includes(String(done.row.status))}
  })
  if(out.final)await fetchOfficialDocuments(company,id).catch(()=>undefined)
@@ -568,11 +584,27 @@ export async function validateServiceInvoiceAtProvider(company:number,actor:numb
  })
 }
 
+/** Os serviços da venda prontos para a NFS-e: cada item com a sua parte do desconto dado na venda inteira. */
+async function saleServices(client:SQLClient,company:number,saleId:number){
+ const sale=(await query(client,`SELECT v.id,v.numero,v.status,v.tipo_documento,v.data_venda::text AS data,v.total,v.frete,v.cliente_id,e.nome AS cliente,e.documento,e.email FROM erp.vendas v
+  JOIN erp.entidades e ON e.empresa_id=v.empresa_id AND e.id=v.cliente_id WHERE v.empresa_id=$1 AND v.id=$2 AND v.excluido_em IS NULL`,[company,saleId]))[0]
+ if(!sale)throw new ErpDomainError('NOT_FOUND','Venda não encontrada nesta empresa.',404)
+ if(sale.tipo_documento!=='venda'||sale.status!=='confirmada')throw new ErpDomainError('INVALID_STATE',sale.status==='cancelada'?'A venda está cancelada.':'Confirme a venda antes de emitir a nota.',409)
+ const rows=(await query(client,'SELECT servico_id,descricao,quantidade,valor_unitario,desconto FROM erp.vendas_itens WHERE empresa_id=$1 AND venda_id=$2 AND excluido_em IS NULL ORDER BY id',[company,saleId]))
+  .map(i=>({servico_id:i.servico_id,descricao:String(i.descricao),quantidade:Number(i.quantidade),valor_unitario:Number(i.valor_unitario),desconto:Number(i.desconto||0)}))
+ const shares=spreadDiscount(rows.map(i=>Math.round(i.quantidade*i.valor_unitario*100+1e-6)/100),saleHeaderDiscount(rows,Number(sale.total),Number(sale.frete||0)))
+ const itens=rows.flatMap((i,index)=>i.servico_id?[{tipo:'servico' as const,item_id:Number(i.servico_id),descricao:i.descricao,quantidade:i.quantidade,valor_unitario:Math.round(i.valor_unitario*100)/100,
+  desconto:Math.round((i.desconto+shares[index])*100)/100}]:[])
+ if(!itens.length)throw new ErpDomainError('VALIDATION_ERROR','A venda não tem serviços para a nota.')
+ return {id:Number(sale.id),numero:String(sale.numero),data:String(sale.data).slice(0,10),cliente:{id:Number(sale.cliente_id),nome:String(sale.cliente),documento:String(sale.documento||''),email:String(sale.email||'')},itens}
+}
+
 /** Sugestão para o formulário: local da prestação pelo endereço do cliente (ou o município da empresa), alíquota de ISS
  * da configuração e avisos do que falta no cadastro, para ninguém digitar código IBGE à mão. */
-export async function suggestServiceInvoiceFields(company:number,clienteId:number){
+export async function suggestServiceInvoiceFields(company:number,escolha:{clienteId?:number;vendaId?:number}){
  context(company)
  return withTransaction(async client=>{
+  const venda=escolha.vendaId?await saleServices(client,company,escolha.vendaId):null,clienteId=venda?.cliente.id??escolha.clienteId??0
   const [config,customer]=await Promise.all([fiscalConfig(client,company),fiscalCustomer(client,company,clienteId,false)])
   if(!customer)throw new ErpDomainError('NOT_FOUND','Cliente não encontrado nesta empresa.',404)
   const avisos:string[]=[],documento=limparDocumento(customer.documento)
@@ -585,7 +617,7 @@ export async function suggestServiceInvoiceFields(company:number,clienteId:numbe
    :/^\d{7}$/.test(String(config?.endereco_codigo_municipio||''))?{codigo:String(config!.endereco_codigo_municipio),nome:String(config!.endereco_municipio||''),uf:String(config!.endereco_uf||''),origem:'empresa' as const}:null
   if(!municipio)avisos.push('Cadastre o município da empresa nos dados fiscais.')
   // MEI: sem alíquota (o ISS vai no DAS).
-  return {municipio,aliquota_iss:config?.regime_tributario==='mei'||config?.aliquota_iss_padrao==null?null:Number(config.aliquota_iss_padrao),avisos}
+  return {...(venda?{venda}:{}),regime_tributario:config?.regime_tributario??null,modo_operacao:config?.provedor&&config.provedor!==SIMULATOR?'real':'simulacao',ambiente:config?.ambiente==='producao'?'producao':'homologacao',municipio,aliquota_iss:config?.regime_tributario==='mei'||config?.aliquota_iss_padrao==null?null:Number(config.aliquota_iss_padrao),avisos}
  })
 }
 export async function listServiceInvoices(company:number,input:{busca?:string;status?:string;inicio?:string;fim?:string;pagina?:number;por_pagina?:number;kpi?:string}={}){

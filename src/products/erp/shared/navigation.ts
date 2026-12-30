@@ -49,16 +49,18 @@ const navigation: ErpNavigationItem[] = [
     id: 'vendas', label: 'Vendas', href: '/erp/vendas/pedidos', icon: IconShoppingBag,
     description: 'Pedidos, contratos, atendimento e emissão fiscal.',
     modules: [
-      { id: 'orcamentos', label: 'Orçamentos de produtos', href: '/erp/vendas/orcamentos', description: 'Propostas de venda de produtos e conversão em venda.' },
-      { id: 'pedidos', label: 'Vendas de produtos', href: '/erp/vendas/pedidos', description: 'Vendas de produtos e acompanhamento.' },
+      { id: 'pedidos', label: 'Vendas', href: '/erp/vendas/pedidos', description: 'Vendas de produtos e serviços, com a nota de cada uma.' },
+      { id: 'orcamentos', label: 'Orçamentos', href: '/erp/vendas/orcamentos', description: 'Propostas de produtos e serviços e conversão em venda.' },
       { id: 'orcamentos-servicos', label: 'Orçamentos de serviços', href: '/erp/vendas/orcamentos-servicos', description: 'Propostas de venda de serviços e conversão em venda.' },
       { id: 'vendas-servicos', label: 'Vendas de serviços', href: '/erp/vendas/vendas-servicos', description: 'Vendas de serviços e acompanhamento.' },
+      { id: 'parcelas', label: 'Parcelas a receber', href: '/erp/vendas/parcelas', description: 'Parcelas das vendas de produtos e serviços.' },
       { id: 'parcelas-produtos', label: 'Parcelas a receber de produtos', href: '/erp/vendas/parcelas-produtos', description: 'Parcelas das vendas de produtos.' },
       { id: 'parcelas-servicos', label: 'Parcelas a receber de serviços', href: '/erp/vendas/parcelas-servicos', description: 'Parcelas das vendas de serviços.' },
       { id: 'contratos-produtos', label: 'Contratos de produtos', href: '/erp/vendas/contratos-produtos', description: 'Vendas recorrentes de produtos.' },
-      { id: 'notas-produto', label: 'Notas fiscais de produto', href: '/erp/vendas/notas-produto', description: 'NF-e e NFC-e de saída: emissão, arquivos e e-mail.' },
+      { id: 'notas-produto', label: 'Notas fiscais de produto', href: '/erp/vendas/notas-produto', description: 'NF-e de saída: emissão, arquivos e e-mail.' },
+      { id: 'notas-consumidor', label: 'Notas ao consumidor', href: '/erp/vendas/notas-consumidor', description: 'NFC-e do balcão e do PDV: emissão, arquivos e e-mail.' },
       { id: 'ordens-servico', label: 'Ordens de serviço', href: '/erp/vendas/ordens-servico', description: 'Execução de serviços, equipamentos e histórico.' },
-      { id: 'contratos', label: 'Contratos de serviços', href: '/erp/vendas/contratos', description: 'Vendas recorrentes de serviços.' },
+      { id: 'contratos', label: 'Contratos', href: '/erp/vendas/contratos', description: 'Vendas recorrentes de produtos e serviços.' },
       { id: 'documentos-fiscais', label: 'Todas as notas', href: '/erp/vendas/documentos-fiscais', description: 'NFS-e, NF-e, NFC-e e notas de compra num lugar: arquivos, e-mail, NF-e em lote e pacote do contador.' },
       {id:'notas-fiscais',label:'Notas fiscais de serviço',href:'/erp/vendas/notas-fiscais',description:'NFS-e: rascunho, revisão, emissão, cancelamento, histórico e PDF.'},
       { id: 'dados-fiscais', label: 'Fiscal e certificado', href: '/erp/vendas/dados-fiscais', description: 'Dados fiscais da empresa, certificado digital A1, provedor de emissão e numeração das notas.' },
@@ -179,6 +181,10 @@ export type ErpTab = {
   id: string; label: string; section: ErpSectionId; module: string; href: string
   /** Aba de uso eventual: fica no menu "Mais" da barra. */
   more?: boolean
+  /** Outras páginas da mesma área que abrem nesta aba (endereços antigos). */
+  aliases?: string[]
+  /** Só aparece para a empresa que vende isto (ver `companySells`). */
+  sells?: 'produtos' | 'servicos'
   /** Páginas que ficam numa segunda linha quando esta aba está aberta (Produtos: tabelas de preço, kits…). */
   children?: ErpTab[]
 }
@@ -194,25 +200,32 @@ export const ERP_TAB_GROUPS: ErpTabGroup[] = [
     ],
   },
   {
-    // Como no Conta Azul: a venda é de produtos ou de serviços. Cada um é um item do menu, com as páginas em abas.
-    id: 'produtos-vendas', label: 'Produtos',
+    // A venda é uma lista só (produto, serviço ou os dois). Os endereços de quando produtos e serviços eram menus
+    // separados continuam abrindo a mesma aba (`aliases`), já com o filtro do tipo.
+    id: 'vendas', label: 'Vendas',
     tabs: [
-      { id: 'orcamentos', label: 'Orçamentos', section: 'vendas', module: 'orcamentos', href: '/erp/vendas/orcamentos' },
-      { id: 'vendas', label: 'Vendas de produtos', section: 'vendas', module: 'pedidos', href: '/erp/vendas/pedidos' },
-      { id: 'contratos', label: 'Contratos', section: 'vendas', module: 'contratos-produtos', href: '/erp/vendas/contratos-produtos' },
-      { id: 'parcelas', label: 'Parcelas a receber', section: 'vendas', module: 'parcelas-produtos', href: '/erp/vendas/parcelas-produtos' },
-      { id: 'notas', label: 'Notas fiscais de produto', section: 'vendas', module: 'notas-produto', href: '/erp/vendas/notas-produto' },
+      { id: 'vendas', label: 'Vendas', section: 'vendas', module: 'pedidos', href: '/erp/vendas/pedidos', aliases: ['vendas-servicos'] },
+      { id: 'orcamentos', label: 'Orçamentos', section: 'vendas', module: 'orcamentos', href: '/erp/vendas/orcamentos', aliases: ['orcamentos-servicos'] },
+      { id: 'contratos', label: 'Contratos', section: 'vendas', module: 'contratos', href: '/erp/vendas/contratos', aliases: ['contratos-produtos'] },
+      { id: 'ordens-servico', label: 'Ordens de serviço', section: 'vendas', module: 'ordens-servico', href: '/erp/vendas/ordens-servico', sells: 'servicos' },
+      { id: 'parcelas', label: 'Parcelas a receber', section: 'vendas', module: 'parcelas', href: '/erp/vendas/parcelas', aliases: ['parcelas-produtos', 'parcelas-servicos'] },
+      {
+        id: 'comissoes-metas', label: 'Comissões e metas', section: 'vendas', module: 'gestao-comissoes', href: '/erp/vendas/gestao-comissoes', more: true,
+        children: [
+          { id: 'comissoes', label: 'Comissões', section: 'vendas', module: 'gestao-comissoes', href: '/erp/vendas/gestao-comissoes' },
+          { id: 'metas', label: 'Metas', section: 'vendas', module: 'metas-vendas', href: '/erp/vendas/metas-vendas' },
+        ],
+      },
     ],
   },
   {
-    id: 'servicos-vendas', label: 'Serviços',
+    id: 'notas-fiscais', label: 'Notas fiscais',
     tabs: [
-      { id: 'orcamentos', label: 'Orçamentos', section: 'vendas', module: 'orcamentos-servicos', href: '/erp/vendas/orcamentos-servicos' },
-      { id: 'vendas', label: 'Vendas de serviços', section: 'vendas', module: 'vendas-servicos', href: '/erp/vendas/vendas-servicos' },
-      { id: 'contratos', label: 'Contratos', section: 'vendas', module: 'contratos', href: '/erp/vendas/contratos' },
-      { id: 'ordens-servico', label: 'Ordens de serviço', section: 'vendas', module: 'ordens-servico', href: '/erp/vendas/ordens-servico' },
-      { id: 'parcelas', label: 'Parcelas a receber', section: 'vendas', module: 'parcelas-servicos', href: '/erp/vendas/parcelas-servicos' },
-      { id: 'notas', label: 'Notas fiscais de serviço', section: 'vendas', module: 'notas-fiscais', href: '/erp/vendas/notas-fiscais' },
+      { id: 'todas', label: 'Todas', section: 'vendas', module: 'documentos-fiscais', href: '/erp/vendas/documentos-fiscais' },
+      { id: 'servico', label: 'Serviço (NFS-e)', section: 'vendas', module: 'notas-fiscais', href: '/erp/vendas/notas-fiscais', sells: 'servicos' },
+      { id: 'produto', label: 'Produto (NF-e)', section: 'vendas', module: 'notas-produto', href: '/erp/vendas/notas-produto', sells: 'produtos' },
+      { id: 'consumidor', label: 'Consumidor (NFC-e)', section: 'vendas', module: 'notas-consumidor', href: '/erp/vendas/notas-consumidor', sells: 'produtos' },
+      { id: 'recebidas', label: 'Recebidas', section: 'compras', module: 'notas-recebidas', href: '/erp/compras/notas-recebidas' },
     ],
   },
   {
@@ -232,13 +245,6 @@ export const ERP_TAB_GROUPS: ErpTabGroup[] = [
       { id: 'anuncios', label: 'Anúncios', section: 'ecommerce', module: 'anuncios', href: '/erp/ecommerce/anuncios' },
       { id: 'repasses', label: 'Repasses', section: 'ecommerce', module: 'repasses', href: '/erp/ecommerce/repasses' },
       { id: 'lojas', label: 'Lojas', section: 'ecommerce', module: 'lojas', href: '/erp/ecommerce/lojas' },
-    ],
-  },
-  {
-    id: 'comissoes-metas', label: 'Comissões e metas',
-    tabs: [
-      { id: 'comissoes', label: 'Comissões', section: 'vendas', module: 'gestao-comissoes', href: '/erp/vendas/gestao-comissoes' },
-      { id: 'metas', label: 'Metas', section: 'vendas', module: 'metas-vendas', href: '/erp/vendas/metas-vendas' },
     ],
   },
   {
@@ -307,12 +313,17 @@ export const ERP_TAB_GROUPS: ErpTabGroup[] = [
     tabs: [
       { id: 'plano-de-contas', label: 'Plano de contas', section: 'cadastros', module: 'contas-contabeis', href: '/erp/cadastros/contas-contabeis' },
       { id: 'fechamentos', label: 'Fechamentos', section: 'financeiro', module: 'fechamentos', href: '/erp/financeiro/fechamentos' },
-      { id: 'todas-notas', label: 'Todas as notas', section: 'vendas', module: 'documentos-fiscais', href: '/erp/vendas/documentos-fiscais' },
     ],
   },
 ]
 
-const isTab = (tab: ErpTab, sectionId?: string, moduleId?: string) => tab.section === sectionId && tab.module === moduleId
+/** O que a empresa vende, pelos cadastros e notas dela. Sem cadastro nenhum (empresa nova), mostra tudo. */
+export type CompanySales = { produtos: boolean; servicos: boolean }
+export function companySells(sales: CompanySales | null | undefined, kind?: 'produtos' | 'servicos') {
+  return !kind || !sales || sales[kind] || !sales[kind === 'produtos' ? 'servicos' : 'produtos']
+}
+
+const isTab = (tab: ErpTab, sectionId?: string, moduleId?: string) => tab.section === sectionId && (tab.module === moduleId || Boolean(moduleId && tab.aliases?.includes(moduleId)))
 
 /** The tab group a page belongs to, if any (also through a tab's second row). */
 export function getErpTabGroup(sectionId?: string, moduleId?: string) {

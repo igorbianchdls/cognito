@@ -20,6 +20,7 @@ import { CompanySwitcher, roleLabel } from "../empresa/Seletor"
 import { useOrganization } from "@clerk/nextjs"
 import { AuthUserMenu } from "@/products/auth/frontend/components/AuthUserMenu"
 import { createActions, isActive, produtoDaPagina, produtosDaCategoria, sections, type NavigationItem, type ProdutoId } from "./secoes"
+import { useCarregarContadores, useContadores } from "./useContadores"
 import { useEmpresaAtiva } from "../empresa/useEmpresaAtiva"
 import { useErpAccess } from "@/products/erp/frontend/hooks/useErpAccess"
 import type { ErpCapability } from "@/products/erp/shared/professionalContracts"
@@ -30,6 +31,7 @@ import x from "./sidebar.module.css"
 const BADGE_TEXT: Record<string, (n: number) => string> = {
   receber: (n) => `${n} recebimento(s) vencendo até hoje`, pagar: (n) => `${n} pagamento(s) vencendo até hoje`,
   conciliar: (n) => `${n} lançamento(s) do banco para conciliar`,
+  notas: (n) => `${n} nota(s) fiscal(is) com falha`,
 }
 const FECHADAS_KEY = "otto.menu.gruposFechados"
 function lerFechados(): Record<string, boolean> {
@@ -40,8 +42,7 @@ const ICONES: Record<ProdutoId, React.ComponentType<{ size?: number; strokeWidth
   clinica: Stethoscope, erp: Building2, crm: MessagesSquare,
 }
 
-function Item({ item, pathname, onNavigate, count }: { item: NavigationItem; pathname: string; onNavigate: (url: string) => void; count?: number }) {
-  const active = isActive(item, pathname)
+function Item({ item, active, pathname, onNavigate, count }: { item: NavigationItem; active: boolean; pathname: string; onNavigate: (url: string) => void; count?: number }) {
   const childActive = item.children?.find((child) => isActive(child, pathname))
   return <li>
     <button type="button" className={cn(x.item, active && !childActive && x.itemOn)} aria-current={active ? "page" : undefined} onClick={() => onNavigate(item.url)}>
@@ -89,18 +90,9 @@ export function AppSidebar({ className, style, ...props }: React.ComponentProps<
     return proximo
   })
 
-  // Contadores do financeiro (vencendo até hoje, a conciliar). Atualiza ao trocar de página e a cada 5 minutos.
-  const podeVerFinanceiro = access.can("erp.financeiro.visualizar")
-  const [contadores, setContadores] = React.useState<Record<string, number>>({})
-  React.useEffect(() => {
-    if (!podeVerFinanceiro || aba !== "erp") return
-    const controller = new AbortController()
-    const carregar = () => fetch("/api/erp/menu/contadores", { cache: "no-store", signal: controller.signal })
-      .then((r) => (r.ok ? r.json() : {})).then((body) => setContadores(body ?? {})).catch(() => undefined)
-    void carregar()
-    const timer = window.setInterval(carregar, 5 * 60 * 1000)
-    return () => { controller.abort(); window.clearInterval(timer) }
-  }, [podeVerFinanceiro, aba, pathname])
+  // Contadores: contas vencendo até hoje, a conciliar e notas com falha.
+  const contadores = useContadores()
+  useCarregarContadores((access.can("erp.financeiro.visualizar") || access.can("erp.vendas.visualizar")) && aba === "erp", pathname)
 
   const shortcuts = createActions.filter((action) => action.categorias.includes(categoria) && allowed(action))
   const searchable = abas.flatMap((p) => grupos(p.secoes)).flatMap(({ section, items }) => items.flatMap((item) => [
@@ -177,7 +169,9 @@ export function AppSidebar({ className, style, ...props }: React.ComponentProps<
             {aberta ? (access.loading && aberta.id === "erp"
               ? <p className={x.aviso} role="status">Carregando menu…</p>
               : grupos(aberta.secoes).map(({ section, items }, _i, todos) => {
-                const temAtual = items.some((item) => isActive(item, pathname))
+                // Uma página pode ser de dois itens (Notas recebidas: Notas fiscais e Compras): acende só o primeiro que o perfil vê.
+                const atual = todos.flatMap((g) => g.items).find((item) => isActive(item, pathname))
+                const temAtual = items.some((item) => item === atual)
                 // Grupo de um item só com o mesmo nome (Estoque): o título repetiria o item, então não aparece.
                 const titulo = items.length === 1 && items[0].title === section.title ? "" : section.title
                 const recolhivel = todos.length > 1 && Boolean(titulo) && !section.alwaysOpen
@@ -188,7 +182,7 @@ export function AppSidebar({ className, style, ...props }: React.ComponentProps<
                         <span>{section.title}</span><ChevronRight className={cn(x.seta, aberto && x.setaAberta)} size={14} />
                       </button>
                     : <div className={x.titulo}>{section.title}</div>) : null}
-                  {aberto ? <ul>{items.map((item) => <Item key={item.url + item.title} item={item} pathname={pathname} onNavigate={navigate}
+                  {aberto ? <ul>{items.map((item) => <Item key={item.url + item.title} item={item} active={item === atual} pathname={pathname} onNavigate={navigate}
                     count={item.badge ? contadores[item.badge] : undefined} />)}</ul> : null}
                 </div>
               })) : null}

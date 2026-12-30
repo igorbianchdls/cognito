@@ -2,6 +2,7 @@
 // que o repositório leu do banco e devolve o pedido da nota (nomes próprios do ERP) e a lista do que falta. A conta dos
 // impostos e o XML são de ../sefaz, que lê este pedido.
 
+import {saleHeaderDiscount} from '../../../shared/saleNotes'
 import {codigoInterno,gtinValido} from '../../../shared/codigoBarras'
 import {limparDocumento,validCnpj,validCpf} from '../../../shared/cpfCnpj'
 import {inscricaoEstadualValida} from '../../../shared/inscricaoEstadual'
@@ -189,7 +190,10 @@ export function buildNfePayload(input:NfeInput){
  if(headerDiscount<-0.01&&products.length===input.items.length)error('valores','O total da venda é maior que a soma dos itens. Confira a venda.')
  const applied:Array<{item:number;regra_id:string;nome:string}>=[]
  let taxExtra=0
- const shares=spreadDiscount(gross,products.length===input.items.length?Math.max(0,headerDiscount):0)
+ // Venda mista: o desconto da venda inteira se divide por todos os itens, e a nota leva só a parte dos produtos.
+ const mixed=products.length<input.items.length
+ const mixedShares=mixed?spreadDiscount(input.items.map(item=>money(item.quantidade*item.valor_unitario)),saleHeaderDiscount(input.items,input.sale.total,Number(input.sale.frete||0))):[]
+ const shares=mixed?mixedShares.filter((_,index)=>input.items[index].produto&&!input.items[index].servico):spreadDiscount(gross,Math.max(0,headerDiscount))
  const items=products.map((item,index)=>{
   const rule=matchFiscalRule(input.rules??[],{operacao:devolucao?(devolucao.tipo==='venda'?'devolucao_venda':'devolucao_compra'):'venda',interestadual,uf,
    contribuinte:indicator===1,ncm:digits(item.produto?.ncm),produtoId:item.produto?.id})

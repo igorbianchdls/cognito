@@ -11,7 +11,7 @@ import type { ErpCapability } from '@/products/erp/shared/professionalContracts'
 import type { ErpModuleId, ErpSectionId } from '@/products/erp/shared/types'
 
 const AREAS: Array<{ section: ErpSectionId; capability: ErpCapability; modules: ErpModuleId[] }> = [
-  { section: 'vendas', capability: 'erp.vendas.visualizar', modules: ['pedidos', 'vendas-servicos', 'orcamentos', 'ordens-servico', 'contratos', 'documentos-fiscais'] },
+  { section: 'vendas', capability: 'erp.vendas.visualizar', modules: ['pedidos', 'orcamentos', 'ordens-servico', 'contratos', 'documentos-fiscais'] },
   { section: 'compras', capability: 'erp.compras.visualizar', modules: ['pedidos-compra', 'sugestao-compra', 'notas-compra'] },
   { section: 'estoque', capability: 'erp.estoque.visualizar', modules: ['posicao-estoque', 'movimentacoes', 'inventarios'] },
   { section: 'financeiro', capability: 'erp.financeiro.visualizar', modules: ['contas-a-receber', 'contas-a-pagar', 'extrato'] },

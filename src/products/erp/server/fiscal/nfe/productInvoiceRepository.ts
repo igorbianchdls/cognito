@@ -1,3 +1,4 @@
+import {SALE_FISCAL_STATUS} from '../../../shared/saleNotes'
 import {createHash} from 'node:crypto'
 import {withTransaction,runQuery,runErpSystemEffects,type SQLClient} from '@/lib/postgres'
 import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
@@ -31,7 +32,6 @@ const modelOf=(row:Row):NfeModel=>row.tipo==='nfce'?65:55
 const snapshotOf=(row:Row)=>(row.integracao_snapshot||{}) as Row
 const respostaOf=(row:Row)=>(row.resposta_provedor||{}) as Row
 const cancelamentoOf=(row:Row)=>(respostaOf(row).cancelamento||null) as Row|null
-const SALE_STATUS:Record<string,string>={rascunho:'pronta_emissao',aguardando_retorno:'processando',emitida:'emitida',falha:'falha',cancelada:'cancelada'}
 
 function context(company:number,actor?:number){
  const ctx=getErpDatabaseContext()
@@ -151,8 +151,8 @@ async function replay(client:SQLClient,company:number,actor:number,row:Row,actio
  return true
 }
 async function syncSale(client:SQLClient,company:number,row:Row){
- if(!row.venda_id||row.excluido_em||row.finalidade==='devolucao'||!SALE_STATUS[String(row.status)])return
- await client.query(`UPDATE erp.vendas SET fiscal_status=$3 WHERE empresa_id=$1 AND id=$2 AND fiscal_status IS DISTINCT FROM $3`,[company,row.venda_id,SALE_STATUS[String(row.status)]])
+ if(!row.venda_id||row.excluido_em||row.finalidade==='devolucao'||!SALE_FISCAL_STATUS[String(row.status)])return
+ await client.query(`UPDATE erp.vendas SET fiscal_status=$3 WHERE empresa_id=$1 AND id=$2 AND fiscal_status IS DISTINCT FROM $3`,[company,row.venda_id,SALE_FISCAL_STATUS[String(row.status)]])
 }
 const saleLines=(data:Awaited<ReturnType<typeof saleData>>)=>data.items.filter(item=>item.produto&&!item.servico_id)
 /** Itens e totais gravados da nota: uma linha por item enviado (da venda ou da devolução). */

@@ -34,6 +34,8 @@ export type ErpModuleId =
   | 'contratos-produtos'
   | 'parcelas-produtos'
   | 'parcelas-servicos'
+  | 'parcelas'
+  | 'notas-consumidor'
   | 'notas-produto'
   | 'orcamentos'
   | 'notas-fiscais'
