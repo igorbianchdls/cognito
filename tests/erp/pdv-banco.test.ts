@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { after, before, test } from 'node:test'
+import { Client } from 'pg'
 import { runWithErpDatabaseContext } from '../../src/lib/erpDatabaseContext'
 import { runQuery } from '../../src/lib/postgres'
 import { getPool } from '../../src/products/plataforma/server/pg'
@@ -285,6 +286,34 @@ test('fechamento às cegas: diferença pede justificativa, vira lançamento em u
   await falha(no(BIA, c => abrirTurno(c, { caixa_id: Number(caixa.id), valor_abertura: real - 5 })), /aberto|já tem/i)
   await no(ANA, c => abrirTurno(c, { caixa_id: Number(caixa.id), valor_abertura: Math.round((real - 5) * 100) / 100 }))
   await falha(no(DONO, c => alterarCaixa(c, Number(caixa.id), { ativo: false, versao: caixa.versao })), /Feche o caixa/)
+})
+
+test('dois caixas ao mesmo tempo: a última unidade sai uma vez só, e carrinhos com os mesmos produtos em ordem trocada não travam', async () => {
+  await sql(`INSERT INTO erp.produtos (id, empresa_id, nome, sku, unidade_medida, preco_venda, custo, ativo, controla_estoque) SELECT 500 + i, 1, 'Item ' || i, 'I' || i, 'UN', 10, 4, true, true FROM generate_series(0, 100) i`)
+  const entrada = (produto_id: number, quantidade: number) => em(() => createStockOperation({ tenantId: 1, actorId: 1, resource: 'movimentacoes', idempotencyKey: randomUUID(), values: { tipo: 'entrada', produto_id, local_estoque_id: 21, quantidade, custo_unitario: 4, motivo: 'Saldo inicial' } }))
+  const de = (ids: number[]) => venda({ itens: ids.map(produto_id => ({ produto_id, quantidade: 1, preco: 10 })), pagamentos: [{ tipo: 'pix', valor: ids.length * 10 }] })
+  await entrada(500, 1)
+  const rs = await Promise.allSettled([ANA, BIA].map(p => no(p, c => finalizarVenda(c, de([500])))))
+  assert.equal(rs.filter(r => r.status === 'fulfilled').length, 1); assert.match((rs.find(r => r.status === 'rejected') as J).reason.message, /estoque|saldo/i); assert.equal(await estoque(500), 0)
+  assert.equal((await um('SELECT count(*)::int AS n FROM erp.pdv_vendas p JOIN erp.vendas_itens i ON i.venda_id = p.venda_id WHERE i.produto_id = 500')).n, 1, 'a venda recusada não deixa rastro')
+  for (let i = 501; i <= 600; i++) await entrada(i, 20)
+  const ids = Array.from({ length: 20 }, (_, i) => 501 + i)
+  for (let vez = 0; vez < 5; vez++) await Promise.all([no(ANA, c => finalizarVenda(c, de(ids))), no(BIA, c => finalizarVenda(c, de([...ids].reverse())))])
+  assert.equal(await estoque(501), 10); assert.equal(await estoque(520), 10)
+})
+
+test('venda com 100 itens: grava inteira, e as idas ao banco por item (o que faz o caixa esperar) não aumentam', async t => {
+  const original = Client.prototype.query as (...a: unknown[]) => unknown, medida: Record<number, number> = {}; let idas = 0
+  Client.prototype.query = function (this: unknown, ...a: unknown[]) { idas++; return original.apply(this, a) } as never
+  try {
+    for (const quantos of [1, 10, 100]) {
+      const itens = Array.from({ length: quantos }, (_, i) => ({ produto_id: 501 + i, quantidade: 1, preco: 10 })), inicio = performance.now(); idas = 0
+      const { id } = await no(ANA, c => finalizarVenda(c, venda({ itens, pagamentos: [{ tipo: 'pix', valor: quantos * 10 }] })))
+      medida[quantos] = idas; t.diagnostic(`${quantos} item(ns): ${idas} idas ao banco, ${Math.round(performance.now() - inicio)} ms sem distância de rede`)
+      const lida = await no(ANA, c => lerVenda(c, id)); assert.deepEqual([lida.itens.length, lida.venda.total], [quantos, quantos * 10])
+    }
+  } finally { Client.prototype.query = original as never }
+  assert.ok((medida[100] - medida[1]) / 99 <= 25, `cada item faz ${(medida[100] - medida[1]) / 99} idas ao banco`)
 })
 
 // ---------------------------------------------------------------- sem PDV: comércio, serviço e venda mista

@@ -255,7 +255,7 @@ Pedem autorização: cancelar, devolver e desconto acima do limite do operador. 
    Vendas em dinheiro já descontam o troco. Nas outras formas, entradas menos estornos.
 3. Mostra as diferenças. Diferença exige justificativa.
 4. Avisa sobre notas pendentes, estornos a confirmar e cancelamentos no meio. Cancelamento incompleto impede fechar; nota e estorno pendentes, não.
-5. Imprime o resumo.
+5. Mostra o resumo, com o botão **Imprimir resumo** (80 mm). O gestor pode reimprimir em PDV › Turnos.
 
 A diferença fica registrada e não altera o financeiro sozinha. O gestor a revisa e lança a sobra ou a falta com um clique.
 
@@ -394,7 +394,7 @@ Novos comandos `erp:pdv`, `erp:pdv-banco` e `erp:pdv-telas`, incluídos em `test
 | Operador finaliza sem o cartão aprovado | Pergunta obrigatória e conferência do cartão no fechamento |
 | Internet cai | Carrinho preservado; orientar internet reserva pelo celular |
 | Mudança na nota afeta quem já emite | Testes comparando o XML antes e depois |
-| Finalização lenta com muitos itens | Medir com 100 itens antes do piloto |
+| Finalização lenta com muitos itens | Medido: 85 idas ao banco com 1 item, cerca de 24 a mais por item, 2.461 com 100. Um teste impede que aumente. Se a loja costuma vender dezenas de itens por vez, agrupar as gravações de estoque |
 
 ## 14. Precisa da sua decisão
 

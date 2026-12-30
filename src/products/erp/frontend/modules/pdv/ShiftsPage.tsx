@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Loader2 } from 'lucide-react'
+import { Loader2, Printer } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -14,6 +14,7 @@ import { Paginas, Tabela, dataHora, endereco, useLista } from '../ecommerce/comu
 import { CatalogPicker, DialogError, ErrorBanner, currency, erpJson, errorMessage, type Option } from '../vendas/commercialUi'
 import { CloseShiftDialog, TabelaConferencia, type TurnoDetalhado } from './CloseShiftDialog'
 import { nomeForma } from './comum'
+import { imprimirFechamento } from './recibo'
 
 export function ShiftsPage() {
   const router = useRouter(), [filtro, setFiltro] = useState({ situacao: '', caixa: '', pagina: 1 }), { data, loading, error, reload } = useLista<{ registros: TurnoPdv[]; tem_mais: boolean }>(endereco('/api/erp/pdv/turnos', filtro))
@@ -52,6 +53,7 @@ function Detalhes({ id, onClose }: { id: string; onClose: () => void }) {
         <p className="text-gray-600">Lance no financeiro para o saldo da conta do caixa bater com a gaveta.</p><CatalogPicker type="categoria" categoryType={dinheiro.diferenca < 0 ? 'despesa' : 'receita'} label="Categoria do lançamento" value={categoria} onChange={setCategoria} /><DialogError error={erro} />
         <Button className="w-fit" disabled={!categoria || salvando} onClick={() => void lancar()}>{salvando ? <Loader2 className="size-4 animate-spin" /> : null}Lançar no financeiro</Button></section> : null}
       <div><h3 className="mb-1 font-medium">Sangrias e suprimentos</h3>{data.movimentos.length ? data.movimentos.map(m => <p key={m.id} className="flex justify-between gap-3 border-b py-1.5"><span>{dataHora(m.criado_em)} · {m.tipo === 'sangria' ? 'Sangria' : 'Suprimento'}: {m.motivo}</span><span className="tabular-nums">{m.tipo === 'sangria' ? '−' : '+'} {currency(m.valor)}</span></p>) : <p className="text-gray-500">Nenhum.</p>}</div>
+      {t.situacao === 'fechado' ? <Button variant="outline" className="w-fit" onClick={() => imprimirFechamento(data)}><Printer className="size-4" />Imprimir resumo</Button> : null}
     </div>}
   </DialogContent></Dialog>
 }
