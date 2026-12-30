@@ -3,6 +3,7 @@
 import { ContractForm } from '@/products/erp/frontend/modules/vendas/ContractForm'
 import { ErpSubTabs } from '@/products/erp/frontend/layout/ErpSubTabs'
 import { ErpContractDetails } from './ErpContractDetails'
+import { ErpFormField, ErpFormGrid } from './ErpFullForm'
 import { ErpStockCountEditor } from './ErpStockCountEditor'
 import { ErpMutation } from '@/products/erp/frontend/services/erpMutation'
 import { StockMovementForm } from '@/products/erp/frontend/modules/estoque/StockMovementForm'
@@ -11,7 +12,7 @@ import { useCallback, useDeferredValue, useEffect, useRef, useState } from 'reac
 import { CheckCircle2, Download, Loader2, Play, Plus, Upload } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/products/erp/frontend/components/FormDialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -409,24 +410,28 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
         </div>
       )}
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+      {dialogOpen && activeResource === 'inventarios' ? <ErpStockCountEditor key={countDraft?.id ?? 'nova'} onClose={() => setDialogOpen(false)} saveError={error || undefined}
+        localId={values.local_estoque_id || ''} reason={values.motivo || ''} saving={saving} onSave={submit} initialRows={countDraft?.rows} inventoryId={countDraft?.id}
+        fields={<ErpFormGrid cols={2}>{activeFields.filter(field => !['produto_id', 'quantidade_contada'].includes(field.key)).map(field => <ErpFormField key={field.key} label={field.label} required={field.required} htmlFor={field.key}>
+          <FieldControl field={field} value={values[field.key] || ''} resource={activeResource} onChange={value => setValues(current => ({ ...current, [field.key]: value }))} />
+        </ErpFormField>)}</ErpFormGrid>} /> : null}
+      <Dialog open={dialogOpen && activeResource !== 'inventarios'} onOpenChange={setDialogOpen}>
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader><DialogTitle>{dialogMode === 'row' ? config.rowAction?.label : config.primaryAction}</DialogTitle><DialogDescription>{dialogMode === 'row' && selectedRecord && config.resource === 'conciliacao-bancaria'
             ? `Transação do extrato: ${formatValue(selectedRecord.data, 'date')} · ${String(selectedRecord.descricao ?? '')} · ${String(selectedRecord.tipo) === 'debito' ? '−' : ''}${formatValue(selectedRecord.valor, 'currency')}. Escolha o recebimento ou pagamento do ERP que corresponde a ela.`
             : 'Preencha os dados obrigatórios para concluir a operação.'}</DialogDescription></DialogHeader>
           <div className="grid gap-4 py-2 sm:grid-cols-2">
-            {activeFields.filter(field => activeResource !== 'inventarios' || !['produto_id', 'quantidade_contada'].includes(field.key)).map((field) => (
+            {activeFields.map((field) => (
               <div key={field.key} className="space-y-2">
                 <Label htmlFor={field.key}>{field.label}{field.required ? ' *' : ''}</Label>
                 <FieldControl field={activeResource === 'movimentacoes' && field.key === 'tipo' ? { ...field, options: field.options?.filter(option => access.can(option.value.startsWith('ajuste') ? 'erp.estoque.ajustar' : 'erp.estoque.movimentar')) } : field} value={values[field.key] || ''} resource={activeResource} transactionId={dialogMode === 'row' ? selectedRecord?.id : undefined} onChange={(value) => setValues((current) => ({ ...current, [field.key]: value }))} />
               </div>
             ))}
           </div>
-          {activeResource === 'inventarios' && <ErpStockCountEditor key={`${dialogOpen}:${countDraft?.id ?? ''}`} localId={values.local_estoque_id || ''} reason={values.motivo || ''} saving={saving} onSave={submit} initialRows={countDraft?.rows} inventoryId={countDraft?.id} />}
           {error ? <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div> : null}
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>Cancelar</Button>
-            {activeResource !== 'inventarios' && <Button onClick={() => void submit()} disabled={saving || !canSubmit}>{saving ? <Loader2 className="size-4 animate-spin" /> : null}Salvar</Button>}
+            <Button onClick={() => void submit()} disabled={saving || !canSubmit}>{saving ? <Loader2 className="size-4 animate-spin" /> : null}Salvar</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

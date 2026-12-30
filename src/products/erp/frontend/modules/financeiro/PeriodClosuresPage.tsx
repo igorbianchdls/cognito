@@ -9,7 +9,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/products/erp/frontend/components/FormDialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -244,7 +244,7 @@ export function PeriodClosuresPage() {
               />
             </label>
           </div>
-          <div className="flex justify-end gap-2">
+          <div className="erp-dialog-actions">
             <Button variant="outline" onClick={() => setOpen(false)}>
               Cancelar
             </Button>
@@ -268,7 +268,7 @@ export function PeriodClosuresPage() {
             <Textarea value={reopenReason} maxLength={1000} onChange={(event) => setReopenReason(event.target.value)} />
           </label>
           {error ? <p role="alert" className="text-sm text-rose-700">{error}</p> : null}
-          <div className="flex justify-end gap-2">
+          <div className="erp-dialog-actions">
             <Button variant="outline" disabled={saving} onClick={() => setReopening(null)}>Cancelar</Button>
             <Button disabled={saving || reopenReason.trim().length < 3} onClick={() => { if (reopening) void reopen(reopening.id); }}>
               {saving ? <Loader2 className="size-4 animate-spin" /> : <UnlockKeyhole className="size-4" />}

@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { AlertTriangle, ChevronDown, ChevronRight, Download, Loader2, Printer, RefreshCw } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/products/erp/frontend/components/FormDialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ReportHeader } from './ReportHeader'
 import { parseErpResponse } from '@/products/erp/frontend/services/erpProfessionalClient'

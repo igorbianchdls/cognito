@@ -1,16 +1,22 @@
 'use client'
 
-import { useRef, useState } from 'react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+// Contagem de estoque em página inteira: local e motivo, produtos contados e a revisão das diferenças antes de confirmar.
+import { useRef, useState, type ReactNode } from 'react'
+import { Plus, Trash2 } from 'lucide-react'
 import { ErpAsyncCatalogSelect } from './ErpAsyncCatalogSelect'
+import { ErpFormSection, ErpFullForm } from './ErpFullForm'
 import { parseErpResponse } from '../services/erpProfessionalClient'
 
 type CountRow = { key: string; produto_id: string; nome: string; quantidade_contada: string }
 type Snapshot = { produto_id: string; produto: string; unidade: string | null; quantidade_sistema: string; quantidade_reservada: string }
 const display = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 4 })
 
-export function ErpStockCountEditor({ localId, reason, saving, onSave, initialRows, inventoryId }: {
+export function ErpStockCountEditor({ onClose, fields, saveError, localId, reason, saving, onSave, initialRows, inventoryId }: {
+  onClose: () => void
+  /** Local e motivo da contagem. */
+  fields: ReactNode
+  /** Recusa do servidor ao salvar. */
+  saveError?: string
   localId: string; reason: string; saving: boolean
   onSave: (values: Record<string, unknown>) => Promise<void>
   /** Contagem em andamento (salva para depois). */
@@ -58,26 +64,31 @@ export function ErpStockCountEditor({ localId, reason, saving, onSave, initialRo
     void onSave({ salvar_para_depois: true, ...(inventoryId ? { inventario_id: inventoryId } : {}),
       itens: filled.map(row => ({ produto_id: Number(row.produto_id), quantidade_contada: row.quantidade_contada.trim() ? Number(row.quantidade_contada) : null })) })
   }
-  return <section className="space-y-4" aria-label="Produtos da contagem">
-    <h2 className="font-semibold">Produtos da contagem</h2>
-    <div className="space-y-3">{rows.map((row, index) => <fieldset key={row.key} disabled={saving || loading} className="grid gap-3 rounded border p-3 sm:grid-cols-[1fr_9rem_auto]">
-      <legend className="px-1 text-sm">Produto {index + 1}</legend>
-      <ErpAsyncCatalogSelect label="Produto" type="produto" value={row.produto_id} selectedLabel={row.nome} onChange={(value, record) => update(row.key, { produto_id: value, nome: record.nome })} />
-      <label className="space-y-2 text-sm">Quantidade contada<Input aria-label={`Quantidade contada de ${row.nome || `produto ${index + 1}`}`} type="number" min="0" step="0.0001" required value={row.quantidade_contada} onChange={event => update(row.key, { quantidade_contada: event.target.value })} /></label>
-      <Button variant="ghost" type="button" disabled={rows.length === 1} aria-label={`Remover ${row.nome || `produto ${index + 1}`}`} onClick={() => { ++revision.current; setRows(current => current.filter(item => item.key !== row.key)) }}>Remover</Button>
-    </fieldset>)}</div>
-    <Button variant="outline" disabled={saving || loading || rows.length >= 200} onClick={() => { ++revision.current; setRows(current => [...current, { key: crypto.randomUUID(), produto_id: '', nome: '', quantidade_contada: '' }]) }}>Adicionar produto</Button>
-    {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-    {currentSnapshot && <div className="overflow-x-auto rounded border p-3">
-      <h3 className="font-semibold">Revise as diferenças</h3>
-      <table className="mt-3 w-full text-left text-sm"><caption className="sr-only">Saldo registrado e quantidade contada</caption><thead><tr>{['Produto', 'No sistema', 'Contado', 'Diferença', 'Reservado'].map(label => <th key={label} scope="col" className="p-2">{label}</th>)}</tr></thead><tbody>{rows.map(row => {
+  const busy = saving || loading
+  const confirm = () => { if (currentSnapshot) void onSave({ ...(inventoryId ? { inventario_id: inventoryId } : {}), itens: rows.map(row => ({ produto_id: Number(row.produto_id), quantidade_contada: Number(row.quantidade_contada), quantidade_sistema: Number(currentSnapshot.find(item => item.produto_id === row.produto_id)!.quantidade_sistema) })) }) }
+  return <ErpFullForm open onOpenChange={open => { if (!open) onClose() }} title={inventoryId ? 'Continuar contagem' : 'Nova contagem'} saving={saving} error={error || saveError} enterSaves={false}
+    saveDisabled={loading} saveLabel={loading ? 'Conferindo…' : saving ? 'Salvando…' : currentSnapshot ? 'Confirmar contagem' : 'Revisar diferenças'} onSubmit={currentSnapshot ? confirm : review}
+    footerExtra={<><button type="button" className="erp-fullform-cancel" disabled={busy} onClick={saveForLater}>Salvar para depois</button>
+      {currentSnapshot ? <button type="button" className="erp-fullform-cancel" disabled={busy} onClick={() => void review()}>Revisar novamente</button> : null}</>}>
+    <ErpFormSection title="Informações da contagem">{fields}</ErpFormSection>
+    <ErpFormSection title="Produtos da contagem">
+      <fieldset disabled={busy} className="min-w-0"><table className="erp-items-table">
+        <thead><tr><th>Produto <span className="text-rose-600">*</span></th><th className="w-[120px] sm:w-[180px]">Quantidade contada <span className="text-rose-600">*</span></th><th className="w-10" /></tr></thead>
+        <tbody>{rows.map((row, index) => <tr key={row.key}>
+          <td><ErpAsyncCatalogSelect type="produto" value={row.produto_id} selectedLabel={row.nome} onChange={(value, record) => update(row.key, { produto_id: value, nome: record.nome })} /></td>
+          <td><input aria-label={`Quantidade contada de ${row.nome || `produto ${index + 1}`}`} className="erp-field text-right" type="number" min="0" step="0.0001" value={row.quantidade_contada} onChange={event => update(row.key, { quantidade_contada: event.target.value })} /></td>
+          <td><button type="button" className="mt-2.5 text-[#5f6670] disabled:opacity-30" disabled={rows.length === 1} aria-label={`Remover ${row.nome || `produto ${index + 1}`}`} onClick={() => { ++revision.current; setRows(current => current.filter(item => item.key !== row.key)) }}><Trash2 className="size-4" /></button></td>
+        </tr>)}</tbody>
+      </table>
+      <button type="button" className="mt-3 inline-flex items-center gap-1 text-[14px] font-medium text-[#1f6feb] disabled:opacity-40" disabled={rows.length >= 200} onClick={() => { ++revision.current; setRows(current => [...current, { key: crypto.randomUUID(), produto_id: '', nome: '', quantidade_contada: '' }]) }}><Plus className="size-4" />Adicionar produto</button></fieldset>
+    </ErpFormSection>
+    {currentSnapshot ? <ErpFormSection title="Revise as diferenças"><div className="overflow-x-auto">
+      <table className="erp-items-table"><caption className="sr-only">Saldo registrado e quantidade contada</caption><thead><tr>{['Produto', 'No sistema', 'Contado', 'Diferença', 'Reservado'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead><tbody>{rows.map(row => {
         const balance = currentSnapshot.find(item => item.produto_id === row.produto_id)!
         const count = Number(Number(row.quantidade_contada).toFixed(4))
-        return <tr key={row.key} className="border-t"><th scope="row" className="p-2">{balance.produto} {balance.unidade && `(${balance.unidade})`}</th><td className="p-2">{display(Number(balance.quantidade_sistema))}</td><td className="p-2">{display(count)}</td><td className="p-2">{display(count - Number(balance.quantidade_sistema))}</td><td className="p-2">{display(Number(balance.quantidade_reservada))}</td></tr>
+        return <tr key={row.key}><th scope="row">{balance.produto} {balance.unidade && `(${balance.unidade})`}</th><td>{display(Number(balance.quantidade_sistema))}</td><td>{display(count)}</td><td>{display(count - Number(balance.quantidade_sistema))}</td><td>{display(Number(balance.quantidade_reservada))}</td></tr>
       })}</tbody></table>
-      <p className="mt-3 text-sm text-gray-600">Ao confirmar, as diferenças serão registradas como ajustes. Se o saldo mudar, será necessário revisar novamente.</p>
-    </div>}
-    <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={saving || loading} onClick={saveForLater}>Salvar para depois</Button><Button variant={currentSnapshot ? 'outline' : 'default'} disabled={saving || loading} onClick={() => void review()}>{loading ? 'Conferindo…' : currentSnapshot ? 'Revisar novamente' : 'Revisar diferenças'}</Button>
-    {currentSnapshot && <Button disabled={saving || loading} onClick={() => void onSave({ ...(inventoryId ? { inventario_id: inventoryId } : {}), itens: rows.map(row => ({ produto_id: Number(row.produto_id), quantidade_contada: Number(row.quantidade_contada), quantidade_sistema: Number(currentSnapshot.find(item => item.produto_id === row.produto_id)!.quantidade_sistema) })) })}>{saving ? 'Salvando…' : 'Confirmar contagem'}</Button>}</div>
-  </section>
+      <p className="mt-3 text-[13px] text-[#5f6670]">Ao confirmar, as diferenças serão registradas como ajustes. Se o saldo mudar, será necessário revisar novamente.</p>
+    </div></ErpFormSection> : null}
+  </ErpFullForm>
 }

@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Loader2, Undo2 } from 'lucide-react'
 
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/products/erp/frontend/components/FormDialog'
+import { ErpFormGrid, ErpFormSection, ErpFullForm } from '@/products/erp/frontend/components/ErpFullForm'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ErpEmptyState, ErpRowActions } from '@/products/erp/frontend/components/ErpListControls'
 import { useErpAccess } from '@/products/erp/frontend/hooks/useErpAccess'
@@ -66,7 +67,7 @@ export function SaleReturnsDialog({ sale, canManage, onClose, onChanged, onRegis
             ]} /></TableCell>
           </TableRow>)}
       </TableBody></Table></div>
-    <div className="flex justify-end gap-2 pt-2">
+    <div className="erp-dialog-actions pt-2">
       {canManage ? <button type="button" className="erp-action" onClick={onRegister}><Undo2 className="size-4" />Registrar outra devolução</button> : null}
     </div>
     <SaleProductInvoiceDialog sale={null} devolucao={returnInvoice} canManage={canManage} onClose={() => setReturnInvoice(null)} onChanged={() => undefined} />
@@ -141,31 +142,38 @@ export function SaleReturnDialog({ initialSaleId, onClose, onSaved }: { initialS
     finally { setSaving(false) }
   }
 
-  return <Dialog open onOpenChange={value => { if (!value) onClose() }}><DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto">
-    <DialogHeader><DialogTitle>Registrar devolução</DialogTitle></DialogHeader>
-    <div className="grid gap-4 py-2">
-      <div className="grid gap-4 md:grid-cols-2">
+  return <ErpFullForm open onOpenChange={value => { if (!value) onClose() }} title="Registrar devolução" saving={saving} error={error} enterSaves={false} onSubmit={save} saveLabel="Registrar devolução"
+    saveDisabled={!saleId || !selected.length || reason.trim().length < 3 || (treatment === 'reembolso' && (!category || (payNow ? !account : !due)))}>
+    <ErpFormSection title="Venda">
+      <ErpFormGrid cols={2}>
         <Field label="Pesquisar venda"><input className={inputClass} placeholder="Número ou cliente" value={search} onChange={event => setSearch(event.target.value)} /></Field>
         <Field label="Venda"><select aria-label="Venda" className={inputClass} value={saleId} onChange={event => setSaleId(event.target.value)}>
           <option value="">Selecione</option>
           {saleId && !sales.some(option => option.id === saleId) && sale ? <option value={saleId}>{sale.numero} — {sale.cliente_nome}</option> : null}
           {sales.map(option => <option key={option.id} value={option.id}>{option.numero} — {option.cliente} — {currency(option.total)}</option>)}
         </select></Field>
-      </div>
-      {sale ? <div className="overflow-x-auto rounded-md border"><Table className="min-w-[600px]">
+      </ErpFormGrid>
+    </ErpFormSection>
+    {sale ? <ErpFormSection title="Itens a devolver">
+      <div className="overflow-x-auto rounded-md border"><Table className="min-w-[600px]">
         <TableHeader><TableRow><TableHead>Item</TableHead><TableHead className="text-right">Vendido</TableHead><TableHead className="text-right">Valor</TableHead><TableHead className="w-32">Devolver</TableHead></TableRow></TableHeader>
         <TableBody>{items.map(item => <TableRow key={item.id}>
           <TableCell>{item.descricao}</TableCell><TableCell className="text-right tabular-nums">{Number(item.quantidade).toLocaleString('pt-BR')}</TableCell>
           <TableCell className="text-right tabular-nums">{currency(item.total)}</TableCell>
           <TableCell><input aria-label={`Quantidade a devolver de ${item.descricao}`} className={inputClass} inputMode="decimal" placeholder="0" value={quantities[item.id] || ''} onChange={event => setQuantities(current => ({ ...current, [item.id]: event.target.value }))} /></TableCell>
-        </TableRow>)}</TableBody></Table></div> : null}
-      <fieldset className="grid gap-2"><legend className="mb-1 text-xs font-medium text-gray-600">O que fazer com o valor</legend>
-        {(Object.keys(treatments) as Treatment[]).map(id => <label key={id} className={`flex cursor-pointer gap-3 rounded-md border p-3 ${treatment === id ? 'border-[#111] bg-[#fafaf8]' : ''}`}>
+        </TableRow>)}</TableBody></Table></div>
+      {selected.length ? <p className="mt-3 text-sm">Valor estimado: <strong>{currency(estimate)}</strong> <span className="text-gray-500">(o ERP aplica o desconto da venda proporcionalmente; frete não é devolvido)</span></p> : null}
+    </ErpFormSection> : null}
+    <ErpFormSection title="O que fazer com o valor">
+      <fieldset className="grid gap-2 md:grid-cols-3"><legend className="sr-only">O que fazer com o valor</legend>
+        {(Object.keys(treatments) as Treatment[]).map(id => <label key={id} className={`flex cursor-pointer gap-3 rounded-md border p-3 ${treatment === id ? 'border-[#1f6feb] bg-[#eaf1fb]' : ''}`}>
           <input type="radio" name="tratamento" checked={treatment === id} onChange={() => setTreatment(id)} />
           <span><span className="block text-sm font-medium">{treatments[id].label}</span><span className="text-xs text-gray-500">{treatments[id].help}</span></span>
         </label>)}
       </fieldset>
-      <div className="grid gap-4 md:grid-cols-2">
+    </ErpFormSection>
+    <ErpFormSection title="Dados da devolução">
+      <ErpFormGrid cols={2}>
         <Field label="Motivo" className="md:col-span-2"><input className={inputClass} value={reason} onChange={event => setReason(event.target.value)} placeholder="Ex.: produto com defeito" /></Field>
         <Field label="Data da devolução"><input type="date" className={inputClass} value={date} onChange={event => setDate(event.target.value)} /></Field>
         {treatment === 'reembolso' ? <>
@@ -174,13 +182,9 @@ export function SaleReturnDialog({ initialSaleId, onClose, onSaved }: { initialS
           {canPay ? <label className="flex items-start gap-2 text-sm md:col-span-2"><input type="checkbox" className="mt-0.5 size-4" checked={payNow} onChange={event => setPayNow(event.target.checked)} /><span>Pagar o reembolso agora<span className="block text-xs text-gray-500">Para cartão, Pix ou transferência, faça a devolução na maquininha ou no banco e confirme depois na lista de vendas.</span></span></label> : null}
           <Field label="Categoria de despesa" className="md:col-span-2"><CatalogPicker type="categoria" categoryType="despesa" label="categoria de despesa" value={category} onChange={setCategory} /></Field>
         </> : null}
-      </div>
-      {selected.length ? <p className="text-sm">Valor estimado: <strong>{currency(estimate)}</strong> <span className="text-gray-500">(o ERP aplica o desconto da venda proporcionalmente; frete não é devolvido)</span></p> : null}
-      <DialogError error={error} />
-    </div>
-    <DialogActions onCancel={onClose} onConfirm={() => void save()} saving={saving} label="Registrar devolução"
-      disabled={!saleId || !selected.length || reason.trim().length < 3 || (treatment === 'reembolso' && (!category || (payNow ? !account : !due)))} />
-  </DialogContent></Dialog>
+      </ErpFormGrid>
+    </ErpFormSection>
+  </ErpFullForm>
 }
 
 function CreditDialog({ record, onClose, onSaved }: { record: SaleReturn; onClose: () => void; onSaved: () => void }) {

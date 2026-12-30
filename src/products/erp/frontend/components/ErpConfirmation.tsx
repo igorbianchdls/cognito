@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useRef, useSt
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/products/erp/frontend/components/FormDialog'
 
 type Confirmation = {
   title: string
@@ -80,7 +80,7 @@ export function ErpConfirmationProvider({ children }: { children: ReactNode }) {
               if (event.key === 'Enter') { event.preventDefault(); finish(true) }
             }} />
         </div>}
-        <DialogFooter className="gap-2 sm:gap-0">
+        <DialogFooter>
           <Button ref={cancelButton} type="button" variant="outline" onClick={() => finish(false)}>Cancelar</Button>
           <Button type="button" variant={request?.destructive ? 'destructive' : 'default'} onClick={() => finish(true)}>
             {request?.confirmLabel || 'Confirmar'}

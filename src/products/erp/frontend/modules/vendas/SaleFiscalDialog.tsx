@@ -10,7 +10,7 @@ import {
     DialogContent,
     DialogHeader,
     DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/products/erp/frontend/components/FormDialog";
 
 import type { Dispatch, SetStateAction } from 'react';
 

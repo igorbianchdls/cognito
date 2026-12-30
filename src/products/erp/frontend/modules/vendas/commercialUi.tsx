@@ -37,7 +37,7 @@ export const dateLabel = (value: unknown) => value ? new Date(`${String(value).s
 export const toNumber = (value: string) => value.trim() === '' ? null : Number(value.replace(',', '.'))
 
 export const primaryButtonClass = 'h-11 rounded-md bg-[#c9f20a] px-5 font-medium text-[#142000] shadow-none hover:bg-[#b9df09]'
-export const inputClass = 'h-10 w-full rounded-md border border-[#dfdfdc] bg-white px-3 text-sm disabled:opacity-60'
+export const inputClass = 'h-10 w-full rounded-md border border-[#c9ced4] bg-white px-3 text-sm disabled:opacity-60'
 
 export function Field({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   // Rótulo ligado ao campo quando ele é uma caixa de texto ou de seleção simples.
@@ -45,7 +45,7 @@ export function Field({ label, children, className }: { label: string; children:
   const simple = isValidElement(children) && typeof children.type === 'string' && ['input', 'select', 'textarea'].includes(children.type)
   const element = children as ReactElement<{ id?: string }>
   const id = simple ? element.props.id ?? autoId : undefined
-  return <div className={`grid gap-1.5 ${className || ''}`}><Label htmlFor={id} className="text-xs font-medium text-gray-600">{label}</Label>{simple && !element.props.id ? cloneElement(element, { id }) : children}</div>
+  return <div className={`grid content-start gap-1.5 ${className || ''}`}><Label htmlFor={id} className="text-[13px] font-normal text-[#3d434a]">{label}</Label>{simple && !element.props.id ? cloneElement(element, { id }) : children}</div>
 }
 
 export function NativeSelect({ value, onChange, options, placeholder, disabled, label }: {
@@ -68,12 +68,10 @@ export function DialogError({ error }: { error: string | null }) {
 export function DialogActions({ onCancel, onConfirm, saving, label, disabled, extra }: {
   onCancel: () => void; onConfirm: () => void; saving: boolean; label: string; disabled?: boolean; extra?: ReactNode
 }) {
-  return <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-    <div>{extra}</div>
-    <div className="flex gap-2">
-      <Button variant="outline" onClick={onCancel}>Cancelar</Button>
-      <Button disabled={saving || disabled} onClick={onConfirm}>{saving ? <Loader2 className="size-4 animate-spin" /> : null}{label}</Button>
-    </div>
+  return <div className="erp-dialog-actions pt-2">
+    <Button variant="outline" onClick={onCancel}>Cancelar</Button>
+    {extra}
+    <Button disabled={saving || disabled} onClick={onConfirm}>{saving ? <Loader2 className="size-4 animate-spin" /> : null}{label}</Button>
   </div>
 }
 

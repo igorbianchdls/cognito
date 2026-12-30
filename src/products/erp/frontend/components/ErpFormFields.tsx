@@ -1,64 +1,19 @@
-// Labeled input and select used by the sales and purchase editors.
+// Campo de texto e de escolha com rótulo, usados no formulário de compra.
+import { ErpFormField, ErpMoneyInput } from './ErpFullForm'
 
-
-
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-
-
-export function FieldInput({
-  label,
-  value,
-  onChange,
-  type = "text",
-  placeholder,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  type?: string;
-  placeholder?: string;
+export function FieldInput({ label, value, onChange, type = 'text', placeholder }: {
+  label: string; value: string; onChange: (value: string) => void; type?: 'text' | 'date' | 'money'; placeholder?: string
 }) {
-  return (
-    <div className="grid gap-2">
-      <Label>{label}</Label>
-      <Input
-        value={value}
-        type={type}
-        placeholder={placeholder}
-        step={type === "number" ? "0.01" : undefined}
-        onChange={(event) => onChange(event.target.value)}
-      />
-    </div>
-  );
+  return <ErpFormField label={label}>
+    {type === 'money'
+      ? <div className="erp-field-money"><span>R$</span><ErpMoneyInput aria-label={label} className="erp-field text-right" value={value} onValue={onChange} /></div>
+      : <input className="erp-field" type={type} value={value} placeholder={placeholder} onChange={event => onChange(event.target.value)} />}
+  </ErpFormField>
 }
 
-export function FieldSelect({
-  label,
-  value,
-  onChange,
-  options,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: string[][];
-}) {
-  return (
-    <div className="grid gap-2">
-      <Label>{label}</Label>
-      <select
-        value={value}
-        className="h-10 w-full rounded-md bg-gray-50 px-3 text-sm"
-        onChange={(event) => onChange(event.target.value)}
-      >
-        <option value="">Selecione</option>
-        {options.map(([optionValue, optionLabel]) => (
-          <option key={optionValue} value={optionValue}>
-            {optionLabel}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
+export function FieldSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: string[][] }) {
+  return <ErpFormField label={label}><select className="erp-field" value={value} onChange={event => onChange(event.target.value)}>
+    <option value="">Selecione</option>
+    {options.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
+  </select></ErpFormField>
 }

@@ -8,14 +8,13 @@ import { ErpListPagination } from '@/products/erp/frontend/components/ErpListPag
 import { Loader2, Plus, Trash2 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Switch } from '@/components/ui/switch'
+import { ErpFormGrid, ErpFormSection, ErpFormSegmented, ErpFormToggle, ErpFullForm } from '@/products/erp/frontend/components/ErpFullForm'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { ErpActionBar, ErpEmptyState, ErpFilterBar, ErpRowActions, ErpSearchField } from '@/products/erp/frontend/components/ErpListControls'
 import { ROUNDING_OPTIONS, adjustLabel, adjustedPrice, type PriceAdjustRule } from '@/products/erp/shared/priceAdjust'
 import {
-  CatalogPicker, DialogActions, DialogError, ErrorBanner, Field, currency, dateLabel, erpJson, errorMessage, inputClass,
+  CatalogPicker, ErrorBanner, Field, currency, dateLabel, erpJson, errorMessage, inputClass,
   percent, toNumber, type Option,
 } from './commercialUi'
 
@@ -146,28 +145,26 @@ function PriceTableDialog({ draft: initial, onClose, onSaved }: { draft: Draft; 
     finally { setSaving(false) }
   }
 
-  return <Dialog open onOpenChange={value => { if (!value) onClose() }}><DialogContent className="max-h-[92vh] max-w-4xl overflow-y-auto">
-    <DialogHeader><DialogTitle>{draft.id ? 'Editar tabela de preço' : 'Nova tabela de preço'}</DialogTitle></DialogHeader>
-    <div className="grid gap-4 py-2">
-      <div className="grid gap-4 md:grid-cols-2">
-        <Field label="Nome"><input className={inputClass} value={draft.nome} onChange={event => update({ nome: event.target.value })} /></Field>
-        <Field label="Descrição"><input className={inputClass} value={draft.descricao} onChange={event => update({ descricao: event.target.value })} /></Field>
+  return <ErpFullForm open onOpenChange={value => { if (!value) onClose() }} title={draft.id ? 'Editar tabela de preço' : 'Nova tabela de preço'}
+    saving={saving} error={error} enterSaves={false} onSubmit={save} saveLabel="Salvar tabela" saveDisabled={!draft.nome.trim()}
+    footerExtra={draft.id ? <Button type="button" variant="ghost" className="text-rose-700" disabled={saving} onClick={() => void remove()}><Trash2 className="size-4" />Excluir</Button> : null}>
+    <ErpFormSection title="Informações" aside={<><ErpFormToggle label="Tabela padrão da empresa" checked={draft.padrao} onChange={padrao => update({ padrao })} /><ErpFormToggle label="Ativa" checked={draft.ativo} onChange={ativo => update({ ativo })} /></>}>
+      <ErpFormGrid cols={4}>
+        <Field label="Nome" className="md:col-span-2"><input className={inputClass} value={draft.nome} onChange={event => update({ nome: event.target.value })} /></Field>
+        <Field label="Descrição" className="md:col-span-2"><input className={inputClass} value={draft.descricao} onChange={event => update({ descricao: event.target.value })} /></Field>
         <Field label="Vigência — início"><input type="date" className={inputClass} value={draft.vigencia_inicio} onChange={event => update({ vigencia_inicio: event.target.value })} /></Field>
         <Field label="Vigência — fim"><input type="date" className={inputClass} value={draft.vigencia_fim} onChange={event => update({ vigencia_fim: event.target.value })} /></Field>
-      </div>
-      <div className="flex flex-wrap gap-6">
-        <label className="flex items-center gap-2 text-sm"><Switch checked={draft.padrao} onCheckedChange={padrao => update({ padrao })} />Tabela padrão da empresa</label>
-        <label className="flex items-center gap-2 text-sm"><Switch checked={draft.ativo} onCheckedChange={ativo => update({ ativo })} />Ativa</label>
-      </div>
-      <section className="grid gap-4 rounded-md border p-4">
-        <h3 className="text-sm font-semibold">Regras da tabela</h3>
+      </ErpFormGrid>
+    </ErpFormSection>
+    <ErpFormSection title="Regras da tabela">
+      <div className="grid gap-4">
         <div className="flex flex-wrap items-end gap-4">
-          <Field label="Tipo de tabela"><Segmented value={draft.tipo_itens} options={[['produtos', 'Com produtos'], ['servicos', 'Com serviços'], ['ambos', 'Com produtos e serviços']]} onChange={setTipoItens} /></Field>
-          <Field label="Método de ajuste de preços"><Segmented value={draft.metodo_ajuste} options={[['automatico', 'Automático'], ['manual', 'Manual']]} onChange={metodo_ajuste => update({ metodo_ajuste, todos_itens: metodo_ajuste === 'automatico' && draft.todos_itens })} /></Field>
+          <Field label="Tipo de tabela"><ErpFormSegmented value={draft.tipo_itens} options={[['produtos', 'Com produtos'], ['servicos', 'Com serviços'], ['ambos', 'Com produtos e serviços']]} onChange={setTipoItens} /></Field>
+          <Field label="Método de ajuste de preços"><ErpFormSegmented value={draft.metodo_ajuste} options={[['automatico', 'Automático'], ['manual', 'Manual']]} onChange={metodo_ajuste => update({ metodo_ajuste, todos_itens: metodo_ajuste === 'automatico' && draft.todos_itens })} /></Field>
         </div>
         {automatic ? <div className="flex flex-wrap items-end gap-4">
-          <Field label="Ajuste"><Segmented value={draft.ajuste_operacao} options={[['subtrair', 'Subtrair'], ['somar', 'Somar']]} onChange={ajuste_operacao => update({ ajuste_operacao })} /></Field>
-          <Field label="Em"><Segmented value={draft.ajuste_tipo} options={[['percentual', '%'], ['valor', 'R$']]} onChange={ajuste_tipo => update({ ajuste_tipo })} /></Field>
+          <Field label="Ajuste"><ErpFormSegmented value={draft.ajuste_operacao} options={[['subtrair', 'Subtrair'], ['somar', 'Somar']]} onChange={ajuste_operacao => update({ ajuste_operacao })} /></Field>
+          <Field label="Em"><ErpFormSegmented value={draft.ajuste_tipo} options={[['percentual', '%'], ['valor', 'R$']]} onChange={ajuste_tipo => update({ ajuste_tipo })} /></Field>
           <Field label={draft.ajuste_tipo === 'percentual' ? 'Percentual' : 'Valor (R$)'}><input className={`${inputClass} w-32`} inputMode="decimal" defaultValue={draft.ajuste_valor || ''} onBlur={event => update({ ajuste_valor: toNumber(event.target.value) ?? 0 })} /></Field>
           <Field label="Arredondamento"><select aria-label="Arredondamento" className={inputClass} value={draft.arredondamento} onChange={event => update({ arredondamento: event.target.value as Rule['arredondamento'] })}>{ROUNDING_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
           <Field label="Como escolher os itens"><select aria-label="Como escolher os itens" className={inputClass} value={draft.todos_itens ? 'todos' : 'escolher'} onChange={event => update({ todos_itens: event.target.value === 'todos' })}>
@@ -175,8 +172,9 @@ function PriceTableDialog({ draft: initial, onClose, onSaved }: { draft: Draft; 
         </div> : null}
         {automatic ? <p className="text-xs text-gray-600">{ruleText}{draft.arredondamento !== 'nenhum' ? `, ${ROUNDING_OPTIONS.find(([value]) => value === draft.arredondamento)?.[1].toLowerCase()}` : ''}.
           {draft.todos_itens ? ' Vale para todos os itens do tipo da tabela, inclusive os cadastrados depois.' : ' Vale só para os itens escolhidos abaixo.'} Exemplo: R$ 100,00 → {currency(adjustedPrice(100, draft))}.</p> : null}
-      </section>
-      {automatic && draft.todos_itens ? null : <><div className="grid gap-2 rounded-md border bg-[#fafaf8] p-3 md:grid-cols-[160px_minmax(0,1fr)]">
+      </div>
+    </ErpFormSection>
+    {automatic && draft.todos_itens ? null : <ErpFormSection title="Itens da tabela"><div className="grid gap-4"><div className="grid gap-2 rounded-md border bg-[#fafaf8] p-3 md:grid-cols-[160px_minmax(0,1fr)]">
         <Field label="Adicionar"><select aria-label="Tipo de item" className={inputClass} value={kind} disabled={draft.tipo_itens !== 'ambos'} onChange={event => setKind(event.target.value as 'produto' | 'servico')}><option value="produto">Produto</option><option value="servico">Serviço</option></select></Field>
         <Field label={kind === 'produto' ? 'Produto' : 'Serviço'}><CatalogPicker key={kind} type={kind} label={kind} value={picked} onChange={addItem} /></Field>
       </div>
@@ -190,21 +188,10 @@ function PriceTableDialog({ draft: initial, onClose, onSaved }: { draft: Draft; 
               <TableCell>{automatic ? <span className="tabular-nums" title="Calculado pela regra da tabela">{currency(adjustedPrice(Number(item.preco_cadastro ?? 0), draft))}</span> : <input aria-label="Preço" className={inputClass} inputMode="decimal" defaultValue={item.preco} onBlur={event => updateItem(index, { preco: toNumber(event.target.value) ?? 0 })} />}</TableCell>
               <TableCell>{automatic ? <span className="text-gray-400">—</span> : <input aria-label="Preço mínimo" className={inputClass} inputMode="decimal" defaultValue={item.preco_minimo ?? ''} onBlur={event => updateItem(index, { preco_minimo: toNumber(event.target.value) })} />}</TableCell>
               <TableCell><input aria-label="Desconto máximo" className={inputClass} inputMode="decimal" defaultValue={item.desconto_maximo_percentual ?? ''} onBlur={event => updateItem(index, { desconto_maximo_percentual: toNumber(event.target.value) })} /></TableCell>
-              <TableCell><Button variant="ghost" size="icon" aria-label="Remover item" onClick={() => update({ itens: draft.itens.filter((_, i) => i !== index) })}><Trash2 className="size-4" /></Button></TableCell>
+              <TableCell><Button type="button" variant="ghost" size="icon" aria-label="Remover item" onClick={() => update({ itens: draft.itens.filter((_, i) => i !== index) })}><Trash2 className="size-4" /></Button></TableCell>
             </TableRow>)}
         </TableBody></Table></div>
-      </>}
-      <p className="text-xs text-gray-500">Desconto máximo vale por item, além do limite de desconto de cada usuário{draft.itens.some(item => item.desconto_maximo_percentual != null) ? ` (maior configurado: ${percent(Math.max(...draft.itens.map(item => item.desconto_maximo_percentual ?? 0)))})` : ''}.</p>
-      <DialogError error={error} />
-    </div>
-    <DialogActions onCancel={onClose} onConfirm={() => void save()} saving={saving} label="Salvar tabela" disabled={!draft.nome.trim()}
-      extra={draft.id ? <Button variant="ghost" className="text-rose-700" disabled={saving} onClick={() => void remove()}><Trash2 className="size-4" />Excluir</Button> : null} />
-  </DialogContent></Dialog>
-}
-
-function Segmented<T extends string>({ value, options, onChange }: { value: T; options: Array<[T, string]>; onChange: (value: T) => void }) {
-  return <div className="flex rounded-md border border-[#dfdfdc] p-0.5" role="radiogroup">
-    {options.map(([id, label]) => <button key={id} type="button" role="radio" aria-checked={value === id} onClick={() => onChange(id)}
-      className={`rounded px-3 py-1.5 text-sm ${value === id ? 'bg-[#111] text-white' : 'text-gray-600 hover:bg-gray-50'}`}>{label}</button>)}
-  </div>
+      </div></ErpFormSection>}
+    <p className="text-[13px] text-[#5f6670]">Desconto máximo vale por item, além do limite de desconto de cada usuário{draft.itens.some(item => item.desconto_maximo_percentual != null) ? ` (maior configurado: ${percent(Math.max(...draft.itens.map(item => item.desconto_maximo_percentual ?? 0)))})` : ''}.</p>
+  </ErpFullForm>
 }

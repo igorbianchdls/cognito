@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Loader2, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/products/erp/frontend/components/FormDialog'
 import { validarDescontoPdv, type TipoPagamentoPdv } from '@/products/erp/regras/pdv'
 import type { SessaoPdv } from '@/products/erp/server/pdv/sessao'
 import { sumMoney } from '@/products/erp/shared/erpMoney'
@@ -79,7 +79,7 @@ export function ReceiveDialog({ sessao, carrinho, documento, onClose, onPrecos, 
       </fieldset> : null}
       <div className="flex items-baseline justify-between border-t pt-3 text-lg"><span>{troco > 0 ? 'Troco' : 'Falta receber'}</span><strong aria-label={troco > 0 ? 'Troco' : 'Falta'} className="text-3xl tabular-nums">{currency(troco > 0 ? troco : completa ? 0 : sumMoney([falta, -(valor ?? 0)]))}</strong></div>
       <DialogError error={erro} />
-      <div className="flex justify-end gap-2"><Button type="button" variant="outline" className="h-12" disabled={enviando} onClick={onClose}>Voltar</Button>
+      <div className="erp-dialog-actions"><Button type="button" variant="outline" className="h-12" disabled={enviando} onClick={onClose}>Voltar</Button>
         <Button type="submit" className="h-12 min-w-44 text-base" disabled={enviando}>{enviando ? <Loader2 className="size-4 animate-spin" /> : null}{incerta ? 'Tentar de novo' : completa ? 'Concluir venda' : 'Lançar e continuar'}</Button></div>
     </form>}
   </DialogContent></Dialog>

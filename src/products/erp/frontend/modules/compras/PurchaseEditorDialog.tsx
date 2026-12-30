@@ -1,15 +1,8 @@
 "use client";
 
-
-import { ErpMoneyInput } from '@/products/erp/frontend/components/ErpFullForm';
-import { ErpFormField, ErpFormSection, ErpFullForm } from '@/products/erp/frontend/components/ErpFullForm';
+import { ErpFormField, ErpFormGrid, ErpFormSection, ErpFormSegmented, ErpFormToggle, ErpFormTotals, ErpFullForm, ErpMoneyInput } from '@/products/erp/frontend/components/ErpFullForm';
 import { Plus, Trash2 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
 import { ErpAsyncCatalogSelect } from "@/products/erp/frontend/components/ErpAsyncCatalogSelect";
 
 import { FieldInput, FieldSelect } from '@/products/erp/frontend/components/ErpFormFields';
@@ -34,60 +27,39 @@ export function PurchaseEditorDialog({ catalogs, setCatalogs, editorOpen, setEdi
   itemCatalog: CatalogItem[];
   form: PurchaseForm;
 }) {
-  const { tipoCompra, setTipoCompra, tipoMovimento, setTipoMovimento, fornecedorId, setFornecedorId, numero, setNumero, dataCompra, setDataCompra, dataCompetencia, setDataCompetencia, dataEntrega, setDataEntrega, categoriaId, setCategoriaId, centroCustoId, setCentroCustoId, naturezaId, setNaturezaId, geraFinanceiro, setGeraFinanceiro, contaFinanceiraId, setContaFinanceiraId, metodoPagamentoId, setMetodoPagamentoId, items, setItems, desconto, setDesconto, frete, setFrete, seguro, setSeguro, outrasDespesas, setOutrasDespesas, impostosRetidos, setImpostosRetidos, installments, setInstallments, observacoes, setObservacoes, total, changeInstallmentCount, selectItem } = form;
+  const { tipoCompra, setTipoCompra, tipoMovimento, setTipoMovimento, fornecedorId, setFornecedorId, numero, setNumero, dataCompra, setDataCompra, dataCompetencia, setDataCompetencia, dataEntrega, setDataEntrega, categoriaId, setCategoriaId, centroCustoId, setCentroCustoId, naturezaId, setNaturezaId, geraFinanceiro, setGeraFinanceiro, contaFinanceiraId, setContaFinanceiraId, metodoPagamentoId, setMetodoPagamentoId, items, setItems, desconto, setDesconto, frete, setFrete, seguro, setSeguro, outrasDespesas, setOutrasDespesas, impostosRetidos, setImpostosRetidos, installments, setInstallments, observacoes, setObservacoes, subtotal, total, changeInstallmentCount, selectItem } = form;
   return (
       <ErpFullForm open={editorOpen} onOpenChange={setEditorOpen} title={editingPurchase ? "Editar cotação" : tipoMovimento === 'cotacao' ? 'Nova cotação de compra' : tipoMovimento.includes('pedido') ? 'Novo pedido de compra' : 'Nova compra'}
         number={numero || null} saving={saving} error={error} onSubmit={() => savePurchase(false)} saveLabel={editingPurchase ? 'Salvar alterações' : 'Salvar'}
         saveMenu={editingPurchase ? [] : [{ label: 'Salvar e criar outra', onSelect: () => void savePurchase(true) }]}
         subtitle={tipoMovimento === "compra" ? "Gera despesa efetiva" : tipoMovimento.includes("pedido") ? "Gera previsão financeira" : "Sem impacto financeiro"}>
-            <section className="grid gap-4 rounded-md bg-white px-4 py-4 shadow-[0_0_0_1px_#e6e9ee] md:px-5">
-              <h2 className="border-b border-[#e6e9ee] pb-3 text-[17px] font-semibold text-[#1f2328]">Informações da compra</h2>
-              <div className="grid gap-4 md:grid-cols-4">
-                <div className="grid gap-2">
-                  <Label>Tipo de compra</Label>
-                  <div className="flex h-10 overflow-hidden rounded-md border">
-                    <button
-                      className={`flex-1 text-sm ${tipoCompra === "produto" ? "bg-gray-950 text-white" : "bg-white"}`}
-                      onClick={() => {
-                        setTipoCompra("produto");
-                        setItems([newItem()]);
-                      }}
-                    >
-                      Produtos
-                    </button>
-                    <button
-                      className={`flex-1 text-sm ${tipoCompra === "servico" ? "bg-gray-950 text-white" : "bg-white"}`}
-                      onClick={() => {
-                        setTipoCompra("servico");
-                        setItems([{ ...newItem(), kind: "servico" }]);
-                      }}
-                    >
-                      Serviços
-                    </button>
-                  </div>
-                </div>
+        <ErpFormSection title="Informações da compra">
+          <ErpFormGrid>
+            <ErpFormField label="Tipo de compra"><ErpFormSegmented ariaLabel="Tipo de compra" value={tipoCompra} options={[['produto', 'Produtos'], ['servico', 'Serviços']]}
+              onChange={kind => { setTipoCompra(kind); setItems([{ ...newItem(), kind }]) }} /></ErpFormField>
                 <FieldSelect
                   label="Tipo de movimento"
                   value={tipoMovimento}
                   onChange={setTipoMovimento}
                   options={[
-                    ["cotacao", "Cotacao de compra"],
+                    ["cotacao", "Cotação de compra"],
                     ["pedido_recorrente", "Pedido recorrente"],
                     ["pedido_compra", "Pedido de compra"],
                     ["compra", "Compra"],
                   ]}
                 />
-                <ErpAsyncCatalogSelect
-                  label="Fornecedor *"
-                  creatable
-                  type="fornecedor"
-                  value={fornecedorId}
-                  onChange={(value, record) => {
-                    setFornecedorId(value);
-                    setCatalogs((current) => ({ ...current, suppliers: [record as CatalogItem, ...current.suppliers.filter((item) => item.id !== record.id)] }));
-                  }}
-                  selectedLabel={catalogs.suppliers.find((item) => item.id === fornecedorId)?.nome}
-                />
+            <ErpFormField label="Fornecedor" required span={2}>
+              <ErpAsyncCatalogSelect
+                creatable
+                type="fornecedor"
+                value={fornecedorId}
+                onChange={(value, record) => {
+                  setFornecedorId(value);
+                  setCatalogs((current) => ({ ...current, suppliers: [record as CatalogItem, ...current.suppliers.filter((item) => item.id !== record.id)] }));
+                }}
+                selectedLabel={catalogs.suppliers.find((item) => item.id === fornecedorId)?.nome}
+              />
+            </ErpFormField>
                 <FieldInput
                   label="Número do pedido"
                   value={numero}
@@ -145,137 +117,57 @@ export function PurchaseEditorDialog({ catalogs, setCatalogs, editorOpen, setEdi
                     item.nome,
                   ])}
                 />
-              </div>
-            </section>
+          </ErpFormGrid>
+        </ErpFormSection>
 
-            <section className="grid gap-4 rounded-md bg-white px-4 py-4 shadow-[0_0_0_1px_#e6e9ee] md:px-5">
-              <div className="flex items-center justify-between">
-                <h2 className="border-b border-[#e6e9ee] pb-3 text-[17px] font-semibold text-[#1f2328]">Itens da compra</h2>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    setItems((current) => [
-                      ...current,
-                      { ...newItem(), kind: tipoCompra },
-                    ])
-                  }
-                >
-                  <Plus className="size-4" />
-                  Adicionar linha
-                </Button>
-              </div>
-              <div className="grid gap-2">
-                <div aria-hidden className="hidden gap-2 px-3 text-[12px] font-medium text-[#5f6670] lg:grid lg:grid-cols-[2fr_1.2fr_90px_110px_110px_40px]">
-                  <span>{tipoCompra === "servico" ? "Serviço" : "Produto"}</span><span>Detalhes do item</span><span className="text-right">Quantidade</span><span className="text-right">Valor unitário (R$)</span><span className="text-right">Desconto (%)</span><span />
-                </div>
-                {items.map((item) => (
-                  <div
-                    key={item.rowId}
-                    className="grid gap-2 rounded-md bg-gray-50 p-3 lg:grid-cols-[2fr_1.2fr_90px_110px_110px_40px]"
-                  >
-                    <ErpAsyncCatalogSelect
-                      creatable
-                      type={tipoCompra}
-                      value={item.itemId}
-                      selectedLabel={itemCatalog.find((catalogItem) => catalogItem.id === item.itemId)?.nome}
-                      onChange={(value, record) => {
-                        setCatalogs((current) => {
-                          const key = tipoCompra === "produto" ? "products" : "services";
-                          return { ...current, [key]: [record as CatalogItem, ...current[key].filter((catalogItem) => catalogItem.id !== record.id)] };
-                        });
-                        selectItem(item.rowId, value, record);
-                      }}
-                    />
-                    <Input
-                      value={item.detalhes}
-                      placeholder="Detalhes do item"
-                      onChange={(event) =>
-                        setItems((current) =>
-                          current.map((row) =>
-                            row.rowId === item.rowId
-                              ? { ...row, detalhes: event.target.value }
-                              : row,
-                          ),
-                        )
-                      }
-                    />
-                    <ErpMoneyInput aria-label="Quantidade" title="Quantidade" className="flex h-10 w-full rounded-md border-0 bg-white px-3 text-right text-[15px] shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" value={item.quantidade} onValue={(value) => setItems((current) => current.map((row) => row.rowId === item.rowId ? { ...row, quantidade: value } : row))} />
-                    <ErpMoneyInput aria-label="Valor unitário" title="Valor unitário" className="flex h-10 w-full rounded-md border-0 bg-white px-3 text-right text-[15px] shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" value={item.valorUnitario} onValue={(value) => setItems((current) => current.map((row) => row.rowId === item.rowId ? { ...row, valorUnitario: value } : row))} />
-                    <ErpMoneyInput aria-label="Desconto (%)" title="Desconto (%)" className="flex h-10 w-full rounded-md border-0 bg-white px-3 text-right text-[15px] shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" value={item.percentualDesconto} onValue={(value) => setItems((current) => current.map((row) => row.rowId === item.rowId ? { ...row, percentualDesconto: value } : row))} />
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      title="Remover linha"
-                      disabled={items.length === 1}
-                      onClick={() =>
-                        setItems((current) =>
-                          current.filter((row) => row.rowId !== item.rowId),
-                        )
-                      }
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
-                  </div>
-                ))}
-              </div>
-              <div className="grid gap-3 md:grid-cols-6">
-                <FieldInput
-                  label="Desconto"
-                  value={desconto}
-                  onChange={setDesconto}
-                  type="number"
-                />
-                <FieldInput
-                  label="Frete"
-                  value={frete}
-                  onChange={setFrete}
-                  type="number"
-                />
-                <FieldInput
-                  label="Seguro"
-                  value={seguro}
-                  onChange={setSeguro}
-                  type="number"
-                />
-                <FieldInput
-                  label="Outras despesas"
-                  value={outrasDespesas}
-                  onChange={setOutrasDespesas}
-                  type="number"
-                />
-                <FieldInput
-                  label="Impostos retidos"
-                  value={impostosRetidos}
-                  onChange={setImpostosRetidos}
-                  type="number"
-                />
-                <div className="grid content-end">
-                  <p className="text-xs text-gray-500">Total da compra</p>
-                  <p className="mt-1 text-xl font-semibold">
-                    {formatCurrency(total)}
-                  </p>
-                </div>
-              </div>
-            </section>
+        <ErpFormSection title="Itens da compra">
+          <div className="overflow-x-auto"><table className="erp-items-table min-w-[960px]">
+            <thead><tr><th>{tipoCompra === "servico" ? "Serviço" : "Produto"} <span className="text-rose-600">*</span></th><th>Detalhes do item</th><th className="w-[110px]">Quantidade <span className="text-rose-600">*</span></th>
+              <th className="w-[150px]">Valor unitário <span className="text-rose-600">*</span></th><th className="w-[120px]">Desconto (%)</th><th className="w-[130px] text-right">Total</th><th className="w-10" /></tr></thead>
+            <tbody>{items.map((item) => {
+              const updateRow = (patch: Partial<typeof item>) => setItems((current) => current.map((row) => row.rowId === item.rowId ? { ...row, ...patch } : row));
+              return <tr key={item.rowId}>
+                <td><ErpAsyncCatalogSelect
+                  creatable
+                  type={tipoCompra}
+                  value={item.itemId}
+                  selectedLabel={itemCatalog.find((catalogItem) => catalogItem.id === item.itemId)?.nome}
+                  onChange={(value, record) => {
+                    setCatalogs((current) => {
+                      const key = tipoCompra === "produto" ? "products" : "services";
+                      return { ...current, [key]: [record as CatalogItem, ...current[key].filter((catalogItem) => catalogItem.id !== record.id)] };
+                    });
+                    selectItem(item.rowId, value, record);
+                  }}
+                /></td>
+                <td><input className="erp-field" value={item.detalhes} placeholder="Opcional" onChange={(event) => updateRow({ detalhes: event.target.value })} /></td>
+                <td><ErpMoneyInput aria-label="Quantidade" className="erp-field text-right" value={item.quantidade} onValue={(quantidade) => updateRow({ quantidade })} /></td>
+                <td><div className="erp-field-money"><span>R$</span><ErpMoneyInput aria-label="Valor unitário" className="erp-field text-right" value={item.valorUnitario} onValue={(valorUnitario) => updateRow({ valorUnitario })} /></div></td>
+                <td><ErpMoneyInput aria-label="Desconto (%)" className="erp-field text-right" value={item.percentualDesconto} onValue={(percentualDesconto) => updateRow({ percentualDesconto })} /></td>
+                <td className="pt-4 text-right font-medium tabular-nums">{formatCurrency((Number(item.quantidade) || 0) * (Number(item.valorUnitario) || 0) * (1 - (Number(item.percentualDesconto) || 0) / 100))}</td>
+                <td><button type="button" aria-label="Remover linha" title="Remover linha" disabled={items.length === 1} className="mt-2.5 text-[#5f6670] disabled:opacity-30" onClick={() => setItems((current) => current.filter((row) => row.rowId !== item.rowId))}><Trash2 className="size-4" /></button></td>
+              </tr>;
+            })}</tbody>
+          </table></div>
+          <button type="button" className="mt-3 inline-flex items-center gap-1 text-[14px] font-medium text-[#1f6feb]" onClick={() => setItems((current) => [...current, { ...newItem(), kind: tipoCompra }])}><Plus className="size-4" />Adicionar item</button>
+        </ErpFormSection>
 
-            <section className="grid gap-4 rounded-md bg-white px-4 py-4 shadow-[0_0_0_1px_#e6e9ee] md:px-5">
-              <div className="flex items-center justify-between">
-                <h2 className="border-b border-[#e6e9ee] pb-3 text-[17px] font-semibold text-[#1f2328]">
-                  Informações de pagamento
-                </h2>
-                <div className="flex items-center gap-2">
-                  <Label htmlFor="gera-financeiro">Gerar financeiro</Label>
-                  <Switch
-                    id="gera-financeiro"
-                    checked={geraFinanceiro}
-                    onCheckedChange={setGeraFinanceiro}
-                  />
-                </div>
-              </div>
-              {geraFinanceiro && total > 0 ? (
-                <>
-                  <div className="grid gap-4 md:grid-cols-3">
+        <ErpFormSection title="Valor">
+          <div className="mb-4 grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
+            <FieldInput label="Desconto" value={desconto} onChange={setDesconto} type="money" />
+            <FieldInput label="Frete" value={frete} onChange={setFrete} type="money" />
+            <FieldInput label="Seguro" value={seguro} onChange={setSeguro} type="money" />
+            <FieldInput label="Outras despesas" value={outrasDespesas} onChange={setOutrasDespesas} type="money" />
+            <FieldInput label="Impostos retidos" value={impostosRetidos} onChange={setImpostosRetidos} type="money" />
+          </div>
+          <ErpFormTotals title="Total da compra" items={[
+            { label: 'Itens (R$)', value: formatCurrency(subtotal) }, { label: 'Total líquido (R$)', value: formatCurrency(total), tone: 'strong' },
+          ]} />
+        </ErpFormSection>
+
+        <ErpFormSection title="Informações de pagamento" aside={<ErpFormToggle label="Gerar financeiro" checked={geraFinanceiro} onChange={setGeraFinanceiro} />}>
+          {geraFinanceiro && total > 0 ? <>
+            <ErpFormGrid cols={3}>
                     <FieldSelect
                       label="Forma de pagamento"
                       value={metodoPagamentoId}
@@ -294,87 +186,25 @@ export function PurchaseEditorDialog({ catalogs, setCatalogs, editorOpen, setEdi
                         item.nome,
                       ])}
                     />
-                    <div className="grid gap-2">
-                      <Label>Quantidade de parcelas</Label>
-                      <Input
-                        type="number"
-                        min="1"
-                        max="48"
-                        value={installments.length}
-                        onChange={(event) =>
-                          changeInstallmentCount(Number(event.target.value))
-                        }
-                      />
-                    </div>
-                  </div>
-                  <div className="grid gap-2">
-                    {installments.map((installment, index) => (
-                      <div
-                        key={installment.numero}
-                        className="grid gap-2 md:grid-cols-[90px_180px_180px_1fr]"
-                      >
-                        <Input
-                          value={`${installment.numero}/${installments.length}`}
-                          disabled
-                        />
-                        <Input
-                          type="date"
-                          value={installment.vencimento}
-                          onChange={(event) =>
-                            setInstallments((current) =>
-                              current.map((row, rowIndex) =>
-                                rowIndex === index
-                                  ? { ...row, vencimento: event.target.value }
-                                  : row,
-                              ),
-                            )
-                          }
-                        />
-                        <Input
-                          type="number"
-                          step="0.01"
-                          value={installment.valor}
-                          onChange={(event) =>
-                            setInstallments((current) =>
-                              current.map((row, rowIndex) =>
-                                rowIndex === index
-                                  ? { ...row, valor: event.target.value }
-                                  : row,
-                              ),
-                            )
-                          }
-                        />
-                        <Input
-                          value={installment.observacoes}
-                          placeholder="Observações da parcela"
-                          onChange={(event) =>
-                            setInstallments((current) =>
-                              current.map((row, rowIndex) =>
-                                rowIndex === index
-                                  ? { ...row, observacoes: event.target.value }
-                                  : row,
-                              ),
-                            )
-                          }
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </>
-              ) : (
-                <p className="text-sm text-gray-500">
-                  {geraFinanceiro ? 'As parcelas aparecem aqui depois que você adicionar os itens com valor.' : 'Esta compra não criará lançamento financeiro.'}
-                </p>
-              )}
-            </section>
-            <section className="grid gap-2 rounded-md bg-white px-4 py-4 shadow-[0_0_0_1px_#e6e9ee] md:px-5">
-              <Label>Observações complementares</Label>
-              <Textarea
-                value={observacoes}
-                className="min-h-24"
-                onChange={(event) => setObservacoes(event.target.value)}
-              />
-            </section>
+              <ErpFormField label="Quantidade de parcelas"><input type="number" min="1" max="48" className="erp-field" value={installments.length} onChange={(event) => changeInstallmentCount(Number(event.target.value))} /></ErpFormField>
+            </ErpFormGrid>
+            <div className="mt-4 overflow-x-auto"><table className="erp-items-table min-w-[640px]">
+              <thead><tr><th className="w-20">Parcela</th><th className="w-44">Vencimento</th><th className="w-40">Valor</th><th>Observações da parcela</th></tr></thead>
+              <tbody>{installments.map((installment, index) => {
+                const updateRow = (patch: Partial<typeof installment>) => setInstallments((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, ...patch } : row));
+                return <tr key={installment.numero}>
+                  <td className="pt-4">{installment.numero}/{installments.length}</td>
+                  <td><input type="date" aria-label={`Vencimento da parcela ${index + 1}`} className="erp-field" value={installment.vencimento} onChange={(event) => updateRow({ vencimento: event.target.value })} /></td>
+                  <td><ErpMoneyInput aria-label={`Valor da parcela ${index + 1}`} className="erp-field text-right" value={installment.valor} onValue={(valor) => updateRow({ valor })} /></td>
+                  <td><input aria-label={`Observações da parcela ${index + 1}`} className="erp-field" value={installment.observacoes} placeholder="Opcional" onChange={(event) => updateRow({ observacoes: event.target.value })} /></td>
+                </tr>;
+              })}</tbody>
+            </table></div>
+          </> : <p className="text-[14px] text-[#5f6670]">{geraFinanceiro ? 'As parcelas aparecem aqui depois que você adicionar os itens com valor.' : 'Esta compra não criará lançamento financeiro.'}</p>}
+        </ErpFormSection>
+        <ErpFormSection title="Observações">
+          <ErpFormField label="Observações complementares"><textarea className="erp-field min-h-24" value={observacoes} onChange={(event) => setObservacoes(event.target.value)} /></ErpFormField>
+        </ErpFormSection>
         <ErpFormSection title="Anexo" collapsible defaultOpen={false}>
           <ErpFormField label="Arquivo" hint="Imagem ou PDF (nota, pedido, orçamento do fornecedor). Enviado ao salvar."><input type="file" accept="image/*,application/pdf" onChange={event => setAttachment(event.target.files?.[0] ?? null)} />{attachment ? <span className="text-[13px]">{attachment.name}</span> : null}</ErpFormField>
         </ErpFormSection>

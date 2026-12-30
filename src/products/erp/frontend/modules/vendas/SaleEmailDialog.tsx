@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Loader2 } from 'lucide-react'
 
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/products/erp/frontend/components/FormDialog'
 import { DialogActions, DialogError, Field, erpJson, errorMessage, inputClass } from './commercialUi'
 
 type Draft = { venda: { numero: string; documento: string }; para: string | null; assunto: string; mensagem: string; anexo: string | null; email_ligado: boolean }

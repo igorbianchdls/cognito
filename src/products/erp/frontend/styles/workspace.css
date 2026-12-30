@@ -261,8 +261,10 @@ tr:hover > .erp-col-actions { background: #fafafa; }
   .erp-kpi { break-inside: avoid; }
 }
 
-/* Formulários em tela cheia (ErpFullForm). */
+/* Formulários: página inteira (ErpFullForm) e janela (FormDialog), com os mesmos campos e botões. */
 .erp-fullform-cancel { height: 40px; padding: 0 18px; border: 1px solid #c9ced4; border-radius: 6px; background: #f6f8fb; color: #1f4f9a; font-size: 14px; font-weight: 600; }
+.erp-fullform-cancel, .erp-fullform-save { white-space: nowrap; }
+.erp-fullform-cancel:disabled { opacity: .55; }
 .erp-fullform-cancel:hover { background: #eaf1fb; }
 .erp-fullform-save { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 20px; border-radius: 6px; background: #1a8a3c; color: #fff; font-size: 14px; font-weight: 600; }
 .erp-fullform-save:hover { background: #157432; }
@@ -277,3 +279,22 @@ textarea.erp-field { height: auto; min-height: 72px; padding: 8px 12px; }
 .erp-items-table { width: 100%; border-collapse: separate; border-spacing: 0; }
 .erp-items-table th { background: #f1f4f8; padding: 10px 8px; text-align: left; font-size: 13px; font-weight: 600; color: #3d434a; }
 .erp-items-table td { padding: 8px; vertical-align: top; border-bottom: 1px solid #eef0f3; }
+/* A regra acima vence as classes do Tailwind: número à direita e texto alinhado com o meio do campo ao lado. */
+.erp-items-table tbody th { background: none; border-bottom: 1px solid #eef0f3; font-weight: 500; }
+.erp-items-table th.text-right { text-align: right; }
+.erp-items-table td.pt-4 { padding-top: 17px; }
+
+/* Peças do sistema dentro dos formulários: campo branco com borda, escolha azul e botão principal verde. */
+:is(.erp-dialog, .erp-fullform) :is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"], select, textarea) { border: 1px solid #c9ced4; background-color: #fff; box-shadow: none; }
+:is(.erp-dialog, .erp-fullform) :is([data-slot="input"], [data-slot="textarea"], select, textarea):focus { outline: 2px solid #1f6feb33; border-color: #1f6feb; }
+:is(.erp-dialog, .erp-fullform) :is([data-slot="input"], [data-slot="textarea"], select, textarea):disabled { background-color: #f1f4f8; }
+:is(.erp-dialog, .erp-fullform) button[role="switch"][data-state="checked"] { background-color: #1f6feb; }
+/* !important: o globals.css pinta .bg-primary com !important. */
+.erp-dialog [data-slot="button"].bg-primary { background-color: #1a8a3c !important; color: #fff !important; }
+.erp-dialog [data-slot="button"].bg-primary:hover { background-color: #157432 !important; }
+/* Mesmo rótulo do ErpFormField. */
+.erp-dialog :is(label[class*="leading-none"], label > span[class*="leading-none"], label > span.text-xs.font-medium) { font-size: 13px; font-weight: 400; color: #3d434a; }
+.erp-dialog-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.erp-dialog-actions > :first-child:not(:last-child) { margin-right: auto; }
+.erp-dialog-actions > [data-slot="button"].bg-background { border-color: #c9ced4; background-color: #f6f8fb; color: #1f4f9a; box-shadow: none; }
+.erp-dialog-actions > [data-slot="button"].bg-background:hover { background-color: #eaf1fb; }

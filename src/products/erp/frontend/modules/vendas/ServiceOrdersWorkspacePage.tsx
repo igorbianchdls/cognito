@@ -1,6 +1,6 @@
 "use client";
 import { ErpDocumentDetailsDialog } from '../../components/ErpDocumentDetailsDialog';
-import { ErpMoneyInput } from '@/products/erp/frontend/components/ErpFullForm';
+import { ErpFormField, ErpFormGrid, ErpFormSection, ErpFormTotals, ErpFullForm, ErpMoneyInput } from '@/products/erp/frontend/components/ErpFullForm';
 import { ErpCommercialDocumentButtons } from '../../components/ErpCommercialDocumentButtons';
 import { ErpPagination } from '../../components/ErpPagination';
 import { ErpHistoryPanel } from '@/products/erp/frontend/components/ErpHistoryPanel';
@@ -20,9 +20,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+} from "@/products/erp/frontend/components/FormDialog";
 import {
   Table,
   TableBody,
@@ -31,7 +29,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Textarea } from "@/components/ui/textarea";
 import { useErpAccess } from "@/products/erp/frontend/hooks/useErpAccess";
 import { ErpStatusBadge, ErpWorkspaceHeader } from "@/products/erp/frontend/components/ErpWorkspaceChrome";
 import { ErpActionBar, ErpEmptyState, ErpRowActions, ErpFilterBar, ErpMonthField, ErpSearchField, monthBounds, type ErpFilterValues, type ErpMoreFilter } from "@/products/erp/frontend/components/ErpListControls";
@@ -351,7 +348,7 @@ export function ServiceOrdersWorkspacePage() {
         <ErpSearchField value={query} onChange={value => { setQuery(value); setPage(1); }} placeholder="Número, cliente ou equipamento" />
       </ErpFilterBar>
       <div className="erp-tablebar"><span>{recordCount ? (page - 1) * 50 + 1 : 0}–{Math.min(page * 50, recordCount)} de {recordCount}</span></div>
-      {error ? (
+      {error && !editorOpen ? (
         <div role="alert" className="mx-5 mt-4 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 md:mx-8 lg:mx-10">
           {error}
         </div>
@@ -425,201 +422,88 @@ export function ServiceOrdersWorkspacePage() {
 
       <div className="px-5 py-3 md:px-8 lg:px-10"><ErpPagination page={page} pageSize={50} total={recordCount} onPageChange={setPage}/></div>
 
-      <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
-        <DialogContent className="h-[92vh] max-w-[min(1060px,96vw)] overflow-hidden p-0">
-          <DialogHeader className="border-b px-6 py-4">
-            <DialogTitle>{editing ? "Editar ordem de serviço" : "Nova ordem de serviço"}</DialogTitle>
-          </DialogHeader>
-          <div className="overflow-y-auto px-6 py-5">
-            <div className="grid gap-6">
-              <section className="grid gap-4">
-                <h2 className="text-sm font-semibold">Atendimento</h2>
-                <div className="grid gap-4 md:grid-cols-4">
-                  <ErpAsyncCatalogSelect
-                    label="Cliente *"
-                    type="cliente"
-                    value={clienteId}
-                    onChange={(value, record) => {
-                      setClienteId(value);
-                      setCatalogs((current) => ({ ...current, customers: [record as Option, ...current.customers.filter((item) => item.id !== record.id)] }));
-                    }}
-                    selectedLabel={catalogs.customers.find((item) => item.id === clienteId)?.nome}
-                  />
-                  <SelectField
-                    label="Responsável"
-                    value={responsavelId}
-                    onChange={setResponsavelId}
-                    options={catalogs.responsibles}
-                  />
-                  <InputField
-                    label="Início"
-                    type="date"
-                    value={dataInicio}
-                    onChange={setDataInicio}
-                  />
-                  <InputField
-                    label="Previsão"
-                    type="date"
-                    value={previsao}
-                    onChange={setPrevisao}
-                  />
-                  <InputField
-                    label="Equipamento"
-                    value={equipamento}
-                    onChange={setEquipamento}
-                  />
-                  <InputField label="Marca" value={marca} onChange={setMarca} />
-                  <InputField
-                    label="Modelo"
-                    value={modelo}
-                    onChange={setModelo}
-                  />
-                  <InputField
-                    label="Número de serie"
-                    value={serie}
-                    onChange={setSerie}
-                  />
-                </div>
-                <div className="grid gap-4 md:grid-cols-2">
-                  <TextField
-                    label="Problema informado"
-                    value={problema}
-                    onChange={setProblema}
-                  />
-                  <TextField
-                    label="Diagnostico"
-                    value={diagnostico}
-                    onChange={setDiagnostico}
-                  />
-                </div>
-              </section>
-              <section className="grid gap-3 border-t pt-5">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-semibold">Produtos e serviços</h2>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      setItems((current) => [...current, newItem()])
-                    }
-                  >
-                    <Plus className="size-4" />
-                    Adicionar
-                  </Button>
-                </div>
-                {items.map((item) => {
-                  const options =
-                    item.tipo === "produto"
-                      ? catalogs.products
-                      : catalogs.services;
-                  return (
-                    <div
-                      key={item.rowId}
-                      className="grid gap-2 rounded-md bg-gray-50 p-3 md:grid-cols-[120px_2fr_100px_130px_130px_40px]"
-                    >
-                      <select
-                        className="h-10 rounded-md bg-white px-2 text-sm"
-                        value={item.tipo}
-                        onChange={(event) =>
-                          setItems((current) =>
-                            current.map((row) =>
-                              row.rowId === item.rowId
-                                ? {
-                                    ...newItem(),
-                                    rowId: row.rowId,
-                                    tipo: event.target.value as
-                                      | "produto"
-                                      | "servico",
-                                  }
-                                : row,
-                            ),
-                          )
-                        }
-                      >
-                        <option value="servico">Servico</option>
-                        <option value="produto">Produto</option>
-                      </select>
-                      <ErpAsyncCatalogSelect
-                        type={item.tipo}
-                        value={item.itemId}
-                        selectedLabel={options.find((option) => option.id === item.itemId)?.nome}
-                        onChange={(value, record) => {
-                          setCatalogs((current) => {
-                            const key = item.tipo === "produto" ? "products" : "services";
-                            return { ...current, [key]: [record as Option, ...current[key].filter((option) => option.id !== record.id)] };
-                          });
-                          selectItem(item.rowId, value, record);
-                        }}
-                      />
-                      {(["quantidade", "valor", "desconto"] as const).map(
-                        (key) => (
-                          <ErpMoneyInput
-                            key={key}
-                            title={key}
-                            aria-label={key === "quantidade" ? "Quantidade" : key === "valor" ? "Valor unitário" : "Desconto"}
-                            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-right text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                            value={item[key]}
-                            onValue={(value) =>
-                              setItems((current) =>
-                                current.map((row) =>
-                                  row.rowId === item.rowId
-                                    ? { ...row, [key]: value }
-                                    : row,
-                                ),
-                              )
-                            }
-                          />
-                        ),
-                      )}
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        disabled={items.length === 1}
-                        title="Remover"
-                        onClick={() =>
-                          setItems((current) =>
-                            current.filter((row) => row.rowId !== item.rowId),
-                          )
-                        }
-                      >
-                        <Trash2 className="size-4" />
-                      </Button>
-                    </div>
-                  );
-                })}
-                <div className="text-right">
-                  <span className="text-xs text-gray-500">Total previsto</span>
-                  <p className="text-xl font-semibold">
-                    {formatErpCurrency(total)}
-                  </p>
-                </div>
-              </section>
-              <section className="grid gap-4 border-t pt-5 md:grid-cols-2">
-                <TextField
-                  label="Observações para o cliente"
-                  value={observacoesPublicas}
-                  onChange={setObservacoesPublicas}
-                />
-                <TextField
-                  label="Observações internas"
-                  value={observacoesInternas}
-                  onChange={setObservacoesInternas}
-                />
-              </section>
-            </div>
-          </div>
-          <div className="flex justify-end gap-2 border-t px-6 py-4">
-            <Button variant="outline" onClick={() => setEditorOpen(false)}>
-              Cancelar
-            </Button>
-            <label className="text-sm">Desconto geral<ErpMoneyInput className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-right text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50" value={generalDiscount} onValue={setGeneralDiscount}/></label>
-            <Button disabled={saving || !canManage} onClick={() => void save()}>
-              {saving ? <Loader2 className="size-4 animate-spin" /> : null}
-              Salvar ordem
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <ErpFullForm open={editorOpen} onOpenChange={setEditorOpen} title={editing ? "Editar ordem de serviço" : "Nova ordem de serviço"}
+        saving={saving} saveDisabled={!canManage} error={error} enterSaves={false} onSubmit={save} saveLabel="Salvar ordem">
+        <ErpFormSection title="Atendimento">
+          <ErpFormGrid>
+            <ErpFormField label="Cliente" required span={2}>
+              <ErpAsyncCatalogSelect
+                type="cliente"
+                value={clienteId}
+                onChange={(value, record) => {
+                  setClienteId(value);
+                  setCatalogs((current) => ({ ...current, customers: [record as Option, ...current.customers.filter((item) => item.id !== record.id)] }));
+                }}
+                selectedLabel={catalogs.customers.find((item) => item.id === clienteId)?.nome}
+              />
+            </ErpFormField>
+            <ErpFormField label="Responsável" span={2}><select className="erp-field" value={responsavelId} onChange={(event) => setResponsavelId(event.target.value)}>
+              <option value="">Selecione</option>{catalogs.responsibles.map((option) => <option key={option.id} value={option.id}>{option.nome}</option>)}</select></ErpFormField>
+            <ErpFormField label="Início"><input type="date" className="erp-field" value={dataInicio} onChange={(event) => setDataInicio(event.target.value)} /></ErpFormField>
+            <ErpFormField label="Previsão"><input type="date" className="erp-field" value={previsao} onChange={(event) => setPrevisao(event.target.value)} /></ErpFormField>
+          </ErpFormGrid>
+        </ErpFormSection>
+
+        <ErpFormSection title="Equipamento">
+          <ErpFormGrid>
+            <ErpFormField label="Equipamento"><input className="erp-field" value={equipamento} onChange={(event) => setEquipamento(event.target.value)} /></ErpFormField>
+            <ErpFormField label="Marca"><input className="erp-field" value={marca} onChange={(event) => setMarca(event.target.value)} /></ErpFormField>
+            <ErpFormField label="Modelo"><input className="erp-field" value={modelo} onChange={(event) => setModelo(event.target.value)} /></ErpFormField>
+            <ErpFormField label="Número de série"><input className="erp-field" value={serie} onChange={(event) => setSerie(event.target.value)} /></ErpFormField>
+            <ErpFormField label="Problema informado" span={2}><textarea className="erp-field min-h-24" value={problema} onChange={(event) => setProblema(event.target.value)} /></ErpFormField>
+            <ErpFormField label="Diagnóstico" span={2}><textarea className="erp-field min-h-24" value={diagnostico} onChange={(event) => setDiagnostico(event.target.value)} /></ErpFormField>
+          </ErpFormGrid>
+        </ErpFormSection>
+
+        <ErpFormSection title="Produtos e serviços">
+          <div className="overflow-x-auto"><table className="erp-items-table min-w-[860px]">
+            <thead><tr><th className="w-[130px]">Tipo</th><th>Produtos/Serviços <span className="text-rose-600">*</span></th><th className="w-[110px]">Quantidade <span className="text-rose-600">*</span></th>
+              <th className="w-[150px]">Valor unitário <span className="text-rose-600">*</span></th><th className="w-[120px]">Desconto (R$)</th><th className="w-[130px] text-right">Total</th><th className="w-10" /></tr></thead>
+            <tbody>{items.map((item) => {
+              const options = item.tipo === "produto" ? catalogs.products : catalogs.services;
+              const updateRow = (patch: Partial<OrderItem>) => setItems((current) => current.map((row) => row.rowId === item.rowId ? { ...row, ...patch } : row));
+              return <tr key={item.rowId}>
+                <td><select aria-label="Tipo do item" className="erp-field" value={item.tipo} onChange={(event) => updateRow({ ...newItem(), rowId: item.rowId, tipo: event.target.value as "produto" | "servico" })}>
+                  <option value="servico">Serviço</option><option value="produto">Produto</option></select></td>
+                <td><ErpAsyncCatalogSelect
+                  type={item.tipo}
+                  value={item.itemId}
+                  selectedLabel={options.find((option) => option.id === item.itemId)?.nome}
+                  onChange={(value, record) => {
+                    setCatalogs((current) => {
+                      const key = item.tipo === "produto" ? "products" : "services";
+                      return { ...current, [key]: [record as Option, ...current[key].filter((option) => option.id !== record.id)] };
+                    });
+                    selectItem(item.rowId, value, record);
+                  }}
+                /></td>
+                <td><ErpMoneyInput aria-label="Quantidade" className="erp-field text-right" value={item.quantidade} onValue={(quantidade) => updateRow({ quantidade })} /></td>
+                <td><div className="erp-field-money"><span>R$</span><ErpMoneyInput aria-label="Valor unitário" className="erp-field text-right" value={item.valor} onValue={(valor) => updateRow({ valor })} /></div></td>
+                <td><ErpMoneyInput aria-label="Desconto" className="erp-field text-right" value={item.desconto} onValue={(desconto) => updateRow({ desconto })} /></td>
+                <td className="pt-4 text-right font-medium tabular-nums">{formatErpCurrency(itemTotal(item))}</td>
+                <td><button type="button" aria-label="Remover item" title="Remover" disabled={items.length === 1} className="mt-2.5 text-[#5f6670] disabled:opacity-30" onClick={() => setItems((current) => current.filter((row) => row.rowId !== item.rowId))}><Trash2 className="size-4" /></button></td>
+              </tr>;
+            })}</tbody>
+          </table></div>
+          <button type="button" className="mt-3 inline-flex items-center gap-1 text-[14px] font-medium text-[#1f6feb]" onClick={() => setItems((current) => [...current, newItem()])}><Plus className="size-4" />Adicionar item</button>
+        </ErpFormSection>
+
+        <ErpFormSection title="Valor">
+          <ErpFormField label="Desconto geral" className="mb-4 w-48"><div className="erp-field-money"><span>R$</span><ErpMoneyInput aria-label="Desconto geral" className="erp-field text-right" value={generalDiscount} onValue={setGeneralDiscount} /></div></ErpFormField>
+          <ErpFormTotals title="Total previsto" items={[
+            { label: "Itens (R$)", value: formatErpCurrency(sumMoney(items.map(itemTotal))) },
+            { label: "Desconto (R$)", value: formatErpCurrency(Number(generalDiscount) || 0), tone: "danger" },
+            { label: "Total líquido (R$)", value: formatErpCurrency(total), tone: "strong" },
+          ]} />
+        </ErpFormSection>
+
+        <ErpFormSection title="Observações">
+          <ErpFormGrid cols={2}>
+            <ErpFormField label="Observações para o cliente"><textarea className="erp-field min-h-24" value={observacoesPublicas} onChange={(event) => setObservacoesPublicas(event.target.value)} /></ErpFormField>
+            <ErpFormField label="Observações internas"><textarea className="erp-field min-h-24" value={observacoesInternas} onChange={(event) => setObservacoesInternas(event.target.value)} /></ErpFormField>
+          </ErpFormGrid>
+        </ErpFormSection>
+      </ErpFullForm>
 
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
         <DialogContent className="max-w-[min(900px,96vw)]">
@@ -680,77 +564,11 @@ export function ServiceOrdersWorkspacePage() {
   );
 }
 
-function InputField({
-  label,
-  value,
-  onChange,
-  type = "text",
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  type?: string;
-}) {
-  return (
-    <div className="grid gap-2">
-      <Label>{label}</Label>
-      <Input
-        type={type}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      />
-    </div>
-  );
+// Total da linha; enquanto a pessoa digita um valor incompleto, mostra zero (a conferência é ao salvar).
+function itemTotal(item: OrderItem) {
+  try { return Number(item.quantidade) > 0 ? lineTotal(item.quantidade, item.valor, item.desconto || 0) : 0; } catch { return 0; }
 }
-function SelectField({
-  label,
-  value,
-  onChange,
-  options,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: Option[];
-}) {
-  return (
-    <div className="grid gap-2">
-      <Label>{label}</Label>
-      <select
-        className="h-10 rounded-md bg-gray-50 px-3 text-sm"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        <option value="">Selecione</option>
-        {options.map((option) => (
-          <option key={option.id} value={option.id}>
-            {option.nome}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
-}
-function TextField({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <div className="grid gap-2">
-      <Label>{label}</Label>
-      <Textarea
-        className="min-h-24"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      />
-    </div>
-  );
-}
+const DETAIL_COLUMNS: Record<string, string> = { descricao: 'Descrição', quantidade: 'Quantidade', valor_unitario: 'Valor unitário', desconto: 'Desconto', total: 'Total' };
 function SimpleTable({
   title,
   rows,
@@ -758,7 +576,7 @@ function SimpleTable({
   title: string;
   rows: Record<string, unknown>[];
 }) {
-  const columns=['descricao','quantidade','valor_unitario','desconto','total'].filter(key=>rows.some(row=>row[key]!==undefined));
+  const columns=Object.keys(DETAIL_COLUMNS).filter(key=>rows.some(row=>row[key]!==undefined));
   return rows.length ? (
     <section>
       <h3 className="mb-2 text-sm font-semibold">{title}</h3>
@@ -768,7 +586,7 @@ function SimpleTable({
             <TableRow>
               {columns.map((column) => (
                 <TableHead key={column}>
-                  {column.replaceAll("_", " ")}
+                  {DETAIL_COLUMNS[column]}
                 </TableHead>
               ))}
             </TableRow>

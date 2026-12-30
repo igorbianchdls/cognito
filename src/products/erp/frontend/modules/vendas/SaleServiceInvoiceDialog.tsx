@@ -6,9 +6,7 @@ import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 
-import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { ErpFormField, ErpFormGrid, ErpMoneyInput } from '@/products/erp/frontend/components/ErpFullForm'
+import { ErpFormField, ErpFormGrid, ErpFormSection, ErpFormTotals, ErpFullForm, ErpMoneyInput } from '@/products/erp/frontend/components/ErpFullForm'
 import { ErpStatusBadge } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { ErpRequestError } from '@/products/erp/frontend/services/erpProfessionalClient'
 import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone'
@@ -86,15 +84,16 @@ export function SaleServiceInvoiceDialog({ sale, note, canManage, onClose, onCha
     finally { setBusy(false); onChanged() }
   }
 
-  return <Dialog open onOpenChange={open => { if (!open && !busy) onClose() }}><DialogContent className="erp-fullform max-h-[92vh] max-w-3xl overflow-y-auto">
-    <DialogHeader><DialogTitle>NFS-e da venda {sale.numero}</DialogTitle></DialogHeader>
+  return <ErpFullForm open onOpenChange={open => { if (!open && !busy) onClose() }} title={`NFS-e da venda ${sale.numero}`} saving={busy} enterSaves={false} onSubmit={issue}
+    saveLabel={editable && form ? (real || !info ? 'Emitir NFS-e' : 'Emitir NFS-e (simulação)') : null} cancelLabel={current?.status === 'emitida' ? 'Fechar' : 'Voltar'}
+    footerExtra={current ? <Link className="erp-linkbtn text-[14px]" href={`/erp/vendas/notas-fiscais?nota_id=${current.id}`}>Abrir a nota completa</Link> : null}>
     {!form ? error ? null : <div className="py-14 text-center"><Loader2 className="mx-auto size-5 animate-spin" /></div> : <>
       {current && !['rascunho'].includes(current.status) ? <p className="flex items-center gap-2 text-[14px]"><strong>{current.status === 'emitida' || current.status === 'cancelada' ? `NFS-e ${current.numero}` : 'NFS-e'}</strong><ErpStatusBadge status={current.status} label={noteStatusLabel(current.status)} tone={noteStatusTone(current.status)} /></p> : null}
       {info ? <p className={`rounded-md border px-3 py-2 text-[13px] ${!real ? 'border-amber-200 bg-amber-50 text-amber-900' : production ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-sky-200 bg-sky-50 text-sky-900'}`}>
         {!real ? `${SIMULATION_NOTICE}. Para emitir de verdade, ligue a emissão em Configurações › Notas fiscais.` : production ? 'Emissão real: depois de emitida, a nota tem validade fiscal.' : 'Homologação: nota de teste, sem validade fiscal.'}</p> : null}
       {editable && info?.avisos.length ? <ul className="grid gap-1 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-900">{info.avisos.map(item => <li key={item}>{item}</li>)}</ul> : null}
-      <fieldset disabled={!editable || busy} className="grid gap-4">
-        <ErpFormGrid cols={3}>
+      <fieldset disabled={!editable || busy} className="grid min-w-0 gap-4">
+        <ErpFormSection title="Dados da nota"><ErpFormGrid cols={3}>
           <ErpFormField label="Cliente"><p className="pt-2 text-[14px] font-medium">{sale.cliente}</p></ErpFormField>
           <ErpFormField label="Competência" required><input type="date" className="erp-field" value={form.data_competencia} onChange={event => change('data_competencia', event.target.value)} /></ErpFormField>
           {info?.municipio && info.municipio.codigo === form.codigo_municipio_prestacao
@@ -103,23 +102,18 @@ export function SaleServiceInvoiceDialog({ sale, note, canManage, onClose, onCha
           {mei ? <p className="text-[13px] text-[#5f6670] md:col-span-3">MEI: a nota não destaca ISS. O imposto já está no DAS mensal.</p> : <>
             <ErpFormField label="Alíquota de ISS (%)"><ErpMoneyInput className="erp-field text-right" value={form.aliquota_iss} onValue={value => change('aliquota_iss', Number(value))} /></ErpFormField>
             <label className="flex items-center gap-2 self-end pb-2.5 text-[14px] md:col-span-2"><input type="checkbox" checked={form.iss_retido} onChange={event => change('iss_retido', event.target.checked)} />ISS retido pelo cliente (só empresa)</label></>}
-        </ErpFormGrid>
-        <div className="grid gap-3"><p className="text-[14px] font-semibold">Serviços da venda</p>{form.itens.map((item, index) => <div key={index} className="grid items-end gap-3 rounded-md border border-[#e6e9ee] p-3 sm:grid-cols-[1fr_auto]">
+        </ErpFormGrid></ErpFormSection>
+        <ErpFormSection title="Serviços da venda"><div className="grid gap-3">{form.itens.map((item, index) => <div key={index} className="grid items-end gap-3 rounded-md border border-[#e6e9ee] p-3 sm:grid-cols-[1fr_auto]">
           <ErpFormField label="Descrição do serviço"><input className="erp-field" maxLength={1000} value={item.descricao} onChange={event => change('itens', form.itens.map((row, i) => i === index ? { ...row, descricao: event.target.value } : row))} /></ErpFormField>
-          <p className="pb-2 text-right text-[14px] tabular-nums">{Number(item.quantidade).toLocaleString('pt-BR')} × {currency(item.valor_unitario)}{item.desconto ? ` − ${currency(item.desconto)}` : ''}</p></div>)}</div>
-        <details className="rounded-md border border-[#e6e9ee] px-3 py-2"><summary className="cursor-pointer text-[14px] font-medium">Retenções federais (cliente empresa)</summary>
-          <div className="mt-3 grid gap-3 sm:grid-cols-5">{FEDERAL.map(([key, label]) => <ErpFormField key={key} label={`${label} (%)`}><ErpMoneyInput className="erp-field text-right" value={form.retencoes_federais?.[key] ?? ''} onValue={value => change('retencoes_federais', { ...form.retencoes_federais, [key]: value ? Number(value) : undefined })} /></ErpFormField>)}</div></details>
-        <ErpFormField label="Observações"><textarea className="erp-field" maxLength={2000} value={form.observacoes} onChange={event => change('observacoes', event.target.value)} /></ErpFormField>
+          <p className="pb-2 text-right text-[14px] tabular-nums">{Number(item.quantidade).toLocaleString('pt-BR')} × {currency(item.valor_unitario)}{item.desconto ? ` − ${currency(item.desconto)}` : ''}</p></div>)}</div></ErpFormSection>
+        <ErpFormSection title="Retenções federais (cliente empresa)" collapsible defaultOpen={false}>
+          <div className="grid gap-3 sm:grid-cols-5">{FEDERAL.map(([key, label]) => <ErpFormField key={key} label={`${label} (%)`}><ErpMoneyInput className="erp-field text-right" value={form.retencoes_federais?.[key] ?? ''} onValue={value => change('retencoes_federais', { ...form.retencoes_federais, [key]: value ? Number(value) : undefined })} /></ErpFormField>)}</div></ErpFormSection>
+        <ErpFormSection title="Observações"><ErpFormField label="Texto que sai na nota"><textarea className="erp-field" maxLength={2000} value={form.observacoes} onChange={event => change('observacoes', event.target.value)} /></ErpFormField></ErpFormSection>
       </fieldset>
-      {totals ? <dl className="grid grid-cols-2 gap-3 rounded-md bg-[#f1f4f8] px-4 py-3 text-[13px] sm:grid-cols-4">{[['Total', currency(totals.total)], ['ISS', mei ? 'No DAS' : currency(totals.valor_iss)], ['Retido', currency(totals.retencao_iss + totals.retencao_federal)], ['Líquido a receber', currency(totals.valor_liquido)]].map(([label, value]) => <div key={label}><dt className="text-[#5f6670]">{label}</dt><dd className="text-[15px] font-semibold tabular-nums">{value}</dd></div>)}</dl> : null}
+      {totals ? <ErpFormTotals title="Total da nota" items={[{ label: 'Total', value: currency(totals.total) }, { label: 'ISS', value: mei ? 'No DAS' : currency(totals.valor_iss) }, { label: 'Retido', value: currency(totals.retencao_iss + totals.retencao_federal) }, { label: 'Líquido a receber', value: currency(totals.valor_liquido), tone: 'strong' }]} /> : null}
     </>}
     {message ? <p role="status" className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-[14px] text-emerald-900">{message}</p> : null}
     {error ? <p role="alert" className="text-[14px] text-rose-700">{error}</p> : null}
     {issues.length ? <ul className="list-disc rounded-md border border-rose-200 bg-rose-50 py-2 pl-8 pr-3 text-[13px] text-rose-800">{issues.map((item, index) => <li key={index}>{item.mensagem}</li>)}</ul> : null}
-    <div className="flex flex-wrap items-center justify-end gap-3">
-      {current ? <Link className="erp-linkbtn mr-auto text-[14px]" href={`/erp/vendas/notas-fiscais?nota_id=${current.id}`}>Abrir a nota completa</Link> : null}
-      <Button variant="outline" disabled={busy} onClick={onClose}>{current?.status === 'emitida' ? 'Fechar' : 'Voltar'}</Button>
-      {editable && form ? <button type="button" className="erp-fullform-save" disabled={busy} onClick={() => void issue()}>{busy ? <Loader2 className="size-4 animate-spin" /> : null}{real || !info ? 'Emitir NFS-e' : 'Emitir NFS-e (simulação)'}</button> : null}
-    </div>
-  </DialogContent></Dialog>
+  </ErpFullForm>
 }

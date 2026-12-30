@@ -13,7 +13,7 @@ import {
     DialogDescription,
     DialogHeader,
     DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/products/erp/frontend/components/FormDialog";
 import { Input } from "@/components/ui/input";
 
 import type { Dispatch, SetStateAction } from 'react';
@@ -94,7 +94,7 @@ export function PurchaseReceiveDialog({ catalogs, receiveOpen, setReceiveOpen, r
               </div>
             ))}
           </div>
-          <div className="flex justify-end gap-2">
+          <div className="erp-dialog-actions">
             <Button variant="outline" onClick={() => setReceiveOpen(false)}>
               Cancelar
             </Button>

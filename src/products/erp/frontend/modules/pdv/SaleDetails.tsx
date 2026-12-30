@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/products/erp/frontend/components/FormDialog'
 import { ErpStatusBadge } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import type { DevolverVenda, NotaPdv, PedirAutorizacao, TurnoPdv, VendaDoPdv } from '@/products/erp/shared/pdv'
 import { dataHora, endereco, useLista } from '../ecommerce/comum'
@@ -87,7 +87,7 @@ function useAutorizada(acao: (autorizacao?: number) => Promise<string>, onDone: 
   return { pedindo, erro, fazendo, fazer, desistir: () => setPedindo(false) }
 }
 function Rodape({ fazendo, disabled, label, onCancel, onConfirm }: { fazendo: boolean; disabled: boolean; label: string; onCancel: () => void; onConfirm: () => void }) {
-  return <div className="flex justify-end gap-2"><Button variant="outline" disabled={fazendo} onClick={onCancel}>Voltar</Button><Button disabled={fazendo || disabled} onClick={onConfirm}>{fazendo ? <Loader2 className="size-4 animate-spin" /> : null}{label}</Button></div>
+  return <div className="erp-dialog-actions"><Button variant="outline" disabled={fazendo} onClick={onCancel}>Voltar</Button><Button disabled={fazendo || disabled} onClick={onConfirm}>{fazendo ? <Loader2 className="size-4 animate-spin" /> : null}{label}</Button></div>
 }
 
 function Cancelar({ data: { venda, estornos }, metade, supervisor, turnos, onCancel, onDone }: Etapa & { metade: boolean }) {

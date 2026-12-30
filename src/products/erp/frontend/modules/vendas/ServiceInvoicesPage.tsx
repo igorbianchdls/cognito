@@ -5,7 +5,7 @@ import { erpClientMonthStart } from '@/products/erp/frontend/services/erpTimeZon
 import { noteStatusLabel, noteStatusTone } from '@/products/erp/shared/saleNotes'
 import { saleRoute, saleSummaryRoute } from './salesRoutes'
 import { useRouter } from 'next/navigation'
-import { ErpMoneyInput } from '@/products/erp/frontend/components/ErpFullForm';
+import { ErpFormField, ErpFormGrid, ErpFormSection, ErpFormTotals, ErpFullForm, ErpMoneyInput } from '@/products/erp/frontend/components/ErpFullForm';
 import { listKpiCards, type KpiValues } from '@/products/erp/shared/listKpis'
 import {useCallback,useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
@@ -13,7 +13,7 @@ import {FileText,FileCode,Plus,Trash2,Loader2} from 'lucide-react'
 import {Button} from '@/components/ui/button'
 import {Input} from '@/components/ui/input'
 import {Label} from '@/components/ui/label'
-import {Dialog,DialogContent,DialogHeader,DialogTitle} from '@/components/ui/dialog'
+import {Dialog,DialogContent,DialogHeader,DialogTitle} from '@/products/erp/frontend/components/FormDialog'
 import {Table,TableHeader,TableBody,TableHead,TableRow,TableCell} from '@/components/ui/table'
 import {ErpWorkspaceHeader,ErpKpiCards,ErpStatusBadge} from '../../components/ErpWorkspaceChrome'
 import {parseErpResponse,ErpRequestError} from '../../services/erpProfessionalClient'
@@ -125,6 +125,11 @@ export function ServiceInvoicesPage(){
  const mei=fiscal?.regime_tributario==='mei'
  let totals:ReturnType<typeof serviceInvoiceTotals>|null=null;try{totals=serviceInvoiceTotals(mei?{...form,aliquota_iss:0,iss_retido:false}:form)}catch{}
  const change=<K extends keyof ServiceInvoiceInput>(key:K,value:ServiceInvoiceInput[K])=>setForm(current=>({...current,[key]:value}))
+ const realNote=(editing?.modo_operacao??mode.modo)==='real'
+ function reviewNote(){
+  try{serviceInvoiceInputSchema.parse(form);setReview(true);setError('')}
+  catch{const falta=[!form.cliente_id&&'o cliente',!form.data_competencia&&'a competência',!/^\d{7}$/.test(String(form.codigo_municipio_prestacao||''))&&'o local da prestação (cadastre o endereço do cliente ou o município da empresa)',!form.itens?.length&&'ao menos um serviço'].filter(Boolean);setError(falta.length?'Informe '+falta.join(', ')+'.':'Confira os serviços (descrição, quantidade e valor) antes de revisar.')}
+ }
  return <div className="flex min-h-full min-w-0 flex-col bg-white">
   <ErpWorkspaceHeader section="Notas fiscais" title="Notas fiscais de serviço" menuItems={[{label:'Atualizar dados',onSelect:()=>void load()},{label:'Configurar notas fiscais',onSelect:()=>router.push('/configuracoes?secao=notas')}]}/>
   <ErpActionBar actions={[{label:'Nova venda',primary:true,icon:<Plus className="size-4"/>,onClick:()=>router.push(`${saleRoute('venda')}?novo=venda`)},{label:mode.modo==='real'?'Nova nota':'Nova nota simulada',icon:<Plus className="size-4"/>,disabled:busy,onClick:()=>void openEditor()}]}/>
@@ -132,7 +137,7 @@ export function ServiceInvoicesPage(){
   :<div className="border-y border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900 md:px-8 lg:px-10">{SIMULATION_NOTICE}. O DPS é montado e validado como no padrão NFS-e Nacional (ambiente de homologação), sem transmissão externa. <Link href={FISCAL_SETTINGS} className="font-medium underline">Ligar emissão real →</Link></div>}
   {!fiscal&&!loading&&<p className="mx-5 mt-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">Cadastre os dados fiscais da empresa (CNPJ, inscrição municipal, regime e município) para emitir: eles entram como prestador no DPS. <Link href={FISCAL_SETTINGS} className="font-medium underline">Abrir Fiscal e certificado →</Link></p>}
   {!editor&&!action&&issueList}
-  {error&&<p role="alert" className="m-5 rounded-lg border border-red-200 p-3 text-red-700">{error}</p>}
+  {error&&!editor&&<p role="alert" className="m-5 rounded-lg border border-red-200 p-3 text-red-700">{error}</p>}
   {message&&<p role="status" className="px-5 py-3 text-sm">{message}</p>}
   <ErpFilterBar><ErpMonthField month={month} label="Competência" onChange={value=>{setMonth(value);setPage(1)}}/><ErpSearchField value={query} onChange={value=>{setQuery(value);setPage(1)}} placeholder="Número, venda ou cliente"/></ErpFilterBar>
   <ErpKpiCards loading={!kpis} activeId={kpi} onSelect={id=>{setKpi(id);setPage(1)}} cards={listKpiCards('notas',kpis).map(card=>({...card,value:money(card.amount)}))}/>
@@ -144,30 +149,46 @@ export function ServiceInvoicesPage(){
     <TableCell className="erp-col-actions text-right"><ErpRowActions items={[{label:'Abrir nota',onClick:()=>void show(note)},Boolean(note.venda_id)&&{label:'Abrir venda',onClick:()=>router.push(saleSummaryRoute(String(note.venda_id)))},Boolean(note.pdf_url&&['emitida','cancelada'].includes(note.status))&&{label:'Baixar PDF',onClick:()=>{window.open(note.pdf_url!,'_blank','noopener')}},Boolean(note.xml_url)&&{label:'Baixar XML',onClick:()=>{window.open(note.xml_url!,'_blank','noopener')}}]}/></TableCell></TableRow>):<TableRow><TableCell colSpan={7}><ErpEmptyState title="Nenhuma nota neste mês" description="Mude o mês ou os filtros."/></TableCell></TableRow>}
   </TableBody></Table></div>
   <ErpListPagination page={page} count={records.length} total={total} hasMore={page*20<total} loading={loading} onPage={setPage}/>
-  <Dialog open={editor} onOpenChange={v=>{if(!busy)setEditor(v)}}><DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto"><DialogHeader><DialogTitle>{(editing?.modo_operacao??mode.modo)==='real'?(review?'Revisar nota':editing?'Editar rascunho':'Nova nota de serviço'):(review?'Revisar nota simulada':editing?'Editar rascunho':'Nova nota de serviço simulada')}</DialogTitle></DialogHeader>
-   {(editing?.modo_operacao??mode.modo)==='real'?<p className="rounded border border-sky-200 bg-sky-50 p-3 text-sm">{(editing?.ambiente??mode.ambiente)==='producao'?'Produção: depois de emitida, a nota tem validade fiscal.':'Homologação: nota de teste, sem validade fiscal.'} Salvar só guarda o rascunho; a nota vai à prefeitura quando você emitir.</p>
+  <ErpFullForm open={editor} onOpenChange={setEditor} saving={busy} error={error} enterSaves={false}
+   title={realNote?(review?'Revisar nota':editing?'Editar rascunho':'Nova nota de serviço'):(review?'Revisar nota simulada':editing?'Editar rascunho':'Nova nota de serviço simulada')}
+   cancelLabel={review?'Ajustar':'Cancelar'} onCancel={review?()=>setReview(false):undefined}
+   saveLabel={review?(realNote?'Salvar rascunho':'Confirmar rascunho simulado'):'Revisar nota'} onSubmit={review?save:reviewNote}>
+   {realNote?<p className="rounded border border-sky-200 bg-sky-50 p-3 text-sm">{(editing?.ambiente??mode.ambiente)==='producao'?'Produção: depois de emitida, a nota tem validade fiscal.':'Homologação: nota de teste, sem validade fiscal.'} Salvar só guarda o rascunho; a nota vai à prefeitura quando você emitir.</p>
     :<p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm">{SIMULATION_NOTICE}</p>}
-   <fieldset disabled={review||busy} className="grid gap-4 sm:grid-cols-2">
-    <Label className="grid gap-2">Cliente<ErpChoice label="Cliente" value={form.cliente_id?String(form.cliente_id):''} onChange={value=>void chooseCustomer(Number(value))} options={customers.map(c=>[String(c.id),c.nome] as [string,string])}/></Label>
-    <Label>Competência<Input type="date" value={form.data_competencia} onChange={e=>change('data_competencia',e.target.value)}/></Label>
-    <Label>Venda vinculada (opcional)<Input type="number" min={1} value={form.venda_id||''} onChange={e=>change('venda_id',e.target.value?Number(e.target.value):undefined)}/></Label>
-    {placeEdit||(!place&&!/^\d{7}$/.test(String(form.codigo_municipio_prestacao||'')))?<Label>Código IBGE do município de prestação<Input value={form.codigo_municipio_prestacao} maxLength={7} inputMode="numeric" placeholder="7 dígitos" onChange={e=>change('codigo_municipio_prestacao',e.target.value.replace(/\D/g,''))}/></Label>
-     :<div className="grid gap-1 text-sm"><span className="font-medium">Local da prestação</span><div className="flex h-9 items-center justify-between gap-2 rounded-md border bg-gray-50 px-3"><span className="truncate">{place&&place.codigo===form.codigo_municipio_prestacao?`${place.nome||'Município'}${place.uf?'/'+place.uf:''}`:`Município ${form.codigo_municipio_prestacao}`}{place?.origem==='empresa'&&place.codigo===form.codigo_municipio_prestacao?' (da empresa)':''}</span><button type="button" className="shrink-0 text-xs text-blue-700 hover:underline" onClick={()=>setPlaceEdit(true)}>Alterar</button></div></div>}
-    {hints.length>0&&<ul className="grid gap-1 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-2">{hints.map((hint,i)=><li key={i}>{hint}</li>)}</ul>}
-    <Label className="grid gap-2">Modelo<ErpChoice label="Modelo" value={form.modelo_emissao??'nfse_nacional'} onChange={value=>change('modelo_emissao',value as 'nfse_nacional')} options={[['nfse_nacional','NFS-e Nacional'],['nfse_municipal','NFS-e Municipal']]}/></Label>
-    {mei?<p className="rounded-lg border bg-gray-50 p-3 text-sm text-gray-700">MEI: a nota não destaca ISS. O imposto já está no DAS mensal.</p>:<>
-    <Label>Alíquota de ISS (%)<ErpMoneyInput className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-right text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50" value={form.aliquota_iss} onValue={v=>change('aliquota_iss',Number(v))}/></Label>
-    <Label className="flex items-center gap-2"><input type="checkbox" checked={form.iss_retido} onChange={e=>change('iss_retido',e.target.checked)}/>ISS retido pelo tomador (só pessoa jurídica)</Label></>}
-    <fieldset className="grid gap-3 rounded-lg border p-3 sm:col-span-2 sm:grid-cols-5"><legend className="px-1 text-sm font-medium">Retenções federais (% sobre os serviços, tomador PJ)</legend>
-     {FEDERAL.map(([key,label])=><Label key={key}>{label}<ErpMoneyInput className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-right text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50" value={form.retencoes_federais?.[key]??''} onValue={v=>federal(key,v)}/></Label>)}</fieldset>
-    <Label>Observações<Input value={form.observacoes} onChange={e=>change('observacoes',e.target.value)}/></Label>
-    <div className="flex gap-2 sm:col-span-2"><div className="min-w-0 flex-1"><ErpChoice label="Adicionar serviço" value={selectedService} onChange={setSelectedService} emptyLabel="Selecione um serviço" options={services.map(s=>[String(s.id),s.nome] as [string,string])}/></div><Button type="button" onClick={addService}>Adicionar</Button></div>
-    {form.itens.map((item,index)=><div key={index} className="grid gap-3 rounded-lg border p-3 sm:col-span-2 sm:grid-cols-4"><Label className="sm:col-span-4">Descrição<Input value={item.descricao} onChange={e=>change('itens',form.itens.map((i,j)=>j===index?{...i,descricao:e.target.value}:i))}/></Label>{(['quantidade','valor_unitario','desconto'] as const).map(field=><Label key={field}>{field==='valor_unitario'?'Valor unitário':field==='quantidade'?'Quantidade':'Desconto'}<ErpMoneyInput className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-right text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50" value={item[field]||0} onValue={v=>change('itens',form.itens.map((i,j)=>j===index?{...i,[field]:Number(v)}:i))}/></Label>)}<Button type="button" variant="ghost" aria-label={'Remover serviço '+(index+1)} onClick={()=>change('itens',form.itens.filter((_,j)=>j!==index))}><Trash2 className="size-4"/></Button></div>)}
+   <fieldset disabled={review||busy} className="grid min-w-0 gap-4">
+    <ErpFormSection title="Dados da nota">
+     <ErpFormGrid cols={4}>
+      <ErpFormField label="Cliente" required span={2}><ErpChoice label="Cliente" value={form.cliente_id?String(form.cliente_id):''} onChange={value=>void chooseCustomer(Number(value))} options={customers.map(c=>[String(c.id),c.nome] as [string,string])}/></ErpFormField>
+      <ErpFormField label="Competência" required><input type="date" className="erp-field" value={form.data_competencia} onChange={e=>change('data_competencia',e.target.value)}/></ErpFormField>
+      <ErpFormField label="Venda vinculada (opcional)"><input type="number" min={1} className="erp-field" value={form.venda_id||''} onChange={e=>change('venda_id',e.target.value?Number(e.target.value):undefined)}/></ErpFormField>
+      {placeEdit||(!place&&!/^\d{7}$/.test(String(form.codigo_municipio_prestacao||'')))?<ErpFormField label="Código IBGE do município de prestação" span={2}><input className="erp-field" value={form.codigo_municipio_prestacao} maxLength={7} inputMode="numeric" placeholder="7 dígitos" onChange={e=>change('codigo_municipio_prestacao',e.target.value.replace(/\D/g,''))}/></ErpFormField>
+       :<ErpFormField label="Local da prestação" span={2}><div className="flex h-10 items-center justify-between gap-2 rounded-md border border-[#c9ced4] bg-[#f1f4f8] px-3 text-[14px]"><span className="truncate">{place&&place.codigo===form.codigo_municipio_prestacao?`${place.nome||'Município'}${place.uf?'/'+place.uf:''}`:`Município ${form.codigo_municipio_prestacao}`}{place?.origem==='empresa'&&place.codigo===form.codigo_municipio_prestacao?' (da empresa)':''}</span><button type="button" className="erp-linkbtn shrink-0 text-[13px]" onClick={()=>setPlaceEdit(true)}>Alterar</button></div></ErpFormField>}
+      <ErpFormField label="Modelo" span={2}><ErpChoice label="Modelo" value={form.modelo_emissao??'nfse_nacional'} onChange={value=>change('modelo_emissao',value as 'nfse_nacional')} options={[['nfse_nacional','NFS-e Nacional'],['nfse_municipal','NFS-e Municipal']]}/></ErpFormField>
+     </ErpFormGrid>
+     {hints.length>0&&<ul className="mt-4 grid gap-1 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{hints.map((hint,i)=><li key={i}>{hint}</li>)}</ul>}
+    </ErpFormSection>
+    <ErpFormSection title="Serviços">
+     <div className="flex gap-2"><div className="min-w-0 max-w-xl flex-1"><ErpChoice label="Adicionar serviço" value={selectedService} onChange={setSelectedService} emptyLabel="Selecione um serviço" options={services.map(s=>[String(s.id),s.nome] as [string,string])}/></div><button type="button" className="erp-fullform-cancel" onClick={addService}>Adicionar</button></div>
+     {form.itens.length?<div className="mt-4 overflow-x-auto"><table className="erp-items-table min-w-[760px]"><thead><tr><th>Descrição</th><th className="w-[120px]">Quantidade</th><th className="w-[150px]">Valor unitário</th><th className="w-[130px]">Desconto (R$)</th><th className="w-10"/></tr></thead>
+      <tbody>{form.itens.map((item,index)=>{const set=(patch:Partial<typeof item>)=>change('itens',form.itens.map((i,j)=>j===index?{...i,...patch}:i));return <tr key={index}>
+       <td><input aria-label="Descrição" className="erp-field" value={item.descricao} onChange={e=>set({descricao:e.target.value})}/></td>
+       <td><ErpMoneyInput aria-label="Quantidade" className="erp-field text-right" value={item.quantidade||0} onValue={v=>set({quantidade:Number(v)})}/></td>
+       <td><ErpMoneyInput aria-label="Valor unitário" className="erp-field text-right" value={item.valor_unitario||0} onValue={v=>set({valor_unitario:Number(v)})}/></td>
+       <td><ErpMoneyInput aria-label="Desconto" className="erp-field text-right" value={item.desconto||0} onValue={v=>set({desconto:Number(v)})}/></td>
+       <td><button type="button" className="mt-2.5 text-[#5f6670]" aria-label={'Remover serviço '+(index+1)} onClick={()=>change('itens',form.itens.filter((_,j)=>j!==index))}><Trash2 className="size-4"/></button></td></tr>})}</tbody></table></div>:null}
+    </ErpFormSection>
+    <ErpFormSection title="Impostos">
+     {mei?<p className="text-[14px] text-[#5f6670]">MEI: a nota não destaca ISS. O imposto já está no DAS mensal.</p>:<ErpFormGrid cols={4}>
+      <ErpFormField label="Alíquota de ISS (%)"><ErpMoneyInput aria-label="Alíquota de ISS (%)" className="erp-field text-right" value={form.aliquota_iss} onValue={v=>change('aliquota_iss',Number(v))}/></ErpFormField>
+      <label className="flex items-center gap-2 self-end pb-2.5 text-[14px] md:col-span-3"><input type="checkbox" checked={form.iss_retido} onChange={e=>change('iss_retido',e.target.checked)}/>ISS retido pelo tomador (só pessoa jurídica)</label></ErpFormGrid>}
+     <p className="mb-2 mt-4 text-[14px] font-medium">Retenções federais (% sobre os serviços, tomador PJ)</p>
+     <div className="grid gap-3 sm:grid-cols-5">{FEDERAL.map(([key,label])=><ErpFormField key={key} label={label}><ErpMoneyInput aria-label={label} className="erp-field text-right" value={form.retencoes_federais?.[key]??''} onValue={v=>federal(key,v)}/></ErpFormField>)}</div>
+    </ErpFormSection>
+    <ErpFormSection title="Observações"><ErpFormField label="Texto que sai na nota"><input className="erp-field" value={form.observacoes} onChange={e=>change('observacoes',e.target.value)}/></ErpFormField></ErpFormSection>
    </fieldset>
-   {totals&&<div className="grid grid-cols-2 gap-4 rounded-lg bg-gray-50 p-4 text-sm sm:grid-cols-4"><p>Total<br/><strong>{money(totals.total)}</strong></p><p>ISS<br/><strong>{mei?'No DAS':money(totals.valor_iss)}</strong></p><p>Retido (ISS + federais)<br/><strong>{money(totals.retencao_iss+totals.retencao_federal)}</strong></p><p>Líquido a receber<br/><strong>{money(totals.valor_liquido)}</strong></p></div>}
-   {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}{issueList}
-   <div className="flex justify-end gap-2">{review?<><Button variant="outline" disabled={busy} onClick={()=>setReview(false)}>Ajustar</Button><Button disabled={busy} onClick={()=>void save()}>{(editing?.modo_operacao??mode.modo)==='real'?'Salvar rascunho':'Confirmar rascunho simulado'}</Button></>:<Button disabled={busy} onClick={()=>{try{serviceInvoiceInputSchema.parse(form);setReview(true);setError('')}catch{const falta=[!form.cliente_id&&'o cliente',!form.data_competencia&&'a competência',!/^\d{7}$/.test(String(form.codigo_municipio_prestacao||''))&&'o local da prestação (cadastre o endereço do cliente ou o município da empresa)',!form.itens?.length&&'ao menos um serviço'].filter(Boolean);setError(falta.length?'Informe '+falta.join(', ')+'.':'Confira os serviços (descrição, quantidade e valor) antes de revisar.')}}}>Revisar nota</Button>}</div>
-  </DialogContent></Dialog>
+   {totals&&<ErpFormTotals title="Total da nota" items={[{label:'Total',value:money(totals.total)},{label:'ISS',value:mei?'No DAS':money(totals.valor_iss)},{label:'Retido (ISS + federais)',value:money(totals.retencao_iss+totals.retencao_federal)},{label:'Líquido a receber',value:money(totals.valor_liquido),tone:'strong'}]}/>}
+   {issueList}
+  </ErpFullForm>
   <Dialog open={!!detail} onOpenChange={v=>{if(!v)setDetail(null)}}><DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto"><DialogHeader><DialogTitle>{detail?noteLabel(detail.record):''} · Nota de serviço</DialogTitle></DialogHeader>{detail&&<>{detail.record.modo_operacao==='real'?(detail.record.ambiente==='homologacao'?<p className="rounded border border-sky-200 bg-sky-50 p-3 text-sm">Homologação: nota de teste, sem validade fiscal.</p>:null)
    :<p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm">{SIMULATION_NOTICE}</p>}
    {detail.record.modo_operacao==='real'&&detail.record.rota_emissao?.motivo?<p className="rounded border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700">{detail.record.rota_emissao.motivo}</p>:null}

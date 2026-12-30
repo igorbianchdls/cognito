@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/products/erp/frontend/components/FormDialog'
 import { Input } from '@/components/ui/input'
 import { useErpConfirmation } from '@/products/erp/frontend/components/ErpConfirmation'
 import { ErpRequestError, parseErpResponse } from '@/products/erp/frontend/services/erpProfessionalClient'
@@ -71,7 +71,7 @@ export function FinancialRecurrences({ onChanged }: { onChanged: () => Promise<v
           <label className="grid gap-2 text-sm">Término<select className="rounded border p-2" value={endType} onChange={(event) => setEndType(event.target.value as Recurrence['termino_tipo'])}><option value="ocorrencias">Quantidade total de ocorrências</option><option value="data">Data final</option><option value="indeterminado">Sem data final</option></select></label>
           {endType === 'data' && <label className="grid gap-2 text-sm">Data final<Input type="date" required min={day(editing.proxima_competencia)} value={endDate} onChange={(event) => setEndDate(event.target.value)} /></label>}
           {endType === 'ocorrencias' && <label className="grid gap-2 text-sm">Quantidade total (inclui as já geradas)<Input type="number" required min={1} max={366} value={count} onChange={(event) => setCount(Number(event.target.value))} /></label>}
-          <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={() => setEditing(null)}>Voltar</Button><Button disabled={busy}>Salvar alterações futuras</Button></div>
+          <div className="erp-dialog-actions"><Button type="button" variant="outline" disabled={busy} onClick={() => setEditing(null)}>Voltar</Button><Button disabled={busy}>Salvar alterações futuras</Button></div>
         </form> : <>
           {loading ? <p role="status">Carregando recorrências…</p> : rows.length ? rows.map((row) => <article key={row.id} className="grid gap-2 rounded border p-3">
             <div className="flex flex-wrap justify-between gap-2"><strong>{row.descricao || `Recorrência ${row.id}`}</strong><span>{row.encerrada_em ? 'Encerrada' : row.pausada_em ? 'Pausada' : row.ativa ? 'Ativa' : 'Inativa'}</span></div>

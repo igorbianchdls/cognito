@@ -1,7 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { useErpResource } from '@/products/erp/frontend/hooks/useErpResource'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/products/erp/frontend/components/FormDialog'
 import { Button } from '@/components/ui/button'
 import { HistoryRows } from './ErpHistoryPanel'
 export function ErpImportDetails({ id, onClose }: { id: string; onClose: () => void }) {

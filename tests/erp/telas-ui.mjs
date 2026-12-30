@@ -722,7 +722,7 @@ try {
     await dialogo().locator('select').filter({ hasText: 'Produto' }).last().selectOption({ label: 'Produto' })
     await escolher(dialogo().getByPlaceholder('Buscar por nome ou código').last(), 'Produto', /Produto A/)
     await dialogo().getByLabel('Valor unitário').first().fill('1.234,50')
-    await dialogo().getByText('R$ 1.234,50').waitFor()
+    await dialogo().getByText('Total líquido (R$)').locator('..').getByText('R$ 1.234,50').waitFor()
     await dialogo().getByRole('button', { name: 'Salvar ordem' }).click()
     await page.waitForTimeout(800)
     const msg = await mensagemDeErro().isVisible().catch(() => false)
@@ -1101,6 +1101,45 @@ try {
     await dialogo().getByLabel('Percentual').fill('10')
     await dialogo().getByRole('button', { name: 'Salvar tabela' }).click(); await dialogo().waitFor({ state: 'detached' })
     assert.ok((await api('/api/erp/tabelas-preco?pageSize=50')).data.records.some(t => t.nome === 'Atacado pela tela'), 'tabela de preços')
+  })
+
+  await check('Formulários: documento e cadastro grande em página inteira, cadastro pequeno em janela; Salvar verde e Cancelar à esquerda nos dois', async () => {
+    const verde = 'rgb(26, 138, 60)'
+    const conferir = async (nome, botaoSalvar, inteira) => {
+      const caixa = await dialogo().boundingBox(), tela = page.viewportSize()
+      if (inteira) assert.ok(caixa.width >= tela.width - 2 && caixa.height >= tela.height - 2, `${nome} em página inteira: ${caixa.width}x${caixa.height}`)
+      else assert.ok(caixa.width < tela.width * 0.8, `${nome} em janela: ${caixa.width}`)
+      const salvarBotao = dialogo().getByRole('button', { name: botaoSalvar, exact: true }), cancelar = dialogo().getByRole('button', { name: 'Cancelar', exact: true })
+      assert.equal(await salvarBotao.evaluate(el => getComputedStyle(el).backgroundColor), verde, `${nome}: botão verde`)
+      assert.ok((await cancelar.boundingBox()).x < caixa.x + caixa.width / 2, `${nome}: Cancelar à esquerda`)
+      assert.ok((await salvarBotao.boundingBox()).x > caixa.x + caixa.width / 2, `${nome}: Salvar à direita`)
+      await page.keyboard.press('Escape'); await dialogo().waitFor({ state: 'detached' })
+    }
+    for (const [nome, path, abre, botaoSalvar, inteira] of [
+      ['ordem de serviço', '/erp/vendas/ordens-servico', 'Nova ordem de serviço', 'Salvar ordem', true],
+      ['nota de serviço', '/erp/vendas/notas-fiscais', 'Nova nota simulada', 'Revisar nota', true],
+      ['regra fiscal', '/erp/vendas/regras-fiscais', 'Nova regra', 'Salvar regra', true],
+      ['tabela de preço', '/erp/vendas/tabelas-preco', 'Nova tabela de preços', 'Salvar tabela', true],
+      ['contagem de estoque', '/erp/estoque/inventarios', 'Nova contagem', 'Revisar diferenças', true],
+      ['compra', '/erp/compras/pedidos-compra', 'Nova compra', 'Salvar', true],
+      ['centro de custo', '/erp/cadastros/centros-custo', 'Novo centro de custo', 'Salvar', false],
+      ['forma de pagamento', '/erp/financeiro/formas-pagamento', 'Nova forma de pagamento', 'Salvar', false],
+    ]) {
+      await abrir(path); await page.getByRole('button', { name: abre }).first().click(); await dialogo().waitFor()
+      await conferir(nome, botaoSalvar, inteira)
+    }
+  })
+
+  await check('Compra: adicionar e remover linha não salva o formulário', async () => {
+    const antes = (await api('/api/erp/compras?pageSize=50')).data.records.length
+    await abrir('/erp/compras/pedidos-compra'); await page.getByRole('button', { name: 'Nova compra' }).click()
+    await dialogo().getByRole('button', { name: 'Adicionar item' }).click()
+    assert.equal(await dialogo().getByLabel('Valor unitário').count(), 2)
+    await dialogo().getByRole('button', { name: 'Remover linha' }).last().click()
+    assert.equal(await dialogo().getByLabel('Valor unitário').count(), 1)
+    assert.equal(await dialogo().getByRole('alert').count(), 0, 'não tentou salvar')
+    assert.equal((await api('/api/erp/compras?pageSize=50')).data.records.length, antes)
+    await page.keyboard.press('Escape')
   })
 
   for (const [perfil, gruposEsperados, novosEsperados, semAcesso] of [
