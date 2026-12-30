@@ -34,7 +34,7 @@ beforeEach(() => {
 afterEach(() => { globalThis.fetch = real })
 
 const acesso = (conta: string, extra = {}) => ({ conta, credenciais: { access_token: 'tok', refresh_token: 'ren', ...extra } })
-const nota: NotaCanal = { chave: '35270111222333000181550010000000011000000017', numero: '1', serie: '1', emitida_em: '2027-01-05T12:00:00Z', valor: 110, valor_produtos: 100, cfop: '6108', xml: '<nfeProc><NFe/></nfeProc>', cnpj: '11222333000181' }
+const nota: NotaCanal = { chave: '35270111222333000181550010000000011000000017', numero: '1', serie: '1', emitida_em: '2027-01-05T12:00:00Z', valor: 110, valor_produtos: 100, cfop: '6108', xml: '<nfeProc><NFe/></nfeProc>', cnpj: '11222333000181', link: 'https://otto.test/api/public/canais/nota-xml/t.s' }
 const erro = (p: Promise<unknown>, tipo: ErroCanal['tipo'], texto: RegExp) => assert.rejects(p, (e: unknown) => { assert.ok(e instanceof ErroCanal, String((e as Error).stack)); assert.equal(e.tipo, tipo, e.message); assert.match(e.message, texto); return true })
 const fecha = (p: PedidoCanal) => assert.equal(p.total, Math.round((p.itens.reduce((s, i) => s + i.quantidade * i.valor_unitario - i.desconto, 0) + p.frete - p.desconto) * 100) / 100, 'total = itens + frete - desconto')
 
@@ -86,7 +86,7 @@ test('Nuvemshop: autorização, avisos, pedido, estoque, nota e envio', async ()
   await nuvemshop.enviarPreco(a, anuncios[0], 44); assert.deepEqual(feitas('PATCH', /variants/)[2].corpo, [{ id: 71, promotional_price: '44.00' }])
 
   quando('GET', /metafields\/orders/, []); quando('POST', /metafields/, {}); assert.equal(await nuvemshop.enviarNota!(a, p, nota), 'enviada')
-  const enviada = feitas('POST', /metafields/)[0].corpo; assert.equal(enviada.owner_id, 555); assert.equal(JSON.parse(enviada.value)[0].key, nota.chave)
+  const enviada = feitas('POST', /metafields/)[0].corpo; assert.equal(enviada.owner_id, 555); assert.deepEqual([JSON.parse(enviada.value)[0].key, JSON.parse(enviada.value)[0].link], [nota.chave, nota.link], 'o link é o do XML')
   quando('GET', /metafields\/orders/, [{ id: 1, value: enviada.value }]); await nuvemshop.enviarNota!(a, p, nota); assert.equal(feitas('PUT', /metafields/).length, 0, 'a mesma nota não entra duas vezes')
 
   const envio = { rastreio: 'BR1', link: null, transportadora: 'Correios', enviado_em: '2027-01-06T00:00:00Z' }
@@ -226,6 +226,31 @@ test('Shopee: anúncios, estoque, nota, etiqueta e aviso', async () => {
   quando('GET', /get_order_detail/, ok({ order_list: [{ ...pedidoShopee, order_status: 'INVOICE_PENDING' }] })); await erro(shopee.etiqueta!(a, p), 'definitivo', /espera a nota/)
   const endereco = 'https://otto.test/w', ler = (d: J, chave = 'chave-s') => { const corpo = JSON.stringify(d); return shopee.lerAviso!({ corpo, endereco, cabecalhos: new Headers({ authorization: createHmac('sha256', chave).update(`${endereco}|${corpo}`).digest('hex') }) }) }
   assert.deepEqual(ler({ code: 3, shop_id: 321, data: { ordersn: 'S1' } }), [{ conta: '321', assunto: 'pedido', recurso: 'S1' }]); assert.deepEqual(ler({ code: 2, shop_id: 321 })![0].assunto, 'desconectado'); assert.equal(ler({ code: 3 }, 'x'), null)
+})
+
+test('Shopee: nota recusada vira aviso com o motivo; nota só esperada, não', async () => {
+  const a = acesso('321'); quando('GET', /get_escrow_detail/, { error: '', response: { order_income: renda } })
+  const aviso = async (x: J) => { quando('GET', /get_order_detail/, { error: '', response: { order_list: [{ ...pedidoShopee, ...x }] } }); return (await shopee.lerPedido(a, 'S1'))!.aviso }
+  const recusada = { invoice_data: { status: 'pending', pending_reason: 'Invalid access key. ' } }
+  assert.match((await aviso({ order_status: 'INVOICE_PENDING', ...recusada }))!, /recusou a nota fiscal deste pedido: Invalid access key\. Confira a nota e use Enviar nota de novo/)
+  for (const invoice_data of [undefined, { status: 'pending', pending_reason: '' }, { status: 'pending', pending_reason: '-' }, { status: 'valid', pending_reason: 'x' }]) assert.equal(await aviso({ invoice_data }), null)
+  assert.match((await aviso({ order_status: 'IN_CANCEL', ...recusada }))!, /cancelamento/); assert.equal(await aviso({ order_status: 'CANCELLED', ...recusada }), null)
+})
+
+test('Shopee: pedido dividido combina e imprime por pacote, sem repetir o que já foi combinado', async () => {
+  const a = acesso('321'), ok = (response: J) => ({ error: '', response }), pacote = (n: string, logistics_status: string, shipping_carrier = 'Shopee Xpress') => ({ package_number: n, logistics_status, shipping_carrier })
+  const com = (package_list: J[], order_status = 'READY_TO_SHIP') => quando('GET', /get_order_detail/, ok({ order_list: [{ ...pedidoShopee, order_status, package_list }] })); quando('GET', /get_escrow_detail/, ok({ order_income: renda }))
+  com([pacote('P1', 'LOGISTICS_REQUEST_CREATED'), pacote('P2', 'LOGISTICS_READY'), pacote('P3', 'LOGISTICS_PICKUP_DONE'), pacote('P4', 'LOGISTICS_REQUEST_CANCELED')]); const p = (await shopee.lerPedido(a, 'S1'))!
+  quando('GET', /get_shipping_parameter/, ok({ info_needed: { dropoff: [] } })); quando('POST', /ship_order/, ok({})); quando('GET', /get_tracking_number/, (c: Chamada) => ({ json: ok({ tracking_number: `R-${c.url.searchParams.get('package_number')}` }) }))
+  quando('POST', /get_shipping_document_parameter/, ok({ result_list: [{ suggest_shipping_document_type: 'THERMAL_AIR_WAYBILL' }, { suggest_shipping_document_type: 'THERMAL_AIR_WAYBILL' }] })); quando('POST', /create_shipping_document/, ok({ result_list: [{}, {}] }))
+  let consultas = 0; quando('POST', /get_shipping_document_result/, () => ({ json: ok({ result_list: [{ status: 'READY' }, { status: consultas++ ? 'READY' : 'PROCESSING' }] }) })); responder('POST', /download_shipping_document/, { bytes: new TextEncoder().encode('%PDF-3') })
+  assert.equal(new TextDecoder().decode(await shopee.etiqueta!(a, p)), '%PDF-3'); assert.equal(consultas, 2, 'espera as duas etiquetas')
+  assert.match(feitas('GET', /get_order_detail/).at(-1)!.url.search, /package_list/); assert.deepEqual(feitas('POST', /ship_order/).map(c => c.corpo), [{ order_sn: 'S1', package_number: 'P2', dropoff: {} }]); assert.equal(feitas('GET', /get_shipping_parameter/)[0].url.searchParams.get('package_number'), 'P2')
+  assert.deepEqual(feitas('POST', /create_shipping_document/)[0].corpo.order_list, ['P1', 'P2'].map(n => ({ order_sn: 'S1', package_number: n, shipping_document_type: 'THERMAL_AIR_WAYBILL', tracking_number: `R-${n}` })))
+  assert.deepEqual(feitas('POST', /download_shipping_document/)[0].corpo, { shipping_document_type: 'THERMAL_AIR_WAYBILL', order_list: [{ order_sn: 'S1', package_number: 'P1' }, { order_sn: 'S1', package_number: 'P2' }] })
+  quando('POST', /create_shipping_document/, ok({ result_list: [{}, { fail_error: 'x', fail_message: 'pacote bloqueado' }] })); await erro(shopee.etiqueta!(a, p), 'definitivo', /pacote bloqueado/)
+  const antes = feitas('POST', /ship_order/).length; com([pacote('P1', 'LOGISTICS_READY'), pacote('P2', 'LOGISTICS_READY', 'Correios')]); await erro(shopee.etiqueta!(a, p), 'definitivo', /transportadoras diferentes/)
+  com([pacote('P1', 'LOGISTICS_PICKUP_DONE'), pacote('P2', 'LOGISTICS_DELIVERY_DONE')], 'PROCESSED'); await erro(shopee.etiqueta!(a, p), 'definitivo', /Nenhum pacote/); assert.equal(feitas('POST', /ship_order/).length, antes, 'nada é combinado quando não dá para imprimir')
 })
 
 // ---------------------------------------------------------------- Amazon

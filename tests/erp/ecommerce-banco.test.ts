@@ -16,6 +16,7 @@ import { receberAviso } from '../../src/products/erp/server/ecommerce/avisos'
 import { alterarCanal, concluirConexao, criarEstado, desconectarCanal, lerCanal, listarCanais } from '../../src/products/erp/server/ecommerce/canais'
 import { listarExpedicao, mudarEntrega } from '../../src/products/erp/server/ecommerce/expedicao'
 import { agirNoPedido, etiquetaDoPedido, listarPedidos } from '../../src/products/erp/server/ecommerce/pedidos'
+import { linkDaNota, xmlDoLink } from '../../src/products/erp/server/ecommerce/linkNota'
 import { listarRepasses, receberRepasses } from '../../src/products/erp/server/ecommerce/repasses'
 import { createStockOperation } from '../../src/products/erp/server/estoque/stockRepository'
 import { LOJAS_NA_HORA_SQL, PROBLEMAS_LOJAS_SQL, problemasDasLojas, rodarLojas } from '../../src/products/erp/server/ecommerce/rotina'
@@ -137,6 +138,20 @@ test('pedido do Mercado Livre: valor pago pelo comprador, sem duplicar, nota ped
   const [linha] = problemasDasLojas(await sql(PROBLEMAS_LOJAS_SQL)); assert.match(linha.texto, /1 pedido.*precisa de atenção/)
   await em(() => agirNoPedido(1, 1, Number(p.id), 'conferido')); assert.equal((await pedido('900')).aviso, null); await relogio(); assert.equal((await pedido('900')).aviso, null, 'conferido não volta')
   meli.envio = { ...meli.envio, substatus: 'ready_to_print' }; assert.match(new TextDecoder().decode(await em(() => etiquetaDoPedido(1, Number(p.id)))), /^%PDF/)
+})
+
+test('link do XML da nota: abre só com o token certo e deixa de valer com nota cancelada ou dados apagados', async () => {
+  const p = await pedido('900'), n = await um('SELECT id FROM erp.notas_fiscais WHERE venda_id = $1', [p.venda_id]), id = Number(n.id), token = (empresa = 1, nota = id, agora?: number) => linkDaNota(empresa, nota, agora).split('/').at(-1)!
+  assert.match(linkDaNota(1, id), /^https:\/\/otto\.test\/api\/public\/canais\/nota-xml\/1-\d+-\d+\.[\w-]{43}$/); assert.equal((await xmlDoLink(token()))?.xml, XML)
+  const [dados, assinatura] = token().split('.'); for (const ruim of ['', 'x', dados, `${dados}.${'a'.repeat(43)}`, `${dados.replace(/^1-/, '2-')}.${assinatura}`, `${token()}.x`, token(2), token(1, id + 1), token(1, id, Date.now() - 366 * 86400_000)]) assert.equal(await xmlDoLink(ruim), null, ruim)
+  const { GET } = await import('../../src/app/api/public/canais/nota-xml/[token]/route'), abrir = (t: string) => GET(new Request('https://otto.test'), { params: Promise.resolve({ token: t }) })
+  const r = await abrir(token()); assert.deepEqual([r.status, r.headers.get('content-type'), r.headers.get('cache-control'), await r.text()], [200, 'application/xml; charset=utf-8', 'private, no-store', XML]); assert.equal((await abrir('x')).status, 404)
+  const c = await getPool().connect()
+  try {
+    await c.query('BEGIN'); await c.query('SET LOCAL session_replication_role = replica'); await c.query("UPDATE erp.notas_fiscais SET status = 'cancelada' WHERE id = $1", [id]); await c.query('COMMIT'); assert.equal(await xmlDoLink(token()), null, 'nota cancelada')
+    await c.query('BEGIN'); await c.query('SET LOCAL session_replication_role = replica'); await c.query("UPDATE erp.notas_fiscais SET status = 'emitida' WHERE id = $1", [id]); await c.query('COMMIT')
+  } finally { c.release() }
+  await sql(`UPDATE erp.canais_pedidos SET dados = dados || '{"dados_apagados": true}' WHERE id = $1`, [p.id]); assert.equal(await xmlDoLink(token()), null, 'dados apagados'); await sql(`UPDATE erp.canais_pedidos SET dados = dados - 'dados_apagados' WHERE id = $1`, [p.id])
 })
 
 test('despacho no canal vira entrega e baixa o estoque; o repasse fecha a conta a receber com a tarifa', async () => {

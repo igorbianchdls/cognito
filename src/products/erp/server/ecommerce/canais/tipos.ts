@@ -33,7 +33,8 @@ export type PedidoCanal = {
 export type AnuncioCanal = { externo_id: string; variacao_id: string; titulo: string; sku: string | null; situacao: 'ativo' | 'pausado' | 'encerrado'; link: string | null
   estoque: number | null; preco: number | null; estoque_do_canal: boolean; dados: Record<string, string> }
 export type AnuncioRef = { externo_id: string; variacao_id: string; sku: string | null; dados: Record<string, string> }
-export type NotaCanal = { chave: string; numero: string; serie: string; emitida_em: string; valor: number; valor_produtos: number; cfop: string; xml: string; cnpj: string }
+export type NotaCanal = { chave: string; numero: string; serie: string; emitida_em: string; valor: number; valor_produtos: number; cfop: string; xml: string; cnpj: string
+  /** Endereço público e assinado do XML, para o canal que recebe um link em vez do arquivo. */ link: string }
 export type EnvioCanal = { rastreio: string | null; link: string | null; transportadora: string | null; enviado_em: string }
 export type ProdutoPublicar = { nome: string; descricao: string; fotos: string[]
   variacoes: { produto_id: number; sku: string; preco: number; estoque: number | null; codigo_barras: string | null; atributos: { nome: string; valor: string }[]; peso: number | null; altura: number | null; largura: number | null; profundidade: number | null }[] }

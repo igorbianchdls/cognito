@@ -108,12 +108,11 @@ export const nuvemshop: Conector = {
     await chamar(a, `/products/${ref.externo_id}/variants`, { metodo: 'PATCH', json: [{ id: Number(ref.variacao_id), ...(ref.dados.promocao ? { promotional_price: preco.toFixed(2) } : { price: preco.toFixed(2) }) }] })
   },
   async enviarNota(a, pedido, nota) {
-    const link = `https://www.nfe.fazenda.gov.br/portal/consultaRecaptcha.aspx?tipoConsulta=resumo&nfe=${nota.chave}`
     const [atual] = ((await chamar(a, `/metafields/orders?per_page=1&owner_id=${pedido.externo_id}&namespace=nfe&key=list&fields=id,value`, { vazioEm404: true })) ?? []) as J[]
     let lista: J[] = []
     try { const v = typeof atual?.value === 'string' ? JSON.parse(atual.value) : atual?.value; if (Array.isArray(v)) lista = v } catch { /* valor antigo ilegível: a lista recomeça */ }
     if (lista.some(n => n.key === nota.chave)) return 'enviada'
-    const value = JSON.stringify([...lista, { key: nota.chave, link, ...(pedido.envio.id ? { fulfillment_order_id: pedido.envio.id } : {}) }])
+    const value = JSON.stringify([...lista, { key: nota.chave, link: nota.link, ...(pedido.envio.id ? { fulfillment_order_id: pedido.envio.id } : {}) }])
     if (atual) await chamar(a, `/metafields/${atual.id}`, { metodo: 'PUT', json: { value } })
     else await chamar(a, '/metafields', { metodo: 'POST', json: { namespace: 'nfe', key: 'list', value, description: 'Lista de NFes', owner_resource: 'Order', owner_id: Number(pedido.externo_id) } })
     return 'enviada'

@@ -12,6 +12,7 @@ Lojas e marketplaces ligados à empresa: o pedido vira venda, o estoque e o pre�
 | `avisos.ts` | Webhooks (`/api/public/canais/<plataforma>`): confere a assinatura e só guarda o sinal; o dado é sempre buscado no canal |
 | `privacidade.ts` | Pedidos da LGPD repassados pela loja: apaga a cópia dos dados do comprador na hora e avisa a empresa no pedido |
 | `avisoNota.ts` | Nota automática que não saiu vira aviso no pedido |
+| `linkNota.ts` | Link assinado do XML da NF-e (`/api/public/canais/nota-xml/<token>`, vale 1 ano) para a loja que recebe um endereço em vez do arquivo (Nuvemshop) |
 | `rotina.ts` | O que roda a cada minuto por loja (chamada pelo relógio) e os problemas que vão para o sino |
 | `canais/` | Um conector por plataforma com o contrato de `tipos.ts`; `http.ts` tem o que é comum |
 
@@ -24,6 +25,8 @@ Regras que não são óbvias:
 - O estoque enviado é disponível (físico − reservado) − pedidos ainda não importados ou parados como rascunho − reserva de segurança. Kit conta pelos componentes. Anúncio do centro do canal (Full, FBA) nunca é alterado.
 - Pedido anterior à data de "Importar pedidos feitos a partir de" fica como ignorado.
 - Nota de homologação nunca vai para o canal.
+- O link do XML abre sem login. Deixa de valer se a nota for cancelada ou se os dados do comprador forem apagados (LGPD), e todos os links caem se `INBOX_CREDENTIAL_KEY` mudar.
+- Pedido que a Shopee dividiu em pacotes: o envio é combinado pacote a pacote e as etiquetas saem num PDF só. Com transportadoras diferentes, é no painel dela.
 
 ## Ativar cada plataforma
 
