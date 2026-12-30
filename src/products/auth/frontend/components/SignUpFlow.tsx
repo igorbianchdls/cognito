@@ -55,7 +55,7 @@ function TermsCheckbox({ checked, onChange }: { checked: boolean; onChange: (val
   return (
     <label className="flex cursor-pointer items-start gap-2.5 px-0.5 text-[13px] leading-5 text-[#8e867b]">
       <Checkbox checked={checked} onCheckedChange={(value) => onChange(value === true)} className="mt-0.5 border-[#d4d4d8] data-[state=checked]:border-[#1c1915] data-[state=checked]:bg-[#1c1915]" />
-      <span>Li e concordo com os <b className="font-semibold text-[#1c1915]">Termos de uso</b> e a <b className="font-semibold text-[#1c1915]">Política de privacidade</b> da Otto.</span>
+      <span>Li e concordo com os <b className="font-semibold text-[#1c1915]">Termos de uso</b> e a <a href="/privacidade" target="_blank" rel="noopener" className="font-semibold text-[#1c1915] underline underline-offset-2">Política de privacidade</a> da Otto.</span>
     </label>
   )
 }

@@ -27,6 +27,8 @@ const isPublicRoute = createRouteMatcher([
   '/entrando',
   '/lp(.*)',
   '/sistemas',
+  // Política de privacidade (endereço informado no app da Meta).
+  '/privacidade',
   '/limpeza',
   '/cursos',
   '/imobiliaria',
