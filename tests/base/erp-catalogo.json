@@ -1,5 +1,5 @@
 {
- "date": "2026-12-29T20:01:41.414Z",
+ "date": "2026-12-29T22:14:37.631Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -67845,6 +67845,10 @@
    "nome": "Administrador"
   },
   {
+   "id": "caixa",
+   "nome": "Caixa"
+  },
+  {
    "id": "compras",
    "nome": "Compras"
   },
@@ -67920,6 +67924,14 @@
   },
   {
    "perfil_acesso_id": "administrador",
+   "capability": "erp.pdv.operar"
+  },
+  {
+   "perfil_acesso_id": "administrador",
+   "capability": "erp.pdv.supervisionar"
+  },
+  {
+   "perfil_acesso_id": "administrador",
    "capability": "erp.relatorios.visualizar"
   },
   {
@@ -67929,6 +67941,10 @@
   {
    "perfil_acesso_id": "administrador",
    "capability": "erp.vendas.visualizar"
+  },
+  {
+   "perfil_acesso_id": "caixa",
+   "capability": "erp.pdv.operar"
   },
   {
    "perfil_acesso_id": "compras",
@@ -68049,6 +68065,10 @@
   {
    "perfil_acesso_id": "vendas",
    "capability": "erp.cadastros.visualizar"
+  },
+  {
+   "perfil_acesso_id": "vendas",
+   "capability": "erp.pdv.operar"
   },
   {
    "perfil_acesso_id": "vendas",
@@ -68663,6 +68683,9 @@
   },
   {
    "version": "20270102100000"
+  },
+  {
+   "version": "20270102110000"
   },
   {
    "version": "m4b.sql"

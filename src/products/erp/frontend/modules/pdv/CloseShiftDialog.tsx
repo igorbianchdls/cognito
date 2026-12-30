@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Loader2 } from 'lucide-react'
+import { Loader2, Printer } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -10,6 +10,7 @@ import type { TurnoPdv } from '@/products/erp/shared/pdv'
 import { useLista } from '../ecommerce/comum'
 import { DialogActions, DialogError, Field, currency, erpJson, errorMessage, inputClass } from '../vendas/commercialUi'
 import { codigoDoErro, detalhesDoErro, lerValor, nomeForma } from './comum'
+import { imprimirFechamento } from './recibo'
 
 export type Conferencia = { id: string; tipo: TipoPagamentoPdv; esperado: number; informado: number; diferenca: number; justificativa: string | null; pagamento_ajuste_id: string | null }
 export type TurnoDetalhado = { turno: TurnoPdv; movimentos: { id: string; tipo: string; valor: number; motivo: string; criado_em: string }[]; conferencia: Conferencia[]; formas: TipoPagamentoPdv[]; esperado: { tipo: TipoPagamentoPdv; esperado: number }[] | null; pendencias: { desfazendo: number; notas: number; estornos: number } }
@@ -30,7 +31,7 @@ export function CloseShiftDialog({ turno, titulo, aberta, onClose, onDone }: { t
     } finally { setSalvando(false) }
   }
   if (fechado) return <Dialog open onOpenChange={v => { if (!v) onDone() }}><DialogContent className="max-w-lg"><DialogHeader><DialogTitle>{titulo} fechado</DialogTitle></DialogHeader>
-    <p className="text-sm text-gray-600">{fechado.turno.vendas} venda(s), {currency(fechado.turno.total)} no total.</p><TabelaConferencia linhas={fechado.conferencia} /><div className="flex justify-end pt-2"><Button autoFocus onClick={onDone}>Concluir</Button></div></DialogContent></Dialog>
+    <p className="text-sm text-gray-600">{fechado.turno.vendas} venda(s), {currency(fechado.turno.total)} no total.</p><TabelaConferencia linhas={fechado.conferencia} /><div className="flex justify-end gap-2 pt-2"><Button variant="outline" onClick={() => imprimirFechamento(fechado)}><Printer className="size-4" />Imprimir resumo</Button><Button autoFocus onClick={onDone}>Concluir</Button></div></DialogContent></Dialog>
   return <Dialog open onOpenChange={v => { if (!v) onClose() }}><DialogContent className="max-h-[92vh] max-w-lg overflow-y-auto"><DialogHeader><DialogTitle>Fechar {titulo}</DialogTitle></DialogHeader>
     {!data ? error ? <DialogError error={error} /> : <Loader2 className="mx-auto my-6 size-5 animate-spin" /> : <div className="grid gap-4 py-1">
       <p className="text-sm text-gray-600">Conte o dinheiro da gaveta e some os comprovantes da maquininha. O valor esperado aparece depois.</p>

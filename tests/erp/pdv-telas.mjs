@@ -53,7 +53,8 @@ try{
  await passo('operador: o ERP leva direto ao caixa, que abre com o valor da gaveta',async()=>{
   await page.goto(base+'/erp');await page.waitForURL('**/pdv',{timeout:20000});await page.getByRole('heading',{name:'Abrir o caixa'}).waitFor()
   await page.getByLabel('Dinheiro na gaveta agora (R$)').fill('100,00');await page.getByRole('button',{name:'Abrir o caixa'}).click()
-  await page.getByText('O valor é diferente do contado').waitFor({timeout:15000});await page.getByLabel('Motivo da diferença').fill('Troco inicial');await shot('abertura');await page.getByRole('button',{name:'Abrir o caixa'}).click();await busca().waitFor({timeout:15000})
+  await page.getByText('O valor é diferente do contado').waitFor({timeout:15000});await page.getByLabel('Dinheiro na gaveta agora (R$)').fill('0');if(!await page.getByRole('button',{name:'Abrir o caixa'}).isEnabled())throw new Error('corrigir o valor não liberou a abertura');
+  await page.getByLabel('Dinheiro na gaveta agora (R$)').fill('100,00');await page.getByRole('button',{name:'Abrir o caixa'}).click();await page.getByLabel('Motivo da diferença').fill('Troco inicial');await shot('abertura');await page.getByRole('button',{name:'Abrir o caixa'}).click();await busca().waitFor({timeout:15000})
  })
  await passo('venda: leitor, quantidade com asterisco, busca pelo nome e venda em espera',async()=>{
   await lancar('7891000315507');await total('R$ 50,00');await lancar('2*CAN-1');await total('R$ 110,00')
@@ -95,7 +96,11 @@ try{
   await page.getByRole('button',{name:'Fechar o caixa'}).click();await dialogo().getByLabel('Dinheiro na gaveta (R$)').fill('95');await dialogo().getByLabel('Total em Pix (R$)').fill('30');const debito=dialogo().getByLabel('Total em Cartão de débito (R$)');if(await debito.count())await debito.fill('0')
   if(await dialogo().getByText('R$ 100,00').count())throw new Error('o esperado apareceu antes de fechar')
   await dialogo().getByRole('button',{name:'Fechar o caixa'}).click();const motivo=dialogo().getByLabel(/^Faltam/);await motivo.waitFor({timeout:15000});await motivo.fill('Troco errado');await shot('fechar');await dialogo().getByRole('button',{name:'Fechar o caixa'}).click()
-  await dialogo().getByText('Esperado',{exact:true}).waitFor({timeout:15000});await shot('fechado');await dialogo().getByRole('button',{name:'Concluir'}).click();await page.getByRole('heading',{name:'Abrir o caixa'}).waitFor({timeout:15000})
+  await dialogo().getByText('Esperado',{exact:true}).waitFor({timeout:15000});await shot('fechado')
+  await dialogo().getByRole('button',{name:'Imprimir resumo'}).click();const papel=page.frameLocator('iframe[title="Impressão"]').last().locator('body');await papel.getByText('Fechamento de caixa').waitFor({state:'attached',timeout:15000});const resumo=(await papel.innerText()).replace(/\s+/g,' ')
+  for(const t of ['Caixa 1','Esperado R$ 100,00','Contado R$ 95,00','Diferença -R$ 5,00','Motivo: Troco errado'])if(!resumo.includes(t))throw new Error(`resumo impresso sem "${t}": ${resumo}`)
+  writeFileSync('.cache/erp-ui/pdv/resumo.html',await page.locator('iframe[title="Impressão"]').last().getAttribute('srcdoc'))
+  await dialogo().getByRole('button',{name:'Concluir'}).click();await page.getByRole('heading',{name:'Abrir o caixa'}).waitFor({timeout:15000})
   if((await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('otto:pdv')).length)))throw new Error('o carrinho não foi apagado')
   await dono.goto(base+'/erp/pdv/turnos');await dono.getByRole('button',{name:'Caixa 1'}).click({timeout:20000});await dialogo(dono).getByLabel('Pesquisar Categoria do lançamento').fill('Devolu');await dialogo(dono).locator('option',{hasText:'Devoluções a clientes'}).waitFor({state:'attached',timeout:15000});await dialogo(dono).getByLabel('Categoria do lançamento',{exact:true}).selectOption('952')
   await dialogo(dono).getByRole('button',{name:'Lançar no financeiro'}).click();await dialogo(dono).getByText('já foi lançada no financeiro').waitFor({timeout:15000});await shot('turno',dono);await dono.keyboard.press('Escape')

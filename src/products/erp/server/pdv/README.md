@@ -16,6 +16,7 @@ Aqui fica só o que é do balcão. Plano: `docs/plano-pdv.md`. Regras: `../../re
 | `sessao.ts`, `vendas.ts` | O que a tela do caixa e as páginas de gestão leem |
 
 - O operador (`erp.pdv.operar`) não precisa das permissões de vendas, estoque e financeiro: `runErpDelegated` as empresta só dentro destas operações. Cada função precisa conferir o turno ou `vendaVisivel()` antes de agir.
+- Desfazer pela lista de vendas também passa pelo turno (`desfazerNoTurnoAberto`), e o reembolso geral não tira dinheiro da gaveta de um caixa aberto.
 - Maquininha não integrada: cartão e Pix são informados pelo operador. Por isso o estorno deles fica pendente até alguém confirmar (VD-62).
 - Liberar uma empresa: `UPDATE erp.configuracoes_empresa SET pdv_liberado = true WHERE empresa_id = …` (se não houver linha, crie). Depois um administrador ativa em Vendas › PDV › Caixas.
 

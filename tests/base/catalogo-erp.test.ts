@@ -17,9 +17,7 @@ test('o catálogo do ERP é só estrutura, sem dados de empresas', () => {
 })
 
 /** Migrações de propósito ainda não aplicadas em produção (com o motivo). */
-const PENDENTES: Record<string, string> = {
-  '20270102110000': 'permissões do PDV: só depois de o código com o PDV estar no ar',
-}
+const PENDENTES: Record<string, string> = {}
 
 test('o catálogo do ERP está em dia com as migrações do ERP e do shared', () => {
   assert.ok(catalogo.migracoes?.length, 'catálogo sem a lista de migrações: gere de novo')

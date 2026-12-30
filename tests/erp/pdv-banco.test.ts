@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { after, before, test } from 'node:test'
+import { Client } from 'pg'
 import { runWithErpDatabaseContext } from '../../src/lib/erpDatabaseContext'
 import { runQuery } from '../../src/lib/postgres'
 import { getPool } from '../../src/products/plataforma/server/pg'
@@ -16,7 +17,7 @@ import { saveFiscalSettings, setFiscalProvider } from '../../src/products/erp/se
 import { ativarPdv, estadoDoPdv, type Pdv } from '../../src/products/erp/server/pdv/acesso'
 import { alterarCaixa, criarCaixa, listarCaixas, opcoesDoCaixa } from '../../src/products/erp/server/pdv/caixas'
 import { buscarClientes, buscarProdutos, cotar, criarCliente } from '../../src/products/erp/server/pdv/catalogo'
-import { cancelarVendaPdv, confirmarEstornoPdv, devolverVendaPdv } from '../../src/products/erp/server/pdv/desfazer'
+import { cancelarVendaPdv, confirmarEstornoPdv, desfazerNoTurnoAberto, devolverVendaPdv } from '../../src/products/erp/server/pdv/desfazer'
 import { decidirAutorizacao, listarEventos, pedirAutorizacao } from '../../src/products/erp/server/pdv/eventos'
 import { finalizarVenda } from '../../src/products/erp/server/pdv/finalizar'
 import { cupomDaVenda, emitirNotaDaVenda } from '../../src/products/erp/server/pdv/nota'
@@ -258,6 +259,18 @@ test('devolver parte pelo caixa: dinheiro sai da gaveta; Pix espera confirmaçã
   await falha(no(DONO, c => cancelarVendaPdv(c, f.id, { motivo: MOTIVO, turno_id: Number(turno.id) })), /devolu/i)
 })
 
+test('venda do PDV desfeita pela lista de vendas sai do fechamento; a gaveta aberta só devolve pelo PDV', async () => {
+  const id = Number(turno.id), gaveta = Number(caixa.conta_dinheiro_id), conferir = async () => (await no(DONO, c => lerTurno(c, id))).esperado!.filter(l => l.esperado).map(l => [l.tipo, l.esperado]).sort()
+  const antes = await conferir(), pela_lista = (venda: number) => em(() => desfazerVenda({ empresa: 1, pessoa: 1, venda, motivo: MOTIVO, aoConcluir: (client, d) => desfazerNoTurnoAberto(client, 1, 1, venda, d) }))
+  const mista = await no(ANA, c => finalizarVenda(c, venda({ itens: [{ produto_id: 301, quantidade: 3, preco: 50 }], pagamentos: [{ tipo: 'dinheiro', valor: 50, recebido: 50 }, { tipo: 'pix', valor: 40 }, { tipo: 'cartao_credito', valor: 60 }] })))
+  assert.notDeepEqual(await conferir(), antes)
+  const v = Number((await um('SELECT venda_id FROM erp.pdv_vendas WHERE id = $1', [mista.id])).venda_id), item = Number((await um('SELECT id FROM erp.vendas_itens WHERE venda_id = $1', [v])).id)
+  await falha(em(() => createSaleReturn({ tenantId: 1, actorId: 1, saleId: v, idempotencyKey: `gaveta-${v}`, values: { tratamento: 'reembolso', motivo: 'Não gostou', itens: [{ venda_item_id: item, quantidade: 1 }], pagar_agora: true, categoria_id: despesa, conta_financeira_id: gaveta } })), /está aberto. Devolva o dinheiro pela tela do PDV/)
+  assert.equal((await pela_lista(v)).situacao, 'concluido'); assert.deepEqual(await conferir(), antes)
+  assert.equal((await pela_lista(v)).situacao, 'concluido'); assert.deepEqual(await conferir(), antes, 'repetir não tira de novo')
+  assert.equal(antes.find(l => l[0] === 'dinheiro')![1], await saldo(gaveta), 'a gaveta bate com a conta')
+})
+
 test('fechamento às cegas: diferença pede justificativa, vira lançamento em um clique e o turno fechado não muda', async () => {
   const id = Number(turno.id), real = await saldo(Number(caixa.conta_dinheiro_id)), { esperado } = await no(DONO, c => lerTurno(c, id))
   assert.equal(esperado!.find(l => l.tipo === 'dinheiro')!.esperado, real, 'o esperado bate com o saldo da conta do caixa')
@@ -273,6 +286,34 @@ test('fechamento às cegas: diferença pede justificativa, vira lançamento em u
   await falha(no(BIA, c => abrirTurno(c, { caixa_id: Number(caixa.id), valor_abertura: real - 5 })), /aberto|já tem/i)
   await no(ANA, c => abrirTurno(c, { caixa_id: Number(caixa.id), valor_abertura: Math.round((real - 5) * 100) / 100 }))
   await falha(no(DONO, c => alterarCaixa(c, Number(caixa.id), { ativo: false, versao: caixa.versao })), /Feche o caixa/)
+})
+
+test('dois caixas ao mesmo tempo: a última unidade sai uma vez só, e carrinhos com os mesmos produtos em ordem trocada não travam', async () => {
+  await sql(`INSERT INTO erp.produtos (id, empresa_id, nome, sku, unidade_medida, preco_venda, custo, ativo, controla_estoque) SELECT 500 + i, 1, 'Item ' || i, 'I' || i, 'UN', 10, 4, true, true FROM generate_series(0, 100) i`)
+  const entrada = (produto_id: number, quantidade: number) => em(() => createStockOperation({ tenantId: 1, actorId: 1, resource: 'movimentacoes', idempotencyKey: randomUUID(), values: { tipo: 'entrada', produto_id, local_estoque_id: 21, quantidade, custo_unitario: 4, motivo: 'Saldo inicial' } }))
+  const de = (ids: number[]) => venda({ itens: ids.map(produto_id => ({ produto_id, quantidade: 1, preco: 10 })), pagamentos: [{ tipo: 'pix', valor: ids.length * 10 }] })
+  await entrada(500, 1)
+  const rs = await Promise.allSettled([ANA, BIA].map(p => no(p, c => finalizarVenda(c, de([500])))))
+  assert.equal(rs.filter(r => r.status === 'fulfilled').length, 1); assert.match((rs.find(r => r.status === 'rejected') as J).reason.message, /estoque|saldo/i); assert.equal(await estoque(500), 0)
+  assert.equal((await um('SELECT count(*)::int AS n FROM erp.pdv_vendas p JOIN erp.vendas_itens i ON i.venda_id = p.venda_id WHERE i.produto_id = 500')).n, 1, 'a venda recusada não deixa rastro')
+  for (let i = 501; i <= 600; i++) await entrada(i, 20)
+  const ids = Array.from({ length: 20 }, (_, i) => 501 + i)
+  for (let vez = 0; vez < 5; vez++) await Promise.all([no(ANA, c => finalizarVenda(c, de(ids))), no(BIA, c => finalizarVenda(c, de([...ids].reverse())))])
+  assert.equal(await estoque(501), 10); assert.equal(await estoque(520), 10)
+})
+
+test('venda com 100 itens: grava inteira, e as idas ao banco por item (o que faz o caixa esperar) não aumentam', async t => {
+  const original = Client.prototype.query as (...a: unknown[]) => unknown, medida: Record<number, number> = {}; let idas = 0
+  Client.prototype.query = function (this: unknown, ...a: unknown[]) { idas++; return original.apply(this, a) } as never
+  try {
+    for (const quantos of [1, 10, 100]) {
+      const itens = Array.from({ length: quantos }, (_, i) => ({ produto_id: 501 + i, quantidade: 1, preco: 10 })), inicio = performance.now(); idas = 0
+      const { id } = await no(ANA, c => finalizarVenda(c, venda({ itens, pagamentos: [{ tipo: 'pix', valor: quantos * 10 }] })))
+      medida[quantos] = idas; t.diagnostic(`${quantos} item(ns): ${idas} idas ao banco, ${Math.round(performance.now() - inicio)} ms sem distância de rede`)
+      const lida = await no(ANA, c => lerVenda(c, id)); assert.deepEqual([lida.itens.length, lida.venda.total], [quantos, quantos * 10])
+    }
+  } finally { Client.prototype.query = original as never }
+  assert.ok((medida[100] - medida[1]) / 99 <= 25, `cada item faz ${(medida[100] - medida[1]) / 99} idas ao banco`)
 })
 
 // ---------------------------------------------------------------- sem PDV: comércio, serviço e venda mista
