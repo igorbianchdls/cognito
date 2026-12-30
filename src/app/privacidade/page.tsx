@@ -13,8 +13,8 @@ export const dynamic = 'force-static'
 
 const ATUALIZADA_EM = '30 de dezembro de 2026'
 // Preencher antes de publicar: a Meta e a LGPD pedem que a empresa e o contato sejam identificados.
-const RAZAO_SOCIAL = '[RAZÃO SOCIAL]'
-const CNPJ = '[CNPJ]'
+const RAZAO_SOCIAL = '59.441.581 Igor Bianch de Lima Silva'
+const CNPJ = '59.441.581/0001-40'
 const EMAIL = '[E-MAIL DE PRIVACIDADE]'
 
 const SECOES: { id: string; titulo: string; corpo: ReactNode }[] = [
