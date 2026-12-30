@@ -3,7 +3,7 @@
 // com banco em memória e dados fictícios (tests/erp/api-http-smoke.mjs --serve-ui). Cada roteiro confere o que a
 // tela salvou pela API. Capturas em .cache/erp-ui/telas/.
 import assert from 'node:assert/strict'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { spawn, execFileSync } from 'node:child_process'
 import { createInterface } from 'node:readline'
@@ -252,6 +252,17 @@ try {
       assert.equal(await baixo.locator('[aria-current="page"]').innerText(), aba); await aceso()
       assert.equal(await abas.getByRole('button', { name: area, exact: true }).getAttribute('aria-current'), 'page')
     }
+    // Colunas com nome de gente, e não o nome técnico; a planilha usa os mesmos nomes.
+    await abrir('/erp/relatorios/fluxo-de-caixa'); await page.getByRole('columnheader', { name: 'Saídas previstas', exact: true }).waitFor()
+    const [planilha] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'CSV' }).click()])
+    assert.match(readFileSync(await planilha.path(), 'utf8').split('\r\n')[0], /Competência.*Saldo do mês/)
+    for (const rota of ['contas-em-atraso', 'vendas', 'margem', 'compras']) {
+      await abrir('/erp/relatorios/' + rota)
+      for (const nome of await page.getByRole('columnheader').allInnerTexts()) assert.match(nome, /^[A-Z]/, rota + ': coluna ' + nome)
+    }
+    // Dinheiro que sai não aparece em verde.
+    await abrir('/erp/dashboards/financeiro')
+    assert.equal(await page.locator('.erp-dashboard-metric-card', { hasText: 'A pagar no período' }).locator('.erp-dashboard-positive').count(), 0)
     await abas.getByRole('button', { name: 'Estoque', exact: true }).click(); await page.waitForURL(/dashboards\/estoque/); await page.getByRole('region', { name: 'Indicadores' }).waitFor()
     // Endereços antigos: a lista de relatórios cai em Meu Negócio; orçado × realizado continua no Orçamento.
     await abrir('/erp/relatorios'); assert.equal(new URL(page.url()).pathname, '/erp')

@@ -3,6 +3,7 @@
 import { csvCell } from "@/products/erp/shared/csv";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ReportHeader } from "./ReportHeader";
+import { reportColumnLabel, reportValue } from "./reportColumns";
 import { Download, Loader2, Printer, RefreshCw } from "lucide-react";
 import {
   Bar,
@@ -257,7 +258,7 @@ export function ProfessionalReportPage({ reportId, toolbar }: { reportId: Report
   function exportCsv() {
     if (!records.length) return;
     const csv = [
-      columns.join(";"),
+      columns.map((column) => csvCell(reportColumnLabel(column))).join(";"),
       ...records.map((record) =>
         columns.map((column) => csvCell(record[column])).join(";"),
       ),
@@ -345,8 +346,16 @@ export function ProfessionalReportPage({ reportId, toolbar }: { reportId: Report
           <TableHeader>
             <TableRow className="bg-gray-50">
               {columns.map((column) => (
-                <TableHead key={column}>
-                  {column.replaceAll("_", " ")}
+                <TableHead
+                  key={column}
+                  className={
+                    definition.currency.includes(column) ||
+                    definition.numeric.includes(column)
+                      ? "text-right"
+                      : ""
+                  }
+                >
+                  {reportColumnLabel(column)}
                 </TableHead>
               ))}
             </TableRow>
@@ -386,7 +395,7 @@ export function ProfessionalReportPage({ reportId, toolbar }: { reportId: Report
                     >
                       {definition.currency.includes(column)
                         ? formatErpCurrency(record[column])
-                        : formatErpValue(record[column])}
+                        : reportValue(column, record[column])}
                     </TableCell>
                   ))}
                 </TableRow>

@@ -64,9 +64,10 @@ function dashboardSignColor(value: number) {
       : "";
 }
 
-/** Valor vencido ou atrasado é sempre vermelho; quantidade não tem sinal; o resto segue o sinal. */
-function metricColor({ tone, value, format }: DashboardMetric) {
+/** Vencido ou atrasado é sempre vermelho; quantidade e dinheiro que sai (compras, a pagar) ficam em preto; o resto segue o sinal. */
+function metricColor({ key, tone, value, format }: DashboardMetric) {
   if (tone === "danger" && value !== 0) return "erp-dashboard-danger";
+  if (tone === "warning" || key.endsWith("proximos")) return "";
   return (format ?? "currency") === "currency" ? dashboardSignColor(value) : "";
 }
 
