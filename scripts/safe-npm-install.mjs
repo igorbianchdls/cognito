@@ -14,8 +14,6 @@ if (!existsSync(localNpmrc)) {
   writeFileSync(localNpmrc, [
     'registry=https://registry.npmjs.org/',
     'always-auth=false',
-    '@elevenlabs:registry=https://registry.npmjs.org/',
-    '@assemblyai:registry=https://registry.npmjs.org/',
     ''
   ].join('\n'))
 }

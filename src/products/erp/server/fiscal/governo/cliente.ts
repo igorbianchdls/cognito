@@ -13,7 +13,9 @@ import {isDryRun} from '@/lib/dryRun'
 export type AmbienteGoverno='homologacao'|'producao'
 export type ServicoGoverno='sefin'|'adn'
 export const ENDERECOS:Record<AmbienteGoverno,Record<ServicoGoverno,string>>={
- producao:{sefin:'https://sefin.nfse.gov.br/SefinNacional',adn:'https://adn.nfse.gov.br'},
+ // Em produção o leiaute 1.02 só entra pelo /v2; o /SefinNacional de lá segue no 1.01 e recusa o XML (E1235). Na produção
+ // restrita o 1.02 entra pelo /SefinNacional, e o /v2 não existe. Por isso o teste em homologação não prova o caminho de produção.
+ producao:{sefin:'https://sefin.nfse.gov.br/v2',adn:'https://adn.nfse.gov.br'},
  // "Produção restrita": o ambiente de testes do governo (notas sem validade fiscal).
  homologacao:{sefin:'https://sefin.producaorestrita.nfse.gov.br/SefinNacional',adn:'https://adn.producaorestrita.nfse.gov.br'},
 }

@@ -2,8 +2,7 @@
 
 @plugin "tailwind-scrollbar-hide";
 
-/* React Grid Layout CSS */
-@import "react-grid-layout/css/styles.css";
+
 
 @custom-variant dark (&:is(.dark *));
 
@@ -275,248 +274,6 @@ p, li, label, input, textarea, select, button {
   letter-spacing: 0 !important;
 }
 
-.artifact-page-title {
-  font-size: 24px !important;
-}
-
-@keyframes erp-marquee-left {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(calc(-50% - 12px));
-  }
-}
-
-@keyframes erp-marquee-right {
-  from {
-    transform: translateX(calc(-50% - 12px));
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-
-.erp-logo-marquee {
-  overflow: hidden;
-  width: 100%;
-}
-
-.erp-logo-marquee__track {
-  display: grid;
-  width: max-content;
-  grid-auto-flow: column;
-  grid-auto-columns: clamp(136px, 18vw, 188px);
-  gap: 24px;
-  will-change: transform;
-}
-
-.erp-logo-marquee__track--left {
-  animation: erp-marquee-left 24s linear infinite;
-}
-
-.erp-logo-marquee__track--right {
-  animation: erp-marquee-right 24s linear infinite;
-}
-
-.erp-logo-marquee__item {
-  display: flex;
-  min-height: 76px;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  border: 1px solid #e6eaf4;
-  border-radius: 18px;
-  background: #ffffff;
-  color: #1b2440;
-  font-size: 14px;
-  font-weight: 600;
-  box-shadow: 0 10px 26px rgba(23, 32, 58, 0.05);
-}
-
-.erp-logo-marquee__item span {
-  white-space: nowrap;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .erp-logo-marquee__track {
-    animation: none;
-  }
-}
-
-@keyframes erp-chat-phone-float {
-  0%,
-  100% {
-    transform: translateY(0) rotate(-1deg);
-  }
-  50% {
-    transform: translateY(-8px) rotate(1deg);
-  }
-}
-
-@keyframes erp-chat-step {
-  0%,
-  8% {
-    opacity: 0;
-    transform: translateY(18px);
-  }
-  14%,
-  78% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  88%,
-  100% {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-}
-
-.erp-chat-demo {
-  display: flex;
-  justify-content: center;
-  min-height: 520px;
-  overflow: hidden;
-  padding: 22px 0;
-}
-
-.erp-chat-demo__phone {
-  animation: erp-chat-phone-float 7s ease-in-out infinite;
-  background: #f7f7f5;
-  border: 10px solid #111111;
-  border-radius: 46px;
-  box-shadow: 0 30px 80px rgba(23, 32, 58, 0.18);
-  display: flex;
-  flex-direction: column;
-  height: 500px;
-  max-width: 330px;
-  overflow: hidden;
-  position: relative;
-  width: min(100%, 330px);
-}
-
-.erp-chat-demo__status {
-  align-items: center;
-  color: #111111;
-  display: flex;
-  font-size: 12px;
-  font-weight: 700;
-  justify-content: space-between;
-  padding: 18px 20px 10px;
-}
-
-.erp-chat-demo__conversation {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 12px;
-  justify-content: flex-end;
-  padding: 14px 18px 16px;
-}
-
-.erp-chat-demo__bubble {
-  border-radius: 24px;
-  font-size: 13px;
-  line-height: 1.45;
-  padding: 12px 14px;
-}
-
-.erp-chat-demo__bubble--user {
-  align-self: flex-end;
-  background: #ededeb;
-  color: #111111;
-  max-width: 245px;
-}
-
-.erp-chat-demo__assistant {
-  color: #202a3d;
-  font-size: 13px;
-  line-height: 1.5;
-  max-width: 268px;
-}
-
-.erp-chat-demo__assistant-header {
-  color: #225f42;
-  font-size: 12px;
-  font-weight: 700;
-  margin-bottom: 5px;
-}
-
-.erp-chat-demo__tool {
-  background: #ffffff;
-  border: 1px solid #e1e6ef;
-  border-radius: 18px;
-  box-shadow: 0 12px 30px rgba(23, 32, 58, 0.08);
-  color: #202a3d;
-  display: grid;
-  gap: 4px;
-  max-width: 250px;
-  padding: 12px 14px;
-}
-
-.erp-chat-demo__tool span {
-  color: #66748d;
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.erp-chat-demo__tool strong {
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.erp-chat-demo__step {
-  animation: erp-chat-step 12s ease-in-out infinite both;
-}
-
-.erp-chat-demo__step--1 {
-  animation-delay: 0s;
-}
-
-.erp-chat-demo__step--2 {
-  animation-delay: 1.2s;
-}
-
-.erp-chat-demo__step--3 {
-  animation-delay: 2.4s;
-}
-
-.erp-chat-demo__step--4 {
-  animation-delay: 3.6s;
-}
-
-.erp-chat-demo__step--5 {
-  animation-delay: 4.8s;
-}
-
-.erp-chat-demo__input {
-  align-items: center;
-  background: #ffffff;
-  border: 1px solid #e1e6ef;
-  border-radius: 999px;
-  color: #8b95a7;
-  display: flex;
-  font-size: 12px;
-  justify-content: space-between;
-  margin: 0 16px 18px;
-  padding: 11px 12px 11px 16px;
-}
-
-.erp-chat-demo__input i {
-  background: #1b2440;
-  border-radius: 999px;
-  display: block;
-  height: 26px;
-  width: 26px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .erp-chat-demo__phone,
-  .erp-chat-demo__step {
-    animation: none;
-  }
-}
-
 .text-primary,
 [class*="text-[#181818]"],
 [class*="text-[#171717]"],
@@ -583,11 +340,6 @@ button:has(> .lucide:only-child),
   min-height: 24px;
 }
 
-/* Themed Date Picker: hide native indicator when using custom icon */
-.dp-themed input[type="date"]::-webkit-calendar-picker-indicator {
-  opacity: 0;
-}
-
 /* Smooth transitions for all interactive elements */
 button, input, textarea, select {
   transition: all 0.2s ease-in-out;
@@ -599,131 +351,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
   outline-offset: 2px;
 }
 
-.dashboard-rgl {
-  min-width: 0;
-}
-
-.dashboard-rgl .react-grid-item {
-  transition: all 180ms ease;
-}
-
-.dashboard-rgl .react-grid-placeholder {
-  border-radius: 20px;
-  background: rgba(96, 165, 250, 0.14);
-  border: 1px dashed rgba(37, 99, 235, 0.45);
-}
-
-.dashboard-panel-edit-shell {
-  position: relative;
-  height: 100%;
-  min-height: 0;
-}
-
-.dashboard-panel-edit-body {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  height: 100%;
-  min-height: 0;
-}
-
-.dashboard-panel-edit-body > * {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-  height: 100%;
-}
-
-.dashboard-panel-drag-handle {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  z-index: 5;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  border: 1px solid rgba(148, 163, 184, 0.9);
-  background: rgba(255, 255, 255, 0.92);
-  padding: 2px 8px;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #475569;
-  cursor: grab;
-  user-select: none;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 140ms ease;
-}
-
-.dashboard-panel-drag-handle:active {
-  cursor: grabbing;
-}
-
-.dashboard-panel-structural-handle {
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 140ms ease;
-}
-
-.react-resizable {
-  position: relative;
-}
-
-.react-resizable-handle {
-  position: absolute;
-  display: block;
-  box-sizing: border-box;
-  z-index: 10;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 140ms ease;
-}
-
-.react-resizable-handle-e {
-  top: 0;
-  right: -6px;
-  width: 12px;
-  height: 100%;
-  cursor: ew-resize;
-}
-
-.react-resizable-handle-s {
-  left: 0;
-  bottom: 0;
-  width: 100%;
-  height: 12px;
-  cursor: ns-resize;
-}
-
-.react-resizable-handle-se {
-  right: 0;
-  bottom: 0;
-  width: 14px;
-  height: 14px;
-  cursor: nwse-resize;
-}
-
-.dashboard-panel-edit-shell:hover .dashboard-panel-drag-handle,
-.dashboard-panel-edit-shell:hover .dashboard-panel-structural-handle,
-.dashboard-panel-edit-shell:hover .react-resizable-handle,
-.dashboard-panel-edit-shell:focus-within .dashboard-panel-drag-handle,
-.dashboard-panel-edit-shell:focus-within .dashboard-panel-structural-handle,
-.dashboard-panel-edit-shell:focus-within .react-resizable-handle {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-/* AG Grid: Using Theming API (themeQuartz) - no CSS imports needed */
-
 /* Force remove all focus styles for AI SDK Elements */
 [data-slot="textarea"]:focus,
 [data-slot="textarea"]:focus-visible,
-.ai-prompt-input textarea:focus,
-.ai-prompt-input textarea:focus-visible,
 form[class*="divide"] textarea:focus,
 form[class*="divide"] textarea:focus-visible {
   border: none !important;
@@ -731,44 +361,6 @@ form[class*="divide"] textarea:focus-visible {
   box-shadow: none !important;
   ring: 0 !important;
   border-color: transparent !important;
-}
-
-/* Table Column Resizer Styles (only for tables, not grid layout) */
-.table-resizer {
-  position: absolute;
-  right: 0;
-  top: 0;
-  height: 100%;
-  width: 5px;
-  background: rgba(0, 0, 0, 0.1);
-  cursor: col-resize;
-  user-select: none;
-  touch-action: none;
-  transition: background-color 0.2s ease-in-out;
-}
-
-.table-resizer:hover {
-  background: rgba(0, 0, 0, 0.3);
-}
-
-.table-resizer.isResizing {
-  background: rgba(59, 130, 246, 0.5);
-  width: 2px;
-}
-
-/* Dark mode support for table resizer */
-@media (prefers-color-scheme: dark) {
-  .table-resizer {
-    background: rgba(255, 255, 255, 0.1);
-  }
-
-  .table-resizer:hover {
-    background: rgba(255, 255, 255, 0.3);
-  }
-
-  .table-resizer.isResizing {
-    background: rgba(96, 165, 250, 0.5);
-  }
 }
 
 /* Remove focus styles from select components in AI Elements */
@@ -800,26 +392,6 @@ form[class*="divide"] button:focus-visible {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
-}
-
-/* Custom scrollbar - always visible with subtle styling */
-.custom-scrollbar::-webkit-scrollbar {
-  width: 8px;
-}
-
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(136, 136, 136, 0.3);
-  border-radius: 4px;
-  min-height: 20px;
-  max-height: 100px;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(136, 136, 136, 0.5);
 }
 
 /* Sidebar scrollbar - sutil por padrão, visível no hover */
@@ -859,11 +431,6 @@ form[class*="divide"] button:focus-visible {
   background: rgba(255, 255, 255, 0.4) !important;
 }
 
-/* Fundo específico para página nexus */
-body:has([data-page="nexus"]) {
-  background-color: #FBFBFB !important;
-}
-
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -871,19 +438,6 @@ body:has([data-page="nexus"]) {
   body {
     @apply bg-background text-foreground;
   }
-}
-
-/* Dotted background for builder canvas */
-.bg-dots {
-  background-color: #F9FAFB;
-  background-image: radial-gradient(#E5E7EB 1px, transparent 1px);
-  background-size: 16px 16px;
-}
-
-/* Builder: keep global Geist typography across scope */
-.builder-scope, .builder-scope * {
-  font-family: var(--ui-font-family) !important;
-  letter-spacing: 0 !important;
 }
 
 /* React Flow: highlight selected edge */

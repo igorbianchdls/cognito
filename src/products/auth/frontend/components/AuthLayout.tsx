@@ -53,7 +53,7 @@ export function AuthLayout({ children, mode, aside }: AuthLayoutProps) {
   return (
     <main className={`${loginStyles.layout} otto-auth ${authFonts}`}>
       <aside className={loginStyles.brandPanel}>
-        <Link href="/lp" aria-label="Otto, página inicial" className={loginStyles.brand}>
+        <Link href="/" aria-label="Otto, página inicial" className={loginStyles.brand}>
           <Image src="/logoOttoIcon.svg" alt="" width={22} height={22} priority />
           <span>otto</span>
         </Link>
@@ -70,7 +70,7 @@ export function AuthLayout({ children, mode, aside }: AuthLayoutProps) {
       </aside>
       <section className={loginStyles.formPanel} aria-label={mode === 'onboarding' ? 'Configuração da sua empresa' : 'Acesse sua conta Otto'}>
         <div className={loginStyles.topBar}>
-          <Link href="/lp" aria-label="Otto, página inicial" className={loginStyles.formBrand}><Image src="/logoOttoIcon.svg" alt="" width={20} height={20} /><span>otto</span></Link>
+          <Link href="/" aria-label="Otto, página inicial" className={loginStyles.formBrand}><Image src="/logoOttoIcon.svg" alt="" width={20} height={20} /><span>otto</span></Link>
         </div>
         <div className={loginStyles.formContent}>{children}</div>
         <p className={loginStyles.mobileFooter}>© {year} Otto. Todos os direitos reservados.</p>

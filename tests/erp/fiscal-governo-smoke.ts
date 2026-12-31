@@ -8,6 +8,7 @@ import {join,resolve} from 'node:path'
 import forge from 'node-forge'
 import {buildDps,type DpsInput} from '../../src/products/erp/server/fiscal/nfse/dps'
 import {montarXmlDps,idDps,dataHoraBrasilia,tipoRetencaoPisCofins} from '../../src/products/erp/server/fiscal/governo/xmlDps'
+import {baseGoverno} from '../../src/products/erp/server/fiscal/governo/cliente'
 import {CHAVE_NFSE,montarXmlCancelamento,cnpjDaChave,lerNfse} from '../../src/products/erp/server/fiscal/governo/eventos'
 import {abrirCertificado,assinarXml,conferirAssinatura} from '../../src/products/erp/server/fiscal/governo/assinatura'
 import {readPfx} from '../../src/products/erp/server/fiscal/certificados'
@@ -241,6 +242,12 @@ rmSync(pasta,{recursive:true,force:true})
  assert.equal(paginas(grande),1,'descrição e informações longas cabem numa página (cortadas)');assert.doesNotMatch(texto(grande),/SEM VALIDADE/,'produção');assert.match(texto(grande),/\(CANCELADA\) Tj/)
  assert.match(texto(grande),/\(DESTINAT.RIO DA OPERA..O\) Tj/);assert.match(texto(grande),/Totais Aproximados dos Tributos/,'a linha dos totais aproximados nunca é cortada')
  assert.match(texto(renderDanfsePdf(cheia,{situacao:'substituida'})),/\(SUBSTITU.DA\) Tj/)
+}
+
+// Endereços: em produção o leiaute 1.02 só entra pelo /v2; na produção restrita, pelo /SefinNacional.
+if(!process.env.ERP_NFSE_GOVERNO_URL){
+ assert.equal(baseGoverno('producao','sefin'),'https://sefin.nfse.gov.br/v2')
+ assert.equal(baseGoverno('homologacao','sefin'),'https://sefin.producaorestrita.nfse.gov.br/SefinNacional')
 }
 
 console.log(`NFS-e pelo governo: XML da DPS (${xmllint?'validado no XSD 1.02':'sem xmllint'}), assinatura, cancelamento, rota e DANFSe ok.`)

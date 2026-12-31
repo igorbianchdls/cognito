@@ -32,6 +32,7 @@ const EXPLICACAO:Record<string,string>={
  '501':'O prazo para cancelar esta nota terminou.',
  '539':'O número desta nota já foi usado em outra nota, fora do ERP.',
  '656':'A SEFAZ bloqueou a empresa por excesso de consultas. Espere uma hora e tente de novo.',
+ '694':'Falta o DIFAL (diferença do ICMS entre os estados) na venda a consumidor final de outro estado. Crie a regra em Configurações › Fiscal e certificado › Regras fiscais, com as alíquotas conferidas pelo contador.',
  '745':'Falta o PIS em um dos produtos.',
  '805':'O estado do cliente não aceita "contribuinte isento". No cadastro do cliente, marque como não contribuinte.',
  '878':'O endereço de consulta da NFC-e não é o que a SEFAZ do estado usa. Fale com o suporte do ERP.',

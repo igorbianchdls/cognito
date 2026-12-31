@@ -79,7 +79,7 @@ ICMS, ICMS-ST por MVA, DIFAL, IPI, PIS/COFINS, classificação do IBS/CBS, obser
   no empate, a menor prioridade e depois a mais antiga. A prévia mostra a regra de cada item.
 - ICMS-ST: base = (valor líquido + IPI) × (1 + MVA) × (1 − redução); valor = base × alíquota ST − ICMS próprio. Só com CST
   10/30/70/90 ou CSOSN 202/203/900 (o 201 ainda não é calculado). IPI e ST somam ao total da nota (aviso na prévia).
-- DIFAL só para não contribuinte de outro estado; calculado com as alíquotas da regra. IPI não vai na NFC-e.
+- DIFAL só para não contribuinte de outro estado; calculado com as alíquotas da regra. Sem regra, a prévia avisa (menos no Simples, no MEI, em item isento e em entrega no próprio estado): a SEFAZ recusa a falta (694). IPI não vai na NFC-e.
 - Os modelos são pontos de partida: as alíquotas precisam ser conferidas com o contador.
 
 ## Notas recebidas (beta)

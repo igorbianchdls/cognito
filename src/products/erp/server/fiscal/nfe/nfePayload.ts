@@ -25,6 +25,8 @@ const SIMPLES=['simples_nacional','simples_nacional_excesso']
 const NFCE_CSOSN=['102','103','300','400','500']
 // CST do ICMS em que a alíquota é obrigatória.
 const CST_COM_ALIQUOTA=['00','10','20','70']
+// CST e CSOSN isentos ou não tributados: a SEFAZ não pede o DIFAL (exceção da rejeição 694).
+const SEM_DIFAL=['40','41','103','300','400']
 // CST com isenção, redução ou diferimento: parte dos estados pede o código de benefício fiscal (rejeição 930).
 const CST_COM_BENEFICIO=['20','30','40','41','50','51','70']
 /** NFC-e a partir deste valor precisa do CPF ou CNPJ do cliente (rejeição 750). */
@@ -62,19 +64,20 @@ export type NfeInput={
 
 /**
  * CFOP da devolução a partir do CFOP da operação original (sem o primeiro dígito, que vira 1/2 na entrada e 5/6 na saída).
- * Venda devolvida: 5101→1201 (produção), 5102→1202 (revenda), 5401→1410 e 5403/5405→1411 (com ST).
+ * Venda devolvida: 5101→1201 (produção), 5102→1202 (revenda), 5401→1410 e 5403/5405/6404→1411 (com ST).
  * Compra devolvida: 5202 (revenda) ou 5411 (mercadoria com ST); para outro estado, 6xxx.
  */
 export function returnCfop(kind:'venda'|'compra',original:string,interestadual:boolean,st:boolean){
  if(kind==='compra')return (interestadual?'6':'5')+(st?'411':'202')
  const tail=original.slice(1)
- const mapped=tail==='101'?'201':tail==='401'?'410':['403','405'].includes(tail)||st?'411':'202'
+ const mapped=tail==='101'?'201':tail==='401'?'410':['403','404','405'].includes(tail)||st?'411':'202'
  return (interestadual?'2':'1')+mapped
 }
 
-/** CFOP do cadastro é o da venda no estado (5xxx); para outro estado a nota usa 6xxx. */
+/** CFOP do cadastro é o da venda no estado (5xxx); para outro estado a nota usa 6xxx. O par do 5405 é o 6404: 6405 e 5404 não existem. */
 export function cfopFor(cfop:string,interestadual:boolean){
  if(!/^[5-7]\d{3}$/.test(cfop))return cfop
+ if(cfop==='5405'||cfop==='6404')return interestadual?'6404':'5405'
  return interestadual&&cfop.startsWith('5')?'6'+cfop.slice(1):!interestadual&&cfop.startsWith('6')?'5'+cfop.slice(1):cfop
 }
 
@@ -181,6 +184,9 @@ export function buildNfePayload(input:NfeInput){
   return group
  }
 
+ // DIFAL: consumidor final não contribuinte de outro estado. Não vale para o Simples (CRT 1) e o MEI; no excesso de
+ // sublimite (CRT 2) vale. Só a regra fiscal traz as alíquotas, então sem ela a nota sairia sem o imposto.
+ const exigeDifal=!devolucao&&interestadual&&indicator===9&&!mei&&regime!=='simples_nacional'
  // Itens: só produtos. Serviços da mesma venda saem na nota de serviço.
  const products=input.items.filter(item=>item.produto&&!item.servico)
  if(products.length<input.items.length)warn('itens','A venda também tem serviços: eles ficam fora desta nota e saem na nota de serviço.')
@@ -192,6 +198,7 @@ export function buildNfePayload(input:NfeInput){
  if(headerDiscount<-0.01&&products.length===input.items.length)error('valores','O total da venda é maior que a soma dos itens. Confira a venda.')
  const applied:Array<{item:number;regra_id:string;nome:string}>=[]
  let taxExtra=0
+ const semDifal:string[]=[]
  // Venda mista: o desconto da venda inteira se divide por todos os itens, e a nota leva só a parte dos produtos.
  const mixed=products.length<input.items.length
  const mixedShares=mixed?spreadDiscount(input.items.map(item=>money(item.quantidade*item.valor_unitario)),saleHeaderDiscount(input.items,input.sale.total,Number(input.sale.frete||0))):[]
@@ -205,7 +212,7 @@ export function buildNfePayload(input:NfeInput){
   if(ncm.length!==8)error(`itens[${index}].ncm`,`Informe o NCM (8 dígitos) no produto ${label}.`)
   else if(!ncmExiste(ncm))warn(`itens[${index}].ncm`,`O NCM ${ncm} do produto ${label} não está na tabela oficial de ${NCM_VIGENCIA}. Confira o código: se não existir, a SEFAZ recusa a nota.`)
   if(!devolucao&&!/^[5-7]\d{3}$/.test(cfop))error(`itens[${index}].cfop`,`Informe o CFOP de venda (ex.: 5102) no produto ${label}.`)
-  const st=csosn==='500'||cst==='60'||['5401','5403','5405'].includes(cfop)
+  const st=csosn==='500'||cst==='60'||['5401','5403','5405','6401','6403','6404'].includes(cfop)
   const ref=devolucao?.referencias[index]??null
   if(devolucao&&!ref)error(`itens[${index}].nfeReferenciada`,`O produto ${label} não está na nota original: não dá para devolvê-lo nesta nota.`)
   if(simples||mei){
@@ -231,6 +238,7 @@ export function buildNfePayload(input:NfeInput){
    difalAplicavel:interestadual&&consumidorFinal===1&&indicator===9,label})
   for(const message of ruled.errors)error(`itens[${index}].regra`,message)
   taxExtra+=ruled.extra
+  if(exigeDifal&&!ruled.fields.gerarDifal&&!SEM_DIFAL.includes(simples?csosn:cst))semDifal.push(label)
   return {codigo:str(product.sku)||str(product.codigo)||String(product.id??index+1),descricao:item.descricao.slice(0,120)||name.slice(0,120),ncm,cfop:devolucao?returnCfop(devolucao.tipo,cfop||'5102',interestadual,st):cfopFor(cfop,interestadual),
    unidade:unit,quantidade:item.quantidade,valorUnitario:item.valor_unitario,valorTotal:gross[index],...(discount>0?{desconto:discount}:{}),
    ...(ean?{ean}:{}),origem:Number(/^[0-8]$/.test(str(product.origem))?product.origem:0),
@@ -285,6 +293,9 @@ export function buildNfePayload(input:NfeInput){
  const intermediador=!devolucao&&[2,3,4,9].includes(presenca)&&!nfce&&validCnpj(cnpjIntermediador)&&cadastroIntermediador.length>=2?{cnpj:cnpjIntermediador,cadastro:cadastroIntermediador}:null
  const entregaRow=(input.sale.entrega_endereco&&typeof input.sale.entrega_endereco==='object'?input.sale.entrega_endereco:null) as Row|null
  const entrega=!nfce&&!devolucao&&entregaRow&&docOk?enderecoEntrega(entregaRow,customer,document,warn):null
+
+ // Entrega no próprio estado da empresa: a SEFAZ não pede o DIFAL.
+ if(semDifal.length&&entrega?.uf!==emitterUf)warn('difal',`Venda a consumidor final de ${uf} sem o DIFAL (diferença do ICMS entre os estados) em ${semDifal.slice(0,5).join(', ')}${semDifal.length>5?` e mais ${semDifal.length-5}`:''}: a SEFAZ pode recusar a nota. Crie a regra em Configurações › Fiscal e certificado › Regras fiscais, com as alíquotas conferidas pelo contador.`)
 
  const ruleNature=(input.rules??[]).find(rule=>applied.some(entry=>entry.regra_id===String(rule.id))&&str(rule.natureza_operacao))?.natureza_operacao
  const natureza=(input.naturezaOperacao||str(ruleNature)||(devolucao?(devolucao.tipo==='venda'?'Devolução de venda':'Devolução de compra'):str(config.natureza_operacao_padrao))||'Venda de mercadoria').slice(0,60)

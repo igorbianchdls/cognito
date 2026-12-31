@@ -124,8 +124,10 @@ O Swagger fica atrás do mTLS e responde 403 sem certificado.
 
 | Ambiente | Sefin | ADN |
 |---|---|---|
-| Produção | `https://sefin.nfse.gov.br/SefinNacional` | `https://adn.nfse.gov.br` |
+| Produção | `https://sefin.nfse.gov.br/v2` | `https://adn.nfse.gov.br` |
 | Homologação ("produção restrita") | `https://sefin.producaorestrita.nfse.gov.br/SefinNacional` | `https://adn.producaorestrita.nfse.gov.br` |
+
+Em produção, o leiaute 1.02 só é aceito em `/v2` ([aviso de 08/12/2026](https://www.gov.br/nfse/pt-br/noticias/releases-1-2-e-3-em-producao)); `/SefinNacional` continua no 1.01 até o governo desligar. Na produção restrita, o 1.02 é em `/SefinNacional`. A consulta do município segue no endereço de sempre do ADN. Como os caminhos são diferentes, a primeira nota em produção precisa ser conferida mesmo depois do teste em homologação.
 
 | Chamada | Corpo / resposta |
 |---|---|
@@ -319,6 +321,7 @@ Esses testes não substituem o teste real: a primeira nota de cada empresa em ho
 
 | Data | Mudança |
 |---|---|
+| 2026-12-31 | Produção passa a usar `https://sefin.nfse.gov.br/v2`, o único endereço que aceita o leiaute 1.02; em `/SefinNacional` a nota seria recusada (E1235). |
 | 2026-12-27 | IBS/CBS no Simples só a partir de 01/03/2027, em qualquer serviço (Ato Conjunto RFB/CGIBS 27/2026); quem recolhe pelo regime regular segue a data geral. |
 | 2026-12-26 | A Notaas saiu do ERP: a NFS-e real só sai pelo governo. `nfse_rota` e `ERP_NFSE_CUSTO_PROVEDOR` deixaram de ser usados; o que antes ia para a Notaas agora é recusado com o motivo. |
 | 2026-12-25 | IBS/CBS obrigatório por data (Simples e regime normal), com NBS, indicador da operação e endereço do cliente conferidos antes do envio; CNPJ com letras; município do cliente achado pela cidade e UF. |

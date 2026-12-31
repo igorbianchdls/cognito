@@ -52,9 +52,21 @@ async function main(){
  })
  await check('montagem: outro estado troca o CFOP para 6xxx; não contribuinte é consumidor final',()=>{
   assert.equal(cfopFor('5102',true),'6102');assert.equal(cfopFor('6102',false),'5102');assert.equal(cfopFor('7101',true),'7101')
+  assert.equal(cfopFor('5405',true),'6404');assert.equal(cfopFor('6404',false),'5405');assert.equal(cfopFor('5405',false),'5405');assert.equal(cfopFor('5403',true),'6403')
   const built=buildNfePayload(base({customer:{...customer,uf:'SP',codigo_municipio:'3550308',cidade:'São Paulo',documento:'52998224725',indicador_inscricao_estadual:''}}))
   const p=built.payload as Record<string,any> // eslint-disable-line @typescript-eslint/no-explicit-any
   assert.equal(p.items[0].cfop,'6102');assert.equal(p.consumidorFinal,1);assert.equal(p.dest.indicadorIE,9);assert.equal('ie' in p.dest,false);assert.equal(built.interestadual,true)
+ })
+ await check('montagem: consumidor final de outro estado sem regra de DIFAL é avisado; com a regra, no Simples, em item isento ou com entrega no estado, não',()=>{
+  const fora={...customer,uf:'SP',codigo_municipio:'3550308',cidade:'São Paulo',documento:'52998224725',indicador_inscricao_estadual:'',inscricao_estadual:''}
+  const avisos=(over:Partial<NfeInput>={})=>buildNfePayload(base({customer:fora,...over})).issues.filter(issue=>issue.campo==='difal')
+  const com=(dados:Record<string,unknown>)=>[{descricao:'Cadeira',quantidade:1,valor_unitario:280,desconto:0,produto:{...product,...dados}}]
+  assert.equal(avisos().length,1);assert.equal(avisos()[0].gravidade,'aviso');assert.match(avisos()[0].mensagem,/SP.*DIFAL.*Cadeira/)
+  assert.deepEqual(avisos({rules:[{id:1,nome:'DIFAL',operacao:'venda',destino:'outro_estado',contribuinte:'nao_contribuinte',difal:true,aliquota_interestadual:12,aliquota_icms_uf_destino:18}]}),[])
+  assert.deepEqual(avisos({customer}),[]);assert.deepEqual(avisos({items:com({cst_icms:'40'})}),[])
+  for(const regime_tributario of ['simples_nacional','mei'])assert.deepEqual(avisos({config:{...config,regime_tributario},items:com({csosn:'102'})}),[])
+  assert.equal(avisos({config:{...config,regime_tributario:'simples_nacional_excesso'},items:com({csosn:'102'})}).length,1)
+  assert.deepEqual(avisos({sale:{...base().sale,entrega_endereco:{logradouro:'Rua Nova',numero:'9',bairro:'Centro',cidade:'Recife',uf:'PE',cep:'50010000',codigo_municipio:'2611606'}}}),[])
  })
  await check('montagem: contribuinte isento de IE em outro estado é recusado onde a SEFAZ não aceita (rejeição 805), com o que fazer',()=>{
   const isento=(uf:string,codigo_municipio:string)=>buildNfePayload(base({customer:{...customer,uf,codigo_municipio,indicador_inscricao_estadual:'contribuinte_isento',inscricao_estadual:''}})).issues.filter(issue=>issue.campo==='dest.indicadorIE')
@@ -131,7 +143,7 @@ async function main(){
   assert.equal(Object.keys(INSCRICOES).length,27);for(const [ie,uf] of [['','PE'],['000000000','CE'],['012345601','XX']])assert.equal(inscricaoEstadualValida(ie,uf),false)
  })
  await check('devolução: CFOP da devolução de venda (1201/1202/1411, 2xxx fora do estado) e de compra (5202/5411); NFC-e não serve de devolução',()=>{
-  assert.deepEqual([returnCfop('venda','5102',false,false),returnCfop('venda','5101',false,false),returnCfop('venda','5405',false,true),returnCfop('venda','6102',true,false)],['1202','1201','1411','2202'])
+  assert.deepEqual([returnCfop('venda','5102',false,false),returnCfop('venda','5101',false,false),returnCfop('venda','5405',false,true),returnCfop('venda','6102',true,false),returnCfop('venda','6404',true,false)],['1202','1201','1411','2202','2411'])
   assert.deepEqual([returnCfop('compra','5102',false,false),returnCfop('compra','5102',true,true)],['5202','6411'])
   const built=buildNfePayload(base({modelo:65,devolucao:{tipo:'venda',chaves:[],referencias:[null]}}))
   for(const campo of ['modelo','nfeReferenciada','itens[0].nfeReferenciada'])assert.ok(built.issues.some(issue=>issue.campo===campo),campo)

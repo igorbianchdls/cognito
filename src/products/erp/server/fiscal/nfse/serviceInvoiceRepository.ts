@@ -1,6 +1,7 @@
 import {isDryRun} from '@/lib/dryRun'
 import {saleHeaderDiscount} from '../../../shared/saleNotes'
 import {spreadDiscount} from '../nfe/nfePayload'
+import {isDryRun} from '@/lib/dryRun'
 import { listKpiAggregates, listKpiClause } from '../../core/listKpis'
 import { takeKpis } from '../../financeiro/financeKpis'
 import {erpToday} from '../../core/businessDate'
