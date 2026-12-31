@@ -194,6 +194,9 @@ check('os 27 estados: nota e cupom válidos no XSD, código da UF na chave, hora
   assert.notEqual(new URL(enderecoServico(reserva.autorizador,'autorizacao','producao')).host,new URL(enderecoServico(autorizadorDe(uf,55),'autorizacao','producao')).host,uf)
  }
  assert.ok(hosts.size>30)
+ // Endereços do cupom que já mudaram: o antigo é recusado com 395.
+ assert.equal(ESTADOS.RN.cupom.qr.producao,'https://nfce.sefaz.rn.gov.br/consultarNFCe.aspx');assert.equal(ESTADOS.RJ.cupom.qr.producao,'https://consultadfe.fazenda.rj.gov.br/consultaNFCe/QRCode')
+ assert.ok(ESTADOS.ES.cupom.qr.producao.endsWith('/ConsultaNFCe/qrcode.aspx'));assert.ok(ESTADOS.RN.beneficioFiscal)
  assert.equal(enderecoServico('sp','autorizacao','producao'),'https://nfe.fazenda.sp.gov.br/ws/nfeautorizacao4.asmx');assert.equal(enderecoServico('spNfce','evento','homologacao'),'https://homologacao.nfce.fazenda.sp.gov.br/ws/NFeRecepcaoEvento4.asmx')
  assert.equal(enderecoServico('mg','consulta','producao'),'https://nfe.fazenda.mg.gov.br/nfe2/services/NFeConsultaProtocolo4');assert.equal(enderecoServico('mt','evento','producao'),'https://nfe.sefaz.mt.gov.br/nfews/v2/services/RecepcaoEvento4')
 })
