@@ -142,6 +142,26 @@ async function main(){
   const cfg=await as(()=>governo.getGovernoConfig(1));assert(cfg.homologado_em,'a primeira nota em homologação libera a produção')
  })
 
+ await check('prévia do chat (dry run) de emitir, consultar e cancelar: nada vai ao governo e nada fica gravado',async()=>{
+  // Mesmo caminho da prévia do chat (dryRunProposal): roda a operação de verdade e desfaz o banco.
+  const {dryRunProposal}=load('@/products/mcpcore/domains/erp/actions/execution')
+  const previa=proposal=>dryRunProposal({tenantId:1,sharedUserId:1,timeZone:'America/Recife'},proposal)
+  const antes={posts:gov.posts.length,gets:gov.gets??0,eventos:gov.eventos.size}
+  let rascunho=await create()
+  await previa({tipo:'simular_nota_servico',dados:{registro_id:Number(rascunho.id),cenario:'sucesso'}})
+  assert.equal(gov.posts.length,antes.posts,'a prévia da emissão não envia a DPS ao governo')
+  rascunho=await as(()=>repo.getServiceInvoice(1,Number(rascunho.id))).then(r=>r.record)
+  assert.deepEqual([rascunho.status,rascunho.numero_dps??null],['rascunho',null],'a nota continua rascunho e sem número de DPS')
+  await previa({tipo:'cancelar_nota_servico',dados:{registro_id:Number(note.id),codigo_motivo:'1',motivo:'Erro no valor do serviço informado'}})
+  assert.equal(gov.eventos.size,antes.eventos,'a prévia do cancelamento não manda o evento ao governo')
+  assert.equal((await as(()=>repo.getServiceInvoice(1,Number(note.id)))).record.status,'emitida')
+  // A prévia ainda barra o que a confirmação barraria (mesmas regras), sem chamar o governo.
+  await assert.rejects(previa({tipo:'cancelar_nota_servico',dados:{registro_id:Number(rascunho.id),codigo_motivo:'1',motivo:'Erro no valor do serviço informado'}}),/Só notas emitidas/)
+  // Confirmar de verdade depois da prévia: a emissão sai uma vez só.
+  const emitida=(await act(rascunho,'emitir')).record
+  assert.equal(emitida.status,'emitida');assert.equal(gov.posts.length,antes.posts+1)
+ })
+
  await check('governo fora do ar: sem resposta, a nota fica aguardando; a consulta acha a nota pela DPS e não reenvia',async()=>{
   let n=await create()
   gov.next='queda'
@@ -149,8 +169,11 @@ async function main(){
   assert.deepEqual([n.status,n.envio_incerto],['aguardando_retorno',true])
   await assert.rejects(act(n,'emitir'),/ficou incerto|já foi enviada/)
   const posts=gov.posts.length
+  // Prévia da consulta: com envio incerto a consulta reenviaria o pedido; na prévia nada sai e a nota segue incerta.
+  await load('@/products/mcpcore/domains/erp/actions/execution').dryRunProposal({tenantId:1,sharedUserId:1,timeZone:'America/Recife'},{tipo:'consultar_resultado_nota_servico',dados:{registro_id:Number(n.id)}})
+  assert.equal((await as(()=>repo.getServiceInvoice(1,Number(n.id)))).record.envio_incerto,true)
   n=(await act(n,'consultar')).record
-  assert.equal(gov.posts.length,posts,'nenhum envio novo');assert.deepEqual([n.status,n.envio_incerto,n.numero],['emitida',false,'2'])
+  assert.equal(gov.posts.length,posts,'nenhum envio novo');assert.deepEqual([n.status,n.envio_incerto,n.numero],['emitida',false,'3'])
  })
 
  await check('recusa do governo: falha com o código; reenvio mantém o número da DPS e é autorizado',async()=>{
