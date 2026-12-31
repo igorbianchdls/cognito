@@ -23,6 +23,9 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      // Páginas de venda e demonstrações por segmento que saíram (dezembro de 2026): links e anúncios antigos caem na página inicial.
+      ...['/lp', '/lp-a', '/ottocut', '/sistemas', '/limpeza', '/cursos', '/imobiliaria', '/petshop', '/salao',
+        '/estetica', '/eventos', '/obras', '/construcao', '/marcenaria', '/oficina', '/roupas', '/moda', '/assistencia', '/hotel'].map(source => ({ source, destination: '/', permanent: false })),
       // A entrada passou a ser /login, no estilo da Ramp (dezembro de 2026); a busca (redirect_url, convite) vai junto.
       { source: '/sign-in', destination: '/login', permanent: false },
       { source: '/sign-in/:path*', destination: '/login', permanent: false },

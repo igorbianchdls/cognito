@@ -6,15 +6,15 @@ import {
   IconChevronsRight, IconFileImport, IconFileInvoice, IconHistory, IconLock, IconPlugConnected, IconReceipt,
   IconShoppingCart, IconTags, IconTruck, IconUserPlus, IconUsers,
 } from '@tabler/icons-react'
-import { CircledWord } from '../ottocut/DrawOnView'
-import { TypedAssistant } from '../ottocut/TypedAssistant'
-import { OttoLogo } from '../ottocut/OttoLogo'
-import { AgentsScreen, DreScreen, PayablesScreen, ReconcileScreen, SecurityScreen, ToolCards, type ToolCard } from '../ottocut/ToolCards'
-import base from '../ottocut/OttoCutLanding.module.css'
+import { CircledWord } from './DrawOnView'
+import { TypedAssistant } from './TypedAssistant'
+import { OttoLogo } from './OttoLogo'
+import { AgentsScreen, DreScreen, PayablesScreen, ReconcileScreen, SecurityScreen, ToolCards, type ToolCard } from './ToolCards'
+import base from './Base.module.css'
 import styles from './OttoGestaoLanding.module.css'
 
 // OttoGestão: sales page for the ERP that automates a small company's finances, run from the web app or from
-// ChatGPT and Claude. Same visual language as the OttoCut page. Plans, prices and FAQ come from the Otto product.
+// ChatGPT and Claude. Plans, prices and FAQ come from the Otto product.
 
 const jakarta = localFont({ src: [{ path: '../../../fonts/plus-jakarta-sans.woff2', weight: '200 800', style: 'normal' }], display: 'swap' })
 
