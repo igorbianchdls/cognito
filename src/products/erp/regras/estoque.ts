@@ -22,3 +22,22 @@ export function validarReservaEstoque(dados: { produto: string; disponivel: numb
   return dados.permiteNegativo || dados.disponivel >= dados.quantidade ? ok()
     : recusa('ES-10', `Estoque disponível insuficiente para ${dados.produto}. Disponível: ${dados.disponivel}.`, { codigo: 'STOCK_OPERATION_INVALID' })
 }
+
+/**
+ * ES-06: custo médio depois de um movimento (custo médio ponderado móvel).
+ * - Saída: o custo médio não muda (a saída sai pelo custo médio atual).
+ * - Entrada (ou estorno de entrada) com saldo positivo: média ponderada do que havia com o que entrou.
+ * - Entrada sobre saldo zerado ou negativo: as unidades vendidas antes da entrada já saíram pelo custo da época;
+ *   o que sobra no estoque é só o que acabou de entrar, então o custo médio passa a ser o custo da entrada.
+ *   (A média ponderada sobre quantidade negativa distorcia o custo: −10 a R$ 5 + 15 a R$ 8 dava R$ 14.)
+ * - Saldo final zero: custo médio zero. Saldo que continua negativo depois da entrada: mantém o custo atual.
+ */
+export function custoMedioApos(dados: { quantidadeAtual: number; custoMedioAtual: number; quantidadeMovimento: number; custoEntrada: number; estornoEntrada?: boolean }): number {
+  const { quantidadeAtual, custoMedioAtual, quantidadeMovimento, custoEntrada } = dados
+  const quantidadeDepois = Number((quantidadeAtual + quantidadeMovimento).toFixed(4))
+  if (quantidadeDepois === 0) return 0
+  const somaValor = (quantidadeMovimento > 0 || dados.estornoEntrada) && quantidadeDepois > 0
+  if (!somaValor) return custoMedioAtual
+  if (quantidadeMovimento > 0 && !dados.estornoEntrada && quantidadeAtual <= 0) return Number(custoEntrada.toFixed(6))
+  return Number((((quantidadeAtual * custoMedioAtual) + (quantidadeMovimento * custoEntrada)) / quantidadeDepois).toFixed(6))
+}
