@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { ArrowRight, CircleCheck, Mail } from 'lucide-react'
 
 import { AnimatedHeroPrompt } from '@/assets/landingpages/AnimatedHeroPrompt'
-import { instrumentSerif, montserrat } from '@/assets/landingpages/otto/fonts'
+import { instrumentSerif, montserrat } from '@/assets/landingpages/otto-fiscal/fonts'
 import typography from '@/assets/landingpages/LandingTypography.module.css'
 import { FiscalBenefitsSection } from '@/assets/landingpages/otto-fiscal/components/FiscalBenefitsSection'
 import { FiscalLandingHeader } from '@/assets/landingpages/otto-fiscal/components/FiscalLandingHeader'
