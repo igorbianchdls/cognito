@@ -16,10 +16,10 @@ Exigências próprias, em `estados.ts`:
 
 - `responsavelTecnico`: AM, MS, PE, PR, SC e TO recusam a nota sem os dados de quem faz o sistema (972). Variáveis `ERP_RESPONSAVEL_TECNICO_CNPJ`, `_CONTATO`, `_EMAIL` e `_TELEFONE`; preenchidas, vão em todos os estados.
 - `csrt`: PR pede também o código de segurança que a SEFAZ dá a quem faz o sistema (975). Variáveis `ERP_CSRT_PR_ID` e `ERP_CSRT_PR`. É segredo: no XML vai só o hash.
-- `beneficioFiscal`: DF, ES, GO, PR, RJ, RS, SC e SP têm tabela de código de benefício (cBenef) para isenção, redução ou diferimento. Sem ele a prévia avisa, mas não impede: a SEFAZ decide (930).
+- `beneficioFiscal`: DF, ES, GO, PR, RJ, RN, RS, SC e SP têm tabela de código de benefício (cBenef) para isenção, redução ou diferimento. Sem ele a prévia avisa, mas não impede: a SEFAZ decide (930).
 - `semInutilizacao`: AC.
 
-Fontes: serviços conferidos em dezembro de 2026 na relação de serviços do portal da SVRS; a NFC-e de MG, que não está lá, e os endereços do cupom, nas listas dos projetos sped-nfe e ACBr. As listas de exigências vêm de fontes secundárias. **Nenhum estado foi testado com a SEFAZ de verdade ainda**: a primeira empresa de cada autorizador faz o teste em homologação. Nele, 395 ou 878 dizem que o endereço do cupom mudou.
+Fontes: serviços conferidos em dezembro de 2026 na relação de serviços do portal da SVRS; a NFC-e de MG, que não está lá, na página da SEFAZ de MG. Endereços do cupom: listas do ENCAT (tabela nacional), do sped-nfe e do ACBr, que divergem em alguns estados. O RN trocou o domínio `set.rn.gov.br` por `sefaz.rn.gov.br` em 18/05/2026; o QR Code já usa o novo, mas a consulta por chave (`urlChave`) ainda não foi confirmada. As listas de exigências vêm de fontes secundárias. **Nenhum estado foi testado com a SEFAZ de verdade ainda**: a primeira empresa de cada autorizador faz o teste em homologação. Nele, 395 ou 878 dizem que o endereço do cupom mudou.
 
 ## Arquivos
 
