@@ -13,7 +13,7 @@ import { criarVariacoes } from '../../src/products/erp/server/cadastros/variacoe
 import { limparNotaFalhou } from '../../src/products/erp/server/ecommerce/avisoNota'
 import { alterarAnuncio, listarAnuncios, publicarProduto } from '../../src/products/erp/server/ecommerce/anuncios'
 import { receberAviso } from '../../src/products/erp/server/ecommerce/avisos'
-import { alterarCanal, concluirConexao, criarEstado, desconectarCanal, lerCanal, listarCanais, type Canal } from '../../src/products/erp/server/ecommerce/canais'
+import { alterarCanal, concluirConexao, criarEstado, desconectarCanal, iniciarConexao, lerCanal, listarCanais, type Canal } from '../../src/products/erp/server/ecommerce/canais'
 import { listarExpedicao, mudarEntrega } from '../../src/products/erp/server/ecommerce/expedicao'
 import { agirNoPedido, etiquetaDoPedido, listarPedidos, valoresDaVenda } from '../../src/products/erp/server/ecommerce/pedidos'
 import { listarRepasses, receberRepasses } from '../../src/products/erp/server/ecommerce/repasses'
@@ -41,6 +41,8 @@ const meli = { ordem: { id: 1, pack_id: 900, status: 'paid', date_created: agora
   payments: [{ status: 'approved', transaction_amount: 100, total_paid_amount: 125, shipping_cost: 15, coupon_amount: 0 }] } as J, envio: { id: 4, status: 'pending', logistic: { mode: 'me2', type: 'cross_docking' }, destination: { receiver_name: 'Beto', shipping_address: { street_name: 'Rua C', street_number: '5', neighborhood: { name: 'Lapa' }, city: { name: 'São Paulo' }, state: { id: 'BR-SP' }, zip_code: '05000000' } } } as J, notas: [] as string[], estoque: [] as J[], renovacoes: 0, tokenVelho: '' }
 const pedidoNuvem = (id: number, extra = {}) => ({ id, number: 100 + id, status: 'open', payment_status: 'paid', shipping_status: 'unpacked', discount: '10.00', total: '105.00', created_at: agora, contact_name: 'Ana Souza', contact_email: 'ana@x.test', contact_identification: '52998224725',
   shipping_address: { address: 'Rua B', number: '20', locality: 'Sé', city: 'São Paulo', province: 'São Paulo', zipcode: '01002000' }, products: [{ product_id: 7, variant_id: 71, name: 'Camiseta', price: '50.00', quantity: 2, sku: 'CAM-AZUL' }], ...extra })
+const woo = { avisos: [] as J[], estoque: [] as J[], pedido: { id: 700, number: 'W700', status: 'processing', currency: 'BRL', date_created_gmt: new Date().toISOString().slice(0, 19), date_paid_gmt: 'x', discount_total: '0.00', shipping_total: '20.00', total: '120.00', refunds: [], shipping_lines: [],
+  billing: { first_name: 'Dora', last_name: 'Reis', address_1: 'Rua C', number: '5', neighborhood: 'Centro', city: 'Recife', state: 'PE', postcode: '50010000', email: 'dora@x.test', cpf: '52998224725' }, line_items: [{ product_id: 61, variation_id: 0, sku: 'CANECA', name: 'Caneca', quantity: 1, subtotal: '100.00' }] } as J }
 const responder = (json: J, status = 200) => new Response(json === undefined ? '' : JSON.stringify(json), { status })
 const real = globalThis.fetch
 globalThis.fetch = (async (entrada: string, init: RequestInit = {}) => {
@@ -75,6 +77,16 @@ globalThis.fetch = (async (entrada: string, init: RequestInit = {}) => {
     if (/invoice_data/.test(c)) { meli.notas.push(String(corpo ?? init.body)); return responder({ value_coverage: { status: 'PENDING_COMPLEMENT', pending_amount: 5 } }) }
     if (c === '/shipments/4') return responder(meli.envio)
     if (c === '/shipment_labels') return new Response('%PDF-etiqueta')
+  }
+  if (u.host === 'www.lojadaana.com.br') {
+    if (token !== `Basic ${Buffer.from('ck_1:cs_1').toString('base64')}` && u.searchParams.get('consumer_secret') !== 'cs_1' && c !== '/wp-json/') return responder({ message: 'chave inválida' }, 401)
+    if (c === '/wp-json/') return responder({ name: 'WP da Ana' })
+    if (/currencies/.test(c)) return responder({ code: 'BRL' })
+    if (/webhooks/.test(c)) { if (m === 'POST') woo.avisos.push(corpo); return responder([]) }
+    if (/\/products$/.test(c)) return responder([{ id: 61, name: 'Caneca', type: 'simple', status: 'publish', variations: [], sku: 'CANECA', price: '100.00', manage_stock: true, stock_quantity: 99 }])
+    if (/\/products\/61$/.test(c)) { woo.estoque.push(corpo); return responder({}) }
+    if (/\/orders$/.test(c)) return responder([])
+    if (/\/orders\/700$/.test(c)) return responder(woo.pedido)
   }
   throw new Error(`chamada não esperada: ${m} ${entrada}`)
 }) as typeof fetch
@@ -239,4 +251,17 @@ test('Magalu e TikTok Shop: o banco aceita as duas e o CNPJ do marketplace vai n
   const pedido = { numero: '1', pedido_em: '2027-01-05T10:00:00Z', entrega: null, frete: 0, desconto: 0, envio: { pelo_canal: true } } as unknown as PedidoCanal, cnpjDe = (c: Canal, p = pedido) => valoresDaVenda(c, p, 1, []).intermediador_cnpj
   assert.equal(cnpjDe(canal('magalu')), '47960950000121'); assert.equal(cnpjDe(canal('magalu'), { ...pedido, intermediador_cnpj: '11222333000181' }), '11222333000181', 'o que o pedido informa vale mais que o padrão')
   assert.throws(() => cnpjDe(canal('tiktok_shop')), /Informe o CNPJ do TikTok Shop/); assert.equal(cnpjDe(canal('tiktok_shop', '11222333000181')), '11222333000181')
+})
+
+test('loja ligada pelas chaves (WooCommerce): recusada não deixa rastro; ligada, o aviso traz o pedido e ele vira venda', async () => {
+  for (const plataforma of ['shopify', 'vtex']) { const { id } = await um("INSERT INTO erp.canais_venda (empresa_id, plataforma, nome, conta_externa, situacao, criado_por, atualizado_por) VALUES (1, $1, 'Teste', 'x', 'desconectado', 1, 1) RETURNING id", [plataforma]); await um('DELETE FROM erp.canais_venda WHERE id = $1 RETURNING id', [id]) }
+  const ligar = (x: J = {}, empresa = 1, pessoa = 1) => em(() => iniciarConexao(empresa, pessoa, 'woocommerce', { loja: 'https://www.lojadaana.com.br', chave: 'ck_1', segredo: 'cs_1', ...x }), empresa, pessoa)
+  await falha(ligar({ segredo: ' ' }), /Informe: Segredo/); await falha(ligar({ segredo: 'cs_errado' }), /recusou a chave/); await falha(ligar({ loja: 'https://10.0.0.1' }), /endereço público/); assert.equal((await sql("SELECT 1 FROM erp.canais_venda WHERE plataforma = 'woocommerce'")).length, 0)
+  const r = await ligar() as { id: number }; const canal = await em(() => lerCanal(1, r.id)); assert.deepEqual([canal.nome, canal.conta, canal.situacao, canal.configuracao.prazo_recebimento_dias], ['WP da Ana', 'www.lojadaana.com.br', 'conectado', 2]); assert.equal((await ligar() as { id: number }).id, r.id, 'conectar de novo religa a mesma loja')
+  await falha(ligar({}, 2, 4), /já está ligada a outra empresa/)
+  const { segredo } = await um('SELECT segredo FROM erp.canais_credenciais WHERE canal_id = $1', [r.id]); assert.ok(!segredo.includes('cs_1'))
+  await relogio(); assert.equal((await um('SELECT p.sku FROM erp.canais_anuncios a JOIN erp.produtos p ON p.id = a.produto_id WHERE a.canal_id = $1', [r.id])).sku, 'CANECA'); await relogio(); assert.ok(woo.estoque.length, 'o estoque do ERP vai para a loja')
+  const { delivery_url, secret } = woo.avisos[0], corpo = JSON.stringify({ id: 700 }), avisar = (parametros: URLSearchParams) => receberAviso('woocommerce', { corpo, parametros, cabecalhos: new Headers({ 'x-wc-webhook-resource': 'order', 'x-wc-webhook-signature': createHmac('sha256', secret).update(corpo).digest('base64') }) })
+  assert.equal(await avisar(new URLSearchParams({ loja: 'outra.com.br' })), 401); assert.equal(await avisar(new URL(delivery_url).searchParams), 200); await relogio()
+  const p = await pedido('W700'); assert.deepEqual([p.situacao, p.erro, p.venda_status, p.venda_total], ['importado', null, 'confirmada', 120])
 })

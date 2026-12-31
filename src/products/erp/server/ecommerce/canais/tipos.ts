@@ -42,7 +42,8 @@ export type ProdutoPublicar = { nome: string; descricao: string; fotos: string[]
 export type AvisoCanal = { conta: string; assunto: 'pedido' | 'anuncio' | 'desconectado'; recurso: string }
   /** Pedido de privacidade (LGPD): apagar os dados da loja ou do comprador, ou mandar a ele uma cópia. */
   | { conta: string; assunto: 'apagar_loja' | 'apagar_comprador' | 'copia_comprador'; pedidos: string[] }
-export type RequisicaoAviso = { cabecalhos: Headers; corpo: string; /** Endereço cadastrado no canal (entra em algumas assinaturas). */ endereco: string }
+export type RequisicaoAviso = { cabecalhos: Headers; corpo: string; /** Endereço cadastrado no canal (entra em algumas assinaturas). */ endereco: string
+  /** O que veio depois do ? no endereço do aviso. */ parametros?: URLSearchParams }
 
 export type TaxasCanal = NonNullable<PedidoCanal['taxas']>
 
@@ -50,8 +51,9 @@ export type Conector = {
   plataforma: Plataforma
   /** Variáveis de ambiente do aplicativo da Otto neste canal. */
   variaveis: string[]
-  /** Endereço em que o dono da loja autoriza a Otto. */
-  autorizacao: (p: { estado: string; retorno: string }) => string
+  /** Endereço em que o dono da loja autoriza a Otto. dados: o que a pessoa digitou (campos de PLATAFORMA_INFO).
+   *  Vazio: não há site para autorizar, e as chaves digitadas vão direto para `autorizar`. */
+  autorizacao: (p: { estado: string; retorno: string; dados?: Record<string, string> }) => string
   /** Troca o que voltou da autorização pelas credenciais da loja. */
   autorizar: (p: { parametros: URLSearchParams; retorno: string }) => Promise<Renovacao & { conta: string; nome: string }>
   /** Token que vence: novo par. Ausente quando o token não vence. */

@@ -55,17 +55,27 @@ export function conferirEstado(estado: string | null, empresa: number, pessoa: n
   return d.e === empresa && d.p === pessoa && d.c === plataforma && d.ate > Date.now()
 }
 
-export function iniciarConexao(empresa: number, pessoa: number, plataforma: string) {
+/** Começa a conexão: o endereço para autorizar no site da loja ou, quando bastam as chaves digitadas, a loja já ligada. */
+export async function iniciarConexao(empresa: number, pessoa: number, plataforma: string, dados: Record<string, string> = {}): Promise<{ url: string } | { id: number }> {
   if (!isPlataforma(plataforma)) throw new ErpDomainError('VALIDATION_ERROR', 'Escolha uma loja da lista.', 422)
   if (faltaNoServidor(plataforma).length) throw new ErpDomainError('INVALID_STATE', `A ligação com ${PLATAFORMA_INFO[plataforma].nome} ainda não foi ativada no servidor do Otto.`, 409)
-  return { url: conectorDe(plataforma).autorizacao({ estado: criarEstado(empresa, pessoa, plataforma), retorno: retornoDe(plataforma) }) }
+  const conector = conectorDe(plataforma), campos = PLATAFORMA_INFO[plataforma].campos ?? []
+  const falta = campos.find(c => !dados[c.id]?.trim())
+  if (falta) throw new ErpDomainError('VALIDATION_ERROR', `Informe: ${falta.rotulo}.`, 422)
+  const informado = Object.fromEntries(campos.map(c => [c.id, dados[c.id].trim()]))
+  const url = conector.autorizacao({ estado: criarEstado(empresa, pessoa, plataforma), retorno: retornoDe(plataforma), dados: informado })
+  if (url) return { url }
+  return ligarLoja(empresa, pessoa, plataforma, await conector.autorizar({ parametros: new URLSearchParams(informado), retorno: retornoDe(plataforma) }))
 }
 
-/** Volta da autorização: guarda as credenciais e liga a loja (ou religa a que já existia). */
+/** Volta da autorização no site da loja. */
 export async function concluirConexao(empresa: number, pessoa: number, plataforma: Plataforma, parametros: URLSearchParams) {
-  const conector = conectorDe(plataforma), info = PLATAFORMA_INFO[plataforma]
   if (!conferirEstado(parametros.get('state'), empresa, pessoa, plataforma)) throw new ErpDomainError('VALIDATION_ERROR', 'Este pedido de conexão venceu ou é de outra empresa. Comece de novo em Lojas.', 422)
-  const r = await conector.autorizar({ parametros, retorno: retornoDe(plataforma) })
+  return ligarLoja(empresa, pessoa, plataforma, await conectorDe(plataforma).autorizar({ parametros, retorno: retornoDe(plataforma) }))
+}
+/** Guarda as credenciais e liga a loja (ou religa a que já existia). */
+async function ligarLoja(empresa: number, pessoa: number, plataforma: Plataforma, r: Renovacao & { conta: string; nome: string }) {
+  const conector = conectorDe(plataforma), info = PLATAFORMA_INFO[plataforma]
   // Sem a chave de cifragem certa no servidor, para aqui: não fica uma loja criada sem credencial.
   seal(JSON.stringify(r.credenciais))
   const [outra] = await comoServidor(q => q<{ empresa_id: string }>("SELECT empresa_id FROM erp.canais_venda WHERE plataforma = $1 AND conta_externa = $2 AND situacao <> 'desconectado' AND empresa_id <> $3", [plataforma, r.conta, empresa]))
