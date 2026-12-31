@@ -29,7 +29,7 @@ INSERT INTO erp.canais_pedidos(id,empresa_id,canal_id,externo_id,numero,situacao
   sqlPedido(3,2,pedido(2,'b3','2000010','Caio Reis',50,0,'NAO-HA','Chaveiro'),null,null)].join(',\n ')};
 INSERT INTO erp.canais_repasses(empresa_id,pedido_id,bruto,comissao,frete,outros,liberado_em) VALUES(1,2,140,18,22,0,current_date+7);
 SELECT setval(pg_get_serial_sequence('erp.produtos','id'),1000);`)
-const env={...process.env}
+const env={...process.env,INBOX_CREDENTIAL_KEY:Buffer.alloc(32,7).toString('base64')}
 for(const k of ['PGHOST','INBOX_TEST_DB_URL','WORKSPACE_TEST_DB_URL','NODE_USE_ENV_PROXY'])delete env[k]
 const server=spawn(process.execPath,['tests/erp/api-http-smoke.mjs','--serve-ui','--dados',DADOS],{cwd:ROOT,env,stdio:['ignore','pipe','pipe']})
 const serverLog=[];server.stderr.on('data',d=>serverLog.push(String(d)))
@@ -58,6 +58,14 @@ try{
   await dialog().getByLabel('Reserva de segurança (unidades)').fill('2');await shot('loja-configurar');await dialog().getByRole('button',{name:'Salvar'}).click();await dialog().waitFor({state:'hidden',timeout:15000})
   const r=ok(await api('/api/erp/ecommerce/canais'),'lojas');if(r.records.some(l=>JSON.stringify(l).includes('segredo')))throw new Error('credencial na resposta')
   if(!r.records.some(l=>l.configuracao.estoque_seguranca===2))throw new Error('a reserva não foi salva')
+ })
+ await passo('lojas: a que pede endereço e chaves abre a janela, e a recusa aparece nela',async()=>{
+  await abrir('/erp/ecommerce/lojas','Lojas');if(await page.getByRole('button',{name:'Conectar Shopify'}).isEnabled())throw new Error('Shopify sem as chaves no servidor não pode conectar')
+  await page.getByRole('button',{name:'Conectar VTEX'}).click();await dialog().getByLabel('Nome da conta').waitFor();await shot('conectar-vtex');await dialog().getByRole('button',{name:'Cancelar'}).click();await dialog().waitFor({state:'hidden'})
+  await page.getByRole('button',{name:'Conectar WooCommerce'}).click();const botao=dialog().getByRole('button',{name:'Conectar'});if(await botao.isEnabled())throw new Error('não pode conectar sem as chaves')
+  // Endereço interno: o servidor recusa antes de chamar qualquer site.
+  await dialog().getByLabel('Endereço da loja').fill('https://192.168.0.1');await dialog().getByLabel('Chave do cliente (consumer key)').fill('ck_1');await dialog().getByLabel('Segredo do cliente (consumer secret)').fill('cs_1');await botao.click()
+  await dialog().getByText(/endereço público da loja/).waitFor({timeout:15000});await shot('conectar-woocommerce');await dialog().getByRole('button',{name:'Cancelar'}).click();await dialog().waitFor({state:'hidden'})
  })
  await passo('anúncios: um sem produto é ligado pela tela',async()=>{
   await abrir('/erp/ecommerce/anuncios','Anúncios');await linha('Boné aba reta').getByText('Sem produto').waitFor({timeout:15000});await shot('anuncios')

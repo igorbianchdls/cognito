@@ -1,5 +1,5 @@
 {
- "date": "2026-12-29T22:14:37.631Z",
+ "date": "2026-12-31T18:27:07.740Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -37002,7 +37002,7 @@
    "name": "canais_venda_plataforma_check",
    "type": "c",
    "validated": true,
-   "definition": "CHECK ((plataforma = ANY (ARRAY['nuvemshop'::text, 'mercado_livre'::text, 'shopee'::text, 'amazon'::text])))"
+   "definition": "CHECK ((plataforma = ANY (ARRAY['nuvemshop'::text, 'mercado_livre'::text, 'shopee'::text, 'amazon'::text, 'magalu'::text, 'tiktok_shop'::text, 'shopify'::text, 'woocommerce'::text, 'vtex'::text])))"
   },
   {
    "schema": "erp",
@@ -68686,6 +68686,15 @@
   },
   {
    "version": "20270102110000"
+  },
+  {
+   "version": "20270103100000"
+  },
+  {
+   "version": "20270104100000"
+  },
+  {
+   "version": "20270105100000"
   },
   {
    "version": "m4b.sql"

@@ -15,13 +15,15 @@ import { Aviso, dataHora, useLojas, type Loja, type LojasResposta } from './comu
 
 const TOM = { conectado: 'success', pausado: 'default', reconectar: 'danger' } as const
 
+const CONECTADA = 'Loja conectada. Os anúncios e os pedidos novos começam a aparecer em alguns minutos.'
 // Lojas e marketplaces: conectar, configurar e ver se estão em dia.
 export function StoresPage() {
   const params = useSearchParams(), { can } = useErpAccess(), confirmar = useErpConfirmation()
   const { data, loading, error, setError, reload } = useLojas()
   const [editando, setEditando] = useState<Loja | null>(null)
   const [conectando, setConectando] = useState<string | null>(null)
-  const [aviso, setAviso] = useState<string | null>(params.get('conectada') ? 'Loja conectada. Os anúncios e os pedidos novos começam a aparecer em alguns minutos.' : null)
+  const [dados, setDados] = useState<{ plataforma: Plataforma; conta?: string } | null>(null)
+  const [aviso, setAviso] = useState<string | null>(params.get('conectada') ? CONECTADA : null)
   const [falhaRetorno] = useState(params.get('erro'))
   const administra = can('erp.configuracoes.gerenciar')
 
@@ -29,8 +31,10 @@ export function StoresPage() {
     setError(null); setAviso(null)
     try { await fn(); setAviso(ok); reload() } catch (e) { setError(errorMessage(e, 'Não foi possível concluir.')) }
   }
-  async function conectar(plataforma: Plataforma) {
-    setConectando(plataforma); setError(null)
+  async function conectar(plataforma: Plataforma, conta?: string) {
+    setError(null)
+    if (PLATAFORMA_INFO[plataforma].campos) { setDados({ plataforma, conta }); return }
+    setConectando(plataforma)
     try { window.location.assign((await erpJson<{ url: string }>('/api/erp/ecommerce/canais', { method: 'POST', body: { plataforma } })).url) }
     catch (e) { setError(errorMessage(e, 'Não foi possível começar a conexão.')); setConectando(null) }
   }
@@ -48,7 +52,7 @@ export function StoresPage() {
         <div className="flex flex-wrap items-center gap-3">
           <div className="min-w-0 flex-1"><h2 className="text-[16px] font-semibold text-[#1f2328]">{l.nome}</h2><p className="text-[13px] text-gray-500">{PLATAFORMA_INFO[l.plataforma].nome} · conta {l.conta}</p></div>
           <ErpStatusBadge status={l.situacao} label={SITUACAO_CANAL[l.situacao]} tone={TOM[l.situacao]} />
-          {l.situacao === 'reconectar' && administra ? <Button size="sm" onClick={() => void conectar(l.plataforma)}>Conectar de novo</Button> : null}
+          {l.situacao === 'reconectar' && administra ? <Button size="sm" onClick={() => void conectar(l.plataforma, l.conta)}>Conectar de novo</Button> : null}
           <ErpRowActions items={[
             administra && { label: 'Configurar', onClick: () => setEditando(l) },
             l.situacao === 'conectado' && can('erp.vendas.gerenciar') && { label: 'Sincronizar agora', onClick: () => void agir(() => erpJson(`/api/erp/ecommerce/canais/${l.id}/sincronizar`, { method: 'POST', body: {} }), 'Sincronização pedida. O resultado aparece em alguns minutos.') },
@@ -71,8 +75,33 @@ export function StoresPage() {
       {loading && !data ? <p className="text-sm text-gray-500">Carregando…</p> : null}
       {data && !administra && !data.records.length ? <p className="text-sm text-gray-500">Nenhuma loja conectada. Peça a quem administra a empresa para conectar.</p> : null}
     </div>
+    {dados ? <Conectar {...dados} onClose={() => setDados(null)} onDone={() => { setDados(null); setAviso(CONECTADA); reload() }} /> : null}
     {editando && data ? <Configurar loja={editando} opcoes={data.opcoes} onClose={() => setEditando(null)} onDone={() => { setEditando(null); setAviso('Configuração salva.'); reload() }} /> : null}
   </div>
+}
+
+/** Loja que pede o endereço ou as chaves antes de conectar. */
+function Conectar({ plataforma, conta, onClose, onDone }: { plataforma: Plataforma; conta?: string; onClose: () => void; onDone: () => void }) {
+  const { nome, campos = [] } = PLATAFORMA_INFO[plataforma]
+  const [valores, setValores] = useState<Record<string, string>>(conta ? { [campos[0].id]: conta } : {})
+  const [saving, setSaving] = useState(false), [error, setError] = useState<string | null>(null)
+  async function salvar() {
+    setSaving(true); setError(null)
+    try {
+      const r = await erpJson<{ url?: string }>('/api/erp/ecommerce/canais', { method: 'POST', body: { plataforma, dados: valores } })
+      // Sem endereço, bastaram as chaves: a loja já está ligada.
+      if (r.url) window.location.assign(r.url); else onDone()
+    } catch (e) { setError(errorMessage(e, 'Não foi possível conectar.')); setSaving(false) }
+  }
+  return <Dialog open onOpenChange={v => { if (!v && !saving) onClose() }}><DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+    <DialogHeader><DialogTitle>Conectar {nome}</DialogTitle></DialogHeader>
+    <div className="grid gap-4 py-2">{campos.map(c => <div key={c.id}>
+      <Field label={c.rotulo}><input className={inputClass} type={c.segredo ? 'password' : 'text'} autoComplete="off" spellCheck={false} maxLength={500} placeholder={c.exemplo} value={valores[c.id] ?? ''} onChange={e => setValores(v => ({ ...v, [c.id]: e.target.value }))} /></Field>
+      {c.ajuda ? <p className="mt-1 text-[12px] text-gray-500">{c.ajuda}</p> : null}
+    </div>)}</div>
+    <DialogError error={error} />
+    <DialogActions onCancel={onClose} onConfirm={() => void salvar()} saving={saving} label="Conectar" disabled={campos.some(c => !valores[c.id]?.trim())} />
+  </DialogContent></Dialog>
 }
 
 function Configurar({ loja, opcoes, onClose, onDone }: { loja: Loja; opcoes: LojasResposta['opcoes']; onClose: () => void; onDone: () => void }) {
@@ -109,7 +138,7 @@ function Configurar({ loja, opcoes, onClose, onDone }: { loja: Loja; opcoes: Loj
       {lista('metodo_pagamento_id', 'Forma de pagamento', opcoes.formas, 'Não informar')}
       <Field label="Categoria da receita"><CatalogPicker type="categoria" categoryType="receita" label="Categoria da receita" value={categoria} onChange={setCategoria} /></Field>
       <Field label="Importar pedidos feitos a partir de"><input type="date" className={inputClass} value={c.importar_desde ?? ''} onChange={e => mudar('importar_desde', e.target.value || null)} /></Field>
-      {marketplace ? <Field label="CNPJ do marketplace na nota (se for outro)"><input className={inputClass} maxLength={14} placeholder={PLATAFORMA_INFO[loja.plataforma].cnpj ?? ''} value={c.intermediador_cnpj ?? ''} onChange={e => mudar('intermediador_cnpj', e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '') || null)} /></Field> : null}
+      {marketplace ? <Field label={PLATAFORMA_INFO[loja.plataforma].cnpj ? 'CNPJ do marketplace na nota (se for outro)' : 'CNPJ do marketplace na nota (obrigatório)'}><input className={inputClass} maxLength={14} placeholder={PLATAFORMA_INFO[loja.plataforma].cnpj ?? ''} value={c.intermediador_cnpj ?? ''} onChange={e => mudar('intermediador_cnpj', e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '') || null)} /></Field> : null}
     </div>
     <DialogError error={error} />
     <DialogActions onCancel={onClose} onConfirm={() => void salvar()} saving={saving} label="Salvar" disabled={!nome.trim()} />

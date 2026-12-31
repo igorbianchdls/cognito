@@ -166,6 +166,8 @@ export function valoresDaVenda(canal: Canal, p: PedidoCanal, cliente: number, it
   const c = canal.configuracao, info = PLATAFORMA_INFO[canal.plataforma]
   const data = new Date(p.pedido_em).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }), vencimento = new Date(`${data}T12:00:00Z`)
   vencimento.setUTCDate(vencimento.getUTCDate() + c.prazo_recebimento_dias)
+  const intermediador = c.intermediador_cnpj ?? p.intermediador_cnpj ?? info.cnpj
+  if (info.marketplace && !intermediador) throw new ErpDomainError('VALIDATION_ERROR', `Informe o CNPJ do ${info.nome} em Lojas › Configurar: ele vai na nota fiscal de cada venda.`, 422)
   const entrega = p.entrega && p.entrega.logradouro && p.entrega.cidade && p.entrega.uf ? p.entrega : null
   return {
     tipo_documento: 'venda', cliente_id: cliente, data_venda: data, data_vencimento: vencimento.toISOString().slice(0, 10),
@@ -176,7 +178,7 @@ export function valoresDaVenda(canal: Canal, p: PedidoCanal, cliente: number, it
     // Marketplace contrata o transporte (terceiros); na loja própria, quem envia é a empresa.
     modalidade_frete: p.envio.pelo_canal ? 'terceiros' : 'emitente', volumes: 1, especie_volumes: 'Volume',
     ...(entrega ? { entrega_endereco: entrega } : {}), presenca_comprador: 2,
-    ...(info.marketplace ? { intermediador_cnpj: c.intermediador_cnpj ?? info.cnpj, intermediador_id: canal.conta } : {}),
+    ...(info.marketplace ? { intermediador_cnpj: intermediador, intermediador_id: canal.conta } : {}),
   }
 }
 
