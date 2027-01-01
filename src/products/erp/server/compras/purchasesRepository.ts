@@ -24,7 +24,7 @@ import { financialCompositionSql } from '../financeiro/financialComposition'
 import { FINANCIAL_CATEGORY_LEAF_SQL, paymentMethodId } from '../financeiro/receivablesPayablesRepository'
 import { appendPagination, appendRecordStatusFilter, appendSearch, booleanValue, dateText, jsonObject, money, normalizedIdempotencyKey, numericId, optionalNumericId, optionalText, positiveMoney, text, type ConfirmErpPurchaseResult, type CreateInput, type IdActionInput, type InstallmentRow, type ListInput, type NormalizedInstallment, type PurchaseItemInput, type PurchaseRow, type ReceivableRow } from '../core/repositoryCore'
 import { requireOperationKey } from '../financeiro/settlementIdentity'
-import { reduzirDocumento } from '../core/reducaoDocumento'
+import { reduzirDocumento, travarTituloDoDocumento } from '../core/reducaoDocumento'
 
 function purchaseType(value: unknown) {
   return text(value).toLowerCase() === 'servico' ? 'servico' : 'produto'
@@ -917,6 +917,7 @@ async function cancelPurchaseRemainder(input: IdActionInput) {
     const purchase = (await client.query('SELECT id, status, data_compra, data_competencia, metadata FROM erp.compras WHERE empresa_id = $1 AND id = $2 AND excluido_em IS NULL FOR UPDATE', [input.tenantId, input.id])).rows[0]
     if (!purchase) throw new ErpDomainError('NOT_FOUND', 'Compra não encontrada.', 404)
     exigirRegra(validarCancelamentoRestanteCompra({ situacao: String(purchase.status) }))
+    await runErpSystemEffects(client, 'erp.compras.gerenciar', () => travarTituloDoDocumento(client, { tenantId: input.tenantId, tipo: 'compra', id: Number(purchase.id) }))
     for (const businessModule of ['compras', 'financeiro'] as const)
       await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: businessModule, date: dateText(purchase.data_competencia || purchase.data_compra)! })
     return runErpSystemEffects(client, 'erp.compras.gerenciar', async () => {
@@ -972,6 +973,7 @@ export async function returnErpPurchase(input: IdActionInput & { expectedVersion
       await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: businessModule, date: erpToday() })
       await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: businessModule, date: dateText(purchase.data_competencia || purchase.data_compra)! })
     }
+    await travarTituloDoDocumento(client, { tenantId: input.tenantId, tipo: 'compra', id: Number(input.id) })
     const adjusted = await client.query(`SELECT parcelas.id FROM erp.contas_pagar_parcelas parcelas JOIN erp.contas_pagar contas ON contas.empresa_id=parcelas.empresa_id AND contas.id=parcelas.conta_pagar_id ${financialCompositionSql('pagar')} WHERE contas.empresa_id=$1 AND contas.compra_id=$2 AND parcelas.excluido_em IS NULL AND (composicao.credito<>0 OR composicao.transferido<>0) LIMIT 1`, [input.tenantId, input.id])
     exigirRegra(validarDevolucaoCompra({ temCreditosOuRenegociacoes: adjusted.rows.length > 0 }))
     const stockItems = await stockItemsOfPurchase(client, input.tenantId, String(input.id))
@@ -1026,6 +1028,7 @@ async function reversePurchase(input: IdActionInput, supplierReturn = false) {
     const purchase = purchaseResult.rows[0] as { id: string | number; status: string } | undefined
     if (!purchase) throw new ErpDomainError('VALIDATION_ERROR', 'Compra não encontrada.')
     if (purchase.status === 'cancelada') return { id: String(purchase.id), status: 'cancelada' }
+    await runErpSystemEffects(client, 'erp.compras.gerenciar', () => travarTituloDoDocumento(client, { tenantId: input.tenantId, tipo: 'compra', id: Number(purchase.id) }))
     return runErpSystemEffects(client, 'erp.compras.gerenciar', () => reverseLockedPurchase(client, input, purchase, supplierReturn))
   })
 }

@@ -19,7 +19,7 @@ import {
     releaseStockForSale,
     reserveStockForSale, deliverLockedSale, returnDeliveredStock } from '@/products/erp/server/estoque/stockRepository'
 import { adjustSaleCommissions } from './commissionAdjustments'
-import { reduzirDocumento } from '../core/reducaoDocumento'
+import { reduzirDocumento, travarTituloDoDocumento } from '../core/reducaoDocumento'
 import { assertCommercialReplay } from '@/products/erp/shared/commercialContracts'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { discountAmount, lineTotal, sumMoney } from '@/products/erp/shared/erpMoney'
@@ -576,6 +576,7 @@ export async function cancelErpSale(input: IdActionInput & { reason?: string | n
     const sale = saleResult.rows[0] as { id: string | number; status: string } | undefined
     if (!sale) throw new ErpDomainError('VALIDATION_ERROR', 'Venda não encontrada.')
     if(input.expectedVersion !== undefined)exigirRegra(conferirVersao({atual:Number(saleResult.rows[0].versao),esperada:input.expectedVersion,documento:'Esta venda'}))
+    await runErpSystemEffects(client, 'erp.vendas.gerenciar', () => travarTituloDoDocumento(client, { tenantId: input.tenantId, tipo: 'venda', id: Number(sale.id) }))
     if (input.somenteRestante) return runErpSystemEffects(client, 'erp.vendas.gerenciar', () => cancelSaleRemainder(client, input, Number(sale.id)))
     if (sale.status === 'cancelada') return { id: String(sale.id), status: 'cancelada' }
     return runErpSystemEffects(client, 'erp.vendas.gerenciar', async () => {

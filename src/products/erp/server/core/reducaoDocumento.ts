@@ -4,6 +4,7 @@
 import type { SQLClient } from '@/lib/postgres'
 import { distribuirReducao } from '../../regras/reducao'
 import { financialCompositionSql } from '../financeiro/financialComposition'
+import { lockInstallments } from '../financeiro/installmentLock'
 
 type Entrada = { tenantId: number; actorId: number; tipo: 'venda' | 'compra'; id: number; /** Quantidade nova de cada item; zero tira o item. */ quantidades: Map<number, number> }
 export type Reducao = { totalAnterior: number; total: number; itens: Array<{ itemId: number; descricao: string; de: number; para: number; valor: number }>; parcelasCortadas: number[]; /** O que não coube no valor em aberto, em centavos. */ semSaldoCentavos: number }
@@ -13,6 +14,17 @@ const LADOS = {
   venda: { tabela: 'vendas', coluna: 'venda_id', previstas: 'vendas_recebimentos_previstos', vinculo: 'recebimento_previsto_id', lado: 'receber' },
   compra: { tabela: 'compras', coluna: 'compra_id', previstas: 'compras_parcelas_previstas', vinculo: 'parcela_prevista_id', lado: 'pagar' },
 } as const
+
+/**
+ * Trava o título e as parcelas do documento. Cancelar e devolver chamam isto antes de mexer no estoque: o recebimento trava
+ * o título e depois a empresa, e na ordem contrária as duas operações se travariam. Também faz o saldo lido depois ser o atual.
+ */
+export async function travarTituloDoDocumento(client: Pick<SQLClient, 'query'>, entrada: { tenantId: number; tipo: 'venda' | 'compra'; id: number }) {
+  const { coluna, lado } = LADOS[entrada.tipo]
+  const { rows } = await client.query(`SELECT p.id FROM erp.contas_${lado}_parcelas p JOIN erp.contas_${lado} c ON c.empresa_id = p.empresa_id AND c.id = p.conta_${lado}_id
+    WHERE c.empresa_id = $1 AND c.${coluna} = $2`, [entrada.tenantId, entrada.id])
+  if (rows.length) await lockInstallments(client, lado, entrada.tenantId, rows.map(row => String(row.id)))
+}
 
 export async function reduzirDocumento(client: Pick<SQLClient, 'query'>, entrada: Entrada): Promise<Reducao> {
   const { tenantId: empresa, actorId: pessoa, tipo, id, quantidades } = entrada, venda = tipo === 'venda'
