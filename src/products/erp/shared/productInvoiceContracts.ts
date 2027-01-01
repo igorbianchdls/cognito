@@ -18,7 +18,7 @@ export const productInvoiceKeySchema=key
 /** NF-e de devolução: de uma devolução de venda (entrada) ou de uma compra devolvida ao fornecedor (saída). */
 export const returnInvoiceOriginSchema=z.discriminatedUnion('tipo',[
  z.object({tipo:z.literal('devolucao_venda'),devolucao_id:z.coerce.number().int().positive()}).strict(),
- z.object({tipo:z.literal('devolucao_compra'),compra_id:z.coerce.number().int().positive()}).strict(),
+ z.object({tipo:z.literal('devolucao_compra'),compra_id:z.coerce.number().int().positive(),/** Número da devolução, quando só parte da compra voltou. */parcial:z.coerce.number().int().positive().optional()}).strict(),
 ])
 export const returnInvoiceCreateSchema=z.object({origem:returnInvoiceOriginSchema,observacoes:z.string().trim().max(1000).optional()}).strict()
 export type ReturnInvoiceOrigin=z.infer<typeof returnInvoiceOriginSchema>

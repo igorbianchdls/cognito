@@ -9,7 +9,7 @@ import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http
 import { cancelErpSale } from '@/products/erp/server/core/repository'
 
 /** Corpo aceito (também documenta a API v1). */
-export const corpoCancelar = z.object({values:z.object({expectedVersion:erpVersionSchema,motivo:z.string().max(1000).optional()}).strict()}).strict()
+export const corpoCancelar = z.object({values:z.object({expectedVersion:erpVersionSchema,motivo:z.string().max(1000).optional(),somenteRestante:z.boolean().optional().describe('true cancela só o que ainda não foi entregue (VD-45).')}).strict()}).strict()
 
 type RouteContext = {
   params: Promise<{ id: string }>
@@ -35,6 +35,7 @@ type RouteContext = {
       expectedVersion: action.values.expectedVersion,
       id: saleId,
       reason: typeof body.values?.motivo === 'string' ? body.values.motivo : null,
+      somenteRestante: action.values.somenteRestante,
       tenantId: tenant.tenantId,
     })
 

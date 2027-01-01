@@ -297,18 +297,19 @@ export function SalesWorkspacePage({
     record: SaleRecord,
     action: "confirmar" | "cancelar",
     entregarDepois = false,
+    somenteRestante = false,
   ) {
     const actionLabel =
       action === "confirmar"
         ? "Confirmar"
         : "Cancelar";
     if (!(await confirmAction({
-      title: actionLabel + ' venda',
-      description: action === 'confirmar'
+      title: somenteRestante ? 'Cancelar o que falta entregar' : actionLabel + ' venda',
+      description: somenteRestante ? 'O que já foi entregue continua na venda. O restante sai da venda, a reserva é liberada e o valor a receber diminui. Não dá para reabrir depois.' : action === 'confirmar'
         ? !record.tem_produto ? 'A confirmação gera as parcelas a receber.' : entregarDepois ? 'A confirmação gera as parcelas a receber e reserva os produtos. O estoque baixa quando você registrar a entrega.' : 'A confirmação gera as parcelas a receber e dá baixa dos produtos no estoque.'
         : 'O cancelamento encerra os valores a receber e libera os produtos reservados. Se a venda já teve recebimento, entrega ou nota emitida, use "Desfazer venda".',
       details: [record.numero, record.cliente, currency(record.total)].join(' · '),
-      confirmLabel: actionLabel + ' venda', destructive: action === 'cancelar',
+      confirmLabel: somenteRestante ? 'Cancelar o que falta' : actionLabel + ' venda', destructive: action === 'cancelar',
     }))) return;
     setLoading(true);
     setError(null);
@@ -320,7 +321,7 @@ export function SalesWorkspacePage({
             "Content-Type": "application/json",
             "Idempotency-Key": crypto.randomUUID(),
           },
-          body: JSON.stringify({ values: { expectedVersion: record.versao, ...(action === 'confirmar' && entregarDepois ? { entregarDepois: true } : {}) } }),
+          body: JSON.stringify({ values: { expectedVersion: record.versao, ...(action === 'confirmar' && entregarDepois ? { entregarDepois: true } : {}), ...(somenteRestante ? { somenteRestante: true } : {}) } }),
         }),
       );
       await loadData();
@@ -589,7 +590,7 @@ export function SalesWorkspacePage({
 
   const handlers: SaleHandlers = {
     openDetails: record => void openDetails(record), openEdit: record => void openEdit(record), duplicate: record => void openEdit(record, true),
-    confirm: (record, entregarDepois) => void runAction(record, 'confirmar', entregarDepois), cancel: record => void runAction(record, 'cancelar'),
+    confirm: (record, entregarDepois) => void runAction(record, 'confirmar', entregarDepois), cancel: record => void runAction(record, 'cancelar'), cancelRemainder: record => void runAction(record, 'cancelar', false, true),
     undo: record => { setNotice(null); setUndoing(record); }, openFulfill: record => void openFulfill(record),
     openReturns: (record, register) => setReturnsSale({ id: record.id, numero: String(record.numero ?? record.id), register }),
     openEmail: record => { setNotice(null); setEmailSaleId(record.id); }, runQuoteAction: (record, action) => void runQuoteAction(record, action),

@@ -230,7 +230,7 @@ export async function executeOperation(tenantId:number,actorId:number,proposal:P
     case 'devolver_compra': {
       const [current]=await runQuery('SELECT versao FROM erp.compras WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL',[tenantId,id]);
       if(!current)throw new PluginError('NOT_FOUND','Compra não encontrada.',404)
-      await returnErpPurchase({...input,expectedVersion:Number(current.versao),motivo:proposal.dados.motivo});break
+      await returnErpPurchase({...input,expectedVersion:Number(current.versao),motivo:proposal.dados.motivo,itens:proposal.dados.itens});break
     }
     case 'editar_cliente': case 'editar_produto': {
       const entityId=proposal.tipo==='editar_cliente'?'clientes':'produtos'
@@ -241,14 +241,14 @@ export async function executeOperation(tenantId:number,actorId:number,proposal:P
       break
     }
     case 'confirmar_venda': await confirmErpSale({tenantId,actorId,saleId:id,creditOverrideReason:proposal.dados.liberar_credito_motivo,entregarDepois:proposal.dados.entregar_depois});break
-    case 'cancelar_venda': await cancelErpSale({...input,reason:proposal.dados.motivo});break
+    case 'cancelar_venda': await cancelErpSale({...input,reason:proposal.dados.motivo,somenteRestante:proposal.dados.somente_restante});break
     case 'confirmar_compra': await confirmErpPurchase(input);break
     case 'receber_compra': {
       const {itens,data:date,observacoes}=proposal.dados
       await receivePurchaseItems({tenantId,actorId,purchaseId:id,idempotencyKey:key,values:{items:itens.map(item=>({...item,local_estoque_id:item.local_estoque_id??null})),data:date,observacoes}})
       break
     }
-    case 'cancelar_compra': await cancelErpPurchase(input);break
+    case 'cancelar_compra': await cancelErpPurchase({...input,somenteRestante:proposal.dados.somente_restante});break
     case 'atender_venda': await attendStockForSale({tenantId,actorId,saleId:id});break
     case 'converter_orcamento': {
       // A venda criada é o registro resultante; repetir a conversão reaproveita a mesma venda.

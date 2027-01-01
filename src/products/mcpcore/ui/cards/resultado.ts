@@ -53,7 +53,7 @@ function renderResult(target,data){if(editSpec(data))return renderEditResult(tar
   const doc=(data.referencias||{}).documento,subject=doc?[doc.rotulo+(doc.numero?' '+doc.numero:''),doc.participante].filter(Boolean).join(' · '):alvo&&alvo.nome||((data.referencias||{}).cliente||(data.referencias||{}).fornecedor||{}).nome||dados.nome||dados.descricao||'';
   const op=operationLabels[proposal.tipo]||'Operação',id=Number(data.registro_id);
   if(!saved){doneHead(target,{title:op+(subject?' · '+subject:''),sub:'Situação: '+(states[data.status]||data.status),warn:true});contextNotice(target);return}
-  doneHead(target,{title:doneTitles[proposal.tipo]||(/^excluir_/.test(proposal.tipo||'')?'Excluído no ERP':'Concluído: '+op),sub:[subject,id?'Registro #'+id:'',/^excluir_/.test(proposal.tipo||'')?'':'Salvo no ERP'].filter(Boolean).join(' · ')});
+  doneHead(target,{title:(proposal.dados||{}).somente_restante?'Restante cancelado':doneTitles[proposal.tipo]||(/^excluir_/.test(proposal.tipo||'')?'Excluído no ERP':'Concluído: '+op),sub:[subject,id?'Registro #'+id:'',/^excluir_/.test(proposal.tipo||'')?'':'Salvo no ERP'].filter(Boolean).join(' · ')});
   const amount=proposal.total!==undefined?proposal.total:alvo&&alvo.valor!=null&&alvo.valor!==''?Number(alvo.valor):undefined;
   const summary=doneSummary([['Valor',dados.valor!==undefined?money(dados.valor):amount!==undefined?money(amount):undefined],
     ...['data_pagamento','data_venda','data_compra','data_vencimento','data'].filter(key=>dados[key]!==undefined).map(key=>[label(key),formatted('data',dados[key])]),

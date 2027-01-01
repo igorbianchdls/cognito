@@ -2,7 +2,7 @@
 
 import { uploadErpAttachment } from '@/products/erp/frontend/components/ErpAttachments';
 import { createdRangeOptions, valueRangeOptions } from '@/products/erp/shared/listRangeFilters'
-import { useErpConfirmation, useErpPrompt } from '@/products/erp/frontend/components/ErpConfirmation';
+import { useErpConfirmation } from '@/products/erp/frontend/components/ErpConfirmation';
 
 import {
     Plus
@@ -19,6 +19,7 @@ import { useErpAccess } from "@/products/erp/frontend/hooks/useErpAccess";
 
 import { PurchaseEditorDialog } from './PurchaseEditorDialog';
 import { PurchaseReceiveDialog } from './PurchaseReceiveDialog';
+import { PurchaseReturnDialog, type PurchaseReturning } from './PurchaseReturnDialog';
 import { PurchasesTable } from './PurchasesTable';
 import { PurchaseCatalogs, PurchaseRecord, ReceiveItem, emptyCatalogs, formatCurrency, money, newItem, parseResponse, today } from './purchaseWorkspaceModel';
 import { usePurchaseForm } from './usePurchaseForm';
@@ -26,13 +27,13 @@ import { SaleProductInvoiceDialog, type ReturnInvoiceSource } from '../vendas/Sa
 
 export function PurchaseWorkspacePage() {
   const confirmAction = useErpConfirmation()
-  const prompt = useErpPrompt()
 
   const canManage = useErpAccess().can("erp.compras.gerenciar");
   const access = useErpAccess()
   const canReturn = canManage && access.can('erp.financeiro.gerenciar') && access.can('erp.estoque.movimentar')
   const [records, setRecords] = useState<PurchaseRecord[]>([]);
   const [returnInvoice, setReturnInvoice] = useState<ReturnInvoiceSource | null>(null);
+  const [returning, setReturning] = useState<PurchaseReturning | null>(null);
   const [page, setPage] = useState(1);
   const [totalRecords, setTotalRecords] = useState(0);
   const [catalogs, setCatalogs] = useState<PurchaseCatalogs>(emptyCatalogs);
@@ -236,30 +237,30 @@ export function PurchaseWorkspacePage() {
     }
   }
 
-  async function returnPurchase(record: PurchaseRecord) {
-    const motivo = await prompt({ title: 'Devolver compra integral ao fornecedor', description: 'Todos os produtos recebidos serão retirados do estoque e as contas a pagar serão canceladas. Pagamentos, créditos e renegociações precisam ser revertidos antes. A nota de entrada e o histórico serão preservados. Esta operação não emite nota fiscal de devolução.', inputLabel: 'Motivo (mínimo de 3 caracteres)', type: 'text', minimumLength: 3, defaultValue: '', maximum: 1000, details: `${record.numero} · ${record.fornecedor} · ${formatCurrency(record.total)}`, confirmLabel: 'Registrar devolução integral', destructive: true })
-    if (motivo === null) return
-    if (motivo.trim().length < 3) { setError('Informe um motivo com pelo menos 3 caracteres.'); return }
+  async function openReturn(record: PurchaseRecord) {
     setLoading(true); setError(null)
     try {
-      await parseResponse(await fetch(`/api/erp/compras/${record.id}/devolver`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify({ expectedVersion: record.versao, motivo }) }))
-      await loadData()
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível devolver a compra.'); setLoading(false) }
+      const body = await parseResponse<{ items: Record<string, unknown>[] }>(await fetch(`/api/erp/compras/${record.id}`, { cache: 'no-store' }))
+      setReturning({ record, items: body.items.filter(item => item.tipo === 'produto' && item.controla_estoque && Number(item.quantidade_recebida) > 0)
+        .map(item => ({ id: Number(item.id), descricao: String(item.descricao || ''), recebida: Number(item.quantidade_recebida) })) })
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível preparar a devolução.') }
+    finally { setLoading(false) }
   }
 
   async function runAction(
     record: PurchaseRecord,
     action: "confirmar" | "cancelar",
+    somenteRestante = false,
   ) {
     const verb = action === "confirmar" ? "efetivar" : "cancelar";
     if (
       !(await confirmAction({
-        title: action === 'confirmar' ? 'Efetivar compra' : 'Cancelar compra',
-        description: action === 'confirmar'
+        title: somenteRestante ? 'Cancelar o que falta receber' : action === 'confirmar' ? 'Efetivar compra' : 'Cancelar compra',
+        description: somenteRestante ? 'O que já chegou continua no estoque e na compra. O restante sai da compra e o valor a pagar diminui. Não dá para reabrir depois.' : action === 'confirmar'
           ? 'A compra será efetivada e as parcelas a pagar serão geradas, se o financeiro estiver habilitado. Produtos de estoque precisam ter o recebimento registrado separadamente.'
           : 'A compra será cancelada e seus efeitos financeiros e de estoque serão revertidos. Pagamentos existentes precisam ser estornados antes.',
         details: [record.numero || record.id, record.fornecedor, formatCurrency(record.total)].join(' · '),
-        confirmLabel: action === 'confirmar' ? 'Efetivar compra' : 'Cancelar compra',
+        confirmLabel: somenteRestante ? 'Cancelar o que falta' : action === 'confirmar' ? 'Efetivar compra' : 'Cancelar compra',
         destructive: action === 'cancelar',
       }))
     )
@@ -270,6 +271,7 @@ export function PurchaseWorkspacePage() {
       await parseResponse(
         await fetch(`/api/erp/compras/${record.id}/${action}`, {
           method: "POST",
+          ...(somenteRestante ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ values: { somenteRestante } }) } : {}),
         }),
       );
       await loadData();
@@ -495,8 +497,9 @@ export function PurchaseWorkspacePage() {
           {error}
         </div>
       ) : null}
-      <PurchasesTable canManage={canManage} canReturn={canReturn} records={records} page={page} setPage={setPage} totalRecords={totalRecords} loading={loading} returnPurchase={returnPurchase} runAction={runAction} openDetails={openDetails} openReceive={openReceive} openEdit={openEdit}
-        openReturnInvoice={record => setReturnInvoice({ tipo: 'devolucao_compra', id: String(record.id), numero: String(record.numero || record.id) })} />
+      <PurchasesTable canManage={canManage} canReturn={canReturn} records={records} page={page} setPage={setPage} totalRecords={totalRecords} loading={loading} returnPurchase={openReturn} runAction={runAction} openDetails={openDetails} openReceive={openReceive} openEdit={openEdit}
+        openReturnInvoice={(record, parcial) => setReturnInvoice({ tipo: 'devolucao_compra', id: String(record.id), numero: String(record.numero || record.id), parcial })} />
+      <PurchaseReturnDialog returning={returning} onClose={() => setReturning(null)} onSaved={() => { setReturning(null); void loadData() }} />
       <SaleProductInvoiceDialog sale={null} devolucao={returnInvoice} canManage={canManage} onClose={() => setReturnInvoice(null)} onChanged={() => undefined} />
 
       <PurchaseEditorDialog catalogs={catalogs} setCatalogs={setCatalogs} editorOpen={editorOpen} setEditorOpen={setEditorOpen} editingPurchase={editingPurchase} saving={saving} savePurchase={savePurchase} itemCatalog={itemCatalog} form={form} error={editorOpen ? error : null} attachment={attachment} setAttachment={setAttachment} reference={reference} setReference={setReference} />

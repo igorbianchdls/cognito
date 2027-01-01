@@ -8,6 +8,8 @@ export type SaleHandlers = {
   duplicate: (record: SaleRecord) => void
   confirm: (record: SaleRecord, entregarDepois?: boolean) => void
   cancel: (record: SaleRecord) => void
+  /** Cancela só o que ainda não foi entregue (VD-45). */
+  cancelRemainder: (record: SaleRecord) => void
   /** Desfaz a venda confirmada: nota, recebimentos, estoque e venda. */
   undo: (record: SaleRecord) => void
   openFulfill: (record: SaleRecord) => void
@@ -39,6 +41,7 @@ export function saleActions(record: SaleRecord, on: SaleHandlers, canManage: boo
     canManage && pendingDelivery(record) && { label: 'Registrar entrega', onClick: () => on.openFulfill(record) },
     canManage && confirmed && (delivered || place === 'resumo') && { label: 'Registrar devolução', onClick: () => on.openReturns(record, true) },
     Boolean(record.tem_devolucao) && { label: 'Ver devoluções', onClick: () => on.openReturns(record, false) },
+    canManage && confirmed && record.atendimento_status === 'parcial' && { label: 'Cancelar o que falta entregar', destructive: true, onClick: () => on.cancelRemainder(record) },
     canManage && confirmed && { label: 'Desfazer venda', destructive: true, onClick: () => on.undo(record) },
     canManage && record.status !== 'cancelada' && !delivered && { label: 'Cancelar venda', destructive: true, onClick: () => on.cancel(record) },
   ]

@@ -352,6 +352,11 @@ async function main(){
   const r=(await as(()=>repo.createReturnInvoice(1,1,{origem},randomBytes(8).toString('hex')))).record
   assert.deepEqual([r.finalidade,r.compra_id,r.venda_id],['devolucao',String(c.id),null])
   assert.equal(String((await one('SELECT compra_item_id FROM erp.notas_fiscais_itens WHERE nota_fiscal_id=$1',[r.id])).compra_item_id),String(ci.id))
+  // CP-40: cada devolução de parte tem a sua nota, só com a quantidade dela, mesmo de item que saiu da compra.
+  await db.query(`UPDATE erp.compras SET metadata='{"devolucoes_parciais":[{"n":1,"itens":[{"compra_item_id":${ci.id},"quantidade":0.5}]},{"n":2,"itens":[{"compra_item_id":${ci.id},"quantidade":1}]}]}' WHERE id=$1`,[c.id])
+  await assert.rejects(as(()=>repo.previewReturnInvoice(1,origem)),/Registre a devolução/);await assert.rejects(as(()=>repo.previewReturnInvoice(1,{...origem,parcial:3})),/Registre a devolução/)
+  const parte=await as(()=>repo.previewReturnInvoice(1,{...origem,parcial:2}));assert.deepEqual([parte.itens.length,parte.itens[0].quantidade,parte.totais.total,parte.notas.length],[1,1,250,0])
+  const nota=(await as(()=>repo.createReturnInvoice(1,1,{origem:{...origem,parcial:2}},randomBytes(8).toString('hex')))).record;assert.notEqual(nota.id,r.id);assert.equal(Number(nota.valor_total),250)
  })
 
  await check('inutilização: faixa recusada se tem nota emitida; homologada guarda protocolo e XML; sem resposta fica incerta e o repetir conclui (563)',async()=>{

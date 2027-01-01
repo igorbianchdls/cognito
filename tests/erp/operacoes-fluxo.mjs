@@ -427,6 +427,73 @@ async function main(){
   await controle(false);await entra(314,3);await controle(true);assert.deepEqual(await lotes(314),{'S-1':4,'SEM LOTE':3})
  })
 
+ // Regras de 2027-01-01: ES-31 (lote vencido), CP-32 e CP-40 (compra em parte) e VD-45 (venda entregue em parte).
+ await db.exec(`INSERT INTO erp.produtos(id,empresa_id,nome,sku,unidade_medida,preco_venda,custo,ativo,controla_estoque,controla_lote) VALUES(315,1,'Iogurte','IOG-1','UN',10,5,true,true,true),(316,1,'Tijolo','TIJ-1','UN',10,5,true,true,false),(317,1,'Telha','TEL-1','UN',10,5,true,true,false)`)
+ const atendimento=load('@/products/erp/server/servicos/ordensServicoRepository'),purchases=load('@/products/erp/server/compras/purchasesRepository')
+ const pagar=load('@/products/erp/server/financeiro/receivablesPayablesRepository')
+ const posicao=product=>one('SELECT quantidade_fisica::float f,quantidade_reservada::float r,quantidade_vencida::float v,quantidade_disponivel::float d FROM erp.vw_posicao_estoque WHERE produto_id=$1 AND local_estoque_id=21',[product])
+ const entrega=(sale,itens)=>as(()=>atendimento.attendSaleItems({tenantId:1,actorId:1,saleId:Number(sale.id),idempotencyKey:randomUUID(),values:{items:itens.map(([item_id,quantidade])=>({item_id:Number(item_id),quantidade}))}}))
+ const cancelaResto=sale=>as(()=>sales.cancelErpSale({tenantId:1,actorId:1,id:Number(sale.id),reason:'Teste',somenteRestante:true}))
+ const parcelas=async(lado,coluna,id)=>(await all(`SELECT p.valor::float v,p.status s FROM erp.contas_${lado}_parcelas p JOIN erp.contas_${lado} c ON c.id=p.conta_${lado}_id WHERE c.${coluna}=$1 AND p.excluido_em IS NULL ORDER BY p.data_vencimento,p.id`,[id])).map(r=>r.v+' '+r.s)
+ const compra=async(itens,extra={})=>{const c=await as(()=>withTransaction(client=>repository.createErpEntityWithClient(client,{tenantId:1,actorId:1,entityId:'pedidos-compra',idempotencyKey:randomUUID(),
+   values:{fornecedor_id:401,data_compra:hoje,data_vencimento:hoje,tipo_movimento:'compra',itens:itens.map(([id,quantidade,valor_unitario])=>({produto_id:id,quantidade,valor_unitario})),...extra}})))
+  await as(()=>purchases.confirmErpPurchase({tenantId:1,actorId:1,id:Number(c.id)}));return {id:Number(c.id),itens:(await all('SELECT id FROM erp.compras_itens WHERE compra_id=$1 ORDER BY id',[c.id])).map(r=>Number(r.id))}}
+ const recebe=(c,itens)=>as(()=>atendimento.receivePurchaseItems({tenantId:1,actorId:1,purchaseId:c.id,idempotencyKey:randomUUID(),values:{items:itens.map(([i,quantidade])=>({item_id:c.itens[i],quantidade,local_estoque_id:21}))}}))
+ const devolve=async(c,itens,idempotencyKey=randomUUID(),versao)=>as(async()=>purchases.returnErpPurchase({tenantId:1,actorId:1,id:c.id,expectedVersion:versao??Number((await one('SELECT versao FROM erp.compras WHERE id=$1',[c.id])).versao),motivo:'Com defeito',idempotencyKey,...(itens?{itens:itens.map(([i,quantidade])=>({item_id:c.itens[i],quantidade}))}:{})}))
+ const situacao=async c=>{const r=await one('SELECT status,total::float AS t FROM erp.compras WHERE id=$1',[c.id]);return r.status+' '+r.t}
+
+ await check('lote vencido não é vendido nem reservado, aparece à parte do disponível e sai por perda',async()=>{
+  await entra(315,4,{lote:'VELHO',validade:'2020-01-31'});await entra(315,3,{lote:'NOVO',validade:'2031-01-31'});await entra(315,2,{lote:'MEIO',validade:'2030-01-31'})
+  assert.deepEqual({...await posicao(315)},{f:9,r:0,v:4,d:5})
+  await assert.rejects(confirm(await newSale([[315,6]])),/Disponível: 5\. Há 4 unidade\(s\) vencida/)
+  await assert.rejects(move({produto_id:315,local_estoque_id:21,quantidade:10,tipo:'saida'}),/insuficiente/i)
+  const sale=await newSale([[315,3]]);await confirm(sale);assert.deepEqual(await lotes(315),{NOVO:2,VELHO:4},'sai o que vence antes, entre os válidos')
+  const reserva=await newSale([[315,2]]);await confirm(reserva,{entregarDepois:true});assert.deepEqual({...await posicao(315)},{f:6,r:2,v:4,d:0})
+  await move({produto_id:315,local_estoque_id:21,quantidade:3,tipo:'saida'});assert.deepEqual(await lotes(315),{NOVO:2,VELHO:1},'a perda leva o vencido')
+  await assert.rejects(move({produto_id:315,local_estoque_id:21,quantidade:2,tipo:'saida'}),/reservad/)
+  await as(()=>stock.attendStockForSale({tenantId:1,actorId:1,saleId:Number(reserva.id)}));assert.deepEqual(await lotes(315),{VELHO:1})
+ })
+ await check('venda entregue em parte: cancelar o que falta mantém o entregue, libera a reserva e ajusta o valor a receber',async()=>{
+  await entra(316,20)
+  const sale=await newSale([[316,10],[316,2]],{desconto:12,frete:8});await confirm(sale,{entregarDepois:true})
+  const itens=(await all('SELECT id FROM erp.vendas_itens WHERE venda_id=$1 ORDER BY id',[sale.id])).map(r=>Number(r.id))
+  await assert.rejects(cancelaResto(sale),/Nada foi entregue/)
+  await entrega(sale,[[itens[0],4]]);await giveBack(sale,[{venda_item_id:itens[0],quantidade:1}])
+  await assert.rejects(cancel(sale),/Cancelar o que falta/)
+  const result=await cancelaResto(sale);assert.equal(result.total,44,'4 unidades, desconto proporcional de 4 e o frete inteiro');assert.equal(result.total_anterior,116)
+  assert.deepEqual({...await posicao(316)},{f:17,r:0,v:0,d:17});assert.deepEqual(await parcelas('receber','venda_id',sale.id),['44 parcial'])
+  await assert.rejects(cancelaResto(sale),/entregue em parte/)
+  await giveBack(sale,[{venda_item_id:itens[0],quantidade:3}]);assert.equal(await fisico(316),20)
+  await assert.rejects(giveBack(sale,[{venda_item_id:itens[0],quantidade:1}]),/entregue/)
+ })
+ await check('venda entregue em parte e já paga: cancelar o que falta pede o estorno antes e não muda nada',async()=>{
+  const sale=await newSale([[316,10]]);await confirm(sale,{entregarDepois:true});await entrega(sale,[[await firstItem(sale),4]])
+  const parcela=await one(`SELECT p.id FROM erp.contas_receber_parcelas p JOIN erp.contas_receber c ON c.id=p.conta_receber_id WHERE c.venda_id=$1`,[sale.id])
+  await as(()=>pagar.settleReceivableInstallment({tenantId:1,actorId:1,id:String(parcela.id),idempotencyKey:randomUUID(),values:{valor:70,data_pagamento:hoje,conta_financeira_id:11}}))
+  await assert.rejects(cancelaResto(sale),/R\$ 30,00 a mais/);assert.equal((await posicao(316)).r,6);assert.deepEqual(await parcelas('receber','venda_id',sale.id),['100 parcial'])
+  await as(()=>pagar.settleReceivableInstallment({tenantId:1,actorId:1,id:String(parcela.id),idempotencyKey:randomUUID(),values:{valor:30,data_pagamento:hoje,conta_financeira_id:11}}))
+  await assert.rejects(cancelaResto(sale),/R\$ 60,00 a mais/)
+ })
+ await check('compra recebida em parte: devolve até o que chegou, o resto continua pendente e pode ser cancelado à parte',async()=>{
+  const c=await compra([[317,10,5],[317,4,10]],{frete:9});assert.equal(await situacao(c),'confirmada 99')
+  await assert.rejects(devolve(c,[[0,1]]),/mercadoria recebida/);await recebe(c,[[0,6]])
+  await assert.rejects(devolve(c,[[0,7]]),/Só 6 unidade/);assert.equal(await fisico(317),6)
+  const chave=randomUUID(),versao=Number((await one('SELECT versao FROM erp.compras WHERE id=$1',[c.id])).versao)
+  const primeira=await devolve(c,[[0,2]],chave,versao);assert.equal(primeira.status,'devolvida_em_parte');assert.equal(primeira.parcial,1)
+  assert.equal((await devolve(c,[[0,2]],chave,versao)).repetido,true);await assert.rejects(devolve(c,[[0,1]],chave,versao),/outra solicitação/)
+  assert.equal(await fisico(317),4);assert.equal(await situacao(c),'parcialmente_recebida 88');assert.deepEqual(await parcelas('pagar','compra_id',c.id),['88 aberto'])
+  await recebe(c,[[1,1]]);await as(()=>purchases.cancelErpPurchase({tenantId:1,actorId:1,id:c.id,somenteRestante:true}))
+  assert.equal(await situacao(c),'recebida 33');assert.equal(await fisico(317),5);assert.deepEqual(await parcelas('pagar','compra_id',c.id),['33 aberto'])
+  await devolve(c,[[0,1]]);assert.equal(await fisico(317),4);assert.equal(await situacao(c),'recebida 27.5')
+  assert.equal((await devolve(c)).status,'devolvida');assert.equal(await fisico(317),0);assert.equal(await situacao(c),'cancelada 27.5')
+  assert.equal(Number((await one(`SELECT sum(quantidade) AS q FROM erp.movimentacoes_estoque WHERE origem_id=$1 AND origem_tipo IN ('compra','devolucao_fornecedor')`,[c.id])).q),0)
+ })
+ await check('compra recebida em parte: devolver tudo o que chegou deixa o resto pendente, e então a compra se cancela',async()=>{
+  const c=await compra([[317,10,5]]);await recebe(c,[[0,6]]);await assert.rejects(as(()=>purchases.cancelErpPurchase({tenantId:1,actorId:1,id:c.id})),/devolução ao fornecedor/)
+  assert.equal((await devolve(c)).status,'devolvida_em_parte');assert.equal(await situacao(c),'confirmada 20');assert.equal(await fisico(317),0)
+  await as(()=>purchases.cancelErpPurchase({tenantId:1,actorId:1,id:c.id}));assert.equal(await situacao(c),'cancelada 20');assert.equal(await fisico(317),0)
+ })
+
  console.log(JSON.stringify({ok:true,checks:checks.length}))
 }
 main().catch(error=>{console.error(error);process.exitCode=1}).finally(async()=>{await db.close?.()})

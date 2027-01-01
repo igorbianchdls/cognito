@@ -1,10 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { orcamentoEncerrado, situacaoOrcamento, validarAcaoOrcamento, validarOrcamentoVigente, situacaoAposAcaoOrcamento,
-  validarCancelamentoVenda, validarQuantidadeDevolucao, validarAbatimentoDevolucao } from './vendas'
+  validarCancelamentoRestante, validarCancelamentoVenda, validarQuantidadeDevolucao, validarAbatimentoDevolucao } from './vendas'
 import { proximaSituacaoOS } from './ordens-servico'
 import { validarAcaoContrato, validarMotivoContrato, validarVigenciaRetomada, situacaoAposAcaoContrato } from './contratos'
-import { validarCancelamentoCompra, validarConfirmacaoCompra, validarDevolucaoCompra } from './compras'
+import { validarCancelamentoCompra, validarCancelamentoRestanteCompra, validarConfirmacaoCompra, validarDevolucaoCompra, validarQuantidadeDevolucaoCompra } from './compras'
+import { distribuirReducao } from './reducao'
 import { validarDataMovimento, validarReservaEstoque, validarSaidaEstoque } from './estoque'
 
 const mensagem = (r: { ok: boolean }) => (r as { mensagem?: string }).mensagem
@@ -59,10 +60,25 @@ test('VD-41/42/43: cancelar venda', () => {
   assert.equal(mensagem(validarCancelamentoVenda({ temPagamento: true })), 'Venda com pagamento não pode ser cancelada sem estorno.')
 })
 
+test('VD-45: cancelar o que falta entregar', () => {
+  assert.equal(validarCancelamentoRestante({ situacao: 'confirmada', entrega: 'parcial' }).ok, true)
+  assert.equal(mensagem(validarCancelamentoRestante({ situacao: 'confirmada', entrega: 'pendente' })), 'Nada foi entregue ainda. Cancele a venda inteira.')
+  for (const fatos of [{ situacao: 'confirmada', entrega: 'atendido' }, { situacao: 'cancelada', entrega: 'parcial' }, { desfazendo: true }, { temNotaAtiva: true }, { temCobrancaAtiva: true }])
+    assert.equal(regra(validarCancelamentoRestante(fatos)), 'VD-45')
+  assert.match(mensagem(validarCancelamentoRestante({ semSaldoCentavos: 3000 }))!, /R\$ 30,00 a mais/)
+})
+
+test('VD-45, CP-32, CP-40: a redução sai das últimas parcelas, só até o que está em aberto', () => {
+  const parcelas = [{ id: 3, abertoCentavos: 4000 }, { id: 2, abertoCentavos: 0 }, { id: 1, abertoCentavos: 5000 }]
+  assert.deepEqual([...distribuirReducao(parcelas, 6000).cortes], [[3, 4000], [1, 2000]])
+  assert.equal(distribuirReducao(parcelas, 9000).falta, 0)
+  assert.equal(distribuirReducao(parcelas, 9500).falta, 500)
+})
+
 test('VD-51/53: devolução de venda', () => {
   assert.equal(validarQuantidadeDevolucao({ posicao: 1, quantidade: 1, limite: 1, ehProduto: true }).ok, true)
   assert.equal(mensagem(validarQuantidadeDevolucao({ posicao: 1, quantidade: 2, limite: 1, ehProduto: true })),
-    'Item 1: só 1 unidade(s) entregue(s) ainda podem ser devolvidas. Itens não entregues: cancele a venda.')
+    'Item 1: só 1 unidade(s) entregue(s) ainda podem ser devolvidas. Itens não entregues: cancele a venda ou o que falta dela.')
   assert.equal(validarAbatimentoDevolucao({ emAbertoCentavos: 34900, totalCentavos: 34900 }).ok, true)
   assert.equal(mensagem(validarAbatimentoDevolucao({ emAbertoCentavos: 10000, totalCentavos: 34900 })),
     'A venda tem 100.00 em aberto, menos que a devolução (349.00). Use crédito ou reembolso.')
@@ -78,6 +94,13 @@ test('CP-10/31/40/41/43: compras', () => {
   assert.equal(regra(validarDevolucaoCompra({ jaDevolvida: true })), 'CP-41')
   assert.equal(regra(validarDevolucaoCompra({ situacao: 'confirmada', tipoCompra: 'produto' })), 'CP-40')
   assert.equal(regra(validarDevolucaoCompra({ situacao: 'recebida', tipoCompra: 'servico' })), 'CP-40')
+  assert.equal(validarDevolucaoCompra({ situacao: 'parcialmente_recebida', tipoCompra: 'produto' }).ok, true)
+  assert.equal(regra(validarDevolucaoCompra({ semSaldoCentavos: 100 })), 'CP-43')
+  assert.equal(validarQuantidadeDevolucaoCompra({ item: 'Dock', quantidade: 6, recebida: 6 }).ok, true)
+  assert.equal(regra(validarQuantidadeDevolucaoCompra({ item: 'Dock', quantidade: 7, recebida: 6 })), 'CP-40')
+  assert.equal(validarCancelamentoRestanteCompra({ situacao: 'parcialmente_recebida' }).ok, true)
+  for (const fatos of [{ situacao: 'confirmada' }, { situacao: 'recebida' }, { temNotaAtiva: true }, { semSaldoCentavos: 100 }])
+    assert.equal(regra(validarCancelamentoRestanteCompra(fatos)), 'CP-32')
   assert.equal(validarDevolucaoCompra({ situacao: 'recebida', tipoCompra: 'produto' }).ok, true)
   assert.equal(regra(validarDevolucaoCompra({ temCreditosOuRenegociacoes: true })), 'CP-43')
 })

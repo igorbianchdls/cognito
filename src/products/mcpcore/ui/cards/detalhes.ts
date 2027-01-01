@@ -46,7 +46,7 @@ function detailActions(tool,args,data,record){
       {label:'Cancelar venda',run:()=>ask('Quero cancelar a venda '+name+' (ID '+id+').')}];return []}
   if(tool==='obter_compra'){const id=Number(record.id);
     if(record.status==='rascunho')return [{label:'Confirmar compra',primary:true,run:()=>preview('confirmar_compra',{dados:{registro_id:id}})},{label:'Editar',run:()=>ask('Quero editar a compra '+name+' (ID '+id+').')}];
-    if(['confirmada','parcialmente_recebida'].includes(record.status))return [{label:'Cancelar compra',run:()=>preview('cancelar_compra',{dados:{registro_id:id}})}];return []}
+    if(['confirmada','parcialmente_recebida'].includes(record.status))return [record.status==='confirmada'?{label:'Cancelar compra',run:()=>preview('cancelar_compra',{dados:{registro_id:id}})}:{label:'Cancelar o que falta',run:()=>preview('cancelar_compra',{dados:{registro_id:id,somente_restante:true}})}];return []}
   if(tool==='obter_nota_servico'){const id=Number(record.id),note=noteTitle(record),pdf=record.pdf_url&&{label:'Abrir PDF',run:()=>openNoteFile(id,'pdf',record.pdf_url,'DANFSe da '+note)};
     if(record.status==='rascunho')return [{label:'Emitir',primary:true,run:()=>preview('emitir_nota_servico',{dados:{registro_id:id}})},{label:'Editar',run:()=>ask('Quero editar o '+note.toLowerCase()+' (ID '+id+').')}];
     if(record.status==='falha')return [{label:'Corrigir dados',primary:true,run:()=>ask('Quero corrigir a '+note+' (ID '+id+'): '+(record.erro_mensagem||'veja o motivo da falha')+'.')}];

@@ -22,7 +22,7 @@ export const nomeVariacao = (principal: string, atributos: Atributo[]) => `${pri
 
 export async function listarVariacoes(empresa: number, produto: number): Promise<Variacao[]> {
   const linhas = await runQuery<Record<string, unknown>>(`SELECT p.id::text, p.nome, coalesce(p.sku, '') AS sku, p.preco_venda, p.variacao_atributos, p.ativo, p.controla_estoque,
-      (SELECT coalesce(sum(s.quantidade_fisica - s.quantidade_reservada), 0) FROM erp.saldos_estoque s WHERE s.empresa_id = p.empresa_id AND s.produto_id = p.id) AS disponivel
+      (SELECT coalesce(sum(s.quantidade_fisica - s.quantidade_reservada - erp.quantidade_vencida(s.empresa_id, s.produto_id, s.local_estoque_id)), 0) FROM erp.saldos_estoque s WHERE s.empresa_id = p.empresa_id AND s.produto_id = p.id) AS disponivel
     FROM erp.produtos p WHERE p.empresa_id = $1 AND p.produto_pai_id = $2 AND p.excluido_em IS NULL ORDER BY p.id`, [empresa, produto])
   return linhas.map(l => ({ id: String(l.id), nome: String(l.nome), sku: String(l.sku), preco: Number(l.preco_venda), atributos: l.variacao_atributos as Atributo[],
     disponivel: l.controla_estoque ? Number(l.disponivel) : null, ativo: Boolean(l.ativo) }))

@@ -2,7 +2,7 @@ import { listKpiClause, listWithKpisSql } from '../core/listKpis'
 import { createdRangeClause, valueRangeClause } from '../../shared/listRangeFilters'
 import { kpiColumns } from '../financeiro/financeKpis'
 // Part of the ERP repository, split by area from erpRepository.ts. erpRepository.ts re-exports the public names.
-import { validarCancelamentoCompra, validarConfirmacaoCompra, validarContaPagarDaCompra, validarDevolucaoCompra } from '../../regras/compras'
+import { validarCancelamentoCompra, validarCancelamentoRestanteCompra, validarConfirmacaoCompra, validarContaPagarDaCompra, validarDevolucaoCompra, validarQuantidadeDevolucaoCompra } from '../../regras/compras'
 import { conferirVersao, versaoMudou } from '../../regras/geral'
 import { validarParcelas } from '../../regras/geral'
 import { exigirRegra } from '../core/exigirRegra'
@@ -24,6 +24,7 @@ import { financialCompositionSql } from '../financeiro/financialComposition'
 import { FINANCIAL_CATEGORY_LEAF_SQL, paymentMethodId } from '../financeiro/receivablesPayablesRepository'
 import { appendPagination, appendRecordStatusFilter, appendSearch, booleanValue, dateText, jsonObject, money, normalizedIdempotencyKey, numericId, optionalNumericId, optionalText, positiveMoney, text, type ConfirmErpPurchaseResult, type CreateInput, type IdActionInput, type InstallmentRow, type ListInput, type NormalizedInstallment, type PurchaseItemInput, type PurchaseRow, type ReceivableRow } from '../core/repositoryCore'
 import { requireOperationKey } from '../financeiro/settlementIdentity'
+import { reduzirDocumento, travarTituloDoDocumento } from '../core/reducaoDocumento'
 
 function purchaseType(value: unknown) {
   return text(value).toLowerCase() === 'servico' ? 'servico' : 'produto'
@@ -695,7 +696,7 @@ export async function listPurchaseRecords(input: ListInput): Promise<ErpEntityRe
   const params: unknown[] = [input.tenantId]
   const f = input.filters ?? {}
   const movement = optionalText(f.tipo_movimento)
-  const movementClause = movement === 'devolucao_fornecedor' ? " AND compras.metadata ? 'devolucao_fornecedor'" : movement ? ` AND compras.tipo_movimento = $${params.push(movement)}` : ''
+  const movementClause = movement === 'devolucao_fornecedor' ? " AND compras.metadata ?| ARRAY['devolucao_fornecedor','devolucoes_parciais']" : movement ? ` AND compras.tipo_movimento = $${params.push(movement)}` : ''
   // Filtros de cima: período (data da compra), tipo de negociação (compras ou cotações), tipo de compra e responsável.
   const start = dateText(f.data_inicio), end = dateText(f.data_fim)
   const documentType = optionalText(f.tipo_documento)
@@ -724,6 +725,7 @@ export async function listPurchaseRecords(input: ListInput): Promise<ErpEntityRe
          compras.status,
          compras.versao,
          (compras.metadata ? 'devolucao_fornecedor') AS devolvida,
+         coalesce(jsonb_array_length(compras.metadata->'devolucoes_parciais'), 0) AS devolucoes_parciais,
          compras.tipo_compra,
          compras.tipo_movimento,
          compras.responsavel_id::text AS responsavel_id,
@@ -737,7 +739,7 @@ export async function listPurchaseRecords(input: ListInput): Promise<ErpEntityRe
          COALESCE(categorias.nome, '') AS categoria,
          (SELECT string_agg(notas.numero, ', ' ORDER BY notas.id) FROM erp.notas_fiscais AS notas
            WHERE notas.empresa_id = compras.empresa_id AND notas.compra_id = compras.id AND notas.excluido_em IS NULL) AS nota_fiscal,
-         concat_ws(' ', compras.numero, entidades.nome, compras.status, compras.tipo_movimento, resumo.primeiro_item, categorias.nome, CASE WHEN compras.metadata ? 'devolucao_fornecedor' THEN 'Devolvida ao fornecedor' END) AS searchable
+         concat_ws(' ', compras.numero, entidades.nome, compras.status, compras.tipo_movimento, resumo.primeiro_item, categorias.nome, CASE WHEN compras.metadata ? 'devolucao_fornecedor' THEN 'Devolvida ao fornecedor' WHEN compras.metadata ? 'devolucoes_parciais' THEN 'Devolvida em parte ao fornecedor' END) AS searchable
        FROM erp.compras AS compras
        JOIN erp.entidades AS entidades
          ON entidades.empresa_id = compras.empresa_id
@@ -755,7 +757,7 @@ export async function listPurchaseRecords(input: ListInput): Promise<ErpEntityRe
          AND compras.excluido_em IS NULL
          ${movementClause}
 `,
-      columns: 'id, numero, data_compra, data_prevista_entrega, status, tipo_compra, tipo_movimento, total, gera_financeiro, fornecedor, entidade_id, descricao, categoria, tipo_lancamento, versao, devolvida, nota_fiscal',
+      columns: 'id, numero, data_compra, data_prevista_entrega, status, tipo_compra, tipo_movimento, total, gera_financeiro, fornecedor, entidade_id, descricao, categoria, tipo_lancamento, versao, devolvida, devolucoes_parciais, nota_fiscal',
       above, rowFilter, order: 'data_compra DESC, id DESC', pagination: appendPagination(params, input),
     }),
     params,
@@ -774,6 +776,7 @@ export async function listPurchaseRecords(input: ListInput): Promise<ErpEntityRe
     tipo_compra: String(row.tipo_compra ?? ''),
     versao: Number(row.versao),
     devolvida: Boolean(row.devolvida),
+    devolucoes_parciais: Number(row.devolucoes_parciais ?? 0),
     tipo_movimento: String(row.tipo_movimento ?? ''),
     financeiro: row.gera_financeiro ? (row.tipo_lancamento === 'previsao' ? 'Previsao' : row.tipo_lancamento === 'efetivo' ? 'Efetivo' : 'Ao efetivar') : 'Não gera',
     status: String(row.status ?? ''),
@@ -897,17 +900,55 @@ async function confirmLockedPurchase(client: SQLClient, input: IdActionInput, pu
   )
   return mapConfirmPurchaseResult(updatedPurchase, financial.payable, financial.installments)
 }
-export async function cancelErpPurchase(input: IdActionInput) {
-  return reversePurchase(input)
+/** Cancela a compra (CP-31) ou, com `somenteRestante`, só o que ainda não chegou (CP-32). */
+export async function cancelErpPurchase(input: IdActionInput & { somenteRestante?: boolean }) {
+  return input.somenteRestante ? cancelPurchaseRemainder(input) : reversePurchase(input)
 }
-/** Integral operational return. Paid or credited purchases require financial reversal first. */
-export async function returnErpPurchase(input: IdActionInput & { expectedVersion: number; motivo: string; idempotencyKey: string }) {
+const partialReturns = (metadata: unknown) => ((metadata as Record<string, unknown> | null)?.devolucoes_parciais ?? []) as Array<{ n: number; chave: string; hash: string; valor: number }>
+/** Itens de estoque da compra com o que chegou. Serviço e produto sem controle de estoque não entram na entrega nem na devolução de parte. */
+async function stockItemsOfPurchase(client: SQLClient, tenantId: number, id: number | string) {
+  return (await client.query(`SELECT itens.id, itens.descricao, itens.quantidade, itens.quantidade_recebida FROM erp.compras_itens itens
+    JOIN erp.produtos produtos ON produtos.empresa_id = itens.empresa_id AND produtos.id = itens.produto_id AND produtos.controla_estoque
+    WHERE itens.empresa_id = $1 AND itens.compra_id = $2 AND itens.excluido_em IS NULL ORDER BY itens.id FOR UPDATE OF itens`, [tenantId, id]))
+    .rows.map(item => ({ id: Number(item.id), descricao: String(item.descricao), quantidade: Number(item.quantidade), recebida: Number(item.quantidade_recebida) }))
+}
+async function cancelPurchaseRemainder(input: IdActionInput) {
+  return withTransaction(async client => {
+    const purchase = (await client.query('SELECT id, status, data_compra, data_competencia, metadata FROM erp.compras WHERE empresa_id = $1 AND id = $2 AND excluido_em IS NULL FOR UPDATE', [input.tenantId, input.id])).rows[0]
+    if (!purchase) throw new ErpDomainError('NOT_FOUND', 'Compra não encontrada.', 404)
+    exigirRegra(validarCancelamentoRestanteCompra({ situacao: String(purchase.status) }))
+    await runErpSystemEffects(client, 'erp.compras.gerenciar', () => travarTituloDoDocumento(client, { tenantId: input.tenantId, tipo: 'compra', id: Number(purchase.id) }))
+    for (const businessModule of ['compras', 'financeiro'] as const)
+      await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: businessModule, date: dateText(purchase.data_competencia || purchase.data_compra)! })
+    return runErpSystemEffects(client, 'erp.compras.gerenciar', async () => {
+      const items = await stockItemsOfPurchase(client, input.tenantId, Number(purchase.id))
+      const reducao = await reduzirDocumento(client, { tenantId: input.tenantId, actorId: input.actorId, tipo: 'compra', id: Number(purchase.id),
+        quantidades: new Map(items.filter(item => item.recebida < item.quantidade).map(item => [item.id, item.recebida])) })
+      exigirRegra(validarCancelamentoRestanteCompra({ semSaldoCentavos: reducao.semSaldoCentavos }))
+      // A nota que só tem o que chegou pode ficar; a que cobra também o resto precisa sair antes.
+      const devolvido = partialReturns(purchase.metadata).reduce((soma, item) => soma + Number(item.valor), 0)
+      const note = await client.query(`SELECT 1 FROM erp.notas_fiscais WHERE empresa_id = $1 AND compra_id = $2 AND direcao = 'entrada' AND excluido_em IS NULL
+        AND status NOT IN ('cancelada', 'falha') AND valor_total > $3::numeric + 0.01 LIMIT 1`, [input.tenantId, purchase.id, reducao.total + devolvido])
+      exigirRegra(validarCancelamentoRestanteCompra({ temNotaAtiva: note.rows.length > 0 }))
+      const updated = await client.query(`UPDATE erp.compras SET status = 'recebida', tipo_movimento = 'compra', recebida_em = coalesce(recebida_em, now()), versao = versao + 1, atualizado_por = $3
+        WHERE empresa_id = $1 AND id = $2 RETURNING id::text, status, total, versao`, [input.tenantId, purchase.id, input.actorId])
+      await client.query(`INSERT INTO erp.compras_eventos (empresa_id, compra_id, evento, dados, criado_por) VALUES ($1, $2, 'restante_cancelado', $3::jsonb, $4)`,
+        [input.tenantId, purchase.id, JSON.stringify(reducao), input.actorId])
+      return { ...updated.rows[0], total: Number(updated.rows[0].total), total_anterior: reducao.totalAnterior }
+    })
+  })
+}
+/**
+ * Devolução ao fornecedor (CP-40). Sem `itens`, volta tudo o que chegou; com `itens`, só a quantidade de cada um. Quando não
+ * sobra nada, recebido ou a receber, a compra fica devolvida por inteiro. Compra paga exige o estorno antes.
+ */
+export async function returnErpPurchase(input: IdActionInput & { expectedVersion: number; motivo: string; idempotencyKey: string; itens?: Array<{ item_id: number; quantidade: number }> }) {
   const motivo = String(input.motivo ?? '').trim()
   if (motivo.length < 3 || motivo.length > 1000 || !Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 1)
     throw new ErpDomainError('VALIDATION_ERROR', 'Informe a versão atual e um motivo de 3 a 1000 caracteres.', 422)
   const key = requireOperationKey(input.idempotencyKey)
   return withTransaction(async client => {
-    const hash = await commercialRequest(client, input.tenantId, 'devolucao_fornecedor', key, { id: String(input.id), expectedVersion: input.expectedVersion, motivo })
+    const hash = await commercialRequest(client, input.tenantId, 'devolucao_fornecedor', key, { id: String(input.id), expectedVersion: input.expectedVersion, motivo, ...(input.itens ? { itens: input.itens } : {}) })
     const purchase = (await client.query('SELECT id,status,tipo_compra,versao,metadata,data_compra,data_competencia FROM erp.compras WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL FOR UPDATE', [input.tenantId, input.id])).rows[0]
     for (const capability of ['erp.compras.gerenciar', 'erp.financeiro.gerenciar', 'erp.estoque.movimentar']) {
       if (!(await client.query('SELECT shared.has_erp_capability($1::bigint,$2::text) AS ok', [input.tenantId, capability])).rows[0]?.ok)
@@ -920,20 +961,58 @@ export async function returnErpPurchase(input: IdActionInput & { expectedVersion
       assertOperationReplay(previous.hash, hash)
       return { id: String(input.id), status: 'devolvida', repetido: true }
     }
+    const parciais = partialReturns(purchase.metadata)
+    const repetida = parciais.find(item => item.chave === key)
+    if (repetida) {
+      assertOperationReplay(repetida.hash, hash)
+      return { id: String(input.id), status: 'devolvida_em_parte', parcial: repetida.n, repetido: true }
+    }
     exigirRegra(conferirVersao({ atual: Number(purchase.versao), esperada: input.expectedVersion, documento: 'Esta compra' }))
     exigirRegra(validarDevolucaoCompra({ situacao: String(purchase.status), tipoCompra: String(purchase.tipo_compra) }))
     for (const businessModule of ['compras', 'financeiro'] as const) {
       await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: businessModule, date: erpToday() })
       await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: businessModule, date: dateText(purchase.data_competencia || purchase.data_compra)! })
     }
+    await travarTituloDoDocumento(client, { tenantId: input.tenantId, tipo: 'compra', id: Number(input.id) })
     const adjusted = await client.query(`SELECT parcelas.id FROM erp.contas_pagar_parcelas parcelas JOIN erp.contas_pagar contas ON contas.empresa_id=parcelas.empresa_id AND contas.id=parcelas.conta_pagar_id ${financialCompositionSql('pagar')} WHERE contas.empresa_id=$1 AND contas.compra_id=$2 AND parcelas.excluido_em IS NULL AND (composicao.credito<>0 OR composicao.transferido<>0) LIMIT 1`, [input.tenantId, input.id])
     exigirRegra(validarDevolucaoCompra({ temCreditosOuRenegociacoes: adjusted.rows.length > 0 }))
+    const stockItems = await stockItemsOfPurchase(client, input.tenantId, String(input.id))
+    const pedido = new Map<number, number>()
+    for (const item of input.itens ?? stockItems.map(item => ({ item_id: item.id, quantidade: item.recebida })))
+      if (item.quantidade > 0) pedido.set(Number(item.item_id), Number(((pedido.get(Number(item.item_id)) ?? 0) + item.quantidade).toFixed(4)))
+    for (const id of pedido.keys()) if (!stockItems.some(item => item.id === id)) throw new ErpDomainError('VALIDATION_ERROR', 'Um dos itens não pertence a esta compra ou não controla estoque.', 422)
+    for (const item of stockItems) exigirRegra(validarQuantidadeDevolucaoCompra({ item: item.descricao, quantidade: pedido.get(item.id) ?? 0, recebida: item.recebida }))
+    const tudo = purchase.status === 'recebida' && (!input.itens || (stockItems.length > 0 && stockItems.every(item => (pedido.get(item.id) ?? 0) >= item.quantidade)))
+    if (!tudo) {
+      if (!pedido.size) throw new ErpDomainError('VALIDATION_ERROR', 'Informe a quantidade a devolver de pelo menos um item.', 422)
+      return runErpSystemEffects(client, 'erp.compras.gerenciar', () => returnPartOfPurchase(client, { ...input, motivo }, { stockItems, pedido, n: parciais.length + 1, key, hash }))
+    }
     await runWithErpTransactionClient(client, () => reversePurchase(input, true))
     const event = { motivo, chave: key, hash, data: erpToday(), usuario_id: input.actorId, integral: true }
     await client.query("UPDATE erp.compras SET metadata=metadata || jsonb_build_object('devolucao_fornecedor',$3::jsonb),atualizado_por=$4 WHERE empresa_id=$1 AND id=$2", [input.tenantId, input.id, JSON.stringify(event), input.actorId])
     await client.query("INSERT INTO erp.compras_eventos(empresa_id,compra_id,evento,dados,criado_por) VALUES($1,$2,'devolvida_fornecedor',$3::jsonb,$4)", [input.tenantId, input.id, JSON.stringify(event), input.actorId])
     return { id: String(input.id), status: 'devolvida', repetido: false }
   })
+}
+/** CP-40, devolução de parte: o estoque e a conta a pagar diminuem só pelo que voltou, e o que falta chegar continua pendente. */
+async function returnPartOfPurchase(client: SQLClient, input: IdActionInput & { motivo: string }, dados: { stockItems: Array<{ id: number; descricao: string; quantidade: number; recebida: number }>; pedido: Map<number, number>; n: number; key: string; hash: string }) {
+  const { stockItems, pedido, n, key, hash } = dados, id = Number(input.id)
+  await reverseStockForPurchase(client, { tenantId: input.tenantId, actorId: input.actorId, purchaseId: id, originType: 'devolucao_fornecedor', itens: pedido })
+  for (const [item, quantidade] of pedido) await client.query('UPDATE erp.compras_itens SET quantidade_recebida = quantidade_recebida - $3::numeric, atualizado_por = $4 WHERE empresa_id = $1 AND id = $2',
+    [input.tenantId, item, quantidade, input.actorId])
+  const reducao = await reduzirDocumento(client, { tenantId: input.tenantId, actorId: input.actorId, tipo: 'compra', id,
+    quantidades: new Map(stockItems.filter(item => pedido.has(item.id)).map(item => [item.id, Number((item.quantidade - pedido.get(item.id)!).toFixed(4))])) })
+  exigirRegra(validarDevolucaoCompra({ semSaldoCentavos: reducao.semSaldoCentavos }))
+  const restam = await stockItemsOfPurchase(client, input.tenantId, id)
+  const status = !restam.some(item => item.recebida < item.quantidade) ? 'recebida' : restam.some(item => item.recebida > 0) ? 'parcialmente_recebida' : 'confirmada'
+  const event = { n, motivo: input.motivo, chave: key, hash, data: erpToday(), usuario_id: input.actorId, valor: Number((reducao.totalAnterior - reducao.total).toFixed(2)),
+    itens: [...pedido].map(([compra_item_id, quantidade]) => ({ compra_item_id, quantidade })) }
+  await client.query(`UPDATE erp.compras SET status = $3, versao = versao + 1, atualizado_por = $4,
+    metadata = jsonb_set(metadata, '{devolucoes_parciais}', coalesce(metadata->'devolucoes_parciais', '[]'::jsonb) || $5::jsonb) WHERE empresa_id = $1 AND id = $2`,
+    [input.tenantId, id, status, input.actorId, JSON.stringify([event])])
+  await client.query("INSERT INTO erp.compras_eventos(empresa_id,compra_id,evento,dados,criado_por) VALUES($1,$2,'devolvida_fornecedor_parcial',$3::jsonb,$4)",
+    [input.tenantId, id, JSON.stringify({ ...event, reducao }), input.actorId])
+  return { id: String(id), status: 'devolvida_em_parte', parcial: n, repetido: false }
 }
 async function reversePurchase(input: IdActionInput, supplierReturn = false) {
   return withTransaction(async (client) => {
@@ -949,6 +1028,7 @@ async function reversePurchase(input: IdActionInput, supplierReturn = false) {
     const purchase = purchaseResult.rows[0] as { id: string | number; status: string } | undefined
     if (!purchase) throw new ErpDomainError('VALIDATION_ERROR', 'Compra não encontrada.')
     if (purchase.status === 'cancelada') return { id: String(purchase.id), status: 'cancelada' }
+    await runErpSystemEffects(client, 'erp.compras.gerenciar', () => travarTituloDoDocumento(client, { tenantId: input.tenantId, tipo: 'compra', id: Number(purchase.id) }))
     return runErpSystemEffects(client, 'erp.compras.gerenciar', () => reverseLockedPurchase(client, input, purchase, supplierReturn))
   })
 }
@@ -958,7 +1038,8 @@ async function reverseLockedPurchase(client: SQLClient, input: IdActionInput, pu
   // CP-31: compra com mercadoria recebida se devolve ao fornecedor (CP-40); a devolução usa este mesmo caminho.
   if (!supplierReturn) {
     const receipts = await client.query(
-      "SELECT 1 FROM erp.movimentacoes_estoque WHERE empresa_id=$1 AND origem_tipo='compra' AND origem_id=$2 AND quantidade>0 LIMIT 1",
+      // Líquido: o que já voltou ao fornecedor não impede cancelar o resto.
+      "SELECT 1 FROM erp.movimentacoes_estoque WHERE empresa_id=$1 AND origem_tipo IN ('compra','devolucao_fornecedor') AND origem_id=$2 GROUP BY produto_id HAVING sum(quantidade)>0 LIMIT 1",
       [input.tenantId, purchase.id])
     exigirRegra(validarCancelamentoCompra({ temRecebimento: receipts.rows.length > 0 }))
   }
@@ -970,6 +1051,7 @@ async function reverseLockedPurchase(client: SQLClient, input: IdActionInput, pu
        AND compra_id = $2
        AND excluido_em IS NULL
        AND status NOT IN ('cancelada', 'falha')
+       AND NOT EXISTS (SELECT 1 FROM erp.compras c WHERE c.empresa_id = $1 AND c.id = $2 AND c.metadata ? 'devolucoes_parciais')
      LIMIT 1`,
     [input.tenantId, purchase.id],
   )

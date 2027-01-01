@@ -28,11 +28,11 @@ export function PurchasesTable({ canManage, canReturn, records, page, setPage, t
   totalRecords: number;
   loading: boolean;
   returnPurchase: (record: PurchaseRecord) => Promise<void>;
-  runAction: (record: PurchaseRecord, action: "confirmar" | "cancelar") => Promise<void>;
+  runAction: (record: PurchaseRecord, action: "confirmar" | "cancelar", somenteRestante?: boolean) => Promise<void>;
   openDetails: (record: PurchaseRecord) => Promise<void>;
   openReceive: (record: PurchaseRecord) => Promise<void>;
   openEdit: (record: PurchaseRecord) => Promise<void>;
-  openReturnInvoice?: (record: PurchaseRecord) => void;
+  openReturnInvoice?: (record: PurchaseRecord, parcial?: number) => void;
 }) {
   return (
       <div className="min-h-[300px] min-w-0 flex-1 overflow-x-auto">
@@ -66,7 +66,7 @@ export function PurchasesTable({ canManage, canReturn, records, page, setPage, t
                   <TableCell><p className="font-medium text-[#252525]">{record.fornecedor}</p><p className="mt-0.5 text-[12px] text-[#7a7a7a]">{record.descricao}{record.categoria ? ` · ${record.categoria}` : ''}</p></TableCell>
                   <TableCell>{record.tipo_compra === 'servico' ? 'Serviço' : 'Produto'}</TableCell>
                   <TableCell className="text-right font-medium tabular-nums">{formatCurrency(record.total)}</TableCell>
-                  <TableCell><ErpStatusBadge status={record.tipo_movimento} label={record.devolvida ? 'Devolvida ao fornecedor' : movementLabel(record.tipo_movimento)} /></TableCell>
+                  <TableCell><ErpStatusBadge status={record.tipo_movimento} label={record.devolvida ? 'Devolvida ao fornecedor' : record.devolucoes_parciais ? 'Devolvida em parte' : movementLabel(record.tipo_movimento)} /></TableCell>
                   <TableCell>{record.financeiro}</TableCell>
                   <TableCell className="text-right">
                     <ErpRowActions items={[
@@ -74,9 +74,11 @@ export function PurchasesTable({ canManage, canReturn, records, page, setPage, t
                       canManage && record.tipo_movimento === "cotacao" && { label: "Editar", onClick: () => void openEdit(record) },
                       canManage && !["compra", "cancelada"].includes(record.tipo_movimento) && { label: "Confirmar compra", onClick: () => void runAction(record, "confirmar") },
                       canManage && record.tipo_movimento === "compra" && ["confirmada", "parcialmente_recebida"].includes(record.status) && { label: "Registrar recebimento", onClick: () => void openReceive(record) },
-                      canManage && canReturn && record.tipo_movimento === 'compra' && record.status === 'recebida' && record.tipo_compra === 'produto' && { label: "Devolver ao fornecedor", onClick: () => void returnPurchase(record) },
+                      canManage && canReturn && record.tipo_movimento === 'compra' && ['recebida', 'parcialmente_recebida'].includes(record.status) && record.tipo_compra === 'produto' && { label: "Devolver ao fornecedor", onClick: () => void returnPurchase(record) },
                       record.devolvida && openReturnInvoice && { label: "NF-e de devolução", onClick: () => openReturnInvoice(record) },
-                      canManage && record.tipo_movimento !== "cancelada" && { label: "Cancelar", destructive: true, onClick: () => void runAction(record, "cancelar") },
+                      ...Array.from({ length: openReturnInvoice ? record.devolucoes_parciais : 0 }, (_, i) => ({ label: `NF-e da ${i + 1}ª devolução parcial`, onClick: () => openReturnInvoice?.(record, i + 1) })),
+                      canManage && record.status === 'parcialmente_recebida' && { label: "Cancelar o que falta receber", destructive: true, onClick: () => void runAction(record, "cancelar", true) },
+                      canManage && record.tipo_movimento !== "cancelada" && record.status !== 'parcialmente_recebida' && { label: "Cancelar", destructive: true, onClick: () => void runAction(record, "cancelar") },
                     ]} />
                   </TableCell>
                 </TableRow>

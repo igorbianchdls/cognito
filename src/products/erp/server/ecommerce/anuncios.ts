@@ -100,10 +100,10 @@ export async function relerAnuncio(empresa: number, canal: Canal, externo: strin
   await ligarPorSku(empresa, canal.id)
 }
 
-// O que cada anúncio deve mostrar: físico menos reservado nos locais do canal (kit: o componente que menos rende),
+// O que cada anúncio deve mostrar: físico menos reservado e vencido nos locais do canal (kit: o componente que menos rende),
 // menos os pedidos de lojas que ainda não reservaram o estoque, menos a reserva de segurança.
 const ALVOS = `WITH config AS (SELECT $3::bigint AS local_id, $4::int AS seguranca, $5::numeric AS ajuste),
-  livre AS (SELECT s.produto_id, sum(s.quantidade_fisica - s.quantidade_reservada) AS livre FROM erp.saldos_estoque s JOIN erp.locais_estoque l ON l.empresa_id = s.empresa_id AND l.id = s.local_estoque_id, config
+  livre AS (SELECT s.produto_id, sum(s.quantidade_fisica - s.quantidade_reservada - erp.quantidade_vencida(s.empresa_id, s.produto_id, s.local_estoque_id)) AS livre FROM erp.saldos_estoque s JOIN erp.locais_estoque l ON l.empresa_id = s.empresa_id AND l.id = s.local_estoque_id, config
     WHERE s.empresa_id = $1 AND l.ativo AND l.excluido_em IS NULL AND CASE WHEN config.local_id IS NULL THEN l.permite_venda ELSE l.id = config.local_id END GROUP BY s.produto_id),
   componentes AS (SELECT k.produto_id AS kit, c.produto_componente_id AS produto_id, c.quantidade FROM erp.kits_produtos k JOIN erp.kits_produtos_itens c ON c.empresa_id = k.empresa_id AND c.kit_id = k.id
     JOIN erp.produtos pc ON pc.empresa_id = c.empresa_id AND pc.id = c.produto_componente_id AND pc.controla_estoque WHERE k.empresa_id = $1 AND k.ativo AND k.excluido_em IS NULL),

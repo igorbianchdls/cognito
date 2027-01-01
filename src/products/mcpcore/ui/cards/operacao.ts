@@ -28,7 +28,7 @@ function operationOutcome(data){const tipo=(data.proposta||{}).tipo,dados=(data.
     enviar_orcamento:'O orçamento fica marcado como enviado ao cliente.',aprovar_orcamento:'O orçamento fica aprovado e pode ser convertido em venda.',
     recusar_orcamento:'O orçamento fica recusado.',cancelar_orcamento:'O orçamento é cancelado e deixa de valer.',cancelar_ordem_servico:'A ordem de serviço é cancelada.',
     arquivar_pdf_orcamento:'Guarda uma cópia em PDF da proposta no ERP.',arquivar_pdf_ordem_servico:'Guarda uma cópia em PDF da ordem no ERP.'};
-  if(risky.test(tipo||'')){const text=texts[tipo]&&!/^(excluir|cancelar|estornar|devolver|suspender|retomar|encerrar)_/.test(tipo)?texts[tipo]:consequence(tipo).replace(/^Atenção: /,'');return {text:text.charAt(0).toUpperCase()+text.slice(1),risky:true}}
+  if(risky.test(tipo||'')){const text=texts[tipo]&&!/^(excluir|cancelar|estornar|devolver|suspender|retomar|encerrar)_/.test(tipo)?texts[tipo]:consequence(tipo,dados).replace(/^Atenção: /,'');return {text:text.charAt(0).toUpperCase()+text.slice(1),risky:true}}
   return texts[tipo]?{text:texts[tipo],risky:false}:null}
 function operationSubtitle(data){const doc=(data.referencias||{}).documento,alvo=data.alvo;
   if(doc)return [doc.rotulo+(doc.numero?' '+doc.numero:''),doc.participante].filter(Boolean).join(' · ');

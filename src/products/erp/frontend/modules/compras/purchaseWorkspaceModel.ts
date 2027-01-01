@@ -43,6 +43,8 @@ export type PurchaseRecord = {
   status: string;
   versao: number;
   devolvida: boolean;
+  /** Quantas devoluções de parte da compra já foram feitas. */
+  devolucoes_parciais: number;
 };
 
 export type PurchaseItem = {
