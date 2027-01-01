@@ -1,5 +1,5 @@
 {
- "date": "2026-12-29T22:14:37.631Z",
+ "date": "2027-01-01T01:27:32.466Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -37002,7 +37002,7 @@
    "name": "canais_venda_plataforma_check",
    "type": "c",
    "validated": true,
-   "definition": "CHECK ((plataforma = ANY (ARRAY['nuvemshop'::text, 'mercado_livre'::text, 'shopee'::text, 'amazon'::text])))"
+   "definition": "CHECK ((plataforma = ANY (ARRAY['nuvemshop'::text, 'mercado_livre'::text, 'shopee'::text, 'amazon'::text, 'magalu'::text, 'tiktok_shop'::text, 'shopify'::text, 'woocommerce'::text, 'vtex'::text])))"
   },
   {
    "schema": "erp",
@@ -63129,6 +63129,15 @@
  "functions": [
   {
    "schema": "erp",
+   "name": "acertar_series_venda",
+   "prosecdef": true,
+   "proconfig": [
+    "search_path=pg_catalog"
+   ],
+   "definition": "CREATE OR REPLACE FUNCTION erp.acertar_series_venda(p_empresa bigint, p_produto bigint, p_local bigint, p_venda bigint, p_movimentacao bigint, p_usuario bigint)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE v_fora int; v_ligados int;\nBEGIN\n SELECT greatest(0,floor(coalesce(-sum(s.quantidade),0)))::int INTO v_fora FROM erp.movimentacoes_estoque s\n  LEFT JOIN erp.documentos_estoque d ON d.empresa_id=s.empresa_id AND d.id=s.documento_estoque_id\n  WHERE s.empresa_id=p_empresa AND s.produto_id=p_produto AND ((s.origem_tipo='venda' AND s.origem_id=p_venda) OR (d.tipo='devolucao_cliente' AND d.venda_id=p_venda));\n SELECT count(*) INTO v_ligados FROM erp.numeros_serie WHERE empresa_id=p_empresa AND produto_id=p_produto AND venda_id=p_venda AND status='vendido';\n IF v_ligados<v_fora THEN\n  UPDATE erp.numeros_serie SET status='vendido',venda_id=p_venda,saida_em=now(),saida_movimentacao_id=p_movimentacao,atualizado_por=p_usuario\n   WHERE id IN (SELECT id FROM erp.numeros_serie WHERE empresa_id=p_empresa AND produto_id=p_produto AND status='em_estoque'\n    ORDER BY (local_estoque_id=p_local) DESC NULLS LAST,entrada_em,id LIMIT v_fora-v_ligados FOR UPDATE);\n ELSIF v_ligados>v_fora THEN\n  UPDATE erp.numeros_serie SET status='em_estoque',venda_id=NULL,saida_em=NULL,saida_movimentacao_id=NULL,local_estoque_id=p_local,atualizado_por=p_usuario\n   WHERE id IN (SELECT id FROM erp.numeros_serie WHERE empresa_id=p_empresa AND produto_id=p_produto AND venda_id=p_venda AND status='vendido'\n    ORDER BY saida_em DESC,id DESC LIMIT v_ligados-v_fora FOR UPDATE);\n END IF;\nEND $function$\n"
+  },
+  {
+   "schema": "erp",
    "name": "anexar_arquivo",
    "prosecdef": true,
    "proconfig": [
@@ -63291,6 +63300,15 @@
   },
   {
    "schema": "erp",
+   "name": "devolver_lotes_venda",
+   "prosecdef": true,
+   "proconfig": [
+    "search_path=pg_catalog"
+   ],
+   "definition": "CREATE OR REPLACE FUNCTION erp.devolver_lotes_venda(p_empresa bigint, p_produto bigint, p_local bigint, p_venda bigint, p_quantidade numeric, p_movimentacao bigint, p_usuario bigint)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE v_resto numeric:=p_quantidade; v_lote record; v_volta numeric;\nBEGIN\n FOR v_lote IN SELECT l.lote,max(l.validade) AS validade,-sum(m.quantidade) AS quantidade FROM erp.lotes_movimentos m\n   JOIN erp.lotes_estoque l ON l.empresa_id=m.empresa_id AND l.id=m.lote_id\n   JOIN erp.movimentacoes_estoque s ON s.empresa_id=m.empresa_id AND s.id=m.movimentacao_id\n   LEFT JOIN erp.documentos_estoque d ON d.empresa_id=s.empresa_id AND d.id=s.documento_estoque_id\n   WHERE m.empresa_id=p_empresa AND s.produto_id=p_produto AND ((s.origem_tipo='venda' AND s.origem_id=p_venda) OR (d.tipo='devolucao_cliente' AND d.venda_id=p_venda))\n   GROUP BY l.lote HAVING sum(m.quantidade)<0\n   ORDER BY bool_or(l.local_estoque_id=p_local AND m.quantidade<0) DESC,max(m.id) FILTER (WHERE m.quantidade<0) DESC LOOP\n  EXIT WHEN v_resto<=0;\n  v_volta:=least(v_lote.quantidade,v_resto);\n  PERFORM erp.somar_lote(p_empresa,p_produto,p_local,v_lote.lote,v_lote.validade,v_volta,p_movimentacao,'devolução da venda',p_usuario);\n  v_resto:=v_resto-v_volta;\n END LOOP;\n IF v_resto>0 THEN PERFORM erp.somar_lote(p_empresa,p_produto,p_local,NULL,NULL,v_resto,p_movimentacao,'devolução da venda',p_usuario); END IF;\nEND $function$\n"
+  },
+  {
+   "schema": "erp",
    "name": "efetivacao_pagar",
    "prosecdef": true,
    "proconfig": [
@@ -63431,7 +63449,7 @@
    "proconfig": [
     "search_path=pg_catalog"
    ],
-   "definition": "CREATE OR REPLACE FUNCTION erp.movimentar_lotes_series()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE v_produto record; v_validade date; v_lote record; v_serie text; v_series jsonb:=NEW.metadata->'series'; v_origem bigint;\nBEGIN\n SELECT controla_lote,controla_serie INTO v_produto FROM erp.produtos WHERE empresa_id=NEW.empresa_id AND id=NEW.produto_id;\n IF NOT coalesce(v_produto.controla_lote,false) AND NOT coalesce(v_produto.controla_serie,false) THEN RETURN NULL; END IF;\n IF v_produto.controla_lote THEN\n  BEGIN v_validade:=nullif(NEW.metadata->>'validade','')::date; EXCEPTION WHEN others THEN v_validade:=NULL; END;\n  IF NEW.quantidade>0 THEN\n   \n   IF NEW.tipo='transferencia_entrada' AND NEW.origem_id IS NOT NULL AND NOT (NEW.metadata ? 'lote') THEN\n    FOR v_lote IN SELECT l.lote,l.validade,-sum(m.quantidade) AS quantidade FROM erp.lotes_movimentos m\n      JOIN erp.lotes_estoque l ON l.empresa_id=m.empresa_id AND l.id=m.lote_id\n      JOIN erp.movimentacoes_estoque s ON s.empresa_id=m.empresa_id AND s.id=m.movimentacao_id\n      WHERE m.empresa_id=NEW.empresa_id AND s.tipo='transferencia_saida' AND s.origem_tipo=NEW.origem_tipo AND s.origem_id=NEW.origem_id AND s.produto_id=NEW.produto_id\n      GROUP BY l.lote,l.validade HAVING sum(m.quantidade)<0 LOOP\n     PERFORM erp.somar_lote(NEW.empresa_id,NEW.produto_id,NEW.local_estoque_id,v_lote.lote,v_lote.validade,least(v_lote.quantidade,NEW.quantidade),NEW.id,'transferência',NEW.criado_por);\n    END LOOP;\n    IF FOUND THEN NULL; ELSE PERFORM erp.somar_lote(NEW.empresa_id,NEW.produto_id,NEW.local_estoque_id,NULL,NULL,NEW.quantidade,NEW.id,'transferência',NEW.criado_por); END IF;\n   ELSE\n    PERFORM erp.somar_lote(NEW.empresa_id,NEW.produto_id,NEW.local_estoque_id,NEW.metadata->>'lote',v_validade,NEW.quantidade,NEW.id,NEW.tipo,NEW.criado_por);\n   END IF;\n  ELSIF NEW.quantidade<0 THEN\n   PERFORM erp.consumir_lotes(NEW.empresa_id,NEW.produto_id,NEW.local_estoque_id,NEW.metadata->>'lote',-NEW.quantidade,NEW.id,NEW.tipo,NEW.criado_por);\n  END IF;\n END IF;\n IF v_produto.controla_serie AND jsonb_typeof(v_series)='array' AND jsonb_array_length(v_series)>0 THEN\n  IF jsonb_array_length(v_series)>abs(NEW.quantidade) THEN RAISE EXCEPTION 'Há mais números de série do que unidades no movimento.' USING ERRCODE='P0001'; END IF;\n  FOR v_serie IN SELECT btrim(value) FROM jsonb_array_elements_text(v_series) LOOP\n   IF NEW.quantidade>0 THEN\n    v_origem:=CASE WHEN NEW.origem_tipo='compra' THEN NEW.origem_id END;\n    INSERT INTO erp.numeros_serie(empresa_id,produto_id,numero,local_estoque_id,entrada_movimentacao_id,compra_id,criado_por,atualizado_por)\n     VALUES(NEW.empresa_id,NEW.produto_id,v_serie,NEW.local_estoque_id,NEW.id,v_origem,NEW.criado_por,NEW.criado_por)\n     ON CONFLICT(empresa_id,produto_id,numero) DO UPDATE SET status='em_estoque',saida_em=NULL,saida_movimentacao_id=NULL,venda_id=NULL,local_estoque_id=EXCLUDED.local_estoque_id,atualizado_por=EXCLUDED.atualizado_por\n     WHERE erp.numeros_serie.status<>'em_estoque';\n    IF NOT FOUND THEN RAISE EXCEPTION 'O número de série % já está no estoque.', v_serie USING ERRCODE='P0001'; END IF;\n   ELSE\n    UPDATE erp.numeros_serie SET status=CASE WHEN NEW.origem_tipo='venda' THEN 'vendido' ELSE 'baixado' END,saida_em=now(),saida_movimentacao_id=NEW.id,\n      venda_id=CASE WHEN NEW.origem_tipo='venda' THEN NEW.origem_id END,atualizado_por=NEW.criado_por\n     WHERE empresa_id=NEW.empresa_id AND produto_id=NEW.produto_id AND numero=v_serie AND status='em_estoque';\n    IF NOT FOUND THEN RAISE EXCEPTION 'O número de série % não está no estoque.', v_serie USING ERRCODE='P0001'; END IF;\n   END IF;\n  END LOOP;\n END IF;\n RETURN NULL;\nEND $function$\n"
+   "definition": "CREATE OR REPLACE FUNCTION erp.movimentar_lotes_series()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE v_produto record; v_validade date; v_lote record; v_serie text; v_series jsonb:=NEW.metadata->'series'; v_origem bigint; v_venda bigint; v_compra bigint;\nBEGIN\n SELECT controla_lote,controla_serie INTO v_produto FROM erp.produtos WHERE empresa_id=NEW.empresa_id AND id=NEW.produto_id;\n IF NOT coalesce(v_produto.controla_lote,false) AND NOT coalesce(v_produto.controla_serie,false) THEN RETURN NULL; END IF;\n -- De que venda o movimento é (a saída da entrega ou a devolução do cliente) e de que compra é o estorno.\n IF NEW.origem_tipo='venda' THEN v_venda:=NEW.origem_id;\n ELSIF NEW.documento_estoque_id IS NOT NULL THEN\n  SELECT venda_id INTO v_venda FROM erp.documentos_estoque WHERE empresa_id=NEW.empresa_id AND id=NEW.documento_estoque_id AND tipo='devolucao_cliente';\n END IF;\n IF NEW.origem_tipo IN ('cancelamento_compra','devolucao_fornecedor') THEN v_compra:=NEW.origem_id; END IF;\n IF v_produto.controla_lote THEN\n  BEGIN v_validade:=nullif(NEW.metadata->>'validade','')::date; EXCEPTION WHEN others THEN v_validade:=NULL; END;\n  IF NEW.quantidade>0 THEN\n   -- Transferência: o destino recebe os mesmos lotes que saíram da origem.\n   IF NEW.tipo='transferencia_entrada' AND NEW.origem_id IS NOT NULL AND NOT (NEW.metadata ? 'lote') THEN\n    FOR v_lote IN SELECT l.lote,l.validade,-sum(m.quantidade) AS quantidade FROM erp.lotes_movimentos m\n      JOIN erp.lotes_estoque l ON l.empresa_id=m.empresa_id AND l.id=m.lote_id\n      JOIN erp.movimentacoes_estoque s ON s.empresa_id=m.empresa_id AND s.id=m.movimentacao_id\n      WHERE m.empresa_id=NEW.empresa_id AND s.tipo='transferencia_saida' AND s.origem_tipo=NEW.origem_tipo AND s.origem_id=NEW.origem_id AND s.produto_id=NEW.produto_id\n      GROUP BY l.lote,l.validade HAVING sum(m.quantidade)<0 LOOP\n     PERFORM erp.somar_lote(NEW.empresa_id,NEW.produto_id,NEW.local_estoque_id,v_lote.lote,v_lote.validade,least(v_lote.quantidade,NEW.quantidade),NEW.id,'transferência',NEW.criado_por);\n    END LOOP;\n    IF FOUND THEN NULL; ELSE PERFORM erp.somar_lote(NEW.empresa_id,NEW.produto_id,NEW.local_estoque_id,NULL,NULL,NEW.quantidade,NEW.id,'transferência',NEW.criado_por); END IF;\n   ELSIF v_venda IS NOT NULL AND NOT (NEW.metadata ? 'lote') THEN\n    PERFORM erp.devolver_lotes_venda(NEW.empresa_id,NEW.produto_id,NEW.local_estoque_id,v_venda,NEW.quantidade,NEW.id,NEW.criado_por);\n   ELSE\n    PERFORM erp.somar_lote(NEW.empresa_id,NEW.produto_id,NEW.local_estoque_id,NEW.metadata->>'lote',v_validade,NEW.quantidade,NEW.id,NEW.tipo,NEW.criado_por);\n   END IF;\n  ELSIF NEW.quantidade<0 AND v_compra IS NOT NULL AND NOT (NEW.metadata ? 'lote') THEN\n   PERFORM erp.retirar_lotes_compra(NEW.empresa_id,NEW.produto_id,NEW.local_estoque_id,v_compra,-NEW.quantidade,NEW.id,NEW.tipo,NEW.criado_por);\n  ELSIF NEW.quantidade<0 THEN\n   PERFORM erp.consumir_lotes(NEW.empresa_id,NEW.produto_id,NEW.local_estoque_id,NEW.metadata->>'lote',-NEW.quantidade,NEW.id,NEW.tipo,NEW.criado_por);\n  END IF;\n END IF;\n IF v_produto.controla_serie AND jsonb_typeof(v_series)='array' AND jsonb_array_length(v_series)>0 THEN\n  IF jsonb_array_length(v_series)>abs(NEW.quantidade) THEN RAISE EXCEPTION 'Há mais números de série do que unidades no movimento.' USING ERRCODE='P0001'; END IF;\n  FOR v_serie IN SELECT btrim(value) FROM jsonb_array_elements_text(v_series) LOOP\n   IF NEW.quantidade>0 THEN\n    v_origem:=CASE WHEN NEW.origem_tipo='compra' THEN NEW.origem_id END;\n    INSERT INTO erp.numeros_serie(empresa_id,produto_id,numero,local_estoque_id,entrada_movimentacao_id,compra_id,criado_por,atualizado_por)\n     VALUES(NEW.empresa_id,NEW.produto_id,v_serie,NEW.local_estoque_id,NEW.id,v_origem,NEW.criado_por,NEW.criado_por)\n     ON CONFLICT(empresa_id,produto_id,numero) DO UPDATE SET status='em_estoque',saida_em=NULL,saida_movimentacao_id=NULL,venda_id=NULL,local_estoque_id=EXCLUDED.local_estoque_id,atualizado_por=EXCLUDED.atualizado_por\n     WHERE erp.numeros_serie.status<>'em_estoque';\n    IF NOT FOUND THEN RAISE EXCEPTION 'O número de série % já está no estoque.', v_serie USING ERRCODE='P0001'; END IF;\n   ELSE\n    UPDATE erp.numeros_serie SET status=CASE WHEN NEW.origem_tipo='venda' THEN 'vendido' ELSE 'baixado' END,saida_em=now(),saida_movimentacao_id=NEW.id,\n      venda_id=CASE WHEN NEW.origem_tipo='venda' THEN NEW.origem_id END,atualizado_por=NEW.criado_por\n     WHERE empresa_id=NEW.empresa_id AND produto_id=NEW.produto_id AND numero=v_serie AND status='em_estoque';\n    IF NOT FOUND THEN RAISE EXCEPTION 'O número de série % não está no estoque.', v_serie USING ERRCODE='P0001'; END IF;\n   END IF;\n  END LOOP;\n END IF;\n IF v_produto.controla_serie AND v_venda IS NOT NULL THEN\n  PERFORM erp.acertar_series_venda(NEW.empresa_id,NEW.produto_id,NEW.local_estoque_id,v_venda,NEW.id,NEW.criado_por);\n ELSIF v_produto.controla_serie AND v_compra IS NOT NULL AND NEW.quantidade<0 THEN\n  UPDATE erp.numeros_serie SET status='baixado',saida_em=now(),saida_movimentacao_id=NEW.id,atualizado_por=NEW.criado_por\n   WHERE id IN (SELECT id FROM erp.numeros_serie WHERE empresa_id=NEW.empresa_id AND produto_id=NEW.produto_id AND compra_id=v_compra AND status='em_estoque'\n    ORDER BY (local_estoque_id=NEW.local_estoque_id) DESC NULLS LAST,id LIMIT floor(-NEW.quantidade)::int);\n END IF;\n RETURN NULL;\nEND $function$\n"
   },
   {
    "schema": "erp",
@@ -63738,6 +63756,15 @@
     "search_path=pg_catalog"
    ],
    "definition": "CREATE OR REPLACE FUNCTION erp.repassar_classificacao_categoria()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  UPDATE erp.categorias SET dre_grupo_id = NEW.dre_grupo_id, fora_dre = NEW.fora_dre\n  WHERE empresa_id = NEW.empresa_id AND categoria_pai_id = NEW.id\n    AND (dre_grupo_id IS DISTINCT FROM NEW.dre_grupo_id OR fora_dre IS DISTINCT FROM NEW.fora_dre);\n  RETURN NULL;\nEND $function$\n"
+  },
+  {
+   "schema": "erp",
+   "name": "retirar_lotes_compra",
+   "prosecdef": true,
+   "proconfig": [
+    "search_path=pg_catalog"
+   ],
+   "definition": "CREATE OR REPLACE FUNCTION erp.retirar_lotes_compra(p_empresa bigint, p_produto bigint, p_local bigint, p_compra bigint, p_quantidade numeric, p_movimentacao bigint, p_motivo text, p_usuario bigint)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE v_resto numeric:=p_quantidade; v_lote record; v_tira numeric;\nBEGIN\n FOR v_lote IN SELECT l.id,l.lote,least(sum(m.quantidade),max(l.quantidade)) AS quantidade FROM erp.lotes_movimentos m\n   JOIN erp.lotes_estoque l ON l.empresa_id=m.empresa_id AND l.id=m.lote_id\n   JOIN erp.movimentacoes_estoque s ON s.empresa_id=m.empresa_id AND s.id=m.movimentacao_id\n   WHERE m.empresa_id=p_empresa AND s.produto_id=p_produto AND l.local_estoque_id=p_local\n    AND s.origem_tipo IN ('compra','cancelamento_compra','devolucao_fornecedor') AND s.origem_id=p_compra\n   GROUP BY l.id,l.lote HAVING least(sum(m.quantidade),max(l.quantidade))>0 ORDER BY l.id LOOP\n  EXIT WHEN v_resto<=0;\n  v_tira:=least(v_lote.quantidade,v_resto);\n  PERFORM erp.consumir_lotes(p_empresa,p_produto,p_local,v_lote.lote,v_tira,p_movimentacao,p_motivo,p_usuario);\n  v_resto:=v_resto-v_tira;\n END LOOP;\n IF v_resto>0 THEN PERFORM erp.consumir_lotes(p_empresa,p_produto,p_local,NULL,v_resto,p_movimentacao,p_motivo,p_usuario); END IF;\nEND $function$\n"
   },
   {
    "schema": "erp",
@@ -68686,6 +68713,21 @@
   },
   {
    "version": "20270102110000"
+  },
+  {
+   "version": "20270103100000"
+  },
+  {
+   "version": "20270104100000"
+  },
+  {
+   "version": "20270105100000"
+  },
+  {
+   "version": "20270106100000"
+  },
+  {
+   "version": "20270107100000"
   },
   {
    "version": "m4b.sql"
