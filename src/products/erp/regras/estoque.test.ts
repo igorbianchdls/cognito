@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { custoMedioApos, escolherLocaisDaVenda, validarRastreio } from './estoque'
+import { custoMedioApos, escolherLocaisDaVenda, validarRastreio, validarQuantidadeSerie } from './estoque'
 
 const media = (quantidadeAtual: number, custoMedioAtual: number, quantidadeMovimento: number, custoEntrada: number, estornoEntrada = false) =>
   custoMedioApos({ quantidadeAtual, custoMedioAtual, quantidadeMovimento, custoEntrada, estornoEntrada })
@@ -69,4 +69,12 @@ test('ES-25: lote, validade e série exigem o controle ligado no produto', () =>
   assert.ok(!validarRastreio({ ...produto, validade: '2027-06-30' }).ok)
   assert.ok(!validarRastreio({ ...produto, controlaLote: true, series: ['S1'] }).ok)
   assert.ok(validarRastreio({ ...produto, controlaLote: true, controlaSerie: true, lote: 'L1', series: ['S1'] }).ok)
+  assert.ok(!validarRastreio({ ...produto, controlaLote: true, validade: '2027-06-30' }).ok, 'validade sem lote')
+})
+
+test('ES-28: número de série pede quantidade inteira e números sem repetição', () => {
+  assert.ok(validarQuantidadeSerie({ produto: 'P', quantidade: 2, series: ['A', 'B'] }).ok)
+  assert.ok(validarQuantidadeSerie({ produto: 'P', quantidade: 0 }).ok)
+  assert.ok(!validarQuantidadeSerie({ produto: 'P', quantidade: 1.5 }).ok)
+  assert.ok(!validarQuantidadeSerie({ produto: 'P', quantidade: 2, series: ['A', ' A '] }).ok)
 })

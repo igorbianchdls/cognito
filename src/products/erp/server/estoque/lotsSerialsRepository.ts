@@ -157,6 +157,12 @@ export async function moveSerials(company: number, actor: number, input: z.infer
       if (!input.venda_id) throw new ErpDomainError('VALIDATION_ERROR', 'Escolha a venda.', 422)
       const sale = (await client.query(`SELECT id FROM erp.vendas WHERE empresa_id = $1 AND id = $2 AND status = 'confirmada' AND excluido_em IS NULL`, [company, input.venda_id])).rows[0]
       if (!sale) throw new ErpDomainError('VALIDATION_ERROR', 'Venda confirmada não encontrada.', 422)
+      // ES-29: o número só se liga a uma venda que leva aquele produto (direto ou como peça de kit), entregue ou não.
+      const outside = (await client.query(`SELECT s.numero FROM erp.numeros_serie s WHERE s.empresa_id = $1 AND s.id = ANY($2::bigint[])
+        AND NOT EXISTS (SELECT 1 FROM erp.vendas_itens i WHERE i.empresa_id = s.empresa_id AND i.venda_id = $3 AND i.produto_id = s.produto_id AND i.excluido_em IS NULL)
+        AND NOT EXISTS (SELECT 1 FROM erp.reservas_estoque r JOIN erp.vendas_itens i ON i.empresa_id = r.empresa_id AND i.id = r.venda_item_id WHERE r.empresa_id = s.empresa_id AND i.venda_id = $3 AND r.produto_id = s.produto_id) LIMIT 1`,
+      [company, input.ids, input.venda_id])).rows[0]
+      if (outside) throw new ErpDomainError('VALIDATION_ERROR', `O produto do número de série ${outside.numero} não está nesta venda.`, 422)
     }
     const from = input.acao === 'voltar_estoque' ? ['vendido', 'baixado'] : ['em_estoque']
     const status = input.acao === 'vender' ? 'vendido' : input.acao === 'baixar' ? 'baixado' : 'em_estoque'
@@ -165,6 +171,14 @@ export async function moveSerials(company: number, actor: number, input: z.infer
       WHERE empresa_id = $1 AND id = ANY($2::bigint[]) AND status = ANY($3::text[]) RETURNING id`,
     [company, input.ids, from, status, input.acao === 'vender' ? input.venda_id : null, input.observacao || null, actor])).rows
     if (rows.length !== input.ids.length) throw new ErpDomainError('INVALID_STATE', 'Algum número não está na situação esperada. Atualize a lista.', 409, undefined, 'refresh')
+    if (input.acao === 'voltar_estoque') {
+      // ES-29: cada número em estoque é uma unidade em estoque. Sem a unidade, a volta é pela devolução ou por uma entrada.
+      const excess = (await client.query(`SELECT p.nome, coalesce((SELECT sum(se.quantidade_fisica) FROM erp.saldos_estoque se WHERE se.empresa_id = p.empresa_id AND se.produto_id = p.id), 0)::float AS saldo
+        FROM erp.produtos p WHERE p.empresa_id = $1 AND p.id IN (SELECT produto_id FROM erp.numeros_serie WHERE empresa_id = $1 AND id = ANY($2::bigint[]))
+          AND (SELECT count(*) FROM erp.numeros_serie s WHERE s.empresa_id = p.empresa_id AND s.produto_id = p.id AND s.status = 'em_estoque')
+            > coalesce((SELECT sum(se.quantidade_fisica) FROM erp.saldos_estoque se WHERE se.empresa_id = p.empresa_id AND se.produto_id = p.id), 0) LIMIT 1`, [company, input.ids])).rows[0]
+      if (excess) throw new ErpDomainError('VALIDATION_ERROR', `${excess.nome} tem ${excess.saldo} unidade(s) em estoque, todas com número. Para a unidade voltar, registre a devolução da venda ou uma entrada.`, 422)
+    }
     return { alterados: rows.length }
   })
 }

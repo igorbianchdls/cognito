@@ -372,6 +372,61 @@ async function main(){
   assert.deepEqual(await lotes(306),{ANTES:3,DEPOIS:5,LOJA:6});assert.equal(await series(307,'baixado'),'P1,P2');assert.equal(await series(307,'em_estoque'),'C1,C2,C3,C4')
  })
 
+ // Stress test avançado (2027-01-01): ES-06, ES-08, ES-12, ES-28 a ES-30.
+ await db.exec(`INSERT INTO erp.produtos(id,empresa_id,nome,sku,unidade_medida,preco_venda,custo,ativo,controla_estoque,controla_lote,controla_serie) VALUES(311,1,'Peça','PEC-1','UN',10,5,true,true,false,false),(312,1,'Conjunto','CJ-1','UN',30,10,true,false,false,false),(313,1,'Rádio','RAD-1','UN',10,5,true,true,false,true),(314,1,'Soro','SOR-1','UN',10,5,true,true,true,false)`)
+ const fisico=async(product,local=21)=>Number((await one('SELECT quantidade_fisica AS q FROM erp.saldos_estoque WHERE empresa_id=1 AND produto_id=$1 AND local_estoque_id=$2',[product,local]))?.q??0)
+ const operacao=(resource,values)=>as(()=>stock.createStockOperation({tenantId:1,actorId:1,resource,values,idempotencyKey:randomUUID()}))
+ const entra=(produto_id,quantidade,extra={})=>move({produto_id,local_estoque_id:21,quantidade,tipo:'entrada',custo_unitario:5,...extra})
+ await check('devolução de kit sem estoque próprio devolve os componentes',async()=>{
+  await entra(311,10);await operacao('kits',{produto_id:312,produto_componente_id:311,quantidade:2})
+  const sale=await newSale([[312,3]]);await confirm(sale);assert.equal(await fisico(311),4)
+  await giveBack(sale,[{venda_item_id:await firstItem(sale),quantidade:1}]);assert.equal(await fisico(311),6)
+  await giveBack(sale,[{venda_item_id:await firstItem(sale),quantidade:2}]);assert.equal(await fisico(311),10)
+ })
+ await check('venda de produto pausado ou com controle desligado depois ainda se cancela e se devolve',async()=>{
+  for(const [desliga,volta] of [['ativo=false','ativo=true'],['controla_estoque=false','controla_estoque=true']])for(const desfaz of [cancel,async sale=>giveBack(sale,[{venda_item_id:await firstItem(sale),quantidade:4}])]){
+   const sale=await newSale([[311,4]]);await confirm(sale);assert.equal(await fisico(311),6)
+   await db.exec(`UPDATE erp.produtos SET ${desliga} WHERE id=311`);await desfaz(sale);assert.equal(await fisico(311),10,desliga)
+   await db.exec(`UPDATE erp.produtos SET ${volta} WHERE id=311`)
+  }
+ })
+ await check('contar zero e recontar mantém o custo',async()=>{
+  const conta=(q,sistema)=>operacao('inventarios',{local_estoque_id:21,produto_id:311,quantidade_contada:q,quantidade_sistema:sistema,data:hoje})
+  await conta(0,10);await conta(10,0)
+  assert.equal(Number((await one('SELECT custo_medio AS c FROM erp.saldos_estoque WHERE produto_id=311 AND local_estoque_id=21')).c),5)
+ })
+ await check('a trava da empresa vem antes da trava do estoque',async()=>{
+  const ordem=(await one(`SELECT prosrc FROM pg_proc WHERE oid='erp.travar_ledger_estoque()'::regprocedure`)).prosrc
+  assert.ok(ordem.indexOf('travar_evolucao')>=0&&ordem.indexOf('travar_evolucao')<ordem.indexOf('pg_advisory_xact_lock'))
+ })
+ await check('série: transferência leva os números, contagem baixa os que sobram; fração, repetição e número de outro local são recusados',async()=>{
+  const onde=async()=>Object.fromEntries((await all(`SELECT numero,status||'@'||local_estoque_id AS s FROM erp.numeros_serie WHERE produto_id=313 ORDER BY numero`)).map(r=>[r.numero,r.s]))
+  await entra(313,4,{series:['R1','R2','R3','R4']})
+  await operacao('transferencias',{produto_id:313,local_origem_id:21,local_destino_id:22,quantidade:2,data:hoje})
+  assert.deepEqual(await onde(),{R1:'em_estoque@22',R2:'em_estoque@22',R3:'em_estoque@21',R4:'em_estoque@21'})
+  await assert.rejects(move({produto_id:313,local_estoque_id:21,quantidade:1,tipo:'saida',series:['R1']}),/não está no estoque deste local/)
+  await assert.rejects(entra(313,1.5),/quantidades inteiras/);await assert.rejects(entra(313,2,{series:['R9','R9']}),/mais de uma vez/)
+  await operacao('inventarios',{local_estoque_id:21,produto_id:313,quantidade_contada:1,quantidade_sistema:2,data:hoje})
+  assert.deepEqual(await onde(),{R1:'em_estoque@22',R2:'em_estoque@22',R3:'baixado@21',R4:'em_estoque@21'})
+  const r3=await one(`SELECT id FROM erp.numeros_serie WHERE numero='R3'`),r4=await one(`SELECT id FROM erp.numeros_serie WHERE numero='R4'`)
+  await assert.rejects(as(()=>lots.moveSerials(1,1,{ids:[Number(r3.id)],acao:'voltar_estoque'})),/registre a devolução/)
+  const sale=await newSale([[311,1]]);await confirm(sale)
+  await assert.rejects(as(()=>lots.moveSerials(1,1,{ids:[Number(r4.id)],acao:'vender',venda_id:Number(sale.id)})),/não está nesta venda/);await cancel(sale)
+  // Desligar, mexer e religar: sobram só números com unidade.
+  await db.exec('UPDATE erp.produtos SET controla_serie=false WHERE id=313');await move({produto_id:313,local_estoque_id:22,quantidade:1,tipo:'saida'})
+  await db.exec('UPDATE erp.produtos SET controla_serie=true WHERE id=313');assert.equal(await series(313,'em_estoque'),'R2,R4')
+ })
+ await check('lote: outra validade, lote sem saldo e validade sem lote são recusados; religar o controle acerta os lotes',async()=>{
+  await entra(314,5,{lote:'S-1',validade:'2031-01-01'});await entra(314,1,{lote:'s-1'});assert.deepEqual(await lotes(314),{'S-1':6})
+  await assert.rejects(entra(314,1,{lote:'S-1',validade:'2032-01-01'}),/já está no estoque com validade 01\/01\/2031/)
+  await assert.rejects(move({produto_id:314,local_estoque_id:21,quantidade:7,tipo:'saida',lote:'S-1'}),/não tem essa quantidade|Saldo insuficiente/)
+  await assert.rejects(move({produto_id:314,local_estoque_id:21,quantidade:1,tipo:'saida',lote:'NADA'}),/não tem essa quantidade/)
+  await assert.rejects(entra(314,1,{validade:'2031-01-01'}),/Informe o lote/)
+  const controle=ligado=>db.exec(`UPDATE erp.produtos SET controla_lote=${ligado} WHERE id=314`)
+  await controle(false);await move({produto_id:314,local_estoque_id:21,quantidade:2,tipo:'saida'});await controle(true);assert.deepEqual(await lotes(314),{'S-1':4})
+  await controle(false);await entra(314,3);await controle(true);assert.deepEqual(await lotes(314),{'S-1':4,'SEM LOTE':3})
+ })
+
  console.log(JSON.stringify({ok:true,checks:checks.length}))
 }
 main().catch(error=>{console.error(error);process.exitCode=1}).finally(async()=>{await db.close?.()})

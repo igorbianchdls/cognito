@@ -100,13 +100,14 @@ export async function createSaleReturn(input: Actor & { saleId: number; idempote
            WHERE m.empresa_id=i.empresa_id AND m.origem_tipo='venda' AND m.origem_id=i.venda_id AND m.quantidade<0
          ), (SELECT sum(-m.quantidade*m.custo_unitario)/nullif(sum(-m.quantidade),0)
            FROM erp.movimentacoes_estoque m WHERE m.empresa_id=i.empresa_id AND m.origem_tipo='venda'
-             AND m.origem_id=i.venda_id AND m.produto_id=i.produto_id AND m.quantidade<0), i.custo_unitario) AS custo_unitario, coalesce(pr.controla_estoque, false) AS controla_estoque,
+             AND m.origem_id=i.venda_id AND m.produto_id=i.produto_id AND m.quantidade<0), i.custo_unitario) AS custo_unitario,
+           EXISTS (SELECT 1 FROM erp.reservas_estoque r WHERE r.empresa_id = i.empresa_id AND r.venda_item_id = i.id) AS saiu_do_estoque,
            -- Entregue: venda atendida por inteiro, ou o que as reservas/itens registram como atendido.
            CASE WHEN $4 = 'atendido' THEN i.quantidade ELSE greatest(i.quantidade_atendida, coalesce((SELECT min(r.quantidade_atendida / nullif(r.quantidade, 0)) * i.quantidade FROM erp.reservas_estoque r
              WHERE r.empresa_id = i.empresa_id AND r.venda_item_id = i.id), 0)) END AS entregue,
            coalesce((SELECT sum(d.quantidade) FROM erp.devolucoes_itens d WHERE d.empresa_id = i.empresa_id AND d.venda_item_id = i.id), 0) AS devolvido,
            coalesce((SELECT sum(d.valor) FROM erp.devolucoes_itens d WHERE d.empresa_id = i.empresa_id AND d.venda_item_id = i.id), 0) AS valor_devolvido
-         FROM erp.vendas_itens i LEFT JOIN erp.produtos pr ON pr.empresa_id = i.empresa_id AND pr.id = i.produto_id
+         FROM erp.vendas_itens i
          WHERE i.empresa_id = $1 AND i.venda_id = $2 AND i.id = $3 AND i.excluido_em IS NULL FOR UPDATE OF i`,
         [input.tenantId, input.saleId, requested.venda_item_id, String(sale.atendimento_status)])).rows[0]
       if (!item) throw new ErpDomainError('VALIDATION_ERROR', `Item ${index + 1} não pertence a esta venda.`)
@@ -115,8 +116,10 @@ export async function createSaleReturn(input: Actor & { saleId: number; idempote
       exigirRegra(validarQuantidadeDevolucao({ posicao: index + 1, quantidade: requested.quantidade, limite: limit, ehProduto: Boolean(item.produto_id) }))
       items.push({ vendaItemId: Number(item.id), quantidade: requested.quantidade, valor: fromCents(valorDevolvidoCentavos({ total: Number(item.total), fator: factor, quantidade: Number(item.quantidade),
         devolvendo: requested.quantidade, jaDevolvida: Number(item.devolvido), jaDevolvidoCentavos: cents(Number(item.valor_devolvido)) })),
-        produtoId: item.produto_id && item.controla_estoque ? Number(item.produto_id) : null, custo: Number(item.custo_unitario || 0) })
-      if (item.produto_id && item.controla_estoque) {
+        produtoId: item.produto_id ? Number(item.produto_id) : null, custo: Number(item.custo_unitario || 0) })
+      // O que volta é o que saiu na venda (ES-12), e não o que o cadastro diz hoje: o kit costuma não ter estoque próprio,
+      // e o produto pode ter sido pausado ou ter o controle desligado depois.
+      if (item.produto_id) {
         // Reconstitui os componentes e locais efetivamente entregues, mesmo que o kit tenha mudado.
         // O rateio evita multiplicar movimentos quando vários itens usam o mesmo componente.
         const delivered = (await client.query(
@@ -159,7 +162,7 @@ export async function createSaleReturn(input: Actor & { saleId: number; idempote
           [input.tenantId, input.saleId, Number(item.id)])).rows
         if (delivered.some(line => Number(line.quantidade) < -0.00001)) throw new ErpDomainError('STOCK_RETURN_HISTORY_INVALID', 'O histórico de devoluções deste item não corresponde às saídas. Confira o estoque antes de devolver.', 409)
         const remainingLines = delivered.filter(line => Number(line.quantidade) > 0.00001)
-        if (!remainingLines.length) throw new ErpDomainError('VALIDATION_ERROR', 'Não foi possível identificar a saída original deste item. Confira o histórico de estoque antes de devolver.', 409)
+        if (!remainingLines.length && item.saiu_do_estoque) throw new ErpDomainError('VALIDATION_ERROR', 'Não foi possível identificar a saída original deste item. Confira o histórico de estoque antes de devolver.', 409)
         for (const line of remainingLines) stockLines.push({ produtoId: Number(line.produto_id), localId: Number(line.local_estoque_id),
           quantidade: Number(line.quantidade) * requested.quantidade / (Number(item.entregue) - Number(item.devolvido)), custoUnitario: Number(line.custo), vendaItemId: Number(item.id) })
       }
@@ -190,7 +193,7 @@ export async function createSaleReturn(input: Actor & { saleId: number; idempote
     let stockDocumentId: number | null = null
     const stockDocumentIds: number[] = []
     for (const localId of new Set(stockLines.map(line => line.localId))) {
-      const document = await createFinalStockDocument(client, { tenantId: input.tenantId, actorId: input.actorId, tipo: 'devolucao_cliente', localEstoqueId: localId,
+      const document = await createFinalStockDocument(client, { tenantId: input.tenantId, actorId: input.actorId, tipo: 'devolucao_cliente', historical: true, localEstoqueId: localId,
         entidadeId: Number(sale.cliente_id), vendaId: input.saleId, motivo: v.motivo, chaveIdempotencia: `devolucao:${input.idempotencyKey}:local:${localId}`,
         items: stockLines.filter(line => line.localId === localId).map(line => ({ produtoId: line.produtoId, quantidade: line.quantidade, custoUnitario: line.custoUnitario, vendaItemId: line.vendaItemId })) })
       stockDocumentIds.push(Number(document.id))
