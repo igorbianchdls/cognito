@@ -15,6 +15,7 @@ try{({chromium}=require('playwright'))}catch{({chromium}=require('playwright-cor
 const hoje=new Date(Date.now()-3*3600e3).toISOString().slice(0,10)
 
 execFileSync(process.execPath,['tests/erp/telas-ui-build.mjs'],{cwd:ROOT,stdio:'inherit'})
+// O número 7788 não se confunde com o fim de outro pedido seguido da data na mesma linha (2000010 + 01/01).
 // Duas lojas pausadas (nada é chamado fora) com pedidos parados: a própria tela os transforma em venda.
 const pedido=(canal,externo,numero,comprador,total,frete,sku,titulo,extra={})=>({externo_id:externo,numero,situacao:'pago',pedido_em:new Date().toISOString(),total,frete,desconto:0,
  comprador:{nome:comprador,documento:null,email:`${externo}@exemplo.test`,telefone:null},entrega:{destinatario:comprador,logradouro:'Rua das Flores',numero:'10',bairro:'Centro',cidade:'Recife',uf:'PE',cep:'50010000'},
@@ -25,7 +26,7 @@ writeFileSync(DADOS,`INSERT INTO erp.produtos(id,empresa_id,nome,sku,unidade_med
 INSERT INTO erp.canais_venda(id,empresa_id,plataforma,nome,conta_externa,situacao,erro) VALUES(1,1,'nuvemshop','Loja da Ana','123','pausado',NULL),(2,1,'mercado_livre','ANASTORE','5005','pausado',NULL),(3,1,'shopee','Ana na Shopee','321','reconectar','A Shopee recusou o acesso. Conecte a loja de novo.');
 INSERT INTO erp.canais_anuncios(empresa_id,canal_id,externo_id,variacao_id,titulo,sku,situacao,produto_id) VALUES(1,1,'7','71','Camiseta - Azul','LOJA-1','ativo',901),(1,2,'MLB1','','Camiseta lisa unissex','LOJA-1','ativo',901),(1,2,'MLB2','','Boné aba reta','OUTRO','ativo',NULL);
 INSERT INTO erp.canais_pedidos(id,empresa_id,canal_id,externo_id,numero,situacao_canal,situacao,comprador,total,pedido_em,dados,erro,aviso,proxima_tentativa_em) VALUES
- ${[sqlPedido(1,1,pedido(1,'a1','1001','Ana Souza',60,10,'LOJA-1','Camiseta'),null,null),sqlPedido(2,2,pedido(2,'b2','2000009','Beto Lima',140,20,'LOJA-1','Camiseta'),'Ligue o item "Camiseta" (SKU LOJA-1) a um produto, em Anúncios.','Faltam R$ 5,00 de nota complementar.'),
+ ${[sqlPedido(1,1,pedido(1,'a1','7788','Ana Souza',60,10,'LOJA-1','Camiseta'),null,null),sqlPedido(2,2,pedido(2,'b2','2000009','Beto Lima',140,20,'LOJA-1','Camiseta'),'Ligue o item "Camiseta" (SKU LOJA-1) a um produto, em Anúncios.','Faltam R$ 5,00 de nota complementar.'),
   sqlPedido(3,2,pedido(2,'b3','2000010','Caio Reis',50,0,'NAO-HA','Chaveiro'),null,null)].join(',\n ')};
 INSERT INTO erp.canais_repasses(empresa_id,pedido_id,bruto,comissao,frete,outros,liberado_em) VALUES(1,2,140,18,22,0,current_date+7);
 SELECT setval(pg_get_serial_sequence('erp.produtos','id'),1000);`)
@@ -40,7 +41,7 @@ const api=async(path,init={})=>{const r=await fetch(base+path,{...init,headers:{
 const ok=(r,what)=>{if(r.status>=300)throw new Error(`${what}: ${r.status} ${JSON.stringify(r.data).slice(0,300)}`);return r.data}
 
 const browser=await chromium.launch(launchOptions)
-const page=await browser.newPage({viewport:{width:1366,height:900},locale:'pt-BR'})
+const page=await browser.newPage({viewport:{width:1366,height:900},locale:'pt-BR',timezoneId:'America/Sao_Paulo'})
 const problemas=[];page.on('pageerror',e=>problemas.push('erro na tela: '+e.message));page.on('response',r=>{if(r.status()>=500)problemas.push(`${r.status()} ${new URL(r.url()).pathname}`)})
 let n=0;const shot=async name=>page.screenshot({path:`${OUT}/${String(++n).padStart(2,'0')}-${name}.png`,fullPage:false})
 const passos=[]
@@ -67,10 +68,10 @@ try{
  })
  await passo('pedidos: motivo do que parou, virar venda, conferir o aviso e ignorar',async()=>{
   await abrir('/erp/ecommerce/pedidos-loja','Pedidos das lojas');await linha('2000009').getByText(/Ligue o item/).waitFor({timeout:15000});await shot('pedidos')
-  await acao('2000009','Tentar de novo');await linha('2000009').getByRole('link',{name:/Venda/}).waitFor({timeout:20000});await acao('1001','Atualizar');await linha('1001').getByRole('link',{name:/Venda/}).waitFor({timeout:20000})
+  await acao('2000009','Tentar de novo');await linha('2000009').getByRole('link',{name:/Venda/}).waitFor({timeout:20000});await acao('7788','Atualizar');await linha('7788').getByRole('link',{name:/Venda/}).waitFor({timeout:20000})
   await acao('2000009','Já conferi');await linha('2000009').getByText(/nota complementar/).waitFor({state:'detached',timeout:15000})
   await acao('2000010','Ignorar');await page.getByRole('button',{name:'Ignorar'}).click();await linha('2000010').getByText('Ignorado').first().waitFor({timeout:15000});await shot('pedidos-importados')
-  await linha('1001').getByRole('link',{name:/Venda/}).click();await dialog().getByText('Ana Souza').first().waitFor({timeout:20000});await shot('venda-do-pedido')
+  await linha('7788').getByRole('link',{name:/Venda/}).click();await dialog().getByText('Ana Souza').first().waitFor({timeout:20000});await shot('venda-do-pedido')
  })
  await passo('expedição: separar e despachar com rastreio',async()=>{
   await abrir('/erp/ecommerce/expedicao','Expedição');await linha('Ana Souza').getByText(/Rua das Flores/).waitFor({timeout:15000});await linha('Beto Lima').getByText('Transporte da loja').waitFor();await shot('expedicao')

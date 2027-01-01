@@ -445,7 +445,7 @@ try {
   await check('Vendas e Notas fiscais: abas, filtro por tipo de item, endereços antigos, Compras sem abas com cartões que filtram', async () => {
     const abas = nome => page.locator(`main [aria-label="${nome}"]`).first(), aba = (grupo, nome) => abas(grupo).getByRole('button', { name: nome, exact: true })
     // Uma venda em rascunho para a lista nunca estar vazia, mesmo rodando só este roteiro.
-    assert.equal((await postApi('/api/erp/vendas', { values: { cliente_id: 101, data_venda: new Date().toLocaleDateString('en-CA'), categoria_id: 102, conta_financeira_id: 101, local_estoque_id: 101, itens: [{ tipo: 'produto', item_id: 101, quantidade: 1, valor_unitario: 20 }] } }, 'telas-abas-venda')).status, 201)
+    assert.equal((await postApi('/api/erp/vendas', { values: { cliente_id: 101, data_venda: new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }), categoria_id: 102, conta_financeira_id: 101, local_estoque_id: 101, itens: [{ tipo: 'produto', item_id: 101, quantidade: 1, valor_unitario: 20 }] } }, 'telas-abas-venda')).status, 201)
     await abrir('/erp/vendas/pedidos')
     for (const item of ['Ordens de serviço', 'Contratos', 'Devoluções', 'Entregas', 'Notas de compra']) assert.equal(await itemMenu(item).count(), 0, item)
     assert.equal(await itemMenu('Vendas').getAttribute('aria-current'), 'page')
@@ -673,7 +673,7 @@ try {
 
   await check('Cancelar venda pela tela: pede o motivo e a venda fica cancelada', async () => {
     // Cancelar aparece enquanto nada foi entregue; depois da baixa, o caminho é "Desfazer venda".
-    const criada = (await postApi('/api/erp/vendas', { values: { cliente_id: 101, data_venda: new Date().toLocaleDateString('en-CA'), categoria_id: 102, conta_financeira_id: 101, local_estoque_id: 101, itens: [{ tipo: 'produto', item_id: 101, quantidade: 1, valor_unitario: 20 }] } }, 'telas-cancelar')).data.record
+    const criada = (await postApi('/api/erp/vendas', { values: { cliente_id: 101, data_venda: new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }), categoria_id: 102, conta_financeira_id: 101, local_estoque_id: 101, itens: [{ tipo: 'produto', item_id: 101, quantidade: 1, valor_unitario: 20 }] } }, 'telas-cancelar')).data.record
     assert.equal((await postApi(`/api/erp/vendas/${criada.id}/confirmar`, { values: { expectedVersion: Number(criada.versao ?? 1), entregarDepois: true } })).status, 200)
     const venda = (await api('/api/erp/vendas?pageSize=20')).data.records.find(v => String(v.id) === String(criada.id))
     await abrir('/erp/vendas/pedidos')
@@ -784,7 +784,7 @@ try {
 
   // ---------------------------------------------------------------- Terceira leva: perfis de acesso e celular
   await api('/api/erp/titulos/pagar', { method: 'POST', headers: { 'Idempotency-Key': 'telas-perfis' }, body: JSON.stringify({ values: { fornecedor_id: 101, descricao: 'Despesa para os perfis', valor_total: 90,
-    data_competencia: new Date().toLocaleDateString('en-CA'), data_emissao: new Date().toLocaleDateString('en-CA'), categoria_id: 101, conta_financeira_id: 101, parcelas: [{ data_vencimento: new Date().toLocaleDateString('en-CA'), valor: 90 }] } }) })
+    data_competencia: new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }), data_emissao: new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }), categoria_id: 101, conta_financeira_id: 101, parcelas: [{ data_vencimento: new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }), valor: 90 }] } }) })
   const comPerfil = async (perfil, opcoes = {}) => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', ...opcoes })
     await ctx.addCookies([{ name: 'identidade', value: perfil, url: base }])
@@ -897,7 +897,7 @@ try {
   })
 
   // ---------------------------------------------------------------- Quarta leva: telas que faltavam e os outros perfis
-  const hojeISO = new Date().toLocaleDateString('en-CA')
+  const hojeISO = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
   await postApi('/api/erp/servicos', { values: { nome: 'Consultoria tela', preco: 250, status: 'ativo' } })
   await postApi('/api/erp/contas-financeiras', { values: { nome: 'Caixa tela', tipo: 'caixa', saldo_inicial: 0, data_saldo_inicial: hojeISO, status: 'ativo' } })
 
@@ -1020,7 +1020,7 @@ try {
     await abrir('/erp/financeiro/contas-a-receber')
     await acao(/Para renegociar/, 'Composição e operações')
     await dialogo().getByRole('button', { name: 'Renegociar saldo' }).click()
-    const vence = new Date(Date.now() + 30 * 86400000).toLocaleDateString('en-CA')
+    const vence = new Date(Date.now() + 30 * 86400000).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
     for (const [rotulo, valor] of [[/Número do acordo|Número/, 'AC-TELA'], [/Motivo/, 'Cliente pediu mais prazo']]) await dialogo().getByLabel(rotulo).first().fill(valor).catch(() => {})
     await dialogo().locator('input[type=date]').last().fill(vence).catch(() => {})
     await dialogo().getByRole('button', { name: 'Confirmar' }).click()
