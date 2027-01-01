@@ -12,7 +12,7 @@ export async function estoqueQueries(ctx: DashboardContext): Promise<DashboardCo
   const [data] = await rows(
     ctx,
     `WITH posicao AS MATERIALIZED (SELECT s.*,p.nome,p.sku,p.estoque_minimo,l.nome local,s.quantidade_fisica-s.quantidade_reservada disponivel,s.quantidade_fisica*s.custo_medio valor FROM erp.saldos_estoque s JOIN erp.produtos p ON p.empresa_id=$1 AND p.id=s.produto_id AND p.excluido_em IS NULL JOIN erp.locais_estoque l ON l.empresa_id=$1 AND l.id=s.local_estoque_id WHERE s.empresa_id=$1),
-    reposicao AS (SELECT produto_id,min(nome) nome,min(sku) sku,sum(disponivel) disponivel,max(estoque_minimo) minimo FROM posicao GROUP BY produto_id HAVING sum(disponivel)<max(estoque_minimo)),
+    reposicao AS (SELECT produto_id,min(nome) nome,min(sku) sku,sum(disponivel) disponivel,max(estoque_minimo) minimo FROM posicao GROUP BY produto_id HAVING max(estoque_minimo)>0 AND sum(disponivel)<=max(estoque_minimo)),
     movimentos AS (SELECT m.*,coalesce(data_operacional,(ocorrido_em AT TIME ZONE coalesce(nullif(current_setting('app.erp_time_zone',true),''),'America/Sao_Paulo'))::date) dia FROM erp.movimentacoes_estoque m WHERE empresa_id=$1 AND coalesce(data_operacional,(ocorrido_em AT TIME ZONE coalesce(nullif(current_setting('app.erp_time_zone',true),''),'America/Sao_Paulo'))::date) BETWEEN $2::date AND $3::date)
     SELECT (SELECT coalesce(sum(valor),0) FROM posicao) valor,(SELECT count(DISTINCT produto_id) FROM posicao) produtos,(SELECT count(*) FROM posicao WHERE quantidade_reservada>0) reservas,(SELECT count(*) FROM reposicao) repor,
       (SELECT count(*) FROM movimentos WHERE quantidade>0) entradas,(SELECT count(*) FROM movimentos WHERE quantidade<0) saidas,
@@ -48,7 +48,7 @@ export async function estoqueQueries(ctx: DashboardContext): Promise<DashboardCo
       label: 'Produtos para repor',
       value: numeric(data.repor),
       format: 'number',
-      description: 'Disponibilidade somada nos locais abaixo do mínimo do produto.',
+      description: 'Disponibilidade somada nos locais igual ou abaixo do mínimo do produto.',
       scope: 'atual',
       href,
       tone: 'warning',
@@ -100,7 +100,7 @@ export async function estoqueQueries(ctx: DashboardContext): Promise<DashboardCo
     {
       key: 'reposicao',
       title: 'Precisam de reposição',
-      description: 'Até 8 produtos com disponibilidade abaixo do mínimo.',
+      description: 'Até 8 produtos com disponibilidade igual ou abaixo do mínimo.',
       rows: ranking(data.repor_lista as Record<string, unknown>[], href).map((r) => ({
         ...r,
         format: 'number',

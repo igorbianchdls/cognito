@@ -13,6 +13,7 @@ Caminhos relativos a `src/products/erp/server/`. Legenda no [README](README.md).
 | CD-03 | E-mail e telefone ficam no contato principal; endereço no endereço principal (comercial/cobrança). Contato ou endereço só se ligam ao próprio cadastro. | `cadastros/registrationRelations.ts` → `saveRegistrationRelations()`; chat: `schemas/actionContracts.ts` → `proposalValues()` | "Contato ou endereço não pertence a este cadastro." | 🧪 |
 | CD-04 | Cliente tem limite de crédito (≥ 0 ou sem limite), bloqueio comercial (com motivo obrigatório) e tabela de preço da empresa. | **`regras/cadastros.ts` → `validarCondicoesCliente()`** (limite e bloqueio), via `vendas/commercialRules.ts` → `saveCustomerCommercialTerms()`; a tabela de preço é conferida no banco | "Limite de crédito inválido." / "Informe o motivo do bloqueio comercial." | ✅ `regras/cadastros.test.ts` · 🧪 |
 | CD-05 | Documentos (vendas, notas, OS) guardam fotografia do cliente; mudar o cadastro não altera documentos já feitos (NS-03, OS-10). | — | — | 🧪 |
+| CD-06 | CPF ou CNPJ informado precisa ter dígitos verificadores certos (vazio é aceito; pessoa estrangeira usa outro documento). Na edição, só confere se o documento mudou. No pedido de marketplace, o documento inválido é omitido. | `regras/cadastros.ts` → `validarDocumentoPessoa()` | "CPF ou CNPJ inválido. Confira os números." | ✅ `cadastros.test.ts` |
 
 ## Produtos e serviços
 

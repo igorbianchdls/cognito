@@ -51,3 +51,21 @@ export function avisoTituloParecidoComVenda(dados: { vendas: Array<{ numero: str
   const lista = dados.vendas.slice(0, 3).map(venda => venda.numero).join(', ')
   return `Este cliente já tem venda confirmada com o mesmo valor (${lista}). Se for a mesma cobrança, a venda já gerou a conta a receber; confira antes de lançar de novo.`
 }
+
+/**
+ * CR-19: a baixa registra dinheiro que já entrou ou saiu, então não pode ter data depois de hoje (da empresa, GE-01).
+ * Vale para receber, pagar, abatimento, crédito e renegociação. O que ainda vai acontecer é o vencimento da parcela.
+ */
+export function validarDataBaixa(dados: { data: string; hoje: string }): Resultado {
+  return dados.data <= dados.hoje ? ok()
+    : recusa('CR-19', `A data (${dados.data.split('-').reverse().join('/')}) é futura. Registre só o que já aconteceu; para agendar, altere o vencimento da parcela.`)
+}
+
+/**
+ * CR-23: o abatimento de uma devolução não é dinheiro e não se estorna sozinho: a mercadoria já voltou, e o estorno
+ * recriaria a dívida do cliente.
+ */
+export function validarEstorno(dados: { origem?: string | null }): Resultado {
+  return dados.origem !== 'devolucao' ? ok()
+    : recusa('CR-23', 'Este lançamento é o abatimento de uma devolução e não pode ser estornado: a mercadoria já voltou e a dívida reapareceria. Se o cliente ficou com a mercadoria, registre uma nova venda.', { codigo: 'INVALID_STATE', status: 409 })
+}

@@ -72,6 +72,22 @@ const periodo = (de = 'from', ate = 'to') => ({
   [ate]: z.string().date().optional().describe('Fim do período, incluído (AAAA-MM-DD).'),
 })
 const versao = () => erpVersionSchema.describe('Versão atual do registro (campo versao da leitura): evita gravar por cima de uma alteração de outra pessoa.')
+const camposRenegociacao = () => z.object({
+  lado: z.enum(['receber', 'pagar']).describe('receber (cliente) ou pagar (fornecedor).'),
+  origens: z.array(z.number().int().positive()).min(1).max(100).describe('IDs das parcelas em aberto que entram no acordo (da parcela, não do título), todas do mesmo cliente ou fornecedor.'),
+  destinos: z.array(z.object({
+    data_vencimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe('Vencimento da nova parcela (AAAA-MM-DD).'),
+    valor: z.number().positive().multipleOf(0.01).describe('Valor da nova parcela em reais.'),
+    descricao: z.string().trim().max(200).optional().describe('Descrição da nova parcela.'),
+  }).strict()).min(1).max(48).describe('As novas parcelas. A soma é o saldo das origens, menos o desconto, mais os encargos.'),
+  motivo: z.string().trim().min(3).max(1000).describe('Motivo do acordo.'),
+  data_acordo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Data do acordo (AAAA-MM-DD), até hoje. Sem ela, vale hoje.'),
+  numero: z.string().trim().max(60).optional().describe('Número do acordo. Sem ele, o ERP gera um.'),
+  entidade_id: z.number().int().positive().optional().describe('Cliente ou fornecedor. Sem ele, vale o das parcelas de origem.'),
+  desconto: z.number().min(0).multipleOf(0.01).optional().describe('Desconto total do acordo em reais.'),
+  encargos: z.number().min(0).multipleOf(0.01).optional().describe('Juros e multa do acordo em reais.'),
+  categoria_ajuste_id: z.number().int().positive().optional().describe('Categoria financeira do desconto ou dos encargos. Obrigatória quando houver um deles.'),
+}).strict()
 const envelope = (valores: z.ZodTypeAny, d = 'Os campos do registro.') => z.object({ values: valores.describe(d) }).strict()
 const vazio = () => z.object({}).strict()
 
@@ -410,8 +426,8 @@ function financeiro(): OperacaoErp[] {
       metodo: 'POST' as const, caminho: `/financeiro/${op}`, escopo: 'escrita' as const, capacidade: 'erp.financeiro.gerenciar' as const,
       titulo: { adiantamentos: 'Registrar adiantamento', 'aplicar-adiantamento': 'Aplicar adiantamento numa parcela', 'efetivar-previsao': 'Efetivar previsão', rateios: 'Ratear título em categorias e centros de custo', renegociar: 'Renegociar parcelas', 'reverter-aplicacao': 'Desfazer aplicação de adiantamento', 'reverter-renegociacao': 'Desfazer renegociação' }[op],
       descricao: { adiantamentos: 'Registra um adiantamento de cliente ou a fornecedor (entra ou sai do caixa).', 'aplicar-adiantamento': 'Usa o saldo de um adiantamento para quitar uma parcela.', 'efetivar-previsao': 'Transforma uma previsão (receita ou despesa esperada) em título de verdade.',
-        rateios: 'Divide o valor do título entre categorias e centros de custo.', renegociar: 'Junta parcelas em aberto e cria novas, com juros ou desconto.', 'reverter-aplicacao': 'Desfaz o uso de um adiantamento.', 'reverter-renegociacao': 'Desfaz uma renegociação sem pagamentos.' }[op] + ' Exige Idempotency-Key.',
-      corpo: () => envelope(z.record(z.unknown()), 'Campos da operação (ex.: lado, conta_id, parcela_id, valor, parcelas).'), destino: { modulo: h('financeiro/operation'), params: () => ({ operation: op }) },
+        rateios: 'Divide o valor do título entre categorias e centros de custo.', renegociar: 'Junta parcelas em aberto do mesmo cliente ou fornecedor e cria novas, com desconto ou encargos. As novas parcelas precisam somar o saldo das origens, menos o desconto, mais os encargos.', 'reverter-aplicacao': 'Desfaz o uso de um adiantamento.', 'reverter-renegociacao': 'Desfaz uma renegociação sem pagamentos.' }[op] + ' Exige Idempotency-Key.',
+      corpo: () => op === 'renegociar' ? envelope(camposRenegociacao(), 'O acordo: parcelas de origem e as novas parcelas.') : envelope(z.record(z.unknown()), 'Campos da operação (ex.: lado, conta_id, parcela_id, valor, parcelas).'), destino: { modulo: h('financeiro/operation'), params: () => ({ operation: op }) },
       ferramenta: op === 'efetivar-previsao' ? { nome: 'efetivar_previsao' } : op === 'renegociar' ? { nome: 'renegociar_parcelas', nova: true } : undefined })),
     { id: 'formas_pagamento.listar', grupo: 'Financeiro', titulo: 'Formas de pagamento', metodo: 'GET', caminho: '/formas-pagamento', escopo: 'leitura', capacidade: 'erp.financeiro.visualizar',
       descricao: 'Pix, boleto, cartão e as maquininhas (taxa e prazo de repasse).', destino: { modulo: h('financeiro/formas-pagamento'), params: sem }, ferramenta: { nome: 'buscar_apoio' } },

@@ -318,14 +318,14 @@ test('venda com 100 itens: grava inteira, e as idas ao banco por item (o que faz
 // ---------------------------------------------------------------- sem PDV: comércio, serviço e venda mista
 const vender = async (itens: J[], parcelas = 1) => {
   const total = itens.reduce((s, i) => s + i.quantidade * i.valor_unitario, 0)
-  const v = await em(() => createErpEntityRecord({ tenantId: 1, actorId: 1, entityId: 'pedidos', idempotencyKey: randomUUID(), values: { cliente_id: cliente, tipo_documento: 'venda', data_venda: new Date().toISOString().slice(0, 10), local_estoque_id: 21, categoria_id: receita, itens,
+  const v = await em(() => createErpEntityRecord({ tenantId: 1, actorId: 1, entityId: 'pedidos', idempotencyKey: randomUUID(), values: { cliente_id: cliente, tipo_documento: 'venda', data_venda: new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }), local_estoque_id: 21, categoria_id: receita, itens,
     parcelas: Array.from({ length: parcelas }, (_, i) => ({ numero_parcela: i + 1, data_vencimento: '2099-01-0' + (i + 1), valor: total / parcelas, conta_financeira_id: 101 })) } }))
   const id = Number(v.id)
   await em(() => confirmErpSale({ tenantId: 1, actorId: 1, saleId: id }))
   return id
 }
 const receber = async (id: number, quantas = 1) => { for (const p of (await sql('SELECT x.id, x.valor::float AS valor FROM erp.contas_receber_parcelas x JOIN erp.contas_receber c ON c.id = x.conta_receber_id WHERE c.venda_id = $1 ORDER BY x.numero_parcela LIMIT $2', [id, quantas])))
-  await em(() => settleReceivableInstallment({ tenantId: 1, actorId: 1, id: Number(p.id), idempotencyKey: randomUUID(), values: { valor: p.valor, data_pagamento: new Date().toISOString().slice(0, 10), conta_financeira_id: 101 } })) }
+  await em(() => settleReceivableInstallment({ tenantId: 1, actorId: 1, id: Number(p.id), idempotencyKey: randomUUID(), values: { valor: p.valor, data_pagamento: new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }), conta_financeira_id: 101 } })) }
 const desfazer = (id: number, pessoa = 1) => em(() => desfazerVenda({ empresa: 1, pessoa, venda: id, motivo: MOTIVO }), 1, pessoa)
 
 test('desfazer sem PDV: produto entregue, serviço e venda mista, com parte recebida', async () => {

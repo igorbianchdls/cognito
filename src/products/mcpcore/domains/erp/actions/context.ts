@@ -12,7 +12,7 @@ const orders=['aprovar_ordem_servico','iniciar_ordem_servico','concluir_ordem_se
 const contracts=['suspender_contrato','retomar_contrato','encerrar_contrato']
 type Row=Record<string,unknown>
 export type ProposalDocument={rotulo:string;numero:string|null;participante:string|null;participante_tipo:'cliente'|'fornecedor'|null;status:string|null;data:string|null;
-  vencimento:string|null;parcelas:number;total:number|null;saldo?:number|null;itens:{descricao:string;quantidade:number;total:number|null}[];itens_total:number;descricao?:string|null}
+  vencimento:string|null;parcelas:number;total:number|null;subtotal?:number|null;desconto?:number|null;saldo?:number|null;itens:{descricao:string;quantidade:number;total:number|null}[];itens_total:number;descricao?:string|null}
 const iso=(value:unknown)=>value instanceof Date?value.toISOString().slice(0,10):value?String(value).slice(0,10):null
 const num=(value:unknown)=>value===null||value===undefined||value===''?null:Number(value)
 const text=(value:unknown)=>value===null||value===undefined||value===''?null:String(value)
@@ -26,9 +26,20 @@ async function names(tenantId:number,data:Row){
   }
   return result
 }
+// Desconto total do documento (itens + cabeçalho), para a prévia não parecer sem desconto.
+async function discounts(tenantId:number,table:string,foreign:string,id:number){
+  if(table!=='compras_itens'&&table!=='vendas_itens')return {}
+  const [row]=await runQuery<Row>(`SELECT d.total,d.frete,(SELECT sum(i.quantidade*i.valor_unitario) FROM erp.${table} i WHERE i.empresa_id=d.empresa_id AND i.${foreign}=d.id AND i.excluido_em IS NULL) AS bruto,
+      (SELECT sum(i.total) FROM erp.${table} i WHERE i.empresa_id=d.empresa_id AND i.${foreign}=d.id AND i.excluido_em IS NULL) AS itens,d.subtotal,d.desconto${table==='vendas_itens'?',d.tipo_desconto':''}
+    FROM erp.${table==='compras_itens'?'compras':'vendas'} d WHERE d.empresa_id=$1 AND d.id=$2`,[tenantId,id])
+  if(!row)return {}
+  const header=row.tipo_desconto==='percentual'?Number(row.itens||0)*Number(row.desconto||0)/100:Number(row.desconto||0)
+  const desconto=Math.round((Number(row.bruto||0)-Number(row.itens||0)+header)*100)/100
+  return desconto>0?{subtotal:Math.round(Number(row.bruto)*100)/100,desconto}:{}
+}
 async function items(tenantId:number,table:string,foreign:string,id:number){
   const rows=await runQuery<Row>(`SELECT descricao,quantidade,total,count(*) OVER() AS quantos FROM erp.${table} WHERE empresa_id=$1 AND ${foreign}=$2 AND excluido_em IS NULL ORDER BY id LIMIT 5`,[tenantId,id])
-  return {itens:rows.map(row=>({descricao:String(row.descricao||'Item'),quantidade:Number(row.quantidade||0),total:num(row.total)})),itens_total:Number(rows[0]?.quantos||0)}
+  return {...await discounts(tenantId,table,foreign,id),itens:rows.map(row=>({descricao:String(row.descricao||'Item'),quantidade:Number(row.quantidade||0),total:num(row.total)})),itens_total:Number(rows[0]?.quantos||0)}
 }
 async function installments(tenantId:number,table:string,foreign:string,id:number){
   const [row]=await runQuery<Row>(`SELECT min(data_vencimento) AS vencimento,count(*) AS parcelas FROM erp.${table} WHERE empresa_id=$1 AND ${foreign}=$2 AND excluido_em IS NULL`,[tenantId,id])

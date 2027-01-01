@@ -1,9 +1,10 @@
 // Pedidos das lojas: cada um vira uma venda do ERP (cliente, itens, estoque reservado, conta a receber e nota). O pedido
 // original fica guardado, e o que não deu certo aparece com o motivo e é tentado de novo.
+import { erpToday } from '@/products/erp/server/core/businessDate'
 import { runQuery, withTransaction } from '@/lib/postgres'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { PLATAFORMA_INFO, type SituacaoPedidoCanal } from '@/products/erp/shared/ecommerce'
-import { limparDocumento } from '@/products/erp/shared/cpfCnpj'
+import { limparDocumento, validCnpj, validCpf } from '@/products/erp/shared/cpfCnpj'
 import { cancelErpSale, confirmErpSale, createErpEntityWithClient } from '../core/repository'
 import { emitInvoiceAfterConfirm } from '../vendas/autoInvoice'
 import { lerXmlGuardado } from '../fiscal/nfe/xmlNotas'
@@ -164,7 +165,9 @@ async function importar(empresa: number, pessoa: number, canal: Canal, l: Linha)
 
 export function valoresDaVenda(canal: Canal, p: PedidoCanal, cliente: number, itens: { item_id: number; quantidade: number; valor_unitario: number; desconto: number; descricao: string }[]) {
   const c = canal.configuracao, info = PLATAFORMA_INFO[canal.plataforma]
-  const data = new Date(p.pedido_em).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }), vencimento = new Date(`${data}T12:00:00Z`)
+  // A loja usa o horário de Brasília; numa empresa com fuso atrás dele, o pedido do fim da noite já seria de "amanhã" (VD-29).
+  const pedidoEm = new Date(p.pedido_em).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }), hoje = erpToday()
+  const data = pedidoEm < hoje ? pedidoEm : hoje, vencimento = new Date(`${data}T12:00:00Z`)
   vencimento.setUTCDate(vencimento.getUTCDate() + c.prazo_recebimento_dias)
   const entrega = p.entrega && p.entrega.logradouro && p.entrega.cidade && p.entrega.uf ? p.entrega : null
   return {
@@ -208,7 +211,7 @@ async function clienteDoPedido(client: Parameters<typeof createErpEntityWithClie
   }
   const pj = documento.length === 14, ie = String(b.inscricao_estadual ?? '').replace(/\D/g, '')
   const criado = await createErpEntityWithClient(client, { tenantId: empresa, actorId: pessoa, entityId: 'clientes', values: {
-    nome: b.nome.trim().slice(0, 200) || 'Cliente da loja', tipo: pj ? 'PJ' : 'PF', status: 'ativo', ...(documento ? { documento } : {}), ...(b.email ? { email: b.email } : {}), ...(b.telefone ? { celular: b.telefone } : {}),
+    nome: b.nome.trim().slice(0, 200) || 'Cliente da loja', tipo: pj ? 'PJ' : 'PF', status: 'ativo', ...(documento && (validCpf(documento) || validCnpj(documento)) ? { documento } : {}), ...(b.email ? { email: b.email } : {}), ...(b.telefone ? { celular: b.telefone } : {}),
     ...(pj ? { indicador_inscricao_estadual: ie ? 'contribuinte' : 'nao_contribuinte', ...(ie ? { inscricao_estadual: ie } : {}) } : {}),
     ...(endereco.logradouro ? { cep: endereco.cep ?? '', logradouro: endereco.logradouro, numero: endereco.numero || 'SN', complemento: endereco.complemento ?? '', bairro: endereco.bairro ?? '', cidade: endereco.cidade ?? '', uf: endereco.uf ?? '' } : {}),
   } })

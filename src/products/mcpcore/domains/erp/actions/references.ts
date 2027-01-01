@@ -52,6 +52,9 @@ export async function proposalReferences(tenantId:number,proposal:Proposal,clien
   if (!customer[0]) throw new PluginError('INVALID_REFERENCE','Escolha um cliente ou fornecedor ativo desta empresa.')
   if(!purchase&&data.local_estoque_id&&!(await query('SELECT id::text,nome FROM erp.locais_estoque WHERE empresa_id=$1 AND id=$2 AND ativo AND permite_venda AND excluido_em IS NULL',[tenantId,data.local_estoque_id]))[0])
     throw new PluginError('INVALID_REFERENCE','Escolha um local de estoque ativo que permita venda (buscar_apoio tipo locais-estoque).')
+  if(!purchase&&data.categoria_id&&!(await query(`SELECT id::text,nome FROM erp.categorias WHERE empresa_id=$1 AND id=$2 AND ativo AND excluido_em IS NULL AND tipo='receita'
+      AND NOT EXISTS(SELECT 1 FROM erp.categorias f WHERE f.empresa_id=$1 AND f.categoria_pai_id=$2 AND f.excluido_em IS NULL AND f.ativo)`,[tenantId,data.categoria_id]))[0])
+    throw new PluginError('INVALID_REFERENCE','Escolha uma categoria de receita ativa e sem subcategorias (buscar_cadastros tipo categorias).')
   const commercialItems=data.itens as {tipo:string;item_id:number}[]
   const products=commercialItems.filter(item=>item.tipo==='produto').map(item=>item.item_id)
   const services=commercialItems.filter(item=>item.tipo==='servico').map(item=>item.item_id)

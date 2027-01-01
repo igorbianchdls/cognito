@@ -434,6 +434,9 @@ export async function cenariosNegocio({ check, call, db, assert }) {
     assert.equal(linhaDre(r, 'Despesas administrativas Cenários'), -600, 'parte administrativa do rateio')
     assert.equal(linhaDre(r, 'Despesas comerciais Cenários'), -440, 'parte comercial do rateio (400) + desconto concedido no acordo de 12/08 (40)')
     assert.equal(linhaDre(r, 'Taxas de cartão Cenários'), -4, 'taxa da maquininha')
+    // CO-06: as compras de estoque (300 + 210) não são despesa; viram CMV quando vendidas. Ficam em "Fora da DRE".
+    assert.equal(linhaDre(r, 'Compras Cenários'), 0, 'compra de estoque não é despesa da DRE')
+    assert.equal(dinheiro(r.fora_dre), -510, 'compras de estoque de agosto fora da DRE')
     const mesDaConversao = ok(await call(`/api/erp/relatorios/dre?inicio=${mesAtual}-01&fim=${fimMesAtual}&categoria_id=${cat.receita}`)).records
     const numeroConvertida = (await q('SELECT numero FROM erp.vendas WHERE id=$1', [vendaConvertida]))[0].numero
     assert.ok(mesDaConversao.some(l => Number(l.valor) === 300 && l.descricao.includes(numeroConvertida)), 'a venda do orçamento está no mês da conversão')
@@ -466,5 +469,87 @@ export async function cenariosNegocio({ check, call, db, assert }) {
     assert.equal(Number(aging.total), aberto, 'contas em atraso = tudo o que o cliente ainda deve')
     assert.ok(Number(aging.vencido) > 0 && Number(aging.a_vencer) > 0, 'tem parcela vencida (renegociação) e a vencer (venda em 3 vezes)')
     return { saldos: esperado.saldo, entradasAgosto: 630 }
+  })
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Regras do stress test de 31/12/2026: cada cenário repete um erro encontrado e confere que não volta.
+  // ---------------------------------------------------------------------------------------------------------------
+  const amanha = new Date(Date.parse(`${hoje}T12:00:00Z`) + 86400000).toISOString().slice(0, 10)
+  const recusa = (r, regra, status = [400, 409, 422]) => { assert.ok([].concat(status).includes(r.status), `${r.status}: ${JSON.stringify(r.data).slice(0, 300)}`); assert.match(JSON.stringify(r.data), regra) }
+  const vendaDeServico = async (chave, valor, quantidade = 1) => {
+    const id = await venda(chave, { itens: [{ tipo: 'servico', item_id: 2201, quantidade, valor_unitario: valor }], parcelas: [{ data_vencimento: '2026-09-05', valor: dinheiro(valor * quantidade) }] })
+    ok(await acaoVenda(id, 'confirmar'))
+    return { id, item: Number((await q('SELECT id FROM erp.vendas_itens WHERE venda_id=$1', [id]))[0].id), parcela: (await parcelasReceber(id))[0] }
+  }
+
+  await check('Cenário 26 — baixa com data futura é recusada (receber, pagar e renegociar)', async () => {
+    const receber = await titulo('receber', 'c26-receber', { descricao: 'Futuro', numero_documento: 'C26R', valor_total: 50, parcelas: [{ data_vencimento: '2026-09-10', valor: 50 }] })
+    const pagar = await titulo('pagar', 'c26-pagar', { descricao: 'Futuro', numero_documento: 'C26P', valor_total: 50, parcelas: [{ data_vencimento: '2026-09-10', valor: 50 }] })
+    recusa(await baixarReceber(receber.installments[0].id, 'c26-r', { valor: 50, data_pagamento: amanha }), /futura/)
+    recusa(await post(`/api/erp/contas-pagar-parcelas/${pagar.installments[0].id}/baixar`, { values: { valor: 50, conta_financeira_id: 2201, data_pagamento: amanha } }, 'c26-p'), /futura/)
+    recusa(await post('/api/erp/financeiro/renegociar', { values: { lado: 'receber', origens: [Number(receber.installments[0].id)], data_acordo: amanha, motivo: 'Acordo futuro', destinos: [{ data_vencimento: amanha, valor: 50 }] } }, 'c26-acordo'), /futura/)
+  })
+
+  await check('Cenário 27 — título com pagamento estornado volta a ser editável e excluível; as parcelas recomeçam em 1', async () => {
+    const t = await titulo('receber', 'c27-titulo', { descricao: 'Pago e estornado', numero_documento: 'C27', valor_total: 100, parcelas: [{ data_vencimento: '2026-09-10', valor: 100 }] })
+    const id = Number(t.record?.id ?? t.id)
+    const etag = async () => ({ 'If-Match': (await call(`/api/erp/titulos/receber/${id}`)).headers.get('etag') })
+    const editar = async () => call(`/api/erp/titulos/receber/${id}`, { method: 'PATCH', headers: await etag(), body: { values: { cliente_id: 2201, descricao: 'Corrigido', numero_documento: 'C27', valor_total: 120, data_competencia: '2026-08-10', data_emissao: '2026-08-10',
+      conta_financeira_id: 2201, categoria_id: cat.receita, parcelas: [{ data_vencimento: '2026-09-10', valor: 60 }, { data_vencimento: '2026-10-10', valor: 60 }] } } })
+    ok(await baixarReceber(t.installments[0].id, 'c27-baixa', { valor: 40, data_pagamento: '2026-08-20' }))
+    recusa(await editar(), /em vigor/)
+    const pagamento = (await q("SELECT id FROM erp.pagamentos WHERE chave_idempotencia='c27-baixa'"))[0].id
+    ok(await post(`/api/erp/pagamentos/${pagamento}/estornar`, { motivo: 'Lançado errado' }, 'c27-estorno'))
+    ok(await editar())
+    assert.deepEqual((await q('SELECT numero_parcela, valor::text FROM erp.contas_receber_parcelas WHERE conta_receber_id=$1 AND excluido_em IS NULL ORDER BY numero_parcela', [id])).map(p => [p.numero_parcela, p.valor]), [[1, '60.00'], [2, '60.00']])
+    ok(await call(`/api/erp/titulos/receber/${id}`, { method: 'DELETE', headers: await etag(), body: { motivo: 'Lançamento de teste' } }))
+  })
+
+  await check('Cenário 28 — devolver 1 a 1 soma o total da venda; o abatimento não se estorna; reembolso só do que foi pago', async () => {
+    const v = await vendaDeServico('c28-venda', 91.82, 3)
+    // Desconto de R$ 0,01 na venda faz a divisão por 3 não ser exata.
+    const w = await venda('c28-centavo', { desconto: 0.01, tipo_desconto: 'valor', itens: [{ tipo: 'servico', item_id: 2201, quantidade: 3, valor_unitario: 91.83 }], parcelas: [{ data_vencimento: '2026-09-05', valor: 275.48 }] })
+    ok(await acaoVenda(w, 'confirmar'))
+    const itemW = Number((await q('SELECT id FROM erp.vendas_itens WHERE venda_id=$1', [w]))[0].id)
+    const devolver = (venda, item, chave, extra) => post(`/api/erp/vendas/${venda}/devolucoes`, { values: { data_devolucao: '2026-08-25', tratamento: 'abater', motivo: 'Cliente devolveu', itens: [{ venda_item_id: item, quantidade: 1 }], ...extra } }, chave)
+    let soma = 0
+    for (const n of [1, 2, 3]) soma += Number(ok(await devolver(w, itemW, `c28-w${n}`), 201).record.valor_total)
+    assert.equal(dinheiro(soma), 275.48, 'três devoluções somam a venda inteira')
+    assert.equal((await parcelasReceber(w))[0].status, 'pago')
+
+    const abatimento = (await q("SELECT id FROM erp.pagamentos WHERE conta_receber_parcela_id=$1 AND origem='devolucao' ORDER BY id LIMIT 1", [(await parcelasReceber(w))[0].id]))[0].id
+    recusa(await post(`/api/erp/pagamentos/${abatimento}/estornar`, { motivo: 'Tentativa' }, 'c28-estorno'), /abatimento/)
+
+    recusa(await devolver(v.id, v.item, 'c28-reembolso', { tratamento: 'reembolso', categoria_id: cat.comercial, data_vencimento: '2026-09-30' }), /recebido/)
+    ok(await baixarReceber(v.parcela.id, 'c28-parcial', { valor: 91.82, data_pagamento: '2026-08-20' }))
+    ok(await devolver(v.id, v.item, 'c28-reembolso-2', { tratamento: 'reembolso', categoria_id: cat.comercial, data_vencimento: '2026-09-30' }), 201)
+  })
+
+  await check('Cenário 29 — venda com data futura não confirma; parcela não vence antes da venda; CPF inválido é recusado', async () => {
+    const itens = [{ tipo: 'servico', item_id: 2201, quantidade: 1, valor_unitario: 10 }]
+    const futura = await venda('c29-futura', { data_venda: amanha, itens, parcelas: [{ data_vencimento: amanha, valor: 10 }] })
+    recusa(await acaoVenda(futura, 'confirmar'), /futura/)
+    recusa(await post('/api/erp/vendas', { values: { cliente_id: 2201, data_venda: '2026-08-05', categoria_id: cat.receita, itens, parcelas: [{ data_vencimento: '2026-08-04', valor: 10 }] } }, 'c29-vencida'), /antes da data da venda/)
+    recusa(await post('/api/erp/clientes', { values: { nome: 'CPF errado', tipo: 'PF', documento: '123.456.789-00', status: 'ativo' } }), /inválido/)
+    ok(await post('/api/erp/clientes', { values: { nome: 'CPF certo', tipo: 'PF', documento: '111.444.777-35', status: 'ativo' } }), 201)
+  })
+
+  await check('Cenário 30 — renegociar só com parcelas, motivo e vencimentos: cliente, número e data saem do próprio ERP', async () => {
+    const t = await titulo('receber', 'c30-titulo', { descricao: 'Para renegociar', numero_documento: 'C30', valor_total: 90, parcelas: [{ data_vencimento: '2026-09-10', valor: 90 }] })
+    const origem = Number(t.installments[0].id)
+    const pedir = (chave, values) => post('/api/erp/financeiro/renegociar', { values: { lado: 'receber', motivo: 'Cliente pediu prazo', ...values } }, chave)
+    recusa(await pedir('c30-a', { origens: ['abc'], destinos: [{ data_vencimento: '2026-10-10', valor: 90 }] }), /IDs das parcelas/)
+    recusa(await pedir('c30-b', { origens: [origem], destinos: [{ data_vencimento: '2026-10-10', valor: 80 }] }), /somam R\$ 80,00/)
+    const acordo = ok(await pedir('c30-c', { origens: [{ parcela_id: origem }], destinos: [{ data_vencimento: '2026-10-10', valor: 45 }, { data_vencimento: '2026-11-10', valor: 45 }] }), 201)
+    assert.equal(acordo.status, 'efetivada')
+    assert.equal(ok(await pedir('c30-c', { origens: [origem], destinos: [{ data_vencimento: '2026-10-10', valor: 45 }, { data_vencimento: '2026-11-10', valor: 45 }] })).id, acordo.id, 'repetir o pedido devolve o mesmo acordo')
+  })
+
+  await check('Cenário 31 — filtro "pendente" do financeiro traz os títulos em aberto', async () => {
+    for (const url of ['/api/erp/titulos/receber?pageSize=50&status=pendente', '/api/erp/contas-a-receber?pageSize=50&filter.status=pendente']) {
+      const { records } = ok(await call(url))
+      assert.ok(records.length > 0, 'pendente não pode devolver zero')
+      assert.deepEqual([...new Set(records.map(r => r.status))].filter(s => !['aberto', 'parcial', 'vencido'].includes(s)), [], `só o que ainda está em aberto: ${url}`)
+    }
   })
 }

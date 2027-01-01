@@ -1,6 +1,8 @@
 import { conferirVersao, versaoMudou } from '../../regras/geral'
 import { saveEntityProfile, saveProductProfile, saveServiceProfile } from '../cadastros/registrationProfiles'
 import { productBrand, registerUnit } from '../cadastros/brandsUnits'
+import { validarDocumentoPessoa } from '../../regras/cadastros'
+import { limparDocumento } from '../../shared/cpfCnpj'
 import { exigirRegra } from './exigirRegra'
 import { runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
 import { ERP_TODAY_SQL } from '@/products/erp/server/core/businessDate'
@@ -42,7 +44,7 @@ export async function getErpOverview(tenantId: number) {
       (SELECT COALESCE(sum(composicao.saldo), 0) FROM erp.contas_receber_parcelas parcelas
        ${financialCompositionSql('receber')}
        WHERE parcelas.empresa_id = $1 AND parcelas.data_vencimento < ${ERP_TODAY_SQL} AND parcelas.status NOT IN ('pago', 'cancelado', 'renegociado') AND parcelas.excluido_em IS NULL) AS receber_vencido,
-      (SELECT count(*)::int FROM erp.vendas WHERE empresa_id = $1 AND status = 'rascunho' AND excluido_em IS NULL) AS vendas_rascunho,
+      (SELECT count(*)::int FROM erp.vendas WHERE empresa_id = $1 AND status = 'rascunho' AND tipo_documento <> 'orcamento' AND excluido_em IS NULL) AS vendas_rascunho,
       (SELECT count(*)::int FROM erp.compras WHERE empresa_id = $1 AND tipo_movimento IN ('cotacao', 'pedido_compra', 'pedido_recorrente') AND excluido_em IS NULL) AS compras_abertas,
       (SELECT count(*)::int FROM erp.entidades WHERE empresa_id = $1 AND eh_cliente = true AND ativo = true AND excluido_em IS NULL) AS clientes_ativos`,
     [tenantId],
@@ -245,6 +247,9 @@ export async function updateErpEntityRecord(input: UpdateInput): Promise<ErpEnti
     let result: { rows: Record<string, unknown>[] }
     if (isEntityRoleModule(input.entityId)) {
       assertRequired(input.values.nome, 'Nome')
+      // CD-06: só confere o documento que mudou; cadastro antigo com documento errado continua editável.
+      if (input.values.documento !== undefined && limparDocumento(input.values.documento) !== limparDocumento(current.documento))
+        exigirRegra(validarDocumentoPessoa({ documento: input.values.documento, estrangeira: normalizePersonType(input.values.tipo) === 'estrangeira' }))
       const category = optionalText(input.values.categoria)
       result = await client.query(
         `UPDATE erp.entidades SET tipo_pessoa = $3, nome = $4, documento = $5, email = $6,

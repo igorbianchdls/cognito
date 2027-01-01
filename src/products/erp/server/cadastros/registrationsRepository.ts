@@ -6,6 +6,8 @@ import { createdRangeClause, valueRangeClause } from '../../shared/listRangeFilt
 import { kpiColumns } from '../financeiro/financeKpis'
 // Part of the ERP repository, split by area from erpRepository.ts. erpRepository.ts re-exports the public names.
 import { runQuery, type SQLClient } from '@/lib/postgres'
+import { validarDocumentoPessoa } from '../../regras/cadastros'
+import { exigirRegra } from '../core/exigirRegra'
 import { saveCustomerCommercialTerms } from '@/products/erp/server/vendas/commercialRules'
 import type { ErpConnectedModuleId } from '@/products/erp/shared/moduleAccess'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
@@ -342,6 +344,7 @@ export async function listRegistrationCategoryRoots(tenantId: number) {
 export async function createEntityRoleRecord(client: SQLClient, input: CreateInput) {
   assertRequired(input.values.nome, 'Nome')
   if (!isEntityRoleModule(input.entityId)) throw new ErpDomainError('VALIDATION_ERROR', 'Tipo de entidade inválido.')
+  exigirRegra(validarDocumentoPessoa({ documento: input.values.documento, estrangeira: normalizePersonType(input.values.tipo) === 'estrangeira' }))
   const category = optionalText(input.values.categoria)
   const result = await client.query(
     `INSERT INTO erp.entidades (

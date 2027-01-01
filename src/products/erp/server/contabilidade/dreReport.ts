@@ -6,7 +6,7 @@ import { accrualAllocationSql, cmvSql } from '../relatorios/financialReports'
 
 // DRE estruturada (Fase 2A): os 9 grupos fixos da empresa, categorias financeiras dentro deles e subtotais.
 // Competência: títulos pela data de competência (rateios, renegociações e devoluções de venda, como no
-// "Resultado por competência"). Caixa: pagamentos pela data, com estornos na própria data.
+// "Resultado por competência"). Mercadoria comprada para o estoque não é despesa: só o CMV entra (CO-06). Caixa: pagamentos pela data, com estornos na própria data.
 // Valores com sinal: receita positiva, despesa negativa. Categorias "Não entra na DRE" ficam de fora; categorias
 // sem grupo aparecem em "Não classificado" e entram no lucro líquido (o total sempre fecha com o período).
 
@@ -49,7 +49,7 @@ function rowsSql(view: DreView) {
     ${select}`
   return `${accrualAllocationSql()},
     linhas AS (SELECT date_trunc('month', alocado.data)::date AS mes, alocado.categoria_id, alocado.rotulo,
-      CASE WHEN alocado.rotulo IS NOT NULL THEN 2 END AS grupo_fixo,
+      CASE WHEN alocado.fora THEN -1 WHEN alocado.rotulo IS NOT NULL THEN 2 END AS grupo_fixo,
       CASE WHEN alocado.tipo = 'receita' THEN alocado.valor ELSE -alocado.valor END AS valor, alocado.tipo FROM alocado
       UNION ALL
       -- CMV: custo das saídas de estoque das vendas (Fase 2D), no grupo de custos.
@@ -192,9 +192,7 @@ export async function dreEntries(tenantId: number, input: { inicio: string; fim:
      ORDER BY a.data_pagamento, a.id LIMIT 300`, params)
   return runQuery(
     `${accrualAllocationSql()}, detalhe AS (
-       SELECT t.lado, t.id, t.data_competencia AS data, coalesce(r.categoria_id, t.categoria_id) AS categoria_id, coalesce(r.valor, t.valor_total) AS valor
-       FROM titulos t LEFT JOIN erp.rateios_financeiros r ON r.empresa_id = $1 AND r.excluido_em IS NULL
-         AND ((t.lado = 'receber' AND r.conta_receber_id = t.id) OR (t.lado = 'pagar' AND r.conta_pagar_id = t.id)))
+       SELECT lado, id, data_competencia AS data, categoria_id, valor - estoque AS valor FROM partes WHERE valor <> estoque)
      SELECT d.data::text AS data, coalesce(cr.descricao, cp.descricao) AS descricao, coalesce(cli.nome, forn.nome) AS pessoa,
        (CASE WHEN d.lado = 'receber' THEN d.valor ELSE -d.valor END)::numeric(18,2) AS valor, d.lado AS origem, d.id::text AS id
      FROM detalhe d

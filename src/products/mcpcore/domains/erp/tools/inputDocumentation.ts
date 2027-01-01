@@ -55,7 +55,7 @@ const fields:Record<string,string>={
  data_pagamento:'Data em que o usuário informa ter pago/recebido, em YYYY-MM-DD; respeita período financeiro aberto.',
  data_devolucao:'Data da devolução em YYYY-MM-DD.',validade_em:'Validade da proposta em YYYY-MM-DD; null remove a validade. Proposta vencida exige revisão antes de enviar/aprovar/converter.',
  previsao_entrega:'Prazo previsto em YYYY-MM-DD; null quando não houver previsão.',
- categoria_id:'Título financeiro: categoria ativa de categorias, despesa para pagar/receita para receber, sem subcategorias ativas. Serviço: categoria de categorias-cadastro.',
+ categoria_id:'Título financeiro: categoria ativa de categorias, despesa para pagar/receita para receber, sem subcategorias ativas. Venda: categoria de receita; sem ela a DRE mostra Não classificado. Serviço: categoria de categorias-cadastro.',
  categoria_pai_id:'ID de categoria pai do mesmo domínio e tipo; omita quando não houver pai.',
  dre_grupo_codigo:'Código do grupo da DRE, 1 a 9; não é o ID do grupo. Use classificação informada pelo usuário; fora_dre exclui do resultado.',
  fora_dre:'true para categoria financeira fora da DRE; não classifica receita/despesa automaticamente.',

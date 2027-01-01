@@ -1,5 +1,6 @@
 import { runQuery, withTransaction } from '@/lib/postgres'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
+import { stockPurchaseShareSql } from '../relatorios/financialReports'
 import { dreReport } from './dreReport'
 
 // Fase 2E: orçamento financeiro anual e metas de venda.
@@ -50,13 +51,13 @@ export async function saveBudget(input: Actor & { id?: number; expectedVersion?:
          WHERE c.empresa_id = $1 AND c.excluido_em IS NULL AND c.status <> 'cancelado' AND c.renegociacao_origem_id IS NULL AND c.tipo_lancamento = 'efetivo'
            AND extract(year FROM c.data_competencia) = $2
          UNION ALL
-         SELECT coalesce(r.categoria_id, c.categoria_id), extract(month FROM c.data_competencia)::int, coalesce(r.valor, c.valor_total)
+         SELECT coalesce(r.categoria_id, c.categoria_id), extract(month FROM c.data_competencia)::int, coalesce(r.valor, c.valor_total) - round(coalesce(r.valor, c.valor_total) * ${stockPurchaseShareSql('c')}, 2)
          FROM erp.contas_pagar c LEFT JOIN erp.rateios_financeiros r ON r.empresa_id = c.empresa_id AND r.conta_pagar_id = c.id AND r.excluido_em IS NULL
          WHERE c.empresa_id = $1 AND c.excluido_em IS NULL AND c.status <> 'cancelado' AND c.renegociacao_origem_id IS NULL AND c.tipo_lancamento = 'efetivo'
            AND extract(year FROM c.data_competencia) = $2)
        SELECT t.categoria_id::text, t.mes, sum(t.valor)::text AS valor FROM t
        JOIN erp.categorias cat ON cat.empresa_id = $1 AND cat.id = t.categoria_id AND NOT cat.fora_dre
-       WHERE t.categoria_id IS NOT NULL GROUP BY 1, 2`, [input.tenantId, v.copiar_realizado_de])
+       WHERE t.categoria_id IS NOT NULL GROUP BY 1, 2 HAVING sum(t.valor) <> 0`, [input.tenantId, v.copiar_realizado_de])
     lines = [...lines, ...actual.map(row => ({ categoria_id: Number(row.categoria_id), mes: row.mes, valor: Math.round(Number(row.valor) * factor * 100) / 100 }))]
   }
   return withTransaction(async client => {

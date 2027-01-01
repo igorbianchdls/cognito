@@ -74,6 +74,7 @@ export type SaleRow = {
   cobranca_whatsapp: string | null
   configuracao_lembretes: unknown
   tipo_documento?: string
+  origem?: string | null
   versao?: string | number
 }
 export type PurchaseRow = {
@@ -246,6 +247,11 @@ export function appendRecordStatusFilter(params: unknown[], filters?: Record<str
   if (!status || status === 'todos' || status === '__all__') return ''
   params.push(status)
   return ` AND status = $${params.length}`
+}
+/** Contas a pagar e a receber: "pendente" é tudo o que ainda tem saldo (em aberto, parcial ou vencido). */
+export const EM_ABERTO_SQL = "status IN ('aberto','parcial','vencido')"
+export function appendFinancialStatusFilter(params: unknown[], filters?: Record<string, string>) {
+  return text(filters?.status) === 'pendente' ? ` AND ${EM_ABERTO_SQL}` : appendRecordStatusFilter(params, filters)
 }
 export function normalizedPage(input: ListInput) {
   const page = Number(input.page)

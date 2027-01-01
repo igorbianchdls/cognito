@@ -4,7 +4,15 @@
 // Cada uma chama a mesma operação da API, como a pessoa da conexão na empresa escolhida: mesmas permissões e regras.
 // Gravações seguem o fluxo das ações do ERP: chave_operacao + dados geram a prévia (um rascunho no servidor); só a
 // chamada com rascunho_id, depois da confirmação, executa — uma vez, com a chave_operacao como Idempotency-Key.
+import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
+import { runDryRun } from '@/lib/dryRun'
+import { runWithErpDatabaseContext } from '@/lib/erpDatabaseContext'
+import { runWithErpTransactionClient, withTransaction } from '@/lib/postgres'
+import { createRenegotiation } from '@/products/erp/server/financeiro/financeRepository'
+// Função de servidor (não é um hook do React); o apelido evita a confusão da regra de lint.
+import { useCustomerCredit as aplicarCredito } from '@/products/erp/server/vendas/returnsRepository'
+import { creditUseSchema } from '@/products/erp/shared/commercialPolicyContracts'
 import { documentarTudo } from '@/lib/api/documentar'
 import { base } from '@/lib/api/esquemas'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
@@ -16,6 +24,24 @@ import type { ErpCapability } from '@/products/erp/shared/professionalContracts'
 import type { ToolDefinition } from './catalog'
 import { gravacaoPrecisaPrevia } from '@/products/mcpcore/application/confirmacoes'
 import { DUAS_ETAPAS_DESCRICAO, EMPRESA_ID_DESCRICAO } from '@/products/mcpcore/shared/textos'
+
+// Prévias conferidas de verdade: a operação roda numa transação que é desfeita, como nas demais ações do ERP. Assim a
+// prévia recusa com a mesma mensagem da confirmação (crédito acima do disponível, soma que não fecha, período fechado…).
+type Ensaio = (base: { tenantId: number; actorId: number; idempotencyKey: string }, dados: Record<string, unknown>) => Promise<unknown>
+const ENSAIOS: Record<string, Ensaio> = {
+  usar_credito_devolucao: (b, d) => aplicarCredito({ ...b, returnId: Number(d.id), values: creditUseSchema.parse(d.values) }),
+  renegociar_parcelas: (b, d) => createRenegotiation({ ...b, values: d.values as Record<string, unknown> }),
+}
+async function ensaiar(nome: string, tenantId: number, actorId: number, dados: Record<string, unknown>) {
+  const ensaio = ENSAIOS[nome]
+  if (!ensaio) return
+  await runWithErpDatabaseContext({ tenantId, userId: actorId, statementTimeoutMs: 10000 }, () => runDryRun(desfazer => withTransaction(async client => {
+    // Aplica o contexto da empresa e da pessoa antes das conferências de permissão.
+    await client.query('SELECT 1 FROM erp.contas_financeiras WHERE empresa_id=$1 LIMIT 1', [tenantId])
+    await runWithErpTransactionClient(client, () => ensaio({ tenantId, actorId, idempotencyKey: `dryrun:${randomUUID()}` }, dados))
+    desfazer()
+  })))
+}
 
 const empresa = z.number().int().positive().optional().describe(EMPRESA_ID_DESCRICAO)
 const saida = z.object({}).passthrough().describe('Resposta da operação do ERP, como na API v1.')
@@ -66,6 +92,7 @@ function ferramenta(op: OperacaoErp): ToolDefinition {
           if (!input.chave_operacao || !input.dados) throw new ErpDomainError('VALIDATION_ERROR', 'Na prévia, envie chave_operacao (UUID) e dados.', 422)
           // Configurações › IA e chat: quem escolheu assim grava direto; a chave_operacao segue como Idempotency-Key.
           const direto = !input.somente_previa && !(await gravacaoPrecisaPrevia(companyId, ctx.principal.userId, op.ferramenta!.nome))
+          if (!direto) await ensaiar(op.ferramenta!.nome, companyId, ctx.principal.userId, input.dados as Record<string, unknown>)
           const [r] = await doServidor(db => db.query<{ id: string }>(`INSERT INTO chaves.rascunhos (empresa, usuario, ferramenta, chave_operacao, dados${direto ? ', usado_em' : ''}) VALUES ($1, $2, $3, $4, $5::jsonb${direto ? ', now()' : ''}) RETURNING id`,
             [...dono, input.chave_operacao, JSON.stringify(input.dados)]))
           if (Math.random() < 0.05) await doServidor(db => db.query("DELETE FROM chaves.rascunhos WHERE criado_em < now() - interval '2 days'")).catch(() => undefined)

@@ -131,41 +131,60 @@ export function agingSql(side: 'receber' | 'pagar') {
 }
 
 /**
+ * CO-06: parte (0 a 1) de uma conta a pagar que é mercadoria para o estoque. Ela não é despesa do período: vira custo
+ * (CMV) quando o produto sai. Serviços, itens sem controle de estoque e compras cuja natureza não movimenta estoque
+ * (uso e consumo) seguem como despesa. Frete e desconto da compra acompanham os itens, como no custo do estoque.
+ */
+export const stockPurchaseShareSql = (conta: string) => `coalesce((
+  SELECT sum(i.total) FILTER (WHERE p.controla_estoque AND (co.atualiza_estoque OR co.natureza_operacao_id IS NULL OR i.quantidade_recebida > 0)) / nullif(sum(i.total), 0)
+  FROM erp.compras co JOIN erp.compras_itens i ON i.empresa_id = co.empresa_id AND i.compra_id = co.id AND i.excluido_em IS NULL
+  LEFT JOIN erp.produtos p ON p.empresa_id = i.empresa_id AND p.id = i.produto_id
+  WHERE co.empresa_id = ${conta}.empresa_id AND co.id = ${conta}.compra_id), 0)`
+
+/**
  * Resultado por competência: títulos pela data de competência e categoria (rateios distribuem o valor),
  * sem títulos cancelados, previsões ou títulos gerados por renegociação; encargos e descontos de
- * renegociações entram na data do acordo, na categoria de ajuste.
+ * renegociações entram na data do acordo, na categoria de ajuste. A mercadoria comprada para o estoque sai
+ * marcada com `fora` (não entra no resultado; ver stockPurchaseShareSql).
  */
 export const accrualAllocationSql = () => `WITH titulos AS (
-  SELECT 'receita'::text AS tipo, 'receber'::text AS lado, c.id, c.data_competencia, c.valor_total, c.categoria_id
+  SELECT 'receita'::text AS tipo, 'receber'::text AS lado, c.id, c.data_competencia, c.valor_total, c.categoria_id, 0::numeric AS parte_estoque
   FROM erp.contas_receber c
   WHERE c.empresa_id = $1 AND c.excluido_em IS NULL AND c.status <> 'cancelado' AND c.renegociacao_origem_id IS NULL
     AND c.tipo_lancamento IS DISTINCT FROM 'previsao' AND c.data_competencia BETWEEN $2::date AND $3::date
   UNION ALL
-  SELECT 'despesa', 'pagar', c.id, c.data_competencia, c.valor_total, c.categoria_id
+  SELECT 'despesa', 'pagar', c.id, c.data_competencia, c.valor_total, c.categoria_id, ${stockPurchaseShareSql('c')}
   FROM erp.contas_pagar c
   WHERE c.empresa_id = $1 AND c.excluido_em IS NULL AND c.status <> 'cancelado' AND c.renegociacao_origem_id IS NULL
     -- The return already deducts revenue; its reimbursement is a liability settlement.
     AND NOT EXISTS (SELECT 1 FROM erp.devolucoes d WHERE d.empresa_id = c.empresa_id AND d.conta_pagar_id = c.id AND d.tratamento = 'reembolso')
     AND c.tipo_lancamento IS DISTINCT FROM 'previsao' AND c.data_competencia BETWEEN $2::date AND $3::date
 ),
-alocado AS (
-  SELECT t.tipo, t.data_competencia AS data, coalesce(r.categoria_id, t.categoria_id) AS categoria_id, coalesce(r.valor, t.valor_total) AS valor, NULL::text AS rotulo
+partes AS (
+  SELECT t.tipo, t.lado, t.id, t.data_competencia, coalesce(r.categoria_id, t.categoria_id) AS categoria_id, coalesce(r.valor, t.valor_total) AS valor,
+    round(coalesce(r.valor, t.valor_total) * t.parte_estoque, 2) AS estoque
   FROM titulos t
   LEFT JOIN erp.rateios_financeiros r ON r.empresa_id = $1 AND r.excluido_em IS NULL
     AND ((t.lado = 'receber' AND r.conta_receber_id = t.id) OR (t.lado = 'pagar' AND r.conta_pagar_id = t.id))
+),
+alocado AS (
+  SELECT tipo, data_competencia AS data, categoria_id, valor - estoque AS valor, NULL::text AS rotulo, false AS fora FROM partes WHERE valor <> estoque
   UNION ALL
-  SELECT CASE WHEN a.lado = 'receber' THEN 'receita' ELSE 'despesa' END, a.data_acordo, a.categoria_ajuste_id, a.encargos - a.desconto, NULL::text
+  SELECT tipo, data_competencia, NULL::bigint, estoque, 'Compras para estoque', true FROM partes WHERE estoque <> 0
+  UNION ALL
+  SELECT CASE WHEN a.lado = 'receber' THEN 'receita' ELSE 'despesa' END, a.data_acordo, a.categoria_ajuste_id, a.encargos - a.desconto, NULL::text, false
   FROM erp.renegociacoes a
   WHERE a.empresa_id = $1 AND a.status = 'efetivada' AND a.data_acordo BETWEEN $2::date AND $3::date AND (a.encargos <> 0 OR a.desconto <> 0)
   UNION ALL
   -- Devoluções de venda reduzem a receita na data da devolução.
-  SELECT 'receita', d.data_devolucao, NULL::bigint, -d.valor_total, 'Devoluções de vendas'
+  SELECT 'receita', d.data_devolucao, NULL::bigint, -d.valor_total, 'Devoluções de vendas', false
   FROM erp.devolucoes d WHERE d.empresa_id = $1 AND d.data_devolucao BETWEEN $2::date AND $3::date
 )`
 export const accrualResultSql = () => `${accrualAllocationSql()}
 SELECT date_trunc('month', alocado.data)::date AS competencia, coalesce(alocado.rotulo, categorias.nome, 'Sem categoria') AS categoria, alocado.tipo,
   sum(CASE WHEN alocado.tipo = 'receita' THEN alocado.valor ELSE -alocado.valor END)::numeric(18,2) AS valor
 FROM alocado LEFT JOIN erp.categorias ON categorias.empresa_id = $1 AND categorias.id = alocado.categoria_id
+WHERE NOT alocado.fora
 GROUP BY 1, alocado.rotulo, categorias.id, categorias.nome, alocado.tipo
 ORDER BY 1, alocado.tipo DESC, 2`
 
