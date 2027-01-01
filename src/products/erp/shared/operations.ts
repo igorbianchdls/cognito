@@ -36,7 +36,7 @@ export const ERP_OPERATION_CONFIGS: Record<string, ErpOperationConfig> = {
     description: 'Saldo físico, reservas, disponibilidade, custo médio e necessidade de reposição por local.',
     columns: [
       { key: 'produto', label: 'Produto' }, { key: 'sku', label: 'SKU' }, { key: 'local_estoque', label: 'Local' },
-      { key: 'unidade_medida', label: 'U.M.' }, { key: 'quantidade_reservada', label: 'Reservado', kind: 'number' },
+      { key: 'unidade_medida', label: 'U.M.' }, { key: 'quantidade_reservada', label: 'Reservado', kind: 'number' }, { key: 'quantidade_vencida', label: 'Vencido', kind: 'number' },
       { key: 'quantidade_disponivel', label: 'Disponível', kind: 'number' }, { key: 'custo_medio', label: 'Custo médio', kind: 'currency' },
       { key: 'valor_estoque', label: 'Custo total', kind: 'currency' }, { key: 'preco_venda', label: 'Preço de venda', kind: 'currency' },
     ],

@@ -25,6 +25,7 @@ import { purchaseSuggestionOrderSchema } from '../../server/compras/purchaseSugg
 import { fiscalSettingsSchema as fiscal_fiscalSettings_fiscalSettingsSchema } from '../../server/fiscal/settings'
 import { corpoConfirmar as anexos_confirmar_corpoConfirmar } from '../handlers/anexos/confirmar'
 import { prepareSchema as anexos_index_prepareSchema } from '../handlers/anexos/index'
+import { corpoCancelarCompra as compras_cancelar_corpoCancelar } from '../handlers/compras/cancelar'
 import { corpoDevolver as compras_devolver_corpoDevolver } from '../handlers/compras/devolver'
 import { ruleSchema as conciliacao_lancamentos_ruleSchema } from '../handlers/conciliacao/lancamentos'
 import { corpoIgnorar as conciliacao_transacoes_ignorar_corpoIgnorar } from '../handlers/conciliacao/transacoes-ignorar'
@@ -171,7 +172,7 @@ function comerciais(): OperacaoErp[] {
       descricao: 'Confirma: gera as contas a receber e dá baixa no estoque. Com entregarDepois, só reserva, e a baixa é em /atender. Valida crédito, bloqueio e desconto máximo.', parametros: pid('Venda.'),
       corpo: () => vendas_confirmar_corpoConfirmar, destino: { modulo: h('vendas/confirmar'), params: comId }, ferramenta: { nome: 'confirmar_venda' } },
     { id: 'vendas.cancelar', grupo: 'Vendas', titulo: 'Cancelar venda', metodo: 'POST', caminho: '/vendas/{id}/cancelar', escopo: 'escrita', capacidade: 'erp.vendas.gerenciar',
-      descricao: 'Cancela: desfaz as contas em aberto e devolve ao estoque a baixa feita na confirmação. Com entrega registrada à parte ou pagamento, use devolução.', parametros: pid('Venda.'), corpo: () => vendas_cancelar_corpoCancelar, destino: { modulo: h('vendas/cancelar'), params: comId }, ferramenta: { nome: 'cancelar_venda' } },
+      descricao: 'Cancela: desfaz as contas em aberto e devolve ao estoque a baixa feita na confirmação. Com entrega registrada à parte ou pagamento, use devolução. Entregue em parte: somenteRestante cancela só o que falta entregar.', parametros: pid('Venda.'), corpo: () => vendas_cancelar_corpoCancelar, destino: { modulo: h('vendas/cancelar'), params: comId }, ferramenta: { nome: 'cancelar_venda' } },
     { id: 'vendas.atender', grupo: 'Vendas', titulo: 'Entregar venda (baixa de estoque)', metodo: 'POST', caminho: '/vendas/{id}/atender', escopo: 'escrita', capacidade: 'erp.vendas.gerenciar',
       descricao: 'Dá saída no estoque da venda confirmada com entregarDepois.', parametros: pid('Venda.'), corpo: vazio, destino: { modulo: h('vendas/atender'), params: comId }, ferramenta: { nome: 'atender_venda' } },
     { id: 'vendas.atender_parcial', grupo: 'Vendas', titulo: 'Entregar parte da venda', metodo: 'POST', caminho: '/vendas/{id}/atender-parcial', escopo: 'escrita', capacidade: 'erp.vendas.gerenciar',
@@ -337,13 +338,13 @@ function comerciais(): OperacaoErp[] {
       descricao: 'Confirma: gera as contas a pagar (o estoque entra no recebimento).', parametros: pid('Compra.'), corpo: () => z.object({ values: z.object({}).passthrough().describe('Sem campos.') }).passthrough(),
       destino: { modulo: h('compras/confirmar'), params: comId }, ferramenta: { nome: 'confirmar_compra' } },
     { id: 'compras.cancelar', grupo: 'Compras', titulo: 'Cancelar compra', metodo: 'POST', caminho: '/compras/{id}/cancelar', escopo: 'escrita', capacidade: 'erp.compras.gerenciar',
-      descricao: 'Cancela a compra e as contas em aberto. Com mercadoria recebida (regra CP-31) ou pagamento, use a devolução.', parametros: pid('Compra.'),
-      corpo: () => z.object({ values: z.object({}).passthrough().describe('Sem campos.') }).passthrough(), destino: { modulo: h('compras/cancelar'), params: comId }, ferramenta: { nome: 'cancelar_compra' } },
+      descricao: 'Cancela a compra e as contas em aberto. Com mercadoria recebida (regra CP-31) ou pagamento, use a devolução. Recebida em parte: somenteRestante cancela só o que falta chegar.', parametros: pid('Compra.'),
+      corpo: () => compras_cancelar_corpoCancelar, destino: { modulo: h('compras/cancelar'), params: comId }, ferramenta: { nome: 'cancelar_compra' } },
     { id: 'compras.receber', grupo: 'Compras', titulo: 'Receber mercadoria', metodo: 'POST', caminho: '/compras/{id}/receber', escopo: 'escrita', capacidade: 'erp.compras.gerenciar',
       descricao: 'Dá entrada no estoque (tudo ou parte dos itens) e atualiza o custo médio. Exige Idempotency-Key.', parametros: pid('Compra.'), corpo: () => partialStockActionSchema,
       destino: { modulo: h('compras/receber'), params: comId }, ferramenta: { nome: 'receber_compra' } },
     { id: 'compras.devolver', grupo: 'Compras', titulo: 'Devolver compra ao fornecedor', metodo: 'POST', caminho: '/compras/{id}/devolver', escopo: 'escrita', capacidade: 'erp.compras.gerenciar',
-      descricao: 'Devolve a mercadoria recebida: saída do estoque e estorno do financeiro. Exige Idempotency-Key.', parametros: pid('Compra.'),
+      descricao: 'Devolve a mercadoria recebida, toda ou só as quantidades em itens: saída do estoque e redução da conta a pagar. Exige Idempotency-Key.', parametros: pid('Compra.'),
       corpo: () => compras_devolver_corpoDevolver, destino: { modulo: h('compras/devolver'), params: comId }, ferramenta: { nome: 'devolver_compra' } },
     { id: 'compras.catalogos', grupo: 'Compras', titulo: 'Opções para compras', metodo: 'GET', caminho: '/compras/catalogos', escopo: 'leitura', capacidade: 'erp.compras.visualizar',
       descricao: 'Fornecedores, produtos, categorias, contas e locais para montar uma compra.', destino: { modulo: h('compras/catalogos'), params: sem } },

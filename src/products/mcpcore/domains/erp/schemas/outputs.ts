@@ -30,7 +30,7 @@ const businessRecord=z.object({
   estornado_em:info('Data do estorno; pagamento não deve ser estornado novamente quando preenchido.'),
   estorno_de_pagamento_id:info('ID do pagamento original quando este registro é um estorno.'),
   quantidade_fisica:info('Quantidade física atual na unidade do produto.'),
-  quantidade_reservada:info('Quantidade reservada em vendas.'),quantidade_disponivel:info('Quantidade física menos reservada; posição atual, não histórica.'),
+  quantidade_reservada:info('Quantidade reservada em vendas.'),quantidade_disponivel:info('Quantidade física menos reservada e vencida; posição atual, não histórica.'),quantidade_vencida:info('Quantidade em lotes vencidos: não pode ser vendida.'),
   unidade_medida:info('Unidade em que as quantidades devem ser interpretadas.'),local_estoque:info('Local ao qual o saldo de estoque se refere.'),
   pdf_url:info('Link temporário do PDF; pode incluir credencial no token. Renove pela tool correspondente após expiração.'),
   xml_url:info('Link temporário do XML da NFS-e autorizada/cancelada; null quando não disponível.'),

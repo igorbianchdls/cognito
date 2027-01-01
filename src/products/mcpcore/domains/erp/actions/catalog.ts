@@ -22,7 +22,7 @@ const registrations = ['cliente','fornecedor','vendedor','produto','servico','ca
 const byRegistration = (prefix:string) => Object.fromEntries(registrations.map(t => [t,`${prefix}${t}`])) as Record<string,Proposal['tipo']>
 const specs: Spec[] = [
   {name:'alterar_contrato',title:'Suspender, retomar ou encerrar contrato',destructive:true,types:{suspender:'suspender_contrato',retomar:'retomar_contrato',encerrar:'encerrar_contrato'}},
-  {name:'devolver_compra',title:'Devolver compra integral ao fornecedor',destructive:true,kind:'devolver_compra'},
+  {name:'devolver_compra',title:'Devolver compra ao fornecedor',destructive:true,kind:'devolver_compra'},
   {name:'criar_contrato',title:'Criar contrato de venda recorrente',destructive:false,kind:'contrato'},
   {name:'transferir_entre_contas',title:'Transferir entre contas',destructive:false,kind:'transferencia_financeira'},
   {name:'movimentar_estoque',title:'Movimentar ou ajustar estoque',destructive:false,kind:'movimento_estoque'},

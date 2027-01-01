@@ -30,7 +30,7 @@ export async function listPurchaseSuggestions(company: number) {
   context(company)
   const rows = await runQuery<Row>(`
     WITH saldo AS (
-      SELECT produto_id, sum(quantidade_fisica - quantidade_reservada) AS disponivel FROM erp.saldos_estoque WHERE empresa_id = $1 GROUP BY produto_id
+      SELECT produto_id, sum(quantidade_fisica - quantidade_reservada - erp.quantidade_vencida(empresa_id, produto_id, local_estoque_id)) AS disponivel FROM erp.saldos_estoque WHERE empresa_id = $1 GROUP BY produto_id
     ), aberto AS (
       SELECT i.produto_id, sum(greatest(i.quantidade - coalesce(i.quantidade_recebida, 0), 0)) AS em_compra
       FROM erp.compras_itens i JOIN erp.compras c ON c.empresa_id = i.empresa_id AND c.id = i.compra_id

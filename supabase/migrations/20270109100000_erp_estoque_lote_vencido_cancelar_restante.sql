@@ -1,0 +1,211 @@
+-- Três regras do estoque no padrão de ERP (src/products/erp/regras/estoque.md, vendas.md e compras.md).
+--  * ES-31: lote vencido não conta como disponível e não sai em venda; sai por perda, ajuste ou devolução ao fornecedor.
+--  * VD-45, CP-32 e CP-40: cancelar o que falta de uma venda ou compra, e devolver parte de uma compra, reduz a parcela e a
+--    previsão dela. A previsão já usada continua imutável em qualquer outro caso.
+-- Só funções e a visão da posição (ganha quantidade_vencida no fim); nenhuma tabela muda e nenhum registro é alterado.
+-- Para voltar atrás: recrie as funções de 20270108100000 e a visão sem a última coluna (DROP VIEW antes) e apague quantidade_vencida.
+BEGIN;
+SET LOCAL lock_timeout='5s';
+
+CREATE OR REPLACE FUNCTION erp.quantidade_vencida(p_empresa bigint, p_produto bigint, p_local bigint)
+ RETURNS numeric
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'pg_catalog'
+AS $function$
+ SELECT coalesce(sum(l.quantidade),0) FROM erp.lotes_estoque l JOIN erp.produtos p ON p.empresa_id=l.empresa_id AND p.id=l.produto_id AND p.controla_lote
+  WHERE l.empresa_id=p_empresa AND l.produto_id=p_produto AND l.local_estoque_id=p_local AND l.quantidade>0 AND l.validade<erp.hoje()
+$function$;
+
+CREATE OR REPLACE FUNCTION erp.consumir_lotes(p_empresa bigint, p_produto bigint, p_local bigint, p_lote text, p_quantidade numeric, p_movimentacao bigint, p_motivo text, p_usuario bigint)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE v_resto numeric:=p_quantidade; v_lote record; v_tira numeric; v_nome text:=nullif(btrim(p_lote),''); v_venda boolean; v_evita boolean; v_produto record; v_vencidas numeric;
+BEGIN
+ -- ES-31: a venda só leva lotes dentro da validade; a transferência deixa os vencidos por último. Perda, ajuste e devolução ao fornecedor levam os vencidos primeiro.
+ SELECT origem_tipo='venda',origem_tipo='venda' OR tipo='transferencia_saida' INTO v_venda,v_evita FROM erp.movimentacoes_estoque WHERE id=p_movimentacao;
+ v_venda:=coalesce(v_venda,false); v_evita:=coalesce(v_evita,false);
+ FOR v_lote IN SELECT id,quantidade FROM erp.lotes_estoque WHERE empresa_id=p_empresa AND produto_id=p_produto AND local_estoque_id=p_local AND quantidade>0
+   AND NOT (v_venda AND validade IS NOT NULL AND validade<erp.hoje())
+   ORDER BY (lower(lote)=lower(coalesce(v_nome,''))) DESC,(v_evita AND validade IS NOT NULL AND validade<erp.hoje()),(lote='SEM LOTE'),validade NULLS LAST,id FOR UPDATE LOOP
+  EXIT WHEN v_resto<=0;
+  v_tira:=least(v_lote.quantidade,v_resto);
+  UPDATE erp.lotes_estoque SET quantidade=quantidade-v_tira,atualizado_em=now() WHERE id=v_lote.id;
+  INSERT INTO erp.lotes_movimentos(empresa_id,lote_id,movimentacao_id,quantidade,motivo,criado_por) VALUES(p_empresa,v_lote.id,p_movimentacao,-v_tira,p_motivo,p_usuario);
+  v_resto:=v_resto-v_tira;
+ END LOOP;
+ IF v_resto>0 AND v_venda THEN
+  v_vencidas:=erp.quantidade_vencida(p_empresa,p_produto,p_local);
+  SELECT nome,permite_estoque_negativo INTO v_produto FROM erp.produtos WHERE empresa_id=p_empresa AND id=p_produto;
+  IF v_vencidas>0 AND NOT v_produto.permite_estoque_negativo THEN
+   RAISE EXCEPTION 'Estoque de % dentro da validade: % unidade(s) neste local, e a venda precisa de %. Há % vencida(s), que não podem ser vendidas.',v_produto.nome,trim_scale(p_quantidade-v_resto),trim_scale(p_quantidade),trim_scale(v_vencidas) USING ERRCODE='P0001';
+  END IF;
+ END IF;
+ IF v_resto>0 THEN PERFORM erp.somar_lote(p_empresa,p_produto,p_local,'SEM LOTE',NULL,-v_resto,p_movimentacao,p_motivo,p_usuario); END IF;
+END $function$;
+
+CREATE OR REPLACE FUNCTION erp.movimentar_lotes_series()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE v_produto record; v_validade date; v_lote record; v_serie text; v_series jsonb:=NEW.metadata->'series'; v_origem bigint; v_venda bigint; v_compra bigint; v_local_origem bigint; v_nome text:=nullif(btrim(NEW.metadata->>'lote'),''); v_outra date; v_movidos int:=0; v_vencidas numeric; v_reservado numeric;
+BEGIN
+ SELECT nome,controla_lote,controla_serie,permite_estoque_negativo INTO v_produto FROM erp.produtos WHERE empresa_id=NEW.empresa_id AND id=NEW.produto_id;
+ IF NOT coalesce(v_produto.controla_lote,false) AND NOT coalesce(v_produto.controla_serie,false) THEN RETURN NULL; END IF;
+ -- De que venda o movimento é (a saída da entrega ou a devolução do cliente) e de que compra é o estorno.
+ IF NEW.origem_tipo='venda' THEN v_venda:=NEW.origem_id;
+ ELSIF NEW.documento_estoque_id IS NOT NULL THEN
+  SELECT venda_id INTO v_venda FROM erp.documentos_estoque WHERE empresa_id=NEW.empresa_id AND id=NEW.documento_estoque_id AND tipo='devolucao_cliente';
+ END IF;
+ IF NEW.origem_tipo IN ('cancelamento_compra','devolucao_fornecedor') THEN v_compra:=NEW.origem_id; END IF;
+ IF v_produto.controla_lote THEN
+  BEGIN v_validade:=nullif(NEW.metadata->>'validade','')::date; EXCEPTION WHEN others THEN v_validade:=NULL; END;
+  -- ES-30: o lote informado na entrada mantém a validade que já tem; o informado na saída precisa ter a quantidade neste local.
+  IF v_nome IS NOT NULL AND NEW.quantidade>0 AND v_validade IS NOT NULL THEN
+   SELECT validade INTO v_outra FROM erp.lotes_estoque WHERE empresa_id=NEW.empresa_id AND produto_id=NEW.produto_id AND lower(lote)=lower(v_nome) AND quantidade>0 AND validade<>v_validade LIMIT 1;
+   IF FOUND THEN RAISE EXCEPTION 'O lote % já está no estoque com validade %. Confira a data ou corrija a validade do lote.', v_nome, to_char(v_outra,'DD/MM/YYYY') USING ERRCODE='P0001'; END IF;
+  ELSIF v_nome IS NOT NULL AND NEW.quantidade<0 AND -NEW.quantidade>coalesce((SELECT sum(quantidade) FROM erp.lotes_estoque WHERE empresa_id=NEW.empresa_id AND produto_id=NEW.produto_id AND local_estoque_id=NEW.local_estoque_id AND lower(lote)=lower(v_nome)),0) THEN
+   RAISE EXCEPTION 'O lote % não tem essa quantidade neste local. Confira o lote ou registre a saída sem informar o lote.', v_nome USING ERRCODE='P0001';
+  END IF;
+  -- ES-31: lote vencido não sai em venda.
+  IF v_nome IS NOT NULL AND NEW.quantidade<0 AND NEW.origem_tipo='venda' THEN
+   SELECT validade INTO v_outra FROM erp.lotes_estoque WHERE empresa_id=NEW.empresa_id AND produto_id=NEW.produto_id AND local_estoque_id=NEW.local_estoque_id AND lower(lote)=lower(v_nome) AND validade<erp.hoje() LIMIT 1;
+   IF FOUND THEN RAISE EXCEPTION 'O lote % venceu em % e não pode ser vendido. Escolha outro lote ou registre a perda.', v_nome, to_char(v_outra,'DD/MM/YYYY') USING ERRCODE='P0001'; END IF;
+  END IF;
+  IF NEW.quantidade<0 THEN v_vencidas:=erp.quantidade_vencida(NEW.empresa_id,NEW.produto_id,NEW.local_estoque_id); END IF;
+  IF NEW.quantidade>0 THEN
+   -- Transferência: o destino recebe os mesmos lotes que saíram da origem.
+   IF NEW.tipo='transferencia_entrada' AND NEW.origem_id IS NOT NULL AND NOT (NEW.metadata ? 'lote') THEN
+    FOR v_lote IN SELECT l.lote,l.validade,-sum(m.quantidade) AS quantidade FROM erp.lotes_movimentos m
+      JOIN erp.lotes_estoque l ON l.empresa_id=m.empresa_id AND l.id=m.lote_id
+      JOIN erp.movimentacoes_estoque s ON s.empresa_id=m.empresa_id AND s.id=m.movimentacao_id
+      WHERE m.empresa_id=NEW.empresa_id AND s.tipo='transferencia_saida' AND s.origem_tipo=NEW.origem_tipo AND s.origem_id=NEW.origem_id AND s.produto_id=NEW.produto_id
+      GROUP BY l.lote,l.validade HAVING sum(m.quantidade)<0 LOOP
+     PERFORM erp.somar_lote(NEW.empresa_id,NEW.produto_id,NEW.local_estoque_id,v_lote.lote,v_lote.validade,least(v_lote.quantidade,NEW.quantidade),NEW.id,'transferência',NEW.criado_por);
+    END LOOP;
+    IF FOUND THEN NULL; ELSE PERFORM erp.somar_lote(NEW.empresa_id,NEW.produto_id,NEW.local_estoque_id,NULL,NULL,NEW.quantidade,NEW.id,'transferência',NEW.criado_por); END IF;
+   ELSIF v_venda IS NOT NULL AND NOT (NEW.metadata ? 'lote') THEN
+    PERFORM erp.devolver_lotes_venda(NEW.empresa_id,NEW.produto_id,NEW.local_estoque_id,v_venda,NEW.quantidade,NEW.id,NEW.criado_por);
+   ELSE
+    PERFORM erp.somar_lote(NEW.empresa_id,NEW.produto_id,NEW.local_estoque_id,NEW.metadata->>'lote',v_validade,NEW.quantidade,NEW.id,NEW.tipo,NEW.criado_por);
+   END IF;
+  ELSIF NEW.quantidade<0 AND v_compra IS NOT NULL AND NOT (NEW.metadata ? 'lote') THEN
+   PERFORM erp.retirar_lotes_compra(NEW.empresa_id,NEW.produto_id,NEW.local_estoque_id,v_compra,-NEW.quantidade,NEW.id,NEW.tipo,NEW.criado_por);
+  ELSIF NEW.quantidade<0 THEN
+   PERFORM erp.consumir_lotes(NEW.empresa_id,NEW.produto_id,NEW.local_estoque_id,NEW.metadata->>'lote',-NEW.quantidade,NEW.id,NEW.tipo,NEW.criado_por);
+  END IF;
+  -- ES-31: o que está dentro da validade e reservado para vendas não sai por outro caminho, mesmo que sobrem unidades vencidas.
+  IF NEW.quantidade<0 AND NEW.origem_tipo<>'venda' AND v_vencidas>0 AND NOT v_produto.permite_estoque_negativo THEN
+   SELECT quantidade_reservada INTO v_reservado FROM erp.saldos_estoque WHERE empresa_id=NEW.empresa_id AND produto_id=NEW.produto_id AND local_estoque_id=NEW.local_estoque_id;
+   v_vencidas:=v_vencidas-erp.quantidade_vencida(NEW.empresa_id,NEW.produto_id,NEW.local_estoque_id);
+   IF -NEW.quantidade>v_vencidas AND NEW.saldo_apos-erp.quantidade_vencida(NEW.empresa_id,NEW.produto_id,NEW.local_estoque_id)<v_reservado THEN
+    RAISE EXCEPTION 'As unidades de % dentro da validade estão reservadas para vendas (% reservada(s) neste local). Só as vencidas podem sair: informe o lote vencido.', v_produto.nome, trim_scale(v_reservado) USING ERRCODE='P0001';
+   END IF;
+  END IF;
+ END IF;
+ -- ES-29: na transferência os números acompanham as unidades: os informados e, no que faltar, os que entraram primeiro.
+ IF v_produto.controla_serie AND NEW.tipo='transferencia_entrada' AND NEW.origem_id IS NOT NULL THEN
+  SELECT local_estoque_id INTO v_local_origem FROM erp.movimentacoes_estoque WHERE empresa_id=NEW.empresa_id AND tipo='transferencia_saida' AND origem_tipo=NEW.origem_tipo AND origem_id=NEW.origem_id AND produto_id=NEW.produto_id ORDER BY id DESC LIMIT 1;
+  IF jsonb_typeof(v_series)='array' THEN
+   IF jsonb_array_length(v_series)>NEW.quantidade THEN RAISE EXCEPTION 'Há mais números de série do que unidades no movimento.' USING ERRCODE='P0001'; END IF;
+   FOR v_serie IN SELECT btrim(value) FROM jsonb_array_elements_text(v_series) LOOP
+    UPDATE erp.numeros_serie SET local_estoque_id=NEW.local_estoque_id,atualizado_por=NEW.criado_por
+     WHERE empresa_id=NEW.empresa_id AND produto_id=NEW.produto_id AND numero=v_serie AND status='em_estoque' AND (local_estoque_id=v_local_origem OR local_estoque_id IS NULL);
+    IF NOT FOUND THEN RAISE EXCEPTION 'O número de série % não está no local de origem.', v_serie USING ERRCODE='P0001'; END IF;
+    v_movidos:=v_movidos+1;
+   END LOOP;
+  END IF;
+  UPDATE erp.numeros_serie SET local_estoque_id=NEW.local_estoque_id,atualizado_por=NEW.criado_por
+   WHERE id IN (SELECT id FROM erp.numeros_serie WHERE empresa_id=NEW.empresa_id AND produto_id=NEW.produto_id AND status='em_estoque' AND local_estoque_id=v_local_origem
+    ORDER BY entrada_em,id LIMIT greatest(floor(NEW.quantidade)::int-v_movidos,0));
+ ELSIF v_produto.controla_serie AND jsonb_typeof(v_series)='array' AND jsonb_array_length(v_series)>0 THEN
+  IF jsonb_array_length(v_series)>abs(NEW.quantidade) THEN RAISE EXCEPTION 'Há mais números de série do que unidades no movimento.' USING ERRCODE='P0001'; END IF;
+  FOR v_serie IN SELECT btrim(value) FROM jsonb_array_elements_text(v_series) LOOP
+   IF NEW.quantidade>0 THEN
+    v_origem:=CASE WHEN NEW.origem_tipo='compra' THEN NEW.origem_id END;
+    INSERT INTO erp.numeros_serie(empresa_id,produto_id,numero,local_estoque_id,entrada_movimentacao_id,compra_id,criado_por,atualizado_por)
+     VALUES(NEW.empresa_id,NEW.produto_id,v_serie,NEW.local_estoque_id,NEW.id,v_origem,NEW.criado_por,NEW.criado_por)
+     ON CONFLICT(empresa_id,produto_id,numero) DO UPDATE SET status='em_estoque',saida_em=NULL,saida_movimentacao_id=NULL,venda_id=NULL,local_estoque_id=EXCLUDED.local_estoque_id,atualizado_por=EXCLUDED.atualizado_por
+     WHERE erp.numeros_serie.status<>'em_estoque';
+    IF NOT FOUND THEN RAISE EXCEPTION 'O número de série % já está no estoque.', v_serie USING ERRCODE='P0001'; END IF;
+   ELSE
+    UPDATE erp.numeros_serie SET status=CASE WHEN NEW.origem_tipo='venda' THEN 'vendido' ELSE 'baixado' END,saida_em=now(),saida_movimentacao_id=NEW.id,
+      venda_id=CASE WHEN NEW.origem_tipo='venda' THEN NEW.origem_id END,atualizado_por=NEW.criado_por
+     WHERE empresa_id=NEW.empresa_id AND produto_id=NEW.produto_id AND numero=v_serie AND status='em_estoque' AND (local_estoque_id=NEW.local_estoque_id OR local_estoque_id IS NULL);
+    IF NOT FOUND THEN RAISE EXCEPTION 'O número de série % não está no estoque deste local.', v_serie USING ERRCODE='P0001'; END IF;
+   END IF;
+  END LOOP;
+ END IF;
+ IF v_produto.controla_serie AND v_venda IS NOT NULL THEN
+  PERFORM erp.acertar_series_venda(NEW.empresa_id,NEW.produto_id,NEW.local_estoque_id,v_venda,NEW.id,NEW.criado_por);
+ ELSIF v_produto.controla_serie AND v_compra IS NOT NULL AND NEW.quantidade<0 THEN
+  UPDATE erp.numeros_serie SET status='baixado',saida_em=now(),saida_movimentacao_id=NEW.id,atualizado_por=NEW.criado_por
+   WHERE id IN (SELECT id FROM erp.numeros_serie WHERE empresa_id=NEW.empresa_id AND produto_id=NEW.produto_id AND compra_id=v_compra AND status='em_estoque'
+    ORDER BY (local_estoque_id=NEW.local_estoque_id) DESC NULLS LAST,id LIMIT floor(-NEW.quantidade)::int);
+ END IF;
+ -- Saída sem dizer os números (movimento manual, contagem): nunca sobram mais números do que unidades no local.
+ IF v_produto.controla_serie AND NEW.quantidade<0 AND NEW.tipo<>'transferencia_saida' THEN
+  PERFORM erp.baixar_series_excedentes(NEW.empresa_id,NEW.produto_id,NEW.local_estoque_id,NEW.saldo_apos,NEW.id,NEW.criado_por);
+ END IF;
+ RETURN NULL;
+END $function$;
+
+CREATE OR REPLACE FUNCTION erp.preservar_previsao_utilizada()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE usada boolean;
+BEGIN
+ PERFORM erp.travar_evolucao(OLD.empresa_id);
+ IF TG_TABLE_NAME='vendas_recebimentos_previstos' THEN
+  SELECT EXISTS(SELECT 1 FROM erp.contas_receber_parcelas WHERE empresa_id=OLD.empresa_id AND recebimento_previsto_id=OLD.id) INTO usada;
+ ELSE
+  SELECT EXISTS(SELECT 1 FROM erp.contas_pagar_parcelas WHERE empresa_id=OLD.empresa_id AND parcela_prevista_id=OLD.id) INTO usada;
+ END IF;
+ -- VD-45, CP-32 e CP-40: cancelar o que falta (ou devolver parte da compra) reduz a parcela e a previsão dela juntas.
+ -- Só o servidor abre esta exceção, para um documento e na transação dele, e o valor nunca aumenta.
+ IF usada AND TG_OP='UPDATE' AND current_setting('app.erp_reducao_documento',true)=(CASE WHEN TG_TABLE_NAME='vendas_recebimentos_previstos' THEN 'venda:'||(to_jsonb(OLD)->>'venda_id') ELSE 'compra:'||(to_jsonb(OLD)->>'compra_id') END)
+  AND NEW.valor<=OLD.valor AND (to_jsonb(OLD)-ARRAY['atualizado_em','atualizado_por','observacoes','valor','percentual','excluido_em'])=(to_jsonb(NEW)-ARRAY['atualizado_em','atualizado_por','observacoes','valor','percentual','excluido_em']) THEN RETURN NEW; END IF;
+ IF usada AND (TG_OP='DELETE' OR to_jsonb(OLD)-ARRAY['atualizado_em','atualizado_por','observacoes'] IS DISTINCT FROM to_jsonb(NEW)-ARRAY['atualizado_em','atualizado_por','observacoes']) THEN RAISE EXCEPTION 'Previsão já convertida não pode ser alterada.' USING ERRCODE='23514'; END IF;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF; RETURN NEW;
+END $function$;
+
+REVOKE ALL ON FUNCTION erp.quantidade_vencida(bigint,bigint,bigint) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION erp.quantidade_vencida(bigint,bigint,bigint) TO erp_runtime;
+
+CREATE OR REPLACE VIEW erp.vw_posicao_estoque WITH (security_invoker=true) AS
+ SELECT saldos.empresa_id,
+    saldos.produto_id,
+    produtos.codigo,
+    produtos.sku,
+    produtos.nome AS produto,
+    produtos.unidade_medida,
+    saldos.local_estoque_id,
+    locais.nome AS local_estoque,
+    saldos.quantidade_fisica,
+    saldos.quantidade_reservada,
+    saldos.quantidade_fisica - saldos.quantidade_reservada - vencido.quantidade AS quantidade_disponivel,
+    saldos.custo_medio,
+    saldos.quantidade_fisica * saldos.custo_medio AS valor_estoque,
+    produtos.estoque_minimo,
+    produtos.ponto_reposicao,
+        CASE
+            WHEN (saldos.quantidade_fisica - saldos.quantidade_reservada - vencido.quantidade) <= produtos.ponto_reposicao THEN 'repor'::text
+            ELSE 'normal'::text
+        END AS situacao,
+    saldos.ultima_movimentacao_em,
+    vencido.quantidade AS quantidade_vencida
+   FROM erp.saldos_estoque saldos
+     JOIN erp.produtos produtos ON produtos.empresa_id = saldos.empresa_id AND produtos.id = saldos.produto_id
+     JOIN erp.locais_estoque locais ON locais.empresa_id = saldos.empresa_id AND locais.id = saldos.local_estoque_id
+     CROSS JOIN LATERAL (SELECT CASE WHEN produtos.controla_lote THEN erp.quantidade_vencida(saldos.empresa_id, saldos.produto_id, saldos.local_estoque_id) ELSE 0::numeric END AS quantidade) vencido
+  WHERE produtos.excluido_em IS NULL AND locais.excluido_em IS NULL;
+
+COMMIT;

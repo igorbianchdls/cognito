@@ -6,7 +6,9 @@ import { returnErpPurchase } from '../../../server/core/repository'
 import { erpIdempotencyKeySchema, erpVersionSchema } from '../../../shared/erpTransport'
 
 /** Corpo aceito (também documenta a API v1). */
-export const corpoDevolver = z.object({ expectedVersion: erpVersionSchema, motivo: z.string().trim().min(3).max(1000) }).strict()
+export const corpoDevolver = z.object({ expectedVersion: erpVersionSchema, motivo: z.string().trim().min(3).max(1000),
+  /** Só parte do que chegou (CP-40). Sem itens, volta tudo o que foi recebido. */
+  itens: z.array(z.object({ item_id: z.coerce.number().int().positive(), quantidade: z.number().positive().max(1e9) }).strict()).min(1).max(200).optional() }).strict()
 
 export const POST = withErpHttp(async (request: Request, context: { params: Promise<{ id: string }> }) => {
   const access = await resolveErpApiAccess('erp.compras.gerenciar')

@@ -42,25 +42,22 @@ Confirmar gera a conta a pagar; **receber** é que aumenta o estoque. São etapa
 | CP-21 | Só se recebe item que controla estoque, até o saldo pendente do item (recebimento parcial permitido). | `receivePurchaseItems()` | "Item não controla estoque." / "Quantidade excede o saldo pendente de {item}." | ❌ (ferramenta `receber_compra` publicada, ainda não testada) |
 | CP-22 | Receber dá entrada no estoque no local escolhido (ou no local da compra / padrão) e atualiza o custo médio. | `receivePurchaseItems()`; `estoque/stockRepository.ts` → `applyStockMovement()` | — | ❌ |
 
-> A conferir: `receivePurchaseItems()` só recusa compra **cancelada**; não exige que esteja confirmada. Decidir se rascunho pode ser recebido.
-
 ## Cancelar
 
 | # | Regra | Onde | Mensagem | Teste |
 |---|---|---|---|---|
 | CP-30 | Cancelar é para compra confirmada (rascunho se exclui, CP-08). | `compras/purchasesRepository.ts` → `cancelErpPurchase()` → `reversePurchase()` | — | 🧪 |
-| CP-31 | Não cancela compra que já teve mercadoria recebida (o caminho é a devolução, CP-40; desde 2026-11-26), nem com nota fiscal vinculada ativa ou com pagamento (estorne antes). | `regras/compras.ts` → `validarCancelamentoCompra()` | "Esta compra já teve mercadoria recebida. Use a devolução ao fornecedor em vez de cancelar." / "Desvincule ou cancele a nota fiscal antes de cancelar a compra." / "Compra com pagamento não pode ser cancelada sem estorno." | ✅ `etapas-4-5.test.ts` (CP-10/31) |
-
-> A conferir: não há trava explícita para cancelar compra com mercadoria já recebida (a devolução, CP-40, é o caminho previsto).
+| CP-31 | Não cancela compra que já teve mercadoria recebida (o caminho é a devolução, CP-40; desde 2026-11-26); o que já voltou ao fornecedor não conta. Recebida em parte: cancela-se só o que falta (CP-32), nem com nota fiscal vinculada ativa ou com pagamento (estorne antes). | `regras/compras.ts` → `validarCancelamentoCompra()` | "Esta compra já teve mercadoria recebida. Use a devolução ao fornecedor em vez de cancelar." / "Desvincule ou cancele a nota fiscal antes de cancelar a compra." / "Compra com pagamento não pode ser cancelada sem estorno." | ✅ `etapas-4-5.test.ts` (CP-10/31) |
+| CP-32 | **Cancelar o que falta receber**: compra recebida em parte. O que chegou fica no estoque e na conta a pagar; o resto sai, e a compra fica recebida. Desconto, frete e despesas do cabeçalho são proporcionais (fazem parte do custo). Nota de entrada maior que o que ficou, ou pagamento acima dele, precisam sair antes. | `regras/compras.ts` → `validarCancelamentoRestanteCompra()`; `cancelErpPurchase()` com `somenteRestante` | "Só dá para cancelar o que falta de uma compra recebida em parte." | ✅ `etapas-4-5.test.ts` · `operacoes-fluxo.mjs` |
 
 ## Devolver ao fornecedor
 
 | # | Regra | Onde | Mensagem | Teste |
 |---|---|---|---|---|
-| CP-40 | Devolução é **integral** e só de compra de produtos **totalmente recebida**; não faz devolução parcial. Compra criada sem tipo (ex.: pelo chat) e só com serviços é de serviço (corrigido em 2026-11-25; antes virava "produto"). | `regras/compras.ts` → `validarDevolucaoCompra()` | "A devolução integral exige uma compra de produtos totalmente recebida." | ✅ `etapas-4-5.test.ts` (CP-10/31/40) · 🧪 compra não recebida recusada |
-| CP-41 | Uma compra só é devolvida uma vez; exige versão atual e motivo de 3 a 1000 caracteres. | `regras/compras.ts` → `validarDevolucaoCompra()` (já devolvida) | "Esta compra já foi devolvida integralmente." / "Informe a versão atual e um motivo …" | ✅ `etapas-4-5.test.ts` (CP-10/31/40/41) |
+| CP-40 | Devolve-se ao fornecedor **o que já chegou**, no todo ou em parte, nunca mais que o recebido de cada item, de compra de produtos recebida no todo ou em parte (desde 2027-01-01; antes só integral). O que falta chegar continua pendente. Cada devolução de parte sai do recebimento mais novo, reduz a conta a pagar das últimas parcelas para as primeiras e tem a sua NF-e. Sem itens, volta tudo; quando não sobra nada, a compra fica devolvida. Compra criada sem tipo e só com serviços é de serviço. | `regras/compras.ts` → `validarDevolucaoCompra()`, `validarQuantidadeDevolucaoCompra()`; `compras/purchasesRepository.ts` → `returnErpPurchase()`; `core/reducaoDocumento.ts` | "A devolução exige uma compra de produtos com mercadoria recebida." / "Só N unidade(s) de X chegaram e ainda podem ser devolvidas." | ✅ `etapas-4-5.test.ts` · `operacoes-fluxo.mjs` · `fiscal-nfe-fluxo.mjs` |
+| CP-41 | Compra devolvida por inteiro não se devolve de novo; a mesma identificação não repete a devolução; exige versão atual e motivo de 3 a 1000 caracteres. | `regras/compras.ts` → `validarDevolucaoCompra()` (já devolvida) | "Esta compra já foi devolvida integralmente." / "Informe a versão atual e um motivo …" | ✅ `etapas-4-5.test.ts` (CP-10/31/40/41) |
 | CP-42 | Exige permissão de compras, financeiro e movimentação de estoque juntas. | `returnErpPurchase()` | "A devolução exige permissão de compras, financeiro e movimentação de estoque." | ❌ |
-| CP-43 | Antes de devolver, reverter créditos e renegociações vinculados; pagamentos também precisam estar estornados. A devolução tira do estoque o que entrou e cancela as contas a pagar. | `regras/compras.ts` → `validarDevolucaoCompra()` | "Reverta créditos e renegociações vinculados antes de devolver a compra." | ✅ `etapas-4-5.test.ts` (CP-10/31/40/41/43) |
+| CP-43 | Antes de devolver, reverter créditos e renegociações vinculados; pagamentos também precisam estar estornados (na devolução de parte, só o que passar do valor que fica). A devolução tira do estoque o que entrou e cancela, ou reduz, as contas a pagar. | `regras/compras.ts` → `validarDevolucaoCompra()` | "Reverta créditos e renegociações vinculados antes de devolver a compra." | ✅ `etapas-4-5.test.ts` (CP-10/31/40/41/43) |
 
 ## Importar NF-e de entrada
 

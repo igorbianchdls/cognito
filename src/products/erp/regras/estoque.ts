@@ -17,14 +17,17 @@ export function validarSaidaEstoque(dados: { produto: string; fisicoAtual: numbe
   return recusa('ES-03', `Saldo insuficiente para ${dados.produto}. Disponível para saída: ${disponivel}. Saldo físico: ${dados.fisicoAtual}; reservado: ${dados.reservado}.`, { codigo: 'STOCK_OPERATION_INVALID' })
 }
 
-/** ES-10: confirmar venda só reserva o disponível (físico − reservado), salvo produto que permite estoque negativo. */
-export function validarReservaEstoque(dados: { produto: string; disponivel: number; quantidade: number; permiteNegativo?: boolean }): Resultado {
+/** ES-31: o aviso de que parte do saldo está vencida; sem ele, a pessoa vê o físico e não entende a recusa. */
+const avisoVencido = (vencido = 0) => vencido > 0 ? ` Há ${Number(vencido.toFixed(4))} unidade(s) vencida(s), que não podem ser vendidas.` : ''
+
+/** ES-10: confirmar venda só reserva o disponível (físico − reservado − vencido), salvo produto que permite estoque negativo. */
+export function validarReservaEstoque(dados: { produto: string; disponivel: number; vencido?: number; quantidade: number; permiteNegativo?: boolean }): Resultado {
   return dados.permiteNegativo || dados.disponivel >= dados.quantidade ? ok()
-    : recusa('ES-10', `Estoque disponível insuficiente para ${dados.produto}. Disponível: ${dados.disponivel}.`, { codigo: 'STOCK_OPERATION_INVALID' })
+    : recusa('ES-10', `Estoque disponível insuficiente para ${dados.produto}. Disponível: ${Math.max(dados.disponivel, 0)}.${avisoVencido(dados.vencido)}`, { codigo: 'STOCK_OPERATION_INVALID' })
 }
 
 export type LinhaReserva = { id: string; produtoId: number; produto: string; quantidade: number; permiteNegativo: boolean }
-export type LocalVenda = { id: number; nome: string; disponivel: Record<number, number> }
+export type LocalVenda = { id: number; nome: string; disponivel: Record<number, number>; vencido?: Record<number, number> }
 
 /**
  * ES-13: de que local sai cada linha da venda. `locais` vem na ordem de preferência (o padrão primeiro); com o local
@@ -50,10 +53,11 @@ export function escolherLocaisDaVenda(dados: { linhas: LinhaReserva[]; locais: L
     if (!local) {
       const comSaldo = locais.filter(item => (item.disponivel[linha.produtoId] ?? 0) > 0)
       const total = quatro(comSaldo.reduce((soma, item) => soma + item.disponivel[linha.produtoId], 0))
-      if (comSaldo.length < 2) return { resultado: validarReservaEstoque({ produto: linha.produto, disponivel: total, quantidade: Infinity }), locais: escolhidos }
+      const vencido = quatro(locais.reduce((soma, item) => soma + (item.vencido?.[linha.produtoId] ?? 0), 0))
+      if (comSaldo.length < 2) return { resultado: validarReservaEstoque({ produto: linha.produto, disponivel: total, vencido, quantidade: Infinity }), locais: escolhidos }
       const porLocal = comSaldo.map(item => `${item.nome}: ${quatro(item.disponivel[linha.produtoId])}`).join('; ')
       const falta = total < pedido.get(linha.produtoId)!
-      return { resultado: recusa('ES-13', `Estoque disponível insuficiente para ${linha.produto}${falta ? '' : ' em um único local'}. Disponível: ${total} (${porLocal}).${falta ? '' : ' Transfira entre os locais ou separe o item em linhas que caibam em cada local.'}`, { codigo: 'STOCK_OPERATION_INVALID' }), locais: escolhidos }
+      return { resultado: recusa('ES-13', `Estoque disponível insuficiente para ${linha.produto}${falta ? '' : ' em um único local'}. Disponível: ${total} (${porLocal}).${falta ? '' : ' Transfira entre os locais ou separe o item em linhas que caibam em cada local.'}${avisoVencido(vencido)}`, { codigo: 'STOCK_OPERATION_INVALID' }), locais: escolhidos }
     }
     escolhidos.set(linha.id, local.id)
     resta.get(local.id)![linha.produtoId] = quatro((resta.get(local.id)![linha.produtoId] ?? 0) - linha.quantidade)

@@ -44,6 +44,33 @@ try{
   itens:[{tipo:'produto',item_id:101,quantidade:1,valor_unitario:20}]}})}),'venda').record
  ok(await api(`/api/erp/vendas/${venda.id}/confirmar`,{method:'POST',body:JSON.stringify({values:{expectedVersion:Number(venda.versao)}})}),'confirmar venda')
 
+ await passo('compra recebida em parte: devolve uma quantidade pelo diálogo e cancela o que falta',async()=>{
+  const compra=ok(await api('/api/erp/compras',{method:'POST',headers:{'Idempotency-Key':randomUUID()},body:JSON.stringify({values:{fornecedor_id:101,data_compra:hoje,data_vencimento:hoje,categoria_id:101,conta_financeira_id:101,local_estoque_id:101,tipo_movimento:'compra',
+   itens:[{produto_id:101,quantidade:10,valor_unitario:5}]}})}),'compra').record
+  ok(await api(`/api/erp/compras/${compra.id}/confirmar`,{method:'POST',body:JSON.stringify({values:{}})}),'confirmar compra')
+  const itens=ok(await api(`/api/erp/compras/${compra.id}`),'compra').items
+  ok(await api(`/api/erp/compras/${compra.id}/receber`,{method:'POST',headers:{'Idempotency-Key':randomUUID()},body:JSON.stringify({items:[{item_id:Number(itens[0].id),quantidade:6,local_estoque_id:101}]})}),'receber')
+  const acao=async nome=>{await linha(String(compra.numero)).getByRole('button',{name:/Ações/}).click();await page.getByRole('menuitem',{name:nome}).click()}
+  const ler=async()=>{const c=ok(await api(`/api/erp/compras/${compra.id}`),'compra').purchase;return `${c.status} ${Number(c.total)}`}
+  await abrir('/erp/compras/pedidos-compra','Compras');await acao('Devolver ao fornecedor')
+  const campo=dialog().getByRole('spinbutton');if(await campo.inputValue()!=='6')throw new Error('o diálogo deve começar com o que chegou')
+  await campo.fill('7');await dialog().getByLabel('Motivo').fill('Com defeito');if(await dialog().getByRole('button',{name:/Registrar devolução/}).isEnabled())throw new Error('aceitou mais do que chegou')
+  await campo.fill('2');await shot('compra-devolver-parte');await dialog().getByRole('button',{name:'Registrar devolução'}).click();await dialog().waitFor({state:'detached'})
+  await linha(String(compra.numero)).getByText('Devolvida em parte').waitFor();if(await ler()!=='parcialmente_recebida 40')throw new Error(await ler())
+  await acao('Cancelar o que falta receber');await shot('compra-cancelar-restante');await page.getByRole('button',{name:'Cancelar o que falta',exact:true}).click()
+  await page.waitForFunction(async id=>(await(await fetch('/api/erp/compras/'+id)).json()).purchase?.status==='recebida',String(compra.id));if(await ler()!=='recebida 20')throw new Error(await ler())
+ })
+ await passo('venda entregue em parte: cancela o que falta entregar pela lista',async()=>{
+  const v=ok(await api('/api/erp/vendas',{method:'POST',headers:{'Idempotency-Key':randomUUID()},body:JSON.stringify({values:{cliente_id:101,data_venda:hoje,data_vencimento:hoje,categoria_id:102,conta_financeira_id:101,itens:[{tipo:'produto',item_id:101,quantidade:3,valor_unitario:20}]}})}),'venda').record
+  ok(await api(`/api/erp/vendas/${v.id}/confirmar`,{method:'POST',body:JSON.stringify({values:{expectedVersion:Number(v.versao),entregarDepois:true}})}),'confirmar')
+  const item=ok(await api(`/api/erp/vendas/${v.id}`),'venda').items[0]
+  ok(await api(`/api/erp/vendas/${v.id}/atender-parcial`,{method:'POST',headers:{'Idempotency-Key':randomUUID()},body:JSON.stringify({items:[{item_id:Number(item.id),quantidade:1}]})}),'entregar parte')
+  await abrir('/erp/vendas/pedidos','Vendas');await linha(String(v.numero)).getByRole('button',{name:/Ações/}).click();await page.getByRole('menuitem',{name:'Cancelar o que falta entregar'}).click()
+  await shot('venda-cancelar-restante');await page.getByRole('button',{name:'Cancelar o que falta',exact:true}).click()
+  await page.waitForFunction(async id=>(await(await fetch('/api/erp/vendas/'+id)).json()).sale?.atendimento_status==='atendido',String(v.id))
+  const s=ok(await api(`/api/erp/vendas/${v.id}`),'venda').sale;if(Number(s.total)!==20)throw new Error('total '+s.total)
+ })
+
  await passo('aprovações: tela abre e os limites são salvos pelo diálogo',async()=>{
   await abrir('/erp/financeiro/aprovacoes','Aprovações');await shot('aprovacoes')
   await page.getByRole('button',{name:'Limites de aprovação'}).click()

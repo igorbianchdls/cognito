@@ -32,7 +32,7 @@ test('ES-06: saída não muda o custo médio; estorno de entrada recompõe a mé
 })
 
 const linha = (id: string, quantidade: number, produtoId = 1, permiteNegativo = false) => ({ id, produtoId, produto: `P${produtoId}`, quantidade, permiteNegativo })
-const local = (id: number, disponivel: Record<number, number>) => ({ id, nome: `Local ${id}`, disponivel })
+const local = (id: number, disponivel: Record<number, number>, vencido?: Record<number, number>) => ({ id, nome: `Local ${id}`, disponivel, vencido })
 const escolhidos = (linhas: ReturnType<typeof linha>[], locais: ReturnType<typeof local>[]) => {
   const { resultado, locais: mapa } = escolherLocaisDaVenda({ linhas, locais })
   return resultado.ok ? Object.fromEntries(mapa) : resultado.mensagem
@@ -77,4 +77,9 @@ test('ES-28: número de série pede quantidade inteira e números sem repetiçã
   assert.ok(validarQuantidadeSerie({ produto: 'P', quantidade: 0 }).ok)
   assert.ok(!validarQuantidadeSerie({ produto: 'P', quantidade: 1.5 }).ok)
   assert.ok(!validarQuantidadeSerie({ produto: 'P', quantidade: 2, series: ['A', ' A '] }).ok)
+})
+
+test('ES-31: a recusa avisa das unidades vencidas', () => {
+  assert.equal(escolhidos([linha('a', 6)], [local(1, { 1: 5 }, { 1: 4 })]),
+    'Estoque disponível insuficiente para P1. Disponível: 5. Há 4 unidade(s) vencida(s), que não podem ser vendidas.')
 })

@@ -536,18 +536,22 @@ async function returnData(client:SQLClient,company:number,origem:ReturnInvoiceOr
  }
  const purchase=(await query(client,`SELECT id,numero,fornecedor_id,metadata FROM erp.compras WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL${lock?' FOR SHARE':''}`,[company,origem.compra_id]))[0]
  if(!purchase)throw new ErpDomainError('NOT_FOUND','Compra não encontrada nesta empresa.',404)
- if(!((purchase.metadata||{}) as Row).devolucao_fornecedor)throw new ErpDomainError('INVALID_STATE','Registre a devolução da compra ao fornecedor antes de emitir a nota de devolução.',409)
+ const meta=(purchase.metadata||{}) as Row
+ // CP-40: cada devolução de parte da compra tem a sua nota, só com o que voltou nela.
+ const parcial=origem.parcial?((meta.devolucoes_parciais??[]) as Array<{n:number;itens:Array<{compra_item_id:number;quantidade:number}>}>).find(item=>item.n===origem.parcial):undefined
+ if(origem.parcial?!parcial:!meta.devolucao_fornecedor)throw new ErpDomainError('INVALID_STATE','Registre a devolução da compra ao fornecedor antes de emitir a nota de devolução.',409)
  const entry=(await query(client,`SELECT id,chave_acesso FROM erp.notas_fiscais WHERE empresa_id=$1 AND compra_id=$2 AND direcao='entrada' AND chave_acesso ~ '^[0-9]{6}[0-9A-Z]{12}[0-9]{26}$' AND excluido_em IS NULL ORDER BY id LIMIT 1`,[company,purchase.id]))[0]
  const entryItems=entry?await query(client,`SELECT compra_item_id,numero_item FROM erp.notas_fiscais_itens WHERE empresa_id=$1 AND nota_fiscal_id=$2 AND excluido_em IS NULL`,[company,entry.id]):[]
  const items=await query(client,`SELECT i.id AS compra_item_id,i.descricao,i.quantidade,i.valor_unitario,i.produto_id,i.servico_id,${PRODUCT_JSON}
-  FROM erp.compras_itens i LEFT JOIN erp.produtos p ON p.empresa_id=i.empresa_id AND p.id=i.produto_id WHERE i.empresa_id=$1 AND i.compra_id=$2 AND i.excluido_em IS NULL ORDER BY i.id`,[company,purchase.id])
+  FROM erp.compras_itens i LEFT JOIN erp.produtos p ON p.empresa_id=i.empresa_id AND p.id=i.produto_id WHERE i.empresa_id=$1 AND i.compra_id=$2 AND (i.excluido_em IS NULL OR i.id=ANY($3::bigint[])) ORDER BY i.id`,[company,purchase.id,parcial?.itens.map(item=>item.compra_item_id)??[]])
+ const devolvida=(item:Row)=>parcial?Number(parcial.itens.find(row=>String(row.compra_item_id)===String(item.compra_item_id))?.quantidade??0):Number(item.quantidade)
  const products=items.filter(item=>item.produto&&!item.servico_id)
  const lines=products.map((item,index):ReturnLine=>{
   const mapped=entryItems.find(row=>String(row.compra_item_id)===String(item.compra_item_id))
-  return {...item,quantidade:Number(item.quantidade),valor_unitario:Number(item.valor_unitario),desconto:0,
+  return {...item,quantidade:devolvida(item),valor_unitario:Number(item.valor_unitario),desconto:0,
    ref:entry?{chaveAcesso:String(entry.chave_acesso),nItem:Number(mapped?.numero_item??index+1)}:null}
- })
- return {kind:'compra' as const,numero:`Devolução da compra ${purchase.numero??purchase.id}`,venda_id:null,compra_id:Number(purchase.id),entidade_id:purchase.fornecedor_id,
+ }).filter(line=>line.quantidade>0)
+ return {kind:'compra' as const,numero:`Devolução ${parcial?`${parcial.n} `:''}da compra ${purchase.numero??purchase.id}`,venda_id:null,compra_id:Number(purchase.id),entidade_id:purchase.fornecedor_id,
   customer:(await personData(client,company,purchase.fornecedor_id))||{},lines,chaves:entry?[String(entry.chave_acesso)]:[]}
 }
 function buildReturn(data:Awaited<ReturnType<typeof returnData>>,config:Row|null,referencia:string,observacoes?:string){
@@ -569,7 +573,7 @@ async function sourceFor(client:SQLClient,company:number,row:Row,config:Row|null
  return {built:build(sale,config,modelOf(row),String(row.referencia_externa),{natureza_operacao:(meta.natureza_operacao as string|undefined)??undefined,observacoes:(meta.observacoes as string|undefined)??undefined}),
   customer:sale.customer,lines:saleLines(sale)}
 }
-const originKey=(origem:ReturnInvoiceOrigin)=>origem.tipo==='devolucao_venda'?`devolucao:${origem.devolucao_id}`:`compra:${origem.compra_id}`
+const originKey=(origem:ReturnInvoiceOrigin)=>origem.tipo==='devolucao_venda'?`devolucao:${origem.devolucao_id}`:`compra:${origem.compra_id}${origem.parcial?`:${origem.parcial}`:''}`
 async function returnNotes(client:SQLClient,company:number,origem:ReturnInvoiceOrigin){
  return (await query(client,`SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND finalidade='devolucao' AND tipo='nfe' AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL
   AND metadata->'origem'=$2::jsonb ORDER BY id DESC`,[company,JSON.stringify(origem)])).map(publicRecord)

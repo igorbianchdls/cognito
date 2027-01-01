@@ -43,9 +43,9 @@ export async function buscarProdutos(ctx: Pdv, busca: string, cliente?: number):
     const { rows } = await client.query(
       `SELECT p.id, p.nome, p.sku, p.codigo_barras, coalesce(p.unidade_medida, 'UN') AS unidade, p.preco_venda, p.controla_estoque,
          (p.codigo_barras = $2 OR lower(p.sku) = lower($2) OR lower(p.codigo) = lower($2)) IS TRUE AS exato,
-         (SELECT sum(s.quantidade_fisica - s.quantidade_reservada) FROM erp.saldos_estoque s WHERE s.empresa_id = p.empresa_id AND s.produto_id = p.id AND ($4::bigint IS NULL OR s.local_estoque_id = $4)) AS disponivel,
+         (SELECT sum(s.quantidade_fisica - s.quantidade_reservada - erp.quantidade_vencida(s.empresa_id, s.produto_id, s.local_estoque_id)) FROM erp.saldos_estoque s WHERE s.empresa_id = p.empresa_id AND s.produto_id = p.id AND ($4::bigint IS NULL OR s.local_estoque_id = $4)) AS disponivel,
          -- Kit vende os componentes: o disponível é quantos kits eles montam, e não o saldo do próprio kit.
-         (SELECT floor(min(coalesce((SELECT sum(s.quantidade_fisica - s.quantidade_reservada) FROM erp.saldos_estoque s WHERE s.empresa_id = c.empresa_id AND s.produto_id = c.id AND ($4::bigint IS NULL OR s.local_estoque_id = $4)), 0) / i.quantidade))
+         (SELECT floor(min(coalesce((SELECT sum(s.quantidade_fisica - s.quantidade_reservada - erp.quantidade_vencida(s.empresa_id, s.produto_id, s.local_estoque_id)) FROM erp.saldos_estoque s WHERE s.empresa_id = c.empresa_id AND s.produto_id = c.id AND ($4::bigint IS NULL OR s.local_estoque_id = $4)), 0) / i.quantidade))
             FROM erp.kits_produtos k JOIN erp.kits_produtos_itens i ON i.empresa_id = k.empresa_id AND i.kit_id = k.id JOIN erp.produtos c ON c.empresa_id = i.empresa_id AND c.id = i.produto_componente_id AND c.controla_estoque
             WHERE k.empresa_id = p.empresa_id AND k.produto_id = p.id AND k.ativo AND k.excluido_em IS NULL) AS kits_disponiveis
        FROM erp.produtos p WHERE p.empresa_id = $1 AND p.ativo AND p.excluido_em IS NULL AND p.formato <> 'com_variacoes'

@@ -4,7 +4,7 @@ import { SALE_STAGE_SQL, saleKpiAggregates, saleKpiClause } from './saleKpis'
 import { createdRangeClause, valueRangeClause } from '../../shared/listRangeFilters'
 import { kpiColumns } from '../financeiro/financeKpis'
 // Part of the ERP repository, split by area from erpRepository.ts. erpRepository.ts re-exports the public names.
-import { tipoDaVenda, validarCancelamentoVenda, validarConfirmacaoFinanceira, validarConversaoOrcamento, validarDataConfirmacao, validarOrigemDocumento, validarVencimentosDaVenda } from '../../regras/vendas'
+import { tipoDaVenda, validarCancelamentoRestante, validarCancelamentoVenda, validarConfirmacaoFinanceira, validarConversaoOrcamento, validarDataConfirmacao, validarOrigemDocumento, validarVencimentosDaVenda } from '../../regras/vendas'
 import { conferirVersao, versaoMudou } from '../../regras/geral'
 import { validarParcelas } from '../../regras/geral'
 import { exigirRegra } from '../core/exigirRegra'
@@ -18,6 +18,8 @@ import { assertErpPeriodOpen } from '@/products/erp/server/contabilidade/periodR
 import {
     releaseStockForSale,
     reserveStockForSale, deliverLockedSale, returnDeliveredStock } from '@/products/erp/server/estoque/stockRepository'
+import { adjustSaleCommissions } from './commissionAdjustments'
+import { reduzirDocumento } from '../core/reducaoDocumento'
 import { assertCommercialReplay } from '@/products/erp/shared/commercialContracts'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { discountAmount, lineTotal, sumMoney } from '@/products/erp/shared/erpMoney'
@@ -559,7 +561,8 @@ async function confirmLockedSale(client: SQLClient, input: ConfirmSaleInput, sal
     await deliverLockedSale(client, { tenantId: input.tenantId, actorId: input.actorId, saleId: Number(sale.id), automatica: true })
   return mapConfirmSaleResult(updatedSale, receivable, createdInstallments)
 }
-export async function cancelErpSale(input: IdActionInput & { reason?: string | null; expectedVersion?: number }) {
+/** Cancela a venda (VD-41) ou, com `somenteRestante`, só o que ainda não foi entregue (VD-45). */
+export async function cancelErpSale(input: IdActionInput & { reason?: string | null; expectedVersion?: number; somenteRestante?: boolean }) {
   return withTransaction(async (client) => {
     const saleResult = await client.query(
       `SELECT id, empresa_id, status, versao
@@ -573,6 +576,7 @@ export async function cancelErpSale(input: IdActionInput & { reason?: string | n
     const sale = saleResult.rows[0] as { id: string | number; status: string } | undefined
     if (!sale) throw new ErpDomainError('VALIDATION_ERROR', 'Venda não encontrada.')
     if(input.expectedVersion !== undefined)exigirRegra(conferirVersao({atual:Number(saleResult.rows[0].versao),esperada:input.expectedVersion,documento:'Esta venda'}))
+    if (input.somenteRestante) return runErpSystemEffects(client, 'erp.vendas.gerenciar', () => cancelSaleRemainder(client, input, Number(sale.id)))
     if (sale.status === 'cancelada') return { id: String(sale.id), status: 'cancelada' }
     return runErpSystemEffects(client, 'erp.vendas.gerenciar', async () => {
       // VD-44: a baixa feita sozinha na confirmação volta junto com o cancelamento; a entrega registrada por alguém pede devolução (VD-42).
@@ -583,6 +587,35 @@ export async function cancelErpSale(input: IdActionInput & { reason?: string | n
       return cancelLockedSale(client, { ...input, desfazendo: Boolean(rows[0]) }, sale)
     })
   })
+}
+/**
+ * VD-45: o que já foi entregue fica, com nota, comissão e devoluções; o resto sai da venda, da reserva e da conta a receber.
+ */
+async function cancelSaleRemainder(client: SQLClient, input: IdActionInput & { reason?: string | null }, saleId: number) {
+  const sale = (await client.query(`SELECT status, atendimento_status, desfazer_etapa, data_venda, data_competencia,
+    EXISTS (SELECT 1 FROM erp.notas_fiscais n WHERE n.empresa_id = v.empresa_id AND n.venda_id = v.id AND n.tipo IN ('nfe', 'nfce') AND n.finalidade = 'normal'
+      AND n.excluido_em IS NULL AND n.status NOT IN ('cancelada', 'falha', 'rascunho')) AS nota
+    FROM erp.vendas v WHERE v.empresa_id = $1 AND v.id = $2`, [input.tenantId, saleId])).rows[0]
+  exigirRegra(validarCancelamentoRestante({ situacao: String(sale.status), entrega: String(sale.atendimento_status), desfazendo: Boolean(sale.desfazer_etapa), temNotaAtiva: Boolean(sale.nota) }))
+  for (const businessModule of ['vendas', 'financeiro'] as const)
+    await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: businessModule, date: dateText(sale.data_competencia || sale.data_venda)! })
+  await client.query(`UPDATE erp.notas_fiscais SET excluido_em = now(), versao = versao + 1, atualizado_por = $3
+    WHERE empresa_id = $1 AND venda_id = $2 AND tipo IN ('nfe', 'nfce') AND finalidade = 'normal' AND excluido_em IS NULL AND status = 'rascunho'`, [input.tenantId, saleId, input.actorId])
+  await releaseStockForSale(client, { tenantId: input.tenantId, actorId: input.actorId, saleId })
+  const items = (await client.query('SELECT id, quantidade, quantidade_atendida FROM erp.vendas_itens WHERE empresa_id = $1 AND venda_id = $2 AND produto_id IS NOT NULL AND excluido_em IS NULL', [input.tenantId, saleId])).rows
+  const reducao = await reduzirDocumento(client, { tenantId: input.tenantId, actorId: input.actorId, tipo: 'venda', id: saleId,
+    quantidades: new Map(items.filter(item => Number(item.quantidade_atendida) < Number(item.quantidade)).map(item => [Number(item.id), Number(item.quantidade_atendida)])) })
+  const charge = reducao.parcelasCortadas.length ? await client.query(`SELECT 1 FROM erp.cobrancas WHERE empresa_id = $1 AND conta_receber_parcela_id = ANY($2::bigint[]) AND excluido_em IS NULL
+    AND status NOT IN ('cancelada', 'falha') LIMIT 1`, [input.tenantId, reducao.parcelasCortadas]) : null
+  exigirRegra(validarCancelamentoRestante({ temCobrancaAtiva: Boolean(charge?.rows[0]), semSaldoCentavos: reducao.semSaldoCentavos }))
+  await adjustSaleCommissions(client, { tenantId: input.tenantId, actorId: input.actorId, saleId, motivo: 'Cancelamento do que faltava entregar',
+    reductions: reducao.itens.map(item => ({ itemId: item.itemId, valor: item.valor })) })
+  const updated = (await client.query(`UPDATE erp.vendas SET atendimento_status = 'atendido', atendida_em = coalesce(atendida_em, now()), versao = versao + 1, atualizado_por = $3
+    WHERE empresa_id = $1 AND id = $2 RETURNING id::text, status, atendimento_status, total, versao`, [input.tenantId, saleId, input.actorId])).rows[0]
+  await client.query(`INSERT INTO erp.vendas_eventos (empresa_id, venda_id, evento, status_anterior, status_novo, versao, dados, criado_por)
+    VALUES ($1, $2, 'restante_cancelado', 'confirmada', 'confirmada', $3, $4::jsonb, $5)`,
+    [input.tenantId, saleId, Number(updated.versao), JSON.stringify({ motivo: optionalText(input.reason), ...reducao }), input.actorId])
+  return { ...updated, total: Number(updated.total), total_anterior: reducao.totalAnterior }
 }
 /** Travas e efeitos do cancelamento sobre a venda já carregada e travada: entrega, nota, cobrança, pagamento, reserva e parcelas. */
 /**

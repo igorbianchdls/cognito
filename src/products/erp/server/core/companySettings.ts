@@ -106,7 +106,7 @@ export async function assertSaleStock(client: SQLClient, company: number, localI
   })
   if (!wanted.size) return
   const result = await client.query(
-    `SELECT p.id, p.nome, coalesce(sum(s.quantidade_fisica - s.quantidade_reservada), 0) AS disponivel
+    `SELECT p.id, p.nome, coalesce(sum(s.quantidade_fisica - s.quantidade_reservada - erp.quantidade_vencida(s.empresa_id, s.produto_id, s.local_estoque_id)), 0) AS disponivel
      FROM erp.produtos p
      LEFT JOIN erp.saldos_estoque s ON s.empresa_id = p.empresa_id AND s.produto_id = p.id AND ($3::bigint IS NULL OR s.local_estoque_id = $3)
      WHERE p.empresa_id = $1 AND p.id = ANY($2::bigint[]) AND p.controla_estoque AND NOT p.permite_estoque_negativo

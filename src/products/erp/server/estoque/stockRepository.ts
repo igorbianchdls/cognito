@@ -183,7 +183,7 @@ async function lockStockBalance(
     [tenantId, produtoId, localEstoqueId],
   )
   const balanceResult = await client.query(
-    `SELECT * FROM erp.saldos_estoque
+    `SELECT *, erp.quantidade_vencida(empresa_id, produto_id, local_estoque_id) AS quantidade_vencida FROM erp.saldos_estoque
      WHERE empresa_id = $1 AND produto_id = $2 AND local_estoque_id = $3
      FOR UPDATE`,
     [tenantId, produtoId, localEstoqueId],
@@ -401,10 +401,11 @@ async function chooseSaleLocations(client: Pick<SQLClient, 'query'>, input: Acto
   // Empresa sem nenhum local de venda: cria o padrão, ou explica por que o que existe não serve.
   if (!locations.length) { await resolveStockLocation(client, { ...input, use: 'venda' }); locations = (await query()).rows }
   const balances = (await client.query(
-    `SELECT local_estoque_id, produto_id, quantidade_fisica - quantidade_reservada AS disponivel FROM erp.saldos_estoque
+    `SELECT local_estoque_id, produto_id, quantidade_fisica - quantidade_reservada AS disponivel, erp.quantidade_vencida(empresa_id, produto_id, local_estoque_id) AS vencido FROM erp.saldos_estoque
      WHERE empresa_id = $1 AND produto_id = ANY($2::bigint[])`, [input.tenantId, [...new Set(lines.map(line => line.produtoId))]])).rows
   const chosen = escolherLocaisDaVenda({ linhas: lines, locais: locations.map(location => ({ id: Number(location.id), nome: String(location.nome),
-    disponivel: Object.fromEntries(balances.filter(row => Number(row.local_estoque_id) === Number(location.id)).map(row => [Number(row.produto_id), Number(row.disponivel)])) })) })
+    disponivel: Object.fromEntries(balances.filter(row => Number(row.local_estoque_id) === Number(location.id)).map(row => [Number(row.produto_id), Number(row.disponivel) - Number(row.vencido)])),
+    vencido: Object.fromEntries(balances.filter(row => Number(row.local_estoque_id) === Number(location.id)).map(row => [Number(row.produto_id), Number(row.vencido)])) })) })
   exigirRegra(chosen.resultado)
   return new Map(lines.map(line => [line.id, chosen.locais.get(line.id)!]))
 }
@@ -459,9 +460,10 @@ export async function reserveStockForSale(client: Pick<SQLClient, 'query'>, inpu
     const quantidade = Number(item.quantidade)
     const localEstoqueId = locations.get(lineId(item))!
     const { product, balance } = await lockStockBalance(client, input.tenantId, produtoId, localEstoqueId)
-    const available = Number(balance.quantidade_fisica || 0) - Number(balance.quantidade_reservada || 0)
+    const vencido = Number(balance.quantidade_vencida || 0) // ES-31
+    const available = Number((Number(balance.quantidade_fisica || 0) - Number(balance.quantidade_reservada || 0) - vencido).toFixed(4))
     if (product.controla_serie) exigirRegra(validarQuantidadeSerie({ produto: String(product.nome), quantidade }))
-    exigirRegra(validarReservaEstoque({ produto: String(product.nome), disponivel: available, quantidade, permiteNegativo: Boolean(product.permite_estoque_negativo) }))
+    exigirRegra(validarReservaEstoque({ produto: String(product.nome), disponivel: available, vencido, quantidade, permiteNegativo: Boolean(product.permite_estoque_negativo) }))
     await client.query(
       `UPDATE erp.saldos_estoque
        SET quantidade_reservada = quantidade_reservada + $4, atualizado_em = now(), versao = versao + 1
@@ -632,43 +634,63 @@ export async function receiveStockForPurchase(client: Pick<SQLClient, 'query'>, 
   return document
 }
 
-export async function reverseStockForPurchase(client: Pick<SQLClient, 'query'>, input: ActorInput & { purchaseId: number; originType?: 'devolucao_fornecedor' }) {
+/**
+ * O que a compra trouxe sai do estoque, recebimento por recebimento, pelo custo de cada um. Com `itens` (CP-40, devolução de
+ * parte), sai só a quantidade pedida de cada item, dos recebimentos mais novos para os mais antigos. O que já voltou não sai de novo.
+ */
+export async function reverseStockForPurchase(client: Pick<SQLClient, 'query'>, input: ActorInput & { purchaseId: number; originType?: 'devolucao_fornecedor'; itens?: Map<number, number> }) {
   await stockLock(client, input.tenantId)
-  const movements = await client.query(
-    `SELECT * FROM erp.movimentacoes_estoque
-     WHERE empresa_id = $1 AND origem_tipo = 'compra' AND origem_id = $2 ORDER BY id FOR UPDATE`,
-    [input.tenantId, input.purchaseId],
+  const { rows } = await client.query(
+    `SELECT m.*, itens.compra_item_id, coalesce((SELECT sum(-e.quantidade) FROM erp.movimentacoes_estoque e
+         WHERE e.empresa_id = m.empresa_id AND e.chave_idempotencia LIKE $3 || m.id || ':estorno%'), 0)::float AS devolvido
+     FROM erp.movimentacoes_estoque m
+     LEFT JOIN erp.documentos_estoque_itens itens ON itens.empresa_id = m.empresa_id AND itens.documento_estoque_id = m.documento_estoque_id
+       AND itens.id = substring(m.chave_idempotencia FROM ':item:([0-9]+):[0-9]+$')::bigint
+     WHERE m.empresa_id = $1 AND m.origem_tipo = 'compra' AND m.origem_id = $2 ORDER BY m.id FOR UPDATE OF m`,
+    [input.tenantId, input.purchaseId, `compra:${input.purchaseId}:movimento:`],
   )
+  const quatro = (valor: number) => Number(valor.toFixed(4))
+  let saidas = rows.map(movement => ({ movement, quantidade: quatro(Number(movement.quantidade) - Number(movement.devolvido)) }))
+  if (input.itens) {
+    const faltam = new Map(input.itens)
+    saidas = saidas.reverse().map(({ movement, quantidade }) => {
+      const item = Number(movement.compra_item_id), parte = Math.min(quantidade, faltam.get(item) ?? 0)
+      faltam.set(item, quatro((faltam.get(item) ?? 0) - parte))
+      return { movement, quantidade: parte }
+    })
+    if ([...faltam.values()].some(resto => resto > 0)) throw new ErpDomainError('STOCK_OPERATION_INVALID', 'O recebimento deste item não tem essa quantidade para devolver. Confira o histórico da compra.')
+  }
+  saidas = saidas.filter(saida => saida.quantidade !== 0)
   // Confere o total antes de estornar recebimento por recebimento: assim a recusa mostra o saldo real, e não o que restou no meio.
   const totals = new Map<string, { produtoId: number; localId: number; quantidade: number }>()
-  for (const movement of movements.rows) {
+  for (const { movement, quantidade } of saidas) {
     const key = `${movement.produto_id}:${movement.local_estoque_id}`
     const total = totals.get(key) ?? { produtoId: Number(movement.produto_id), localId: Number(movement.local_estoque_id), quantidade: 0 }
-    total.quantidade = Number((total.quantidade + Number(movement.quantidade)).toFixed(4))
+    total.quantidade = quatro(total.quantidade + quantidade)
     totals.set(key, total)
   }
-  const reversed = await client.query(`SELECT 1 FROM erp.movimentacoes_estoque WHERE empresa_id = $1 AND chave_idempotencia LIKE $2 LIMIT 1`,
-    [input.tenantId, `compra:${input.purchaseId}:movimento:%:estorno`])
-  for (const total of reversed.rows[0] ? [] : totals.values()) {
+  for (const total of totals.values()) {
     if (total.quantidade <= 0) continue
     const { product, balance } = await lockStockBalance(client, input.tenantId, total.produtoId, total.localId, true)
     const fisico = Number(balance.quantidade_fisica || 0)
-    exigirRegra(validarSaidaEstoque({ produto: String(product.nome), fisicoAtual: fisico, fisicoDepois: Number((fisico - total.quantidade).toFixed(4)),
+    exigirRegra(validarSaidaEstoque({ produto: String(product.nome), fisicoAtual: fisico, fisicoDepois: quatro(fisico - total.quantidade),
       reservado: Number(balance.quantidade_reservada || 0), permiteNegativo: Boolean(product.permite_estoque_negativo) }))
   }
-  for (const movement of movements.rows) {
+  for (const { movement, quantidade } of saidas) {
+    const devolvido = Number(movement.devolvido)
     await applyStockMovement(client, {
       ...input,
       produtoId: Number(movement.produto_id),
       localEstoqueId: Number(movement.local_estoque_id),
-      quantidade: -Number(movement.quantidade),
+      quantidade: -quantidade,
       custoUnitario: Number(movement.custo_unitario || 0),
       tipo: 'estorno',
       origemTipo: input.originType || 'cancelamento_compra',
       origemId: input.purchaseId,
       historical: true,
       reverseReceipt: true,
-      chaveIdempotencia: `compra:${input.purchaseId}:movimento:${String(movement.id)}:estorno`,
+      // O que já voltou entra na chave: cada devolução do mesmo recebimento é um estorno próprio.
+      chaveIdempotencia: `compra:${input.purchaseId}:movimento:${String(movement.id)}:estorno${devolvido ? `:${devolvido}` : ''}`,
     })
   }
 }
@@ -707,7 +729,7 @@ export async function listStockOperation(tenantId: number, resource: string, inp
     return listStockOperationPage(tenantId,
       `SELECT posicao.produto_id::text AS id, posicao.codigo, posicao.sku, posicao.produto,
          coalesce(nullif(trim(posicao.unidade_medida), ''), 'UN') AS unidade_medida, posicao.local_estoque, posicao.quantidade_fisica,
-         posicao.quantidade_reservada, posicao.quantidade_disponivel, posicao.custo_medio,
+         posicao.quantidade_reservada, posicao.quantidade_disponivel, posicao.quantidade_vencida, posicao.custo_medio,
          round(posicao.valor_estoque, 2) AS valor_estoque, posicao.estoque_minimo, posicao.situacao,
          COALESCE(categorias.nome, '') AS categoria, posicao.local_estoque_id::text AS local_estoque_id, produtos.categoria_id::text AS categoria_id, produtos.preco_venda
        FROM erp.vw_posicao_estoque AS posicao

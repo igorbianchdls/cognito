@@ -3,8 +3,10 @@
 export const reviewCardScript=String.raw`
 const risky=/^(excluir|cancelar|estornar|devolver|suspender|retomar|encerrar)_/;
 // Consequência em linguagem simples para operações que removem ou desfazem dados.
-function consequence(tipo){if(/^excluir_/.test(tipo))return 'Atenção: o registro sai das consultas. O histórico é preservado, mas a exclusão não pode ser desfeita pelo chat.';
-  if(tipo==='devolver_compra')return 'Devolução integral: retira todos os produtos recebidos e cancela as contas a pagar. Exige reversão prévia de pagamentos e créditos. Preserva a nota de entrada; não emite nota fiscal de devolução nem transfere dinheiro.';
+function consequence(tipo,dados){dados=dados||{};if(/^excluir_/.test(tipo))return 'Atenção: o registro sai das consultas. O histórico é preservado, mas a exclusão não pode ser desfeita pelo chat.';
+  if(tipo==='devolver_compra')return (dados.itens?'Devolve só as quantidades informadas: saem do estoque e o valor a pagar diminui. O que falta receber continua pendente.':'Devolve tudo o que foi recebido: sai do estoque e o valor a pagar é reduzido ou cancelado.')+' Exige reversão prévia de pagamentos e créditos. Preserva a nota de entrada; não emite nota fiscal de devolução nem transfere dinheiro.';
+  if(tipo==='cancelar_venda'&&dados.somente_restante)return 'Atenção: o que falta entregar sai da venda, a reserva é liberada e o valor a receber diminui. O que já foi entregue continua.';
+  if(tipo==='cancelar_compra'&&dados.somente_restante)return 'Atenção: o que falta chegar sai da compra e o valor a pagar diminui. O que já foi recebido continua.';
   if(tipo==='suspender_contrato')return 'Suspende novas gerações. Vendas, títulos e ciclos anteriores são preservados.';
   if(tipo==='retomar_contrato')return 'Retoma o calendário original a partir de hoje, ignorando ciclos vencidos durante a suspensão.';
   if(tipo==='encerrar_contrato')return 'Encerra definitivamente novas gerações. Vendas, títulos e ciclos anteriores são preservados.';

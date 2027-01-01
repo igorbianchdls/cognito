@@ -18,7 +18,9 @@ const money = z.number().finite().min(0).max(100000000).multipleOf(0.01)
 const commercial = saleData
 export const proposalSchema = z.discriminatedUnion('tipo', [
   z.object({tipo:z.literal('nota_servico'),dados:serviceInvoiceInputSchema}).strict(),
-  ...(['suspender_contrato','retomar_contrato','encerrar_contrato','devolver_compra'] as const).map(tipo=>z.object({tipo:z.literal(tipo),dados:z.object({registro_id:z.number().int().positive(),motivo:z.string().trim().min(3).max(1000)}).strict()}).strict()),
+  ...(['suspender_contrato','retomar_contrato','encerrar_contrato'] as const).map(tipo=>z.object({tipo:z.literal(tipo),dados:z.object({registro_id:z.number().int().positive(),motivo:z.string().trim().min(3).max(1000)}).strict()}).strict()),
+  z.object({tipo:z.literal('devolver_compra'),dados:z.object({registro_id:z.number().int().positive(),motivo:z.string().trim().min(3).max(1000),
+    itens:z.array(z.object({item_id:z.number().int().positive(),quantidade:z.number().finite().positive().max(1000000).multipleOf(0.0001)}).strict()).min(1).max(100).optional().describe('Só para devolver parte: item_id do item da compra (obter_compra) e a quantidade. Sem itens, volta tudo o que foi recebido.')}).strict()}).strict(),
   z.object({tipo:z.literal('editar_nota_servico'),dados:serviceInvoiceInputSchema.extend({registro_id:z.number().int().positive()}).strict()}).strict(),
   z.object({tipo:z.literal('simular_nota_servico'),dados:z.object({registro_id:z.number().int().positive(),cenario:simulationScenarioSchema.default('sucesso')}).strict()}).strict(),
   z.object({tipo:z.literal('consultar_resultado_nota_servico'),dados:z.object({registro_id:z.number().int().positive()}).strict()}).strict(),
@@ -69,13 +71,14 @@ export const proposalSchema = z.discriminatedUnion('tipo', [
     .refine(d=>Object.keys(d).length>1,'Informe ao menos uma alteração.')}).strict(),
   z.object({tipo:z.literal('confirmar_venda'),dados:z.object({registro_id:z.number().int().positive(),liberar_credito_motivo:z.string().trim().min(3).max(500).optional().describe('Só quando a venda passar do limite de crédito do cliente e o usuário (do financeiro) pedir para liberar.'),
     entregar_depois:z.boolean().optional().describe('true só quando o usuário disser que vai entregar os produtos em outro dia: reserva agora, e a baixa no estoque é em atender_venda. Sem isso, o estoque baixa ao confirmar.')}).strict()}).strict(),
-  ...(['confirmar_compra','cancelar_compra','atender_venda','converter_orcamento'] as const).map(tipo=>z.object({tipo:z.literal(tipo),dados:z.object({registro_id:z.number().int().positive()}).strict()}).strict()),
+  z.object({tipo:z.literal('cancelar_compra'),dados:z.object({registro_id:z.number().int().positive(),somente_restante:z.boolean().optional().describe('true cancela só o que ainda não chegou de uma compra recebida em parte.')}).strict()}).strict(),
+  ...(['confirmar_compra','atender_venda','converter_orcamento'] as const).map(tipo=>z.object({tipo:z.literal(tipo),dados:z.object({registro_id:z.number().int().positive()}).strict()}).strict()),
   // Devolução: itens da venda confirmada e tratamento financeiro; o valor é calculado pelo ERP (estimado na prévia).
   z.object({tipo:z.literal('devolucao_venda'),dados:z.object({registro_id:z.number().int().positive(),tratamento:z.enum(['abater','credito','reembolso']),
     motivo:z.string().trim().min(3).max(1000),itens:z.array(z.object({venda_item_id:z.number().int().positive(),quantidade:z.number().finite().positive().max(100000).multipleOf(0.0001)}).strict()).min(1).max(100),
     data_devolucao:requiredDate.optional(),categoria_id:z.number().int().positive().optional(),data_vencimento:requiredDate.optional(),valor_estimado:money.optional()}).strict()
     .refine(d=>d.tratamento!=='reembolso'||(d.categoria_id&&d.data_vencimento),'Reembolso exige categoria e vencimento.')}).strict(),
-  z.object({tipo:z.literal('cancelar_venda'),dados:z.object({registro_id:z.number().int().positive(),motivo:z.string().trim().min(3).max(1000)}).strict()}).strict(),
+  z.object({tipo:z.literal('cancelar_venda'),dados:z.object({registro_id:z.number().int().positive(),motivo:z.string().trim().min(3).max(1000),somente_restante:z.boolean().optional().describe('true cancela só o que ainda não foi entregue de uma venda entregue em parte.')}).strict()}).strict(),
   ...(['receber_parcela','pagar_parcela'] as const).map(tipo=>z.object({tipo:z.literal(tipo),dados:z.object({registro_id:z.number().int().positive(),
     valor:money.refine(v=>v>0),data_pagamento:requiredDate,conta_financeira_id:z.number().int().positive()}).strict()}).strict()),
   z.object({tipo:z.literal('estornar_pagamento'),dados:z.object({registro_id:z.number().int().positive(),motivo:z.string().trim().min(3).max(1000)}).strict()}).strict(),

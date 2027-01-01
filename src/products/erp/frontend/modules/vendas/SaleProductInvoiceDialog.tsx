@@ -12,7 +12,7 @@ import {ErpChoice} from '../../components/ErpChoice'
 // NF-e (modelo 55) ou NFC-e (65) da venda, direto na SEFAZ: prévia com o que falta nos cadastros, emissão,
 // consulta, cancelamento e carta de correção. Com "devolucao", o mesmo
 // diálogo faz a NF-e de devolução (de uma devolução de venda ou de uma compra devolvida ao fornecedor).
-export type ReturnInvoiceSource={tipo:'devolucao_venda'|'devolucao_compra';id:string;numero:string}
+export type ReturnInvoiceSource={tipo:'devolucao_venda'|'devolucao_compra';id:string;numero:string;/** Devolução de parte da compra: o número dela. */parcial?:number}
 type Issue={campo:string;mensagem:string;gravidade?:'erro'|'aviso'}
 type Note={id:string;tipo:string;modelo:number;numero:string|null;serie:string|null;status:string;versao:number;valor_total:number;chave_acesso:string|null;protocolo:string|null
  ambiente:string;erro_mensagem:string|null;erros:Issue[];envio_incerto:boolean;contingencia:boolean;mensagem:string|null;cancelamento_pendente:boolean;cancelamento_mensagem:string|null;correcao_pendente:boolean
@@ -29,8 +29,8 @@ const issuesOf=(error:unknown)=>error instanceof ErpRequestError&&Array.isArray(
 
 export function SaleProductInvoiceDialog({sale,devolucao=null,initialModel=55,canManage,onClose,onChanged}:{sale:{id:string;numero:string}|null;devolucao?:ReturnInvoiceSource|null;/** 65 quando a venda já tem NFC-e (PDV). */initialModel?:55|65;canManage:boolean;onClose:()=>void;onChanged:()=>void}){
  const open=Boolean(sale||devolucao)
- const origem=devolucao?(devolucao.tipo==='devolucao_venda'?{tipo:devolucao.tipo,devolucao_id:Number(devolucao.id)}:{tipo:devolucao.tipo,compra_id:Number(devolucao.id)}):null
- const previewUrl=devolucao?`/api/erp/notas-devolucao?${devolucao.tipo==='devolucao_venda'?'devolucao_id':'compra_id'}=${devolucao.id}`:sale?`/api/erp/notas-produto/previa?venda_id=${sale.id}`:''
+ const origem=devolucao?(devolucao.tipo==='devolucao_venda'?{tipo:devolucao.tipo,devolucao_id:Number(devolucao.id)}:{tipo:devolucao.tipo,compra_id:Number(devolucao.id),...(devolucao.parcial?{parcial:devolucao.parcial}:{})}):null
+ const previewUrl=devolucao?`/api/erp/notas-devolucao?${devolucao.tipo==='devolucao_venda'?'devolucao_id':'compra_id'}=${devolucao.id}${devolucao.parcial?`&parcial=${devolucao.parcial}`:''}`:sale?`/api/erp/notas-produto/previa?venda_id=${sale.id}`:''
  const [modelo,setModelo]=useState<55|65>(initialModel),[preview,setPreview]=useState<Preview|null>(null),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false)
  const [error,setError]=useState(''),[issues,setIssues]=useState<Issue[]>([]),[message,setMessage]=useState(''),[natureza,setNatureza]=useState(''),[obs,setObs]=useState('')
  const [action,setAction]=useState<{name:Action;note:Note}|null>(null),[text,setText]=useState('')

@@ -154,11 +154,26 @@ export function situacaoAposAcaoOrcamento(acao: AcaoOrcamento): SituacaoOrcament
 export function validarCancelamentoVenda(fatos: {
   temDevolucao?: boolean; temEntrega?: boolean; temNotaAtiva?: boolean; temCobrancaAtiva?: boolean; temPagamento?: boolean
 }): Resultado {
-  if (fatos.temDevolucao) return recusa('VD-41', 'Esta venda possui devolução registrada e não pode ser cancelada diretamente. Para encerrar o saldo, use o abatimento ou aplique o crédito nas parcelas da própria venda.', { codigo: 'SALE_HAS_RETURNS', status: 409 })
-  if (fatos.temEntrega) return recusa('VD-42', 'Esta venda já possui mercadoria entregue. Registre a devolução e seu tratamento financeiro; o cancelamento direto não está disponível.', { codigo: 'SALE_HAS_DELIVERIES', status: 409 })
+  if (fatos.temDevolucao) return recusa('VD-41', 'Esta venda possui devolução registrada e não pode ser cancelada diretamente. Se ainda falta entregar parte dela, use "Cancelar o que falta". Para encerrar o saldo, use o abatimento ou aplique o crédito nas parcelas da própria venda.', { codigo: 'SALE_HAS_RETURNS', status: 409 })
+  if (fatos.temEntrega) return recusa('VD-42', 'Esta venda já possui mercadoria entregue. Registre a devolução e seu tratamento financeiro; o cancelamento direto não está disponível. Se ainda falta entregar parte dela, use "Cancelar o que falta".', { codigo: 'SALE_HAS_DELIVERIES', status: 409 })
   if (fatos.temNotaAtiva) return recusa('VD-43', 'Cancele ou exclua a nota fiscal antes de cancelar a venda.')
   if (fatos.temCobrancaAtiva) return recusa('VD-43', 'Cancele a cobrança ativa antes de cancelar a venda.')
   if (fatos.temPagamento) return recusa('VD-43', 'Venda com pagamento não pode ser cancelada sem estorno.')
+  return ok()
+}
+
+/**
+ * VD-45: cancelar o que falta vale para venda confirmada e entregue em parte, com ou sem devolução. O que já saiu fica
+ * como está. A nota de produtos cita a venda inteira, e a cobrança cita a parcela: as duas precisam ser canceladas antes.
+ */
+export function validarCancelamentoRestante(fatos: { situacao?: string; entrega?: string; desfazendo?: boolean; temNotaAtiva?: boolean; temCobrancaAtiva?: boolean; semSaldoCentavos?: number }): Resultado {
+  if (fatos.situacao !== undefined && (fatos.situacao !== 'confirmada' || fatos.entrega !== 'parcial'))
+    return recusa('VD-45', fatos.situacao === 'confirmada' && fatos.entrega === 'pendente'
+      ? 'Nada foi entregue ainda. Cancele a venda inteira.' : 'Só dá para cancelar o que falta de uma venda confirmada e entregue em parte.', { codigo: 'INVALID_STATE', status: 409 })
+  if (fatos.desfazendo) return recusa('VD-45', 'Esta venda está sendo desfeita. Conclua essa operação antes.', { codigo: 'INVALID_STATE', status: 409 })
+  if (fatos.temNotaAtiva) return recusa('VD-45', 'A nota fiscal desta venda inclui o que não foi entregue. Cancele a nota antes e emita outra depois, só com o que saiu.', { codigo: 'INVALID_STATE', status: 409 })
+  if (fatos.temCobrancaAtiva) return recusa('VD-45', 'Cancele a cobrança ativa da parcela antes de cancelar o que falta.', { codigo: 'INVALID_STATE', status: 409 })
+  if (fatos.semSaldoCentavos) return recusa('VD-45', `O cliente já pagou parte do que falta entregar: R$ ${(fatos.semSaldoCentavos / 100).toFixed(2).replace('.', ',')} a mais que o valor em aberto. Estorne o recebimento antes e registre de novo só o que ele deve.`, { codigo: 'INVALID_STATE', status: 409 })
   return ok()
 }
 
@@ -166,7 +181,7 @@ export function validarCancelamentoVenda(fatos: {
 export function validarQuantidadeDevolucao(dados: { posicao: number; quantidade: number; limite: number; ehProduto: boolean }): Resultado {
   if (dados.quantidade <= dados.limite + 1e-9) return ok()
   return recusa('VD-51', dados.ehProduto
-    ? `Item ${dados.posicao}: só ${dados.limite} unidade(s) entregue(s) ainda podem ser devolvidas. Itens não entregues: cancele a venda.`
+    ? `Item ${dados.posicao}: só ${dados.limite} unidade(s) entregue(s) ainda podem ser devolvidas. Itens não entregues: cancele a venda ou o que falta dela.`
     : `Item ${dados.posicao}: só ${dados.limite} unidade(s) ainda podem ser devolvidas.`)
 }
 

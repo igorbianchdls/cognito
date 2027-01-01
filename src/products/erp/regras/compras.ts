@@ -23,16 +23,35 @@ export function validarCancelamentoCompra(fatos: { temRecebimento?: boolean; tem
 }
 
 /**
- * CP-40, CP-41, CP-43: devolução ao fornecedor é integral, só de compra de produtos totalmente recebida, uma vez só,
- * e exige reverter créditos e renegociações antes.
+ * CP-32: cancelar o que falta vale para compra recebida em parte. O que chegou fica no estoque e na conta a pagar; o resto sai.
  */
-export function validarDevolucaoCompra(fatos: { jaDevolvida?: boolean; situacao?: string; tipoCompra?: string; temCreditosOuRenegociacoes?: boolean }): Resultado {
+export function validarCancelamentoRestanteCompra(fatos: { situacao?: string; temNotaAtiva?: boolean; semSaldoCentavos?: number }): Resultado {
+  if (fatos.situacao !== undefined && fatos.situacao !== 'parcialmente_recebida')
+    return recusa('CP-32', fatos.situacao === 'confirmada' ? 'Nada foi recebido ainda. Cancele a compra inteira.' : 'Só dá para cancelar o que falta de uma compra recebida em parte.', { codigo: 'INVALID_STATE', status: 409 })
+  if (fatos.temNotaAtiva) return recusa('CP-32', 'A nota fiscal ligada a esta compra inclui o que não chegou. Desvincule ou cancele a nota antes.', { codigo: 'INVALID_STATE', status: 409 })
+  if (fatos.semSaldoCentavos) return recusa('CP-32', semSaldoCompra(fatos.semSaldoCentavos), { codigo: 'INVALID_STATE', status: 409 })
+  return ok()
+}
+const semSaldoCompra = (centavos: number) => `Esta compra já foi paga além do que ficaria a pagar: R$ ${(centavos / 100).toFixed(2).replace('.', ',')} a mais. Estorne o pagamento antes.`
+
+/**
+ * CP-40, CP-41, CP-43: devolve-se ao fornecedor o que já chegou, no todo ou em parte, nunca mais que o recebido. Exige
+ * compra de produtos e reverter créditos e renegociações antes. Compra inteira devolvida não se devolve de novo.
+ */
+export function validarDevolucaoCompra(fatos: { jaDevolvida?: boolean; situacao?: string; tipoCompra?: string; temCreditosOuRenegociacoes?: boolean; semSaldoCentavos?: number }): Resultado {
   if (fatos.jaDevolvida) return recusa('CP-41', 'Esta compra já foi devolvida integralmente.', { codigo: 'INVALID_STATE', status: 409 })
-  if (fatos.situacao !== undefined && (fatos.situacao !== 'recebida' || fatos.tipoCompra !== 'produto')) {
-    return recusa('CP-40', 'A devolução integral exige uma compra de produtos totalmente recebida.', { codigo: 'INVALID_STATE', status: 409 })
+  if (fatos.situacao !== undefined && (!['recebida', 'parcialmente_recebida'].includes(fatos.situacao) || fatos.tipoCompra !== 'produto')) {
+    return recusa('CP-40', 'A devolução exige uma compra de produtos com mercadoria recebida.', { codigo: 'INVALID_STATE', status: 409 })
   }
   if (fatos.temCreditosOuRenegociacoes) return recusa('CP-43', 'Reverta créditos e renegociações vinculados antes de devolver a compra.', { codigo: 'INVALID_STATE', status: 409 })
+  if (fatos.semSaldoCentavos) return recusa('CP-43', semSaldoCompra(fatos.semSaldoCentavos), { codigo: 'INVALID_STATE', status: 409 })
   return ok()
+}
+
+/** CP-40: de cada item, devolve no máximo o que chegou e ainda não voltou. */
+export function validarQuantidadeDevolucaoCompra(dados: { item: string; quantidade: number; recebida: number }): Resultado {
+  return dados.quantidade <= dados.recebida + 1e-9 ? ok()
+    : recusa('CP-40', `Só ${dados.recebida} unidade(s) de ${dados.item} chegaram e ainda podem ser devolvidas.`, { codigo: 'INVALID_STATE', status: 409 })
 }
 
 /** CP-13: só compra efetiva gera conta a pagar; cotação e pedido precisam ser confirmados antes. (Antes no banco, BD-42.) */
