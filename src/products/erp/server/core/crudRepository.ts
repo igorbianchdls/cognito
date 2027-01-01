@@ -91,8 +91,13 @@ export async function changeManualFinancialTitle(client:SQLClient,tenantId:numbe
     }
     if (!Object.prototype.hasOwnProperty.call(values, 'conta_financeira_id')) {
       const activeParts=parts.filter(p=>!p.excluido_em)
-      if (new Set(activeParts.map(p=>String(p.conta_financeira_id || ''))).size > 1) fail('O título usa contas financeiras diferentes. Escolha explicitamente a conta para as novas parcelas.')
-      values.conta_financeira_id = activeParts[0]?.conta_financeira_id || null
+      // CR-08: a baixa grava a conta dela na parcela. Depois do estorno, essa conta não diz nada sobre o título; valem
+      // as contas das parcelas que nunca tiveram baixa (ou a conta única, quando todas coincidem).
+      const settled=new Set((await client.query(`SELECT DISTINCT ${column}::text AS id FROM erp.pagamentos WHERE empresa_id=$1 AND ${column}=ANY($2::bigint[])`,[tenantId,activeParts.map(p=>p.id)])).rows.map(row=>String(row.id)))
+      const accounts=(list:typeof activeParts)=>[...new Set(list.map(p=>p.conta_financeira_id || null).map(value=>value===null?null:String(value)))]
+      const all=accounts(activeParts), untouched=accounts(activeParts.filter(p=>!settled.has(String(p.id))))
+      if (untouched.length > 1) fail('O título usa contas financeiras diferentes. Escolha explicitamente a conta para as novas parcelas.')
+      values.conta_financeira_id = all.length===1 ? all[0] : untouched[0] ?? null
     }
   }
   await financialPeriod(client,tenantId,current)

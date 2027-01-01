@@ -2,11 +2,12 @@ import { runQuery } from '@/lib/postgres'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { erpDateSchema } from '@/products/erp/shared/erpTransport'
 import { cashAllocationSql } from '../financeiro/cashReport'
-import { accrualAllocationSql, cmvSql } from '../relatorios/financialReports'
+import { accrualAllocationSql, cmvSql, settlementAdjustmentsSql } from '../relatorios/financialReports'
 
 // DRE estruturada (Fase 2A): os 9 grupos fixos da empresa, categorias financeiras dentro deles e subtotais.
 // Competência: títulos pela data de competência (rateios, renegociações e devoluções de venda, como no
-// "Resultado por competência"). Mercadoria comprada para o estoque não é despesa: só o CMV entra (CO-06). Caixa: pagamentos pela data, com estornos na própria data.
+// "Resultado por competência"). Mercadoria comprada para o estoque não é despesa: só o CMV entra (CO-06).
+// Juros, multa, desconto e taxa da baixa entram no resultado financeiro, na data da baixa (CO-07). Caixa: pagamentos pela data, com estornos na própria data.
 // Valores com sinal: receita positiva, despesa negativa. Categorias "Não entra na DRE" ficam de fora; categorias
 // sem grupo aparecem em "Não classificado" e entram no lucro líquido (o total sempre fecha com o período).
 
@@ -30,7 +31,8 @@ const NOT_CLASSIFIED = { codigo: 0, nome: 'Não classificado', natureza: 'nao_cl
 
 function rowsSql(view: DreView) {
   // Linhas por mês e categoria (com a categoria-pai, quando houver) e o código do grupo da DRE:
-  // -1 = não entra na DRE, 0 = não classificado; devoluções de venda vão para as deduções (2).
+  // -1 = não entra na DRE, 0 = não classificado; devoluções de venda vão para as deduções (2) e juros, multas e
+  // descontos das baixas para o resultado financeiro (7).
   const join = `LEFT JOIN erp.categorias c ON c.empresa_id = $1 AND c.id = l.categoria_id
     LEFT JOIN erp.categorias pai ON pai.empresa_id = $1 AND pai.id = c.categoria_pai_id
     LEFT JOIN erp.dre_grupos g ON g.empresa_id = $1 AND g.id = c.dre_grupo_id`
@@ -49,7 +51,7 @@ function rowsSql(view: DreView) {
     ${select}`
   return `${accrualAllocationSql()},
     linhas AS (SELECT date_trunc('month', alocado.data)::date AS mes, alocado.categoria_id, alocado.rotulo,
-      CASE WHEN alocado.fora THEN -1 WHEN alocado.rotulo IS NOT NULL THEN 2 END AS grupo_fixo,
+      alocado.grupo AS grupo_fixo,
       CASE WHEN alocado.tipo = 'receita' THEN alocado.valor ELSE -alocado.valor END AS valor, alocado.tipo FROM alocado
       UNION ALL
       -- CMV: custo das saídas de estoque das vendas (Fase 2D), no grupo de custos.
@@ -164,7 +166,7 @@ export async function dreReport(tenantId: number, input: { inicio: string; fim: 
 }
 
 // Lançamentos de uma categoria (e das subcategorias dela) no período, para o detalhamento da DRE.
-export async function dreEntries(tenantId: number, input: { inicio: string; fim: string; visao?: string; categoriaId?: number | null; devolucoes?: boolean }) {
+export async function dreEntries(tenantId: number, input: { inicio: string; fim: string; visao?: string; categoriaId?: number | null; devolucoes?: boolean; baixas?: 'receber' | 'pagar' | null }) {
   const view: DreView = input.visao === 'caixa' ? 'caixa' : 'competencia'
   if (!erpDateSchema.safeParse(input.inicio).success || !erpDateSchema.safeParse(input.fim).success || input.inicio > input.fim)
     throw new ErpDomainError('VALIDATION_ERROR', 'Informe um período válido.', 422)
@@ -173,6 +175,19 @@ export async function dreEntries(tenantId: number, input: { inicio: string; fim:
     `SELECT d.data_devolucao::text AS data, 'Devolução ' || d.numero AS descricao, e.nome AS pessoa, -d.valor_total AS valor, 'devolucao' AS origem, d.id::text AS id
      FROM erp.devolucoes d JOIN erp.entidades e ON e.empresa_id = d.empresa_id AND e.id = d.cliente_id
      WHERE d.empresa_id = $1 AND d.data_devolucao BETWEEN $2::date AND $3::date ORDER BY d.data_devolucao, d.id LIMIT 300`, params.slice(0, 3))
+  // Diferença entre o dinheiro e o valor abatido do título em cada baixa (CO-07).
+  if (input.baixas) return runQuery(
+    `SELECT j.data::text AS data, coalesce(cr.descricao, cp.descricao) AS descricao, coalesce(cli.nome, forn.nome) AS pessoa,
+       (CASE WHEN j.lado = 'receber' THEN j.valor ELSE -j.valor END)::numeric(18,2) AS valor,
+       CASE WHEN j.estorno THEN 'estorno' ELSE j.lado END AS origem, coalesce(cr.id, cp.id)::text AS id
+     FROM (${settlementAdjustmentsSql()}) j
+     LEFT JOIN erp.contas_receber_parcelas rp ON j.lado = 'receber' AND rp.empresa_id = $1 AND rp.id = j.parcela_id
+     LEFT JOIN erp.contas_receber cr ON cr.empresa_id = rp.empresa_id AND cr.id = rp.conta_receber_id
+     LEFT JOIN erp.entidades cli ON cli.empresa_id = $1 AND cli.id = cr.cliente_id
+     LEFT JOIN erp.contas_pagar_parcelas pp ON j.lado = 'pagar' AND pp.empresa_id = $1 AND pp.id = j.parcela_id
+     LEFT JOIN erp.contas_pagar cp ON cp.empresa_id = pp.empresa_id AND cp.id = pp.conta_pagar_id
+     LEFT JOIN erp.entidades forn ON forn.empresa_id = $1 AND forn.id = cp.fornecedor_id
+     WHERE j.lado = $4 ORDER BY j.data, j.id LIMIT 300`, [...params.slice(0, 3), input.baixas])
   // Categoria pedida e subcategorias dela; sem categoria ($4 nulo) = lançamentos sem categoria.
   const inCategory = (column: string) => `(CASE WHEN $4::bigint IS NULL THEN ${column} IS NULL ELSE ${column} IN (
     SELECT id FROM erp.categorias WHERE empresa_id = $1 AND (id = $4 OR categoria_pai_id = $4)) END)`

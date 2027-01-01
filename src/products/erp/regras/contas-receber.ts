@@ -64,8 +64,10 @@ export function validarDataBaixa(dados: { data: string; hoje: string }): Resulta
 /**
  * CR-23: o abatimento de uma devolução não é dinheiro e não se estorna sozinho: a mercadoria já voltou, e o estorno
  * recriaria a dívida do cliente.
+ * CR-24: a parcela renegociada passou o saldo dela para o acordo; é preciso reverter o acordo antes de mexer nas baixas.
  */
-export function validarEstorno(dados: { origem?: string | null }): Resultado {
+export function validarEstorno(dados: { origem?: string | null; acordo?: string | null }): Resultado {
+  if (dados.acordo) return recusa('CR-24', `Esta parcela foi renegociada em "${dados.acordo}". Reverta o acordo antes de estornar a baixa.`, { codigo: 'INVALID_STATE', status: 409 })
   return dados.origem !== 'devolucao' ? ok()
     : recusa('CR-23', 'Este lançamento é o abatimento de uma devolução e não pode ser estornado: a mercadoria já voltou e a dívida reapareceria. Se o cliente ficou com a mercadoria, registre uma nova venda.', { codigo: 'INVALID_STATE', status: 409 })
 }

@@ -64,18 +64,19 @@ export async function adjustSaleCommissions(client: Query, input: AdjustmentInpu
     let left = reduction
     for (const part of parts) {
       const cut = Math.min(left, cents(part.valor)), next = cents(part.valor) - cut
+      // O ::numeric é necessário: em "$3=0" o Postgres deduz inteiro e recusa valores com centavos.
       if (cut) await client.query(`UPDATE erp.contas_pagar_parcelas SET
-        valor=CASE WHEN $3=0 THEN valor ELSE $3 END,
-        valor_bruto=CASE WHEN $3=0 THEN valor_bruto ELSE $3 END,
-        valor_liquido=CASE WHEN $3=0 THEN valor_liquido ELSE $3 END,
-        status=CASE WHEN $3=0 THEN 'cancelado' ELSE status END,atualizado_por=$4
+        valor=CASE WHEN $3::numeric=0 THEN valor ELSE $3::numeric END,
+        valor_bruto=CASE WHEN $3::numeric=0 THEN valor_bruto ELSE $3::numeric END,
+        valor_liquido=CASE WHEN $3::numeric=0 THEN valor_liquido ELSE $3::numeric END,
+        status=CASE WHEN $3::numeric=0 THEN 'cancelado' ELSE status END,atualizado_por=$4
         WHERE empresa_id=$1 AND id=$2`, [input.tenantId, part.id, amount(next), input.actorId])
       left -= cut
     }
-    await client.query(`UPDATE erp.contas_pagar SET valor_total=CASE WHEN $3=0 THEN valor_total ELSE $3 END,
-      status=CASE WHEN $3=0 THEN 'cancelado' ELSE status END,
-      cancelado_em=CASE WHEN $3=0 THEN now() ELSE cancelado_em END,
-      motivo_cancelamento=CASE WHEN $3=0 THEN $5 ELSE motivo_cancelamento END,atualizado_por=$4
+    await client.query(`UPDATE erp.contas_pagar SET valor_total=CASE WHEN $3::numeric=0 THEN valor_total ELSE $3::numeric END,
+      status=CASE WHEN $3::numeric=0 THEN 'cancelado' ELSE status END,
+      cancelado_em=CASE WHEN $3::numeric=0 THEN now() ELSE cancelado_em END,
+      motivo_cancelamento=CASE WHEN $3::numeric=0 THEN $5 ELSE motivo_cancelamento END,atualizado_por=$4
       WHERE empresa_id=$1 AND id=$2`, [input.tenantId,titleId,amount(nextTotal),input.actorId,input.motivo])
     await client.query(`INSERT INTO erp.contas_pagar_eventos(empresa_id,conta_pagar_id,evento,dados,criado_por)
       VALUES($1,$2,'comissao_ajustada',$3::jsonb,$4)`, [input.tenantId,titleId,JSON.stringify({ venda_id:input.saleId,motivo:input.motivo,valor_anterior:amount(cents(title.valor_total)),reducao:amount(reduction),valor_ativo:amount(nextTotal) }),input.actorId])

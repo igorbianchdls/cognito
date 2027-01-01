@@ -146,7 +146,18 @@ export const stockPurchaseShareSql = (conta: string) => `coalesce((
  * sem títulos cancelados, previsões ou títulos gerados por renegociação; encargos e descontos de
  * renegociações entram na data do acordo, na categoria de ajuste. A mercadoria comprada para o estoque sai
  * marcada com `fora` (não entra no resultado; ver stockPurchaseShareSql).
+ * CO-07: juros, multa, desconto e taxa informados na baixa entram na data da baixa, no grupo 7 (resultado financeiro);
+ * o estorno anula na mesma data. Abatimento e crédito de devolução não são dinheiro e ficam de fora.
+ * `grupo` fixa o grupo da DRE das linhas sem categoria (nulo = o grupo vem da categoria).
  */
+export const settlementAdjustmentsSql = () => `SELECT p.id, p.tipo AS lado, p.data_pagamento AS data, p.estorno_de_pagamento_id IS NOT NULL AS estorno,
+    CASE WHEN p.tipo = 'receber' THEN p.conta_receber_parcela_id ELSE p.conta_pagar_parcela_id END AS parcela_id,
+    (p.valor_liquido - p.valor) * CASE WHEN p.estorno_de_pagamento_id IS NULL THEN 1 ELSE -1 END AS valor
+  FROM erp.pagamentos p
+  WHERE p.empresa_id = $1 AND p.excluido_em IS NULL AND p.data_pagamento BETWEEN $2::date AND $3::date
+    AND p.valor_liquido <> p.valor AND p.devolucao_id IS NULL
+    AND NOT EXISTS (SELECT 1 FROM erp.pagamentos original WHERE original.empresa_id = p.empresa_id AND original.id = p.estorno_de_pagamento_id AND original.devolucao_id IS NOT NULL)`
+export const SETTLEMENT_LABELS = { receber: 'Juros, multas e descontos em recebimentos', pagar: 'Juros, multas e descontos em pagamentos' } as const
 export const accrualAllocationSql = () => `WITH titulos AS (
   SELECT 'receita'::text AS tipo, 'receber'::text AS lado, c.id, c.data_competencia, c.valor_total, c.categoria_id, 0::numeric AS parte_estoque
   FROM erp.contas_receber c
@@ -168,17 +179,21 @@ partes AS (
     AND ((t.lado = 'receber' AND r.conta_receber_id = t.id) OR (t.lado = 'pagar' AND r.conta_pagar_id = t.id))
 ),
 alocado AS (
-  SELECT tipo, data_competencia AS data, categoria_id, valor - estoque AS valor, NULL::text AS rotulo, false AS fora FROM partes WHERE valor <> estoque
+  SELECT tipo, data_competencia AS data, categoria_id, valor - estoque AS valor, NULL::text AS rotulo, false AS fora, NULL::int AS grupo FROM partes WHERE valor <> estoque
   UNION ALL
-  SELECT tipo, data_competencia, NULL::bigint, estoque, 'Compras para estoque', true FROM partes WHERE estoque <> 0
+  SELECT tipo, data_competencia, NULL::bigint, estoque, 'Compras para estoque', true, -1 FROM partes WHERE estoque <> 0
   UNION ALL
-  SELECT CASE WHEN a.lado = 'receber' THEN 'receita' ELSE 'despesa' END, a.data_acordo, a.categoria_ajuste_id, a.encargos - a.desconto, NULL::text, false
+  SELECT CASE WHEN a.lado = 'receber' THEN 'receita' ELSE 'despesa' END, a.data_acordo, a.categoria_ajuste_id, a.encargos - a.desconto, NULL::text, false, NULL::int
   FROM erp.renegociacoes a
   WHERE a.empresa_id = $1 AND a.status = 'efetivada' AND a.data_acordo BETWEEN $2::date AND $3::date AND (a.encargos <> 0 OR a.desconto <> 0)
   UNION ALL
   -- Devoluções de venda reduzem a receita na data da devolução.
-  SELECT 'receita', d.data_devolucao, NULL::bigint, -d.valor_total, 'Devoluções de vendas', false
+  SELECT 'receita', d.data_devolucao, NULL::bigint, -d.valor_total, 'Devoluções de vendas', false, 2
   FROM erp.devolucoes d WHERE d.empresa_id = $1 AND d.data_devolucao BETWEEN $2::date AND $3::date
+  UNION ALL
+  SELECT CASE WHEN j.lado = 'receber' THEN 'receita' ELSE 'despesa' END, j.data, NULL::bigint, j.valor,
+    CASE WHEN j.lado = 'receber' THEN '${SETTLEMENT_LABELS.receber}' ELSE '${SETTLEMENT_LABELS.pagar}' END, false, 7
+  FROM (${settlementAdjustmentsSql()}) j
 )`
 export const accrualResultSql = () => `${accrualAllocationSql()}
 SELECT date_trunc('month', alocado.data)::date AS competencia, coalesce(alocado.rotulo, categorias.nome, 'Sem categoria') AS categoria, alocado.tipo,
