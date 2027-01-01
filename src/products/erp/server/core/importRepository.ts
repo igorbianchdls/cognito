@@ -39,6 +39,15 @@ function decimal(value: unknown) {
   return parsed
 }
 
+/** Coluna de sim ou não, só quando veio preenchida. */
+function flag(row: Record<string, unknown>, key: string) {
+  const value = normalizeKey(String(first(row, [key])))
+  if (!value) return {}
+  if (['sim', 's', 'true', '1'].includes(value)) return { [key]: 'sim' }
+  if (['nao', 'n', 'false', '0'].includes(value)) return { [key]: 'nao' }
+  throw new ErpDomainError('VALIDATION_ERROR', `Preencha ${key} com sim ou nao.`, 422)
+}
+
 function mapImportValues(type: ImportType, original: Record<string, unknown>) {
   const row = normalizeRow(original)
   if (type === 'clientes') {
@@ -68,6 +77,8 @@ function mapImportValues(type: ImportType, original: Record<string, unknown>) {
       sku: first(row, ['sku', 'codigo', 'codigo_produto']),
       preco: decimal(first(row, ['preco', 'preco_venda', 'valor'])),
       categoria: first(row, ['categoria']),
+      ...flag(row, 'controla_lote'),
+      ...flag(row, 'controla_serie'),
     }
   }
   return {

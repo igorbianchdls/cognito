@@ -15,6 +15,7 @@ const businessRecord=z.object({
   valor_total:info('Valor bruto/original em reais.'),saldo:info('Saldo atualmente pendente em reais, após efeitos financeiros.'),
   conta_id:info('ID do título financeiro; editar/excluir/efetivar usam este ID, não o id da parcela.'),
   valor_pago:info('Dinheiro registrado; outros abatimentos podem reduzir saldo sem compor este campo.'),
+  valor_devolvido:info('Valor das devoluções em reais. Na venda, soma das devoluções registradas; na parcela, parte quitada por abatimento de devolução, sem dinheiro.'),
   tipo_lancamento:info('previsao é expectativa; efetivo é lançamento confirmado.'),
   origem:info('Origem manual/venda/compra/recorrência; identifica quando edição/exclusão manual não é permitida.'),
   fiscal_status:info('Situação fiscal da venda, separada da confirmação e do atendimento de estoque.'),

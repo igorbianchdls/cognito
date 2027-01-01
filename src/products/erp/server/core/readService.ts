@@ -23,7 +23,7 @@ const fields: Record<string, string[]> = {
   pedidos: ['id','numero','cliente','data','total','status','tipo_documento','atendimento_status','fiscal_status'],
   'pedidos-compra': ['id','numero','fornecedor','data','total','status'],
   'contas-a-pagar': ['id','conta_id','descricao','fornecedor','parcela','vencimento','valor','valor_pago','saldo','status','tipo_lancamento'],
-  'contas-a-receber': ['id','conta_id','descricao','cliente','parcela','vencimento','valor','valor_pago','saldo','status'],
+  'contas-a-receber': ['id','conta_id','descricao','cliente','parcela','vencimento','valor','valor_pago','valor_devolvido','saldo','status'],
 }
 /** Search text for ILIKE, with its wildcards taken literally. */
 const likeText=(text?:string)=>text?.trim()?text.trim().replace(/[\\%_]/g,match=>'\\'+match):null
@@ -100,7 +100,7 @@ export const erpReadService = {
   async sale(tenantId: number, id: number) {
     const result = await getErpSaleDetails(tenantId, id)
     return {
-      sale: {...pickFields(result.sale, ['id','numero','cliente_id','cliente_nome','data_venda','status','situacao','validade_em','previsao_entrega','tipo_documento','atendimento_status','fiscal_status','venda_origem_id','vendedor_id','tabela_preco_id','transportadora_id','modalidade_frete','volumes','peso_bruto','peso_liquido','subtotal','tipo_desconto','desconto','frete','total','versao','observacoes','observacoes_pagamento']),data_vencimento:result.installments[0]?.data_vencimento},
+      sale: {...pickFields(result.sale, ['id','numero','cliente_id','cliente_nome','data_venda','status','situacao','validade_em','previsao_entrega','tipo_documento','atendimento_status','fiscal_status','venda_origem_id','vendedor_id','local_estoque_id','tabela_preco_id','transportadora_id','modalidade_frete','volumes','peso_bruto','peso_liquido','subtotal','tipo_desconto','desconto','frete','total','versao','observacoes','observacoes_pagamento']),data_vencimento:result.installments[0]?.data_vencimento},
       items: result.items.slice(0, 100).map(item => pickFields(item, ['id','tipo','item_id','descricao','quantidade','valor_unitario','desconto','total','quantidade_atendida'])),
       totalItems: result.items.length, itemsTruncated: result.items.length > 100,
       installments: result.installments.slice(0,48).map(item=>pickFields(item,['numero_parcela','descricao','data_vencimento','valor','conta_financeira_id','metodo_pagamento_id'])), installmentsTruncated:result.installments.length>48,

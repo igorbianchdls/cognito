@@ -50,6 +50,8 @@ export async function proposalReferences(tenantId:number,proposal:Proposal,clien
   const purchase=proposal.tipo==='compra'||proposal.tipo==='editar_compra',role=purchase?'eh_fornecedor':'eh_cliente'
   const customer=await query(`SELECT id::text,nome FROM erp.entidades WHERE empresa_id=$1 AND id=$2 AND ${role} AND ativo AND excluido_em IS NULL`,[tenantId,purchase?data.fornecedor_id:data.cliente_id])
   if (!customer[0]) throw new PluginError('INVALID_REFERENCE','Escolha um cliente ou fornecedor ativo desta empresa.')
+  if(!purchase&&data.local_estoque_id&&!(await query('SELECT id::text,nome FROM erp.locais_estoque WHERE empresa_id=$1 AND id=$2 AND ativo AND permite_venda AND excluido_em IS NULL',[tenantId,data.local_estoque_id]))[0])
+    throw new PluginError('INVALID_REFERENCE','Escolha um local de estoque ativo que permita venda (buscar_apoio tipo locais-estoque).')
   const commercialItems=data.itens as {tipo:string;item_id:number}[]
   const products=commercialItems.filter(item=>item.tipo==='produto').map(item=>item.item_id)
   const services=commercialItems.filter(item=>item.tipo==='servico').map(item=>item.item_id)

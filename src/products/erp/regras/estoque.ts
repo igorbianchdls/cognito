@@ -23,6 +23,53 @@ export function validarReservaEstoque(dados: { produto: string; disponivel: numb
     : recusa('ES-10', `Estoque disponível insuficiente para ${dados.produto}. Disponível: ${dados.disponivel}.`, { codigo: 'STOCK_OPERATION_INVALID' })
 }
 
+export type LinhaReserva = { id: string; produtoId: number; produto: string; quantidade: number; permiteNegativo: boolean }
+export type LocalVenda = { id: number; nome: string; disponivel: Record<number, number> }
+
+/**
+ * ES-13: de que local sai cada linha da venda. `locais` vem na ordem de preferência (o padrão primeiro); com o local
+ * escolhido na venda, vem só ele.
+ * 1. O primeiro local que atende a venda inteira. 2. Senão, cada linha sai inteira do primeiro local que a atende.
+ * Uma linha nunca é dividida sozinha entre locais: a recusa diz quanto há em cada um.
+ */
+export function escolherLocaisDaVenda(dados: { linhas: LinhaReserva[]; locais: LocalVenda[] }): { resultado: Resultado; locais: Map<string, number> } {
+  const quatro = (valor: number) => Number(valor.toFixed(4))
+  const { linhas, locais } = dados
+  const escolhidos = new Map<string, number>()
+  const pedido = new Map<number, number>()
+  for (const linha of linhas) pedido.set(linha.produtoId, quatro((pedido.get(linha.produtoId) ?? 0) + linha.quantidade))
+  const unico = locais.find(local => [...pedido].every(([produto, quantidade]) => (local.disponivel[produto] ?? 0) >= quantidade))
+  if (unico) {
+    for (const linha of linhas) escolhidos.set(linha.id, unico.id)
+    return { resultado: ok(), locais: escolhidos }
+  }
+  const resta = new Map(locais.map(local => [local.id, { ...local.disponivel }]))
+  // As maiores primeiro: uma linha pequena não ocupa o único local em que a grande cabe.
+  for (const linha of [...linhas].sort((a, b) => b.quantidade - a.quantidade)) {
+    const local = locais.find(item => (resta.get(item.id)![linha.produtoId] ?? 0) >= linha.quantidade) ?? (linha.permiteNegativo ? locais[0] : undefined)
+    if (!local) {
+      const comSaldo = locais.filter(item => (item.disponivel[linha.produtoId] ?? 0) > 0)
+      const total = quatro(comSaldo.reduce((soma, item) => soma + item.disponivel[linha.produtoId], 0))
+      if (comSaldo.length < 2) return { resultado: validarReservaEstoque({ produto: linha.produto, disponivel: total, quantidade: Infinity }), locais: escolhidos }
+      const porLocal = comSaldo.map(item => `${item.nome}: ${quatro(item.disponivel[linha.produtoId])}`).join('; ')
+      const falta = total < pedido.get(linha.produtoId)!
+      return { resultado: recusa('ES-13', `Estoque disponível insuficiente para ${linha.produto}${falta ? '' : ' em um único local'}. Disponível: ${total} (${porLocal}).${falta ? '' : ' Transfira entre os locais ou separe o item em linhas que caibam em cada local.'}`, { codigo: 'STOCK_OPERATION_INVALID' }), locais: escolhidos }
+    }
+    escolhidos.set(linha.id, local.id)
+    resta.get(local.id)![linha.produtoId] = quatro((resta.get(local.id)![linha.produtoId] ?? 0) - linha.quantidade)
+  }
+  return { resultado: ok(), locais: escolhidos }
+}
+
+/** ES-25: lote, validade e número de série só valem para produto com esse controle ligado; senão o dado se perderia sem aviso. */
+export function validarRastreio(dados: { produto: string; controlaLote: boolean; controlaSerie: boolean; lote?: string | null; validade?: string | null; series?: string[] | null }): Resultado {
+  if ((dados.lote?.trim() || dados.validade) && !dados.controlaLote)
+    return recusa('ES-25', `O produto ${dados.produto} não controla lote e validade. Ligue o controle no cadastro do produto ou registre sem lote.`, { codigo: 'STOCK_TRACKING_DISABLED' })
+  if (dados.series?.length && !dados.controlaSerie)
+    return recusa('ES-25', `O produto ${dados.produto} não controla número de série. Ligue o controle no cadastro do produto ou registre sem os números.`, { codigo: 'STOCK_TRACKING_DISABLED' })
+  return ok()
+}
+
 /**
  * ES-06: custo médio depois de um movimento (custo médio ponderado móvel).
  * - Saída: o custo médio não muda (a saída sai pelo custo médio atual).

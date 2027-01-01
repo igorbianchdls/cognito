@@ -40,3 +40,7 @@ export function financialCompositionBulkSql(financialSide: 'receber' | 'pagar', 
     ) composicao`
 }
 
+
+/** Parte da parcela quitada por devolução (abatimento, sem dinheiro). A composição a soma em `dinheiro`, porque também baixa o saldo. */
+export const returnedAmountSql = (installmentAlias = 'parcelas') => `COALESCE((SELECT sum(p.valor) FROM erp.pagamentos p WHERE p.empresa_id=${installmentAlias}.empresa_id AND p.conta_receber_parcela_id=${installmentAlias}.id
+    AND p.origem='devolucao' AND p.valor_liquido=0 AND p.estorno_de_pagamento_id IS NULL AND p.estornado_em IS NULL AND p.excluido_em IS NULL),0)`

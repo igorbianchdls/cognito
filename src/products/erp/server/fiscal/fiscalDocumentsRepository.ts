@@ -70,10 +70,11 @@ export async function buildAccountantPackage(company:number,month:string){
  context(company)
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw new ErpDomainError('VALIDATION_ERROR','Mês inválido (use AAAA-MM).',422)
  const start=`${month}-01`
+ // O mês é o do Brasil: nota emitida às 21h do último dia já é o dia seguinte em UTC, mas continua neste mês.
  const notes=await runQuery<Row>(`SELECT n.id,n.tipo,n.direcao,n.finalidade,n.modo_operacao,n.numero,n.serie,n.status,n.chave_acesso,n.protocolo,n.valor_total,n.natureza_operacao,${date} AS data,to_char(${date} AT TIME ZONE 'America/Sao_Paulo','YYYY-MM-DD') AS data_local,
    COALESCE(e.nome,n.destinatario_snapshot->>'nome') AS contraparte,COALESCE(e.documento,n.destinatario_documento) AS documento
   FROM erp.notas_fiscais n LEFT JOIN erp.entidades e ON e.empresa_id=n.empresa_id AND e.id=n.entidade_id
-  WHERE n.empresa_id=$1 AND n.excluido_em IS NULL${await noteScope(null,'n')} AND n.status IN ('emitida','cancelada') AND ${date}>=$2::date AND ${date}<($2::date+interval '1 month')
+  WHERE n.empresa_id=$1 AND n.excluido_em IS NULL${await noteScope(null,'n')} AND n.status IN ('emitida','cancelada') AND ${date}>=(($2::date)::timestamp AT TIME ZONE 'America/Sao_Paulo') AND ${date}<(($2::date+interval '1 month')::timestamp AT TIME ZONE 'America/Sao_Paulo')
   ORDER BY n.tipo,${date},n.id LIMIT 3000`,[company,start])
  const files:Record<string,Uint8Array>={},missing:string[]=[]
  for(const note of notes){
@@ -88,7 +89,7 @@ export async function buildAccountantPackage(company:number,month:string){
   if(!found)missing.push(label(note))
  }
  const disables=await runQuery<Row>(`SELECT modelo,serie,numero_inicial,numero_final,protocolo,xml,concluida_em FROM erp.inutilizacoes_nfe
-  WHERE empresa_id=$1 AND status='concluida' AND concluida_em>=$2::date AND concluida_em<($2::date+interval '1 month') ORDER BY concluida_em`,[company,start])
+  WHERE empresa_id=$1 AND status='concluida' AND concluida_em>=(($2::date)::timestamp AT TIME ZONE 'America/Sao_Paulo') AND concluida_em<(($2::date+interval '1 month')::timestamp AT TIME ZONE 'America/Sao_Paulo') ORDER BY concluida_em`,[company,start])
  for(const item of disables)if(item.xml)files[`inutilizacoes/inutilizacao-${item.modelo}-${item.serie??'padrao'}-${item.numero_inicial}-${item.numero_final}.xml`]=strToU8(String(item.xml))
  const header=['tipo','direcao','finalidade','modo','numero','serie','situacao','data','chave_acesso','protocolo','natureza_operacao','contraparte','documento','valor_total']
  const lines=notes.map(note=>[note.tipo,note.direcao,note.finalidade,note.modo_operacao,note.numero,note.serie,note.status,note.data_local,note.chave_acesso,note.protocolo,

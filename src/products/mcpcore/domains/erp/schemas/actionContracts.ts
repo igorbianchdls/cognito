@@ -10,6 +10,8 @@ import {serviceInvoiceInputSchema,simulationScenarioSchema,serviceInvoiceTotals,
 // Produtos com lote/série: lote e validade na entrada (na saída, o lote preferido; sem ele vale o que vence antes) e números de série.
 const lotFields={lote:z.string().trim().min(1).max(60).optional(),validade:requiredDate.optional(),series:z.array(z.string().trim().min(1).max(80)).min(1).max(1000).optional()}
 
+const trackingFields={controla_lote:z.enum(['sim','nao']).optional(),controla_serie:z.enum(['sim','nao']).optional()}
+
 const name = z.string().trim().min(1).max(200)
 const money = z.number().finite().min(0).max(100000000).multipleOf(0.01)
 // Venda e orçamento compartilham o contrato com a edição (preço opcional, vendedor, tabela e transporte).
@@ -51,7 +53,7 @@ export const proposalSchema = z.discriminatedUnion('tipo', [
     .refine(d=>Number(Boolean(d.produto_id))+Number(Boolean(d.servico_id))===1,'Escolha um produto ou um serviço.')
     .refine(d=>!d.data_fim||d.data_fim>=d.data_inicio,'Fim anterior ao início do contrato.')}).strict(),
   z.object({tipo:z.literal('produto'),dados:z.object({nome:name,sku:z.string().trim().max(60).optional(),preco:money,
-    controla_estoque:z.enum(['sim','nao']).default('sim')}).strict()}).strict(),
+    controla_estoque:z.enum(['sim','nao']).default('sim'),...trackingFields}).strict()}).strict(),
   z.object({tipo:z.literal('orcamento'),dados:commercial}).strict(),
   z.object({tipo:z.literal('venda'),dados:commercial}).strict(),
   z.object({tipo:z.literal('editar_cliente'),dados:z.object({registro_id:z.number().int().positive(),nome:name.optional(),
@@ -63,7 +65,7 @@ export const proposalSchema = z.discriminatedUnion('tipo', [
     .refine(d=>Object.keys(d).length>1,'Informe ao menos uma alteração.')
     .refine(d=>d.bloqueio_comercial!==true||!!d.bloqueio_motivo,'Informe o motivo do bloqueio comercial.')}).strict(),
   z.object({tipo:z.literal('editar_produto'),dados:z.object({registro_id:z.number().int().positive(),nome:name.optional(),
-    sku:z.string().trim().max(60).optional(),preco:money.optional(),controla_estoque:z.enum(['sim','nao']).optional(),status:z.enum(['ativo','pausado']).optional()}).strict()
+    sku:z.string().trim().max(60).optional(),preco:money.optional(),controla_estoque:z.enum(['sim','nao']).optional(),...trackingFields,status:z.enum(['ativo','pausado']).optional()}).strict()
     .refine(d=>Object.keys(d).length>1,'Informe ao menos uma alteração.')}).strict(),
   z.object({tipo:z.literal('confirmar_venda'),dados:z.object({registro_id:z.number().int().positive(),liberar_credito_motivo:z.string().trim().min(3).max(500).optional().describe('Só quando a venda passar do limite de crédito do cliente e o usuário (do financeiro) pedir para liberar.'),
     entregar_depois:z.boolean().optional().describe('true só quando o usuário disser que vai entregar os produtos em outro dia: reserva agora, e a baixa no estoque é em atender_venda. Sem isso, o estoque baixa ao confirmar.')}).strict()}).strict(),

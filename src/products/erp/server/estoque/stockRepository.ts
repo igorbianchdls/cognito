@@ -1,7 +1,7 @@
 import type { OperationFilterOptions, OperationKpiOptions } from '../core/operationPagination'
 import { validarEntrega } from '../../regras/vendas'
 import { exigirRegra } from '../core/exigirRegra'
-import { validarDataMovimento, validarReservaEstoque, validarSaidaEstoque, custoMedioApos } from '../../regras/estoque'
+import { validarDataMovimento, validarReservaEstoque, validarSaidaEstoque, custoMedioApos, escolherLocaisDaVenda, validarRastreio, type LinhaReserva } from '../../regras/estoque'
 import { runQuery, runErpSystemEffects, withTransaction, type SQLClient } from '@/lib/postgres'
 import type { ErpOperationListInput, ErpOperationPage } from '@/products/erp/server/core/operationsRepository'
 import { assertErpPeriodOpen } from '@/products/erp/server/contabilidade/periodRepository'
@@ -159,7 +159,7 @@ async function lockStockBalance(
 ) {
   await stockLock(client, tenantId)
   const productResult = await client.query(
-    `SELECT id, nome, controla_estoque, permite_estoque_negativo
+    `SELECT id, nome, controla_estoque, permite_estoque_negativo, controla_lote, controla_serie
      FROM erp.produtos
      WHERE empresa_id = $1 AND id = $2 AND ($3 OR (ativo AND excluido_em IS NULL))`,
     [tenantId, produtoId, historical],
@@ -227,6 +227,8 @@ export async function applyStockMovement(
     input.localEstoqueId,
     input.historical,
   )
+  exigirRegra(validarRastreio({ produto: String(product.nome), controlaLote: Boolean(product.controla_lote), controlaSerie: Boolean(product.controla_serie),
+    lote: input.lote, validade: input.validade, series: input.series }))
   const currentQuantity = Number(balance.quantidade_fisica || 0)
   const currentAverage = Number(balance.custo_medio || 0)
   const movementQuantity = Number(input.quantidade.toFixed(4))
@@ -365,6 +367,26 @@ export async function createFinalStockDocument(
   return { id: documentId }
 }
 
+/** ES-13: local de saída de cada linha. Sem local na venda, procura o saldo nos locais que permitem venda, com o padrão primeiro. */
+async function chooseSaleLocations(client: Pick<SQLClient, 'query'>, input: ActorInput, saleLocation: number | null, lines: LinhaReserva[]) {
+  if (!lines.length) return new Map<string, number>()
+  if (saleLocation) await resolveStockLocation(client, { ...input, localEstoqueId: saleLocation, use: 'venda' })
+  const query = () => client.query(
+    `SELECT id, nome FROM erp.locais_estoque
+     WHERE empresa_id = $1 AND ativo AND permite_venda AND excluido_em IS NULL AND ($2::bigint IS NULL OR id = $2)
+     ORDER BY padrao DESC, id`, [input.tenantId, saleLocation])
+  let locations = (await query()).rows
+  // Empresa sem nenhum local de venda: cria o padrão, ou explica por que o que existe não serve.
+  if (!locations.length) { await resolveStockLocation(client, { ...input, use: 'venda' }); locations = (await query()).rows }
+  const balances = (await client.query(
+    `SELECT local_estoque_id, produto_id, quantidade_fisica - quantidade_reservada AS disponivel FROM erp.saldos_estoque
+     WHERE empresa_id = $1 AND produto_id = ANY($2::bigint[])`, [input.tenantId, [...new Set(lines.map(line => line.produtoId))]])).rows
+  const chosen = escolherLocaisDaVenda({ linhas: lines, locais: locations.map(location => ({ id: Number(location.id), nome: String(location.nome),
+    disponivel: Object.fromEntries(balances.filter(row => Number(row.local_estoque_id) === Number(location.id)).map(row => [Number(row.produto_id), Number(row.disponivel)])) })) })
+  exigirRegra(chosen.resultado)
+  return new Map(lines.map(line => [line.id, chosen.locais.get(line.id)!]))
+}
+
 export async function reserveStockForSale(client: Pick<SQLClient, 'query'>, input: ActorInput & { saleId: number }) {
   await stockLock(client, input.tenantId)
   const saleResult = await client.query(
@@ -373,21 +395,12 @@ export async function reserveStockForSale(client: Pick<SQLClient, 'query'>, inpu
     [input.tenantId, input.saleId],
   )
   if (!saleResult.rows[0]) throw new ErpDomainError('STOCK_OPERATION_INVALID', 'Venda não encontrada para reservar estoque.')
-  const localEstoqueId = await resolveStockLocation(client, {
-    ...input,
-    localEstoqueId: Number(saleResult.rows[0].local_estoque_id || 0) || null,
-    use: 'venda',
-  })
-  await client.query(
-    `UPDATE erp.vendas SET local_estoque_id = COALESCE(local_estoque_id, $3), atualizado_por = $4
-     WHERE empresa_id = $1 AND id = $2`,
-    [input.tenantId, input.saleId, localEstoqueId, input.actorId],
-  )
-
   const itemsResult = await client.query(
     `SELECT itens.id AS venda_item_id,
        COALESCE(componentes.produto_componente_id, itens.produto_id) AS produto_id,
-       itens.quantidade * COALESCE(componentes.quantidade, 1) AS quantidade
+       itens.quantidade * COALESCE(componentes.quantidade, 1) AS quantidade,
+       COALESCE(componente.nome, produtos.nome) AS produto,
+       COALESCE(componente.permite_estoque_negativo, produtos.permite_estoque_negativo) AS permite_negativo
      FROM erp.vendas_itens AS itens
      JOIN erp.produtos AS produtos
        ON produtos.empresa_id = itens.empresa_id AND produtos.id = itens.produto_id
@@ -404,15 +417,25 @@ export async function reserveStockForSale(client: Pick<SQLClient, 'query'>, inpu
     [input.tenantId, input.saleId],
   )
 
-  for (const item of itemsResult.rows) {
+  const reserved = new Set((await client.query(
+    `SELECT venda_item_id, produto_id FROM erp.reservas_estoque WHERE empresa_id = $1 AND venda_id = $2`, [input.tenantId, input.saleId],
+  )).rows.map(row => `${row.venda_item_id}:${row.produto_id}`))
+  const lineId = (item: Record<string, unknown>) => `${item.venda_item_id}:${item.produto_id}`
+  const pending = itemsResult.rows.filter(item => !reserved.has(lineId(item)))
+  const saleLocation = Number(saleResult.rows[0].local_estoque_id || 0) || null
+  const locations = await chooseSaleLocations(client, input, saleLocation, pending.map(item => ({
+    id: lineId(item), produtoId: Number(item.produto_id), produto: String(item.produto), quantidade: Number(item.quantidade), permiteNegativo: Boolean(item.permite_negativo) })))
+  // A venda guarda um local: o escolhido nela ou o da primeira linha. A reserva de cada linha é que manda na entrega (VD-33).
+  await client.query(
+    `UPDATE erp.vendas SET local_estoque_id = COALESCE(local_estoque_id, $3), atualizado_por = $4
+     WHERE empresa_id = $1 AND id = $2`,
+    [input.tenantId, input.saleId, locations.values().next().value ?? await resolveStockLocation(client, { ...input, localEstoqueId: saleLocation, use: 'venda' }), input.actorId],
+  )
+
+  for (const item of pending) {
     const produtoId = Number(item.produto_id)
     const quantidade = Number(item.quantidade)
-    const existing = await client.query(
-      `SELECT id FROM erp.reservas_estoque
-       WHERE empresa_id = $1 AND venda_item_id = $2 AND produto_id = $3`,
-      [input.tenantId, item.venda_item_id, produtoId],
-    )
-    if (existing.rows[0]) continue
+    const localEstoqueId = locations.get(lineId(item))!
     const { product, balance } = await lockStockBalance(client, input.tenantId, produtoId, localEstoqueId)
     const available = Number(balance.quantidade_fisica || 0) - Number(balance.quantidade_reservada || 0)
     exigirRegra(validarReservaEstoque({ produto: String(product.nome), disponivel: available, quantidade, permiteNegativo: Boolean(product.permite_estoque_negativo) }))
@@ -592,6 +615,23 @@ export async function reverseStockForPurchase(client: Pick<SQLClient, 'query'>, 
      WHERE empresa_id = $1 AND origem_tipo = 'compra' AND origem_id = $2 ORDER BY id FOR UPDATE`,
     [input.tenantId, input.purchaseId],
   )
+  // Confere o total antes de estornar recebimento por recebimento: assim a recusa mostra o saldo real, e não o que restou no meio.
+  const totals = new Map<string, { produtoId: number; localId: number; quantidade: number }>()
+  for (const movement of movements.rows) {
+    const key = `${movement.produto_id}:${movement.local_estoque_id}`
+    const total = totals.get(key) ?? { produtoId: Number(movement.produto_id), localId: Number(movement.local_estoque_id), quantidade: 0 }
+    total.quantidade = Number((total.quantidade + Number(movement.quantidade)).toFixed(4))
+    totals.set(key, total)
+  }
+  const reversed = await client.query(`SELECT 1 FROM erp.movimentacoes_estoque WHERE empresa_id = $1 AND chave_idempotencia LIKE $2 LIMIT 1`,
+    [input.tenantId, `compra:${input.purchaseId}:movimento:%:estorno`])
+  for (const total of reversed.rows[0] ? [] : totals.values()) {
+    if (total.quantidade <= 0) continue
+    const { product, balance } = await lockStockBalance(client, input.tenantId, total.produtoId, total.localId, true)
+    const fisico = Number(balance.quantidade_fisica || 0)
+    exigirRegra(validarSaidaEstoque({ produto: String(product.nome), fisicoAtual: fisico, fisicoDepois: Number((fisico - total.quantidade).toFixed(4)),
+      reservado: Number(balance.quantidade_reservada || 0), permiteNegativo: Boolean(product.permite_estoque_negativo) }))
+  }
   for (const movement of movements.rows) {
     await applyStockMovement(client, {
       ...input,
@@ -644,7 +684,7 @@ export async function listStockOperation(tenantId: number, resource: string, inp
       `SELECT posicao.produto_id::text AS id, posicao.codigo, posicao.sku, posicao.produto,
          coalesce(nullif(trim(posicao.unidade_medida), ''), 'UN') AS unidade_medida, posicao.local_estoque, posicao.quantidade_fisica,
          posicao.quantidade_reservada, posicao.quantidade_disponivel, posicao.custo_medio,
-         posicao.valor_estoque, posicao.estoque_minimo, posicao.situacao,
+         round(posicao.valor_estoque, 2) AS valor_estoque, posicao.estoque_minimo, posicao.situacao,
          COALESCE(categorias.nome, '') AS categoria, posicao.local_estoque_id::text AS local_estoque_id, produtos.categoria_id::text AS categoria_id, produtos.preco_venda
        FROM erp.vw_posicao_estoque AS posicao
        JOIN erp.produtos AS produtos ON produtos.empresa_id = posicao.empresa_id AND produtos.id = posicao.produto_id
@@ -659,7 +699,7 @@ export async function listStockOperation(tenantId: number, resource: string, inp
     return listStockOperationPage(tenantId,
       `SELECT movimentos.id::text, movimentos.ocorrido_em AS data, produtos.nome AS produto, COALESCE(categorias.nome, '') AS categoria,
          locais.nome AS local, movimentos.tipo, movimentos.quantidade, movimentos.custo_unitario,
-         movimentos.saldo_apos, movimentos.origem_tipo AS origem, movimentos.ocorrido_em::date AS dia
+         movimentos.saldo_apos, movimentos.origem_tipo AS origem, coalesce(movimentos.data_operacional, (movimentos.ocorrido_em AT TIME ZONE coalesce(nullif(current_setting('app.erp_time_zone', true), ''), 'America/Sao_Paulo'))::date) AS dia
        FROM erp.movimentacoes_estoque AS movimentos
        JOIN erp.produtos AS produtos ON produtos.empresa_id = movimentos.empresa_id AND produtos.id = movimentos.produto_id
        LEFT JOIN erp.categorias_cadastro AS categorias ON categorias.empresa_id = produtos.empresa_id AND categorias.id = produtos.categoria_id
