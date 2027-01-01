@@ -212,39 +212,62 @@ export const cmvSql = () => `SELECT coalesce(m.data_operacional, (m.ocorrido_em 
   WHERE m.empresa_id = $1 AND (m.origem_tipo IN ('venda', 'cancelamento_venda') OR d.venda_id IS NOT NULL)
     AND coalesce(m.data_operacional, (m.ocorrido_em AT TIME ZONE coalesce(nullif(current_setting('app.erp_time_zone', true), ''), 'America/Sao_Paulo'))::date) BETWEEN $2::date AND $3::date`
 
-// Margem (Fase 2D) por venda, item (produto/serviço) ou cliente: receita líquida do item (desconto da venda
-// rateado, sem frete), menos devoluções, menos o custo. Custo real das saídas de estoque quando o produto já foi
-// entregue; senão o custo do cadastro no momento da venda (estimado). Vendas confirmadas no período.
-export function marginSql(groupBy: 'venda' | 'item' | 'cliente') {
-  const key = groupBy === 'venda' ? "v.numero AS venda, c.nome AS cliente" : groupBy === 'item' ? "i.descricao AS item, CASE WHEN i.produto_id IS NOT NULL THEN 'produto' ELSE 'servico' END AS tipo" : 'c.nome AS cliente'
-  const group = groupBy === 'venda' ? 'v.id, v.numero, c.nome' : groupBy === 'item' ? 'i.descricao, 2' : 'c.id, c.nome'
-  return `WITH itens AS (
+/**
+ * Itens das vendas confirmadas no período, com receita líquida (desconto da venda rateado, sem frete), valor devolvido e custo.
+ * Custo: o das saídas de estoque do item, menos o que voltou. As saídas de um kit são as dos componentes, ligadas ao item pelo
+ * documento da entrega ou pela reserva. O que ainda não saiu entra por estimativa: o custo das saídas desta venda ou, sem elas, o do
+ * cadastro no momento da venda (componente de kit: o custo médio atual). Termina em `itens`; parâmetros: $1 empresa, $2 início, $3 fim.
+ */
+export const saleItemsCostSql = () => `base AS (
     SELECT i.*, v.numero, v.cliente_id,
       round(i.total * CASE WHEN v.subtotal > 0 THEN greatest(v.total - coalesce(v.frete, 0), 0) / v.subtotal ELSE 0 END, 2) AS receita,
-      coalesce((SELECT sum(di.valor) FROM erp.devolucoes_itens di WHERE di.empresa_id = i.empresa_id AND di.venda_item_id = i.id), 0) AS devolvido,
-      (SELECT -sum(m.quantidade * m.custo_unitario * coalesce(vinculo.parte,
-          i.quantidade / nullif((SELECT sum(irm.quantidade) FROM erp.vendas_itens irm
-            WHERE irm.empresa_id = i.empresa_id AND irm.venda_id = i.venda_id AND irm.produto_id = i.produto_id AND irm.excluido_em IS NULL), 0)))
-        FROM erp.movimentacoes_estoque m
-        LEFT JOIN erp.documentos_estoque d ON d.empresa_id = m.empresa_id AND d.id = m.documento_estoque_id
-        CROSS JOIN LATERAL (SELECT coalesce(sum(di.quantidade) FILTER (WHERE di.venda_item_id = i.id), 0)
-            / nullif(sum(di.quantidade), 0) AS parte
-          FROM erp.documentos_estoque_itens di WHERE di.empresa_id = m.empresa_id AND di.documento_estoque_id = m.documento_estoque_id
-            AND di.produto_id = m.produto_id AND di.venda_item_id IS NOT NULL) vinculo
-        WHERE m.empresa_id = i.empresa_id AND m.produto_id = i.produto_id AND (d.venda_id = i.venda_id OR (m.origem_tipo = 'venda' AND m.origem_id = i.venda_id))
-          AND (vinculo.parte IS NULL OR vinculo.parte > 0)) AS custo_real
+      CASE WHEN i.produto_id IS NULL OR v.atendimento_status = 'atendido' THEN 0 ELSE greatest(i.quantidade - coalesce(i.quantidade_atendida, 0), 0) END AS pendente
     FROM erp.vendas_itens i JOIN erp.vendas v ON v.empresa_id = i.empresa_id AND v.id = i.venda_id
     WHERE i.empresa_id = $1 AND i.excluido_em IS NULL AND v.excluido_em IS NULL AND v.tipo_documento <> 'orcamento'
       AND v.status NOT IN ('rascunho', 'cancelada', 'cancelado') AND v.data_venda BETWEEN $2::date AND $3::date
-  )
+  ), movimentos AS (
+    SELECT coalesce(d.venda_id, m.origem_id) AS venda_id, m.produto_id, m.local_estoque_id, m.documento_estoque_id, m.quantidade, m.custo_unitario
+    FROM erp.movimentacoes_estoque m LEFT JOIN erp.documentos_estoque d ON d.empresa_id = m.empresa_id AND d.id = m.documento_estoque_id
+    WHERE m.empresa_id = $1 AND (d.venda_id IN (SELECT venda_id FROM base) OR (m.origem_tipo = 'venda' AND m.origem_id IN (SELECT venda_id FROM base)))
+  ), custo_saida AS (
+    SELECT venda_id, produto_id, sum(quantidade * custo_unitario) / sum(quantidade) AS custo FROM movimentos WHERE quantidade < 0 GROUP BY venda_id, produto_id
+  ), custo_medio AS (
+    SELECT produto_id, sum(quantidade_fisica * custo_medio) / sum(quantidade_fisica) AS custo FROM erp.saldos_estoque WHERE empresa_id = $1 AND quantidade_fisica > 0 GROUP BY produto_id
+  ), custo_real AS (
+    SELECT b.id, -sum(m.quantidade * m.custo_unitario * parte.valor) AS custo
+    FROM base b JOIN movimentos m ON m.venda_id = b.venda_id
+    CROSS JOIN LATERAL (SELECT coalesce(
+      (SELECT coalesce(sum(di.quantidade) FILTER (WHERE di.venda_item_id = b.id), 0) / nullif(sum(di.quantidade), 0) FROM erp.documentos_estoque_itens di
+        WHERE di.empresa_id = b.empresa_id AND di.documento_estoque_id = m.documento_estoque_id AND di.produto_id = m.produto_id AND di.venda_item_id IS NOT NULL),
+      (SELECT coalesce(sum(r.quantidade) FILTER (WHERE r.venda_item_id = b.id), 0) / nullif(sum(r.quantidade), 0) FROM erp.reservas_estoque r
+        WHERE r.empresa_id = b.empresa_id AND r.venda_id = b.venda_id AND r.produto_id = m.produto_id AND r.local_estoque_id = m.local_estoque_id),
+      CASE WHEN m.produto_id = b.produto_id THEN b.quantidade / nullif((SELECT sum(x.quantidade) FROM base x WHERE x.venda_id = b.venda_id AND x.produto_id = b.produto_id), 0) END, 0) AS valor) parte
+    WHERE parte.valor > 0 GROUP BY b.id
+  ), itens AS (
+    SELECT b.*, coalesce((SELECT sum(di.valor) FROM erp.devolucoes_itens di WHERE di.empresa_id = b.empresa_id AND di.venda_item_id = b.id), 0) AS devolvido,
+      coalesce((SELECT sum(di.quantidade) FROM erp.devolucoes_itens di WHERE di.empresa_id = b.empresa_id AND di.venda_item_id = b.id), 0) AS quantidade_devolvida,
+      CASE WHEN c.id IS NULL THEN estimado.custo * b.quantidade ELSE c.custo + estimado.custo * b.pendente END AS custo,
+      b.produto_id IS NOT NULL AND (c.id IS NULL OR b.pendente > 0) AS estimado
+    FROM base b LEFT JOIN custo_real c ON c.id = b.id
+    CROSS JOIN LATERAL (SELECT coalesce((SELECT sum(r.quantidade * coalesce(s.custo, CASE WHEN r.produto_id = b.produto_id THEN nullif(b.custo_unitario, 0) END, nullif(m.custo, 0), p.custo, 0)) / b.quantidade
+        FROM erp.reservas_estoque r JOIN erp.produtos p ON p.empresa_id = r.empresa_id AND p.id = r.produto_id
+        LEFT JOIN custo_saida s ON s.venda_id = r.venda_id AND s.produto_id = r.produto_id LEFT JOIN custo_medio m ON m.produto_id = r.produto_id
+        WHERE r.empresa_id = b.empresa_id AND r.venda_item_id = b.id), b.custo_unitario, 0) AS custo) estimado
+  )`
+
+// Margem (Fase 2D) por venda, item (produto/serviço) ou cliente: receita líquida do item, menos devoluções, menos o custo.
+export function marginSql(groupBy: 'venda' | 'item' | 'cliente') {
+  const key = groupBy === 'venda' ? "i.numero AS venda, c.nome AS cliente" : groupBy === 'item' ? "i.descricao AS item, CASE WHEN i.produto_id IS NOT NULL THEN 'produto' ELSE 'servico' END AS tipo" : 'c.nome AS cliente'
+  const group = groupBy === 'venda' ? 'i.venda_id, i.numero, c.nome' : groupBy === 'item' ? 'i.descricao, 2' : 'c.id, c.nome'
+  return `WITH ${saleItemsCostSql()}
   SELECT ${key}, count(*)::int AS itens,
     sum(i.receita - i.devolvido)::numeric(18,2) AS receita_liquida,
-    sum(coalesce(i.custo_real, i.custo_unitario * i.quantidade))::numeric(18,2) AS custo,
-    sum(i.receita - i.devolvido - coalesce(i.custo_real, i.custo_unitario * i.quantidade))::numeric(18,2) AS margem,
-    CASE WHEN sum(i.receita - i.devolvido) > 0 THEN round(sum(i.receita - i.devolvido - coalesce(i.custo_real, i.custo_unitario * i.quantidade)) / sum(i.receita - i.devolvido) * 100, 1) END AS margem_percentual,
-    bool_or(i.custo_real IS NULL AND i.produto_id IS NOT NULL) AS custo_estimado,
-    bool_or(coalesce(i.custo_real, i.custo_unitario * i.quantidade) = 0) AS sem_custo
-  FROM itens i JOIN erp.vendas v ON v.empresa_id = i.empresa_id AND v.id = i.venda_id JOIN erp.entidades c ON c.empresa_id = v.empresa_id AND c.id = v.cliente_id
+    sum(i.custo)::numeric(18,2) AS custo,
+    sum(i.receita - i.devolvido - i.custo)::numeric(18,2) AS margem,
+    CASE WHEN sum(i.receita - i.devolvido) > 0 THEN round(sum(i.receita - i.devolvido - i.custo) / sum(i.receita - i.devolvido) * 100, 1) END AS margem_percentual,
+    bool_or(i.estimado) AS custo_estimado,
+    bool_or(i.custo = 0) AS sem_custo
+  FROM itens i JOIN erp.entidades c ON c.empresa_id = i.empresa_id AND c.id = i.cliente_id
   GROUP BY ${group} ORDER BY margem DESC NULLS LAST`
 }
 

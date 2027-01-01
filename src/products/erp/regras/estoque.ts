@@ -10,9 +10,12 @@ export function validarDataMovimento(dados: { data: string | null | undefined; h
   return recusa('ES-04', mensagem, { codigo: 'STOCK_DATE_INVALID' })
 }
 
-/** ES-03: uma saída não deixa o físico abaixo do reservado (o disponível nunca fica negativo), salvo produto que permite estoque negativo. */
+/**
+ * ES-03: uma saída não deixa o físico abaixo do reservado (o disponível nunca fica negativo), salvo produto que permite estoque negativo.
+ * Entrada nunca é recusada: se o saldo já estava negativo (permissão desligada depois), ela só melhora o saldo.
+ */
 export function validarSaidaEstoque(dados: { produto: string; fisicoAtual: number; fisicoDepois: number; reservado: number; permiteNegativo?: boolean }): Resultado {
-  if (dados.permiteNegativo || dados.fisicoDepois >= dados.reservado) return ok()
+  if (dados.permiteNegativo || dados.fisicoDepois >= dados.fisicoAtual || dados.fisicoDepois >= dados.reservado) return ok()
   const disponivel = Number((dados.fisicoAtual - dados.reservado).toFixed(4))
   return recusa('ES-03', `Saldo insuficiente para ${dados.produto}. Disponível para saída: ${disponivel}. Saldo físico: ${dados.fisicoAtual}; reservado: ${dados.reservado}.`, { codigo: 'STOCK_OPERATION_INVALID' })
 }
@@ -102,4 +105,41 @@ export function custoMedioApos(dados: { quantidadeAtual: number; custoMedioAtual
   if (!somaValor) return custoMedioAtual
   if (quantidadeMovimento > 0 && !dados.estornoEntrada && quantidadeAtual <= 0) return Number(custoEntrada.toFixed(6))
   return Number((((quantidadeAtual * custoMedioAtual) + (quantidadeMovimento * custoEntrada)) / quantidadeDepois).toFixed(6))
+}
+
+/**
+ * ES-06: por quanto sai o que é devolvido (ou estornado) de um recebimento. Vale o custo daquele recebimento. Se o custo médio caiu
+ * tanto que isso deixaria o resto do estoque com valor negativo, a saída usa o custo médio atual, e o que fica mantém o custo.
+ */
+export function custoDoEstorno(dados: { quantidadeAtual: number; custoMedioAtual: number; quantidade: number; custoRecebido: number }): number {
+  const fica = Number((dados.quantidadeAtual - dados.quantidade).toFixed(4))
+  const valorQueFica = dados.quantidadeAtual * dados.custoMedioAtual - dados.quantidade * dados.custoRecebido
+  return fica > 0 && valorQueFica < -0.00001 ? dados.custoMedioAtual : dados.custoRecebido
+}
+
+/**
+ * ES-21: a diferença da contagem é contra o saldo que o sistema tinha na hora em que o produto foi contado. Numa contagem salva
+ * para depois, o que foi vendido ou recebido desde então continua valendo e não entra na diferença.
+ */
+export function diferencaDaContagem(dados: { produto: string; contado: number; sistemaNaContagem: number; sistemaAgora: number }): { diferenca: number; resultado: Resultado } {
+  const diferenca = Number((dados.contado - dados.sistemaNaContagem).toFixed(4))
+  const final = Number((dados.sistemaAgora + diferenca).toFixed(4))
+  return { diferenca, resultado: diferenca < 0 && final < 0 && dados.sistemaNaContagem !== dados.sistemaAgora
+    ? recusa('ES-21', `O saldo de ${dados.produto} mudou muito desde a contagem salva. Conte este produto de novo.`, { codigo: 'STOCK_COUNT_CONFLICT' }) : ok() }
+}
+
+/**
+ * ES-32: kit com saldo próprio (comprado ou montado pronto) sai pronto quando um local atende a linha inteira; senão a linha sai
+ * pelos componentes. A linha não mistura os dois. `saldos` traz o disponível do kit em cada local de venda, na ordem de preferência.
+ */
+export function escolherKitsProntos(dados: { linhas: { id: number; produtoId: number; quantidade: number }[]; saldos: { produtoId: number; disponivel: number }[] }): number[] {
+  const saldos = dados.saldos.map(saldo => ({ ...saldo }))
+  const prontas: number[] = []
+  for (const linha of [...dados.linhas].sort((a, b) => b.quantidade - a.quantidade)) {
+    const saldo = saldos.find(item => item.produtoId === linha.produtoId && item.disponivel >= linha.quantidade)
+    if (!saldo) continue
+    saldo.disponivel = Number((saldo.disponivel - linha.quantidade).toFixed(4))
+    prontas.push(linha.id)
+  }
+  return prontas
 }

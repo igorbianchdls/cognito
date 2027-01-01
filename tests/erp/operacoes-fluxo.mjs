@@ -510,6 +510,58 @@ async function main(){
   assert.equal((await posicao(316)).r,reservado-6);assert.deepEqual(await parcelas('receber','venda_id',sale.id),['40 aberto'])
  })
 
+ // Correções de 2027-01-01 (teste completo): ES-03, ES-06, ES-21, ES-22, ES-32, margem e curva ABC.
+ await db.exec(`INSERT INTO erp.produtos(id,empresa_id,nome,sku,unidade_medida,preco_venda,custo,ativo,controla_estoque,permite_estoque_negativo) VALUES(321,1,'Cesta','CES-1','UN',10,1,true,true,false),(322,1,'Fruta','FRU-1','UN',10,9,true,true,false),(323,1,'Verniz','VER-1','UN',10,5,true,true,false),(324,1,'Lixa','LIX-1','UN',10,5,true,true,true),(325,1,'Cola','COL-1','UN',10,9,true,true,false),(326,1,'Fita','FIT-1','UN',10,5,true,true,false);
+  INSERT INTO erp.locais_estoque(id,empresa_id,nome,codigo,padrao) VALUES(29,1,'Loja antiga','ANT',false)`)
+ const custo=async product=>Number((await one('SELECT custo_medio AS c FROM erp.saldos_estoque WHERE produto_id=$1 AND local_estoque_id=21',[product])).c)
+ const conta=(produto_id,quantidade_contada,extra={},item={})=>operacao('inventarios',{local_estoque_id:21,motivo:'Contagem',itens:[{produto_id,quantidade_contada,...item}],...extra})
+ const margem=async item=>{const r=(await as(()=>atendimento.listProfessionalReport({tenantId:1,report:'margem-itens',from:hoje,to:hoje}))).find(linha=>linha.item===item);return r&&[Number(r.receita_liquida),Number(r.custo),Number(r.margem_percentual),r.custo_estimado]}
+ const analise=async product=>(await as(()=>load('@/products/erp/server/estoque/stockAnalysis').stockAnalysis(1,{dias:30}))).records.find(r=>r.produto_id===String(product))
+ await check('kit: a margem usa o custo dos componentes que saíram, e o kit pronto em estoque sai antes deles, sem misturar na linha',async()=>{
+  await entra(322,40,{custo_unitario:4});await operacao('kits',{produto_id:321,produto_componente_id:322,quantidade:2})
+  const montado=await newSale([[321,2]]);await confirm(montado);assert.equal(await fisico(322),36);assert.deepEqual(await margem('Cesta'),[20,16,20,false])
+  await giveBack(montado,[{venda_item_id:await firstItem(montado),quantidade:1}]);assert.deepEqual(await margem('Cesta'),[10,8,20,false])
+  const c=await compra([[321,5,6]]);await recebe(c,[[0,5]]);assert.equal(await fisico(321),5)
+  const pronto=await newSale([[321,3]]);await confirm(pronto);assert.deepEqual([await fisico(321),await fisico(322)],[2,38]);assert.deepEqual(await margem('Cesta'),[40,26,35,false])
+  const maior=await newSale([[321,3]]);await confirm(maior);assert.deepEqual([await fisico(321),await fisico(322)],[2,32],'não cabe no kit pronto: sai tudo pelos componentes')
+  await giveBack(pronto,[{venda_item_id:await firstItem(pronto),quantidade:1}]);assert.equal(await fisico(321),3)
+  await cancel(maior);await giveBack(pronto,[{venda_item_id:await firstItem(pronto),quantidade:2}]);assert.deepEqual([await fisico(321),await fisico(322)],[5,38]);await devolve(c);assert.equal(await fisico(321),0)
+ })
+ await check('margem da entrega em parte: o que falta entregar entra pelo custo das saídas da venda, marcado como estimado',async()=>{
+  await entra(325,20,{custo_unitario:4});const sale=await newSale([[325,10]]);await confirm(sale,{entregarDepois:true})
+  await entrega(sale,[[await firstItem(sale),4]]);assert.deepEqual(await margem('Cola'),[100,40,60,true])
+  await entrega(sale,[[await firstItem(sale),6]]);assert.deepEqual(await margem('Cola'),[100,40,60,false])
+ })
+ await check('curva ABC e giro: desconto da venda e devolução saem do faturamento, e a venda desfeita não conta como saída',async()=>{
+  await entra(323,40);const sale=await newSale([[323,10]],{desconto:20});await confirm(sale);await giveBack(sale,[{venda_item_id:await firstItem(sale),quantidade:5}])
+  const desfeita=await newSale([[323,8]]);await confirm(desfeita);await cancel(desfeita)
+  const r=await analise(323);assert.deepEqual([r.faturamento,r.vendido,r.saidas,r.margem],[40,5,5,37.5])
+ })
+ await check('devolução de compra com o custo médio abaixo do preço pago sai pelo custo médio e não deixa valor negativo',async()=>{
+  const cara=await compra([[326,10,50]]);await recebe(cara,[[0,10]]);const sale=await newSale([[326,9]]);await confirm(sale)
+  await entra(326,20,{custo_unitario:2});const medio=await custo(326);assert.ok(medio<5)
+  await devolve(cara,[[0,8]]);assert.equal(await fisico(326),13);assert.equal(await custo(326),medio)
+ })
+ await check('contagem salva para depois: o que foi vendido desde então não volta ao estoque; contar de novo compara com o saldo de agora',async()=>{
+  const comeca=async(q,contado)=>{await conta(324,q);return (await conta(324,contado,{salvar_para_depois:true})).id}
+  let id=await comeca(10,11);await confirm(await newSale([[324,3]]));assert.equal(Number((await as(()=>stock.readInventoryDraft(1,Number(id)))).itens[0].quantidade_sistema),10)
+  await conta(324,11,{inventario_id:id,salvar_para_depois:true});await conta(324,11,{inventario_id:id});assert.equal(await fisico(324),8,'sobrou 1 na contagem e saíram 3 depois')
+  id=await comeca(10,10);await confirm(await newSale([[324,3]]));await conta(324,10,{inventario_id:id},{recontado:true});assert.equal(await fisico(324),10)
+  id=await comeca(10,10);await confirm(await newSale([[324,3]]));await conta(324,6,{inventario_id:id});assert.equal(await fisico(324),6,'outra quantidade é uma contagem nova')
+  id=await comeca(10,2);await confirm(await newSale([[324,9]]));await assert.rejects(conta(324,2,{inventario_id:id}),/Conte este produto de novo/)
+ })
+ await check('saldo negativo com a permissão desligada aceita entrada, e continua recusando saída',async()=>{
+  await conta(324,0);await confirm(await newSale([[324,4]]));await db.exec('UPDATE erp.produtos SET permite_estoque_negativo=false WHERE id=324')
+  await entra(324,2);assert.equal(await fisico(324),-2);await assert.rejects(move({produto_id:324,local_estoque_id:21,quantidade:1,tipo:'saida'}),/Saldo insuficiente/)
+  await assert.rejects(confirm(await newSale([[324,1]])),/insuficiente/);await entra(324,5);assert.equal(await fisico(324),3)
+ })
+ await check('local desativado com saldo: a transferência tira de lá, e nada entra nele',async()=>{
+  await entra(326,4,{local_estoque_id:29});await db.exec('UPDATE erp.locais_estoque SET ativo=false WHERE id=29')
+  const transfere=(de,para)=>operacao('transferencias',{produto_id:326,local_origem_id:de,local_destino_id:para,quantidade:4});const origens=()=>as(()=>load('@/products/erp/server/core/operationsRepository').searchErpOperationsCatalog({tenantId:1,source:'origin-locations'}))
+  await assert.rejects(transfere(21,29),/inativo/);assert.ok((await origens()).some(o=>/Loja antiga.*desativado/.test(o.label)))
+  await transfere(29,21);assert.equal(await fisico(326,29),0);assert.ok(!(await origens()).some(o=>/Loja antiga/.test(o.label)))
+ })
+
  console.log(JSON.stringify({ok:true,checks:checks.length}))
 }
 main().catch(error=>{console.error(error);process.exitCode=1}).finally(async()=>{await db.close?.()})

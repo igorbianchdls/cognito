@@ -241,7 +241,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
   const searchParams = useSearchParams()
   const [contractOpen, setContractOpen] = useState(() => config.resource === 'contratos' && searchParams.has('novo'))
   const [movementOpen, setMovementOpen] = useState(false)
-  const [countDraft, setCountDraft] = useState<{ id: string; rows: Array<{ produto_id: string; nome: string; quantidade_contada: string }> } | null>(null)
+  const [countDraft, setCountDraft] = useState<{ id: string; rows: Array<{ produto_id: string; nome: string; quantidade_contada: string; sistema_na_contagem?: number }> } | null>(null)
   const openCreate = () => {
     if (config.resource === 'contratos') { setError(''); setContractOpen(true); return }
     if (config.resource === 'movimentacoes') { setError(''); setMovementOpen(true); return }
@@ -257,9 +257,10 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
   const continueCount = async (record: OperationRecord) => {
     setError('')
     try {
-      const draft = await parseResponse<{ local_estoque_id: string; data: string; motivo: string | null; itens: Array<{ produto_id: string; nome: string; quantidade_contada: string | null }> }>(
+      const draft = await parseResponse<{ local_estoque_id: string; data: string; motivo: string | null; itens: Array<{ produto_id: string; nome: string; quantidade_contada: string | null; quantidade_sistema: string }> }>(
         await fetch(`/api/erp/estoque/contagem?inventario=${encodeURIComponent(String(record.id))}`, { cache: 'no-store' }))
-      setCountDraft({ id: String(record.id), rows: draft.itens.map(item => ({ produto_id: item.produto_id, nome: item.nome, quantidade_contada: item.quantidade_contada == null ? '' : String(Number(item.quantidade_contada)) })) })
+      setCountDraft({ id: String(record.id), rows: draft.itens.map(item => ({ produto_id: item.produto_id, nome: item.nome, quantidade_contada: item.quantidade_contada == null ? '' : String(Number(item.quantidade_contada)),
+        ...(item.quantidade_contada == null ? {} : { sistema_na_contagem: Number(item.quantidade_sistema) }) })) })
       setDialogMode('create'); setSelectedRecord(null)
       // A contagem é concluída na data de hoje (regra do estoque); a data original fica no histórico.
       setValues({ local_estoque_id: draft.local_estoque_id, motivo: draft.motivo || '' })

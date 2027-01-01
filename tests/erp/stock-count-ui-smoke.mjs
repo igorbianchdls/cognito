@@ -11,7 +11,8 @@ const bundle = await build({ stdin: { contents: `
   window.saved=[];
   function Test(){const[reason,setReason]=useState('Contagem física'),[error,setError]=useState('');
     return <><ErpStockCountEditor onClose={()=>{}} fields={<><label>Motivo<input aria-label="Motivo" value={reason} onChange={e=>setReason(e.target.value)}/></label><p role="status">{error}</p></>} localId="1" reason={reason} saving={false} onSave={async values=>{window.saved.push(values);setError(window.saved.length===1?'O saldo mudou. Revise novamente.':'Contagem confirmada')}}/></>}
-  createRoot(document.getElementById('root')).render(<Test/>);
+  function Saved(){return <ErpStockCountEditor onClose={()=>{}} fields={null} localId="1" reason="Contagem física" saving={false} inventoryId="7" initialRows={[{produto_id:'101',nome:'Café torrado',quantidade_contada:'14',sistema_na_contagem:13},{produto_id:'102',nome:'Açúcar',quantidade_contada:'10',sistema_na_contagem:10}]} onSave={async values=>{window.saved.push(values)}}/>}
+  createRoot(document.getElementById('root')).render(location.pathname==='/salva'?<Saved/>:<Test/>);
 `, loader: 'tsx', resolveDir: process.cwd() }, bundle: true, platform: 'browser', format: 'iife', jsx: 'automatic', write: false, define: { 'process.env.NODE_ENV': '"production"' } })
 
 let balance = 10, badSnapshot = false, reads = 0
@@ -70,9 +71,21 @@ try {
   await page.getByRole('button', { name: 'Revisar diferenças', exact: true }).click()
   await page.getByRole('alert').filter({ hasText: 'uma vez' }).waitFor()
   assert.equal(reads, before)
+  // Contagem salva para depois: saíram 3 do café desde a contagem; a diferença continua a da hora em que se contou.
+  balance = 10; await page.goto(`http://127.0.0.1:${server.address().port}/salva`)
+  const diferencas = () => page.locator('tbody').last().locator('tr').evaluateAll(rows => rows.map(row => row.cells[4].textContent.trim()))
+  await page.getByRole('button', { name: 'Revisar diferenças', exact: true }).click(); await page.getByText('Mudou depois', { exact: true }).waitFor()
+  assert.deepEqual(await diferencas(), ['1', '0'])
+  await page.getByRole('button', { name: 'Confirmar contagem', exact: true }).click()
+  await page.waitForFunction(() => window.saved.length === 1)
+  assert.deepEqual(await page.evaluate(() => window.saved[0]), { inventario_id: '7', itens: [{ produto_id: 101, quantidade_contada: 14, quantidade_sistema: 10, recontado: false }, { produto_id: 102, quantidade_contada: 10, quantidade_sistema: 10, recontado: false }] })
+  await page.getByRole('button', { name: 'Contei Café torrado de novo agora', exact: true }).click()
+  assert.equal(await page.getByText('Mudou depois', { exact: true }).count(), 0); assert.equal(await page.locator('tbody').last().locator('tr').first().locator('td').nth(2).textContent(), '4')
+  await page.getByRole('button', { name: 'Confirmar contagem', exact: true }).click(); await page.waitForFunction(() => window.saved.length === 2)
+  assert.equal(await page.evaluate(() => window.saved[1].itens[0].recontado), true)
   assert.deepEqual(errors, [])
   mkdirSync('.cache/erp-audit', { recursive: true })
-  const proof = { status: 'passed', checks: 8, actualComponent: true, syntheticApi: true, realDataChanges: 0 }
+  const proof = { status: 'passed', checks: 12, actualComponent: true, syntheticApi: true, realDataChanges: 0 }
   writeFileSync('.cache/erp-audit/stock-count-ui.json', JSON.stringify(proof, null, 2))
   console.log(JSON.stringify(proof))
 } finally { await browser.close(); await new Promise(resolve => server.close(resolve)) }

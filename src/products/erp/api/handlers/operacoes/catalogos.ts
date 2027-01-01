@@ -11,7 +11,7 @@ import { searchErpOperationsCatalog, type ErpOperationCatalogSource } from '@/pr
   const params = new URL(request.url).searchParams
   const source = params.get('source') as ErpOperationCatalogSource | null
   if (!resource) return erpFailure('Recurso obrigatório.', 400)
-  if (!source || !['products', 'services', 'customers', 'accounts', 'locations', 'payments'].includes(source)) {
+  if (!source || !['products', 'services', 'customers', 'accounts', 'locations', 'origin-locations', 'payments'].includes(source)) {
     return erpFailure('Catálogo inválido.', 400)
   }
   const tenant = await resolveErpAccess(getErpOperationCapability(resource, false))
