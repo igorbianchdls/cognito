@@ -54,6 +54,7 @@ Venda:      rascunho → confirmada → atendida (entregue) → [devolução par
 | VD-24 | Confirmar gera o título e as parcelas a receber e reserva o estoque dos produtos controlados; a baixa vem em seguida (VD-28). Não registra pagamento nem nota. | `vendas/salesRepository.ts` → `confirmErpSale()`; `estoque/stockRepository.ts` → `reserveStockForSale()` | — | 🧪 |
 | VD-25 | Só reserva o que há disponível (físico − já reservado). | `estoque/stockRepository.ts` → `reserveStockForSale()` | "Estoque disponível insuficiente para {produto}. Disponível: X." | ❌ |
 | VD-28 | Confirmar já dá baixa no estoque e deixa a venda entregue, na mesma transação. Quem entrega em outro dia marca **Entregar depois**: aí só reserva, e a baixa é na entrega (VD-30). O PDV e as lojas virtuais controlam a própria entrega. Venda só de serviços não tem entrega. | `vendas/salesRepository.ts` → `confirmLockedSale()`; `estoque/stockRepository.ts` → `deliverLockedSale()` | — | 🧪 `api-http-smoke.mjs` |
+| VD-29 | Não se confirma venda com data depois de hoje (GE-01): confirmar baixa o estoque e gera a cobrança agora. A venda gerada por contrato pode ser faturada antes da competência. | `regras/vendas.ts` → `validarDataConfirmacao()`, em `vendas/salesRepository.ts` | "A data da venda (X) é futura. Corrija a data ou confirme a partir desse dia." | ✅ `vendas.test.ts`, `cenarios-negocio.mjs` |
 
 ## Entregar (atender)
 
@@ -80,7 +81,7 @@ Venda:      rascunho → confirmada → atendida (entregue) → [devolução par
 |---|---|---|---|---|
 | VD-50 | Só se devolve item de venda confirmada, e o item precisa ser desta venda. | `vendas/returnsRepository.ts` → `createSaleReturn()` | "Só é possível devolver itens de venda confirmada." / "Item N não pertence a esta venda." | 🧪 |
 | VD-51 | Produto: só devolve o que foi entregue e ainda não devolvido; serviço: o que foi vendido e não devolvido. O não entregue se resolve cancelando. | `regras/vendas.ts` → `validarQuantidadeDevolucao()` | "Item N: só X unidade(s) entregue(s) ainda podem ser devolvidas. Itens não entregues: cancele a venda." | ✅ `etapas-4-5.test.ts` (VD-51/53) |
-| VD-52 | O valor devolvido é proporcional ao preço líquido do item, sem frete, e precisa ser > 0. | `vendas/returnsRepository.ts` → `createSaleReturn()` | "A devolução precisa ter valor maior que zero." | 🧪 1 de 2 unidades → R$ 349 |
+| VD-52 | O valor devolvido é proporcional ao preço líquido do item, sem frete, e precisa ser > 0. Devolver aos poucos soma exatamente o mesmo que devolver tudo de uma vez. | `regras/vendas.ts` → `valorDevolvidoCentavos()` | "A devolução precisa ter valor maior que zero." | 🧪 1 de 2 unidades → R$ 349 |
 | VD-53 | Tratamento **abater**: reduz as parcelas em aberto da venda; o em aberto precisa cobrir o valor. | `regras/vendas.ts` → `validarAbatimentoDevolucao()` | "A venda tem X em aberto, menos que a devolução (Y). Use crédito ou reembolso." | ✅ `etapas-4-5.test.ts` (VD-51/53) · 🧪 |
 | VD-54 | Tratamento **crédito**: gera crédito para o cliente usar em parcelas dele. | `vendas/returnsRepository.ts` → `createSaleReturn()`, `useCustomerCredit()` | ver CR-40 | ❌ |
 | VD-55 | Tratamento **reembolso**: gera conta a pagar ao cliente, com categoria e vencimento. Com `pagar_agora` e a conta de onde sai o dinheiro, a conta a pagar já nasce paga (VD-58 e VD-59). O cliente não precisa ser fornecedor. | `vendas/returnsRepository.ts` → `createSaleReturn()` | "Informe a categoria e o vencimento do reembolso." | ✅ `pdv-banco.test.ts` |
@@ -94,8 +95,9 @@ Ordem: notas → recebimentos → estoque → venda. Parou no meio (a prefeitura
 
 | # | Regra | Onde | Mensagem | Teste |
 |---|---|---|---|---|
-| VD-58 | O reembolso pago na hora não passa do que foi recebido da venda, descontados os reembolsos anteriores. | `regras/vendas.ts` → `validarReembolsoNaHora()` | "Só dá para devolver em dinheiro o que foi recebido: X. Use o abatimento ou o crédito." | ✅ `pdv.test.ts`, `pdv-banco.test.ts` |
+| VD-58 | O reembolso, na hora ou a prazo, não passa do que foi recebido da venda, descontados os reembolsos anteriores. | `regras/vendas.ts` → `validarReembolso()` | "Só dá para devolver em dinheiro o que foi recebido: X. Use o abatimento ou o crédito." | ✅ `pdv.test.ts`, `pdv-banco.test.ts` |
 | VD-59 | A empresa escolhe se devolve o dinheiro na hora (Configurações › Vendas). | `regras/vendas.ts` → `validarPoliticaDeReembolso()` | "Esta empresa não devolve o dinheiro na hora. Ofereça crédito ou troca." | ✅ `pdv.test.ts` |
 | VD-60 | Só se desfaz quando todas as notas ainda podem ser canceladas; senão, o caminho é a devolução. Confere todas antes de cancelar a primeira. | `regras/vendas.ts` → `validarNotasCancelaveis()` | "O prazo para cancelar a NFC-e (30 minutos) já passou. Registre uma devolução." (`INVOICE_DEADLINE`) | ✅ `pdv.test.ts`, `pdv-banco.test.ts` |
 | VD-61 | A venda só é cancelada depois de todas as notas canceladas. | `regras/vendas.ts` → `validarNotasCanceladas()` | "Ainda há nota sem o cancelamento confirmado. …" (`INVOICE_PENDING`) | ✅ `pdv.test.ts`, `pdv-banco.test.ts` |
 | VD-62 | Estorno de cartão, Pix ou banco fica pendente até alguém confirmar que devolveu fora do Otto. | `regras/vendas.ts` → `validarConfirmacaoDeEstorno()` | "Este pagamento não tem estorno pendente." | ✅ `pdv.test.ts`, `pdv-banco.test.ts` |
+| VD-63 | A parcela não vence antes da data da venda. | `regras/vendas.ts` → `validarVencimentosDaVenda()` | "A parcela N vence em X, antes da data da venda (Y)." | ✅ `vendas.test.ts` |

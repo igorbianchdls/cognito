@@ -47,6 +47,10 @@ export async function operationSnapshot(tenantId:number,proposal:Proposal,client
   const rows=await query(`SELECT * FROM erp.${table} WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL${table==='notas_fiscais'?await noteScope(client??null,'notas_fiscais'):''}${client?' FOR UPDATE':''}`,[tenantId,proposal.dados.registro_id])
   const row=rows[0]
   if(!row || (proposal.tipo==='editar_cliente' && !row.eh_cliente))throw new PluginError('INVALID_REFERENCE','Registro não disponível nesta empresa.')
+  // Repetir não mudaria nada; responder "salvo" daria a entender que algo foi feito agora.
+  if(proposal.tipo==='confirmar_venda'&&row.status==='confirmada')throw new PluginError('INVALID_STATE',`A venda ${row.numero||row.id} já está confirmada. Nada a fazer.`,409)
+  if(proposal.tipo==='confirmar_compra'&&row.status==='confirmada')throw new PluginError('INVALID_STATE',`A compra ${row.numero||row.id} já está confirmada. Nada a fazer.`,409)
+  if(proposal.tipo==='estornar_pagamento'&&(row.estornado_em||row.estorno_de_pagamento_id))throw new PluginError('INVALID_STATE',row.estornado_em?'Este pagamento já foi estornado. Nada a fazer.':'Este lançamento é o próprio estorno de um pagamento e não pode ser estornado.',409)
   const related:unknown[]=[]
   if(table==='ordens_servico'){
     related.push(await query(`SELECT * FROM erp.ordens_servico_itens WHERE empresa_id=$1 AND ordem_servico_id=$2 ORDER BY id${client?' FOR SHARE':''}`,[tenantId,proposal.dados.registro_id]))
@@ -110,11 +114,11 @@ export async function operationSnapshot(tenantId:number,proposal:Proposal,client
   // O modelo nunca fornece a versao: o servidor captura o estado a ser aprovado.
   const hash=createHash('sha256').update(canonicalJson([row,...related])).digest('hex')
   const mapping:Record<string,string>={preco:'preco_venda',custo:'custo_medio'}
-  const campos=Object.fromEntries(Object.keys(proposal.dados).filter(k=>k!=='registro_id').map(k=>[k,k==='parcelas'?parcelas.map(p=>({data_vencimento:p.vencimento,valor:p.valor})):k==='itens'&&Array.isArray(related[0])?related[0].filter(i=>!i.excluido_em).map(i=>({tipo:i.servico_id?'servico':'produto',item_id:Number(i.servico_id||i.produto_id),quantidade:Number(i.quantidade),valor_unitario:Number(i.valor_unitario),desconto:Number(i.desconto||0)})):row[k]??row[mapping[k]]??null]))
+  const campos=Object.fromEntries(Object.keys(proposal.dados).filter(k=>k!=='registro_id').map(k=>[k,k==='parcelas'?parcelas.map(p=>({data_vencimento:p.vencimento,valor:p.valor})):k==='itens'&&Array.isArray(related[0])?related[0].filter(i=>!i.excluido_em).map(i=>({tipo:i.servico_id?'servico':'produto',item_id:Number(i.servico_id||i.produto_id),quantidade:Number(i.quantidade),valor_unitario:Number(i.valor_unitario),desconto:Number(i.valor_desconto??i.desconto??0)})):row[k]??row[mapping[k]]??null]))
   if(table==='notas_fiscais'){
     const totals=(related[1] as Record<string,unknown>[])[0]||{}
     Object.assign(campos,{cliente_id:Number(row.entidade_id),observacoes:(row.metadata as Record<string,unknown>)?.observacoes||'',aliquota_iss:Number((related[0] as Record<string,unknown>[])[0]?.aliquota_iss||0),iss_retido:Boolean(totals.iss_retido)})
-    if('itens' in campos)campos.itens=(related[0] as Record<string,unknown>[]).map(i=>({tipo:'servico',item_id:Number(i.servico_id),descricao:i.descricao,quantidade:Number(i.quantidade),valor_unitario:Number(i.valor_unitario),desconto:Number(i.desconto||0)}))
+    if('itens' in campos)campos.itens=(related[0] as Record<string,unknown>[]).map(i=>({tipo:'servico',item_id:Number(i.servico_id),descricao:i.descricao,quantidade:Number(i.quantidade),valor_unitario:Number(i.valor_unitario),desconto:Number(i.valor_desconto??i.desconto??0)}))
   }
   if(edicao)Object.assign(campos,edicao.campos)
   return {hash,registro_id:Number(proposal.dados.registro_id),nome:String(row.nome||row.numero||row.descricao||`Registro ${row.id}`),parcelas,conta_financeira:contaFinanceira,campos,

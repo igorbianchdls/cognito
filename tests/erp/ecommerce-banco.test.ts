@@ -34,6 +34,7 @@ async function relogio() {
 
 // As duas lojas simuladas: o estado delas muda durante os testes.
 const agora = new Date().toISOString()
+const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })
 const nuvem = { pedidos: new Map<string, J>(), produtos: [{ id: 7, name: { pt: 'Camiseta' }, published: true, variants: [{ id: 71, sku: 'CAM-AZUL', price: '50.00', stock: 0, values: [{ pt: 'Azul' }] }, { id: 72, sku: 'NAO-EXISTE', price: '50.00', stock: 0, values: [{ pt: 'Verde' }] }] }] as J[], envios: [] as J[], metafields: [] as J[], falha: 0 }
 const meli = { ordem: { id: 1, pack_id: 900, status: 'paid', date_created: agora, tags: [], buyer: { billing_info: { id: 'b' } }, order_items: [{ item: { id: 'MLB1', title: 'Caneca', seller_sku: 'CANECA' }, quantity: 1, unit_price: 100, sale_fee: 12 }],
   payments: [{ status: 'approved', transaction_amount: 100, total_paid_amount: 125, shipping_cost: 15, coupon_amount: 0 }] } as J, envio: { id: 4, status: 'pending', logistic: { mode: 'me2', type: 'cross_docking' }, destination: { receiver_name: 'Beto', shipping_address: { street_name: 'Rua C', street_number: '5', neighborhood: { name: 'Lapa' }, city: { name: 'São Paulo' }, state: { id: 'BR-SP' }, zip_code: '05000000' } } } as J, notas: [] as string[], estoque: [] as J[], renovacoes: 0, tokenVelho: '' }
@@ -143,10 +144,10 @@ test('despacho no canal vira entrega e baixa o estoque; o repasse fecha a conta 
   meli.envio = { ...meli.envio, status: 'shipped', tracking_number: 'ML9' }; await relogio(); let p = await pedido('900'); assert.deepEqual([p.entrega_status, p.erro], ['despachado', null]); assert.deepEqual(await estoque('CANECA'), { fisica: 3, reservada: 0 })
   meli.envio = { ...meli.envio, status: 'delivered' }; await relogio(); p = await pedido('900'); assert.equal(p.entrega_status, 'entregue')
   const { records } = await em(() => listarRepasses(1, {})); assert.deepEqual([records[0].bruto, records[0].comissao, records[0].frete, records[0].outros, records[0].liquido], [125, 12, 23, 10, 80])
-  const r = await em(() => receberRepasses(1, 1, { pedidos: [Number(p.id)], conta_financeira_id: 101, data: agora.slice(0, 10) })); assert.equal(r.recebidos, 1, JSON.stringify(r))
+  const r = await em(() => receberRepasses(1, 1, { pedidos: [Number(p.id)], conta_financeira_id: 101, data: hoje })); assert.equal(r.recebidos, 1, JSON.stringify(r))
   const c = await um(`SELECT x.status, x.valor::float, x.valor_pago::float FROM erp.contas_receber_parcelas x JOIN erp.contas_receber c ON c.id = x.conta_receber_id WHERE c.venda_id = $1`, [p.venda_id]); assert.deepEqual([c.valor, c.valor_pago], [125, 125])
   const saldo = await um(`SELECT coalesce(sum(CASE WHEN tipo IN ('entrada', 'credito', 'receita') THEN valor ELSE -valor END), 0)::float AS s FROM erp.movimentacoes_financeiras WHERE conta_financeira_id = 101`).catch(() => null); if (saldo) assert.equal(saldo.s, 80, 'na conta entra o líquido')
-  assert.equal((await em(() => receberRepasses(1, 1, { pedidos: [Number(p.id)], conta_financeira_id: 101, data: agora.slice(0, 10) }))).recebidos, 1, 'repetir não baixa de novo')
+  assert.equal((await em(() => receberRepasses(1, 1, { pedidos: [Number(p.id)], conta_financeira_id: 101, data: hoje }))).recebidos, 1, 'repetir não baixa de novo')
 })
 
 test('pedido da loja própria pelo aviso: cliente, venda, falta de ligação, rastreio e valor que mudou', async () => {

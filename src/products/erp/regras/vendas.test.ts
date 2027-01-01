@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { excessoDeCredito, validarClienteLiberado, validarCredito, validarDescontoVendedor, validarEntrega, validarPrecoTabela, tipoDaVenda, validarEstoqueNaVenda } from './vendas'
+import { excessoDeCredito, validarClienteLiberado, validarCredito, validarDescontoVendedor, validarEntrega, validarPrecoTabela, tipoDaVenda, validarEstoqueNaVenda, validarDataConfirmacao, validarReembolso, validarVencimentosDaVenda, valorDevolvidoCentavos } from './vendas'
 
 test('VD-30: venda confirmada com entrega pendente ou parcial pode ser atendida', () => {
   assert.equal(validarEntrega({ situacao: 'confirmada', entrega: 'pendente' }).ok, true)
@@ -87,4 +87,33 @@ test('VD-27: com a verificação ligada, a venda não pede mais do que o dispon�
   const falta = validarEstoqueNaVenda([{ posicao: 1, nome: 'Cadeira', quantidade: 1, disponivel: 5 }, { posicao: 2, nome: 'Mesa', quantidade: 3, disponivel: 1 }])
   assert.equal(!falta.ok && falta.codigo, 'INSUFFICIENT_STOCK')
   assert.equal(!falta.ok && falta.mensagem, 'Item 2: estoque insuficiente de Mesa. Disponível: 1.')
+})
+
+test('VD-29: venda com data futura não confirma; a de contrato pode', () => {
+  assert.equal(validarDataConfirmacao({ dataVenda: '2026-12-31', hoje: '2026-12-31' }).ok, true)
+  const futura = validarDataConfirmacao({ dataVenda: '2030-01-01', hoje: '2026-12-31' })
+  assert.equal(!futura.ok && futura.regra, 'VD-29')
+  assert.equal(validarDataConfirmacao({ dataVenda: '2030-01-01', hoje: '2026-12-31', deContrato: true }).ok, true)
+})
+
+test('VD-52: devolver aos poucos soma o mesmo que devolver tudo', () => {
+  for (const [total, fator, quantidade] of [[275.47, 1, 3], [100, 0.9, 3], [10, 1, 7], [0.05, 1, 3]]) {
+    let devolvido = 0
+    for (let jaDevolvida = 0; jaDevolvida < quantidade; jaDevolvida++) devolvido += valorDevolvidoCentavos({ total, fator, quantidade, devolvendo: 1, jaDevolvida, jaDevolvidoCentavos: devolvido })
+    assert.equal(devolvido, valorDevolvidoCentavos({ total, fator, quantidade, devolvendo: quantidade, jaDevolvida: 0, jaDevolvidoCentavos: 0 }))
+    assert.equal(devolvido, Math.round(total * fator * 100))
+  }
+})
+
+test('VD-58: reembolso não passa do que o cliente pagou', () => {
+  assert.equal(validarReembolso({ valorCentavos: 100, recebidoCentavos: 300, reembolsadoCentavos: 200 }).ok, true)
+  const semRecebimento = validarReembolso({ valorCentavos: 9182, recebidoCentavos: 0, reembolsadoCentavos: 0 })
+  assert.equal(!semRecebimento.ok && semRecebimento.regra, 'VD-58')
+})
+
+test('VD-63: parcela não vence antes da data da venda', () => {
+  assert.equal(validarVencimentosDaVenda({ dataVenda: '2026-12-31', vencimentos: ['2026-12-31', '2027-01-30'] }).ok, true)
+  const antes = validarVencimentosDaVenda({ dataVenda: '2026-12-31', vencimentos: ['2027-01-30', '2026-12-01'] })
+  assert.equal(!antes.ok && antes.regra, 'VD-63')
+  assert.match(!antes.ok ? antes.mensagem : '', /parcela 2/)
 })

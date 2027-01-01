@@ -70,8 +70,8 @@ test('PDV-11: só funciona liberado e com o estado confirmado', () => {
   assert.equal(pdv.avisoDoEstado('RS').nivel, 'exige')
 })
 test('VD-58 e VD-59: reembolso na hora até o recebido, se a empresa aceita', () => {
-  assert.equal(regra(vendas.validarReembolsoNaHora({ valorCentavos: 500, recebidoCentavos: 1000, reembolsadoCentavos: 500 })), null)
-  assert.equal(regra(vendas.validarReembolsoNaHora({ valorCentavos: 501, recebidoCentavos: 1000, reembolsadoCentavos: 500 })), 'VD-58')
+  assert.equal(regra(vendas.validarReembolso({ valorCentavos: 500, recebidoCentavos: 1000, reembolsadoCentavos: 500 })), null)
+  assert.equal(regra(vendas.validarReembolso({ valorCentavos: 501, recebidoCentavos: 1000, reembolsadoCentavos: 500 })), 'VD-58')
   assert.equal(regra(vendas.validarPoliticaDeReembolso({ aceita: false })), 'VD-59')
 })
 test('VD-60 e VD-61: só desfaz com todas as notas canceláveis, e cancela a venda depois delas', () => {

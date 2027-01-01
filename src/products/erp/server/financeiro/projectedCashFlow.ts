@@ -77,7 +77,7 @@ export async function projectedCashFlow(company: number, input: ProjectionInput)
     FROM params`, [company, null, null])
   const today = String(header.hoje)
   const end = addDays(today, input.dias)
-  const [open, transfers, recurrences] = await Promise.all([
+  const [open, scheduled, transfers, recurrences] = await Promise.all([
     runQuery<Row>(`
       SELECT p.data_vencimento::text AS data, composicao.saldo AS valor, 'receber' AS lado, coalesce(nullif(c.descricao, ''), 'Conta a receber') AS descricao, e.nome AS pessoa
       FROM erp.contas_receber_parcelas p JOIN erp.contas_receber c ON c.empresa_id = p.empresa_id AND c.id = p.conta_receber_id
@@ -90,6 +90,10 @@ export async function projectedCashFlow(company: number, input: ProjectionInput)
       LEFT JOIN erp.entidades e ON e.empresa_id = c.empresa_id AND e.id = c.fornecedor_id
       ${financialCompositionSql('pagar', 'p')}
       WHERE p.empresa_id = $1 AND p.excluido_em IS NULL AND c.excluido_em IS NULL AND p.status <> 'cancelado' AND composicao.saldo > 0 AND p.data_vencimento <= $2::date`, [company, end]),
+    // Baixas antigas gravadas com data futura: já saíram do saldo em aberto e ainda não entraram no saldo da conta.
+    runQuery<Row>(`SELECT p.data_pagamento::text AS data, CASE WHEN p.tipo = 'receber' THEN p.valor_liquido ELSE -p.valor_liquido END AS valor, p.tipo AS lado
+      FROM erp.pagamentos p WHERE p.empresa_id = $1 AND p.excluido_em IS NULL AND p.estornado_em IS NULL AND p.estorno_de_pagamento_id IS NULL
+        AND p.valor_liquido <> 0 AND p.data_pagamento > $2::date AND p.data_pagamento <= $3::date`, [company, today, end]),
     runQuery<Row>(`SELECT t.data_transferencia::text AS data, t.valor FROM erp.transferencias_financeiras t
       WHERE t.empresa_id = $1 AND t.status = 'pendente' AND t.excluido_em IS NULL AND t.data_transferencia <= $2::date
         AND t.conta_origem_id IN (SELECT id FROM erp.contas_financeiras WHERE empresa_id = $1 AND tipo = 'maquininha')
@@ -109,6 +113,7 @@ export async function projectedCashFlow(company: number, input: ProjectionInput)
   ])
   const items: ProjectionItem[] = [
     ...open.map(row => ({ data: String(row.data), valor: Number(row.valor), origem: row.lado as 'receber' | 'pagar', descricao: `${row.descricao}${row.pessoa ? ` · ${row.pessoa}` : ''}`, atrasado: String(row.data) < today })),
+    ...scheduled.map(row => ({ data: String(row.data), valor: Number(row.valor), origem: row.lado as 'receber' | 'pagar', descricao: 'Baixa registrada com data futura', atrasado: false })),
     ...transfers.map(row => ({ data: String(row.data), valor: Number(row.valor), origem: 'repasse' as const, descricao: 'Repasse da maquininha', atrasado: false })),
   ]
   for (const row of recurrences) {

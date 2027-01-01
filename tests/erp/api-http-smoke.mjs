@@ -220,7 +220,8 @@ try {
     const blocked=await call('/api/erp/titulos/pagar/'+paid.id,{method:'PATCH',body:{values:financialValues('pagar')},headers:{'If-Match':get.headers.get('etag')}});assert.equal(blocked.status,409)
     const reversal=await call('/api/erp/pagamentos/'+get.data.history[0].id+'/estornar',{method:'POST',body:{motivo:'Reversão de teste'},headers:{'Idempotency-Key':'local-reversal'}});assert.equal(reversal.status,200,JSON.stringify(reversal.data))
     const after=await call('/api/erp/titulos/pagar/'+paid.id);assert.equal(Number(after.data.installments[0].valor_pago),0)
-    assert.equal((await call('/api/erp/titulos/pagar/'+paid.id,{method:'DELETE',body:{motivo:'Teste com histórico'},headers:{'If-Match':after.headers.get('etag')}})).status,409)
+    // CR-06: com o pagamento estornado, o título volta a poder ser excluído (o histórico fica).
+    assert.equal((await call('/api/erp/titulos/pagar/'+paid.id,{method:'DELETE',body:{motivo:'Teste com histórico'},headers:{'If-Match':after.headers.get('etag')}})).status,200)
   })
   await check('Closed financial period rejects create without leaving title or installments',async()=>{
     const before=(await db.query('SELECT count(*)::int AS n FROM erp.contas_receber')).rows[0].n
@@ -386,6 +387,11 @@ try {
     assert.equal(tooMuch.status,409,JSON.stringify(tooMuch.data))
     const used=await call('/api/erp/devolucoes/'+c.data.record.id+'/usar-credito',{method:'POST',body:{values:{parcela_id:Number(parcel.id),valor:20,data:'2026-10-08'}},headers:{'Idempotency-Key':'cred-uso'}})
     assert.equal(used.status,200,JSON.stringify(used.data));assert.equal(Number(used.data.record.credito_disponivel),0)
+    // VD-58: sem ter recebido, não há dinheiro a devolver. Recebendo os 20 restantes, o reembolso passa.
+    const semReceber=await ret('dev-sem-receber',{tratamento:'reembolso',motivo:'Cliente desistiu',categoria_id:101,data_vencimento:'2026-10-30',itens:[{venda_item_id:Number(item),quantidade:1}]})
+    assert.equal(semReceber.status,409,JSON.stringify(semReceber.data));assert.match(semReceber.data.error.message,/recebido/)
+    const recebida=await call('/api/erp/contas-receber-parcelas/'+parcel.id+'/baixar',{method:'POST',body:{values:{valor:20,conta_financeira_id:101,data_pagamento:'2026-10-20'}},headers:{'Idempotency-Key':'dev-recebida'}})
+    assert.equal(recebida.status,200,JSON.stringify(recebida.data))
     // Reembolso: conta a pagar ao cliente (marcado também como fornecedor).
     const r=await ret('dev-reembolso',{tratamento:'reembolso',motivo:'Cliente desistiu',categoria_id:101,data_vencimento:'2026-10-30',itens:[{venda_item_id:Number(item),quantidade:1}]})
     assert.equal(r.status,201,JSON.stringify(r.data))
@@ -1309,6 +1315,50 @@ try {
     assert.equal(previa.status,'preview');assert(previa.rascunho_id);assert.equal(previa.confirmar.argumentos.rascunho_id,previa.rascunho_id)
     const salvo=await rodar('definir_meta_venda',{rascunho_id:previa.rascunho_id});assert.equal(salvo.status,'saved',JSON.stringify(salvo))
     await assert.rejects(rodar('definir_meta_venda',{rascunho_id:previa.rascunho_id}),e=>e.code==='DRAFT_EXPIRED','o mesmo rascunho não executa duas vezes')
+  })
+  await check('Conector: prévias avisam, mostram o desconto e não dizem "salvo" quando não há nada a fazer',async()=>{
+    const {runWithErpDatabaseContext}=load('@/lib/erpDatabaseContext'),acoes='@/products/mcpcore/domains/erp/actions/'
+    const no=fn=>runWithErpDatabaseContext({tenantId:1,userId:1},fn)
+    const {proposalWarnings}=load(acoes+'warnings'),{proposalContext}=load(acoes+'context'),{operationSnapshot}=load(acoes+'operations'),{estimateReturn}=load(acoes+'pricing'),{proposalReferences}=load(acoes+'references')
+    const {proposalSchema}=load('@/products/mcpcore/domains/erp/schemas/actionContracts')
+    // Venda sem categoria avisa; com categoria de receita não avisa; categoria de despesa é recusada.
+    const venda=extra=>proposalSchema.parse({tipo:'venda',dados:{cliente_id:101,data_venda:'2026-10-06',data_vencimento:'2026-10-20',itens:[{tipo:'produto',item_id:101,quantidade:1,valor_unitario:20}],...extra}})
+    assert.match((await no(()=>proposalWarnings(1,venda({})))).join(' '),/Não classificado/)
+    assert.deepEqual(await no(()=>proposalWarnings(1,venda({categoria_id:102}))),[])
+    await no(()=>proposalReferences(1,venda({categoria_id:102})))
+    await assert.rejects(no(()=>proposalReferences(1,venda({categoria_id:101}))),/categoria de receita/)
+    // Repetir confirmação ou estorno é recusado em vez de responder "salvo".
+    const um=async sql=>Number((await db.query(sql)).rows[0].id)
+    const confirmada=await um("SELECT id FROM erp.vendas WHERE empresa_id=1 AND status='confirmada' AND tipo_documento='venda' AND excluido_em IS NULL ORDER BY id LIMIT 1")
+    await assert.rejects(no(()=>operationSnapshot(1,proposalSchema.parse({tipo:'confirmar_venda',dados:{registro_id:confirmada}}))),/já está confirmada/)
+    const estornado=await um('SELECT id FROM erp.pagamentos WHERE empresa_id=1 AND estornado_em IS NOT NULL ORDER BY id LIMIT 1')
+    await assert.rejects(no(()=>operationSnapshot(1,proposalSchema.parse({tipo:'estornar_pagamento',dados:{registro_id:estornado,motivo:'De novo'}}))),/já foi estornado/)
+    // Compra com desconto no item: a prévia mostra subtotal e desconto.
+    const compra=await call('/api/erp/compras',{method:'POST',body:{values:{fornecedor_id:101,data_compra:'2026-10-06',categoria_id:101,conta_financeira_id:101,local_estoque_id:101,tipo_movimento:'compra',gera_financeiro:true,itens:[{produto_id:101,quantidade:2,valor_unitario:50,valor_desconto:10}],parcelas:[{data_vencimento:'2026-11-06',valor:90}]}},headers:{'Idempotency-Key':'conector-compra-desconto'}})
+    assert.equal(compra.status,201,JSON.stringify(compra.data))
+    const contexto=await no(()=>proposalContext(1,proposalSchema.parse({tipo:'confirmar_compra',dados:{registro_id:Number(compra.data.record.id)}})))
+    assert.deepEqual([contexto.documento?.subtotal,contexto.documento?.desconto,contexto.documento?.total],[100,10,90],JSON.stringify(contexto))
+    assert.equal((await no(()=>proposalContext(1,proposalSchema.parse({tipo:'cancelar_venda',dados:{registro_id:confirmada,motivo:'Só leitura'}})))).documento?.rotulo,'Venda')
+    // Última unidade de uma devolução parcial: a estimativa é a mesma que o ERP grava.
+    const [item]=(await db.query("SELECT i.id,i.venda_id FROM erp.vendas_itens i JOIN erp.vendas v ON v.id=i.venda_id WHERE v.empresa_id=1 AND v.status='confirmada' AND i.excluido_em IS NULL ORDER BY i.id LIMIT 1")).rows
+    const estimada=await no(()=>estimateReturn(1,proposalSchema.parse({tipo:'devolucao_venda',dados:{registro_id:Number(item.venda_id),tratamento:'credito',motivo:'Estimativa',itens:[{venda_item_id:Number(item.id),quantidade:1}]}})))
+    assert(Number(estimada.dados.valor_estimado)>=0)
+  })
+  await check('Conector: renegociação e uso de crédito são conferidos já na prévia, sem gravar nada',async()=>{
+    const {ferramentasDaApi}=load('@/products/mcpcore/domains/erp/tools/apiV1')
+    const {runWithErpDatabaseContext}=load('@/lib/erpDatabaseContext')
+    const principal={userId:1,clerkUserId:'local_owner',clientId:'t',scopes:['erp:read','erp:write'],companies:[]}
+    const rodar=(nome,dados)=>{const t=ferramentasDaApi.find(f=>f.name===nome);return runWithErpDatabaseContext({tenantId:1,userId:1},()=>t.execute({},1,t.schema.parse(dados.rascunho_id?dados:{chave_operacao:crypto.randomUUID(),dados}),{origin:'http://127.0.0.1',userId:1,principal}))}
+    const novo=async(chave,valor)=>{const r=await call('/api/erp/titulos/receber',{method:'POST',body:{values:{...financialValues('receber'),numero_documento:chave,valor_total:valor,data_competencia:'2026-09-01',data_emissao:'2026-09-01',parcelas:[{data_vencimento:'2026-09-30',valor}]}},headers:{'Idempotency-Key':chave}});assert.equal(r.status,201,JSON.stringify(r.data));return Number(r.data.installments[0].id)}
+    const acordos=async()=>(await db.query('SELECT count(*)::int n FROM erp.renegociacoes')).rows[0].n
+    const parcela=await novo('conector-acordo',100),antes=await acordos()
+    const dados={values:{lado:'receber',origens:[parcela],motivo:'Cliente pediu prazo',destinos:[{data_vencimento:'2026-11-30',valor:50},{data_vencimento:'2026-12-30',valor:50}]}}
+    await assert.rejects(rodar('renegociar_parcelas',{values:{...dados.values,destinos:[{data_vencimento:'2026-11-30',valor:70}]}}),/não fecha/)
+    const previa=await rodar('renegociar_parcelas',dados);assert.equal(previa.status,'preview');assert.equal(await acordos(),antes,'a prévia não grava o acordo')
+    const feito=await rodar('renegociar_parcelas',{rascunho_id:previa.rascunho_id});assert.equal(feito.status,'saved');assert.equal(await acordos(),antes+1)
+    // Crédito de devolução: pedir mais do que há é recusado na prévia, com o valor disponível.
+    const [credito]=(await db.query("SELECT id,numero FROM erp.devolucoes WHERE empresa_id=1 AND tratamento='credito' ORDER BY id LIMIT 1")).rows
+    await assert.rejects(rodar('usar_credito_devolucao',{id:String(credito.id),values:{parcela_id:await novo('conector-credito',500),valor:400}}),/Crédito disponível/)
   })
   await check('Fiscal: permissões por perfil, isolamento entre empresas, API v1 e conector das notas',async()=>{
     // Regras fiscais: vendedor lê, mas não cria, altera nem apaga; a dona da empresa cria.

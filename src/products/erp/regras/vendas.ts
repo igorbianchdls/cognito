@@ -78,6 +78,24 @@ export function validarDescontoVendedor(dados: { descontoMaximo: number | null |
       { codigo: 'DISCOUNT_LIMIT_EXCEEDED', status: 403, detalhes: { desconto_percentual: percentual, desconto_maximo_percentual: dados.descontoMaximo } })
 }
 
+const dia = (data: string) => data.split('-').reverse().join('/')
+
+/**
+ * VD-29: confirmar baixa o estoque e gera a cobrança agora, então a venda não pode ter data depois de hoje (da empresa).
+ * A venda gerada por contrato pode ser faturada antes da competência.
+ */
+export function validarDataConfirmacao(dados: { dataVenda: string; hoje: string; deContrato?: boolean }): Resultado {
+  return dados.deContrato || dados.dataVenda <= dados.hoje ? ok()
+    : recusa('VD-29', `A data da venda (${dia(dados.dataVenda)}) é futura. Corrija a data ou confirme a partir desse dia.`, { status: 409 })
+}
+
+/** VD-63: a parcela não vence antes da data da venda (nasceria vencida). */
+export function validarVencimentosDaVenda(dados: { dataVenda: string; vencimentos: string[] }): Resultado {
+  const posicao = dados.vencimentos.findIndex(vencimento => vencimento < dados.dataVenda)
+  return posicao < 0 ? ok()
+    : recusa('VD-63', `A parcela ${posicao + 1} vence em ${dia(dados.vencimentos[posicao])}, antes da data da venda (${dia(dados.dataVenda)}).`)
+}
+
 // ---------------------------------------------------------------- orçamento (etapa 4)
 
 /** Situações comerciais do orçamento (proposta). */
@@ -215,10 +233,25 @@ export function validarEstoqueNaVenda(itens: Array<{ posicao: number; nome: stri
 
 // ---------------------------------------------------------------- desfazer e reembolsar (com ou sem PDV)
 
+/**
+ * VD-52: valor da devolução de um item, em centavos. Calcula pelo acumulado: devolver aos poucos soma exatamente o que
+ * devolver tudo de uma vez somaria, sem perder centavo no arredondamento de cada devolução.
+ */
+export function valorDevolvidoCentavos(item: {
+  /** Total do item e fator do desconto do cabeçalho (sem frete). */
+  total: number; fator: number
+  quantidade: number; devolvendo: number
+  jaDevolvida: number; jaDevolvidoCentavos: number
+}): number {
+  const liquido = Math.round(Number((item.total * item.fator * 100).toFixed(6)))
+  const acumulado = Math.round(Number((liquido * (item.jaDevolvida + item.devolvendo) / item.quantidade).toFixed(6)))
+  return Math.max(0, acumulado - item.jaDevolvidoCentavos)
+}
+
 const dinheiro = (centavos: number) => `R$ ${(centavos / 100).toFixed(2).replace('.', ',')}`
 
-/** VD-58: o reembolso pago na hora não passa do que foi recebido da venda, descontados os reembolsos anteriores. */
-export function validarReembolsoNaHora(dados: { valorCentavos: number; recebidoCentavos: number; reembolsadoCentavos: number }): Resultado {
+/** VD-58: o reembolso (na hora ou a prazo) não passa do que foi recebido da venda, descontados os reembolsos anteriores. */
+export function validarReembolso(dados: { valorCentavos: number; recebidoCentavos: number; reembolsadoCentavos: number }): Resultado {
   const disponivel = Math.max(0, dados.recebidoCentavos - dados.reembolsadoCentavos)
   return dados.valorCentavos <= disponivel ? ok()
     : recusa('VD-58', `Só dá para devolver em dinheiro o que foi recebido: ${dinheiro(disponivel)}. Use o abatimento ou o crédito.`, { status: 409, detalhes: { disponivel: disponivel / 100 } })

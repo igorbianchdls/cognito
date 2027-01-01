@@ -26,7 +26,7 @@ Caminhos relativos a `src/products/erp/server/`. Legenda e camadas no [README](R
 | # | Regra | Onde | Mensagem | Teste |
 |---|---|---|---|---|
 | CR-05 | Só título manual pode ser editado ou excluído por aqui; título de venda/compra/contrato se altera no documento de origem; título de comissão ou reembolso preserva o vínculo. | `core/crudRepository.ts` → `changeManualFinancialTitle()` | "Altere ou cancele o documento de origem deste título." / "Este título foi gerado por comissão ou reembolso. …" | ❌ |
-| CR-06 | Título com pagamento, crédito ou renegociação não pode ser reescrito nem excluído. | `core/crudRepository.ts` → `changeManualFinancialTitle()`; banco: `contas_receber → a_proteger_dependencias` | "Título com histórico de pagamento, crédito ou renegociação não pode ser reescrito ou excluído." | 🧪 (lado a pagar) |
+| CR-06 | Título com pagamento, crédito ou renegociação **em vigor** não pode ser reescrito nem excluído. Pagamento estornado, crédito desfeito e renegociação revertida não impedem; as novas parcelas recomeçam em 1. | `core/crudRepository.ts` → `changeManualFinancialTitle()`; banco: `contas_receber → a_proteger_dependencias` | "Este título tem pagamento, crédito ou renegociação em vigor. Estorne ou desfaça antes de editar ou excluir." | ✅ `cenarios-negocio.mjs` |
 | CR-07 | Título com cobrança emitida ou com rateio só se altera no financeiro do ERP. | `core/crudRepository.ts` → `changeManualFinancialTitle()` | "Título com histórico de cobrança deve ser alterado ou cancelado no financeiro do ERP." / "Título com rateio exige edição no financeiro do ERP." | ❌ |
 | CR-08 | Na edição, se as parcelas usam contas financeiras diferentes, a conta das novas parcelas precisa ser escolhida. | `core/crudRepository.ts` → `changeManualFinancialTitle()` | "O título usa contas financeiras diferentes. Escolha explicitamente a conta para as novas parcelas." | ❌ |
 
@@ -52,6 +52,7 @@ Caminhos relativos a `src/products/erp/server/`. Legenda e camadas no [README](R
 | CR-16 | A mesma identificação de baixa não grava duas vezes (GE-31). | `settleReceivableInstallment()` | "Esta identificação já foi usada em outra baixa." | ❌ |
 | CR-17 | Registrar a baixa não movimenta banco: só registra o que o usuário informa que aconteceu. | descrição das ferramentas | — | — |
 | CR-18 | A data da baixa respeita período fechado (GE-40). | banco: `validar_periodo_comercial_financeiro` | "O período esta fechado …" | ❌ |
+| CR-19 | A data da baixa (e do abatimento, do uso de crédito e do acordo de renegociação) não pode ser depois de hoje (GE-01). Vale para receber e pagar. | `regras/contas-receber.ts` → `validarDataBaixa()` | "A data (X) é futura. Registre só o que já aconteceu; …" | ✅ `contas-receber.test.ts`, `cenarios-negocio.mjs` |
 
 ## Estornar
 
@@ -60,6 +61,7 @@ Caminhos relativos a `src/products/erp/server/`. Legenda e camadas no [README](R
 | CR-20 | Estorno é do **pagamento** (não da parcela) e exige motivo. Recompõe o saldo da parcela. | `financeiro/receivablesPayablesRepository.ts` → `reverseErpPayment()` | "Pagamento não encontrado." / "Informe o motivo do estorno." | 🧪 parcela voltou a "aberto" com saldo integral |
 | CR-21 | Um estorno não pode ser estornado; estornar de novo um pagamento já estornado devolve o estorno existente. | idem | "Um estorno não pode ser estornado diretamente." | ❌ |
 | CR-22 | Pagamento conciliado com o extrato segue a regra de conciliação ao ser estornado. | banco: `pagamentos → validar_conciliacao` | — | ❌ |
+| CR-23 | O abatimento de uma devolução não é dinheiro e não pode ser estornado: a mercadoria já voltou e a dívida reapareceria. | `regras/contas-receber.ts` → `validarEstorno()` | "Este lançamento é o abatimento de uma devolução e não pode ser estornado: …" (`INVALID_STATE`) | ✅ `contas-receber.test.ts`, `cenarios-negocio.mjs` |
 
 ## Crédito de devolução
 

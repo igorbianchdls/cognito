@@ -1,6 +1,6 @@
 // Part of the ERP repository, split by area from erpRepository.ts. erpRepository.ts re-exports the public names.
 import { createdRangeClause, recurrenceClause, valueRangeClause } from '../../shared/listRangeFilters'
-import { validarBaixa } from '../../regras/contas-receber'
+import { validarBaixa, validarDataBaixa, validarEstorno } from '../../regras/contas-receber'
 import { validarParcelas } from '../../regras/geral'
 import { indiceDaOcorrencia, validarCalendario, validarOcorrencia } from '../../regras/recorrencias'
 import { exigirRegra } from '../core/exigirRegra'
@@ -16,7 +16,7 @@ import type { ErpEntityRecord } from '@/products/erp/shared/types'
 import { accountingLink } from '../contabilidade/accountingRepository'
 import { assertCommercialReplay as assertOperationReplay, commercialRequest } from '../vendas/commercialIdempotency'
 import { financialCompositionSql, returnedAmountSql } from './financialComposition'
-import { activeFromStatus, appendPagination, appendRecordStatusFilter, appendSearch, appendStatusFilter, assertRequired, booleanValue, dateText, jsonObject, money, normalizedIdempotencyKey, numericId, optionalNumericId, optionalText, positiveMoney, shiftDate, text, type CreateInput, type ListInput, type ReversePaymentInput, type SettleInstallmentInput } from '../core/repositoryCore'
+import { activeFromStatus, appendPagination, appendFinancialStatusFilter, appendSearch, appendStatusFilter, assertRequired, booleanValue, dateText, jsonObject, money, normalizedIdempotencyKey, numericId, optionalNumericId, optionalText, positiveMoney, shiftDate, text, type CreateInput, type ListInput, type ReversePaymentInput, type SettleInstallmentInput } from '../core/repositoryCore'
 import { assertSettlementReplay, requireOperationKey, settlementIdentity } from './settlementIdentity'
 
 async function ensureFinancialAccountId(
@@ -269,7 +269,7 @@ export async function listReceivables(input: ListInput): Promise<ErpEntityRecord
        sum(valor_pago) OVER () AS __summary_paid,
        sum(CASE WHEN status NOT IN ('cancelado', 'renegociado') THEN valor ELSE 0 END) OVER () AS __summary_total
      FROM base
-     WHERE true${appendRecordStatusFilter(params, input.filters)}${financeKpiClause(input.filters)}
+     WHERE true${appendFinancialStatusFilter(params, input.filters)}${financeKpiClause(input.filters)}
      ORDER BY ${erpListOrder('financeiro', input.sort, 'data_vencimento ASC NULLS LAST')}, parcela_id DESC${appendPagination(params, input)}
      )
      SELECT pagina.*, kpis.* FROM kpis LEFT JOIN pagina ON true
@@ -403,7 +403,7 @@ export async function listPayables(input: ListInput): Promise<ErpEntityRecord[]>
        sum(valor_pago) OVER () AS __summary_paid,
        sum(CASE WHEN status NOT IN ('cancelado', 'renegociado') THEN valor ELSE 0 END) OVER () AS __summary_total
      FROM base
-     WHERE true${appendRecordStatusFilter(params, input.filters)}${financeKpiClause(input.filters)}
+     WHERE true${appendFinancialStatusFilter(params, input.filters)}${financeKpiClause(input.filters)}
      ORDER BY ${erpListOrder('financeiro', input.sort, 'data_vencimento ASC NULLS LAST')}, parcela_id DESC${appendPagination(params, input)}
      )
      SELECT pagina.*, kpis.* FROM kpis LEFT JOIN pagina ON true
@@ -718,6 +718,7 @@ export async function settleReceivableInstallment(input: SettleInstallmentInput)
       input.values.conta_financeira_id || installment.conta_financeira_id,
     )
     const paymentDate = dateText(input.values.data_pagamento) || erpToday()
+    exigirRegra(validarDataBaixa({ data: paymentDate, hoje: erpToday() }))
     await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'financeiro', date: paymentDate })
     const netValue = paymentNetValue(amount, input.values)
 
@@ -856,6 +857,7 @@ export async function settlePayableInstallment(input: SettleInstallmentInput) {
     )
     const methodId = paymentMethodId(input.values.metodo_pagamento_id || installment.metodo_pagamento_id)
     const paymentDate = dateText(input.values.data_pagamento) || erpToday()
+    exigirRegra(validarDataBaixa({ data: paymentDate, hoje: erpToday() }))
     await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'financeiro', date: paymentDate })
     const netValue = payablePaymentNetValue(amount, input.values)
 
@@ -946,6 +948,7 @@ export async function reverseErpPayment(input: ReversePaymentInput) {
          data_pagamento,
          data_pagamento::text AS data_original,
          estornado_em,
+         origem,
          estorno_de_pagamento_id
        FROM erp.pagamentos
        WHERE empresa_id = $1
@@ -971,6 +974,8 @@ export async function reverseErpPayment(input: ReversePaymentInput) {
       )
       return { payment, reversal: existingReversal.rows[0] || null }
     }
+
+    exigirRegra(validarEstorno({ origem: payment.origem as string | null }))
 
     // O estorno desfaz o recebimento/pagamento na data dele (o mês original deixa de contar esse valor), para o
     // fluxo de caixa, o saldo das contas e o painel mostrarem o mesmo passado. Se aquele mês estiver fechado, é

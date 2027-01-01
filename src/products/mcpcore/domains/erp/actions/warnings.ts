@@ -4,6 +4,7 @@ import { runQuery } from '@/lib/postgres'
 import { accountBalance } from '@/products/erp/server/financeiro/bankRules'
 import { avisoTituloParecidoComVenda } from '@/products/erp/regras/contas-receber'
 import { avisoSaldoNegativo } from '@/products/erp/regras/contas-bancarias'
+import { erpToday } from '@/products/erp/server/core/businessDate'
 import type { Proposal } from '../schemas/actionContracts'
 
 export async function proposalWarnings(tenantId: number, proposal: Proposal): Promise<string[]> {
@@ -18,6 +19,12 @@ export async function proposalWarnings(tenantId: number, proposal: Proposal): Pr
       [tenantId, dados.cliente_id, dados.valor_total, dados.data_competencia || null])
     const aviso = avisoTituloParecidoComVenda({ vendas: vendas.map(venda => ({ numero: venda.numero, total: Number(venda.total) })) })
     if (aviso) avisos.push(aviso)
+  }
+  if (proposal.tipo === 'venda' || proposal.tipo === 'editar_venda' || proposal.tipo === 'confirmar_venda') {
+    // Sem categoria a receita entra na DRE como "Não classificado"; venda com data futura não confirma antes do dia (VD-29).
+    const [venda] = dados.registro_id ? await runQuery<{ categoria_id: string | null; data_venda: unknown }>('SELECT categoria_id, data_venda::text AS data_venda FROM erp.vendas WHERE empresa_id=$1 AND id=$2', [tenantId, dados.registro_id]) : []
+    if (!(dados.categoria_id ?? venda?.categoria_id)) avisos.push('Venda sem categoria: a receita vai aparecer como "Não classificado" na DRE. Informe categoria_id (categoria de receita) na venda.')
+    if (proposal.tipo !== 'confirmar_venda' && String(dados.data_venda ?? venda?.data_venda ?? '') > erpToday()) avisos.push('A data da venda é futura: ela só poderá ser confirmada a partir desse dia.')
   }
   if (proposal.tipo === 'transferencia_financeira') {
     // CB-10: saldo do ERP na conta de origem depois da transferência.

@@ -4,17 +4,17 @@ Títulos e parcelas a pagar (de compras, comissões, reembolsos ou lançados à 
 Caminhos relativos a `src/products/erp/server/`. Legenda no [README](README.md).
 
 > As regras de baixa, estorno, previsão, edição e exclusão são **as mesmas de contas a receber** e estão em
-> [contas-receber.md](contas-receber.md) (CR-05 a CR-22, CR-50, CR-51, CR-60). O código é duplicado
+> [contas-receber.md](contas-receber.md) (CR-05 a CR-23, CR-50, CR-51, CR-60). O código é duplicado
 > (`settlePayableInstallment()` × `settleReceivableInstallment()`); aqui ficam só as diferenças e as regras próprias.
 
 ## Mesmas regras de contas a receber, lado a pagar
 
 | Regra a receber | Equivalente a pagar | Onde (lado a pagar) | Teste |
 |---|---|---|---|
-| CR-05 a CR-08 (editar/excluir título manual) | mesmas | `core/crudRepository.ts` → `changeManualFinancialTitle()` | 🧪 editar e excluir título; editar título pago recusado |
+| CR-05 a CR-08 (editar/excluir título manual) | mesmas | `core/crudRepository.ts` → `changeManualFinancialTitle()` | 🧪 editar e excluir título; editar título pago recusado; com o pagamento estornado, aceito |
 | CR-09 (previsão não aceita baixa) | mesma | `financeiro/receivablesPayablesRepository.ts` → `settlePayableInstallment()`; `financeiro/financeRepository.ts` → `makePayableEffective()` | 🧪 efetivar previsão |
-| CR-10 a CR-16 (baixa) | mesmas | `settlePayableInstallment()`; `payablePaymentNetValue()` | 🧪 pagamento de parcela |
-| CR-20 a CR-22 (estorno) | mesmas | `reverseErpPayment()` | ❌ |
+| CR-10 a CR-16, CR-19 (baixa) | mesmas | `settlePayableInstallment()`; `payablePaymentNetValue()` | 🧪 pagamento de parcela |
+| CR-20 a CR-23 (estorno) | mesmas | `reverseErpPayment()` | ❌ |
 | CR-50, CR-51 (renegociação, adiantamento a fornecedor) | mesmas | `financeiro/financeRepository.ts` | ❌ |
 
 ## Regras próprias

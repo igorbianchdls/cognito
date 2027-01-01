@@ -44,6 +44,7 @@ function operationDocument(card,data,compact){const doc=(data.referencias||{}).d
   const facts=element('dl',undefined,'creation-fields'),fact=(name,value)=>{if(value===undefined||value===null||value==='')return;const row=element('div');row.append(element('dt',name),element('dd',value));facts.append(row)};
   if(doc.data)fact('Data',formatted('data',doc.data));if(doc.vencimento)fact(doc.parcelas>1?'Primeiro vencimento':'Vencimento',formatted('data',doc.vencimento));if(doc.parcelas>1)fact('Parcelas',String(doc.parcelas));
   if(doc.saldo!==undefined&&doc.saldo!==null&&doc.total!==null&&Number(doc.saldo)!==Number(doc.total))fact('Valor da parcela',money(doc.total));
+  if(Number(doc.desconto)>0){fact('Subtotal',money(doc.subtotal));fact('Desconto',money(doc.desconto))}
   if(facts.children.length)block.append(facts);card.append(block)}
 function operationAmount(data){const proposal=data.proposta||{},dados=proposal.dados||{},doc=(data.referencias||{}).documento,tipo=proposal.tipo;
   if(dados.valor!==undefined)return {label:tipo==='pagar_parcela'?'Valor do pagamento':tipo==='receber_parcela'?'Valor recebido':tipo==='transferencia_financeira'?'Valor transferido':'Valor',value:dados.valor};

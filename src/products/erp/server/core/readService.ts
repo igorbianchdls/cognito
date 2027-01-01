@@ -140,7 +140,7 @@ export const erpReadService = {
     if (report === 'dre') {
       // DRE: uma linha por grupo e subtotal, com % sobre a receita líquida e as principais categorias.
       const { report: dre, records } = await dreReportRecords(tenantId, { inicio: from, fim: to })
-      return { report, from, to, records, summary: { receita_liquida: dre.subtotais.receita_liquida, lucro_liquido: dre.subtotais.lucro_liquido, nao_classificado: dre.nao_classificado, fora_da_dre: dre.fora_dre }, page: 1, pageSize: records.length, hasMore: false }
+      return { report, from, to, records, summary: { receita_liquida: dre.subtotais.receita_liquida, lucro_liquido: dre.subtotais.lucro_liquido, nao_classificado: dre.nao_classificado, fora_da_dre: dre.fora_dre, ...(dre.nao_classificado !== 0 ? { aviso: 'Há lançamentos sem categoria da DRE no período (nao_classificado). Classifique-os para o resultado ficar completo.' } : {}) }, page: 1, pageSize: records.length, hasMore: false }
     }
     if (report === 'comissoes') {
       // Comissões: resumo por vendedor (valor, liberado, pago, a pagar) e lançamentos por item de venda.

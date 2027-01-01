@@ -311,7 +311,8 @@ async function convertServiceOrder(input: ActorInput & {orderId:number;documentT
         previsao_entrega:order.previsao_entrega?date(order.previsao_entrega):null,
         observacoes:order.observacoes_publicas,desconto:group.discount,
         itens:group.items.map(item=>({tipo:item.produto_id!=null?'produto':'servico',item_id:item.produto_id||item.servico_id,descricao:item.descricao,quantidade:item.quantidade,valor_unitario:item.valor_unitario,desconto:item.desconto})),
-        parcelas:[{numero_parcela:1,data_vencimento:date(order.previsao_entrega||order.data_inicio),valor:total}]
+        // VD-63: serviço com prazo já passado vence hoje, na data da venda.
+        parcelas:[{numero_parcela:1,data_vencimento:[date(order.previsao_entrega||order.data_inicio),erpToday()].sort()[1],valor:total}]
       }});
       await client.query(`UPDATE erp.ordens_servico SET ${group.column}=$3,versao=versao+1,atualizado_por=$4 WHERE empresa_id=$1 AND id=$2`,[input.tenantId,input.orderId,Number(record.id),input.actorId]);
       await client.query(`INSERT INTO erp.ordens_servico_eventos (empresa_id,ordem_servico_id,evento,dados,criado_por) VALUES ($1,$2,$3,$4::jsonb,$5)`,[input.tenantId,input.orderId,`gerou_${input.documentType}`,json({documento_id:record.id,tipo_item:group.kind}),input.actorId]);

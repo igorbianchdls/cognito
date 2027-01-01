@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { validarBaixa } from './contas-receber'
+import { validarBaixa, validarDataBaixa, validarEstorno } from './contas-receber'
 
 const base = { situacao: 'aberto', tipoLancamento: 'efetivo', saldo: 698, valor: 698 }
 
@@ -44,4 +44,18 @@ test('CR-09: previsão não aceita baixa, a receber e a pagar', () => {
   const resultado = validarBaixa({ ...base, tipoLancamento: 'previsao' })
   assert.equal(!resultado.ok && resultado.regra, 'CR-09')
   assert.equal(!resultado.ok && resultado.mensagem, 'Efetive a previsão antes de registrar a baixa.')
+})
+
+test('CR-19: baixa até hoje é aceita; com data futura é recusada', () => {
+  assert.equal(validarDataBaixa({ data: '2026-12-31', hoje: '2026-12-31' }).ok, true)
+  assert.equal(validarDataBaixa({ data: '2026-12-01', hoje: '2026-12-31' }).ok, true)
+  const futura = validarDataBaixa({ data: '2027-01-01', hoje: '2026-12-31' })
+  assert.equal(!futura.ok && futura.regra, 'CR-19')
+  assert.match(!futura.ok ? futura.mensagem : '', /01\/01\/2027/)
+})
+
+test('CR-23: abatimento de devolução não se estorna; dinheiro e crédito do cliente sim', () => {
+  const abatimento = validarEstorno({ origem: 'devolucao' })
+  assert.equal(!abatimento.ok && abatimento.regra, 'CR-23')
+  for (const origem of [null, undefined, 'manual', 'credito_cliente']) assert.equal(validarEstorno({ origem }).ok, true)
 })

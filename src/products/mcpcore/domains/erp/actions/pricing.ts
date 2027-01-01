@@ -1,6 +1,7 @@
 import { runQuery } from '@/lib/postgres'
 import { erpToday } from '@/products/erp/server/core/businessDate'
 import { resolvePriceTable, tablePrice } from '@/products/erp/server/vendas/commercialRules'
+import { valorDevolvidoCentavos } from '@/products/erp/regras/vendas'
 import { PluginError } from '../../../shared/contracts'
 import type { Proposal } from '../schemas/actionContracts'
 
@@ -52,11 +53,14 @@ export async function estimateReturn(tenantId: number, proposal: Proposal): Prom
   const factor = Number(sale.subtotal) > 0 ? Math.max(Number(sale.total) - Number(sale.frete), 0) / Number(sale.subtotal) : 0
   let cents = 0
   for (const item of dados.itens) {
-    const [row] = await runQuery<{ total: string; quantidade: string }>(
-      'SELECT total::text, quantidade::text FROM erp.vendas_itens WHERE empresa_id = $1 AND venda_id = $2 AND id = $3 AND excluido_em IS NULL',
+    const [row] = await runQuery<{ total: string; quantidade: string; devolvida: string; valor_devolvido: string }>(
+      `SELECT i.total::text, i.quantidade::text, coalesce(d.quantidade, 0)::text AS devolvida, coalesce(d.valor, 0)::text AS valor_devolvido
+       FROM erp.vendas_itens i LEFT JOIN LATERAL (SELECT sum(x.quantidade) AS quantidade, sum(x.valor) AS valor FROM erp.devolucoes_itens x WHERE x.empresa_id = i.empresa_id AND x.venda_item_id = i.id) d ON true
+       WHERE i.empresa_id = $1 AND i.venda_id = $2 AND i.id = $3 AND i.excluido_em IS NULL`,
       [tenantId, dados.registro_id, item.venda_item_id])
     if (!row) throw new PluginError('INVALID_INPUT', 'Item não pertence a esta venda.', 400, undefined, [{ campo: 'dados.itens', motivo: `venda_item_id ${item.venda_item_id} não é desta venda.` }])
-    cents += Math.round(Number(row.total) / Number(row.quantidade) * factor * item.quantidade * 100)
+    cents += valorDevolvidoCentavos({ total: Number(row.total), fator: factor, quantidade: Number(row.quantidade), devolvendo: item.quantidade,
+      jaDevolvida: Number(row.devolvida), jaDevolvidoCentavos: Math.round(Number(row.valor_devolvido) * 100) })
   }
   return { ...proposal, dados: { ...dados, valor_estimado: cents / 100 } } as Proposal
 }

@@ -12,6 +12,7 @@ Caminhos relativos a `src/products/erp/server/`. Legenda no [README](README.md).
 | CO-03 | Cada categoria entra num grupo da DRE (código 1 a 9) ou fica **fora da DRE** (ex.: compra de mercadoria para revenda, que vira custo pelo CMV). O grupo vem da categoria, nunca do lançamento. | `financialCategoryClassification()` | "Grupo da DRE não encontrado." | 🧪 categoria fora da DRE |
 | CO-04 | Código de categoria é único na empresa. | banco: índice único `categorias (empresa_id, codigo)` | erro de duplicidade | ❌ |
 | CO-05 | DRE por competência: receitas e despesas pela data de competência; CMV reconhecido na competência da venda. DRE de caixa: pela data do pagamento. Transferências e adiantamentos ficam fora. | `contabilidade/dreReport.ts`; `relatorios/financialReports.ts` | — | 🧪 relatório DRE |
+| CO-06 | Compra de mercadoria para estoque não é despesa da DRE por competência: entra pelo CMV quando a venda acontece. A parte do título referente a produtos que controlam estoque aparece em "Fora da DRE"; o resto da compra segue na categoria. A DRE de caixa mostra o pagamento inteiro. | `relatorios/financialReports.ts` → `stockPurchaseShareSql()`; `contabilidade/dreReport.ts`; `contabilidade/budget.ts` | — | ✅ `cenarios-negocio.mjs` (Cenário 24) |
 
 ## Plano de contas
 

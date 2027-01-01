@@ -48,10 +48,10 @@ async function financialPeriod(client:SQLClient,tenantId:number,values:Record<st
   // Mesma regra do banco e de vendas e compras: só a competência; o vencimento é previsão.
   await assertErpPeriodOpen(client,{tenantId,module:'financeiro',date:iso(values.data_competencia||values.data_emissao)})
 }
-async function addInstallments(client:SQLClient,tenantId:number,actorId:number,side:FinancialSide,title:number,values:Record<string,unknown>,offset=0){
+async function addInstallments(client:SQLClient,tenantId:number,actorId:number,side:FinancialSide,title:number,values:Record<string,unknown>){
   for(const [index,p] of (values.parcelas as {valor:number;data_vencimento:string}[]).entries())await client.query(`INSERT INTO erp.contas_${side}_parcelas
     (empresa_id,conta_${side}_id,numero_parcela,data_vencimento,data_pagamento_previsto,valor,valor_bruto,valor_liquido,status,conta_financeira_id,criado_por,atualizado_por)
-    VALUES($1,$2,$3,$4,$4,$5,$5,$5,'aberto',$6,$7,$7)`,[tenantId,title,offset+index+1,p.data_vencimento,p.valor,values.conta_financeira_id||null,actorId])
+    VALUES($1,$2,$3,$4,$4,$5,$5,$5,'aberto',$6,$7,$7)`,[tenantId,title,index+1,p.data_vencimento,p.valor,values.conta_financeira_id||null,actorId])
 }
 async function titleEvent(client:SQLClient,tenantId:number,actorId:number,side:FinancialSide,id:number,event:string,values:Record<string,unknown>){
   await client.query(`INSERT INTO erp.contas_${side}_eventos(empresa_id,conta_${side}_id,evento,dados,criado_por) VALUES($1,$2,$3,$4::jsonb,$5)`,[tenantId,id,event,JSON.stringify(values),actorId])
@@ -73,10 +73,14 @@ export async function changeManualFinancialTitle(client:SQLClient,tenantId:numbe
     fail('Este título foi gerado por comissão ou reembolso. Preserve o vínculo e trate a operação de origem.')
   if(['pago','cancelado','renegociado'].includes(String(title.status)))fail('Este título não permite alteração ou exclusão.')
   const parts=(await client.query(`SELECT * FROM erp.contas_${side}_parcelas WHERE empresa_id=$1 AND conta_${side}_id=$2 ORDER BY id FOR UPDATE`,[tenantId,id])).rows
-  for(const table of ['pagamentos','adiantamentos_aplicacoes','renegociacoes_parcelas']){
-    const movement=await client.query(`SELECT id FROM erp.${table} WHERE empresa_id=$1 AND conta_${side}_parcela_id=ANY($2::bigint[]) LIMIT 1`,[tenantId,parts.map(p=>p.id)])
-    if(movement.rows[0])fail('Título com histórico de pagamento, crédito ou renegociação não pode ser reescrito ou excluído.')
-  }
+  // CR-06: o que foi estornado, desfeito ou revertido não prende mais o título; os lançamentos continuam no histórico.
+  const column=`conta_${side}_parcela_id`
+  const movement=await client.query(`SELECT 1 FROM erp.pagamentos WHERE empresa_id=$1 AND ${column}=ANY($2::bigint[]) AND excluido_em IS NULL AND estornado_em IS NULL AND estorno_de_pagamento_id IS NULL
+    UNION ALL SELECT 1 FROM erp.adiantamentos_aplicacoes a WHERE a.empresa_id=$1 AND a.${column}=ANY($2::bigint[]) AND a.reversao_de_id IS NULL
+      AND NOT EXISTS(SELECT 1 FROM erp.adiantamentos_aplicacoes r WHERE r.empresa_id=a.empresa_id AND r.reversao_de_id=a.id)
+    UNION ALL SELECT 1 FROM erp.renegociacoes_parcelas l JOIN erp.renegociacoes r ON r.empresa_id=l.empresa_id AND r.id=l.renegociacao_id
+      WHERE l.empresa_id=$1 AND l.${column}=ANY($2::bigint[]) AND r.status<>'revertida' LIMIT 1`,[tenantId,parts.map(p=>p.id)])
+  if(movement.rows[0])fail('Este título tem pagamento, crédito ou renegociação em vigor. Estorne ou desfaça antes de editar ou excluir.')
   if(side==='receber'&&(await client.query('SELECT id FROM erp.cobrancas WHERE empresa_id=$1 AND conta_receber_parcela_id=ANY($2::bigint[]) LIMIT 1',[tenantId,parts.map(p=>p.id)])).rows[0])fail('Título com histórico de cobrança deve ser alterado ou cancelado no financeiro do ERP.');
   if(parts.some(p=>Number(p.valor_pago)>0||p.conciliado||Number(p.juros)>0||Number(p.multa)>0||Number(p.desconto)>0||Number(p.taxa)>0))fail('Parcela com movimentos ou composição financeira não pode ser reescrita.')
   const current={...title,parcelas:parts.filter(p=>!p.excluido_em)}
@@ -100,7 +104,8 @@ export async function changeManualFinancialTitle(client:SQLClient,tenantId:numbe
   else{
     const party=side==='pagar'?'fornecedor':'cliente'
     await client.query(`UPDATE erp.contas_${side} SET ${party}_id=$3,descricao=$4,numero_documento=$5,valor_total=$6,data_competencia=$7,data_emissao=$8,categoria_id=$9,centro_custo_id=$10,observacoes=$11,status='aberto',atualizado_por=$12 WHERE empresa_id=$1 AND id=$2`,[tenantId,id,values[party+'_id'],values.descricao,values.numero_documento||null,values.valor_total,values.data_competencia,values.data_emissao,values.categoria_id,values.centro_custo_id||null,values.observacoes||null,actorId])
-    await addInstallments(client,tenantId,actorId,side,id,values,Math.max(0,...parts.map(p=>Number(p.numero_parcela))))
+    // As parcelas antigas saem da lista (excluido_em), e as novas recomeçam em 1.
+    await addInstallments(client,tenantId,actorId,side,id,values)
   }
   await titleEvent(client,tenantId,actorId,side,id,(remove?'excluida_':'atualizada_')+source,{antes:title,parcelas_anteriores:parts,depois:values})
   return String(id)

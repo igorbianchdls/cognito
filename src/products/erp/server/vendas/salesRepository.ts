@@ -4,7 +4,7 @@ import { SALE_STAGE_SQL, saleKpiAggregates, saleKpiClause } from './saleKpis'
 import { createdRangeClause, valueRangeClause } from '../../shared/listRangeFilters'
 import { kpiColumns } from '../financeiro/financeKpis'
 // Part of the ERP repository, split by area from erpRepository.ts. erpRepository.ts re-exports the public names.
-import { tipoDaVenda, validarCancelamentoVenda, validarConfirmacaoFinanceira, validarConversaoOrcamento, validarOrigemDocumento } from '../../regras/vendas'
+import { tipoDaVenda, validarCancelamentoVenda, validarConfirmacaoFinanceira, validarConversaoOrcamento, validarDataConfirmacao, validarOrigemDocumento, validarVencimentosDaVenda } from '../../regras/vendas'
 import { conferirVersao, versaoMudou } from '../../regras/geral'
 import { validarParcelas } from '../../regras/geral'
 import { exigirRegra } from '../core/exigirRegra'
@@ -328,6 +328,7 @@ export async function confirmErpSale(input: ConfirmSaleInput): Promise<ConfirmEr
          cobranca_whatsapp,
           configuracao_lembretes,
           tipo_documento,
+          origem,
           versao
        FROM erp.vendas
        WHERE empresa_id = $1
@@ -362,6 +363,7 @@ async function confirmLockedSale(client: SQLClient, input: ConfirmSaleInput, sal
     throw new ErpDomainError('VALIDATION_ERROR', 'Venda já saiu de rascunho e ainda não possui contas a receber.')
   }
 
+  exigirRegra(validarDataConfirmacao({ dataVenda: dateText(sale.data_venda)!, hoje: erpToday(), deContrato: sale.origem === 'contrato' }))
   await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'vendas', date: dateText(sale.data_venda)! })
   await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'financeiro', date: dateText(sale.data_venda)! })
 
@@ -857,6 +859,8 @@ export async function createSaleRecord(client: SQLClient, input: CreateInput) {
   })
   // GE-11, GE-12 (regras/geral.ts)
   exigirRegra(validarParcelas({ valores: installments.map(i => i.valor), numeros: installments.map(i => i.numero), total, documento: 'da venda' }))
+  // A venda convertida de um orçamento tem a data de hoje e mantém os vencimentos combinados na proposta.
+  if (!originId) exigirRegra(validarVencimentosDaVenda({ dataVenda: saleDate, vencimentos: installments.map(i => i.vencimento) }))
 
   const saleResult = await client.query(
     `INSERT INTO erp.vendas (

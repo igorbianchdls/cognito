@@ -2,7 +2,8 @@ import { adjustSaleCommissions } from './commissionAdjustments'
 import { listKpiAggregates, listKpiClause } from '../core/listKpis'
 import { takeKpis } from '../financeiro/financeKpis'
 import { exigirRegra } from '../core/exigirRegra'
-import { validarAbatimentoDevolucao, validarPoliticaDeReembolso, validarQuantidadeDevolucao, validarReembolsoNaHora } from '../../regras/vendas'
+import { validarAbatimentoDevolucao, validarPoliticaDeReembolso, validarQuantidadeDevolucao, validarReembolso, valorDevolvidoCentavos } from '../../regras/vendas'
+import { validarDataBaixa } from '../../regras/contas-receber'
 import { isErpDelegated, runErpSystemEffects, runQuery, runWithErpTransactionClient, withTransaction, type SQLClient } from '@/lib/postgres'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { erpToday } from '@/products/erp/server/core/businessDate'
@@ -65,6 +66,7 @@ export async function createSaleReturn(input: Actor & { saleId: number; idempote
       await client.query('UPDATE erp.vendas SET desfazer_etapa = NULL WHERE empresa_id = $1 AND id = $2', [input.tenantId, input.saleId])
     }
     const date = v.data_devolucao || erpToday()
+    exigirRegra(validarDataBaixa({ data: date, hoje: erpToday() }))
     await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'vendas', date })
     await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'financeiro', date })
     // O tratamento financeiro exige a permissão financeira correspondente.
@@ -102,7 +104,8 @@ export async function createSaleReturn(input: Actor & { saleId: number; idempote
            -- Entregue: venda atendida por inteiro, ou o que as reservas/itens registram como atendido.
            CASE WHEN $4 = 'atendido' THEN i.quantidade ELSE greatest(i.quantidade_atendida, coalesce((SELECT min(r.quantidade_atendida / nullif(r.quantidade, 0)) * i.quantidade FROM erp.reservas_estoque r
              WHERE r.empresa_id = i.empresa_id AND r.venda_item_id = i.id), 0)) END AS entregue,
-           coalesce((SELECT sum(d.quantidade) FROM erp.devolucoes_itens d WHERE d.empresa_id = i.empresa_id AND d.venda_item_id = i.id), 0) AS devolvido
+           coalesce((SELECT sum(d.quantidade) FROM erp.devolucoes_itens d WHERE d.empresa_id = i.empresa_id AND d.venda_item_id = i.id), 0) AS devolvido,
+           coalesce((SELECT sum(d.valor) FROM erp.devolucoes_itens d WHERE d.empresa_id = i.empresa_id AND d.venda_item_id = i.id), 0) AS valor_devolvido
          FROM erp.vendas_itens i LEFT JOIN erp.produtos pr ON pr.empresa_id = i.empresa_id AND pr.id = i.produto_id
          WHERE i.empresa_id = $1 AND i.venda_id = $2 AND i.id = $3 AND i.excluido_em IS NULL FOR UPDATE OF i`,
         [input.tenantId, input.saleId, requested.venda_item_id, String(sale.atendimento_status)])).rows[0]
@@ -110,8 +113,8 @@ export async function createSaleReturn(input: Actor & { saleId: number; idempote
       // Produto: só o que foi entregue; serviço: o que foi vendido. Sempre descontando devoluções anteriores.
       const limit = (item.produto_id ? Number(item.entregue) : Number(item.quantidade)) - Number(item.devolvido)
       exigirRegra(validarQuantidadeDevolucao({ posicao: index + 1, quantidade: requested.quantidade, limite: limit, ehProduto: Boolean(item.produto_id) }))
-      const unit = Number(item.total) / Number(item.quantidade) * factor
-      items.push({ vendaItemId: Number(item.id), quantidade: requested.quantidade, valor: fromCents(cents(unit * requested.quantidade)),
+      items.push({ vendaItemId: Number(item.id), quantidade: requested.quantidade, valor: fromCents(valorDevolvidoCentavos({ total: Number(item.total), fator: factor, quantidade: Number(item.quantidade),
+        devolvendo: requested.quantidade, jaDevolvida: Number(item.devolvido), jaDevolvidoCentavos: cents(Number(item.valor_devolvido)) })),
         produtoId: item.produto_id && item.controla_estoque ? Number(item.produto_id) : null, custo: Number(item.custo_unitario || 0) })
       if (item.produto_id && item.controla_estoque) {
         // Reconstitui os componentes e locais efetivamente entregues, mesmo que o kit tenha mudado.
@@ -170,10 +173,8 @@ export async function createSaleReturn(input: Actor & { saleId: number; idempote
     if (v.tratamento === 'reembolso') {
       const dueDate = v.pagar_agora ? erpToday() : v.data_vencimento
       if (!v.categoria_id || !dueDate) throw new ErpDomainError('VALIDATION_ERROR', 'Informe a categoria e o vencimento do reembolso.')
-      if (v.pagar_agora) {
-        const received = await recebidoDaVenda(client, input.tenantId, input.saleId)
-        exigirRegra(validarReembolsoNaHora({ valorCentavos: cents(total), recebidoCentavos: received.recebidoCentavos, reembolsadoCentavos: received.reembolsadoCentavos }))
-      }
+      const received = await recebidoDaVenda(client, input.tenantId, input.saleId)
+      exigirRegra(validarReembolso({ valorCentavos: cents(total), recebidoCentavos: received.recebidoCentavos, reembolsadoCentavos: received.reembolsadoCentavos }))
       payableId = Number(await createManualFinancialTitle(client as SQLClient, input.tenantId, input.actorId, 'pagar', {
         fornecedor_id: Number(sale.cliente_id), descricao: `Reembolso da devolução ${numero}`, valor_total: total, data_competencia: date, data_emissao: date,
         categoria_id: v.categoria_id, conta_financeira_id: v.conta_financeira_id ?? null, parcelas: [{ data_vencimento: dueDate, valor: total }],
@@ -310,6 +311,7 @@ export async function useCustomerCredit(input: Actor & { returnId: number; idemp
     if (!parcel || String(parcel.cliente_id) !== String(credit.cliente_id)) throw new ErpDomainError('VALIDATION_ERROR', 'Escolha uma parcela em aberto do mesmo cliente.')
     if (cents(v.valor) > cents(Number(parcel.saldo))) throw new ErpDomainError('VALIDATION_ERROR', `Saldo da parcela: ${Number(parcel.saldo).toFixed(2)}.`, 409)
     const date = v.data || erpToday()
+    exigirRegra(validarDataBaixa({ data: date, hoje: erpToday() }))
     await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'financeiro', date })
     const account = await defaultAccount(client, input.tenantId, null)
     await settleWithoutCash(client, { ...input, parcelaId: Number(parcel.id), valor: v.valor, data: date, contaId: account, origem: 'credito_cliente',

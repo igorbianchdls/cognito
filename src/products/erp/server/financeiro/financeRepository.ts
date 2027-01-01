@@ -2,6 +2,9 @@ import { runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
 import { assertErpPeriodOpen } from '@/products/erp/server/contabilidade/periodRepository'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { decimalNumber, decimalText, scaledDecimal } from '@/products/erp/shared/erpMoney'
+import { exigirRegra } from '@/products/erp/server/core/exigirRegra'
+import { erpToday } from '@/products/erp/server/core/businessDate'
+import { validarDataBaixa } from '@/products/erp/regras/contas-receber'
 import { requireOperationKey } from '@/products/erp/server/financeiro/settlementIdentity'
 
 type Side = 'receber' | 'pagar'
@@ -268,13 +271,25 @@ export async function replaceFinancialAllocations(input: ActorInput & { financia
   })
 }
 
+const reais = (cents: bigint) => `R$ ${decimalText(cents).replace('.', ',')}`
+
+/** Aceita o ID da parcela direto ou num objeto ({ parcela_id } ou { id }). */
+function originId(value: unknown) {
+  const raw = value && typeof value === 'object' ? (value as Record<string, unknown>).parcela_id ?? (value as Record<string, unknown>).id : value
+  const parsed = Number(raw)
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) throw new ErpDomainError('INVALID_REFERENCE', 'Parcela de origem inválida. Em origens, envie os IDs das parcelas em aberto, por exemplo [101, 102].')
+  return parsed
+}
+
 export async function createRenegotiation(input: ActorInput & { idempotencyKey?: string; values: Record<string, unknown> }) {
   const key = requireOperationKey(input.idempotencyKey)
   const financialSide = side(input.values.lado)
-  const originIds = [...new Set((Array.isArray(input.values.origens) ? input.values.origens : []).map((value) => id(value, 'Parcela de origem')))]
+  const originIds = [...new Set((Array.isArray(input.values.origens) ? input.values.origens : []).map(originId))]
   const destinations = Array.isArray(input.values.destinos) ? input.values.destinos as Record<string, unknown>[] : []
-  if (!originIds.length || !destinations.length) throw new ErpDomainError('VALIDATION_ERROR', 'Informe origens e parcelas de destino.')
-  const agreementDate = date(input.values.data_acordo, 'Data do acordo')
+  if (!originIds.length || !destinations.length) throw new ErpDomainError('VALIDATION_ERROR', 'Informe origens (IDs das parcelas em aberto) e destinos (data_vencimento e valor de cada nova parcela).')
+  const agreementDate = date(input.values.data_acordo || erpToday(), 'Data do acordo')
+  const number = String(input.values.numero ?? '').trim() || `Acordo ${agreementDate.split('-').reverse().join('/')} (parcela ${originIds[0]})`
+  const reason = text(input.values.motivo, 'Motivo')
   const discount = money(input.values.desconto || 0, 'Desconto', false)
   const charges = money(input.values.encargos || 0, 'Encargos', false)
   // Discount and charges are booked to an adjustment category; the database refuses them without one.
@@ -284,35 +299,36 @@ export async function createRenegotiation(input: ActorInput & { idempotencyKey?:
     const replay = (await client.query(`SELECT * FROM erp.renegociacoes WHERE empresa_id=$1 AND chave_idempotencia=$2`, [input.tenantId,key])).rows[0]
     if (replay) {
       const requested = stable({ origens: originIds, destinos: destinations, desconto: discount, encargos: charges })
-      if (JSON.stringify(stable(typeof replay.condicoes === 'string' ? JSON.parse(replay.condicoes) : replay.condicoes)) !== JSON.stringify(stable(requested)) || Number(replay.entidade_id) !== Number(input.values.entidade_id)
-        || replay.lado !== financialSide || replay.numero !== String(input.values.numero)
-        || databaseDate(replay.data_acordo) !== agreementDate || replay.motivo !== String(input.values.motivo)
+      if (JSON.stringify(stable(typeof replay.condicoes === 'string' ? JSON.parse(replay.condicoes) : replay.condicoes)) !== JSON.stringify(stable(requested)) || (input.values.entidade_id && Number(replay.entidade_id) !== Number(input.values.entidade_id))
+        || replay.lado !== financialSide || replay.numero !== number
+        || databaseDate(replay.data_acordo) !== agreementDate || replay.motivo !== reason
         || Number(replay.categoria_ajuste_id || 0) !== Number(input.values.categoria_ajuste_id || 0))
         throw new ErpDomainError('IDEMPOTENCY_CONFLICT', 'Esta identificação já foi usada em outro acordo.', 409)
       const title = (await client.query(`SELECT id::text FROM erp.contas_${financialSide} WHERE empresa_id=$1 AND renegociacao_origem_id=$2`, [input.tenantId,replay.id])).rows[0]
       return { id: String(replay.id), status: replay.status, titulo_id: title?.id, reused: true }
     }
+    exigirRegra(validarDataBaixa({ data: agreementDate, hoje: erpToday() }))
     await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'financeiro', date: agreementDate })
     const table = financialSide === 'receber' ? 'receber' : 'pagar'
     const origin = await client.query(`SELECT p.id, c.categoria_id, c.centro_custo_id, p.conta_financeira_id, p.metodo_pagamento_id, c.${financialSide === 'receber' ? 'cliente_id' : 'fornecedor_id'} entidade_id, composicao.saldo FROM erp.contas_${table}_parcelas p JOIN erp.contas_${table} c ON c.empresa_id=p.empresa_id AND c.id=p.conta_${table}_id ${compositionSql(financialSide, 'p')} WHERE p.empresa_id=$1 AND $2='${financialSide}' AND p.id=ANY($3::bigint[]) AND p.excluido_em IS NULL AND c.excluido_em IS NULL FOR UPDATE OF p,c`, [input.tenantId, financialSide, originIds])
-    if (origin.rows.length !== originIds.length) throw new ErpDomainError('NOT_FOUND', 'Uma parcela de origem não foi encontrada.', 404)
-    const entityId = id(input.values.entidade_id, 'Entidade')
-    if (origin.rows.some((row) => Number(row.entidade_id) !== entityId || scaledDecimal(row.saldo, 2) <= BigInt(0))) throw new ErpDomainError('VALIDATION_ERROR', 'As origens devem ter saldo e pertencer a mesma entidade.')
+    if (origin.rows.length !== originIds.length) throw new ErpDomainError('NOT_FOUND', 'Uma parcela de origem não foi encontrada. Use o ID da parcela (não o do título) e confira o lado (receber ou pagar).', 404)
+    const entityId = input.values.entidade_id ? id(input.values.entidade_id, 'Cliente ou fornecedor') : Number(origin.rows[0].entidade_id)
+    if (origin.rows.some((row) => Number(row.entidade_id) !== entityId || scaledDecimal(row.saldo, 2) <= BigInt(0))) throw new ErpDomainError('VALIDATION_ERROR', 'As parcelas de origem precisam ter saldo em aberto e ser do mesmo cliente ou fornecedor.')
     const originTotal = origin.rows.reduce((sum, row) => sum + scaledDecimal(row.saldo, 2), BigInt(0))
     const destinationTotal = destinations.reduce((sum, row) => sum + scaledDecimal(row.valor, 2), BigInt(0))
-    if (destinationTotal !== originTotal - scaledDecimal(discount, 2) + scaledDecimal(charges, 2)) throw new ErpDomainError('VALIDATION_ERROR', 'A composicao das novas parcelas não fecha com o acordo.')
+    if (destinationTotal !== originTotal - scaledDecimal(discount, 2) + scaledDecimal(charges, 2)) throw new ErpDomainError('VALIDATION_ERROR', `A composição das novas parcelas não fecha com o acordo: elas somam ${reais(destinationTotal)}, e o acordo dá ${reais(originTotal - scaledDecimal(discount, 2) + scaledDecimal(charges, 2))} (saldo de ${reais(originTotal)}, menos desconto, mais encargos).`)
     const request = stable({ origens: originIds, destinos: destinations, desconto: discount, encargos: charges })
     const agreementId = await registerIdempotent(client, input.tenantId, 'renegociacoes', {
-      entidade_id: entityId, lado: financialSide, numero: text(input.values.numero, 'Número do acordo'), data_acordo: agreementDate,
+      entidade_id: entityId, lado: financialSide, numero: number, data_acordo: agreementDate,
       status: 'rascunho', desconto: discount, encargos: charges, categoria_ajuste_id: optionalId(input.values.categoria_ajuste_id),
-      motivo: text(input.values.motivo, 'Motivo'), condicoes: JSON.stringify(request), chave_idempotencia: key,
+      motivo: reason, condicoes: JSON.stringify(request), chave_idempotencia: key,
     })
     const existing = await client.query(`SELECT status FROM erp.renegociacoes WHERE empresa_id=$1 AND id=$2`, [input.tenantId, agreementId])
     if (existing.rows[0]?.status !== 'rascunho') return { id: agreementId, status: existing.rows[0]?.status }
     const links = await client.query(`SELECT count(*)::int total FROM erp.renegociacoes_parcelas WHERE empresa_id=$1 AND renegociacao_id=$2`, [input.tenantId, agreementId])
     if (Number(links.rows[0]?.total) > 0) throw new ErpDomainError('OPERATION_UNCERTAIN', 'O acordo esta incompleto e precisa de revisão.', 409)
     for (const [index, row] of origin.rows.entries()) await client.query(`INSERT INTO erp.renegociacoes_parcelas(empresa_id,renegociacao_id,papel,conta_${table}_parcela_id,valor,ordem) VALUES($1,$2,'origem',$3,$4,$5)`, [input.tenantId, agreementId, row.id, row.saldo, index + 1])
-    const titleResult = await client.query(`INSERT INTO erp.contas_${table}(empresa_id,${financialSide === 'receber' ? 'cliente_id' : 'fornecedor_id'},descricao,numero_documento,data_competencia,data_emissao,valor_total,status,origem${financialSide === 'pagar' ? ',tipo_lancamento,efetivado_em' : ''},renegociacao_origem_id,criado_por,atualizado_por) VALUES($1,$2,$3,$4,$5,$5,$6,'aberto','api'${financialSide === 'pagar' ? ",'efetivo',now()" : ''},$7,$8,$8) RETURNING id`, [input.tenantId, entityId, `Renegociacao ${text(input.values.numero, 'Número do acordo')}`, String(input.values.numero), agreementDate, decimalNumber(decimalText(destinationTotal)), agreementId, input.actorId])
+    const titleResult = await client.query(`INSERT INTO erp.contas_${table}(empresa_id,${financialSide === 'receber' ? 'cliente_id' : 'fornecedor_id'},descricao,numero_documento,data_competencia,data_emissao,valor_total,status,origem${financialSide === 'pagar' ? ',tipo_lancamento,efetivado_em' : ''},renegociacao_origem_id,criado_por,atualizado_por) VALUES($1,$2,$3,$4,$5,$5,$6,'aberto','api'${financialSide === 'pagar' ? ",'efetivo',now()" : ''},$7,$8,$8) RETURNING id`, [input.tenantId, entityId, `Renegociação ${number}`, number, agreementDate, decimalNumber(decimalText(destinationTotal)), agreementId, input.actorId])
     const titleId = titleResult.rows[0].id
     const common = (field: string) => origin.rows.every(row => String(row[field] ?? '') === String(origin.rows[0][field] ?? '')) ? origin.rows[0][field] : null
     await client.query(`UPDATE erp.contas_${table} SET categoria_id=$3, centro_custo_id=$4 WHERE empresa_id=$1 AND id=$2`,

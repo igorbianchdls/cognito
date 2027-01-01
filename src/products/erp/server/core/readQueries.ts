@@ -4,6 +4,7 @@ import { ERP_TODAY_SQL } from '@/products/erp/server/core/businessDate'
 import { runQuery, type SQLClient } from '@/lib/postgres'
 import { financialCompositionSql, getErpEntityRecord } from '@/products/erp/server/core/repository'
 import { financialCompositionBulkSql, returnedAmountSql } from '@/products/erp/server/financeiro/financialComposition'
+import { EM_ABERTO_SQL } from './repositoryCore'
 import { ErpDomainError } from '../../shared/erpErrors'
 import type { ErpReadPageQuery as PageQuery } from '../../shared/readQueries'
 
@@ -27,7 +28,8 @@ export function financialRows(side: 'pagar'|'receber', leitura: 'todas'|'poucas'
 function filtered(params:unknown[], input:PageQuery, dateColumn:string) {
   let sql=' WHERE true'
   if(input.query?.trim()) sql+=` AND searchable ILIKE $${params.push('%'+input.query.trim()+'%')}`
-  if(input.filters?.status) sql+=` AND status=$${params.push(input.filters.status)}`
+  if(input.filters?.status==='pendente'&&dateColumn==='vencimento') sql+=` AND ${EM_ABERTO_SQL}`
+  else if(input.filters?.status) sql+=` AND status=$${params.push(input.filters.status)}`
   if(input.filters?.situacao) sql+=` AND situacao=$${params.push(input.filters.situacao)}`
   const start=input.filters?.vencimento_inicio || input.filters?.inicio
   const end=input.filters?.vencimento_fim || input.filters?.fim

@@ -22,6 +22,8 @@ export const saleData=z.object({cliente_id:id,data_venda:requiredDate,data_venci
   validade_em:requiredDate.nullable().optional(),previsao_entrega:requiredDate.nullable().optional(),
   tipo_desconto:z.enum(['valor','percentual']).optional(),desconto:money.optional(),frete:money.optional(),observacoes_pagamento:text.optional(),
   parcelas:z.array(z.object({numero_parcela:z.number().int().min(1).max(48).optional(),data_vencimento:requiredDate,valor:money.refine(v=>v>0),descricao:text.optional(),conta_financeira_id:id.optional(),metodo_pagamento_id:id.optional()}).strict()).min(1).max(48).optional(),
+  // Categoria financeira de receita: sem ela a venda fica como "Não classificado" na DRE.
+  categoria_id:id.optional(),
   local_estoque_id:id.optional(),...saleCommercialFields}).strict()
 const serviceOrder=serviceOrderCreateSchema.omit({status:true,numero:true}).strict()
 const serviceOrderTarget=z.object({registro_id:id}).strict()
