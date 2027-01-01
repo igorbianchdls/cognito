@@ -7,6 +7,9 @@ import { z } from 'zod'
 import { runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
 import { getErpDatabaseContext } from '@/lib/erpDatabaseContext'
 import { ErpDomainError } from '../../shared/erpErrors'
+import { exigirRegra } from '../core/exigirRegra'
+import { erpToday } from '../core/businessDate'
+import { validarFechamentoFatura } from '../../regras/contas-bancarias'
 import { createManualPayableRecord } from './receivablesPayablesRepository'
 import { parseCsvTransactions, parseOfxTransactions, type CsvMapping } from './bankImportRepository'
 
@@ -203,6 +206,7 @@ export async function closeCardInvoice(company: number, actor: number, input: z.
   context(company, actor)
   return withTransaction(async client => {
     const card = await cardFor(client, company, input.cartao_id)
+    exigirRegra(validarFechamentoFatura({ competencia: input.competencia, hoje: erpToday() }))
     const month = `${input.competencia}-01`
     const entries = (await client.query(`SELECT * FROM erp.cartoes_lancamentos WHERE empresa_id = $1 AND cartao_id = $2 AND competencia_fatura = $3 AND excluido_em IS NULL AND fatura_id IS NULL FOR UPDATE`,
       [company, input.cartao_id, month])).rows as Row[]

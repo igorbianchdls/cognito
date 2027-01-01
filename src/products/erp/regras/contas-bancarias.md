@@ -16,9 +16,10 @@ Caminhos relativos a `src/products/erp/server/`. Legenda no [README](README.md).
 
 | # | Regra | Onde | Mensagem | Teste |
 |---|---|---|---|---|
-| CB-10 | Origem e destino diferentes, valor > 0, data válida. | `core/operationsRepository.ts` → `createManagementOperation()`; chat: `schemas/actionContracts.ts` | "Origem e destino devem ser diferentes." | ❌ (ferramenta `transferir_entre_contas` publicada, ainda não testada) · **Aviso na prévia do chat (2026-11-26)** quando a conta de origem fica negativa (`regras/contas-bancarias.ts` → `avisoSaldoNegativo()`); não bloqueia. |
+| CB-10 | Origem e destino diferentes, valor > 0, com no máximo 2 casas decimais e até R$ 100 milhões. | `regras/contas-bancarias.ts` → `validarTransferencia()`, em `core/operationsRepository.ts` → `createManagementOperation()`; chat: `schemas/actionContracts.ts` | "Origem e destino devem ser diferentes." | ✅ `avisos.test.ts`, `cenarios-negocio.mjs` (Cenário 36) · **Aviso na prévia do chat (2026-11-26)** quando a conta de origem fica negativa (`regras/contas-bancarias.ts` → `avisoSaldoNegativo()`); não bloqueia. |
 | CB-11 | Mesma identificação não grava duas vezes (GE-31). | `createManagementOperation()` | "Esta identificação já foi usada em outra transferência." | ❌ |
 | CB-12 | Transferência não entra no resultado (DRE nem "resultado pelo caixa"): só muda o dinheiro de lugar. | relatórios: `contabilidade/dreReport.ts`, `dashboards/` | — | ❌ |
+| CB-13 | Transferência com data depois de hoje é recusada (GE-01). O repasse previsto da maquininha nasce pendente e não passa por aqui. | `regras/contas-bancarias.ts` → `validarTransferencia()` | "A data da transferência (X) é futura. Registre só o que já aconteceu." | ✅ idem |
 
 > A conferir: não há trava de saldo na conta de origem (a transferência pode deixar a conta negativa). Decidir se é desejado.
 
@@ -30,6 +31,7 @@ Caminhos relativos a `src/products/erp/server/`. Legenda no [README](README.md).
 | CB-21 | Cartão pela maquininha exige: conta do tipo "maquininha", conta bancária do repasse, categoria de despesa da taxa e adquirente cadastrada como fornecedor. Só cartão de crédito/débito usa maquininha. | `savePaymentMethod()` | "Escolha uma conta financeira do tipo "maquininha"." / "Escolha a adquirente (cadastrada como fornecedor) …" | ❌ |
 | CB-22 | Recebimento no cartão entra na maquininha; a taxa é calculada pelo ERP e não pode passar do recebimento (CR-14). | `financeiro/cardReceipts.ts` → `applyCardReceipt()` | "A taxa do cartão não pode ser maior que o recebimento." | ❌ |
 | CB-23 | Recebimento no cartão cujo repasse já foi conciliado com o banco só é estornado depois de desfazer essa conciliação. | `financeiro/cardReceipts.ts` → `cancelCardReceipt()` | "Este recebimento no cartão já teve repasse conciliado com o banco. …" | ❌ |
+| CB-24 | A fatura do cartão da empresa só fecha a partir do mês dela; a de um mês futuro ainda recebe compras. | `regras/contas-bancarias.ts` → `validarFechamentoFatura()`, em `financeiro/corporateCardsRepository.ts` | "A fatura de MM/AAAA ainda não chegou ao mês dela. …" | ✅ `avisos.test.ts`, `cenarios-negocio.mjs` (Cenário 39) |
 
 ## Extrato e conciliação
 

@@ -25,7 +25,7 @@ import { abrirTurno, fecharTurno, lancarDiferenca, lerTurno, listarTurnos, movim
 import { lerVenda, listarVendas } from '../../src/products/erp/server/pdv/vendas'
 import { desfazerVenda, listarDesfazerAbertos } from '../../src/products/erp/server/vendas/desfazerVenda'
 import { confirmarEstornoExterno, listarEstornosPendentes } from '../../src/products/erp/server/vendas/estornoExterno'
-import { createSaleReturn } from '../../src/products/erp/server/vendas/returnsRepository'
+import { createSaleReturn, useCustomerCredit as usarCredito } from '../../src/products/erp/server/vendas/returnsRepository'
 import { vendaPdvSchema, type VendaPdvEnvio } from '../../src/products/erp/shared/pdv'
 import { pfxDeTeste } from './fiscal-certificado-teste'
 import { sefazFalsa } from './sefaz-falsa.mjs'
@@ -361,4 +361,17 @@ test('reembolso na hora sem PDV: sai da conta, conta como devolvido e não passa
   await falha(devolver(), /receb/i)
   await receber(id); await devolver(); await devolver()
   assert.equal(await saldo(101), banco); assert.equal((await em(() => listarEstornosPendentes(1, id))).registros.length, 1)
+})
+
+test('crédito de devolução: seis usos ao mesmo tempo gastam o crédito uma vez só', async () => {
+  const servico = [{ tipo: 'servico', item_id: 401, quantidade: 1, valor_unitario: 200 }]
+  const origem = await vender(servico), item = Number((await um('SELECT id FROM erp.vendas_itens WHERE venda_id = $1', [origem])).id)
+  await receber(origem)
+  const credito = await em(() => createSaleReturn({ tenantId: 1, actorId: 1, saleId: origem, idempotencyKey: `credito-${origem}`, values: { tratamento: 'credito', motivo: 'Trocou', itens: [{ venda_item_id: item, quantidade: 1 }] } })) as J
+  const parcelas: number[] = []
+  for (let i = 0; i < 6; i++) parcelas.push(Number((await um('SELECT x.id FROM erp.contas_receber_parcelas x JOIN erp.contas_receber c ON c.id = x.conta_receber_id WHERE c.venda_id = $1', [await vender(servico)])).id))
+  const usos = await Promise.allSettled(parcelas.map(parcela_id => em(() => usarCredito({ tenantId: 1, actorId: 1, returnId: Number(credito.record.id), idempotencyKey: randomUUID(), values: { parcela_id, valor: 200 } }))))
+  assert.equal(usos.filter(r => r.status === 'fulfilled').length, 1, JSON.stringify(usos.map(r => r.status === 'rejected' ? r.reason.message : 'ok')))
+  for (const r of usos) if (r.status === 'rejected') assert.match(r.reason.message, /Crédito disponível: 0\.00/)
+  assert.equal(Number((await um(`SELECT sum(valor) AS v FROM erp.pagamentos WHERE devolucao_id = $1 AND origem = 'credito_cliente'`, [credito.record.id])).v), 200)
 })

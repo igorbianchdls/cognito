@@ -5,6 +5,7 @@ import { decimalNumber, decimalText, scaledDecimal } from '@/products/erp/shared
 import { exigirRegra } from '@/products/erp/server/core/exigirRegra'
 import { erpToday } from '@/products/erp/server/core/businessDate'
 import { validarDataBaixa } from '@/products/erp/regras/contas-receber'
+import { lockInstallments } from './installmentLock'
 import { requireOperationKey } from '@/products/erp/server/financeiro/settlementIdentity'
 
 type Side = 'receber' | 'pagar'
@@ -310,6 +311,8 @@ export async function createRenegotiation(input: ActorInput & { idempotencyKey?:
     exigirRegra(validarDataBaixa({ data: agreementDate, hoje: erpToday() }))
     await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'financeiro', date: agreementDate })
     const table = financialSide === 'receber' ? 'receber' : 'pagar'
+    // Trava antes de ler o saldo: quem esperou uma baixa ou outro acordo ao mesmo tempo precisa enxergar o resultado dele.
+    await lockInstallments(client, table, input.tenantId, originIds)
     const origin = await client.query(`SELECT p.id, c.categoria_id, c.centro_custo_id, p.conta_financeira_id, p.metodo_pagamento_id, c.${financialSide === 'receber' ? 'cliente_id' : 'fornecedor_id'} entidade_id, composicao.saldo FROM erp.contas_${table}_parcelas p JOIN erp.contas_${table} c ON c.empresa_id=p.empresa_id AND c.id=p.conta_${table}_id ${compositionSql(financialSide, 'p')} WHERE p.empresa_id=$1 AND $2='${financialSide}' AND p.id=ANY($3::bigint[]) AND p.excluido_em IS NULL AND c.excluido_em IS NULL FOR UPDATE OF p,c`, [input.tenantId, financialSide, originIds])
     if (origin.rows.length !== originIds.length) throw new ErpDomainError('NOT_FOUND', 'Uma parcela de origem não foi encontrada. Use o ID da parcela (não o do título) e confira o lado (receber ou pagar).', 404)
     const entityId = input.values.entidade_id ? id(input.values.entidade_id, 'Cliente ou fornecedor') : Number(origin.rows[0].entidade_id)
