@@ -104,7 +104,7 @@ function doFormulario(campos: { key: string; label: string; type: string; requir
   }
   return z.object(forma).passthrough()
 }
-const camposOperacao = (f?: ErpOperationField[]) => doFormulario((f ?? []).map(c => ({ ...c, label: c.optionSource ? `${c.label} (id de ${c.optionSource})` : c.label })))
+const camposOperacao = (f?: ErpOperationField[]) => doFormulario((f ?? []).map(c => ({ ...c, label: c.optionSource ? `${c.label} (id de ${c.optionSource === 'origin-locations' ? 'locations' : c.optionSource})` : c.label })))
 
 // ---------------------------------------------------------------- cadastros (um conjunto de rotas por tipo)
 

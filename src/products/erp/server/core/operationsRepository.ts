@@ -30,7 +30,7 @@ export type ErpOperationPage = {
   kpis?: Record<string, { valor: number; quantidade: number }>
 }
 
-export type ErpOperationCatalogSource = 'products' | 'services' | 'customers' | 'accounts' | 'locations' | 'payments'
+export type ErpOperationCatalogSource = 'products' | 'services' | 'customers' | 'accounts' | 'locations' | 'origin-locations' | 'payments'
 
 function requiredId(value: unknown, label: string) {
   const parsed = Number(value)
@@ -90,6 +90,11 @@ export async function searchErpOperationsCatalog(input: {
   }
   if (input.source === 'locations') {
     return runQuery(`SELECT id::text AS value, concat_ws(' - ', nome, NULLIF(codigo, '')) AS label FROM erp.locais_estoque WHERE empresa_id = $1 AND ativo AND excluido_em IS NULL AND ${commonSearch} ORDER BY padrao DESC, nome LIMIT $3`, params)
+  }
+  // ES-22: a origem de uma transferência também pode ser um local desativado que ainda tem saldo.
+  if (input.source === 'origin-locations') {
+    return runQuery(`SELECT id::text AS value, concat_ws(' - ', nome, NULLIF(codigo, '')) || CASE WHEN ativo THEN '' ELSE ' (desativado)' END AS label FROM erp.locais_estoque l WHERE empresa_id = $1 AND excluido_em IS NULL
+      AND (ativo OR EXISTS (SELECT 1 FROM erp.saldos_estoque s WHERE s.empresa_id = l.empresa_id AND s.local_estoque_id = l.id AND s.quantidade_fisica > 0)) AND ${commonSearch} ORDER BY ativo DESC, padrao DESC, nome LIMIT $3`, params)
   }
   if (input.transactionId !== undefined && (!Number.isSafeInteger(input.transactionId) || input.transactionId <= 0))
     throw new ErpDomainError('VALIDATION_ERROR', 'Transação inválida.', 422)

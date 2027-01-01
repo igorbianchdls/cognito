@@ -100,7 +100,7 @@ export async function relerAnuncio(empresa: number, canal: Canal, externo: strin
   await ligarPorSku(empresa, canal.id)
 }
 
-// O que cada anúncio deve mostrar: físico menos reservado e vencido nos locais do canal (kit: o componente que menos rende),
+// O que cada anúncio deve mostrar: físico menos reservado e vencido nos locais do canal (kit: o componente que menos rende, ou o kit pronto),
 // menos os pedidos de lojas que ainda não reservaram o estoque, menos a reserva de segurança.
 const ALVOS = `WITH config AS (SELECT $3::bigint AS local_id, $4::int AS seguranca, $5::numeric AS ajuste),
   livre AS (SELECT s.produto_id, sum(s.quantidade_fisica - s.quantidade_reservada - erp.quantidade_vencida(s.empresa_id, s.produto_id, s.local_estoque_id)) AS livre FROM erp.saldos_estoque s JOIN erp.locais_estoque l ON l.empresa_id = s.empresa_id AND l.id = s.local_estoque_id, config
@@ -117,8 +117,9 @@ const ALVOS = `WITH config AS (SELECT $3::bigint AS local_id, $4::int AS seguran
   esperando AS (SELECT coalesce(c.produto_id, x.produto_id) AS produto_id, sum(x.quantidade * coalesce(c.quantidade, 1)) AS quantidade FROM vendido x LEFT JOIN componentes c ON c.kit = x.produto_id GROUP BY 1),
   alvos AS (SELECT a.id, a.externo_id, a.variacao_id, a.sku, a.dados, a.estoque_enviado, a.preco_enviado,
       CASE WHEN a.estoque_do_canal THEN NULL WHEN NOT p.ativo OR p.excluido_em IS NOT NULL THEN 0
-        WHEN EXISTS (SELECT 1 FROM componentes c WHERE c.kit = p.id) THEN greatest(0, least(99999, (SELECT min(floor((coalesce(l.livre, 0) - coalesce(e.quantidade, 0)) / c.quantidade)) FROM componentes c
-          LEFT JOIN livre l ON l.produto_id = c.produto_id LEFT JOIN esperando e ON e.produto_id = c.produto_id WHERE c.kit = p.id) - config.seguranca))
+        -- ES-32: o kit pronto em estoque também vende, mas uma venda não mistura os dois; vale o maior.
+        WHEN EXISTS (SELECT 1 FROM componentes c WHERE c.kit = p.id) THEN greatest(0, least(99999, greatest(CASE WHEN p.controla_estoque THEN floor(coalesce((SELECT livre FROM livre WHERE produto_id = p.id), 0) - coalesce((SELECT sum(x.quantidade) FROM vendido x WHERE x.produto_id = p.id), 0)) END, (SELECT min(floor((coalesce(l.livre, 0) - coalesce(e.quantidade, 0)) / c.quantidade)) FROM componentes c
+          LEFT JOIN livre l ON l.produto_id = c.produto_id LEFT JOIN esperando e ON e.produto_id = c.produto_id WHERE c.kit = p.id)) - config.seguranca))
         WHEN p.controla_estoque THEN greatest(0, least(99999, floor(coalesce((SELECT livre FROM livre WHERE produto_id = p.id), 0) - coalesce((SELECT quantidade FROM esperando WHERE produto_id = p.id), 0)) - config.seguranca)) END::int AS estoque,
       coalesce(a.preco_proprio, nullif(round(p.preco_venda * (1 + config.ajuste / 100), 2), 0))::float AS preco
     FROM erp.canais_anuncios a JOIN erp.produtos p ON p.empresa_id = a.empresa_id AND p.id = a.produto_id, config

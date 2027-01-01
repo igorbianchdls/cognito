@@ -1,8 +1,11 @@
-// Curva ABC (por faturamento das vendas confirmadas), giro e cobertura em dias (pelas saídas de estoque) no período.
+// Curva ABC (faturamento líquido das vendas confirmadas: desconto da venda rateado e devoluções abatidas, como na margem),
+// giro e cobertura em dias (pelas saídas de estoque, menos o que voltou das vendas canceladas, desfeitas ou devolvidas) no período.
 import { z } from 'zod'
 import { runQuery } from '@/lib/postgres'
 import { getErpDatabaseContext } from '@/lib/erpDatabaseContext'
 import { ErpDomainError } from '../../shared/erpErrors'
+import { erpToday } from '../core/businessDate'
+import { saleItemsCostSql } from '../relatorios/financialReports'
 
 type Row = Record<string, unknown>
 export const stockAnalysisSchema = z.object({ dias: z.coerce.number().int().refine(value => [30, 60, 90, 180, 365].includes(value), 'Período inválido.').default(90) }).strict()
@@ -15,16 +18,15 @@ export function abcClass(accumulatedShareBefore: number) {
 export async function stockAnalysis(company: number, input: z.infer<typeof stockAnalysisSchema>) {
   const ctx = getErpDatabaseContext()
   if (!ctx || ctx.tenantId !== company) throw new ErpDomainError('FORBIDDEN', 'Contexto autenticado inválido.', 403)
+  const hoje = erpToday(), inicio = new Date(Date.parse(`${hoje}T12:00:00Z`) - input.dias * 864e5).toISOString().slice(0, 10)
   const rows = await runQuery<Row>(`
-    WITH receita AS (
-      SELECT i.produto_id, sum(i.total) AS faturamento, sum(i.quantidade) AS vendido, sum(i.quantidade * coalesce(i.custo_unitario, 0)) AS custo_vendido
-      FROM erp.vendas_itens i JOIN erp.vendas v ON v.empresa_id = i.empresa_id AND v.id = i.venda_id
-      WHERE i.empresa_id = $1 AND i.produto_id IS NOT NULL AND i.excluido_em IS NULL AND v.excluido_em IS NULL AND v.status = 'confirmada'
-        AND v.data_venda >= erp.hoje() - $2::int
-      GROUP BY i.produto_id
+    WITH ${saleItemsCostSql()}, receita AS (
+      SELECT produto_id, sum(receita - devolvido) AS faturamento, sum(quantidade - quantidade_devolvida) AS vendido, sum(custo) AS custo_vendido
+      FROM itens WHERE produto_id IS NOT NULL GROUP BY produto_id
     ), movimento AS (
-      SELECT produto_id, -sum(quantidade) FILTER (WHERE tipo = 'saida') AS saidas, sum(quantidade) AS liquido
-      FROM erp.movimentacoes_estoque WHERE empresa_id = $1 AND coalesce(data_operacional, ocorrido_em::date) >= erp.hoje() - $2::int GROUP BY produto_id
+      SELECT m.produto_id, greatest(-sum(m.quantidade) FILTER (WHERE m.tipo = 'saida' OR d.tipo = 'devolucao_cliente'), 0) AS saidas, sum(m.quantidade) AS liquido
+      FROM erp.movimentacoes_estoque m LEFT JOIN erp.documentos_estoque d ON d.empresa_id = m.empresa_id AND d.id = m.documento_estoque_id
+      WHERE m.empresa_id = $1 AND coalesce(m.data_operacional, m.ocorrido_em::date) >= $2::date GROUP BY m.produto_id
     ), saldo AS (
       SELECT produto_id, sum(quantidade_fisica) AS quantidade, sum(quantidade_fisica * custo_medio) AS valor FROM erp.saldos_estoque WHERE empresa_id = $1 GROUP BY produto_id
     )
@@ -35,7 +37,7 @@ export async function stockAnalysis(company: number, input: z.infer<typeof stock
     LEFT JOIN movimento m ON m.produto_id = p.id
     LEFT JOIN saldo s ON s.produto_id = p.id
     WHERE p.empresa_id = $1 AND p.excluido_em IS NULL AND (p.controla_estoque OR r.faturamento IS NOT NULL)
-    ORDER BY coalesce(r.faturamento, 0) DESC, p.nome LIMIT 2000`, [company, input.dias])
+    ORDER BY coalesce(r.faturamento, 0) DESC, p.nome LIMIT 2000`, [company, inicio, hoje])
   const total = rows.reduce((sum, row) => sum + Number(row.faturamento), 0)
   let accumulated = 0
   const records = rows.map(row => {
