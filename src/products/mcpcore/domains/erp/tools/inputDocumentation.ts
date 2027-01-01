@@ -87,6 +87,7 @@ const fields:Record<string,string>={
  revisao:'Número de revisions de obter_documento_comercial. Omita para PDF atual; informe para original arquivado.',
  saldo_inicial:'Saldo inicial em reais; não é pagamento nem saldo atual. Não é editável por editar_cadastro tipo conta_financeira.',
  data_saldo_inicial:'Data do saldo inicial em YYYY-MM-DD.',padrao:'sim define conta padrão; nao não a define como padrão.',
+ controla_lote:'sim liga lote e validade no produto: entradas passam a guardar o lote e a saída usa o que vence antes.',controla_serie:'sim liga número de série por unidade.',
  controla_estoque:'sim controla estoque; nao não controla. Estoque disponível é físico menos reservado.',
  volumes:'Número de volumes do transporte.',peso_bruto:'Peso bruto em quilogramas.',peso_liquido:'Peso líquido em quilogramas.',
  numero_parcela:'Ordem da parcela na condição de pagamento, de 1 a 48.',numero_documento:'Referência textual externa do documento, distinta do ID interno.',
@@ -130,6 +131,7 @@ export function documentInputSchema<T extends z.ZodTypeAny>(schema:T,tool:string
   if((tool==='listar_vendas'||tool==='listar_compras')&&field==='por_pagina')description='Use 5. O card mostra no máximo 5 registros por página; abaixo de 40 resultados a navegação é local, a partir de 40 consulta o servidor a cada página. Valores antigos de até 50 são aceitos por compatibilidade, sem alterar essa regra.'
   if(field==='tipo')description=path.includes('itens')?'Tipo do item conforme enum; define a origem de item_id.':path==='tipo'?'Variante da ferramenta conforme enum. Obrigatória na prévia de ações com variantes; use o schema específico de dados.':'Tipo do cadastro conforme enum deste objeto.'
   if(field==='categoria_id'&&tool.includes('cadastro'))description='ID de categorias-cadastro para produto/serviço, distinto da categoria financeira de um título. Use somente quando a variante aceita este campo.'
+  if(field==='local_estoque_id'&&(tool==='criar_venda'||tool==='editar_venda'))description='Local de onde saem os produtos (buscar_apoio tipo locais-estoque). Omita para o ERP usar o primeiro local com saldo, começando pelo padrão.'
   if(field==='registro_id'&&tool==='registrar_baixa')description='ID da parcela (id de consultar_financeiro), não conta_id nem ID de pagamento.'
   if(field==='registro_id'&&tool==='estornar_pagamento')description='ID do pagamento de listar_pagamentos, não ID do título ou parcela; escolha registro ainda não estornado.'
   if(field==='documento'&&tool==='listar_anexos')description='Domínio do documento anexado conforme enum. Proposta usa venda; contas a pagar/receber usam ID do título, não da parcela.'

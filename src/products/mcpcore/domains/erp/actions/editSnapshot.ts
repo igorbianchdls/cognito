@@ -14,7 +14,7 @@ export async function editSnapshot(input:{tenantId:number;kind:string;table:stri
     else if(key==='conta_financeira_id'&&table.startsWith('contas_')){const accounts=[...new Set(parts.filter(part=>!part.excluido_em).map(part=>part.conta_financeira_id??null))];if(accounts.length===1)fields[key]=accounts[0]}
     else if(key==='preco'&&table==='produtos')fields[key]=row.preco_venda
     else if(key==='tipo'&&table==='entidades')fields[key]=row.tipo_pessoa??row.tipo
-    else if((key==='controla_estoque'||key==='padrao')&&typeof row[key]==='boolean')fields[key]=row[key]?'sim':'nao'
+    else if(['controla_estoque','controla_lote','controla_serie','padrao'].includes(key)&&typeof row[key]==='boolean')fields[key]=row[key]?'sim':'nao'
     else if(key==='status'&&typeof row.ativo==='boolean')fields[key]=row.ativo?'ativo':table==='produtos'||table==='servicos'?'pausado':'inativo'
     else if(table==='categorias'&&key==='descricao')fields[key]=metadata.descricao??''
     else if(table==='categorias'&&key==='dre_grupo_codigo'){

@@ -15,7 +15,7 @@ import { financeKpiAggregates, financeKpiClause, kpiColumns } from './financeKpi
 import type { ErpEntityRecord } from '@/products/erp/shared/types'
 import { accountingLink } from '../contabilidade/accountingRepository'
 import { assertCommercialReplay as assertOperationReplay, commercialRequest } from '../vendas/commercialIdempotency'
-import { financialCompositionSql } from './financialComposition'
+import { financialCompositionSql, returnedAmountSql } from './financialComposition'
 import { activeFromStatus, appendPagination, appendRecordStatusFilter, appendSearch, appendStatusFilter, assertRequired, booleanValue, dateText, jsonObject, money, normalizedIdempotencyKey, numericId, optionalNumericId, optionalText, positiveMoney, shiftDate, text, type CreateInput, type ListInput, type ReversePaymentInput, type SettleInstallmentInput } from '../core/repositoryCore'
 import { assertSettlementReplay, requireOperationKey, settlementIdentity } from './settlementIdentity'
 
@@ -217,7 +217,8 @@ export async function listReceivables(input: ListInput): Promise<ErpEntityRecord
          parcelas.numero_parcela,
          parcelas.data_vencimento,
          composicao.valor,
-         composicao.dinheiro AS valor_pago,
+         composicao.dinheiro - ${returnedAmountSql()} AS valor_pago,
+         ${returnedAmountSql()} AS valor_devolvido,
          composicao.credito,
          composicao.transferido AS renegociado,
          composicao.saldo,
@@ -291,6 +292,7 @@ export async function listReceivables(input: ListInput): Promise<ErpEntityRecord
     vencimento: dateText(row.data_vencimento) || '',
     valor: Number(row.valor ?? 0),
     valor_pago: Number(row.valor_pago ?? 0),
+    valor_devolvido: Number(row.valor_devolvido ?? 0),
     credito: Number(row.credito ?? 0),
     renegociado: Number(row.renegociado ?? 0),
     saldo: Number(row.saldo ?? 0),

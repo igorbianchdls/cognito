@@ -28,6 +28,7 @@ Caminhos relativos a `src/products/erp/server/`. Legenda no [README](README.md).
 | ES-10 | Confirmar venda reserva o disponível dos produtos controlados; sem disponível suficiente, não confirma. | `regras/estoque.ts` → `validarReservaEstoque()` | "Estoque disponível insuficiente para X. Disponível: N." | ✅ `etapas-4-5.test.ts` (ES-03/04/10) |
 | ES-11 | Entregar consome a reserva e baixa o físico. Detalhes em VD-30 a VD-33. | `attendStockForSale()` / `servicos/ordensServicoRepository.ts` → `attendSaleItems()`; a regra de quando pode entregar é `regras/vendas.ts` → `validarEntrega()` (VD-30) | "Venda precisa estar confirmada e com entrega pendente para atender." | ✅ (VD-30) · 🧪 19 → 17 |
 | ES-12 | Cancelar venda confirmada libera a reserva; devolução devolve ao estoque (VD-56). | `vendas/salesRepository.ts` → `cancelErpSale()`; `vendas/returnsRepository.ts` | — | 🧪 |
+| ES-13 | Sem local escolhido na venda, os produtos saem do primeiro local que permite venda e atende a venda inteira, começando pelo padrão; se nenhum atende tudo, cada linha sai inteira do primeiro local que a atende. Uma linha não é dividida entre locais. Com local escolhido, só vale o saldo dele. | **`regras/estoque.ts` → `escolherLocaisDaVenda()`**, via `reserveStockForSale()` | "Estoque disponível insuficiente para X em um único local. Disponível: N (local: n; …). …" | ✅ `estoque.test.ts` · `operacoes-fluxo.mjs` |
 
 ## Operações manuais
 
@@ -38,5 +39,6 @@ Caminhos relativos a `src/products/erp/server/`. Legenda no [README](README.md).
 | ES-22 | Transferência entre locais: origem e destino diferentes. | `createStockOperationWithClient()` | "Origem e destino devem ser diferentes." | ❌ |
 | ES-23 | Kit: produto não é componente dele mesmo e não há kit dentro de kit. | `createStockOperationWithClient()` | "O produto não pode ser componente dele mesmo." / "Kits aninhados não são permitidos. …" | ❌ |
 | ES-24 | Conversão de unidade: unidades diferentes, e o destino é a unidade de estoque do produto. Movimento em outra unidade exige conversão cadastrada. | `createStockOperationWithClient()` | "A unidade de destino deve ser a unidade de estoque do produto: X." / "Conversão para a unidade de estoque não cadastrada." | ❌ |
+| ES-25 | Lote, validade e número de série só são aceitos em produto com esse controle ligado. | **`regras/estoque.ts` → `validarRastreio()`**, em `applyStockMovement()` | "O produto X não controla lote e validade. …" / "O produto X não controla número de série. …" | ✅ `estoque.test.ts` · `operacoes-fluxo.mjs` |
 
 > Atenção para o chat: a ferramenta `movimentar_estoque` aceita `data`, mas ES-04 só aceita o dia atual. Ajustar a descrição da ferramenta ou deixar de enviar a data.

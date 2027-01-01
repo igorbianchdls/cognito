@@ -3,7 +3,7 @@ import { getCustomerCreditSummary } from '../vendas/commercialRules'
 import { ERP_TODAY_SQL } from '@/products/erp/server/core/businessDate'
 import { runQuery, type SQLClient } from '@/lib/postgres'
 import { financialCompositionSql, getErpEntityRecord } from '@/products/erp/server/core/repository'
-import { financialCompositionBulkSql } from '@/products/erp/server/financeiro/financialComposition'
+import { financialCompositionBulkSql, returnedAmountSql } from '@/products/erp/server/financeiro/financialComposition'
 import { ErpDomainError } from '../../shared/erpErrors'
 import type { ErpReadPageQuery as PageQuery } from '../../shared/readQueries'
 
@@ -13,7 +13,7 @@ export function financialRows(side: 'pagar'|'receber', leitura: 'todas'|'poucas'
   const party = side === 'pagar' ? 'fornecedor' : 'cliente'
   return `SELECT parcelas.id, contas.id AS conta_id, contas.descricao, contas.numero_documento,
     entidades.nome AS ${party}, parcelas.numero_parcela AS parcela, parcelas.data_vencimento AS vencimento,
-    composicao.valor, composicao.dinheiro AS valor_pago, composicao.credito, composicao.transferido AS renegociado, composicao.saldo,
+    composicao.valor, ${side==='receber'?`composicao.dinheiro-${returnedAmountSql()} AS valor_pago, ${returnedAmountSql()} AS valor_devolvido`:'composicao.dinheiro AS valor_pago, 0::numeric AS valor_devolvido'}, composicao.credito, composicao.transferido AS renegociado, composicao.saldo,
     CASE WHEN contas.status='cancelado' OR parcelas.status='cancelado' THEN 'cancelado'
       WHEN composicao.transferido>0 THEN 'renegociado' WHEN composicao.saldo=0 THEN 'pago'
       WHEN parcelas.data_vencimento<${ERP_TODAY_SQL} THEN 'vencido'
@@ -62,7 +62,7 @@ export async function installmentDetails(tenantId:number, side:'pagar'|'receber'
 }
 export async function registrationDetails(tenantId:number, type:'clientes'|'fornecedores'|'vendedores'|'produtos'|'servicos'|'categorias'|'contas-financeiras', id:number) {
   const record=await getErpEntityRecord({tenantId,entityId:type,id})
-  const allowed=['id','nome','tipo','status','versao','documento','email','telefone','cidade','sku','codigo','categoria','categoria_id','preco','custo','descricao','controla_estoque','estoque_minimo','permite_estoque_negativo','ponto_reposicao','banco','agencia','conta','digito','saldo_inicial','data_saldo_inicial','padrao','codigo_tributacao_nacional','codigo_servico_municipal','codigo_nbs','ibscbs_cst','ibscbs_classificacao','ibscbs_indicador_operacao','ncm','cest','origem','cfop','cst_icms','csosn','aliquota_icms','reducao_base_icms','codigo_beneficio_fiscal','cst_pis_cofins','codigo_atividade_simples','limite_credito','bloqueio_comercial','bloqueio_motivo','tabela_preco_id','categoria_pai_id','dre_grupo_id','dre_grupo_codigo','fora_dre']
+  const allowed=['id','nome','tipo','status','versao','documento','email','telefone','cidade','sku','codigo','categoria','categoria_id','preco','custo','descricao','controla_estoque','controla_lote','controla_serie','estoque_minimo','permite_estoque_negativo','ponto_reposicao','banco','agencia','conta','digito','saldo_inicial','data_saldo_inicial','padrao','codigo_tributacao_nacional','codigo_servico_municipal','codigo_nbs','ibscbs_cst','ibscbs_classificacao','ibscbs_indicador_operacao','ncm','cest','origem','cfop','cst_icms','csosn','aliquota_icms','reducao_base_icms','codigo_beneficio_fiscal','cst_pis_cofins','codigo_atividade_simples','limite_credito','bloqueio_comercial','bloqueio_motivo','tabela_preco_id','categoria_pai_id','dre_grupo_id','dre_grupo_codigo','fora_dre']
   const selected=Object.fromEntries(allowed.filter(k=>record[k]!==undefined).map(k=>[k,record[k]]))
   // Cliente: resumo de crédito (em aberto, vencido, limite, disponível) para quem vende, sem expor os títulos.
   if(type==='clientes'){const credito=await getCustomerCreditSummary(tenantId,id);if(credito)Object.assign(selected,{credito})}
@@ -81,7 +81,7 @@ export async function financialTitle(tenantId:number,side:'pagar'|'receber',id:n
 function commercialRows(type:'vendas'|'compras', document?:string) {
   const sale=type==='vendas',date=sale?'data_venda':'data_compra',party=sale?'cliente':'fornecedor'
   return `SELECT documentos.id, documentos.numero, documentos.${date} AS data, documentos.total, documentos.status,
-    entidades.nome AS ${party}${sale?', documentos.tipo_documento, documentos.situacao, documentos.validade_em, documentos.atendimento_status, documentos.fiscal_status':", documentos.tipo_movimento, (documentos.metadata ? 'devolucao_fornecedor') AS devolvida"},
+    entidades.nome AS ${party}${sale?', documentos.tipo_documento, documentos.situacao, documentos.validade_em, documentos.atendimento_status, documentos.fiscal_status, (SELECT coalesce(sum(dv.valor_total),0) FROM erp.devolucoes dv WHERE dv.empresa_id=documentos.empresa_id AND dv.venda_id=documentos.id) AS valor_devolvido':", documentos.tipo_movimento, (documentos.metadata ? 'devolucao_fornecedor') AS devolvida"},
     concat_ws(' ',documentos.numero,entidades.nome,documentos.status${sale?'':',documentos.tipo_movimento'}) AS searchable
     FROM erp.${type} documentos JOIN erp.entidades entidades ON entidades.empresa_id=documentos.empresa_id AND entidades.id=documentos.${party}_id
     WHERE documentos.empresa_id=$1 AND documentos.excluido_em IS NULL${sale?(document==='orcamento'?" AND documentos.tipo_documento='orcamento'":" AND documentos.tipo_documento IN ('venda','pedido')"):''}`
@@ -97,7 +97,7 @@ export async function commercialPage(tenantId:number,type:'vendas'|'compras',inp
   }
   const source=limited?'selected':'filtered'
   const [aggregate]=await runQuery(`${cte} SELECT count(*)::int AS quantidade,COALESCE(sum(total),0) AS valor_total,
-    COALESCE(sum(total) FILTER (WHERE status NOT IN ('rascunho','cancelada')),0) AS valor_confirmado${limited?',(SELECT count(*)::int FROM filtered) AS total_disponivel':''} FROM ${source}`,params)
+    COALESCE(sum(total) FILTER (WHERE status NOT IN ('rascunho','cancelada')),0) AS valor_confirmado${type==='vendas'?',COALESCE(sum(valor_devolvido),0) AS valor_devolvido':''}${limited?',(SELECT count(*)::int FROM filtered) AS total_disponivel':''} FROM ${source}`,params)
   const {total_disponivel,...summary}=aggregate
   const total=Number(summary.quantidade),local=input.cardPagination&&total<40
   const page=input.cardPagination?(local?1:input.page||1):limited?1:input.page||1

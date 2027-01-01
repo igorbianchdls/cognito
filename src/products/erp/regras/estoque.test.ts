@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { custoMedioApos } from './estoque'
+import { custoMedioApos, escolherLocaisDaVenda, validarRastreio } from './estoque'
 
 const media = (quantidadeAtual: number, custoMedioAtual: number, quantidadeMovimento: number, custoEntrada: number, estornoEntrada = false) =>
   custoMedioApos({ quantidadeAtual, custoMedioAtual, quantidadeMovimento, custoEntrada, estornoEntrada })
@@ -29,4 +29,44 @@ test('ES-06: saída não muda o custo médio; estorno de entrada recompõe a mé
   assert.equal(media(10, 6, -4, 6), 6)
   assert.equal(media(-2, 6, -4, 6), 6)
   assert.equal(media(20, 6, -10, 7, true), 5)
+})
+
+const linha = (id: string, quantidade: number, produtoId = 1, permiteNegativo = false) => ({ id, produtoId, produto: `P${produtoId}`, quantidade, permiteNegativo })
+const local = (id: number, disponivel: Record<number, number>) => ({ id, nome: `Local ${id}`, disponivel })
+const escolhidos = (linhas: ReturnType<typeof linha>[], locais: ReturnType<typeof local>[]) => {
+  const { resultado, locais: mapa } = escolherLocaisDaVenda({ linhas, locais })
+  return resultado.ok ? Object.fromEntries(mapa) : resultado.mensagem
+}
+
+test('ES-13: o padrão vem primeiro; sem saldo nele, a venda sai do local que atende tudo', () => {
+  assert.deepEqual(escolhidos([linha('a', 2)], [local(1, { 1: 5 }), local(2, { 1: 9 })]), { a: 1 })
+  assert.deepEqual(escolhidos([linha('a', 8)], [local(1, { 1: 0 }), local(2, { 1: 10 })]), { a: 2 })
+  assert.deepEqual(escolhidos([linha('a', 1), linha('b', 1, 2)], [local(1, { 1: 5 }), local(2, { 1: 1, 2: 1 })]), { a: 2, b: 2 })
+})
+
+test('ES-13: sem um local para tudo, cada linha sai inteira de um; a maior escolhe antes', () => {
+  assert.deepEqual(escolhidos([linha('a', 1), linha('b', 1, 2)], [local(1, { 1: 5 }), local(2, { 2: 1 })]), { a: 1, b: 2 })
+  assert.deepEqual(escolhidos([linha('a', 4), linha('b', 6)], [local(1, { 1: 6 }), local(2, { 1: 4 })]), { a: 2, b: 1 })
+})
+
+test('ES-13: a recusa mostra o saldo real de cada local', () => {
+  assert.equal(escolhidos([linha('a', 8)], [local(1, { 1: 6 }), local(2, { 1: 4 })]),
+    'Estoque disponível insuficiente para P1 em um único local. Disponível: 10 (Local 1: 6; Local 2: 4). Transfira entre os locais ou separe o item em linhas que caibam em cada local.')
+  assert.equal(escolhidos([linha('a', 11)], [local(1, { 1: 6 }), local(2, { 1: 4 })]), 'Estoque disponível insuficiente para P1. Disponível: 10 (Local 1: 6; Local 2: 4).')
+  assert.equal(escolhidos([linha('a', 30), linha('b', 30)], [local(1, { 1: 50 })]), 'Estoque disponível insuficiente para P1. Disponível: 50.')
+  assert.equal(escolhidos([linha('a', 1)], [local(1, {})]), 'Estoque disponível insuficiente para P1. Disponível: 0.')
+})
+
+test('ES-13: produto que aceita negativo fica no padrão quando nenhum local tem saldo', () => {
+  assert.deepEqual(escolhidos([linha('a', 3, 1, true)], [local(1, {}), local(2, { 1: 1 })]), { a: 1 })
+  assert.deepEqual(escolhidos([linha('a', 3, 1, true)], [local(1, {}), local(2, { 1: 3 })]), { a: 2 })
+})
+
+test('ES-25: lote, validade e série exigem o controle ligado no produto', () => {
+  const produto = { produto: 'P', controlaLote: false, controlaSerie: false }
+  assert.ok(validarRastreio(produto).ok)
+  assert.ok(!validarRastreio({ ...produto, lote: 'L1' }).ok)
+  assert.ok(!validarRastreio({ ...produto, validade: '2027-06-30' }).ok)
+  assert.ok(!validarRastreio({ ...produto, controlaLote: true, series: ['S1'] }).ok)
+  assert.ok(validarRastreio({ ...produto, controlaLote: true, controlaSerie: true, lote: 'L1', series: ['S1'] }).ok)
 })
