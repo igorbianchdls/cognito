@@ -33,7 +33,8 @@ export async function proposalReferences(tenantId:number,proposal:Proposal,clien
       throw new PluginError('INVALID_REFERENCE','Local de estoque não encontrado (buscar_apoio tipo locais-estoque).')
     return {cliente:null,fornecedor:null,itens:[{tipo:'produto',...product[0]}]}
   }
-  if(proposal.tipo==='receber_compra'){
+  // Os itens são os da própria compra (sem preço nem tipo): quem confere é a operação.
+  if(proposal.tipo==='receber_compra'||proposal.tipo==='devolver_compra'){
     const supplier=await documentQuery('SELECT f.id::text,f.nome FROM erp.compras c JOIN erp.entidades f ON f.empresa_id=c.empresa_id AND f.id=c.fornecedor_id WHERE c.empresa_id=$1 AND c.id=$2 AND c.excluido_em IS NULL',[tenantId,proposal.dados.registro_id])
     if(!supplier[0])throw new PluginError('INVALID_REFERENCE','Compra não encontrada nesta empresa.')
     return {cliente:null,fornecedor:supplier[0],itens:[]}

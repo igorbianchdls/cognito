@@ -124,7 +124,7 @@ export function proposalPreview(proposal: Proposal) {
   if(proposal.tipo==='devolucao_venda')return {tipo:proposal.tipo,dados:proposal.dados,...(proposal.dados.valor_estimado!==undefined?{total:proposal.dados.valor_estimado}:{})}
   if(proposal.tipo==='transferencia_financeira')return {tipo:proposal.tipo,dados:proposal.dados,total:proposal.dados.valor}
   if(proposal.tipo==='contrato')return {tipo:proposal.tipo,dados:proposal.dados,total:lineTotal(proposal.dados.quantidade,proposal.dados.valor_unitario,0)}
-  if(proposal.tipo==='movimento_estoque'||proposal.tipo==='receber_compra')return {tipo:proposal.tipo,dados:proposal.dados}
+  if(proposal.tipo==='movimento_estoque'||proposal.tipo==='receber_compra'||proposal.tipo==='devolver_compra')return {tipo:proposal.tipo,dados:proposal.dados}
   const raw=proposal.dados as Record<string,unknown>
   if('valor_total' in raw && 'parcelas' in raw){
     // GE-11, GE-12 (regras/geral.ts): a mesma regra do servidor, já na prévia, com a mesma mensagem.
