@@ -121,6 +121,12 @@ test('busca: leitor de código de barras, nome e cliente, sem custo e só da emp
   await falha(no(ANA, c => cotar(c, { itens: [{ produto_id: 303, quantidade: 1 }] })), /não está mais à venda/)
 })
 
+test('busca: o disponível do kit é quantos kits os componentes montam, não o saldo do próprio kit', async () => {
+  await sql(`INSERT INTO erp.produtos (id, empresa_id, nome, sku, unidade_medida, preco_venda, custo, ativo, controla_estoque) VALUES (309, 1, 'Conjunto presente', 'CONJ', 'UN', 90, 30, true, true)`)
+  await sql(`WITH k AS (INSERT INTO erp.kits_produtos (empresa_id, produto_id) VALUES (1, 309) RETURNING id) INSERT INTO erp.kits_produtos_itens (empresa_id, kit_id, produto_componente_id, quantidade) SELECT 1, k.id, c.id, c.q FROM k, (VALUES (301, 3), (302, 1)) c(id, q)`)
+  assert.equal((await no(ANA, c => buscarProdutos(c, 'CONJ'))).registros[0].disponivel, 33)
+})
+
 test('venda com dinheiro, Pix e crédito: baixa o estoque, recebe em cada conta, dá troco e não repete', async () => {
   const dados = venda({ vendedor_id: vendedor, itens: [{ produto_id: 301, quantidade: 2, preco: 50 }, { produto_id: 302, quantidade: 1, preco: 33.33 }], pagamentos: [{ tipo: 'dinheiro', valor: 33.33, recebido: 50 }, { tipo: 'pix', valor: 50 }, { tipo: 'cartao_credito', valor: 50, parcelas: 3, bandeira: '01', autorizacao: 'A1' }] })
   const antes = await saldo(101), rs = await Promise.allSettled([1, 2, 3].map(() => no(ANA, c => finalizarVenda(c, dados))))

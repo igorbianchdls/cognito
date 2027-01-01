@@ -1,7 +1,7 @@
 import type { OperationFilterOptions, OperationKpiOptions } from '../core/operationPagination'
 import { validarEntrega } from '../../regras/vendas'
 import { exigirRegra } from '../core/exigirRegra'
-import { validarDataMovimento, validarReservaEstoque, validarSaidaEstoque, custoMedioApos, escolherLocaisDaVenda, validarRastreio, type LinhaReserva } from '../../regras/estoque'
+import { validarDataMovimento, validarReservaEstoque, validarSaidaEstoque, custoMedioApos, escolherLocaisDaVenda, validarRastreio, validarQuantidadeSerie, type LinhaReserva } from '../../regras/estoque'
 import { runQuery, runErpSystemEffects, withTransaction, type SQLClient } from '@/lib/postgres'
 import type { ErpOperationListInput, ErpOperationPage } from '@/products/erp/server/core/operationsRepository'
 import { assertErpPeriodOpen } from '@/products/erp/server/contabilidade/periodRepository'
@@ -22,9 +22,17 @@ function fingerprint(value: unknown): string {
   return createHash('sha256').update(JSON.stringify(canonical(value))).digest('hex')
 }
 
-async function stockLock(client: Pick<SQLClient, 'query'>, tenantId: number) {
-  // One lock order across reservations, transfers, counts and commercial operations.
-  await client.query('SELECT pg_advisory_xact_lock($1, hashtext(\'erp-stock-ledger\'))', [tenantId])
+/**
+ * ES-08: ordem única das travas do estoque. Os gatilhos do banco pegam a trava da empresa (erp.travar_evolucao: período
+ * 172942 e evolução 172943) ao gravar venda, compra, título ou pagamento. Ela vem sempre antes da trava do estoque: na
+ * ordem inversa, duas operações simultâneas esperavam uma pela outra e o banco derrubava uma (deadlock).
+ * Se um fechamento de período segura a primeira, quem recusa (com a mensagem certa) é o próprio gatilho.
+ */
+export async function stockLock(client: Pick<SQLClient, 'query'>, tenantId: number) {
+  // Uma ida só ao banco: isto roda várias vezes por item, e o Postgres avalia a lista do SELECT da esquerda para a direita.
+  await client.query(
+    `SELECT pg_try_advisory_xact_lock_shared(172942, hashint8($1::bigint)), pg_advisory_xact_lock(172943, hashint8($1::bigint)),
+       pg_advisory_xact_lock($1::bigint::int, hashtext('erp-stock-ledger'))`, [tenantId])
 }
 
 function assertSameRequest(stored: unknown, hash: string) {
@@ -45,7 +53,7 @@ type StockItemInput = {
 /** Números de série informados como lista ou texto (um por linha ou separados por vírgula). */
 export function stockSerials(value: unknown): string[] | null {
   const list = Array.isArray(value) ? value.map(String) : typeof value === 'string' ? value.split(/[\n,;]+/) : []
-  const clean = [...new Set(list.map(item => item.trim()).filter(Boolean))]
+  const clean = list.map(item => item.trim()).filter(Boolean)
   if (clean.some(item => item.length > 80)) throw new ErpDomainError('STOCK_OPERATION_INVALID', 'Número de série com mais de 80 caracteres.')
   return clean.length ? clean : null
 }
@@ -117,7 +125,7 @@ function dateText(value: unknown) {
 }
 
 async function ensureDefaultStockLocation(client: Pick<SQLClient, 'query'>, input: ActorInput) {
-  await client.query(`SELECT pg_advisory_xact_lock($1, hashtext('erp-local-estoque-padrao'))`, [input.tenantId])
+  await stockLock(client, input.tenantId)
   const existing = await client.query(
     `SELECT id FROM erp.locais_estoque
      WHERE empresa_id = $1 AND padrao AND ativo AND excluido_em IS NULL LIMIT 1`,
@@ -183,6 +191,15 @@ async function lockStockBalance(
   return { product, balance: balanceResult.rows[0] }
 }
 
+/** ES-06: sem saldo não há custo médio; vale o último custo conhecido do produto (neste local primeiro) ou o do cadastro. */
+async function lastKnownCost(client: Pick<SQLClient, 'query'>, tenantId: number, produtoId: number, localEstoqueId: number) {
+  const { rows } = await client.query(
+    `SELECT coalesce((SELECT m.custo_unitario FROM erp.movimentacoes_estoque m WHERE m.empresa_id = $1 AND m.produto_id = $2 AND m.custo_unitario > 0
+         ORDER BY (m.local_estoque_id = $3) DESC, m.id DESC LIMIT 1), p.custo, 0) AS custo
+     FROM erp.produtos p WHERE p.empresa_id = $1 AND p.id = $2`, [tenantId, produtoId, localEstoqueId])
+  return Number(rows[0]?.custo || 0)
+}
+
 export async function applyStockMovement(
   client: Pick<SQLClient, 'query'>,
   input: ActorInput & {
@@ -230,12 +247,15 @@ export async function applyStockMovement(
   exigirRegra(validarRastreio({ produto: String(product.nome), controlaLote: Boolean(product.controla_lote), controlaSerie: Boolean(product.controla_serie),
     lote: input.lote, validade: input.validade, series: input.series }))
   const currentQuantity = Number(balance.quantidade_fisica || 0)
-  const currentAverage = Number(balance.custo_medio || 0)
+  const currentAverage = Number(balance.custo_medio || 0) || (currentQuantity <= 0 && (input.quantidade < 0 || input.custoUnitario === undefined)
+    ? await lastKnownCost(client, input.tenantId, input.produtoId, input.localEstoqueId) : 0)
   const movementQuantity = Number(input.quantidade.toFixed(4))
   if (!movementQuantity) throw new ErpDomainError('STOCK_OPERATION_INVALID', 'Quantidade abaixo da precisão de estoque.')
   const nextQuantity = Number((currentQuantity + movementQuantity).toFixed(4))
   exigirRegra(validarSaidaEstoque({ produto: String(product.nome), fisicoAtual: currentQuantity, fisicoDepois: nextQuantity,
     reservado: Number(balance.quantidade_reservada || 0), permiteNegativo: Boolean(product.permite_estoque_negativo) }))
+
+  if (product.controla_serie && !input.historical) exigirRegra(validarQuantidadeSerie({ produto: String(product.nome), quantidade: nextQuantity, series: input.series }))
 
   const inputCost = movementQuantity < 0 && !input.reverseReceipt ? currentAverage : Number(input.custoUnitario ?? currentAverage)
   const remainingValue = currentQuantity * currentAverage + movementQuantity * inputCost
@@ -312,6 +332,8 @@ export async function createFinalStockDocument(
     items: StockItemInput[]
     movementType?: string
     originType?: string
+    /** Produtos de um documento já confirmado: valem mesmo pausados ou com o controle de estoque desligado depois (ES-14). */
+    historical?: boolean
   },
 ) {
   await stockLock(client, input.tenantId)
@@ -438,6 +460,7 @@ export async function reserveStockForSale(client: Pick<SQLClient, 'query'>, inpu
     const localEstoqueId = locations.get(lineId(item))!
     const { product, balance } = await lockStockBalance(client, input.tenantId, produtoId, localEstoqueId)
     const available = Number(balance.quantidade_fisica || 0) - Number(balance.quantidade_reservada || 0)
+    if (product.controla_serie) exigirRegra(validarQuantidadeSerie({ produto: String(product.nome), quantidade }))
     exigirRegra(validarReservaEstoque({ produto: String(product.nome), disponivel: available, quantidade, permiteNegativo: Boolean(product.permite_estoque_negativo) }))
     await client.query(
       `UPDATE erp.saldos_estoque
@@ -494,7 +517,7 @@ export async function attendStockForSale(input: ActorInput & { saleId: number })
 }
 /** Baixa do estoque reservado e fechamento da entrega da venda já carregada e travada. */
 export async function deliverLockedSale(client: SQLClient, input: ActorInput & { saleId: number; automatica?: boolean }) {
-
+  await stockLock(client, input.tenantId)
   const reservations = await client.query(
     `SELECT * FROM erp.reservas_estoque
      WHERE empresa_id = $1 AND venda_id = $2 AND status = 'ativa' FOR UPDATE`,
@@ -554,7 +577,7 @@ export async function returnDeliveredStock(client: SQLClient, input: ActorInput 
     `SELECT produto_id, local_estoque_id, sum(-quantidade)::float AS quantidade, (sum(-quantidade * custo_unitario) / nullif(sum(-quantidade), 0))::float AS custo
      FROM erp.movimentacoes_estoque WHERE empresa_id = $1 AND origem_tipo = 'venda' AND origem_id = $2 GROUP BY 1, 2 HAVING sum(-quantidade) > 0.00001 ORDER BY 2, 1`, [input.tenantId, input.saleId])
   for (const local of new Set(rows.map(row => Number(row.local_estoque_id))))
-    await createFinalStockDocument(client, { tenantId: input.tenantId, actorId: input.actorId, tipo: 'devolucao_cliente', localEstoqueId: local, entidadeId: input.customerId, vendaId: input.saleId,
+    await createFinalStockDocument(client, { tenantId: input.tenantId, actorId: input.actorId, tipo: 'devolucao_cliente', historical: true, localEstoqueId: local, entidadeId: input.customerId, vendaId: input.saleId,
       motivo: input.motivo.slice(0, 1000), chaveIdempotencia: `desfazer:${input.saleId}:local:${local}`,
       items: rows.filter(row => Number(row.local_estoque_id) === local).map(row => ({ produtoId: Number(row.produto_id), quantidade: Number(row.quantidade), custoUnitario: Number(row.custo) })) })
 }
@@ -610,6 +633,7 @@ export async function receiveStockForPurchase(client: Pick<SQLClient, 'query'>, 
 }
 
 export async function reverseStockForPurchase(client: Pick<SQLClient, 'query'>, input: ActorInput & { purchaseId: number; originType?: 'devolucao_fornecedor' }) {
+  await stockLock(client, input.tenantId)
   const movements = await client.query(
     `SELECT * FROM erp.movimentacoes_estoque
      WHERE empresa_id = $1 AND origem_tipo = 'compra' AND origem_id = $2 ORDER BY id FOR UPDATE`,
@@ -932,7 +956,7 @@ async function createStockOperationWithClient(client: Pick<SQLClient, 'query'>, 
           produtoId,
           localEstoqueId,
           quantidade: difference,
-          custoUnitario: Number(balance.balance.custo_medio || 0),
+          custoUnitario: systemQuantity > 0 ? Number(balance.balance.custo_medio || 0) : undefined,
           tipo: difference > 0 ? 'ajuste_entrada' : 'ajuste_saida',
           origemTipo: 'inventario',
           origemId: inventoryId,
@@ -973,12 +997,12 @@ async function createStockOperationWithClient(client: Pick<SQLClient, 'query'>, 
       )
       await applyStockMovement(client, {
         ...input, produtoId, localEstoqueId: originId, quantidade: -quantidade, custoUnitario: cost, dataOperacional: operationDate,
-        tipo: 'transferencia_saida', origemTipo: 'transferencia', origemId: transferId,
+        tipo: 'transferencia_saida', origemTipo: 'transferencia', origemId: transferId, lote: optionalText(input.values.lote),
         chaveIdempotencia: `${input.idempotencyKey}:saida`,
       })
       await applyStockMovement(client, {
         ...input, produtoId, localEstoqueId: destinationId, quantidade, custoUnitario: cost, dataOperacional: operationDate,
-        tipo: 'transferencia_entrada', origemTipo: 'transferencia', origemId: transferId,
+        tipo: 'transferencia_entrada', origemTipo: 'transferencia', origemId: transferId, series: stockSerials(input.values.series),
         chaveIdempotencia: `${input.idempotencyKey}:entrada`,
       })
       return { id: String(transferId), status: 'finalizada' }

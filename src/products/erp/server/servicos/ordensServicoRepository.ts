@@ -28,6 +28,7 @@ import {
 } from "@/products/erp/server/core/repository";
 import {
   createFinalStockDocument,
+  stockLock,
   resolveStockLocation,
 } from "@/products/erp/server/estoque/stockRepository";
 import { ErpDomainError } from "@/products/erp/shared/erpErrors";
@@ -506,12 +507,20 @@ export async function receivePurchaseItems(
       `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`,
       [`erp:recebimento:${input.tenantId}:${input.idempotencyKey}`],
     );
+    const requestHash = await commercialRequest(client, input.tenantId, 'recebimento', input.idempotencyKey, { purchaseId: String(input.purchaseId), values: input.values });
     const duplicate = await client.query(
       `SELECT id::text FROM erp.documentos_estoque WHERE empresa_id = $1 AND chave_idempotencia LIKE $2 LIMIT 1`,
       [input.tenantId, `${input.idempotencyKey}%`],
     );
-    if (duplicate.rows[0])
+    if (duplicate.rows[0]) {
+      // ES-07: a mesma chave com outro conteúdo é outra operação. Recebimentos antigos não guardam o conteúdo.
+      const event = (await client.query(
+        `SELECT dados->>'recebimento_hash' AS hash FROM erp.compras_eventos WHERE empresa_id = $1 AND dados->>'recebimento_chave' = $2 LIMIT 1`,
+        [input.tenantId, input.idempotencyKey])).rows[0];
+      if (event && event.hash !== requestHash)
+        throw new ErpDomainError('IDEMPOTENCY_CONFLICT', 'Esta identificação já foi usada com outro conteúdo.', 409);
       return { documents: [duplicate.rows[0]], reused: true };
+    }
     const purchaseResult = await client.query(
       `SELECT * FROM erp.compras WHERE empresa_id = $1 AND id = $2 AND excluido_em IS NULL FOR UPDATE`,
       [input.tenantId, input.purchaseId],
@@ -554,7 +563,7 @@ export async function receivePurchaseItems(
         );
       const pending =
         Number(item.quantidade) - Number(item.quantidade_recebida || 0);
-      if (requested.quantidade > pending + 0.0001)
+      if (requested.quantidade > pending + 0.00001)
         throw new ErpDomainError(
           "QUANTITY_EXCEEDS_PENDING",
           `Quantidade excede o saldo pendente de ${String(item.descricao)}.`,
@@ -612,6 +621,7 @@ export async function receivePurchaseItems(
           motivo: input.values.observacoes || "Recebimento parcial de compra",
           chaveIdempotencia: `${input.idempotencyKey}:local:${locationId}:${groupIndex++}`,
           items,
+          historical: true,
           movementType: "entrada",
           originType: "compra",
         }),
@@ -665,7 +675,7 @@ export async function receivePurchaseItems(
         input.tenantId,
         input.purchaseId,
         complete ? "recebida" : "recebimento_parcial",
-        json({ documents }),
+        json({ documents, recebimento_chave: input.idempotencyKey, recebimento_hash: requestHash }),
         input.actorId,
       ],
     );
@@ -717,6 +727,7 @@ async function deliverLockedSaleItems(
   sale: Record<string, unknown>,
   requestHash: string,
 ) {
+  await stockLock(client, input.tenantId);
   const groups = new Map<
     number,
     Array<{
@@ -742,7 +753,7 @@ async function deliverLockedSaleItems(
       );
     const pending =
       Number(item.quantidade) - Number(item.quantidade_atendida || 0);
-    if (requested.quantidade > pending + 0.0001)
+    if (requested.quantidade > pending + 0.00001)
       throw new ErpDomainError(
         "QUANTITY_EXCEEDS_PENDING",
         `Quantidade excede o saldo pendente de ${String(item.descricao)}.`,
@@ -755,17 +766,16 @@ async function deliverLockedSaleItems(
     if (requested.local_estoque_id && reservations.rows.some(reservation => Number(reservation.local_estoque_id) !== Number(requested.local_estoque_id))) {
       throw new ErpDomainError('SALE_STOCK_LOCATION_MISMATCH', 'O local informado é diferente do local reservado nesta venda. Utilize o local da reserva para registrar a entrega.', 409);
     }
-    if (reservations.rows.length) {
-      for (const localId of new Set(reservations.rows.map(reservation => Number(reservation.local_estoque_id))))
-        await resolveStockLocation(client, { ...input, localEstoqueId: localId, use: 'venda' });
-    }
     for (const reservation of reservations.rows) {
-      const movementQuantity = Number(
+      // O arredondamento de cada parte nunca passa do reservado, e a última entrega leva o que restou.
+      const remaining = Number((Number(reservation.quantidade) - Number(reservation.quantidade_atendida || 0)).toFixed(4));
+      const movementQuantity = requested.quantidade >= pending - 0.00001 ? remaining : Math.min(remaining, Number(
         (
           (requested.quantidade / Number(item.quantidade)) *
           Number(reservation.quantidade)
         ).toFixed(4),
-      );
+      ));
+      if (movementQuantity <= 0) continue;
       const locationId = Number(reservation.local_estoque_id);
       const group = groups.get(locationId) || [];
       group.push({
@@ -823,6 +833,7 @@ async function deliverLockedSaleItems(
         motivo: input.values.observacoes || "Atendimento parcial de venda",
         chaveIdempotencia: `${input.idempotencyKey}:local:${locationId}:${groupIndex++}`,
         items,
+        historical: true,
         movementType: "saida",
         originType: "venda",
       }),

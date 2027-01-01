@@ -67,7 +67,18 @@ export function validarRastreio(dados: { produto: string; controlaLote: boolean;
     return recusa('ES-25', `O produto ${dados.produto} não controla lote e validade. Ligue o controle no cadastro do produto ou registre sem lote.`, { codigo: 'STOCK_TRACKING_DISABLED' })
   if (dados.series?.length && !dados.controlaSerie)
     return recusa('ES-25', `O produto ${dados.produto} não controla número de série. Ligue o controle no cadastro do produto ou registre sem os números.`, { codigo: 'STOCK_TRACKING_DISABLED' })
+  if (dados.validade && !dados.lote?.trim())
+    return recusa('ES-25', `Informe o lote de ${dados.produto} para guardar a validade.`, { codigo: 'STOCK_OPERATION_INVALID' })
   return ok()
+}
+
+/** ES-28: produto com número de série só tem unidades inteiras, e cada número aparece uma vez. `quantidade` é a da venda ou o saldo depois do movimento. */
+export function validarQuantidadeSerie(dados: { produto: string; quantidade: number; series?: string[] | null }): Resultado {
+  if (!Number.isInteger(dados.quantidade))
+    return recusa('ES-28', `${dados.produto} controla número de série. Use quantidades inteiras.`, { codigo: 'STOCK_OPERATION_INVALID' })
+  const numeros = (dados.series ?? []).map(numero => numero.trim())
+  const repetido = numeros.find((numero, i) => numeros.indexOf(numero) !== i)
+  return repetido === undefined ? ok() : recusa('ES-28', `O número de série ${repetido} foi informado mais de uma vez.`, { codigo: 'STOCK_OPERATION_INVALID' })
 }
 
 /**
