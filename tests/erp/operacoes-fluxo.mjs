@@ -328,6 +328,50 @@ async function main(){
   const found=list.records.find(r=>String(r.id)===String(row.id));assert(found,'aparece no filtro de 31/12');assert.match(JSON.stringify(found.dia),/2026-12-31/)
  })
 
+ const lotes=async product=>Object.fromEntries((await all('SELECT lote,sum(quantidade)::float AS q FROM erp.lotes_estoque WHERE empresa_id=1 AND produto_id=$1 GROUP BY 1 HAVING sum(quantidade)<>0 ORDER BY 1',[product])).map(r=>[r.lote,r.q]))
+ const series=async(product,status,sale=null)=>(await all('SELECT numero FROM erp.numeros_serie WHERE empresa_id=1 AND produto_id=$1 AND status=$2 AND ($3::bigint IS NULL OR venda_id=$3) ORDER BY numero',[product,status,sale])).map(r=>r.numero).join(',')
+ const giveBack=(sale,itens)=>as(()=>returns.createSaleReturn({tenantId:1,actorId:1,saleId:Number(sale.id),idempotencyKey:randomUUID(),values:{tratamento:'abater',motivo:'Teste',itens}}))
+ const cancel=sale=>as(()=>sales.cancelErpSale({tenantId:1,actorId:1,id:Number(sale.id),idempotencyKey:randomUUID(),reason:'Teste'}))
+ const firstItem=async sale=>Number((await one('SELECT id FROM erp.vendas_itens WHERE venda_id=$1 ORDER BY id LIMIT 1',[sale.id])).id)
+ await db.exec(`INSERT INTO erp.produtos(id,empresa_id,nome,sku,unidade_medida,preco_venda,custo,ativo,controla_lote,controla_serie) VALUES(306,1,'Vacina','VAC-1','UN',10,5,true,true,false),(307,1,'Câmera','CAM-1','UN',10,5,true,false,true)`)
+
+ await check('lote: cancelar e devolver a venda recolocam as unidades nos lotes de onde saíram',async()=>{
+  await move({produto_id:306,local_estoque_id:21,quantidade:5,tipo:'entrada',custo_unitario:5,lote:'DEPOIS',validade:'2031-12-31'});await move({produto_id:306,local_estoque_id:21,quantidade:3,tipo:'entrada',custo_unitario:5,lote:'ANTES',validade:'2031-06-30'})
+  let sale=await newSale([[306,4]]);await confirm(sale);assert.deepEqual(await lotes(306),{DEPOIS:4})
+  await cancel(sale);assert.deepEqual(await lotes(306),{ANTES:3,DEPOIS:5})
+  assert.equal((await one(`SELECT validade::text AS v FROM erp.lotes_estoque WHERE produto_id=306 AND lote='ANTES'`)).v,'2031-06-30')
+  sale=await newSale([[306,4]]);await confirm(sale);const item=await firstItem(sale)
+  await giveBack(sale,[{venda_item_id:item,quantidade:1}]);assert.deepEqual(await lotes(306),{DEPOIS:5},'devolução parcial: o último lote a sair volta primeiro')
+  await giveBack(sale,[{venda_item_id:item,quantidade:3}]);assert.deepEqual(await lotes(306),{ANTES:3,DEPOIS:5})
+  // Dois locais com lotes diferentes: cada lote volta ao seu local.
+  await move({produto_id:306,local_estoque_id:22,quantidade:6,tipo:'entrada',custo_unitario:5,lote:'LOJA',validade:'2031-01-31'})
+  sale=await newSale([[306,8],[306,6]]);await confirm(sale);assert.deepEqual(await lotes(306),{});await cancel(sale)
+  assert.deepEqual(Object.fromEntries((await all('SELECT lote,local_estoque_id::int AS l,quantidade::float AS q FROM erp.lotes_estoque WHERE produto_id=306 AND quantidade<>0 ORDER BY lote')).map(r=>[r.lote,[r.l,r.q]])),{ANTES:[21,3],DEPOIS:[21,5],LOJA:[22,6]})
+ })
+ await check('série: a venda marca os números que entraram primeiro; cancelar e devolver os trazem de volta; o número escolhido vale',async()=>{
+  await move({produto_id:307,local_estoque_id:21,quantidade:2,tipo:'entrada',custo_unitario:5,series:['C1','C2']});await move({produto_id:307,local_estoque_id:21,quantidade:2,tipo:'entrada',custo_unitario:5,series:['C3','C4']})
+  let sale=await newSale([[307,3]]);await confirm(sale);assert.equal(await series(307,'vendido',sale.id),'C1,C2,C3');assert.equal(await series(307,'em_estoque'),'C4')
+  await giveBack(sale,[{venda_item_id:await firstItem(sale),quantidade:1}]);assert.equal(await series(307,'vendido',sale.id),'C1,C2');assert.equal(await series(307,'em_estoque'),'C3,C4')
+  await giveBack(sale,[{venda_item_id:await firstItem(sale),quantidade:2}]);assert.equal(await series(307,'em_estoque'),'C1,C2,C3,C4')
+  // Números ligados à venda antes da entrega (tela de números de série) são respeitados; só o que falta é completado.
+  sale=await newSale([[307,2]]);await confirm(sale,{entregarDepois:true});assert.equal(await series(307,'vendido'),'','reserva não marca número')
+  const c4=await one(`SELECT id FROM erp.numeros_serie WHERE numero='C4'`);await as(()=>lots.moveSerials(1,1,{ids:[Number(c4.id)],acao:'vender',venda_id:Number(sale.id)}))
+  await as(()=>stock.attendStockForSale({tenantId:1,actorId:1,saleId:Number(sale.id)}));assert.equal(await series(307,'vendido',sale.id),'C1,C4')
+  await giveBack(sale,[{venda_item_id:await firstItem(sale),quantidade:2}]);assert.equal(await series(307,'vendido'),'')
+  sale=await newSale([[307,1]]);await confirm(sale);await cancel(sale);assert.equal(await series(307,'em_estoque'),'C1,C2,C3,C4')
+ })
+ await check('série: unidade sem número não barra a venda',async()=>{
+  await move({produto_id:307,local_estoque_id:22,quantidade:2,tipo:'entrada',custo_unitario:5})
+  const sale=await newSale([[307,4],[307,2]]);await confirm(sale);assert.equal(await series(307,'vendido',sale.id),'C1,C2,C3,C4');await cancel(sale);assert.equal(await series(307,'em_estoque'),'C1,C2,C3,C4')
+ })
+ await check('estorno da compra: saem o lote e os números que ela trouxe, não os que vencem primeiro',async()=>{
+  const compra=(await one(`INSERT INTO erp.compras(empresa_id,fornecedor_id,numero,data_compra,status) VALUES(1,401,'C-LOTE',$1::date,'recebida') RETURNING id`,[hoje])).id
+  const entrada=(produtoId,extra)=>as(()=>withTransaction(client=>stock.applyStockMovement(client,{tenantId:1,actorId:1,produtoId,localEstoqueId:21,quantidade:2,custoUnitario:5,tipo:'entrada',origemTipo:'compra',origemId:Number(compra),chaveIdempotencia:randomUUID(),...extra})))
+  await entrada(306,{lote:'COMPRA',validade:'2035-01-01'});await entrada(307,{series:['P1','P2']})
+  await as(()=>withTransaction(client=>stock.reverseStockForPurchase(client,{tenantId:1,actorId:1,purchaseId:Number(compra)})))
+  assert.deepEqual(await lotes(306),{ANTES:3,DEPOIS:5,LOJA:6});assert.equal(await series(307,'baixado'),'P1,P2');assert.equal(await series(307,'em_estoque'),'C1,C2,C3,C4')
+ })
+
  console.log(JSON.stringify({ok:true,checks:checks.length}))
 }
 main().catch(error=>{console.error(error);process.exitCode=1}).finally(async()=>{await db.close?.()})
