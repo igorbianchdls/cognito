@@ -218,41 +218,51 @@ export const cmvSql = () => `SELECT coalesce(m.data_operacional, (m.ocorrido_em 
  * documento da entrega ou pela reserva. O que ainda não saiu entra por estimativa: o custo das saídas desta venda ou, sem elas, o do
  * cadastro no momento da venda (componente de kit: o custo médio atual). Termina em `itens`; parâmetros: $1 empresa, $2 início, $3 fim.
  */
-export const saleItemsCostSql = () => `base AS (
+export const saleItemsCostSql = () => `base AS MATERIALIZED (
     SELECT i.*, v.numero, v.cliente_id,
       round(i.total * CASE WHEN v.subtotal > 0 THEN greatest(v.total - coalesce(v.frete, 0), 0) / v.subtotal ELSE 0 END, 2) AS receita,
       CASE WHEN i.produto_id IS NULL OR v.atendimento_status = 'atendido' THEN 0 ELSE greatest(i.quantidade - coalesce(i.quantidade_atendida, 0), 0) END AS pendente
     FROM erp.vendas_itens i JOIN erp.vendas v ON v.empresa_id = i.empresa_id AND v.id = i.venda_id
     WHERE i.empresa_id = $1 AND i.excluido_em IS NULL AND v.excluido_em IS NULL AND v.tipo_documento <> 'orcamento'
       AND v.status NOT IN ('rascunho', 'cancelada', 'cancelado') AND v.data_venda BETWEEN $2::date AND $3::date
-  ), movimentos AS (
-    SELECT coalesce(d.venda_id, m.origem_id) AS venda_id, m.produto_id, m.local_estoque_id, m.documento_estoque_id, m.quantidade, m.custo_unitario
+  ), movimentos AS MATERIALIZED (
+    SELECT m.id, coalesce(d.venda_id, m.origem_id) AS venda_id, m.produto_id, m.local_estoque_id, m.documento_estoque_id, m.quantidade, m.custo_unitario
     FROM erp.movimentacoes_estoque m LEFT JOIN erp.documentos_estoque d ON d.empresa_id = m.empresa_id AND d.id = m.documento_estoque_id
-    WHERE m.empresa_id = $1 AND (d.venda_id IN (SELECT venda_id FROM base) OR (m.origem_tipo = 'venda' AND m.origem_id IN (SELECT venda_id FROM base)))
-  ), custo_saida AS (
+    WHERE m.empresa_id = $1 AND (d.venda_id IS NOT NULL OR m.origem_tipo = 'venda') AND coalesce(d.venda_id, m.origem_id) IN (SELECT venda_id FROM base)
+  ), por_documento AS MATERIALIZED (
+    SELECT documento_estoque_id, produto_id, venda_item_id, sum(quantidade) / nullif(sum(sum(quantidade)) OVER (PARTITION BY documento_estoque_id, produto_id), 0) AS parte
+    FROM erp.documentos_estoque_itens WHERE empresa_id = $1 AND venda_item_id IS NOT NULL GROUP BY documento_estoque_id, produto_id, venda_item_id
+  ), por_reserva AS MATERIALIZED (
+    SELECT venda_id, produto_id, local_estoque_id, venda_item_id, sum(quantidade) AS quantidade, sum(quantidade) / nullif(sum(sum(quantidade)) OVER (PARTITION BY venda_id, produto_id, local_estoque_id), 0) AS parte
+    FROM erp.reservas_estoque WHERE empresa_id = $1 AND venda_id IN (SELECT venda_id FROM base) GROUP BY venda_id, produto_id, local_estoque_id, venda_item_id
+  ), por_produto AS MATERIALIZED (
+    SELECT venda_id, produto_id, id AS venda_item_id, quantidade / nullif(sum(quantidade) OVER (PARTITION BY venda_id, produto_id), 0) AS parte FROM base WHERE produto_id IS NOT NULL
+  ), ligados AS MATERIALIZED (
+    SELECT m.id, m.quantidade * m.custo_unitario * p.parte AS valor, p.venda_item_id FROM movimentos m JOIN por_documento p ON p.documento_estoque_id = m.documento_estoque_id AND p.produto_id = m.produto_id
+  ), reservados AS MATERIALIZED (
+    SELECT m.id, m.quantidade * m.custo_unitario * p.parte AS valor, p.venda_item_id FROM movimentos m JOIN por_reserva p ON p.venda_id = m.venda_id AND p.produto_id = m.produto_id AND p.local_estoque_id = m.local_estoque_id
+    WHERE m.id NOT IN (SELECT id FROM ligados)
+  ), custo_real AS MATERIALIZED (
+    SELECT venda_item_id, -sum(valor) AS custo FROM (
+      SELECT venda_item_id, valor FROM ligados UNION ALL SELECT venda_item_id, valor FROM reservados
+      UNION ALL SELECT p.venda_item_id, m.quantidade * m.custo_unitario * p.parte FROM movimentos m JOIN por_produto p ON p.venda_id = m.venda_id AND p.produto_id = m.produto_id
+        WHERE m.id NOT IN (SELECT id FROM ligados) AND m.id NOT IN (SELECT id FROM reservados)) partes GROUP BY venda_item_id
+  ), custo_saida AS MATERIALIZED (
     SELECT venda_id, produto_id, sum(quantidade * custo_unitario) / sum(quantidade) AS custo FROM movimentos WHERE quantidade < 0 GROUP BY venda_id, produto_id
-  ), custo_medio AS (
+  ), custo_medio AS MATERIALIZED (
     SELECT produto_id, sum(quantidade_fisica * custo_medio) / sum(quantidade_fisica) AS custo FROM erp.saldos_estoque WHERE empresa_id = $1 AND quantidade_fisica > 0 GROUP BY produto_id
-  ), custo_real AS (
-    SELECT b.id, -sum(m.quantidade * m.custo_unitario * parte.valor) AS custo
-    FROM base b JOIN movimentos m ON m.venda_id = b.venda_id
-    CROSS JOIN LATERAL (SELECT coalesce(
-      (SELECT coalesce(sum(di.quantidade) FILTER (WHERE di.venda_item_id = b.id), 0) / nullif(sum(di.quantidade), 0) FROM erp.documentos_estoque_itens di
-        WHERE di.empresa_id = b.empresa_id AND di.documento_estoque_id = m.documento_estoque_id AND di.produto_id = m.produto_id AND di.venda_item_id IS NOT NULL),
-      (SELECT coalesce(sum(r.quantidade) FILTER (WHERE r.venda_item_id = b.id), 0) / nullif(sum(r.quantidade), 0) FROM erp.reservas_estoque r
-        WHERE r.empresa_id = b.empresa_id AND r.venda_id = b.venda_id AND r.produto_id = m.produto_id AND r.local_estoque_id = m.local_estoque_id),
-      CASE WHEN m.produto_id = b.produto_id THEN b.quantidade / nullif((SELECT sum(x.quantidade) FROM base x WHERE x.venda_id = b.venda_id AND x.produto_id = b.produto_id), 0) END, 0) AS valor) parte
-    WHERE parte.valor > 0 GROUP BY b.id
+  ), estimativa AS MATERIALIZED (
+    SELECT b.id, sum(r.quantidade * coalesce(s.custo, CASE WHEN r.produto_id = b.produto_id THEN nullif(b.custo_unitario, 0) END, nullif(m.custo, 0), p.custo, 0)) / b.quantidade AS custo
+    FROM base b JOIN por_reserva r ON r.venda_item_id = b.id JOIN erp.produtos p ON p.empresa_id = $1 AND p.id = r.produto_id
+    LEFT JOIN custo_saida s ON s.venda_id = r.venda_id AND s.produto_id = r.produto_id LEFT JOIN custo_medio m ON m.produto_id = r.produto_id
+    GROUP BY b.id, b.quantidade
+  ), devolucao AS MATERIALIZED (
+    SELECT venda_item_id, sum(valor) AS valor, sum(quantidade) AS quantidade FROM erp.devolucoes_itens WHERE empresa_id = $1 GROUP BY venda_item_id
   ), itens AS (
-    SELECT b.*, coalesce((SELECT sum(di.valor) FROM erp.devolucoes_itens di WHERE di.empresa_id = b.empresa_id AND di.venda_item_id = b.id), 0) AS devolvido,
-      coalesce((SELECT sum(di.quantidade) FROM erp.devolucoes_itens di WHERE di.empresa_id = b.empresa_id AND di.venda_item_id = b.id), 0) AS quantidade_devolvida,
-      CASE WHEN c.id IS NULL THEN estimado.custo * b.quantidade ELSE c.custo + estimado.custo * b.pendente END AS custo,
-      b.produto_id IS NOT NULL AND (c.id IS NULL OR b.pendente > 0) AS estimado
-    FROM base b LEFT JOIN custo_real c ON c.id = b.id
-    CROSS JOIN LATERAL (SELECT coalesce((SELECT sum(r.quantidade * coalesce(s.custo, CASE WHEN r.produto_id = b.produto_id THEN nullif(b.custo_unitario, 0) END, nullif(m.custo, 0), p.custo, 0)) / b.quantidade
-        FROM erp.reservas_estoque r JOIN erp.produtos p ON p.empresa_id = r.empresa_id AND p.id = r.produto_id
-        LEFT JOIN custo_saida s ON s.venda_id = r.venda_id AND s.produto_id = r.produto_id LEFT JOIN custo_medio m ON m.produto_id = r.produto_id
-        WHERE r.empresa_id = b.empresa_id AND r.venda_item_id = b.id), b.custo_unitario, 0) AS custo) estimado
+    SELECT b.*, coalesce(d.valor, 0) AS devolvido, coalesce(d.quantidade, 0) AS quantidade_devolvida,
+      CASE WHEN c.venda_item_id IS NULL THEN coalesce(e.custo, b.custo_unitario, 0) * b.quantidade ELSE c.custo + coalesce(e.custo, b.custo_unitario, 0) * b.pendente END AS custo,
+      b.produto_id IS NOT NULL AND (c.venda_item_id IS NULL OR b.pendente > 0) AS estimado
+    FROM base b LEFT JOIN custo_real c ON c.venda_item_id = b.id LEFT JOIN estimativa e ON e.id = b.id LEFT JOIN devolucao d ON d.venda_item_id = b.id
   )`
 
 // Margem (Fase 2D) por venda, item (produto/serviço) ou cliente: receita líquida do item, menos devoluções, menos o custo.
