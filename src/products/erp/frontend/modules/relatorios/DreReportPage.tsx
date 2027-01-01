@@ -94,9 +94,10 @@ export function DreReportPage() {
     link.download = `dre-${view}-${period.from}-${period.to}.csv`; link.click(); URL.revokeObjectURL(link.href)
   }
 
-  function openDetail(title: string, category: { id: string | null }, devolucoes = false) {
+  function openDetail(title: string, category: { id: string | null }, special?: 'devolucoes' | 'receber' | 'pagar') {
     const params = new URLSearchParams({ inicio: period.from, fim: period.to, visao: view })
-    if (devolucoes) params.set('devolucoes', '1')
+    if (special === 'devolucoes') params.set('devolucoes', '1')
+    else if (special) params.set('baixas', special)
     else if (category.id) params.set('categoria_id', category.id)
     else params.set('sem_categoria', '1')
     setDetail({ title, query: params.toString() })
@@ -162,13 +163,13 @@ export function DreReportPage() {
                 </TableRow>
                 {expanded ? group.categorias.map(category => {
                   const catKey = `${key}-${category.id ?? category.nome}`, catOpen = open[catKey]
-                  const isReturn = !category.id && category.nome === 'Devoluções de vendas'
+                  const special = category.id ? undefined : SPECIAL_LINES[category.nome]
                   return <Fragment key={catKey}>
                     <TableRow>
                       <TableCell className="pl-10 text-gray-700">
                         <span className="inline-flex items-center gap-1">
                           {category.subcategorias.length ? <button aria-label="Subcategorias" onClick={() => setOpen(current => ({ ...current, [catKey]: !catOpen }))}>{catOpen ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}</button> : <span className="inline-block w-3.5" />}
-                          <button className="text-left underline-offset-2 hover:underline" onClick={() => openDetail(category.nome, category, isReturn)}>{category.nome}</button>
+                          <button className="text-left underline-offset-2 hover:underline" onClick={() => openDetail(category.nome, category, special)}>{category.nome}</button>
                         </span>
                       </TableCell>
                       {valueCells(category.mensal, category.total, null)}
@@ -184,11 +185,18 @@ export function DreReportPage() {
         </TableBody>
       </Table>
     </div>
-    <p className="text-xs text-gray-500">DRE gerencial · {view === 'competencia' ? 'Receitas e despesas pela data de competência; inclui o custo das mercadorias vendidas.' : 'Recebimentos e pagamentos pela data da baixa, líquidos de estornos. Títulos não pagos ficam fora desta visão.'}</p>
+    <p className="text-xs text-gray-500">DRE gerencial · {view === 'competencia' ? 'Receitas e despesas pela data de competência; inclui o custo das mercadorias vendidas. Juros, multas e descontos entram na data da baixa.' : 'Recebimentos e pagamentos pela data da baixa, líquidos de estornos. Títulos não pagos ficam fora desta visão.'}</p>
     {data && data.fora_dre !== 0 ? <p className="text-xs text-gray-500">Fora da DRE no período (estoque, empréstimos, aportes, distribuição de lucros, equipamentos): {money(data.fora_dre)}. Esses valores aparecem no fluxo de caixa.</p> : null}
     {detail ? <EntriesDialog key={detail.query} title={detail.title} query={detail.query} onClose={() => setDetail(null)} /> : null}
     </div>
   </div>
+}
+
+/** Linhas da DRE que não são categorias: o detalhamento delas tem uma consulta própria. */
+const SPECIAL_LINES: Record<string, 'devolucoes' | 'receber' | 'pagar' | undefined> = {
+  'Devoluções de vendas': 'devolucoes',
+  'Juros, multas e descontos em recebimentos': 'receber',
+  'Juros, multas e descontos em pagamentos': 'pagar',
 }
 
 function EntriesDialog({ title, query, onClose }: { title: string; query: string; onClose: () => void }) {

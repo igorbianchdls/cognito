@@ -7,6 +7,8 @@ import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { assertErpPeriodOpen } from '@/products/erp/server/contabilidade/periodRepository'
 import { readOperationPage } from './operationPagination'
 import { erpToday } from '@/products/erp/server/core/businessDate'
+import { exigirRegra } from '@/products/erp/server/core/exigirRegra'
+import { validarTransferencia } from '@/products/erp/regras/contas-bancarias'
 
 type ActorInput = { tenantId: number; actorId: number }
 
@@ -343,7 +345,9 @@ export async function createManagementOperation(input: ActorInput & {
       const destinationId = requiredId(input.values.conta_destino_id, 'Conta de destino')
       if (originId === destinationId) throw new ErpDomainError('VALIDATION_ERROR', 'Origem e destino devem ser diferentes.')
       const transferDate = dateText(input.values.data)
-      const transferAmount = amount(input.values.valor, 'Valor')
+      const transferAmount = Number(String(input.values.valor ?? '').trim().replace(',', '.') || NaN)
+      if (!Number.isFinite(transferAmount)) throw new ErpDomainError('VALIDATION_ERROR', 'Informe o valor da transferência.')
+      exigirRegra(validarTransferencia({ valor: transferAmount, data: transferDate, hoje: erpToday() }))
       const description = optionalText(input.values.descricao)
       await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'financeiro', date: transferDate })
       const existing = await client.query(

@@ -552,4 +552,106 @@ export async function cenariosNegocio({ check, call, db, assert }) {
       assert.deepEqual([...new Set(records.map(r => r.status))].filter(s => !['aberto', 'parcial', 'vencido'].includes(s)), [], `só o que ainda está em aberto: ${url}`)
     }
   })
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Regras do stress test avançado de 01/01/2027. O crédito usado ao mesmo tempo precisa de duas conexões de verdade:
+  // está em pdv-banco.test.ts.
+  // ---------------------------------------------------------------------------------------------------------------
+  const parcelaDe = t => t.installments[0].id
+  const pagamentoDe = async chave => Number((await q('SELECT id FROM erp.pagamentos WHERE chave_idempotencia=$1', [chave]))[0].id)
+
+  await check('Cenário 32 — comissão com centavos já provisionada não impede cancelar nem devolver a venda', async () => {
+    await db.exec(`INSERT INTO erp.entidades(id,empresa_id,nome,eh_vendedor,eh_fornecedor) VALUES(2205,1,'Vendedora Centavos',true,true)`)
+    ok(await post('/api/erp/comissoes/regras', { values: { nome: 'Centavos', vendedor_id: 2205, percentual: 10 } }), 201)
+    const nova = async (chave, valor, quantidade) => {
+      const id = await venda(chave, { vendedor_id: 2205, itens: [{ tipo: 'servico', item_id: 2201, quantidade, valor_unitario: valor }], parcelas: [{ data_vencimento: '2026-09-05', valor: dinheiro(valor * quantidade) }] })
+      ok(await acaoVenda(id, 'confirmar')); return id
+    }
+    const primeira = await nova('c32-a', 100, 1), segunda = await nova('c32-b', 33.3, 2)
+    const { conta_pagar_id: provisao } = ok(await post('/api/erp/comissoes/pagar', { values: { vendedor_id: 2205, ate: hoje, categoria_id: cat.comercial, data_vencimento: '2026-09-30' } }, 'c32-pagar'))
+    const devido = async () => (await q('SELECT valor_total::text AS v, status FROM erp.contas_pagar WHERE id=$1', [provisao]))[0]
+    assert.equal((await devido()).v, '16.66')
+    ok(await acaoVenda(primeira, 'cancelar', { motivo: 'Cliente desistiu' }))
+    assert.deepEqual(await devido(), { v: '6.66', status: 'aberto' })
+    const item = Number((await q('SELECT id FROM erp.vendas_itens WHERE venda_id=$1', [segunda]))[0].id)
+    ok(await post(`/api/erp/vendas/${segunda}/devolucoes`, { values: { data_devolucao: '2026-08-25', tratamento: 'abater', motivo: 'Devolveu um', itens: [{ venda_item_id: item, quantidade: 1 }] } }, 'c32-dev'), 201)
+    assert.deepEqual(await devido(), { v: '3.33', status: 'aberto' })
+  })
+
+  await check('Cenário 33 — juros, multa e desconto da baixa entram no resultado financeiro da DRE por competência; estorno anula', async () => {
+    const mes = ['2026-06-01', '2026-06-30'], receber = 'Juros, multas e descontos em recebimentos', pagar = 'Juros, multas e descontos em pagamentos'
+    const antes = await dre(...mes), caixa = async () => ok(await call(`/api/erp/relatorios/dre?inicio=${mes[0]}&fim=${mes[1]}&visao=caixa`)).subtotais.lucro_liquido, caixaAntes = await caixa()
+    const datas = { data_competencia: '2026-06-02', data_emissao: '2026-06-02', valor_total: 100, parcelas: [{ data_vencimento: '2026-06-10', valor: 100 }] }
+    const r = await titulo('receber', 'c33-r', { descricao: 'Com juros', numero_documento: 'C33R', ...datas }), p = await titulo('pagar', 'c33-p', { descricao: 'Com desconto', numero_documento: 'C33P', ...datas })
+    ok(await baixarReceber(parcelaDe(r), 'c33-r1', { valor: 100, juros: 3.33, multa: 2, desconto: 1.5, data_pagamento: '2026-06-20' }))
+    ok(await post(`/api/erp/contas-pagar-parcelas/${parcelaDe(p)}/baixar`, { values: { valor: 100, desconto: 7, juros: 1, conta_financeira_id: 2201, data_pagamento: '2026-06-20' } }, 'c33-p1'))
+    const depois = await dre(...mes)
+    assert.deepEqual([linhaDre(depois, receber), linhaDre(depois, pagar)], [dinheiro(linhaDre(antes, receber) + 3.83), dinheiro(linhaDre(antes, pagar) + 6)])
+    const financeiro = d => dinheiro(d.grupos.find(g => g.codigo === 7).total)
+    assert.equal(financeiro(depois), dinheiro(financeiro(antes) + 9.83), 'no grupo do resultado financeiro')
+    assert.equal(dinheiro(depois.subtotais.lucro_liquido - antes.subtotais.lucro_liquido), 9.83)
+    assert.equal(dinheiro(await caixa() - caixaAntes), 9.83, 'tudo pago no mês: caixa e competência dão o mesmo resultado')
+    const lista = ok(await call(`/api/erp/relatorios/dre?inicio=${mes[0]}&fim=${mes[1]}&baixas=receber`)).records
+    assert.ok(lista.some(l => l.descricao === 'Com juros' && Number(l.valor) === 3.83), JSON.stringify(lista))
+    ok(await post(`/api/erp/pagamentos/${await pagamentoDe('c33-r1')}/estornar`, { motivo: 'Lançado errado' }, 'c33-e'))
+    assert.equal(linhaDre(await dre(...mes), receber), linhaDre(antes, receber), 'o estorno anula os juros no mesmo mês')
+  })
+
+  await check('Cenário 34 — crédito de devolução usado ou estornado não vira receita financeira', async () => {
+    const mes = ['2026-08-01', '2026-08-31'], lucro = async () => (await dre(...mes)).subtotais.lucro_liquido
+    const origem = await vendaDeServico('c34-a', 80), destino = await vendaDeServico('c34-b', 80)
+    ok(await baixarReceber(origem.parcela.id, 'c34-pago', { valor: 80, data_pagamento: '2026-08-20' }))
+    const credito = ok(await post(`/api/erp/vendas/${origem.id}/devolucoes`, { values: { data_devolucao: '2026-08-25', tratamento: 'credito', motivo: 'Trocou', itens: [{ venda_item_id: origem.item, quantidade: 1 }] } }, 'c34-dev'), 201).record
+    const antes = await lucro()
+    ok(await post(`/api/erp/devolucoes/${credito.id}/usar-credito`, { values: { parcela_id: Number(destino.parcela.id), valor: 80, data: '2026-08-26' } }, 'c34-uso'))
+    assert.equal(await lucro(), antes)
+    ok(await post(`/api/erp/pagamentos/${await pagamentoDe('credito:c34-uso')}/estornar`, { motivo: 'Parcela errada' }, 'c34-estorno'))
+    assert.equal(await lucro(), antes)
+  })
+
+  await check('Cenário 35 — "vence em 7 dias" conta a parcela que vence hoje', async () => {
+    const soma = async () => Number(ok(await call('/api/erp/titulos/receber?pageSize=10')).summary.vence_em_7_dias), antes = await soma()
+    await titulo('receber', 'c35', { descricao: 'Vence hoje', numero_documento: 'C35', valor_total: 12.34, parcelas: [{ data_vencimento: hoje, valor: 12.34 }] })
+    assert.equal(dinheiro(await soma() - antes), 12.34)
+  })
+
+  await check('Cenário 36 — transferência com data futura, três casas decimais ou valor absurdo é recusada', async () => {
+    const transferir = (chave, values) => post('/api/erp/operacoes/transferencias-financeiras', { values: { data: '2026-08-28', conta_origem_id: 2201, conta_destino_id: 2202, valor: 1, ...values } }, chave)
+    recusa(await transferir('c36-a', { data: amanha }), /futura/)
+    recusa(await transferir('c36-b', { valor: 1.005 }), /2 casas decimais/)
+    recusa(await transferir('c36-c', { valor: 1e13 }), /100\.000\.000,00/)
+    recusa(await transferir('c36-d', { valor: 0 }), /maior que zero/)
+    ok(await transferir('c36-e', { valor: '10,29' }), 201)
+    ok(await post('/api/erp/operacoes/transferencias-financeiras', { values: { data: '2026-08-28', conta_origem_id: 2202, conta_destino_id: 2201, valor: 10.29 } }, 'c36-volta'), 201)
+  })
+
+  await check('Cenário 37 — depois do estorno numa conta diferente, o título é editado sem pedir a conta', async () => {
+    const t = await titulo('receber', 'c37', { descricao: 'Duas parcelas', numero_documento: 'C37', valor_total: 100, parcelas: [{ data_vencimento: '2026-09-10', valor: 50 }, { data_vencimento: '2026-10-10', valor: 50 }] })
+    const id = t.record.id
+    ok(await baixarReceber(parcelaDe(t), 'c37-baixa', { valor: 50, conta_financeira_id: 2202, data_pagamento: '2026-08-20' }))
+    ok(await post(`/api/erp/pagamentos/${await pagamentoDe('c37-baixa')}/estornar`, { motivo: 'Conta errada' }, 'c37-estorno'))
+    const etag = (await call(`/api/erp/titulos/receber/${id}`)).headers.get('etag')
+    ok(await call(`/api/erp/titulos/receber/${id}`, { method: 'PATCH', headers: { 'If-Match': etag }, body: { values: { cliente_id: 2201, descricao: 'Corrigido', numero_documento: 'C37', valor_total: 100, data_competencia: '2026-08-10', data_emissao: '2026-08-10',
+      categoria_id: cat.receita, parcelas: [{ data_vencimento: '2026-09-10', valor: 60 }, { data_vencimento: '2026-10-10', valor: 40 }] } } }))
+    assert.deepEqual((await q('SELECT DISTINCT conta_financeira_id::text AS c FROM erp.contas_receber_parcelas WHERE conta_receber_id=$1 AND excluido_em IS NULL', [id])).map(r => r.c), ['2201'], 'fica a conta do título, não a da baixa estornada')
+  })
+
+  await check('Cenário 38 — estornar baixa de parcela renegociada explica que o acordo vem primeiro', async () => {
+    const t = await titulo('receber', 'c38', { descricao: 'Parcial e acordo', numero_documento: 'C38', valor_total: 90, parcelas: [{ data_vencimento: '2026-09-10', valor: 90 }] })
+    ok(await baixarReceber(parcelaDe(t), 'c38-baixa', { valor: 30, data_pagamento: '2026-08-20' }))
+    const acordo = ok(await post('/api/erp/financeiro/renegociar', { values: { lado: 'receber', motivo: 'Mais prazo', origens: [Number(parcelaDe(t))], destinos: [{ data_vencimento: '2026-10-10', valor: 60 }] } }, 'c38-acordo'), 201)
+    const estornar = async chave => post(`/api/erp/pagamentos/${await pagamentoDe('c38-baixa')}/estornar`, { motivo: 'Lançado errado' }, chave)
+    recusa(await estornar('c38-a'), /foi renegociada .*Reverta o acordo/, 409)
+    ok(await post('/api/erp/financeiro/reverter-renegociacao', { values: { renegociacao_id: Number(acordo.id), motivo: 'Acordo desfeito' } }, 'c38-reverter'))
+    ok(await estornar('c38-b'))
+  })
+
+  await check('Cenário 39 — fatura do cartão de um mês futuro não fecha antes da hora', async () => {
+    const cartao = ok(await post('/api/erp/cartoes-corporativos', { nome: 'Cartão Cenários', emissor_id: 2202, dia_fechamento: 28, dia_vencimento: 5, categoria_padrao_id: cat.adm }))
+    const futuro = new Date(Date.UTC(Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7)), 5)).toISOString().slice(0, 7)
+    for (const data of ['2026-08-05', `${futuro}-05`]) ok(await post('/api/erp/cartoes-corporativos/lancamentos', { cartao_id: Number(cartao.id), data, descricao: 'Compra', valor: 20, parcelas: 1 }))
+    const fechar = competencia => post('/api/erp/cartoes-corporativos/faturas', { cartao_id: Number(cartao.id), competencia })
+    recusa(await fechar(futuro), /ainda não chegou/)
+    assert.equal(ok(await fechar('2026-08')).total, 20)
+  })
 }

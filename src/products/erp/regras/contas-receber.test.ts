@@ -59,3 +59,10 @@ test('CR-23: abatimento de devolução não se estorna; dinheiro e crédito do c
   assert.equal(!abatimento.ok && abatimento.regra, 'CR-23')
   for (const origem of [null, undefined, 'manual', 'credito_cliente']) assert.equal(validarEstorno({ origem }).ok, true)
 })
+
+test('CR-24: baixa de parcela renegociada não se estorna antes de reverter o acordo', () => {
+  const resultado = validarEstorno({ origem: 'manual', acordo: 'Acordo 12' })
+  assert.equal(!resultado.ok && resultado.regra, 'CR-24')
+  assert.match(!resultado.ok ? resultado.mensagem : '', /Acordo 12.*Reverta o acordo/)
+  assert.equal(validarEstorno({ origem: 'manual', acordo: null }).ok, true)
+})

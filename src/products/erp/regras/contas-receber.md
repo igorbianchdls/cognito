@@ -28,7 +28,7 @@ Caminhos relativos a `src/products/erp/server/`. Legenda e camadas no [README](R
 | CR-05 | Só título manual pode ser editado ou excluído por aqui; título de venda/compra/contrato se altera no documento de origem; título de comissão ou reembolso preserva o vínculo. | `core/crudRepository.ts` → `changeManualFinancialTitle()` | "Altere ou cancele o documento de origem deste título." / "Este título foi gerado por comissão ou reembolso. …" | ❌ |
 | CR-06 | Título com pagamento, crédito ou renegociação **em vigor** não pode ser reescrito nem excluído. Pagamento estornado, crédito desfeito e renegociação revertida não impedem; as novas parcelas recomeçam em 1. | `core/crudRepository.ts` → `changeManualFinancialTitle()`; banco: `contas_receber → a_proteger_dependencias` | "Este título tem pagamento, crédito ou renegociação em vigor. Estorne ou desfaça antes de editar ou excluir." | ✅ `cenarios-negocio.mjs` |
 | CR-07 | Título com cobrança emitida ou com rateio só se altera no financeiro do ERP. | `core/crudRepository.ts` → `changeManualFinancialTitle()` | "Título com histórico de cobrança deve ser alterado ou cancelado no financeiro do ERP." / "Título com rateio exige edição no financeiro do ERP." | ❌ |
-| CR-08 | Na edição, se as parcelas usam contas financeiras diferentes, a conta das novas parcelas precisa ser escolhida. | `core/crudRepository.ts` → `changeManualFinancialTitle()` | "O título usa contas financeiras diferentes. Escolha explicitamente a conta para as novas parcelas." | ❌ |
+| CR-08 | Na edição, se as parcelas usam contas financeiras diferentes, a conta das novas parcelas precisa ser escolhida. A conta que só veio de uma baixa já estornada não conta: vale a das parcelas que nunca tiveram baixa. | `core/crudRepository.ts` → `changeManualFinancialTitle()` | "O título usa contas financeiras diferentes. Escolha explicitamente a conta para as novas parcelas." | ✅ `cenarios-negocio.mjs` (Cenário 37) |
 
 ## Previsão
 
@@ -62,12 +62,13 @@ Caminhos relativos a `src/products/erp/server/`. Legenda e camadas no [README](R
 | CR-21 | Um estorno não pode ser estornado; estornar de novo um pagamento já estornado devolve o estorno existente. | idem | "Um estorno não pode ser estornado diretamente." | ❌ |
 | CR-22 | Pagamento conciliado com o extrato segue a regra de conciliação ao ser estornado. | banco: `pagamentos → validar_conciliacao` | — | ❌ |
 | CR-23 | O abatimento de uma devolução não é dinheiro e não pode ser estornado: a mercadoria já voltou e a dívida reapareceria. | `regras/contas-receber.ts` → `validarEstorno()` | "Este lançamento é o abatimento de uma devolução e não pode ser estornado: …" (`INVALID_STATE`) | ✅ `contas-receber.test.ts`, `cenarios-negocio.mjs` |
+| CR-24 | Baixa de parcela renegociada só se estorna depois de reverter o acordo: ele já levou o saldo que existia. | `regras/contas-receber.ts` → `validarEstorno()` | "Esta parcela foi renegociada em “X”. Reverta o acordo antes de estornar a baixa." (`INVALID_STATE`) | ✅ `contas-receber.test.ts`, `cenarios-negocio.mjs` (Cenário 38) |
 
 ## Crédito de devolução
 
 | # | Regra | Onde | Mensagem | Teste |
 |---|---|---|---|---|
-| CR-40 | Crédito de devolução só abate parcela em aberto **do mesmo cliente**, até o crédito disponível e até o saldo da parcela. | `vendas/returnsRepository.ts` → `useCustomerCredit()` | "Escolha uma parcela em aberto do mesmo cliente." / "Crédito disponível: X." / "Saldo da parcela: X." | ❌ |
+| CR-40 | Crédito de devolução só abate parcela em aberto **do mesmo cliente**, até o crédito disponível e até o saldo da parcela. A devolução é travada antes de calcular o disponível, para dois usos ao mesmo tempo não gastarem o mesmo crédito. | `vendas/returnsRepository.ts` → `useCustomerCredit()` | "Escolha uma parcela em aberto do mesmo cliente." / "Crédito disponível: X." / "Saldo da parcela: X." | ✅ `pdv-banco.test.ts` (uso simultâneo), `cenarios-negocio.mjs` |
 | CR-41 | Crédito de venda cancelada ou não confirmada não pode ser usado. | idem | "O crédito pertence a uma venda cancelada ou não confirmada. …" | ❌ |
 | CR-42 | Usar crédito exige permissão de registrar baixas. | idem | "Seu perfil não permite registrar baixas." | ✅ `api-http-smoke` |
 

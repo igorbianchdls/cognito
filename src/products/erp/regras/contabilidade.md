@@ -13,6 +13,7 @@ Caminhos relativos a `src/products/erp/server/`. Legenda no [README](README.md).
 | CO-04 | Código de categoria é único na empresa. | banco: índice único `categorias (empresa_id, codigo)` | erro de duplicidade | ❌ |
 | CO-05 | DRE por competência: receitas e despesas pela data de competência; CMV reconhecido na competência da venda. DRE de caixa: pela data do pagamento. Transferências e adiantamentos ficam fora. | `contabilidade/dreReport.ts`; `relatorios/financialReports.ts` | — | 🧪 relatório DRE |
 | CO-06 | Compra de mercadoria para estoque não é despesa da DRE por competência: entra pelo CMV quando a venda acontece. A parte do título referente a produtos que controlam estoque aparece em "Fora da DRE"; o resto da compra segue na categoria. A DRE de caixa mostra o pagamento inteiro. | `relatorios/financialReports.ts` → `stockPurchaseShareSql()`; `contabilidade/dreReport.ts`; `contabilidade/budget.ts` | — | ✅ `cenarios-negocio.mjs` (Cenário 24) |
+| CO-07 | Juros, multa, desconto e taxa informados na baixa entram na DRE por competência na data da baixa, no grupo 7 (Resultado financeiro), nas linhas "Juros, multas e descontos em recebimentos" e "… em pagamentos". O estorno anula na mesma data. Abatimento e uso de crédito de devolução ficam de fora (não são dinheiro). Na DRE de caixa o valor já faz parte do pagamento e segue na categoria do título. | `relatorios/financialReports.ts` → `settlementAdjustmentsSql()`; `contabilidade/dreReport.ts` | — | ✅ `cenarios-negocio.mjs` (Cenários 33 e 34) |
 
 ## Plano de contas
 

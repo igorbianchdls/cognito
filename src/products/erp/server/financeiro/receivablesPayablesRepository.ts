@@ -17,6 +17,7 @@ import { accountingLink } from '../contabilidade/accountingRepository'
 import { assertCommercialReplay as assertOperationReplay, commercialRequest } from '../vendas/commercialIdempotency'
 import { financialCompositionSql, returnedAmountSql } from './financialComposition'
 import { activeFromStatus, appendPagination, appendFinancialStatusFilter, appendSearch, appendStatusFilter, assertRequired, booleanValue, dateText, jsonObject, money, normalizedIdempotencyKey, numericId, optionalNumericId, optionalText, positiveMoney, shiftDate, text, type CreateInput, type ListInput, type ReversePaymentInput, type SettleInstallmentInput } from '../core/repositoryCore'
+import { lockInstallments } from './installmentLock'
 import { assertSettlementReplay, requireOperationKey, settlementIdentity } from './settlementIdentity'
 
 async function ensureFinancialAccountId(
@@ -668,6 +669,8 @@ export async function settleReceivableInstallment(input: SettleInstallmentInput)
       if (existingPayment.tipo !== 'receber' || String(existingPayment.conta_receber_parcela_id) !== String(input.id)) throw new ErpDomainError('IDEMPOTENCY_CONFLICT', 'Esta identificação já foi usada em outra baixa.', 409)
       assertSettlementReplay(existingPayment.metadata, requestIdentity)
     }
+    // Trava antes de ler o saldo: quem esperou uma baixa ou um acordo ao mesmo tempo precisa enxergar o resultado dele.
+    await lockInstallments(client, 'receber', input.tenantId, [input.id])
     const installmentResult = await client.query(
       `SELECT
          parcelas.id,
@@ -810,6 +813,8 @@ export async function settlePayableInstallment(input: SettleInstallmentInput) {
       if (existingPayment.tipo !== 'pagar' || String(existingPayment.conta_pagar_parcela_id) !== String(input.id)) throw new ErpDomainError('IDEMPOTENCY_CONFLICT', 'Esta identificação já foi usada em outra baixa.', 409)
       assertSettlementReplay(existingPayment.metadata, requestIdentity)
     }
+    // Trava antes de ler o saldo: quem esperou uma baixa ou um acordo ao mesmo tempo precisa enxergar o resultado dele.
+    await lockInstallments(client, 'pagar', input.tenantId, [input.id])
     const installmentResult = await client.query(
       `SELECT
          parcelas.id,
@@ -985,12 +990,15 @@ export async function reverseErpPayment(input: ReversePaymentInput) {
 
     const receivableInstallmentId = payment.conta_receber_parcela_id
     const payableInstallmentId = payment.conta_pagar_parcela_id
-    const installmentTable = payment.tipo === 'receber' ? 'erp.contas_receber_parcelas' : 'erp.contas_pagar_parcelas'
-    const installmentId = payment.tipo === 'receber' ? receivableInstallmentId : payableInstallmentId
-    await client.query(
-      `SELECT id FROM ${installmentTable} WHERE empresa_id = $1 AND id = $2 FOR UPDATE`,
-      [input.tenantId, installmentId],
-    )
+    const side = payment.tipo === 'receber' ? 'receber' : 'pagar'
+    const installmentId = String(side === 'receber' ? receivableInstallmentId : payableInstallmentId)
+    await lockInstallments(client, side, input.tenantId, [installmentId])
+    // CR-24: o acordo levou o saldo que existia; devolver o valor da baixa à parcela deixaria parte da dívida fora dele.
+    const agreement = (await client.query(
+      `SELECT r.numero FROM erp.renegociacoes_parcelas l JOIN erp.renegociacoes r ON r.empresa_id = l.empresa_id AND r.id = l.renegociacao_id
+       WHERE l.empresa_id = $1 AND l.conta_${side}_parcela_id = $2 AND l.papel = 'origem' AND r.status = 'efetivada' LIMIT 1`,
+      [input.tenantId, installmentId])).rows[0]
+    exigirRegra(validarEstorno({ origem: payment.origem as string | null, acordo: agreement ? String(agreement.numero) : null }))
 
     const idempotencyKey = requireOperationKey(input.idempotencyKey)
     const reason = optionalText(input.reason)

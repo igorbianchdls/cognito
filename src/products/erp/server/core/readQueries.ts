@@ -43,7 +43,7 @@ export async function financialSummary(tenantId:number, side:'pagar'|'receber', 
     SELECT ${ERP_TODAY_SQL}::text AS referencia, count(*)::int AS quantidade,
       COALESCE(sum(saldo) FILTER (WHERE status NOT IN ('cancelado','renegociado','pago')),0) AS em_aberto,
       COALESCE(sum(saldo) FILTER (WHERE status='vencido'),0) AS vencidas,
-      COALESCE(sum(saldo) FILTER (WHERE vencimento>${ERP_TODAY_SQL} AND vencimento<=${ERP_TODAY_SQL}+7 AND status NOT IN ('cancelado','renegociado','pago')),0) AS vence_em_7_dias,
+      COALESCE(sum(saldo) FILTER (WHERE vencimento>=${ERP_TODAY_SQL} AND vencimento<=${ERP_TODAY_SQL}+7 AND status NOT IN ('cancelado','renegociado','pago')),0) AS vence_em_7_dias,
       COALESCE(sum(valor),0) AS valor_total FROM filtered`,params)
   return row
 }
