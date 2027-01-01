@@ -493,6 +493,22 @@ async function main(){
   assert.equal((await devolve(c)).status,'devolvida_em_parte');assert.equal(await situacao(c),'confirmada 20');assert.equal(await fisico(317),0)
   await as(()=>purchases.cancelErpPurchase({tenantId:1,actorId:1,id:c.id}));assert.equal(await situacao(c),'cancelada 20');assert.equal(await fisico(317),0)
  })
+ await check('conector: devolver parte da compra e cancelar o que falta, na compra e na venda, passam da prévia à gravação',async()=>{
+  const acoes='@/products/mcpcore/domains/erp/actions/',{proposalSchema,proposalPreview}=load('@/products/mcpcore/domains/erp/schemas/actionContracts')
+  const {dryRunProposal}=load(acoes+'execution'),{executeOperation,operationSnapshot}=load(acoes+'operations'),{proposalReferences}=load(acoes+'references'),{proposalWarnings}=load(acoes+'warnings')
+  const pelaPrevia=async(tipo,dados)=>{const proposal=proposalSchema.parse({tipo,dados});assert.deepEqual(proposalPreview(proposal),{tipo,dados})
+   await as(async()=>{await proposalReferences(1,proposal);await operationSnapshot(1,proposal);await proposalWarnings(1,proposal)});await dryRunProposal({tenantId:1,sharedUserId:1,timeZone:'America/Recife'},proposal)
+   return ()=>as(()=>executeOperation(1,1,proposal,randomUUID()))}
+  const c=await compra([[317,10,5]]);await recebe(c,[[0,6]])
+  await assert.rejects(pelaPrevia('devolver_compra',{registro_id:c.id,motivo:'Com defeito',itens:[{item_id:c.itens[0],quantidade:7}]}),/Só 6 unidade/)
+  const devolver=await pelaPrevia('devolver_compra',{registro_id:c.id,motivo:'Com defeito',itens:[{item_id:c.itens[0],quantidade:2}]})
+  assert.equal(await fisico(317),6,'a prévia não grava nada');await devolver();assert.equal(await fisico(317),4);assert.equal(await situacao(c),'parcialmente_recebida 40')
+  await (await pelaPrevia('cancelar_compra',{registro_id:c.id,somente_restante:true}))();assert.equal(await situacao(c),'recebida 20')
+  await (await pelaPrevia('devolver_compra',{registro_id:c.id,motivo:'Com defeito'}))();assert.equal(await fisico(317),0)
+  const sale=await newSale([[316,10]]);await confirm(sale,{entregarDepois:true});await entrega(sale,[[await firstItem(sale),4]])
+  const reservado=(await posicao(316)).r;await (await pelaPrevia('cancelar_venda',{registro_id:Number(sale.id),motivo:'Cliente desistiu',somente_restante:true}))()
+  assert.equal((await posicao(316)).r,reservado-6);assert.deepEqual(await parcelas('receber','venda_id',sale.id),['40 aberto'])
+ })
 
  console.log(JSON.stringify({ok:true,checks:checks.length}))
 }
