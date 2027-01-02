@@ -239,10 +239,11 @@ export async function reverseAdvanceApplication(input: ActorInput & { applicatio
 export async function makePayableEffective(input: ActorInput & { payableId: number; side?: 'pagar' | 'receber' }) {
   if (input.side === 'receber') return makeReceivableEffective({ ...input, receivableId: input.payableId })
   return withTransaction(async (client) => {
-    const current = await client.query(`SELECT id, tipo_lancamento, data_competencia FROM erp.contas_pagar WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL FOR UPDATE`, [input.tenantId, input.payableId])
+    const current = await client.query(`SELECT id, tipo_lancamento, data_competencia, compra_id FROM erp.contas_pagar WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL FOR UPDATE`, [input.tenantId, input.payableId])
     const payable = current.rows[0]
     if (!payable) throw new ErpDomainError('NOT_FOUND', 'Conta a pagar não encontrada.', 404)
     if (payable.tipo_lancamento === 'efetivo') return { id: String(payable.id), tipo_lancamento: 'efetivo' }
+    if (payable.compra_id) throw new ErpDomainError('INVALID_STATE', 'Esta previsão é de um pedido de compra. Confirme o pedido em Compras para ela virar conta a pagar.', 409) // CP-14
     await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'financeiro', date: databaseDate(payable.data_competencia) })
     const result = await client.query(`UPDATE erp.contas_pagar SET tipo_lancamento='efetivo', efetivado_em=now(), atualizado_por=$3 WHERE empresa_id=$1 AND id=$2 AND tipo_lancamento='previsao' RETURNING id::text,tipo_lancamento,efetivado_em`, [input.tenantId, input.payableId, input.actorId])
     await client.query(`INSERT INTO erp.contas_pagar_eventos(empresa_id,conta_pagar_id,evento,dados,criado_por) VALUES($1,$2,'efetivada','{}'::jsonb,$3)`, [input.tenantId, input.payableId, input.actorId])

@@ -341,7 +341,7 @@ function comerciais(): OperacaoErp[] {
       descricao: 'Cancela a compra e as contas em aberto. Com mercadoria recebida (regra CP-31) ou pagamento, use a devolução. Recebida em parte: somenteRestante cancela só o que falta chegar.', parametros: pid('Compra.'),
       corpo: () => compras_cancelar_corpoCancelar, destino: { modulo: h('compras/cancelar'), params: comId }, ferramenta: { nome: 'cancelar_compra' } },
     { id: 'compras.receber', grupo: 'Compras', titulo: 'Receber mercadoria', metodo: 'POST', caminho: '/compras/{id}/receber', escopo: 'escrita', capacidade: 'erp.compras.gerenciar',
-      descricao: 'Dá entrada no estoque (tudo ou parte dos itens) e atualiza o custo médio. Exige Idempotency-Key.', parametros: pid('Compra.'), corpo: () => partialStockActionSchema,
+      descricao: 'Dá entrada no estoque (tudo ou parte dos itens) e atualiza o custo médio. Produto com controle de lote exige lote; com número de série, um por unidade (regra CP-23). Exige Idempotency-Key.', parametros: pid('Compra.'), corpo: () => partialStockActionSchema,
       destino: { modulo: h('compras/receber'), params: comId }, ferramenta: { nome: 'receber_compra' } },
     { id: 'compras.devolver', grupo: 'Compras', titulo: 'Devolver compra ao fornecedor', metodo: 'POST', caminho: '/compras/{id}/devolver', escopo: 'escrita', capacidade: 'erp.compras.gerenciar',
       descricao: 'Devolve a mercadoria recebida, toda ou só as quantidades em itens: saída do estoque e redução da conta a pagar. Exige Idempotency-Key.', parametros: pid('Compra.'),
