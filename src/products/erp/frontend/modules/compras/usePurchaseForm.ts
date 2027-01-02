@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 
 import { type ErpCatalogRecord } from "@/products/erp/frontend/components/ErpAsyncCatalogSelect";
 
-import { CatalogItem, PlannedInstallment, PurchaseCatalogs, PurchaseItem, datePlusMonths, money, newItem, today } from './purchaseWorkspaceModel';
+import { CatalogItem, PlannedInstallment, PurchaseCatalogs, PurchaseItem, datePlusMonths, lineAmount, money, newItem, splitInstallments, today } from './purchaseWorkspaceModel';
 
 // State of the purchase editor: fields, items, extra costs, installments and the totals derived from them.
 export function usePurchaseForm({ catalogs }: { catalogs: PurchaseCatalogs }) {
@@ -37,10 +37,7 @@ export function usePurchaseForm({ catalogs }: { catalogs: PurchaseCatalogs }) {
 
   const subtotal = useMemo(
     () =>
-      items.reduce((sum, item) => {
-        const gross = money(item.quantidade) * money(item.valorUnitario);
-        return sum + gross * (1 - money(item.percentualDesconto) / 100);
-      }, 0),
+      items.reduce((sum, item) => sum + lineAmount(item), 0),
     [items],
   );
   const total = Math.max(
@@ -55,29 +52,33 @@ export function usePurchaseForm({ catalogs }: { catalogs: PurchaseCatalogs }) {
 
   // Whenever the total changes (and on the first render), spread it across the installments again.
   // Done during render (not in an effect) so the installments never show a stale split.
-  const [splitTotal, setSplitTotal] = useState<number | null>(null);
+  // The installments of a saved purchase are kept as they are until the total changes ("saved" skips the first split).
+  const [splitTotal, setSplitTotal] = useState<number | "saved" | null>(null);
   if (splitTotal !== total) {
     setSplitTotal(total);
-    setInstallments((current) => {
-      const count = Math.max(1, current.length);
-      const base = Math.floor((total * 100) / count) / 100;
-      let allocated = 0;
-      return current.map((installment, index) => {
-        const value =
-          index === count - 1 ? Number((total - allocated).toFixed(2)) : base;
-        allocated += value;
-        return { ...installment, valor: value.toFixed(2) };
+    if (splitTotal !== "saved") {
+      setInstallments((current) => {
+        const values = splitInstallments(total, current.length);
+        return current.map((installment, index) => ({ ...installment, valor: values[index] }));
       });
-    });
+    }
+  }
+
+  /** Abre as parcelas gravadas de uma compra, com os valores e vencimentos combinados. */
+  function loadInstallments(rows: PlannedInstallment[]) {
+    if (!rows.length) return;
+    setInstallments(rows);
+    setSplitTotal("saved");
   }
 
   function changeInstallmentCount(count: number) {
-    const safeCount = Math.min(48, Math.max(1, count || 1));
+    const safeCount = Math.min(48, Math.max(1, Math.trunc(count) || 1));
+    const values = splitInstallments(total, safeCount);
     setInstallments(
       Array.from({ length: safeCount }, (_, index) => ({
         numero: index + 1,
         vencimento: datePlusMonths(dataCompra, index),
-        valor: "0",
+        valor: values[index],
         observacoes: "",
       })),
     );
@@ -103,7 +104,7 @@ export function usePurchaseForm({ catalogs }: { catalogs: PurchaseCatalogs }) {
     );
   }
 
-  return { tipoCompra, setTipoCompra, tipoMovimento, setTipoMovimento, fornecedorId, setFornecedorId, numero, setNumero, dataCompra, setDataCompra, dataCompetencia, setDataCompetencia, dataEntrega, setDataEntrega, categoriaId, setCategoriaId, centroCustoId, setCentroCustoId, naturezaId, setNaturezaId, geraFinanceiro, setGeraFinanceiro, contaFinanceiraId, setContaFinanceiraId, metodoPagamentoId, setMetodoPagamentoId, items, setItems, desconto, setDesconto, frete, setFrete, seguro, setSeguro, outrasDespesas, setOutrasDespesas, impostosRetidos, setImpostosRetidos, installments, setInstallments, observacoes, setObservacoes, subtotal, total, changeInstallmentCount, selectItem };
+  return { tipoCompra, setTipoCompra, tipoMovimento, setTipoMovimento, fornecedorId, setFornecedorId, numero, setNumero, dataCompra, setDataCompra, dataCompetencia, setDataCompetencia, dataEntrega, setDataEntrega, categoriaId, setCategoriaId, centroCustoId, setCentroCustoId, naturezaId, setNaturezaId, geraFinanceiro, setGeraFinanceiro, contaFinanceiraId, setContaFinanceiraId, metodoPagamentoId, setMetodoPagamentoId, items, setItems, desconto, setDesconto, frete, setFrete, seguro, setSeguro, outrasDespesas, setOutrasDespesas, impostosRetidos, setImpostosRetidos, installments, setInstallments, loadInstallments, observacoes, setObservacoes, subtotal, total, changeInstallmentCount, selectItem };
 }
 
 export type PurchaseForm = ReturnType<typeof usePurchaseForm>;

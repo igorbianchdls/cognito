@@ -59,6 +59,8 @@ export type PurchaseItem = {
   quantidade: string;
   valorUnitario: string;
   percentualDesconto: string;
+  /** Desconto em reais gravado, com o percentual que o representa: vale enquanto a linha não mudar (o percentual arredondado mudaria centavos). */
+  descontoGravado?: { valor: string; quantidade: string; valorUnitario: string; percentualDesconto: string };
 };
 
 export type PlannedInstallment = {
@@ -95,6 +97,27 @@ export function today() {
 export function money(value: string | number) {
   const parsed = Number(String(value || 0).replace(",", "."));
   return Number.isFinite(parsed) ? parsed : 0;
+}
+
+/** Desconto em reais já gravado do item, se quantidade, preço e percentual continuam os mesmos. */
+export function savedDiscount(item: PurchaseItem) {
+  const saved = item.descontoGravado;
+  return saved && saved.quantidade === item.quantidade && saved.valorUnitario === item.valorUnitario && saved.percentualDesconto === item.percentualDesconto
+    ? money(saved.valor)
+    : null;
+}
+
+/** Total da linha, com o desconto gravado ou o percentual digitado. */
+export function lineAmount(item: PurchaseItem) {
+  const gross = money(item.quantidade) * money(item.valorUnitario);
+  return gross - (savedDiscount(item) ?? (gross * money(item.percentualDesconto)) / 100);
+}
+
+/** Divide o total em parcelas iguais; a sobra de centavos vai na última. */
+export function splitInstallments(total: number, count: number) {
+  const base = Math.floor((total * 100) / count) / 100;
+  return Array.from({ length: count }, (_, index) =>
+    (index === count - 1 ? total - base * (count - 1) : base).toFixed(2));
 }
 
 export function formatCurrency(value: number) {

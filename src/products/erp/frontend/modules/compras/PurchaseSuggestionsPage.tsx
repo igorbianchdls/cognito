@@ -9,6 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { ErpActionBar, ErpEmptyState } from '@/products/erp/frontend/components/ErpListControls'
 import { ErrorBanner, currency, erpJson, errorMessage, toNumber } from '../vendas/commercialUi'
+import { useOperationKey } from './useOperationKey'
 
 type Item = { produto_id: string; nome: string; codigo: string | null; unidade: string | null; disponivel: number; em_compra: number; estoque_minimo: number; ponto_reposicao: number
   estoque_maximo: number | null; consumo_90d: number; cobertura_dias: number | null; quantidade_sugerida: number; custo_unitario: number; fornecedor_id: string | null; ultima_compra_em: string | null }
@@ -44,12 +45,14 @@ export function PurchaseSuggestionsPage() {
   const invalid = selected.some(group => group.itens.some(item => !(item.quantidade > 0) || item.valor_unitario < 0))
   const total = selected.reduce((sum, group) => sum + group.itens.reduce((acc, item) => acc + item.quantidade * item.valor_unitario, 0), 0)
 
+  const operation = useOperationKey()
   async function generate() {
     setSaving(true); setError(null)
     try {
+      const grupos = selected.map(group => ({ fornecedor_id: Number(group.fornecedor_id), itens: group.itens.map(item => ({ ...item, produto_id: Number(item.produto_id) })) }))
       const result = await erpJson<{ compras: { compra_id: string; numero: string | null }[] }>('/api/erp/compras/sugestao', { method: 'POST',
-        body: { chave_operacao: crypto.randomUUID(), grupos: selected.map(group => ({ fornecedor_id: Number(group.fornecedor_id), itens: group.itens.map(item => ({ ...item, produto_id: Number(item.produto_id) })) })) } })
-      setCreated(result.compras); void load()
+        body: { chave_operacao: operation.keyFor(JSON.stringify(grupos)), grupos } })
+      operation.reset(); setCreated(result.compras); void load()
     } catch (saveError) { setError(errorMessage(saveError, 'Não foi possível gerar os pedidos.')) }
     finally { setSaving(false) }
   }

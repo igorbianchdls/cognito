@@ -20,7 +20,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import { PurchaseCatalogs, PurchaseRecord, ReceiveItem } from './purchaseWorkspaceModel';
 
 // Dialog to receive the pending products of a purchase into stock.
-export function PurchaseReceiveDialog({ catalogs, receiveOpen, setReceiveOpen, receivePurchase, receiveItems, setReceiveItems, saving, receive }: {
+export function PurchaseReceiveDialog({ catalogs, receiveOpen, setReceiveOpen, receivePurchase, receiveItems, setReceiveItems, saving, receive, error }: {
   catalogs: PurchaseCatalogs;
   receiveOpen: boolean;
   setReceiveOpen: Dispatch<SetStateAction<boolean>>;
@@ -29,6 +29,7 @@ export function PurchaseReceiveDialog({ catalogs, receiveOpen, setReceiveOpen, r
   setReceiveItems: Dispatch<SetStateAction<ReceiveItem[]>>;
   saving: boolean;
   receive: () => Promise<void>;
+  error?: string | null;
 }) {
   return (
       <Dialog open={receiveOpen} onOpenChange={setReceiveOpen}>
@@ -94,6 +95,7 @@ export function PurchaseReceiveDialog({ catalogs, receiveOpen, setReceiveOpen, r
               </div>
             ))}
           </div>
+          {error ? <p role="alert" className="text-sm text-rose-700">{error}</p> : null}
           <div className="erp-dialog-actions">
             <Button variant="outline" onClick={() => setReceiveOpen(false)}>
               Cancelar

@@ -54,6 +54,15 @@ export function validarQuantidadeDevolucaoCompra(dados: { item: string; quantida
     : recusa('CP-40', `Só ${dados.recebida} unidade(s) de ${dados.item} chegaram e ainda podem ser devolvidas.`, { codigo: 'INVALID_STATE', status: 409 })
 }
 
+/**
+ * CP-57: devolução (finNFe 4) e entrada registrada pelo próprio emitente (tpNF 0) não são compra: não geram estoque nem
+ * conta a pagar.
+ */
+export function validarNotaDeCompra(nota: { tipo_operacao: string; finalidade: string }): Resultado {
+  const motivo = nota.finalidade === 'devolucao' ? 'Esta é uma nota de devolução' : nota.tipo_operacao === 'entrada' ? 'Esta é uma nota de entrada do próprio emitente' : null
+  return motivo ? recusa('CP-57', `${motivo}, não uma compra. Ela não gera estoque nem conta a pagar. Para só guardar a nota, desligue "Gerar ou vincular compra" na importação do XML.`) : ok()
+}
+
 /** CP-13: só compra efetiva gera conta a pagar; cotação e pedido precisam ser confirmados antes. (Antes no banco, BD-42.) */
 export function validarContaPagarDaCompra(dados: { tipoMovimento: string }): Resultado {
   return dados.tipoMovimento === 'compra' ? ok()

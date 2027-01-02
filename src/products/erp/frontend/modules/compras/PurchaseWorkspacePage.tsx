@@ -21,7 +21,8 @@ import { PurchaseEditorDialog } from './PurchaseEditorDialog';
 import { PurchaseReceiveDialog } from './PurchaseReceiveDialog';
 import { PurchaseReturnDialog, type PurchaseReturning } from './PurchaseReturnDialog';
 import { PurchasesTable } from './PurchasesTable';
-import { PurchaseCatalogs, PurchaseRecord, ReceiveItem, emptyCatalogs, formatCurrency, money, newItem, parseResponse, today } from './purchaseWorkspaceModel';
+import { PurchaseCatalogs, PurchaseRecord, ReceiveItem, emptyCatalogs, formatCurrency, money, newItem, parseResponse, savedDiscount, today } from './purchaseWorkspaceModel';
+import { useOperationKey } from './useOperationKey';
 import { usePurchaseForm } from './usePurchaseForm';
 import { SaleProductInvoiceDialog, type ReturnInvoiceSource } from '../vendas/SaleProductInvoiceDialog';
 
@@ -70,7 +71,9 @@ export function PurchaseWorkspacePage() {
   const [error, setError] = useState<string | null>(null);
 
   const form = usePurchaseForm({ catalogs });
-  const { tipoCompra, setTipoCompra, tipoMovimento, setTipoMovimento, fornecedorId, setFornecedorId, numero, setNumero, dataCompra, setDataCompra, dataCompetencia, setDataCompetencia, dataEntrega, setDataEntrega, categoriaId, setCategoriaId, centroCustoId, setCentroCustoId, naturezaId, setNaturezaId, geraFinanceiro, setGeraFinanceiro, contaFinanceiraId, setContaFinanceiraId, metodoPagamentoId, setMetodoPagamentoId, items, setItems, desconto, setDesconto, frete, setFrete, seguro, setSeguro, outrasDespesas, setOutrasDespesas, impostosRetidos, setImpostosRetidos, installments, setInstallments, observacoes, setObservacoes, total } = form;
+  const { tipoCompra, setTipoCompra, tipoMovimento, setTipoMovimento, fornecedorId, setFornecedorId, numero, setNumero, dataCompra, setDataCompra, dataCompetencia, setDataCompetencia, dataEntrega, setDataEntrega, categoriaId, setCategoriaId, centroCustoId, setCentroCustoId, naturezaId, setNaturezaId, geraFinanceiro, setGeraFinanceiro, contaFinanceiraId, setContaFinanceiraId, metodoPagamentoId, setMetodoPagamentoId, items, setItems, desconto, setDesconto, frete, setFrete, seguro, setSeguro, outrasDespesas, setOutrasDespesas, impostosRetidos, setImpostosRetidos, installments, setInstallments, loadInstallments, observacoes, setObservacoes, total } = form;
+  const purchaseKey = useOperationKey();
+  const receiptKey = useOperationKey();
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -147,6 +150,7 @@ export function PurchaseWorkspacePage() {
     setObservacoes("");
     setError(null);
     setEditingPurchase(null);
+    purchaseKey.reset();
   }
 
   function openEditor() {
@@ -159,17 +163,7 @@ export function PurchaseWorkspacePage() {
     setSaving(true);
     setError(null);
     try {
-      const response = await fetch(
-        editingPurchase
-          ? `/api/erp/compras/${editingPurchase.id}`
-          : "/api/erp/compras",
-        {
-          method: editingPurchase ? "PATCH" : "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Idempotency-Key": crypto.randomUUID(),
-          },
-          body: JSON.stringify({
+      const payload = JSON.stringify({
             expectedVersion: editingPurchase?.version,
             values: {
               tipo_compra: tipoCompra,
@@ -200,7 +194,7 @@ export function PurchaseWorkspacePage() {
                 unidade: item.unidade,
                 quantidade: item.quantidade,
                 valor_unitario: item.valorUnitario,
-                percentual_desconto: item.percentualDesconto,
+                ...(savedDiscount(item) === null ? { percentual_desconto: item.percentualDesconto } : { valor_desconto: savedDiscount(item) }),
               })),
               parcelas:
                 total > 0
@@ -214,7 +208,18 @@ export function PurchaseWorkspacePage() {
                     }))
                   : [],
             },
-          }),
+          });
+      const response = await fetch(
+        editingPurchase
+          ? `/api/erp/compras/${editingPurchase.id}`
+          : "/api/erp/compras",
+        {
+          method: editingPurchase ? "PATCH" : "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Idempotency-Key": purchaseKey.keyFor(payload),
+          },
+          body: payload,
         },
       );
       const saved = await parseResponse<{ record?: { id?: string | number }; id?: string | number }>(response);
@@ -337,6 +342,7 @@ export function PurchaseWorkspacePage() {
         throw new Error(
           "Esta compra não possui produtos pendentes de recebimento.",
         );
+      receiptKey.reset();
       setReceivePurchase(record);
       setReceiveItems(pending);
       setReceiveOpen(true);
@@ -356,23 +362,24 @@ export function PurchaseWorkspacePage() {
     setSaving(true);
     setError(null);
     try {
+      const payload = JSON.stringify({
+        data: today(),
+        items: receiveItems
+          .filter((item) => Number(item.quantidade) > 0)
+          .map((item) => ({
+            item_id: item.id,
+            quantidade: item.quantidade,
+            local_estoque_id: item.localEstoqueId,
+          })),
+      });
       await parseResponse(
         await fetch(`/api/erp/compras/${receivePurchase.id}/receber`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "Idempotency-Key": crypto.randomUUID(),
+            "Idempotency-Key": receiptKey.keyFor(payload),
           },
-          body: JSON.stringify({
-            data: today(),
-            items: receiveItems
-              .filter((item) => Number(item.quantidade) > 0)
-              .map((item) => ({
-                item_id: item.id,
-                quantidade: item.quantidade,
-                local_estoque_id: item.localEstoqueId,
-              })),
-          }),
+          body: payload,
         }),
       );
       setReceiveOpen(false);
@@ -436,6 +443,11 @@ export function PurchaseWorkspacePage() {
             gross > 0
               ? (money(item.valor_desconto as number) / gross) * 100
               : 0;
+          const saved = {
+            quantidade: String(item.quantidade || 1),
+            valorUnitario: String(item.valor_unitario || 0),
+            percentualDesconto: percent.toFixed(4),
+          };
           return {
             rowId: crypto.randomUUID(),
             kind: item.tipo === "servico" ? "servico" : "produto",
@@ -443,18 +455,17 @@ export function PurchaseWorkspacePage() {
             descricao: String(item.descricao || ""),
             detalhes: String(item.detalhes || ""),
             unidade: String(item.unidade || "UN"),
-            quantidade: String(item.quantidade || 1),
-            valorUnitario: String(item.valor_unitario || 0),
-            percentualDesconto: percent.toFixed(4),
+            ...saved,
+            descontoGravado: { ...saved, valor: String(item.valor_desconto || 0) },
           };
         }),
       );
-      setInstallments(
+      loadInstallments(
         body.installments.map((row) => ({
           numero: Number(row.numero_parcela || 1),
           vencimento: String(row.data_vencimento || "").slice(0, 10),
           valor: String(row.valor || 0),
-          observacoes: String(row.descricao || ""),
+          observacoes: String(row.observacoes || ""),
         })),
       );
       setEditorOpen(true);
@@ -503,7 +514,7 @@ export function PurchaseWorkspacePage() {
       <SaleProductInvoiceDialog sale={null} devolucao={returnInvoice} canManage={canManage} onClose={() => setReturnInvoice(null)} onChanged={() => undefined} />
 
       <PurchaseEditorDialog catalogs={catalogs} setCatalogs={setCatalogs} editorOpen={editorOpen} setEditorOpen={setEditorOpen} editingPurchase={editingPurchase} saving={saving} savePurchase={savePurchase} itemCatalog={itemCatalog} form={form} error={editorOpen ? error : null} attachment={attachment} setAttachment={setAttachment} reference={reference} setReference={setReference} />
-      <PurchaseReceiveDialog catalogs={catalogs} receiveOpen={receiveOpen} setReceiveOpen={setReceiveOpen} receivePurchase={receivePurchase} receiveItems={receiveItems} setReceiveItems={setReceiveItems} saving={saving} receive={receive} />
+      <PurchaseReceiveDialog catalogs={catalogs} receiveOpen={receiveOpen} setReceiveOpen={setReceiveOpen} receivePurchase={receivePurchase} receiveItems={receiveItems} setReceiveItems={setReceiveItems} saving={saving} receive={receive} error={receiveOpen ? error : null} />
       <ErpDocumentDetailsDialog
         documentKind="compras"
         open={detailsOpen}
