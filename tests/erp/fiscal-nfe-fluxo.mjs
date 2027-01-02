@@ -116,6 +116,9 @@ async function main(){
  const emitida=async(venda,modelo=55)=>{const n=(await act((await create(venda,modelo)).record,'emitir')).record;assert.equal(n.status,'emitida',JSON.stringify([n.erro_codigo,n.erro_mensagem]));return n}
  /** Faz a nota parecer parada há 20 minutos, para a consulta automática pegar. */
  const envelhecer=async note=>{await db.exec('ALTER TABLE erp.notas_fiscais DISABLE TRIGGER set_atualizado_em');await db.query(`UPDATE erp.notas_fiscais SET atualizado_em=now()-interval '20 minutes' WHERE id=$1`,[note.id]);await db.exec('ALTER TABLE erp.notas_fiscais ENABLE TRIGGER set_atualizado_em')}
+ /** O pacote do contador só leva produção, e este teste emite em homologação: as notas viram de produção só durante `fn`. */
+ const comoProducao=async fn=>{const trocar=async(de,para)=>{for(const tabela of ['notas_fiscais','inutilizacoes_nfe'])await db.exec(`ALTER TABLE erp.${tabela} DISABLE TRIGGER USER;UPDATE erp.${tabela} SET ambiente='${para}' WHERE ambiente='${de}' AND provedor<>'simulador_local';ALTER TABLE erp.${tabela} ENABLE TRIGGER USER`)}
+  await trocar('homologacao','producao');try{return await fn()}finally{await trocar('producao','homologacao')}}
  const fiscalStatus=async(id)=>(await one('SELECT fiscal_status FROM erp.vendas WHERE id=$1',[id])).fiscal_status
 
  const s1=await sale()
@@ -491,7 +494,10 @@ async function main(){
   // Pacote do contador do mês atual: XML oficiais das notas emitidas/canceladas, inutilizações e notas.csv.
   const {unzipSync,strFromU8}=await import('fflate')
   const month=(await one(`SELECT to_char(now() AT TIME ZONE 'America/Recife','YYYY-MM') AS m`)).m
-  const pack=await as(()=>docsRepo.buildAccountantPackage(1,month))
+  // Nota e inutilização de homologação são teste: ficam fora do pacote, e o LEIA-ME diz quantas.
+  const teste=unzipSync(new Uint8Array((await as(()=>docsRepo.buildAccountantPackage(1,month))).bytes))
+  assert.ok(!Object.keys(teste).some(n=>/^(nfe|nfce)-saida|^inutilizacoes/.test(n)),Object.keys(teste).join(','));assert.match(strFromU8(teste['LEIA-ME.txt']),/nota\(s\) de teste \(homologação/);assert.doesNotMatch(strFromU8(teste['notas.csv']),/saida;normal;real/)
+  const pack=await comoProducao(()=>as(()=>docsRepo.buildAccountantPackage(1,month)))
   const zip=unzipSync(new Uint8Array(pack.bytes)),names=Object.keys(zip)
   assert.ok(names.includes('notas.csv')&&names.includes('LEIA-ME.txt'));assert.ok(names.some(n=>/^nfe-saida\/.*\.xml$/.test(n)),names.join(','))
   assert.ok(names.some(n=>n.startsWith('inutilizacoes/')),names.join(','))
@@ -534,7 +540,7 @@ async function main(){
    AND COALESCE(emitida_em,autorizada_em,criado_em)>=date_trunc('month',now() AT TIME ZONE 'America/Sao_Paulo')`)
   const {unzipSync,strFromU8}=await import('fflate')
   const month=(await one(`SELECT to_char(now() AT TIME ZONE 'America/Sao_Paulo','YYYY-MM') AS m`)).m
-  const pack=await as(()=>docsRepo.buildAccountantPackage(1,month)),zip=unzipSync(new Uint8Array(pack.bytes)),names=Object.keys(zip),csv=strFromU8(zip['notas.csv'])
+  const pack=await comoProducao(()=>as(()=>docsRepo.buildAccountantPackage(1,month))),zip=unzipSync(new Uint8Array(pack.bytes)),names=Object.keys(zip),csv=strFromU8(zip['notas.csv'])
   assert.ok(names.includes('nfse-saida/NFSe-9001.xml'),names.join(','));assert.match(strFromU8(zip['nfse-saida/NFSe-9001.xml']),/9001/)
   assert.match(csv,/nfse;saida;normal;real;9001;1;emitida;\d{4}-\d{2}-\d{2};/);assert.ok(csv.includes((await one('SELECT nome FROM erp.entidades WHERE id=101')).nome),'contraparte na planilha');assert.match(csv,/;480,00\r\n/)
   if(entrada.n>0)assert.match(csv,/\r\nnfe;entrada;/,'nota de compra na planilha')
@@ -544,6 +550,56 @@ async function main(){
   // Outra empresa: o pacote dela não leva nada da empresa 1.
   const other=unzipSync(new Uint8Array((await as(()=>docsRepo.buildAccountantPackage(2,month),1,2)).bytes))
   assert.ok(!Object.keys(other).some(n=>n.includes('9001')));assert.doesNotMatch(strFromU8(other['notas.csv']),/;9001;/)
+ })
+
+ await check('uma nota de produto por venda: NFC-e recusada se já há NF-e (e o contrário), também entre dois rascunhos antigos; a recusada pode trocar de modelo',async()=>{
+  const v=await sale(),nfe=await emitida(v)
+  await assert.rejects(create(v,65),e=>/já tem uma NF-e \(emitida\).*não as duas/.test(e.message)&&String(e.details?.nota_id)===String(nfe.id))
+  await assert.rejects(create(await sale().then(async id=>{await create(id,65);return id}),55),/já tem uma NFC-e \(rascunho\)/)
+  // Dois rascunhos de antes desta regra: o primeiro sai, o segundo não chega à SEFAZ.
+  const w=await sale(),a=(await create(w)).record
+  await db.exec('ALTER TABLE erp.notas_fiscais DISABLE TRIGGER USER');await db.query(`UPDATE erp.notas_fiscais SET status='cancelada' WHERE id=$1`,[a.id])
+  const b=(await create(w,65)).record;await db.query(`UPDATE erp.notas_fiscais SET status='rascunho' WHERE id=$1`,[a.id]);await db.exec('ALTER TABLE erp.notas_fiscais ENABLE TRIGGER USER')
+  assert.equal((await act(a,'emitir')).record.status,'emitida');const enviadas=envios().length
+  await assert.rejects(act(b,'emitir'),/já tem uma NF-e/);assert.equal(envios().length,enviadas,'nada foi à SEFAZ')
+  // NF-e recusada: a venda pode sair com NFC-e, e aí a NF-e não pode mais ser reenviada.
+  const x=await sale(),rec=(await create(x)).record;sefaz.proxima.autorizacao={cStat:'778',xMotivo:'Rejeição: Informado NCM inexistente'}
+  const falhou=(await act(rec,'emitir')).record;assert.equal(falhou.status,'falha')
+  await emitida(x,65);await assert.rejects(act(falhou,'emitir'),/já tem uma NFC-e/)
+ })
+
+ await check('pacote do contador: mesmo número em séries diferentes não se sobrescreve; armazenamento fora do ar usa o XML do banco; falta é avisada mesmo com XML de cancelamento',async()=>{
+  const {unzipSync,strFromU8}=await import('fflate'),month=(await one(`SELECT to_char(now() AT TIME ZONE 'America/Sao_Paulo','YYYY-MM') AS m`)).m
+  const serie=async(serie_nfe,proximo_numero_nfe)=>as(()=>settings.saveFiscalSettings(1,1,{...fiscal,serie_nfe,proximo_numero_nfe,serie_nfce:3}))
+  await serie(71,5000);const a=await emitida(await sale());await serie(72,5000);const b=await emitida(await sale())
+  assert.deepEqual([a.numero,b.numero],['5000','5000'])
+  const pacote=()=>comoProducao(async()=>{const p=await as(()=>docsRepo.buildAccountantPackage(1,month)),zip=unzipSync(new Uint8Array(p.bytes));return {p,zip,leia:strFromU8(zip['LEIA-ME.txt'])}})
+  const chaves=zip=>Object.entries(zip).filter(([n])=>/\/NFe-5000(-\d{44})?\.xml$/.test(n)).map(([,x])=>/Id="NFe(\d{44})"/.exec(strFromU8(x))[1]).sort()
+  const um=await pacote();assert.deepEqual(chaves(um.zip),[a.chave_acesso,b.chave_acesso].sort())
+  const copia=new Map(stored);stored.clear()
+  const dois=await pacote();assert.deepEqual(chaves(dois.zip),[a.chave_acesso,b.chave_acesso].sort(),'sem o armazenamento, o XML vem do banco')
+  for(const [k,v] of copia)stored.set(k,v)
+  // Só o XML do evento: a autorização que falta precisa aparecer no LEIA-ME.
+  const c=(await act(a,'cancelar',{motivo:'Venda desfeita a pedido do cliente'})).record;assert.equal(c.status,'cancelada')
+  const arq=(await db.query(`SELECT a.caminho FROM erp.notas_fiscais_arquivos f JOIN erp.arquivos a ON a.id=f.arquivo_id WHERE f.nota_fiscal_id=$1 AND f.finalidade='xml_autorizado'`,[a.id])).rows
+  for(const k of [...stored.keys()])if(arq.some(x=>k.endsWith(x.caminho)))stored.delete(k)
+  await db.exec('ALTER TABLE erp.notas_fiscais_xml DISABLE TRIGGER USER');await db.query('DELETE FROM erp.notas_fiscais_xml WHERE nota_fiscal_id=$1 AND tipo IN ($2,$3)',[a.id,'nfe_autorizada','nfe_assinada']);await db.exec('ALTER TABLE erp.notas_fiscais_xml ENABLE TRIGGER USER')
+  const tres=await pacote();assert.match(tres.leia,/Sem XML oficial[^\n]*NFE 5000-71/);assert.equal(tres.p.sem_xml,um.p.sem_xml+1);assert.ok(Object.keys(tres.zip).some(n=>/NFe-5000-cancelamento/.test(n)))
+  await serie(2,1234)
+ })
+
+ await check('empresa em produção: a nota de teste não impede a de verdade, some da venda e o rascunho de teste não é enviado; no lote também',async()=>{
+  const v=await sale(),teste=await emitida(v),w=await sale(),rascunho=(await create(w)).record
+  await as(()=>settings.setFiscalProvider(1,1,{provedor:'governo_nacional',ambiente:'producao',confirmar_producao:true}))
+  try{
+   const enviadas=envios().length
+   await assert.rejects(act(rascunho,'emitir'),/configuração fiscal mudou/);assert.equal(envios().length,enviadas)
+   assert.ok((await as(()=>batchRepo.listBatchEligibleSales(1))).records.some(r=>Number(r.id)===v),'volta para a lista do lote')
+   const resumo=(await as(()=>salesRepo.getErpSaleDetails(1,v))).sale;assert.deepEqual([resumo.notas.length,resumo.fiscal_status],[0,'nao_emitida'])
+   const nova=(await create(v)).record;assert.equal(nova.ambiente,'producao');assert.notEqual(nova.id,teste.id)
+   assert.deepEqual((await as(()=>salesRepo.getErpSaleDetails(1,v))).sale.notas.map(n=>n.id),[String(nova.id)])
+   await assert.rejects(create(v),/já tem uma NF-e \(rascunho\)/)
+  }finally{await as(()=>settings.setFiscalProvider(1,1,{provedor:'governo_nacional',ambiente:'homologacao'}))}
  })
 
  await check('perfil Vendas: emite, corrige e cancela a NF-e real, inutiliza e emite ao confirmar; quem só vê as próprias vendas não alcança a nota de outra pessoa',async()=>{

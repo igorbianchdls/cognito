@@ -93,3 +93,19 @@ export async function getProductInvoiceFile(company:number,id:number,tipo:Arquiv
  if(!bytes)throw new ErpDomainError('FILE_UNAVAILABLE','O arquivo da nota ainda não está disponível. Tente de novo em instantes.',503)
  return {name:alvo.nome,bytes,contentType}
 }
+
+/** Todos os XML da nota (autorização, cancelamento e cartas) para o pacote do contador: o guardado no armazenamento ou, se ele
+ * faltar ou falhar, o que está no banco (e, com `consultar`, o recomposto pela SEFAZ). Não muda o armazenamento. */
+export async function listProductInvoiceXml(company:number,id:number,{consultar=false}:{consultar?:boolean}={}){
+ const row=await linha(company,id,await noteScope(null,'notas_fiscais')),arquivos:Array<{name:string;bytes:Buffer}>=[],faltam:string[]=[]
+ if(!row)return {arquivos,faltam:['xml']}
+ for(const alvo of alvos(row)){
+  if(alvo.tipo==='danfe')continue
+  const guardado=await readOfficialFile(company,id,alvo.finalidade,alvo.tipo==='xml'?undefined:alvo.nome).catch(()=>null)
+  const chave=String(row.chave_acesso)
+  const bytes=guardado?.bytes??await (alvo.tipo==='xml'&&!consultar?lerXmlGuardado(null,company,row.id,'nfe_autorizada',chave).then(xml=>xml?Buffer.from(xml,'utf8'):null):gerar(company,row,alvo.tipo,alvo.sequencial)).catch(()=>null)
+  if(bytes)arquivos.push({name:alvo.nome,bytes})
+  else faltam.push(alvo.tipo)
+ }
+ return {arquivos,faltam}
+}

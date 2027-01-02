@@ -1,5 +1,5 @@
 import { saleFiscalStatus } from '@/products/erp/shared/saleNotes'
-import { readSaleNotes, SALE_NOTES_COLUMNS } from './saleNotesSql'
+import { readSaleNotes, SALE_NOTES_COLUMNS, saleNotesForCompany } from './saleNotesSql'
 import { SALE_STAGE_SQL, saleKpiAggregates, saleKpiClause } from './saleKpis'
 import { createdRangeClause, valueRangeClause } from '../../shared/listRangeFilters'
 import { kpiColumns } from '../financeiro/financeKpis'
@@ -195,8 +195,8 @@ export async function getErpSaleDetails(tenantId: number, idValue: string | numb
     ),
   ])
   if (!sales[0]) throw new ErpDomainError('VALIDATION_ERROR', 'Venda não encontrada.')
-  const notes = readSaleNotes(sales[0])
-  const sale: Record<string, unknown> & typeof notes = { ...sales[0], ...notes, fiscal_status: saleFiscalStatus(String(sales[0].fiscal_status ?? 'nao_emitida'), notes, notes.notas) }
+  const [notes] = await saleNotesForCompany(tenantId, [{ ...readSaleNotes(sales[0]), fiscal_status: sales[0].fiscal_status }])
+  const sale: Record<string, unknown> & typeof notes = { ...sales[0], ...notes, fiscal_status: saleFiscalStatus(String(notes.fiscal_status ?? 'nao_emitida'), notes, notes.notas) }
   return { sale, items, installments, events }
 }
 export async function listSaleRecords(input: ListInput): Promise<ErpEntityRecord[]> {
@@ -282,7 +282,7 @@ export async function listSaleRecords(input: ListInput): Promise<ErpEntityRecord
     params,
   )
 
-  return rows.map(row => ({ ...row, ...readSaleNotes(row) }) as typeof row & ReturnType<typeof readSaleNotes>).map((row) => ({
+  return (await saleNotesForCompany(input.tenantId, rows.map(row => ({ ...row, ...readSaleNotes(row) }) as typeof row & ReturnType<typeof readSaleNotes>))).map((row) => ({
     id: String(row.id),
     numero: String(row.numero ?? ''),
     cliente: String(row.cliente ?? ''),

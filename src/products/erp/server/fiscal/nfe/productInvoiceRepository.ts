@@ -193,7 +193,17 @@ export async function previewProductInvoice(company:number,saleId:number,modelo:
  })
 }
 
-/** Rascunho da NF-e de uma venda confirmada (um por venda e modelo, enquanto não cancelado). */
+/** Uma nota de produto por venda em cada ambiente: NF-e ou NFC-e, nunca as duas. A nota de teste não conta em produção.
+ * A recusada conta só para o mesmo modelo (ela é corrigida e reenviada); ao enviar, só contam as que já foram à SEFAZ. */
+async function conferirNotaUnica(client:SQLClient,company:number,saleId:unknown,tipo:string,ambiente:string,enviando:unknown=null){
+ const open=(await query(client,`SELECT id,tipo,status,numero FROM erp.notas_fiscais WHERE empresa_id=$1 AND venda_id=$2 AND tipo IN ('nfe','nfce') AND ambiente=$3 AND finalidade='normal' AND direcao='saida'
+  AND modo_operacao='real' AND excluido_em IS NULL AND status NOT IN ('cancelada','denegada') AND (tipo=$4 OR status<>'falha') AND ($5::bigint IS NULL OR (id<>$5 AND status NOT IN ('rascunho','falha')))
+  ORDER BY (tipo=$4) DESC,id LIMIT 1`,[company,saleId,ambiente,tipo,enviando]))[0]
+ if(!open)return
+ throw new ErpDomainError('INVALID_STATE',`Esta venda já tem uma ${open.tipo==='nfce'?'NFC-e':'NF-e'} (${String(open.status).replaceAll('_',' ')}). ${open.tipo===tipo?'':'Uma venda leva NF-e ou NFC-e, não as duas. '}Abra a nota existente.`,409,{nota_id:String(open.id)})
+}
+
+/** Rascunho da nota de uma venda confirmada (uma por venda e ambiente, enquanto não cancelada). */
 export async function createProductInvoice(company:number,actor:number,input:ProductInvoiceCreate,key:string){
  context(company,actor);const data=productInvoiceCreateSchema.parse(input),modelo:NfeModel=data.modelo===65?65:55,tipo=modelo===65?'nfce':'nfe'
  return withTransaction(async client=>{
@@ -203,9 +213,8 @@ export async function createProductInvoice(company:number,actor:number,input:Pro
   await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`erp:nfe:${company}:${data.venda_id}`])
   const existing=(await query(client,'SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND referencia_externa=$2 FOR UPDATE',[company,external]))[0]
   if(existing){if(!await replay(client,company,actor,existing,'criar',key,data))throw new ErpDomainError('IDEMPOTENCY_CONFLICT','Referência de operação já existente.',409);return {record:publicRecord(existing),reused:true}}
-  const open=(await query(client,`SELECT id,status FROM erp.notas_fiscais WHERE empresa_id=$1 AND venda_id=$2 AND tipo=$3 AND finalidade='normal' AND direcao='saida' AND modo_operacao='real' AND excluido_em IS NULL AND status NOT IN ('cancelada','denegada')`,[company,data.venda_id,tipo]))[0]
-  if(open)throw new ErpDomainError('INVALID_STATE',`Esta venda já tem uma ${tipo==='nfce'?'NFC-e':'NF-e'} (${String(open.status).replaceAll('_',' ')}). Abra a nota existente.`,409,{nota_id:String(open.id)})
   const sale=await saleData(client,company,data.venda_id,true)
+  await conferirNotaUnica(client,company,data.venda_id,tipo,ambienteDe(config!))
   assertSale(sale.sale)
   const built=build(sale,config,modelo,external,data)
   const nota=conferir(built,config);assertPronta(nota.issues)
@@ -277,6 +286,10 @@ async function emitir(company:number,actor:number,id:number,data:Acao){
   const config=await fiscalConfig(client,company)
   if(!config||config.provedor!==row.provedor||ambienteDe(config)!==ambienteOf(row))
    throw new ErpDomainError('INVALID_STATE','A configuração fiscal mudou (provedor ou ambiente). Exclua este rascunho e crie a nota de novo.',409)
+  if(row.venda_id&&row.finalidade!=='devolucao'){
+   await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`erp:nfe:${company}:${row.venda_id}`])
+   await conferirNotaUnica(client,company,row.venda_id,String(row.tipo),ambienteOf(row),row.id)
+  }
   const {built,customer,lines}=await sourceFor(client,company,row,config),nota=conferir(built,config)
   assertPronta(nota.issues)
   // NFC-e já entregue ao cliente sem a SEFAZ e rejeitada depois: corrigida, sai com a mesma data e o mesmo aviso de contingência.
@@ -513,13 +526,13 @@ export async function getProductInvoice(company:number,id:number){
 // quantidades da devolução registrada. Devolução de compra: NF-e de saída para o fornecedor citando a NF-e dele
 // importada na compra. Depois de criada, segue o mesmo caminho das outras notas (emitir, consultar, cancelar, carta).
 type ReturnLine=Row&{quantidade:number;valor_unitario:number;ref:{chaveAcesso:string;nItem:number}|null}
-async function returnData(client:SQLClient,company:number,origem:ReturnInvoiceOrigin,lock:boolean){
+async function returnData(client:SQLClient,company:number,origem:ReturnInvoiceOrigin,lock:boolean,config:Row|null){
  if(origem.tipo==='devolucao_venda'){
   const dev=(await query(client,`SELECT id,numero,venda_id,cliente_id FROM erp.devolucoes WHERE empresa_id=$1 AND id=$2${lock?' FOR SHARE':''}`,[company,origem.devolucao_id]))[0]
   if(!dev)throw new ErpDomainError('NOT_FOUND','Devolução não encontrada nesta empresa.',404)
   const sale=await saleData(client,company,Number(dev.venda_id),false)
   const notes=await query(client,`SELECT id,chave_acesso FROM erp.notas_fiscais WHERE empresa_id=$1 AND venda_id=$2 AND tipo IN ('nfe','nfce') AND finalidade='normal'
-   AND direcao='saida' AND modo_operacao='real' AND status='emitida' AND chave_acesso ~ '^[0-9]{6}[0-9A-Z]{12}[0-9]{26}$' AND excluido_em IS NULL ORDER BY id`,[company,dev.venda_id])
+   AND direcao='saida' AND modo_operacao='real' AND ambiente=$3 AND status='emitida' AND chave_acesso ~ '^[0-9]{6}[0-9A-Z]{12}[0-9]{26}$' AND excluido_em IS NULL ORDER BY id`,[company,dev.venda_id,ambienteDe(config??{})])
   const noteItems=notes.length?await query(client,`SELECT nota_fiscal_id,venda_item_id,numero_item FROM erp.notas_fiscais_itens WHERE empresa_id=$1 AND nota_fiscal_id=ANY($2::bigint[]) AND excluido_em IS NULL`,
    [company,notes.map(note=>note.id)]):[]
   const devItems=await query(client,`SELECT venda_item_id,quantidade,valor FROM erp.devolucoes_itens WHERE empresa_id=$1 AND devolucao_id=$2 ORDER BY id`,[company,dev.id])
@@ -565,7 +578,7 @@ function buildReturn(data:Awaited<ReturnType<typeof returnData>>,config:Row|null
 async function sourceFor(client:SQLClient,company:number,row:Row,config:Row|null){
  const meta=(row.metadata||{}) as Row
  if(row.finalidade==='devolucao'){
-  const data=await returnData(client,company,returnInvoiceOriginSchema.parse(meta.origem),true)
+  const data=await returnData(client,company,returnInvoiceOriginSchema.parse(meta.origem),true,config)
   return {built:buildReturn(data,config,String(row.referencia_externa),(meta.observacoes as string|undefined)??undefined),customer:data.customer,lines:data.lines as Row[]}
  }
  const sale=await saleData(client,company,Number(row.venda_id),true)
@@ -583,7 +596,7 @@ async function returnNotes(client:SQLClient,company:number,origem:ReturnInvoiceO
 export async function previewReturnInvoice(company:number,origemInput:unknown){
  context(company);const origem=returnInvoiceOriginSchema.parse(origemInput)
  return withTransaction(async client=>{
-  const config=await fiscalConfig(client,company),data=await returnData(client,company,origem,false)
+  const config=await fiscalConfig(client,company),data=await returnData(client,company,origem,false,config)
   const built=buildReturn(data,config,'previa'),{issues,totais}=conferir(built,config)
   if(!config?.provedor||config.provedor===SIMULATOR)issues.unshift({campo:'provedor',gravidade:'erro',mensagem:SEM_EMISSAO_REAL})
   if(!data.lines.length)issues.unshift({campo:'itens',gravidade:'erro',mensagem:'A devolução não tem produtos para a nota.'})
@@ -606,9 +619,9 @@ export async function createReturnInvoice(company:number,actor:number,input:Retu
   await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`erp:nfe-devolucao:${company}:${originKey(data.origem)}`])
   const existing=(await query(client,'SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND referencia_externa=$2 FOR UPDATE',[company,external]))[0]
   if(existing){if(!await replay(client,company,actor,existing,'criar',key,data))throw new ErpDomainError('IDEMPOTENCY_CONFLICT','Referência de operação já existente.',409);return {record:publicRecord(existing),reused:true}}
-  const open=(await returnNotes(client,company,data.origem)).find(note=>!['cancelada','denegada'].includes(note.status))
+  const open=(await returnNotes(client,company,data.origem)).find(note=>note.ambiente===ambienteDe(config!)&&!['cancelada','denegada'].includes(note.status))
   if(open)throw new ErpDomainError('INVALID_STATE',`Esta devolução já tem uma NF-e (${open.status.replaceAll('_',' ')}). Abra a nota existente.`,409,{nota_id:open.id})
-  const source=await returnData(client,company,data.origem,true)
+  const source=await returnData(client,company,data.origem,true,config)
   if(!source.lines.length)throw new ErpDomainError('VALIDATION_ERROR','A devolução não tem produtos para a nota.',422)
   const built=buildReturn(source,config,external,data.observacoes)
   const nota=conferir(built,config);assertPronta(nota.issues)

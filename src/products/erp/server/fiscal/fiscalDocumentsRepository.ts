@@ -11,7 +11,8 @@ import {takeKpis} from '../financeiro/financeKpis'
 import {noteScope} from './acesso'
 import {sesConfig,signAws,type SesConfig} from '@/products/crm/server/automacoes/email'
 import {danfseName,listOfficialFiles,readOfficialDocument,readOfficialFile,renderStoredDanfse} from './documentosOficiais'
-import {getProductInvoiceFile} from './nfe/arquivosNota'
+import {getProductInvoiceFile,listProductInvoiceXml} from './nfe/arquivosNota'
+import {downloadServiceInvoiceXml} from './nfse/serviceInvoiceRepository'
 
 type Row=Record<string,unknown>
 const TYPES=['nfse','nfe','nfce'] as const
@@ -65,31 +66,60 @@ export async function listFiscalDocuments(company:number,input:FiscalDocumentFil
 const csvCell=(value:unknown)=>{const text=csvText(value);return /[;"\n\r]/.test(text)?`"${text.replaceAll('"','""')}"`:text}
 const money=(value:unknown)=>value==null?'':Number(value).toFixed(2).replace('.',',')
 
-/** Zip do mês para o contador: XML oficiais (autorização, cancelamento, cartas, inutilizações) e notas.csv com todas. */
+// Limites do pacote: XML de até 3.000 notas (a planilha traz todas) e 20 s para buscar de novo o que falta no governo.
+const MAX_XML=3000,BUSCA_MS=20_000
+/** Os XML de uma nota para o pacote, com o que não foi possível obter. */
+async function xmlDaNota(company:number,note:Row,consultar:boolean):Promise<{arquivos:Array<{name:string;bytes:Buffer}>;faltam:string[]}>{
+ const id=Number(note.id)
+ if(note.direcao==='saida'&&note.tipo!=='nfse')return listProductInvoiceXml(company,id,{consultar})
+ const arquivos:Array<{name:string;bytes:Buffer}>=[],faltam:string[]=[]
+ const guardado=await readOfficialFile(company,id,'xml_autorizado').catch(()=>null)
+ const bytes=guardado?.bytes??(note.direcao==='saida'?consultar?await downloadServiceInvoiceXml(company,id).catch(()=>null):null
+  // Nota recebida: o XML também fica no registro dela.
+  :note.chave_acesso?await runQuery<Row>('SELECT xml FROM erp.notas_recebidas WHERE empresa_id=$1 AND chave_acesso=$2 AND xml IS NOT NULL LIMIT 1',[company,note.chave_acesso]).then(rows=>rows[0]?Buffer.from(String(rows[0].xml),'utf8'):null).catch(()=>null):null)
+ if(bytes)arquivos.push({name:guardado?.name??`${note.tipo==='nfse'?'NFSe':note.tipo==='nfce'?'NFCe':'NFe'}-${String(note.numero||note.id).replace(/[^A-Za-z0-9-]/g,'')}.xml`,bytes})
+ else faltam.push('xml')
+ for(const file of await listOfficialFiles(company,id)){
+  if(file.finalidade!=='xml_evento')continue
+  const read=await readOfficialFile(company,id,'xml_evento',file.nome).catch(()=>null)
+  if(read)arquivos.push({name:read.name,bytes:read.bytes});else faltam.push('xml-evento')
+ }
+ return {arquivos,faltam}
+}
+const FALTA:Record<string,string>={'xml-cancelamento':' (cancelamento)','xml-correcao':' (carta de correção)','xml-evento':' (evento)'}
+
+/** Zip do mês para o contador: XML oficiais (autorização, cancelamento, cartas, inutilizações) e notas.csv com todas.
+ * Notas e inutilizações de homologação são testes e ficam de fora. */
 export async function buildAccountantPackage(company:number,month:string){
  context(company)
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw new ErpDomainError('VALIDATION_ERROR','Mês inválido (use AAAA-MM).',422)
  const start=`${month}-01`
  // O mês é o do Brasil: nota emitida às 21h do último dia já é o dia seguinte em UTC, mas continua neste mês.
- const notes=await runQuery<Row>(`SELECT n.id,n.tipo,n.direcao,n.finalidade,n.modo_operacao,n.numero,n.serie,n.status,n.chave_acesso,n.protocolo,n.valor_total,n.natureza_operacao,${date} AS data,to_char(${date} AT TIME ZONE 'America/Sao_Paulo','YYYY-MM-DD') AS data_local,
+ const found=await runQuery<Row>(`SELECT n.id,n.tipo,n.direcao,n.finalidade,n.modo_operacao,n.numero,n.serie,n.status,n.chave_acesso,n.protocolo,n.valor_total,n.natureza_operacao,(n.modo_operacao='real' AND n.ambiente='homologacao') IS TRUE AS teste,${date} AS data,to_char(${date} AT TIME ZONE 'America/Sao_Paulo','YYYY-MM-DD') AS data_local,
    COALESCE(e.nome,n.destinatario_snapshot->>'nome') AS contraparte,COALESCE(e.documento,n.destinatario_documento) AS documento
   FROM erp.notas_fiscais n LEFT JOIN erp.entidades e ON e.empresa_id=n.empresa_id AND e.id=n.entidade_id
   WHERE n.empresa_id=$1 AND n.excluido_em IS NULL${await noteScope(null,'n')} AND n.status IN ('emitida','cancelada') AND ${date}>=(($2::date)::timestamp AT TIME ZONE 'America/Sao_Paulo') AND ${date}<(($2::date+interval '1 month')::timestamp AT TIME ZONE 'America/Sao_Paulo')
-  ORDER BY n.tipo,${date},n.id LIMIT 3000`,[company,start])
+  ORDER BY n.tipo,${date},n.id`,[company,start])
+ const notes=found.filter(note=>!note.teste),testes=found.length-notes.length
  const files:Record<string,Uint8Array>={},missing:string[]=[]
- for(const note of notes){
-  if(note.modo_operacao!=='real')continue
-  const folder=`${note.tipo}-${note.direcao}`
-  const stored=await listOfficialFiles(company,Number(note.id))
-  let found=false
-  for(const file of stored.filter(item=>item.finalidade!=='documento_auxiliar')){
-   const read=await readOfficialFile(company,Number(note.id),file.finalidade as 'xml_autorizado'|'xml_evento',file.nome).catch(()=>null)
-   if(read){files[`${folder}/${read.name}`]=new Uint8Array(read.bytes);found=true}
+ let semXml=0
+ const reais=notes.filter(note=>note.modo_operacao==='real'),limite=Date.now()+BUSCA_MS
+ for(let i=0;i<Math.min(reais.length,MAX_XML);i+=8){
+  const lote=reais.slice(i,Math.min(i+8,MAX_XML)),lidos=await Promise.all(lote.map(note=>xmlDaNota(company,note,Date.now()<limite)))
+  for(const [index,{arquivos,faltam}] of lidos.entries()){
+   const note=lote[index]
+   for(const file of arquivos){
+    // Números iguais em séries (ou fornecedores) diferentes: a chave de acesso separa os arquivos, e nenhum some.
+    const base=`${note.tipo}-${note.direcao}/${file.name}`,unico=base.replace(/(\.[a-z]+)?$/i,`-${String(note.chave_acesso||`id${note.id}`)}$1`)
+    files[base in files?unico:base]=new Uint8Array(file.bytes)
+   }
+   if(faltam.length)semXml++
+   missing.push(...faltam.map(item=>label(note)+(FALTA[item]??'')))
   }
-  if(!found)missing.push(label(note))
  }
+ const cortadas=Math.max(0,reais.length-MAX_XML)
  const disables=await runQuery<Row>(`SELECT modelo,serie,numero_inicial,numero_final,protocolo,xml,concluida_em FROM erp.inutilizacoes_nfe
-  WHERE empresa_id=$1 AND status='concluida' AND concluida_em>=(($2::date)::timestamp AT TIME ZONE 'America/Sao_Paulo') AND concluida_em<(($2::date+interval '1 month')::timestamp AT TIME ZONE 'America/Sao_Paulo') ORDER BY concluida_em`,[company,start])
+  WHERE empresa_id=$1 AND status='concluida' AND ambiente='producao' AND concluida_em>=(($2::date)::timestamp AT TIME ZONE 'America/Sao_Paulo') AND concluida_em<(($2::date+interval '1 month')::timestamp AT TIME ZONE 'America/Sao_Paulo') ORDER BY concluida_em`,[company,start])
  for(const item of disables)if(item.xml)files[`inutilizacoes/inutilizacao-${item.modelo}-${item.serie??'padrao'}-${item.numero_inicial}-${item.numero_final}.xml`]=strToU8(String(item.xml))
  const header=['tipo','direcao','finalidade','modo','numero','serie','situacao','data','chave_acesso','protocolo','natureza_operacao','contraparte','documento','valor_total']
  const lines=notes.map(note=>[note.tipo,note.direcao,note.finalidade,note.modo_operacao,note.numero,note.serie,note.status,note.data_local,note.chave_acesso,note.protocolo,
@@ -97,8 +127,10 @@ export async function buildAccountantPackage(company:number,month:string){
  files['notas.csv']=strToU8('﻿'+[header.join(';'),...lines].join('\r\n')+'\r\n')
  files['LEIA-ME.txt']=strToU8([`Notas fiscais de ${month.slice(5)}/${month.slice(0,4)}: ${notes.length} nota(s) emitida(s) ou cancelada(s).`,
   `Inutilizações: ${disables.length}.`,`Notas simuladas (sem validade fiscal) aparecem só na planilha.`,
-  ...(missing.length?[`Sem XML oficial guardado (baixe no provedor): ${missing.join(', ')}.`]:[])].join('\r\n'))
- return {nome:`notas-fiscais-${month}.zip`,bytes:Buffer.from(zipSync(files,{level:6})),quantidade:notes.length,sem_xml:missing.length}
+  ...(testes?[`${testes} nota(s) de teste (homologação, sem validade fiscal) ficaram de fora.`]:[]),
+  ...(missing.length?[`Sem XML oficial (baixe na tela da nota): ${missing.join(', ')}.`]:[]),
+  ...(cortadas?[`O pacote leva o XML de até ${MAX_XML} notas: faltou o de ${cortadas}, que estão na planilha.`]:[])].join('\r\n'))
+ return {nome:`notas-fiscais-${month}.zip`,bytes:Buffer.from(zipSync(files,{level:6})),quantidade:notes.length,sem_xml:semXml+cortadas}
 }
 
 const b64=(value:string|Buffer)=>Buffer.from(value).toString('base64').replace(/.{76}/g,'$&\r\n')

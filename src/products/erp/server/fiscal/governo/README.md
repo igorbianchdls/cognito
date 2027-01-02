@@ -68,7 +68,7 @@ A regra é a função pura `decidirRota` (`../nfse/rotaEmissao.ts`), testada cas
    - `prepareDps`: série do governo, número sequencial com trava e as regras do governo via `montarXmlDps`. O que o governo recusaria vira erro 422 antes do envio.
    - `credentialFor` abre o certificado em memória, na mesma transação.
 3. **No adapter** (`emit`):
-   - `GET /dps/{id}` (o id só com os 42 dígitos, sem o prefixo "DPS"): se a DPS já virou nota, devolve a nota sem reenviar. A nota achada é conferida (competência, valor, código de tributação e tomador): se for de outro sistema que usou o mesmo número, nada é enviado e a nota falha com `DPS_NUMERO_EM_USO`; a próxima emissão dessa nota usa o próximo número livre da série.
+   - `GET /dps/{id}` (o id só com os 42 dígitos, sem o prefixo "DPS"): se a DPS já virou nota, devolve a nota sem reenviar. A nota achada é conferida (competência, valor, código de tributação, tomador, descrição do serviço e local): se for de outro sistema que usou o mesmo número, nada é enviado e a nota falha com `DPS_NUMERO_EM_USO`; a próxima emissão dessa nota usa o próximo número livre da série.
    - `POST /nfse` com a DPS assinada, em gzip+base64.
    - Resultado `emitida`: grava número e chave (`provedor_documento_id` = chave de 50 dígitos).
    - Resultado `falha`: grava os erros do governo.
