@@ -17,9 +17,10 @@ export async function financeiroQueries(ctx: DashboardContext): Promise<Dashboar
     ctx,
     `WITH limites AS (SELECT $4::date anterior_inicio,$5::date anterior_fim),cash AS MATERIALIZED (${cashMovementsSql}),accounts AS MATERIALIZED (${accountBalancesSql}),
     parcelas AS MATERIALIZED (
-      SELECT r.*,'receber' tipo,'efetivo' tipo_lancamento FROM (${financialRows('receber','todas')}) r
+      SELECT r.*,'receber' tipo,t.tipo_lancamento FROM (${financialRows('receber','todas')}) r JOIN erp.contas_receber t ON t.empresa_id=$1 AND t.id=r.conta_id
       UNION ALL SELECT r.*,'pagar',t.tipo_lancamento FROM (${financialRows('pagar','todas')}) r JOIN erp.contas_pagar t ON t.empresa_id=$1 AND t.id=r.conta_id),
-    abertas AS MATERIALIZED (SELECT * FROM parcelas WHERE saldo>0 AND status NOT IN ('cancelado','renegociado','pago') AND ($7::boolean OR tipo_lancamento='efetivo')),
+    todas_abertas AS MATERIALIZED (SELECT * FROM parcelas WHERE saldo>0 AND status NOT IN ('cancelado','renegociado','pago')),
+    abertas AS MATERIALIZED (SELECT * FROM todas_abertas WHERE $7::boolean OR tipo_lancamento='efetivo'),
     -- Somas por dia calculadas uma vez (e não uma varredura por dia da projeção).
     abertas_dia AS (SELECT vencimento dia,sum(CASE WHEN tipo='receber' THEN saldo ELSE -saldo END) valor FROM abertas WHERE vencimento BETWEEN $6::date AND $6::date+30 GROUP BY vencimento),
     caixa_dia AS (SELECT data dia,sum(valor) valor FROM cash WHERE data>$6::date AND data<=$6::date+30 GROUP BY data),
@@ -32,7 +33,8 @@ export async function financeiroQueries(ctx: DashboardContext): Promise<Dashboar
       (SELECT coalesce(sum(saldo),0) FROM abertas WHERE tipo='receber' AND vencimento<$6::date) receber_vencido,
       (SELECT coalesce(sum(saldo),0) FROM abertas WHERE tipo='pagar' AND vencimento<$6::date) pagar_vencido,
       (SELECT coalesce(sum(saldo),0) FROM abertas WHERE tipo='pagar' AND vencimento BETWEEN $6::date AND $6::date+7) proximos,
-      (SELECT coalesce(sum(saldo),0) FROM abertas WHERE tipo_lancamento='previsao' AND vencimento BETWEEN $2::date AND $3::date) previsoes,
+      (SELECT coalesce(sum(saldo),0) FROM todas_abertas WHERE tipo='receber' AND tipo_lancamento='previsao' AND vencimento BETWEEN $2::date AND $3::date) previsoes_receber,
+      (SELECT coalesce(sum(saldo),0) FROM todas_abertas WHERE tipo='pagar' AND tipo_lancamento='previsao' AND vencimento BETWEEN $2::date AND $3::date) previsoes,
       (SELECT coalesce(jsonb_agg(x),'[]') FROM (SELECT data::text label,sum(valor) FILTER(WHERE tipo='receber') entradas,-sum(valor) FILTER(WHERE tipo='pagar') saidas FROM cash WHERE data BETWEEN $2::date AND $3::date GROUP BY data ORDER BY data) x) realizado,
       (SELECT coalesce(jsonb_agg(projecao),'[]') FROM projecao) projecao,
       (SELECT coalesce(jsonb_agg(x),'[]') FROM (SELECT id,nome label,'Saldo até '||to_char($6::date,'DD/MM/YYYY') detail,saldo value FROM accounts ORDER BY saldo DESC,id) x) contas,
@@ -58,7 +60,9 @@ export async function financeiroQueries(ctx: DashboardContext): Promise<Dashboar
       label: 'A receber no período',
       value: numeric(data.receber),
       format: 'currency',
-      description: 'Saldo restante das parcelas com vencimento no período.',
+      description: ctx.filters.includeForecast
+        ? 'Saldo restante das parcelas efetivas e previsões do período.'
+        : 'Saldo restante das parcelas efetivas com vencimento no período.',
       scope: 'periodo',
       href: receber,
       tone: 'success',
@@ -109,18 +113,28 @@ export async function financeiroQueries(ctx: DashboardContext): Promise<Dashboar
       }),
     }),
   ]
-  if (ctx.filters.includeForecast)
-    result.metrics.push(
-      metric(ctx, {
-        key: 'previsoes',
-        label: 'Previsões incluídas',
-        value: numeric(data.previsoes),
-        format: 'currency',
-        description: 'Parte do saldo a pagar do período que ainda é previsão financeira.',
-        scope: 'periodo',
-        href: periodLink(ctx, '/erp/financeiro/contas-a-pagar', { tipo_lancamento: 'previsao' }),
-      }),
-    )
+  // CR-71: as previsões têm indicador próprio; só entram nos totais quando a pessoa marca "Incluir previsões".
+  const where = ctx.filters.includeForecast ? 'Já incluído nos totais acima.' : 'Fora dos totais acima.'
+  result.metrics.push(
+    metric(ctx, {
+      key: 'previsoes-receber',
+      label: 'Receitas previstas no período',
+      value: numeric(data.previsoes_receber),
+      format: 'currency',
+      description: `Previsões de receita ainda não efetivadas, com vencimento no período. ${where}`,
+      scope: 'periodo',
+      href: periodLink(ctx, '/erp/financeiro/contas-a-receber', { tipo_lancamento: 'previsao' }),
+    }),
+    metric(ctx, {
+      key: 'previsoes',
+      label: 'Despesas previstas no período',
+      value: numeric(data.previsoes),
+      format: 'currency',
+      description: `Previsões de despesa ainda não efetivadas, com vencimento no período. ${where}`,
+      scope: 'periodo',
+      href: periodLink(ctx, '/erp/financeiro/contas-a-pagar', { tipo_lancamento: 'previsao' }),
+    }),
+  )
   result.charts = [
     {
       key: 'realizado',

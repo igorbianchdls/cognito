@@ -30,7 +30,10 @@ export function attachDrilldownLinks(content: DashboardContent, filters: Dashboa
     if (config.source === 'vendas') p.delete('status')
     if (config.source === 'pagar' || config.source === 'receber')
       p.set('includeForecast', String(filters.includeForecast))
-    if (url.searchParams.get('tipo_lancamento') === 'previsao') p.set('status', 'previsao')
+    if (url.searchParams.get('tipo_lancamento') === 'previsao') {
+      p.set('status', 'previsao')
+      p.set('includeForecast', 'true')
+    }
     for (const [key, value] of Object.entries(extra)) p.set(key, value)
     return '/erp/dashboards/' + config.panel + '/registros?' + p
   }

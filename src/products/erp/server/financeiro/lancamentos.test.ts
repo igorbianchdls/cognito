@@ -6,6 +6,7 @@ import { validarParcelas } from '../../regras/geral'
 import { requireCents } from '../../shared/erpMoney'
 import { csvNumber, parseCsvTransactions } from './bankImportRepository'
 import { cardInstallments } from './cardReceipts'
+import { assertSettlementReplay, settlementIdentity } from './settlementIdentity'
 import { assertKnownFields } from '../cadastros/knownFields'
 
 test('CB-33: repasse do cartão aceita até 5% de diferença', () => {
@@ -49,4 +50,16 @@ test('CB-06: cartão aceita de 1 a 24 parcelas inteiras', () => {
 test('CD-33: campo desconhecido de produto é recusado e sugere o certo', () => {
   assert.doesNotThrow(() => assertKnownFields('produtos', { nome: 'A', preco: 10 }))
   assert.throws(() => assertKnownFields('produtos', { nome: 'A', preco_venda: 10 }), /use preco/)
+})
+
+test('CR-72: parcelas do cartão entram na conferência da repetição; baixa antiga, sem esse dado, ainda se repete', () => {
+  const baixa = (parcelas?: number) => settlementIdentity('receber', 1, { valor: 300, parcelas_cartao: parcelas })
+  const repetir = (salva: object, parcelas?: number) => () => assertSettlementReplay({ settlementRequest: salva }, baixa(parcelas))
+  assert.doesNotThrow(repetir(baixa(3), 3))
+  assert.doesNotThrow(repetir(baixa(), 1), 'sem informar é 1 parcela')
+  assert.throws(repetir(baixa(3), 6), { code: 'IDEMPOTENCY_CONFLICT' })
+  const { cardInstallments: _novo, ...antiga } = baixa(3)
+  void _novo
+  assert.doesNotThrow(repetir(antiga, 3))
+  assert.throws(repetir({ ...antiga, amount: '299.00' }, 3), { code: 'IDEMPOTENCY_CONFLICT' })
 })

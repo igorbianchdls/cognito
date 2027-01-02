@@ -26,24 +26,21 @@ export { listErpCategoryOptions, listRegistrationCategoryRoots } from '../cadast
 export { shiftDate, type ConfirmErpSaleResult, type RegistrationCategoryType } from './repositoryCore'
 export { cancelErpSale, confirmErpSale, createSaleRecord, getErpSaleDetails, listErpSalesCatalogs, updateErpSaleDraft } from '../vendas/salesRepository'
 
+/** CR-71: previsões ficam fora de "a receber", "a pagar" e vencidos, dos dois lados, e aparecem em campos próprios. */
 export async function getErpOverview(tenantId: number) {
+  const open = (side: 'receber' | 'pagar') => `SELECT COALESCE(sum(composicao.saldo), 0)
+       FROM erp.contas_${side}_parcelas AS parcelas
+       JOIN erp.contas_${side} AS contas ON contas.empresa_id = parcelas.empresa_id AND contas.id = parcelas.conta_${side}_id
+       ${financialCompositionSql(side)}
+       WHERE parcelas.empresa_id = $1 AND parcelas.status NOT IN ('pago', 'cancelado', 'renegociado')
+         AND parcelas.excluido_em IS NULL AND contas.excluido_em IS NULL`
   const rows = await runQuery<Record<string, unknown>>(
     `SELECT
-      (SELECT COALESCE(sum(composicao.saldo), 0)
-       FROM erp.contas_receber_parcelas AS parcelas
-       JOIN erp.contas_receber AS contas ON contas.empresa_id = parcelas.empresa_id AND contas.id = parcelas.conta_receber_id
-       ${financialCompositionSql('receber')}
-       WHERE parcelas.empresa_id = $1 AND parcelas.status NOT IN ('pago', 'cancelado', 'renegociado')
-         AND parcelas.excluido_em IS NULL AND contas.excluido_em IS NULL) AS saldo_receber,
-      (SELECT COALESCE(sum(composicao.saldo), 0)
-       FROM erp.contas_pagar_parcelas AS parcelas
-       JOIN erp.contas_pagar AS contas ON contas.empresa_id = parcelas.empresa_id AND contas.id = parcelas.conta_pagar_id
-       ${financialCompositionSql('pagar')}
-       WHERE parcelas.empresa_id = $1 AND contas.tipo_lancamento='efetivo' AND parcelas.status NOT IN ('pago', 'cancelado', 'renegociado')
-         AND parcelas.excluido_em IS NULL AND contas.excluido_em IS NULL) AS saldo_pagar,
-      (SELECT COALESCE(sum(composicao.saldo), 0) FROM erp.contas_receber_parcelas parcelas
-       ${financialCompositionSql('receber')}
-       WHERE parcelas.empresa_id = $1 AND parcelas.data_vencimento < ${ERP_TODAY_SQL} AND parcelas.status NOT IN ('pago', 'cancelado', 'renegociado') AND parcelas.excluido_em IS NULL) AS receber_vencido,
+      (${open('receber')} AND contas.tipo_lancamento = 'efetivo') AS saldo_receber,
+      (${open('pagar')} AND contas.tipo_lancamento = 'efetivo') AS saldo_pagar,
+      (${open('receber')} AND contas.tipo_lancamento = 'efetivo' AND parcelas.data_vencimento < ${ERP_TODAY_SQL}) AS receber_vencido,
+      (${open('receber')} AND contas.tipo_lancamento = 'previsao') AS previsao_receber,
+      (${open('pagar')} AND contas.tipo_lancamento = 'previsao') AS previsao_pagar,
       (SELECT count(*)::int FROM erp.vendas WHERE empresa_id = $1 AND status = 'rascunho' AND tipo_documento <> 'orcamento' AND excluido_em IS NULL) AS vendas_rascunho,
       (SELECT count(*)::int FROM erp.compras WHERE empresa_id = $1 AND tipo_movimento IN ('cotacao', 'pedido_compra', 'pedido_recorrente') AND excluido_em IS NULL) AS compras_abertas,
       (SELECT count(*)::int FROM erp.entidades WHERE empresa_id = $1 AND eh_cliente = true AND ativo = true AND excluido_em IS NULL) AS clientes_ativos`,
@@ -52,7 +49,8 @@ export async function getErpOverview(tenantId: number) {
   const row = rows[0] || {}
   return {
     saldoReceber: Number(row.saldo_receber || 0), saldoPagar: Number(row.saldo_pagar || 0),
-    receberVencido: Number(row.receber_vencido || 0), vendasRascunho: Number(row.vendas_rascunho || 0),
+    receberVencido: Number(row.receber_vencido || 0), previsaoReceber: Number(row.previsao_receber || 0),
+    previsaoPagar: Number(row.previsao_pagar || 0), vendasRascunho: Number(row.vendas_rascunho || 0),
     comprasAbertas: Number(row.compras_abertas || 0), clientesAtivos: Number(row.clientes_ativos || 0),
   }
 }

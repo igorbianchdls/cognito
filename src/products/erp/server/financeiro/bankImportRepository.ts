@@ -154,6 +154,16 @@ export function parseCsvTransactions(content: string, mapping: CsvMapping) {
   return transactions
 }
 
+type StatementLine = { data: string; tipo: 'credito' | 'debito'; valor: number; descricao: string }
+export type DivergentTransaction = StatementLine & { identificador: string; gravada: StatementLine }
+function divergentWarning(items: DivergentTransaction[]) {
+  const line = (item: StatementLine) => `${item.data.split('-').reverse().join('/')} ${item.tipo === 'debito' ? 'saída' : 'entrada'} de R$ ${item.valor.toFixed(2).replace('.', ',')}`
+  const one = items.length === 1
+  return `Atenção: ${items.length} ${one ? 'linha não entrou' : 'linhas não entraram'} porque o banco repetiu a identificação de outra transação com dados diferentes: `
+    + `${items.slice(0, 3).map(item => `${line(item)} ("${item.descricao.slice(0, 40)}"; já havia ${line(item.gravada)})`).join('; ')}${items.length > 3 ? ` e mais ${items.length - 3}` : ''}. `
+    + `Confira no extrato do banco e, se ${one ? 'for outra transação, adicione-a' : 'forem outras transações, adicione-as'} à mão na conciliação.`
+}
+
 export async function importErpBankStatement(input: {
   tenantId: number
   actorId: number
@@ -199,7 +209,7 @@ export async function importErpBankStatement(input: {
        WHERE empresa_id = $1 AND conta_financeira_id = $2 AND hash_arquivo = $3`,
       [input.tenantId, input.accountId, hash],
     )
-    if (existing.rows[0]) return { ...existing.rows[0], reused: true }
+    if (existing.rows[0]) return { ...(existing.rows[0] as { id: string; status: string }), reused: true }
 
     const dates = transactions.map((transaction) => transaction.date).sort()
     const importedFile = await client.query(
@@ -213,6 +223,7 @@ export async function importErpBankStatement(input: {
     const importId = Number(importedFile.rows[0].id)
     let imported = 0
     let ignored = 0
+    const divergent: DivergentTransaction[] = []
     for (const transaction of transactions) {
       const inserted = await client.query(
         `INSERT INTO erp.transacoes_bancarias
@@ -227,7 +238,18 @@ export async function importErpBankStatement(input: {
           transaction.counterpart, input.actorId, transaction.balance ?? null],
       )
       if (inserted.rows[0]) imported += 1
-      else ignored += 1
+      else {
+        ignored += 1
+        // CB-42: identificação já usada nesta conta com outra data, tipo ou valor. Pode ser dinheiro que falta: avisa, não some.
+        const { rows: [saved] } = await client.query(
+          `SELECT data_transacao::text AS data, tipo, valor::float8 AS valor, descricao FROM erp.transacoes_bancarias
+           WHERE empresa_id = $1 AND conta_financeira_id = $2 AND identificador_externo = $3 AND excluido_em IS NULL`,
+          [input.tenantId, input.accountId, transaction.externalId])
+        if (saved && (saved.data !== transaction.date || saved.tipo !== transaction.type || Math.round(Number(saved.valor) * 100) !== Math.round(transaction.amount * 100))) {
+          divergent.push({ identificador: transaction.externalId, data: transaction.date, tipo: transaction.type, valor: transaction.amount, descricao: transaction.description,
+            gravada: { data: String(saved.data), tipo: saved.tipo as StatementLine['tipo'], valor: Number(saved.valor), descricao: String(saved.descricao) } })
+        }
+      }
     }
     const status = ignored === 0 ? 'concluida' : imported > 0 ? 'parcial' : 'concluida'
     await client.query(
@@ -236,7 +258,8 @@ export async function importErpBankStatement(input: {
        WHERE empresa_id = $1 AND id = $2`,
       [input.tenantId, importId, status, imported, ignored],
     )
-    return { id: String(importId), status, total: transactions.length, imported, ignored, reused: false }
+    return { id: String(importId), status, total: transactions.length, imported, ignored, reused: false,
+      ...(divergent.length ? { divergentes: divergent.slice(0, 50), total_divergentes: divergent.length, aviso: divergentWarning(divergent) } : {}) }
   })
   return result
 }

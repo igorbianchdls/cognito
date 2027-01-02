@@ -830,4 +830,89 @@ export async function cenariosNegocio({ check, call, db, assert }) {
     const depois = await meta()
     assert.equal(dinheiro(depois.realizado), dinheiro(antes + 100)); assert.equal(Number(depois.atingimento_percentual), Math.round((antes + 100) / 10 * 10) / 10)
   })
+
+  const tituloAberto = async (lado, chave, valor, emissao, vencimento, extra = {}) => {
+    const r = ok(await post(`/api/erp/titulos/${lado}`, { values: { [lado === 'receber' ? 'cliente_id' : 'fornecedor_id']: lado === 'receber' ? 2201 : 2202, descricao: chave, numero_documento: chave, valor_total: valor,
+      data_competencia: emissao, data_emissao: emissao, categoria_id: lado === 'receber' ? cat.receita : cat.adm, conta_financeira_id: 2201, parcelas: [{ data_vencimento: vencimento, valor }], ...extra } }, chave), 201)
+    return { id: Number(r.record.id), parcela: Number((await q(`SELECT id FROM erp.contas_${lado}_parcelas WHERE conta_${lado}_id=$1`, [r.record.id]))[0].id) }
+  }
+  const diferenca = (depois, antes) => Object.fromEntries(Object.keys(depois).map(k => [k, dinheiro(depois[k] - (antes[k] ?? 0))]))
+
+  await check('Cenário 57 — contas em atraso numa data passada: só o emitido até ela, com o que foi pago depois ainda em aberto', async () => {
+    for (const lado of ['receber', 'pagar']) {
+      const posicao = async ate => { const r = ok(await call(`/api/erp/relatorios/aging-${lado}?from=2026-01-01&to=${ate}`)).records
+        return { total: r.reduce((s, x) => s + Number(x.total), 0), vencido: r.reduce((s, x) => s + Number(x.vencido), 0) } }
+      const datas = ['2026-05-31', '2026-06-30', '2026-07-31']
+      const antes = Object.fromEntries(await Promise.all(datas.map(async d => [d, await posicao(d)])))
+      const mudou = async d => diferenca(await posicao(d), antes[d])
+      const velho = await tituloAberto(lado, `C57-V-${lado}`, 70, '2026-06-01', '2026-06-10')
+      await tituloAberto(lado, `C57-N-${lado}`, 300, '2026-07-05', '2026-08-20')
+      const pagar = (chave, valor, data) => post(`/api/erp/contas-${lado}-parcelas/${velho.parcela}/baixar`, { values: { valor, data_pagamento: data, conta_financeira_id: 2201 } }, `${chave}-${lado}`)
+      ok(await pagar('c57-a', 20, '2026-06-20'))
+      const resto = ok(await pagar('c57-b', 50, '2026-07-10'))
+      assert.deepEqual(await mudou('2026-05-31'), { total: 0, vencido: 0 }, 'nenhum dos dois existia')
+      assert.deepEqual(await mudou('2026-06-30'), { total: 50, vencido: 50 }, '70 − 20 pagos até junho; os 50 de julho ainda não')
+      assert.deepEqual(await mudou('2026-07-31'), { total: 300, vencido: 0 }, 'o velho foi quitado; o novo ainda vai vencer')
+      ok(await post(`/api/erp/pagamentos/${resto.payment.id}/estornar`, { motivo: 'Cenário 57' }, `c57-estorno-${lado}`))
+      assert.deepEqual(await mudou('2026-07-31'), { total: 350, vencido: 50 }, 'pagamento estornado não conta')
+    }
+  })
+
+  await check('Cenário 58 — previsões fora dos totais, dos dois lados, e mostradas em separado', async () => {
+    const resumo = async () => { const r = ok(await call('/api/erp/resumo')); return { receber: r.saldoReceber, pagar: r.saldoPagar, vencido: r.receberVencido, prevR: r.previsaoReceber, prevP: r.previsaoPagar } }
+    const gerencial = async () => { const r = ok(await call('/api/erp/resumo/profissional')); return { receber: Number(r.saldo_receber), pagar: Number(r.saldo_pagar), vencido: Number(r.receber_vencido), prevR: Number(r.previsao_receber), prevP: Number(r.previsao_pagar) } }
+    const painel = async previsoes => { const r = ok(await call(`/api/erp/dashboards/financeiro?from=2026-07-01&to=2026-07-31${previsoes ? '&includeForecast=true' : ''}`))
+      return Object.fromEntries((r.metrics ?? r.content.metrics).filter(m => m.key !== 'saldo' && m.key !== 'proximos').map(m => [m.key, m.value])) }
+    const posicao = async () => Object.fromEntries(ok(await call('/api/erp/relatorios/posicao-financeira?from=2026-07-01&to=2026-07-31')).records.map(r => [`${r.tipo}-${r.status}`, Number(r.saldo)]))
+    const ler = async () => [await resumo(), await gerencial(), await painel(false), await painel(true), await posicao()]
+    const antes = await ler()
+    await tituloAberto('receber', 'C58-R', 100, '2026-07-01', '2026-07-20', { tipo_lancamento: 'previsao' })
+    await tituloAberto('pagar', 'C58-P', 40, '2026-07-01', '2026-07-20', { tipo_lancamento: 'previsao' })
+    const depois = await ler(), mudou = depois.map((d, i) => diferenca(d, antes[i]))
+    const separado = { receber: 0, pagar: 0, vencido: 0, prevR: 100, prevP: 40 }
+    assert.deepEqual(mudou[0], separado); assert.deepEqual(mudou[1], separado)
+    assert.deepEqual(mudou[2], { receber: 0, pagar: 0, 'receber-vencido': 0, 'pagar-vencido': 0, 'previsoes-receber': 100, previsoes: 40 })
+    assert.deepEqual(mudou[3], { receber: 100, pagar: 40, 'receber-vencido': 100, 'pagar-vencido': 40, 'previsoes-receber': 100, previsoes: 40 }, 'ao marcar "Incluir previsões"')
+    assert.deepEqual(Object.fromEntries(Object.entries(mudou[4]).filter(([, v]) => v)), { 'receber-previsao': 100, 'pagar-previsao': 40 })
+    const lista = ok(await call('/api/erp/dashboards/financeiro/registros?source=receber&from=2026-07-01&to=2026-07-31&status=previsao&includeForecast=true'))
+    assert.ok(lista.records.some(r => r.label === 'C58-R'))
+  })
+
+  await check('Cenário 59 — conta inativa: transferência (entrada ou saída) e linha de extrato recusadas; repetir a já feita devolve a mesma', async () => {
+    const conta = Number(ok(await post('/api/erp/contas-financeiras', { values: { nome: 'Conta C59', tipo: 'banco', saldo_inicial: 50, data_saldo_inicial: '2026-08-01', status: 'ativo' } }), 201).record.id)
+    const transferir = (chave, de, para) => post('/api/erp/operacoes/transferencias-financeiras', { values: { data: '2026-08-28', conta_origem_id: de, conta_destino_id: para, valor: 1 } }, chave)
+    const feita = ok(await transferir('c59-ok', conta, 2201), 201).record.id
+    await q('UPDATE erp.contas_financeiras SET ativo=false WHERE id=$1', [conta])
+    recusa(await transferir('c59-sai', conta, 2201), /reative a conta/, 422); recusa(await transferir('c59-entra', 2201, conta), /reative a conta/, 422)
+    assert.equal(ok(await transferir('c59-ok', conta, 2201), 201).record.id, feita)
+    recusa(await post('/api/erp/operacoes/conciliacao-bancaria', { values: { conta_financeira_id: conta, data: '2026-08-28', tipo: 'credito', valor: 5, descricao: 'x' } }, 'c59-ext'), /inativa/, 422)
+    await q('UPDATE erp.contas_financeiras SET ativo=true WHERE id=$1', [conta])
+    ok(await transferir('c59-sai', conta, 2201), 201); ok(await transferir('c59-volta', 2201, conta), 201)
+  })
+
+  await check('Cenário 60 — repetir o recebimento no cartão com outro parcelamento é recusado', async () => {
+    const forma = Number((await q("SELECT id FROM erp.metodos_pagamento WHERE empresa_id=1 AND conta_maquininha_id=$1 ORDER BY id LIMIT 1", [maquininha]))[0].id)
+    const { parcela } = await tituloAberto('receber', 'C60', 300, '2026-08-01', '2026-08-20')
+    const baixar = n => post(`/api/erp/contas-receber-parcelas/${parcela}/baixar`, { values: { valor: 300, data_pagamento: '2026-08-10', metodo_pagamento_id: forma, parcelas_cartao: n } }, 'c60')
+    const id = ok(await baixar(3)).payment.id
+    assert.equal(ok(await baixar(3)).payment.id, id)
+    recusa(await baixar(6), /outro conteúdo/, 409)
+  })
+
+  await check('Cenário 61 — extrato: repetição diferente não altera a linha gravada, e o OFX avisa a identificação repetida com outro valor', async () => {
+    const linha = (values, conta = 2202) => post('/api/erp/operacoes/conciliacao-bancaria', { values: { conta_financeira_id: conta, data: '2026-08-28', tipo: 'credito', valor: 100, descricao: 'Pix original', ...values } }, 'c61')
+    const id = ok(await linha({}), 201).record.id
+    assert.equal(ok(await linha({}), 201).record.id, id)
+    for (const v of [{ valor: 501 }, { tipo: 'debito' }, { descricao: 'Segunda' }, { data: '2026-08-27' }, { contraparte: 'Outro' }]) recusa(await linha(v), /Nada foi alterado/, 409)
+    assert.deepEqual(await q("SELECT tipo, valor::text, descricao FROM erp.transacoes_bancarias WHERE id=$1", [id]), [{ tipo: 'credito', valor: '100.00', descricao: 'Pix original' }])
+    assert.notEqual(ok(await linha({}, 2201), 201).record.id, id, 'em outra conta é outra transação')
+    const ofx = linhas => `<OFX><BANKTRANLIST>${linhas.map(([f, v, m]) => `<STMTTRN><TRNTYPE>OTHER<DTPOSTED>20260828<TRNAMT>${v}<FITID>${f}<MEMO>${m}</STMTTRN>`).join('')}</BANKTRANLIST></OFX>`
+    const importar = async (nome, linhas) => ok(await post('/api/erp/bancos/importar-ofx', { accountId: 2202, fileName: nome, content: ofx(linhas), applyRules: false }), 201)
+    assert.equal((await importar('c61-a.ofx', [['C61-1', '100.00', 'Pix A']])).aviso, undefined)
+    const igual = await importar('c61-b.ofx', [['C61-1', '100.00', 'Pix A'], ['C61-2', '7.00', 'Novo']])
+    assert.deepEqual([igual.imported, igual.ignored, igual.aviso], [1, 1, undefined], 'repetida igual não gera aviso')
+    const outra = await importar('c61-c.ofx', [['C61-1', '-501.00', 'Pix B']])
+    assert.deepEqual([outra.imported, outra.ignored, outra.total_divergentes], [0, 1, 1])
+    assert.match(outra.aviso, /1 linha não entrou.*saída de R\$ 501,00.*já havia.*entrada de R\$ 100,00/)
+  })
 }

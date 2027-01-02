@@ -55,7 +55,7 @@ function toCsv(records: Record<string, unknown>[]) {
     const tenant = await resolveErpAccess(capability)
     if (!tenant) return erpFailure('Acesso negado.', 403)
     const requiresDurableOperation = ERP_STOCK_RESOURCES.has(resource) || resource === 'contratos' || resource === 'transferencias-financeiras' || resource === 'conciliar-transacao'
-    const idempotencyKey = readErpIdempotencyKey(request.headers, requiresDurableOperation) || `${resource}:${Date.now()}`
+    const idempotencyKey = readErpIdempotencyKey(request.headers, requiresDurableOperation) || `${resource}:${crypto.randomUUID()}`
     const record = ERP_STOCK_RESOURCES.has(resource)
       ? await createStockOperation({ tenantId: tenant.tenantId, actorId: tenant.sharedUserId, resource, values: body.values || {}, idempotencyKey })
       : await createManagementOperation({ tenantId: tenant.tenantId, actorId: tenant.sharedUserId, resource, values: body.values || {}, idempotencyKey })

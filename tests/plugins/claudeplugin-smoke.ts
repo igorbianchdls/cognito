@@ -29,7 +29,7 @@ const execution: ExecutionDependencies = {
   reserve:async(_p,tool,_c,integration)=>{audit.push({tool,integration});return randomUUID()},
   finish:async()=>undefined,
   queries:({
-    overview:async()=>({saldoReceber:1,saldoPagar:2,receberVencido:0,vendasRascunho:3,comprasAbertas:4,clientesAtivos:5}),
+    overview:async()=>({saldoReceber:1,saldoPagar:2,receberVencido:0,previsaoReceber:0,previsaoPagar:0,vendasRascunho:3,comprasAbertas:4,clientesAtivos:5}),
     page:async(_id:number,_type:string,input:{page?:number;pageSize?:number})=>({records:[{id:'1',nome:'Produto'}],total:1,page:input.page||1,pageSize:input.pageSize||20}),
   } as Partial<ExecutionDependencies['queries']>) as ExecutionDependencies['queries'],
   actions:{

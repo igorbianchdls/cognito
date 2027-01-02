@@ -241,6 +241,15 @@ export async function listManagementOperation(tenantId: number, resource: string
   throw new ErpDomainError('NOT_FOUND', 'Módulo gerencial desconhecido.', 404)
 }
 
+/** CB-04: dinheiro só se move em conta ativa. A trava impede que a conta seja desativada no meio da operação. */
+async function requireActiveAccounts(client: Parameters<typeof assertErpPeriodOpen>[0], tenantId: number, ids: number[]) {
+  const { rows } = await client.query(
+    `SELECT id FROM erp.contas_financeiras WHERE empresa_id = $1 AND id = ANY($2::bigint[]) AND ativo AND excluido_em IS NULL ORDER BY id FOR SHARE`, [tenantId, ids])
+  if (rows.length !== new Set(ids).size) throw new ErpDomainError('VALIDATION_ERROR', ids.length > 1
+    ? 'Escolha duas contas financeiras ativas. Para retirar o saldo de uma conta inativa, reative a conta, transfira e desative de novo.'
+    : 'Conta financeira inválida ou inativa.')
+}
+
 export async function createManagementOperation(input: ActorInput & {
   resource: string
   values: Record<string, unknown>
@@ -274,6 +283,23 @@ export async function createManagementOperation(input: ActorInput & {
       exigirRegra(validarDataExtrato({ data: transactionDate, hoje: erpToday() }))
       const type = String(input.values.tipo || 'credito')
       if (!['credito', 'debito'].includes(type)) throw new ErpDomainError('VALIDATION_ERROR', 'Tipo de transação inválido.')
+      const description = requiredText(input.values.descricao, 'Descrição'), counterpart = optionalText(input.values.contraparte)
+      // CB-41: repetir a mesma identificação nesta conta devolve a linha já gravada só se ela for igual. Nunca altera a original.
+      const replay = async () => {
+        const row = (await client.query(
+          `SELECT id::text, status, data_transacao, tipo, valor, descricao, contraparte FROM erp.transacoes_bancarias
+           WHERE empresa_id = $1 AND conta_financeira_id = $2 AND identificador_externo = $3 AND excluido_em IS NULL`,
+          [input.tenantId, accountId, input.idempotencyKey])).rows[0]
+        if (!row) return null
+        if (databaseDateText(row.data_transacao) !== transactionDate || row.tipo !== type || Number(row.valor) !== Number(value)
+          || String(row.descricao || '') !== description || String(row.contraparte || '') !== String(counterpart || '')) {
+          throw new ErpDomainError('IDEMPOTENCY_CONFLICT', 'Esta identificação já foi usada em outra transação do extrato. Nada foi alterado.', 409)
+        }
+        return { id: row.id, status: row.status }
+      }
+      const saved = await replay()
+      if (saved) return saved
+      await requireActiveAccounts(client, input.tenantId, [accountId])
       const transaction = await client.query(
         `INSERT INTO erp.transacoes_bancarias
            (empresa_id, conta_financeira_id, identificador_externo, data_transacao, tipo,
@@ -281,12 +307,12 @@ export async function createManagementOperation(input: ActorInput & {
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
          ON CONFLICT (empresa_id, conta_financeira_id, identificador_externo)
            WHERE identificador_externo IS NOT NULL AND excluido_em IS NULL
-         DO UPDATE SET descricao = EXCLUDED.descricao
+         DO NOTHING
          RETURNING id::text, status`,
         [input.tenantId, accountId, input.idempotencyKey, transactionDate, type, value,
-          requiredText(input.values.descricao, 'Descrição'), optionalText(input.values.contraparte), input.actorId],
+          description, counterpart, input.actorId],
       )
-      return transaction.rows[0]
+      return transaction.rows[0] ?? await replay()
     }
     if (input.resource === 'conciliar-transacao') {
       const transactionId = requiredId(input.values.transacao_bancaria_id, 'Transação bancária')
@@ -374,6 +400,7 @@ export async function createManagementOperation(input: ActorInput & {
         }
         return row
       }
+      await requireActiveAccounts(client, input.tenantId, [originId, destinationId])
       const created = await client.query(
         `INSERT INTO erp.transferencias_financeiras
            (empresa_id, conta_origem_id, conta_destino_id, data_transferencia, valor,

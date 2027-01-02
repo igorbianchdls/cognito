@@ -77,7 +77,7 @@ const reports: Record<ReportId, ReportDefinition> = {
   },
   "aging-receber": {
     title: "Contas a receber por atraso",
-    description: "Saldo em aberto por cliente e faixa de atraso na data final do período.",
+    description: "Saldo em aberto por cliente e faixa de atraso na data final do período, contando títulos emitidos e recebimentos feitos até ela. Não inclui previsões.",
     currency: agingColumns,
     numeric: ["parcelas"],
     chartLabel: "cliente",
@@ -85,7 +85,7 @@ const reports: Record<ReportId, ReportDefinition> = {
   },
   "aging-pagar": {
     title: "Contas a pagar por atraso",
-    description: "Saldo em aberto por fornecedor e faixa de atraso na data final do período. Não inclui previsões.",
+    description: "Saldo em aberto por fornecedor e faixa de atraso na data final do período, contando títulos emitidos e pagamentos feitos até ela. Não inclui previsões.",
     currency: agingColumns,
     numeric: ["parcelas"],
     chartLabel: "fornecedor",
@@ -109,7 +109,7 @@ const reports: Record<ReportId, ReportDefinition> = {
   },
   "posicao-financeira": {
     title: "Posição financeira",
-    description: "Saldos de contas a pagar e receber agrupados por situação.",
+    description: "Saldos de contas a pagar e receber agrupados por situação. As previsões ficam em linhas separadas.",
     currency: ["saldo"],
     numeric: ["parcelas"],
     chartLabel: "status",
