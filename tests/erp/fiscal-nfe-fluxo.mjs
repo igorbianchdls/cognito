@@ -39,6 +39,7 @@ const tag=(xml,nome)=>new RegExp(`<${nome}>([^<]*)</${nome}>`).exec(xml)?.[1]
 
 // ---------------- código do ERP carregado sobre o Postgres em memória
 class LocalPool{constructor(config){assert.equal(new URL(config.connectionString).hostname,'127.0.0.1')}
+ on(){}
  async connect(){const previous=tail;let unlock,released=false;tail=new Promise(r=>{unlock=r});await previous
   return {async query(sql,params){return db.query(sql,params)},release(){if(!released){released=true;unlock()}}}}
  async end(){await tail}}

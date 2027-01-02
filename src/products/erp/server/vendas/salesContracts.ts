@@ -41,7 +41,7 @@ export async function changeSalesContractState(input: Actor & { id: number; expe
       while (next < today) {
         const version = (await client.query("SELECT periodicidade,vigencia_inicio FROM erp.contratos_vendas_versoes WHERE empresa_id=$1 AND contrato_id=$2 AND status='efetivada' AND vigencia_inicio<=$3::date AND (vigencia_fim IS NULL OR vigencia_fim>=$3::date) ORDER BY numero DESC LIMIT 1", [input.tenantId, input.id, next])).rows[0];
         if (!version || ++skipped > 10000) throw new ErpDomainError('INVALID_STATE', 'Confira a vigência do contrato antes de retomar.', 409);
-        next = nextCommercialCycle(next, String(version.periodicidade), day(version.vigencia_inicio));
+        next = nextCommercialCycle(next, String(version.periodicidade), cycleAnchor(row));
       }
       exigirRegra(validarVigenciaRetomada({ proximaGeracao: next, fim: row.data_fim ? day(row.data_fim) : null })); // CT-06
     }
@@ -57,6 +57,9 @@ const day = (value: unknown) =>
   value instanceof Date
     ? value.toISOString().slice(0, 10)
     : String(value).slice(0, 10);
+/** CT-14: os ciclos contam a partir da primeira venda do contrato; sem ela, do início. Vale também para as versões seguintes. */
+const cycleAnchor = (contract: Record<string, unknown>) =>
+  day(((contract.metadata as Record<string, unknown> | null)?.commercialRequest as Record<string, unknown> | undefined)?.data_primeira_venda || contract.data_inicio);
 export async function createSalesContract(
   client: SQLClient,
   input: Actor & { values: Record<string, unknown>; idempotencyKey: string },
@@ -383,7 +386,7 @@ export async function generateContractSales(input: Actor & { until?: string }) {
         await client.query('RELEASE SAVEPOINT contract_cycle');
         break;
       }
-      const next = nextCommercialCycle(start, String(v.periodicidade), day(v.vigencia_inicio)),
+      const next = nextCommercialCycle(start, String(v.periodicidade), cycleAnchor(c)),
         end = previousCommercialDay(next);
       if ((v.vigencia_fim && end > day(v.vigencia_fim)) || (c.data_fim && end > day(c.data_fim))) {
         skipped.push({
@@ -396,7 +399,7 @@ export async function generateContractSales(input: Actor & { until?: string }) {
       // CT-12 (antes no banco, BD-40): contrato ativo, ciclo dentro da versão e com a duração da periodicidade.
       exigirRegra(validarCicloContrato({ contratoAtivo: c.status === 'ativo', versaoEfetivada: v.status === 'efetivada',
         periodo: { inicio: start, fim: end }, vigencia: { inicio: day(v.vigencia_inicio), fim: v.vigencia_fim ? day(v.vigencia_fim) : null },
-        fimEsperado: previousCommercialDay(nextCommercialCycle(start, String(v.periodicidade), day(v.vigencia_inicio))),
+        fimEsperado: previousCommercialDay(nextCommercialCycle(start, String(v.periodicidade), cycleAnchor(c))),
         clienteDaVenda: String(c.cliente_id), clienteDoContrato: String(c.cliente_id) }));
       const key = `contrato:${c.id}:${start}`;
       const existing = await client.query(

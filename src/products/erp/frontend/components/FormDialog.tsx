@@ -11,7 +11,8 @@ import { cn } from '@/lib/utils'
 export { Dialog, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
 export function DialogContent({ className, ...props }: ComponentProps<typeof BaseContent>) {
-  return <BaseContent className={cn('erp-dialog', className)} {...props} />
+  // Janela mais alta que a tela (celular, notebook pequeno) rola por dentro; sem isso o botão de salvar ficava fora do alcance.
+  return <BaseContent className={cn('erp-dialog max-h-[calc(100dvh-1rem)] overflow-y-auto', className)} {...props} />
 }
 
 /** Rodapé da janela: o primeiro botão (Cancelar) fica à esquerda e os outros à direita. */

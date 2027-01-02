@@ -1,6 +1,6 @@
 // The person's companies with their category, and changing the category of the active company.
 import { Pool } from 'pg'
-import { buildPostgresPoolConfig } from '@/lib/postgres'
+import { buildPostgresPoolConfig, watchPool } from '@/lib/postgres'
 import { isCategoria, type Categoria } from '../shared/categorias'
 
 export type EmpresaDaPessoa = { id: number; nome: string; organizacao: string | null; categoria: Categoria }
@@ -8,7 +8,7 @@ export type EmpresaDaPessoa = { id: number; nome: string; organizacao: string | 
 let pool: InstanceType<typeof Pool> | undefined
 function getPool() {
   if (!process.env.SUPABASE_DB_URL) throw new Error('SUPABASE_DB_URL ausente')
-  pool ??= new Pool({ ...buildPostgresPoolConfig(process.env.SUPABASE_DB_URL), max: 3, connectionTimeoutMillis: 5000 })
+  pool ??= watchPool(new Pool({ ...buildPostgresPoolConfig(process.env.SUPABASE_DB_URL), max: 3, connectionTimeoutMillis: 5000 }))
   return pool
 }
 

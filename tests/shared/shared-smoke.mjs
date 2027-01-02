@@ -13,6 +13,7 @@ const root=resolve('.'),require=createRequire(import.meta.url),modules=new Map()
 let tail=Promise.resolve(),externalFailure=false,externalCalls=0,insideTransaction=false
 let onInvitationCreate=null,invitationResponseId="local_membership"
 class LocalPool{
+ on(){}
  async connect(){const previous=tail;let unlock;tail=new Promise(r=>{unlock=r});await previous
   return {async query(sql,params){if(sql==='BEGIN')insideTransaction=true;if(['COMMIT','ROLLBACK'].includes(sql))insideTransaction=false;try{return await db.query(sql,params)}catch(error){console.error('Local DB diagnostic:',error.code,error.message);throw error}},release(){unlock()}}
  }

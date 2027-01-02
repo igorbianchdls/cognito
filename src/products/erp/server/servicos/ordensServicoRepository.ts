@@ -180,6 +180,8 @@ export async function createServiceOrder(
       const total = lineTotal(item.quantidade,item.valor_unitario,item.desconto);
       normalizedItems.push({ ...item, total });
     }
+    if (input.values.previsao_entrega && input.values.previsao_entrega < input.values.data_inicio)
+      throw new ErpDomainError("VALIDATION_ERROR", "A previsão de entrega não pode ser antes do início da ordem.", 422);
     const subtotal = sumMoney(normalizedItems.map(item=>Number(item.total)));
     if (input.values.desconto > subtotal)
       throw new ErpDomainError(
@@ -362,6 +364,9 @@ export async function runServiceOrderAction(
     // OS-03 (regras/ordens-servico.ts → proximaSituacaoOS)
     const transition = proximaSituacaoOS(input.action, String(order.status));
     if (!transition.ok) exigirRegra(transition);
+    // OS-04: o cancelamento fica registrado com o motivo.
+    if (input.action === "cancelar" && (input.motivo?.trim().length ?? 0) < 3)
+      throw new ErpDomainError("VALIDATION_ERROR", "Informe o motivo do cancelamento da ordem.", 422);
     const next = transition.ok ? transition.proxima : '';
     const updated = await client.query(
       `UPDATE erp.ordens_servico SET status = $3,
@@ -415,7 +420,8 @@ async function convertQuoteWithClient(client:SQLClient,input:ActorInput&{quoteId
     ...quote,tipo_documento:'venda',venda_origem_id:input.quoteId,numero:undefined,chave_idempotencia:undefined,
     data_venda:erpToday(),data_competencia:erpToday(),previsao_entrega:quote.previsao_entrega?date(quote.previsao_entrega):null,
     itens:items.map(item=>({tipo:item.produto_id?'produto':'servico',item_id:item.produto_id||item.servico_id,descricao:item.descricao,quantidade:item.quantidade,valor_unitario:item.valor_unitario,desconto:item.desconto})),
-    parcelas:installments.map(row=>({numero_parcela:row.numero_parcela,descricao:row.descricao,data_vencimento:date(row.data_vencimento),valor:row.valor,conta_financeira_id:row.conta_financeira_id,metodo_pagamento_id:row.metodo_pagamento_id}))
+    // VD-63: a venda nasce com a data de hoje; a parcela do orçamento que já venceu passa a vencer hoje.
+    parcelas:installments.map(row=>({numero_parcela:row.numero_parcela,descricao:row.descricao,data_vencimento:[date(row.data_vencimento),erpToday()].sort()[1],valor:row.valor,conta_financeira_id:row.conta_financeira_id,metodo_pagamento_id:row.metodo_pagamento_id}))
   }});
   await client.query("UPDATE erp.vendas SET situacao='convertido',aprovada_em=coalesce(aprovada_em,now()),aprovada_por=coalesce(aprovada_por,$3),versao=versao+1,atualizado_por=$3 WHERE empresa_id=$1 AND id=$2",[input.tenantId,input.quoteId,input.actorId]);
   await client.query(`INSERT INTO erp.vendas_eventos (empresa_id,venda_id,evento,status_anterior,status_novo,versao,dados,criado_por) VALUES ($1,$2,'convertido_em_venda',$3,'convertido',$4,$5::jsonb,$6)`,[input.tenantId,input.quoteId,quote.situacao,Number(quote.versao)+1,json({venda_id:record.id}),input.actorId]);

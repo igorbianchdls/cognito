@@ -1,7 +1,7 @@
 // Conexão com o Postgres para os tokens de API e as rotas que usam o banco direto: como a pessoa (papel authenticated
 // com usuário e empresa do Clerk, para as regras de acesso valerem) ou como o servidor, só para o que já foi conferido.
 import { Pool } from 'pg'
-import { buildPostgresPoolConfig } from '@/lib/postgres'
+import { buildPostgresPoolConfig, watchPool } from '@/lib/postgres'
 
 export type Contexto = { userId: string; orgId: string }
 export type Db = { query<R = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<R[]> }
@@ -9,7 +9,7 @@ export type Db = { query<R = Record<string, unknown>>(sql: string, params?: unkn
 let pool: InstanceType<typeof Pool> | undefined
 export function getPool() {
   if (!process.env.SUPABASE_DB_URL) throw new Error('SUPABASE_DB_URL ausente')
-  pool ??= new Pool({ ...buildPostgresPoolConfig(process.env.SUPABASE_DB_URL), max: 4, connectionTimeoutMillis: 5000 })
+  pool ??= watchPool(new Pool({ ...buildPostgresPoolConfig(process.env.SUPABASE_DB_URL), max: 4, connectionTimeoutMillis: 5000 }))
   return pool
 }
 

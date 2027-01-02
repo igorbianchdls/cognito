@@ -16,6 +16,7 @@ let tail=Promise.resolve()
 process.env.SUPABASE_DB_URL='postgresql://postgres.abcdefghijklmnopqrst:local@127.0.0.1:5432/fictitious_only'
 
 class LocalPool{constructor(config){assert.equal(new URL(config.connectionString).hostname,'127.0.0.1')}
+ on(){}
  async connect(){const previous=tail;let unlock,released=false;tail=new Promise(r=>{unlock=r});await previous
   return {async query(sql,params){return db.query(sql,params)},release(){if(!released){released=true;unlock()}}}}
  async end(){await tail}}

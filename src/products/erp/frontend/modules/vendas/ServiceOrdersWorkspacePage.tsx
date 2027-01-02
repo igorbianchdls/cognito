@@ -6,6 +6,7 @@ import { ErpPagination } from '../../components/ErpPagination';
 import { ErpHistoryPanel } from '@/products/erp/frontend/components/ErpHistoryPanel';
 
 import { lineTotal, sumMoney } from '@/products/erp/shared/erpMoney';
+import { useErpPrompt } from '@/products/erp/frontend/components/ErpConfirmation';
 import { ErpMutation } from '@/products/erp/frontend/services/erpMutation';
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -109,6 +110,7 @@ const statusLabels: Record<string, string> = {
 
 export function ServiceOrdersWorkspacePage() {
   const canManage = useErpAccess().can("erp.vendas.gerenciar");
+  const promptAction = useErpPrompt();
   const [page,setPage]=useState(1);
   const [recordCount,setRecordCount]=useState(0);
   const [period,setPeriod]=useState(()=>erpClientMonthStart());
@@ -309,6 +311,17 @@ export function ServiceOrdersWorkspacePage() {
       | "gerar_orcamento"
       | "gerar_venda",
   ) {
+    let motivo: string | undefined;
+    if (action === "cancelar") {
+      const resposta = await promptAction({
+        title: "Cancelar ordem de serviço",
+        description: `A ordem ${record.numero} será cancelada. Uma ordem cancelada não pode ser reaberta.`,
+        inputLabel: "Motivo do cancelamento", defaultValue: "", type: "text", minimumLength: 3, maximum: 1000,
+        confirmLabel: "Cancelar ordem", destructive: true,
+      });
+      if (resposta === null) return;
+      motivo = resposta.trim();
+    }
     setLoading(true);
     setError(null);
     try {
@@ -316,7 +329,7 @@ export function ServiceOrdersWorkspacePage() {
         await fetch(`/api/erp/ordens-servico/${record.id}/acao`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action, expectedVersion: record.versao }),
+          body: JSON.stringify({ action, expectedVersion: record.versao, ...(motivo ? { motivo } : {}) }),
         }),
       );
       await load();

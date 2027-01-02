@@ -17,6 +17,7 @@ import {
 } from '@/products/erp/server/estoque/stockRepository'
 import { parseNfeXml } from '@/products/erp/server/fiscal/nfe/nfeParser'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
+import { discountAmount, lineTotal } from '@/products/erp/shared/erpMoney'
 import type { ErpEntityRecord } from '@/products/erp/shared/types'
 import { limparDocumento } from '@/products/erp/shared/cpfCnpj'
 import { assertCommercialReplay as assertOperationReplay, commercialRequest } from '../vendas/commercialIdempotency'
@@ -73,11 +74,12 @@ function normalizePurchaseItems(values: Record<string, unknown>): PurchaseItemIn
       throw new ErpDomainError('VALIDATION_ERROR', `Desconto percentual do item ${index + 1} inválido.`)
     }
 
-    const valorBruto = Number((quantidade * valorUnitario).toFixed(2))
+    // Conta em centavos exatos: em ponto flutuante, 21,625 × 34,12 dava um centavo a menos e o banco recusava a compra.
+    const valorBruto = lineTotal(quantidade, valorUnitario)
     const informedDiscount = item.valor_desconto == null || item.valor_desconto === ''
       ? null
       : money(item.valor_desconto)
-    const valorDesconto = informedDiscount ?? Number((valorBruto * ((percentual || 0) / 100)).toFixed(2))
+    const valorDesconto = informedDiscount ?? discountAmount(valorBruto, percentual || 0, 'percentual')
     if (valorDesconto > valorBruto) throw new ErpDomainError('VALIDATION_ERROR', `Desconto do item ${index + 1} supera o valor bruto.`)
 
     return {

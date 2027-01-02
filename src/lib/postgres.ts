@@ -228,13 +228,30 @@ export function buildPostgresPoolConfig(
   };
 }
 
+/**
+ * Sem estes ouvintes, uma conexao derrubada pelo banco (reinicio, pooler, rede) encerra o processo inteiro, com todos os
+ * pedidos dele. A consulta em andamento continua recebendo o erro; aqui so se evita a queda e se registra o motivo.
+ */
+type ConnectionEvents = {
+  on(event: "error", listener: (error: Error) => void): unknown;
+  on(event: "connect", listener: (client: ConnectionEvents) => void): unknown;
+};
+export function watchPool<T>(pool: T): T {
+  const report = (error: Error) =>
+    console.error(JSON.stringify({ scope: "postgres", code: "CONEXAO_PERDIDA", message: error.message }));
+  const events = pool as unknown as ConnectionEvents;
+  events.on("connect", (client) => { client.on("error", report); });
+  events.on("error", report);
+  return pool;
+}
+
 function getPool() {
   if (!process.env.SUPABASE_DB_URL) {
     throw new Error("SUPABASE_DB_URL não está configurada");
   }
 
   if (!pool) {
-    pool = new Pool(buildPostgresPoolConfig(process.env.SUPABASE_DB_URL));
+    pool = watchPool(new Pool(buildPostgresPoolConfig(process.env.SUPABASE_DB_URL)));
   }
 
   return pool;

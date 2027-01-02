@@ -1,5 +1,5 @@
 import { Pool } from 'pg'
-import { buildPostgresPoolConfig } from '@/lib/postgres'
+import { buildPostgresPoolConfig, watchPool } from '@/lib/postgres'
 import { PluginError } from './contracts'
 
 let pool: InstanceType<typeof Pool> | undefined
@@ -7,8 +7,8 @@ let pool: InstanceType<typeof Pool> | undefined
 export async function pluginQuery<Row>(sql: string, params: unknown[]): Promise<Row[]> {
   if (!pool) {
     if (!process.env.SUPABASE_DB_URL) throw new PluginError('CONFIGURATION_REQUIRED','Configure a conexão do banco.',503)
-    pool = new Pool({ ...buildPostgresPoolConfig(process.env.SUPABASE_DB_URL),
-      connectionTimeoutMillis:5000, query_timeout:10000, statement_timeout:10000 })
+    pool = watchPool(new Pool({ ...buildPostgresPoolConfig(process.env.SUPABASE_DB_URL),
+      connectionTimeoutMillis:5000, query_timeout:10000, statement_timeout:10000 }))
   }
   return (await pool.query(sql,params)).rows as Row[]
 }

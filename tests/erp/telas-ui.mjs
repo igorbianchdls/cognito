@@ -878,6 +878,17 @@ try {
         await foto('celular-' + nome)
       }
       assert.deepEqual(largas, [], 'telas mais largas que o celular')
+      // A janela de receber é mais alta que o celular: precisa rolar até o botão de confirmar.
+      const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
+      await postApi('/api/erp/titulos/receber', { values: { cliente_id: 101, descricao: 'Receber no celular', valor_total: 30, data_competencia: hoje, data_emissao: hoje, categoria_id: 102, parcelas: [{ data_vencimento: hoje, valor: 30 }] } }, 'telas-celular')
+      await ir('/erp/financeiro/contas-a-receber')
+      await p.getByRole('row', { name: /Receber no celular/ }).first().getByRole('button', { name: 'Ações' }).click()
+      await p.getByRole('menuitem', { name: 'Receber' }).click()
+      const confirmar = p.getByRole('dialog').getByRole('button', { name: 'Confirmar recebimento' })
+      await confirmar.scrollIntoViewIfNeeded()
+      const caixa = await confirmar.boundingBox(), altura = await p.evaluate(() => innerHeight)
+      assert.ok(caixa.y >= 0 && caixa.y + caixa.height <= altura, `Confirmar recebimento fora da tela: ${caixa.y} de ${altura}`)
+      await foto('celular-receber')
     } finally { await ctx.close() }
   })
 

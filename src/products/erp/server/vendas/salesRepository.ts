@@ -344,6 +344,9 @@ export async function confirmErpSale(input: ConfirmSaleInput): Promise<ConfirmEr
     )
     const sale = saleResult.rows[0] as SaleRow | undefined
     if (!sale) throw new ErpDomainError('VALIDATION_ERROR', 'Venda não encontrada.')
+    // Pedido repetido (clique duplo, resposta que não chegou): a venda já saiu confirmada, e ninguém a alterou.
+    if (input.expectedVersion !== undefined && sale.status === 'confirmada' && Number(saleResult.rows[0].versao) !== input.expectedVersion)
+      throw new ErpDomainError('VERSION_CONFLICT', 'Esta venda já está confirmada. Atualize a tela para ver a situação atual.', 409, undefined, 'refresh')
     if(input.expectedVersion !== undefined)exigirRegra(conferirVersao({atual:Number(saleResult.rows[0].versao),esperada:input.expectedVersion,documento:'Esta venda'}))
     exigirRegra(validarConfirmacaoFinanceira({ tipoDocumento: String(sale.tipo_documento || 'venda') })) // VD-08 (antes também no banco, BD-42)
     return runErpSystemEffects(client, 'erp.vendas.gerenciar', () => confirmLockedSale(client, input, sale))

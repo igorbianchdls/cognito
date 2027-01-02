@@ -35,5 +35,5 @@ Caminhos relativos a `src/products/erp/server/`. Legenda no [README](README.md).
 | # | Regra | Onde | Mensagem | Teste |
 |---|---|---|---|---|
 | CO-30 | Orçamento anual por categoria e mês; valores positivos (o tipo da categoria define se soma ou subtrai); versão antiga é recusada. | `contabilidade/budget.ts` → `saveBudget()` | "Valores do orçamento são positivos …" / "O orçamento foi alterado por outra pessoa. …" | ❌ |
-| CO-31 | Meta de vendas por vendedor e mês (AAAA-MM), maior que zero. | `contabilidade/budget.ts` → `saveSalesGoal()` | "Informe o mês da meta (AAAA-MM)." / "A meta deve ser maior que zero." | ❌ |
+| CO-31 | Meta de vendas por vendedor e mês (AAAA-MM), maior que zero. O vendido desconta as devoluções, no mês da venda. | `contabilidade/budget.ts` → `saveSalesGoal()`, `salesGoalsReport()`; `vendas/sellerDashboard.ts` | "Informe o mês da meta (AAAA-MM)." / "A meta deve ser maior que zero." | 🧪 cenário 56 |
 | CO-32 | "Orçado × realizado" usa o ano do início e acumula até o mês do fim. | `relatorios/financialReports.ts` | — | ❌ |
