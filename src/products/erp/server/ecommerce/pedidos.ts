@@ -11,6 +11,7 @@ import { lerXmlGuardado } from '../fiscal/nfe/xmlNotas'
 import { comAcesso, lerCanal, type Canal } from './canais'
 import { conectorDe } from './canais/registro'
 import { ErroCanal, type EnderecoCanal, type NotaCanal, type PedidoCanal, type TaxasCanal } from './canais/tipos'
+import { linkDaNota } from './linkNota'
 import { avisarNotaFalhou, limparNotaFalhou } from './avisoNota'
 import { mudarEntrega } from './expedicao'
 import { esperaMs, mensagemDe } from './falhas'
@@ -61,6 +62,8 @@ export async function agirNoPedido(empresa: number, pessoa: number, id: number, 
   if (canal.situacao === 'conectado') await receberPedido(empresa, canal, l.externo_id).catch(() => undefined)
   const erro = await processarPedido(empresa, pessoa, canal, id)
   if (erro) throw new ErpDomainError('INVALID_STATE', erro, 409)
+  // Se o canal recusar de novo pelo mesmo motivo, o aviso volta a aparecer.
+  if (acao === 'reenviar_nota') await runQuery(`UPDATE erp.canais_pedidos SET dados = dados || '{"aviso": null}'::jsonb WHERE empresa_id = $1 AND id = $2`, [empresa, id])
   const [depois] = await runQuery('SELECT id::text, situacao, venda_id::text, erro FROM erp.canais_pedidos WHERE empresa_id = $1 AND id = $2', [empresa, id])
   return depois
 }
@@ -258,7 +261,7 @@ async function notaDaVenda(empresa: number, venda: number): Promise<NotaCanal | 
   if (!n || n.ambiente === 'homologacao') return null
   const xml = await lerXmlGuardado(null, empresa, n.id, 'nfe_autorizada', n.chave_acesso)
   if (!xml) return null
-  return { chave: n.chave_acesso, numero: n.numero, serie: n.serie, emitida_em: new Date(n.emitida_em).toISOString(), valor: Number(n.valor_total), valor_produtos: Number(n.valor_produtos), cfop: /<CFOP>(\d{4})<\/CFOP>/.exec(xml)?.[1] ?? '', xml, cnpj: n.chave_acesso.slice(6, 20) }
+  return { chave: n.chave_acesso, numero: n.numero, serie: n.serie, emitida_em: new Date(n.emitida_em).toISOString(), valor: Number(n.valor_total), valor_produtos: Number(n.valor_produtos), cfop: /<CFOP>(\d{4})<\/CFOP>/.exec(xml)?.[1] ?? '', xml, cnpj: n.chave_acesso.slice(6, 20), link: linkDaNota(empresa, Number(n.id)) }
 }
 
 /** Pedidos com algo a fazer: a importar, com nota ou rastreio para enviar, com envio marcado no canal, ou com erro na hora de tentar de novo. */

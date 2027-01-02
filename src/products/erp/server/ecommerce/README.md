@@ -12,6 +12,7 @@ Lojas e marketplaces ligados à empresa: o pedido vira venda, o estoque e o pre�
 | `avisos.ts` | Webhooks (`/api/public/canais/<plataforma>`): confere a assinatura e só guarda o sinal; o dado é sempre buscado no canal |
 | `privacidade.ts` | Pedidos da LGPD repassados pela loja: apaga a cópia dos dados do comprador na hora e avisa a empresa no pedido |
 | `avisoNota.ts` | Nota automática que não saiu vira aviso no pedido |
+| `linkNota.ts` | Link assinado do XML da NF-e (`/api/public/canais/nota-xml/<token>`, vale 1 ano) para a loja que recebe um endereço em vez do arquivo (Nuvemshop) |
 | `rotina.ts` | O que roda a cada minuto por loja (chamada pelo relógio) e os problemas que vão para o sino |
 | `canais/` | Um conector por plataforma com o contrato de `tipos.ts`; `http.ts` tem o que é comum |
 
@@ -24,6 +25,8 @@ Regras que não são óbvias:
 - O estoque enviado é disponível (físico − reservado) − pedidos ainda não importados ou parados como rascunho − reserva de segurança. Kit conta pelos componentes. Anúncio do centro do canal (Full, FBA) nunca é alterado.
 - Pedido anterior à data de "Importar pedidos feitos a partir de" fica como ignorado.
 - Nota de homologação nunca vai para o canal.
+- O link do XML abre sem login. Deixa de valer se a nota for cancelada ou se os dados do comprador forem apagados (LGPD), e todos os links caem se `INBOX_CREDENTIAL_KEY` mudar.
+- Pedido que a Shopee dividiu em pacotes: o envio é combinado pacote a pacote e as etiquetas saem num PDF só. Com transportadoras diferentes, é no painel dela.
 
 ## Ativar cada plataforma
 
@@ -37,7 +40,7 @@ Todas usam `INBOX_CREDENTIAL_KEY`, que a produção já tem. O `<site>` abaixo �
 |---|---|---|
 | Nuvemshop | `NUVEMSHOP_APP_ID`, `NUVEMSHOP_APP_SECRET` | App com o endereço de retorno e permissões de pedidos (ler, escrever), produtos (ler, escrever), clientes (ler) e logística de pedidos. Os avisos são registrados sozinhos ao conectar, menos os três da LGPD (`store/redact`, `customers/redact`, `customers/data_request`): informe no painel o endereço de avisos nos três |
 | Mercado Livre | `MERCADOLIVRE_APP_ID`, `MERCADOLIVRE_APP_SECRET` | Endereço de retorno, acesso offline, endereço de avisos com os tópicos `orders_v2`, `items` e `shipments` |
-| Shopee | `SHOPEE_PARTNER_ID`, `SHOPEE_PARTNER_KEY` (`SHOPEE_API_URL` para o ambiente de teste) | Domínio do retorno liberado e endereço de push com os avisos de pedido e de autorização |
+| Shopee | `SHOPEE_PARTNER_ID`, `SHOPEE_PARTNER_KEY`, `SHOPEE_PUSH_KEY` (a Push Partner Key, que assina os avisos: sem ela, eles podem ser recusados) (`SHOPEE_API_URL` para o ambiente de teste) | Domínio do retorno liberado e endereço de push com os avisos de pedido e de autorização |
 | Amazon | `AMAZON_SP_APP_ID`, `AMAZON_LWA_CLIENT_ID`, `AMAZON_LWA_CLIENT_SECRET` (`AMAZON_SP_RASCUNHO=1` enquanto o app não foi publicado) | Endereço de retorno e as funções Inventory and Order Tracking, Product Listing, Finance and Accounting e, restritas, Tax Invoicing e Direct-to-Consumer Shipping (dados do comprador). Sem avisos: o Otto consulta a cada 5 minutos |
 
 ## Testes
