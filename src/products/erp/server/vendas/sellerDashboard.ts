@@ -7,6 +7,8 @@ import { ErpDomainError } from '../../shared/erpErrors'
 
 type Row = Record<string, unknown>
 const round = (value: number) => Math.round(value * 100) / 100
+// CO-31: a meta desconta a devolução, no mês da venda.
+const returnedValue = (saleId: string) => `coalesce((SELECT sum(d.valor_total) FROM erp.devolucoes d WHERE d.empresa_id = $1 AND d.venda_id = ${saleId}), 0)`
 export const sellerDashboardSchema = z.object({
   mes: z.string().regex(/^\d{4}-\d{2}$/, 'Mês inválido.').optional(),
   vendedor_id: z.coerce.number().int().positive().optional(),
@@ -34,7 +36,7 @@ export async function sellerDashboard(company: number, input: z.infer<typeof sel
   const mine = me?.id ? sellers.find(seller => String(seller.id) === String(me.id)) : undefined
   const sellerId = input.vendedor_id ? String(input.vendedor_id) : mine ? String(mine.id) : null
   const ranking = await runQuery<Row>(`WITH vendido AS (
-      SELECT v.vendedor_id, sum(v.total) AS total, count(*) AS vendas FROM erp.vendas v
+      SELECT v.vendedor_id, sum(v.total - ${returnedValue('v.id')}) AS total, count(*) AS vendas FROM erp.vendas v
       WHERE v.empresa_id = $1 AND v.excluido_em IS NULL AND v.tipo_documento = 'venda' AND v.status = 'confirmada' AND v.vendedor_id IS NOT NULL
         AND v.data_venda >= $2::date AND v.data_venda < ($2::date + interval '1 month') GROUP BY 1),
     comissao AS (SELECT c.vendedor_id, sum(c.valor) AS prevista, sum(c.valor_pago) AS paga FROM erp.comissoes_lancamentos c
@@ -56,7 +58,7 @@ export async function sellerDashboard(company: number, input: z.infer<typeof sel
       count(*) FILTER (WHERE tipo_documento = 'orcamento' AND status = 'rascunho' AND (validade_em IS NULL OR validade_em >= erp.hoje())) AS orcamentos_abertos,
       coalesce(sum(total) FILTER (WHERE tipo_documento = 'orcamento' AND status = 'rascunho' AND (validade_em IS NULL OR validade_em >= erp.hoje())), 0) AS valor_orcamentos
     FROM erp.vendas WHERE empresa_id = $1 AND vendedor_id = $2 AND excluido_em IS NULL`, [company, sellerId])
-  const daily = await runQuery<Row>(`SELECT data_venda::text AS data, sum(total) AS total, count(*) AS vendas FROM erp.vendas
+  const daily = await runQuery<Row>(`SELECT data_venda::text AS data, sum(total - ${returnedValue('vendas.id')}) AS total, count(*) AS vendas FROM erp.vendas
     WHERE empresa_id = $1 AND vendedor_id = $2 AND excluido_em IS NULL AND tipo_documento = 'venda' AND status = 'confirmada'
       AND data_venda >= $3::date AND data_venda < ($3::date + interval '1 month') GROUP BY 1 ORDER BY 1`, [company, sellerId, start])
   const recent = await runQuery<Row>(`SELECT v.id::text, v.numero, v.data_venda::text AS data_venda, v.total, v.status, v.tipo_documento, coalesce(c.nome, v.cliente_snapshot->>'nome') AS cliente

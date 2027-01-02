@@ -129,18 +129,17 @@ export async function saveSalesGoal(input: Actor & { values: { vendedor_id?: num
 }
 
 // Atingimento das metas: vendas confirmadas (total, sem orçamentos) por vendedor e mês contra a meta.
+
+/** Meta × vendido. As devoluções saem do mês da venda, como nos relatórios de vendas (CO-31). */
 export async function salesGoalsReport(tenantId: number, from: string, to: string) {
   return runQuery(
-    `WITH metas AS (
-       SELECT m.id, m.vendedor_id, m.mes, m.valor FROM erp.metas_vendas m WHERE m.empresa_id = $1 AND m.mes BETWEEN date_trunc('month', $2::date) AND $3::date
-     )
-     SELECT to_char(m.mes, 'YYYY-MM') AS mes, coalesce(v.nome, 'Empresa (todos)') AS vendedor, m.valor AS meta,
-       coalesce((SELECT sum(s.total) FROM erp.vendas s WHERE s.empresa_id = $1 AND s.excluido_em IS NULL AND s.tipo_documento <> 'orcamento'
+    `SELECT to_char(m.mes, 'YYYY-MM') AS mes, coalesce(v.nome, 'Empresa (todos)') AS vendedor, m.valor AS meta,
+       vendido.valor::numeric(18,2) AS realizado, round(vendido.valor / m.valor * 100, 1) AS atingimento_percentual
+     FROM erp.metas_vendas m LEFT JOIN erp.entidades v ON v.empresa_id = $1 AND v.id = m.vendedor_id
+     CROSS JOIN LATERAL (SELECT coalesce(sum(s.total - coalesce((SELECT sum(d.valor_total) FROM erp.devolucoes d WHERE d.empresa_id = $1 AND d.venda_id = s.id), 0)), 0) AS valor
+       FROM erp.vendas s WHERE s.empresa_id = $1 AND s.excluido_em IS NULL AND s.tipo_documento <> 'orcamento'
          AND s.status NOT IN ('rascunho', 'cancelada', 'cancelado') AND date_trunc('month', s.data_venda) = m.mes
-         AND (m.vendedor_id IS NULL OR s.vendedor_id = m.vendedor_id)), 0)::numeric(18,2) AS realizado,
-       round(coalesce((SELECT sum(s.total) FROM erp.vendas s WHERE s.empresa_id = $1 AND s.excluido_em IS NULL AND s.tipo_documento <> 'orcamento'
-         AND s.status NOT IN ('rascunho', 'cancelada', 'cancelado') AND date_trunc('month', s.data_venda) = m.mes
-         AND (m.vendedor_id IS NULL OR s.vendedor_id = m.vendedor_id)), 0) / m.valor * 100, 1) AS atingimento_percentual
-     FROM metas m LEFT JOIN erp.entidades v ON v.empresa_id = $1 AND v.id = m.vendedor_id
+         AND (m.vendedor_id IS NULL OR s.vendedor_id = m.vendedor_id)) vendido
+     WHERE m.empresa_id = $1 AND m.mes BETWEEN date_trunc('month', $2::date) AND $3::date
      ORDER BY m.mes, vendedor`, [tenantId, from, to])
 }

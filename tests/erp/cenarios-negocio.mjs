@@ -784,4 +784,50 @@ export async function cenariosNegocio({ check, call, db, assert }) {
     recusa(await post('/api/erp/comissoes/regras', { values: { nome: 'C53', percentual: 5, vigencia_inicio: '2026-08-10', vigencia_fim: '2026-08-01' } }, 'c53-a'), /vigencia.fim/, 422)
     recusa(await post('/api/erp/metas-vendas', { values: { mes: '2026-13', valor: 100 } }, 'c53-b'), /mês da meta/, 422)
   })
+
+  await check('Cenário 54 — mês fechado: a venda ainda é entregue e a compra recebida com estoque de hoje; valores, datas e cancelamento seguem travados', async () => {
+    const compra = Number(ok(await post('/api/erp/compras', { values: { fornecedor_id: 2202, data_compra: '2026-03-10', categoria_id: cat.compras, conta_financeira_id: 2201, local_estoque_id: 2201, tipo_movimento: 'compra', gera_financeiro: true,
+      itens: [{ produto_id: 2201, quantidade: 4, valor_unitario: 30 }], parcelas: [{ data_vencimento: '2026-04-10', valor: 120 }] } }, 'c54-compra'), 201).record.id)
+    ok(await post(`/api/erp/compras/${compra}/confirmar`, { values: {} }))
+    const item = Number((await q('SELECT id FROM erp.compras_itens WHERE compra_id=$1', [compra]))[0].id)
+    const receber = (chave, quantidade) => post(`/api/erp/compras/${compra}/receber`, { items: [{ item_id: item, quantidade }] }, chave)
+    ok(await receber('c54-r1', 2))
+    const vender = async chave => { const id = await venda(chave, { data_venda: '2026-03-12', itens: [{ tipo: 'produto', item_id: 2201, quantidade: 1, valor_unitario: 90 }], parcelas: [{ data_vencimento: '2026-04-12', valor: 90 }] })
+      ok(await acaoVenda(id, 'confirmar', entregarDepois)); return id }
+    const entregue = await vender('c54-v1'), parada = await vender('c54-v2')
+    const fechamento = ok(await post('/api/erp/fechamentos', { modulo: 'todos', periodo_inicio: '2026-03-01', periodo_fim: '2026-03-31', motivo: 'Fechamento de março' }))
+    const dreAntes = await dre('2026-03-01', '2026-03-31')
+    const { fisica } = await deposito(2201)
+    ok(await receber('c54-r2', 2)); ok(await acaoVenda(entregue, 'atender'))
+    assert.equal((await deposito(2201)).fisica, fisica + 1)
+    assert.equal((await q('SELECT status FROM erp.compras WHERE id=$1', [compra]))[0].status, 'recebida')
+    assert.equal((await q('SELECT atendimento_status AS s FROM erp.vendas WHERE id=$1', [entregue]))[0].s, 'atendido')
+    assert.deepEqual(await dre('2026-03-01', '2026-03-31'), dreAntes, 'o resultado do mês fechado não muda')
+    recusa(await acaoVenda(parada, 'cancelar'), /PERIOD_CLOSED|fechado/, 409)
+    for (const [sql, id] of [["UPDATE erp.vendas SET observacoes='x', atendimento_status='atendido' WHERE id=$1", parada], ["UPDATE erp.vendas_itens SET quantidade_atendida=1, descricao='x' WHERE venda_id=$1", parada], ["UPDATE erp.compras SET status='confirmada' WHERE id=$1", compra]])
+      await assert.rejects(q(sql, [id]), /fechado/)
+    ok(await call('/api/erp/fechamentos', { method: 'PATCH', body: { id: Number(fechamento.record.id), motivo: 'Fim do cenário' } }))
+  })
+
+  await check('Cenário 55 — contrato com início no dia 1º e primeira venda no dia 31: uma venda por mês, no último dia', async () => {
+    const contrato = Number(ok(await post('/api/erp/operacoes/contratos', { values: { cliente_id: 2201, numero: 'CT-C55', descricao: 'Ciclo pela primeira venda', servico_id: 2101, quantidade: 1, valor_unitario: 10,
+      data_inicio: '2026-01-01', data_primeira_venda: '2026-01-31', periodicidade: 'mensal', dia_vencimento: 10, categoria_id: cat.receita } }, 'c55'), 201).record.id)
+    ok(await post('/api/erp/contratos/processar', { ate: '2026-04-30' }))
+    assert.deepEqual((await q('SELECT competencia::text AS c FROM erp.contratos_vendas_geracoes WHERE contrato_id=$1 ORDER BY 1', [contrato])).map(r => r.c), ['2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30'])
+    const [{ versao }] = await q('SELECT versao FROM erp.contratos_vendas WHERE id=$1', [contrato])
+    ok(await call(`/api/erp/contratos/${contrato}`, { method: 'PATCH', body: { action: 'encerrar', expectedVersion: Number(versao), motivo: 'Fim do cenário' } }))
+  })
+
+  await check('Cenário 56 — meta de vendas: a devolução sai do vendido, no mês da venda', async () => {
+    const meta = async () => { const [m] = ok(await call('/api/erp/metas-vendas?inicio=2026-08-01&fim=2026-08-31')).records.filter(r => r.vendedor.startsWith('Empresa')); return m }
+    ok(await post('/api/erp/metas-vendas', { values: { mes: '2026-08', valor: 1000 } }, 'c56-meta'))
+    const antes = Number((await meta()).realizado)
+    const id = await venda('c56', { itens: [{ tipo: 'servico', item_id: 2201, quantidade: 2, valor_unitario: 100 }], parcelas: [{ data_vencimento: '2026-09-05', valor: 200 }] })
+    ok(await acaoVenda(id, 'confirmar'))
+    assert.equal(dinheiro((await meta()).realizado), dinheiro(antes + 200))
+    const item = Number((await q('SELECT id FROM erp.vendas_itens WHERE venda_id=$1', [id]))[0].id)
+    ok(await post(`/api/erp/vendas/${id}/devolucoes`, { values: { data_devolucao: '2026-09-01', tratamento: 'abater', motivo: 'Cliente devolveu', itens: [{ venda_item_id: item, quantidade: 1 }] } }, 'c56-dev'), 201)
+    const depois = await meta()
+    assert.equal(dinheiro(depois.realizado), dinheiro(antes + 100)); assert.equal(Number(depois.atingimento_percentual), Math.round((antes + 100) / 10 * 10) / 10)
+  })
 }

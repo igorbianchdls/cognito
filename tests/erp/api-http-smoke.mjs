@@ -675,12 +675,12 @@ try {
     const copied=await call('/api/erp/orcamentos-financeiros',{method:'POST',body:{values:{ano:2027,nome:'Base 2026 +10%',copiar_realizado_de:2026,reajuste_percentual:10}}})
     assert.equal(copied.status,201,JSON.stringify(copied.data));assert(copied.data.linhas>0)
     assert.equal((await call('/api/erp/orcamentos-financeiros',{method:'POST',body:{values:{ano:2026,nome:'Orçamento 2026'}}})).status,409)
-    // Metas: geral de outubro e atingimento pelas vendas confirmadas.
+    // Metas: geral de outubro e atingimento pelas vendas confirmadas menos as devoluções (CO-31).
     assert.equal((await call('/api/erp/metas-vendas',{method:'POST',body:{values:{mes:'2026-10',valor:1000}}})).status,201)
     assert.equal((await call('/api/erp/metas-vendas',{method:'POST',body:{values:{mes:'2026-10',valor:2000}}})).status,201)
     const goals=(await call('/api/erp/metas-vendas?inicio=2026-01-01&fim=2026-12-31')).data.records
     const october=goals.find(g=>g.mes==='2026-10'&&g.vendedor==='Empresa (todos)');assert.equal(Number(october.meta),2000)
-    const sold=Number((await db.query("SELECT coalesce(sum(total),0) v FROM erp.vendas WHERE empresa_id=1 AND excluido_em IS NULL AND tipo_documento<>'orcamento' AND status NOT IN ('rascunho','cancelada','cancelado') AND date_trunc('month',data_venda)='2026-10-01'")).rows[0].v)
+    const sold=Number((await db.query("SELECT coalesce(sum(total-coalesce((SELECT sum(d.valor_total) FROM erp.devolucoes d WHERE d.empresa_id=1 AND d.venda_id=vendas.id),0)),0) v FROM erp.vendas WHERE empresa_id=1 AND excluido_em IS NULL AND tipo_documento<>'orcamento' AND status NOT IN ('rascunho','cancelada','cancelado') AND date_trunc('month',data_venda)='2026-10-01'")).rows[0].v)
     assert.equal(Number(october.realizado),sold)
     return {cmv,metaOutubro:2000}
   })
