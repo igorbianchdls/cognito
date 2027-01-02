@@ -94,6 +94,12 @@ export async function operationSnapshot(tenantId:number,proposal:Proposal,client
     const accounts=await query(`SELECT * FROM erp.contas_financeiras WHERE empresa_id=$1 AND id=$2 AND ativo AND excluido_em IS NULL${client?' FOR SHARE':''}`,[tenantId,proposal.dados.conta_financeira_id])
     if(!accounts[0])throw new PluginError('INVALID_REFERENCE','Escolha uma conta financeira ativa desta empresa.')
     related.push(accounts[0])
+    if(proposal.dados.metodo_pagamento_id){
+      const methods=await query(`SELECT * FROM erp.metodos_pagamento WHERE empresa_id=$1 AND id=$2 AND ativo AND excluido_em IS NULL${client?' FOR SHARE':''}`,[tenantId,proposal.dados.metodo_pagamento_id])
+      if(!methods[0])throw new PluginError('INVALID_REFERENCE','Escolha uma forma de pagamento ativa desta empresa (buscar_apoio tipo formas-pagamento).')
+      if(proposal.tipo==='receber_parcela'&&methods[0].conta_maquininha_id&&Number(methods[0].conta_maquininha_id)!==Number(accounts[0].id))throw new PluginError('INVALID_REFERENCE','Esta forma é de cartão: o recebimento entra na conta da maquininha. Informe essa conta ou escolha outra forma.')
+      related.push(methods[0])
+    }
     contaFinanceira={id:String(accounts[0].id),nome:String(accounts[0].nome)}
   }
   let resumoExclusao:OperationSnapshot['resumo_exclusao']

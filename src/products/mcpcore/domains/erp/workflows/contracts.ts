@@ -12,7 +12,8 @@ export const workflowInputs = {
     transacao_bancaria_id: describe(id, 'ID da movimentação retornado por consultar_conciliacoes.'),
     pagamento_id: describe(id.optional(), 'ID do pagamento sugerido; informe pagamento ou transferência, nunca ambos.'),
     transferencia_financeira_id: describe(id.optional(), 'ID da transferência sugerida, em lugar de pagamento_id.'),
-  }).strict().refine(input => Boolean(input.pagamento_id) !== Boolean(input.transferencia_financeira_id), 'Escolha pagamento ou transferência.'),
+    adiantamento_id: describe(id.optional(), 'ID do adiantamento sugerido, em lugar de pagamento_id.'),
+  }).strict().refine(input => [input.pagamento_id, input.transferencia_financeira_id, input.adiantamento_id].filter(Boolean).length === 1, 'Escolha um só: pagamento, transferência ou adiantamento.'),
   classificacao: z.object({ itens: describe(z.array(classificationItem).min(1).max(50).refine(items => new Set(items.map(item => item.registro_id)).size === items.length, 'Não repita títulos.'), 'Um ou até 50 títulos, cada um com sua categoria selecionada.') }).strict(),
   notas: z.object({ venda_ids: describe(z.array(id).min(1).max(50).refine(ids => new Set(ids).size === ids.length, 'Não repita vendas.'), 'IDs das vendas elegíveis, até 50, selecionadas e revisadas. Não informar números comerciais.') }).strict(),
 }

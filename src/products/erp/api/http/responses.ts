@@ -35,9 +35,16 @@ function validationMessage(error: ZodError) {
 }
 export { ErpDomainError } from '../../shared/erpErrors'
 
+/** O caractere nulo não é texto e o banco não o grava: recusa dizendo o campo. */
+function rejectNullCharacter(value: unknown, field = '') {
+  if (typeof value === 'string' ? value.includes('\u0000') : false) throw new ErpDomainError('VALIDATION_ERROR', `O texto${field ? ` de ${readable(field)}` : ''} tem um caractere inválido. Apague e digite de novo.`, 422)
+  if (value && typeof value === 'object') for (const [key, item] of Object.entries(value)) rejectNullCharacter(item, Array.isArray(value) ? field : key)
+}
+
 export async function parseErpBody<TSchema extends ZodTypeAny>(request: Request, schema: TSchema): Promise<output<TSchema>> {
   let body: unknown
   try { body = await request.json() } catch { throw new ErpDomainError('INVALID_JSON', 'Envie um corpo JSON válido.', 400) }
+  rejectNullCharacter(body)
   const parsed = schema.safeParse(body)
   if (!parsed.success) throw new ErpDomainError('VALIDATION_ERROR', validationMessage(parsed.error), 422, validationDetails(parsed.error))
   return parsed.data as output<TSchema>

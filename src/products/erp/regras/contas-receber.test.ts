@@ -15,7 +15,7 @@ test('CR-12: valor acima do saldo é recusado com valor e saldo na mensagem (cas
   assert.equal(resultado.ok, false)
   if (!resultado.ok) {
     assert.equal(resultado.regra, 'CR-12')
-    assert.equal(resultado.mensagem, 'O valor (R$ 9999.00) passa do saldo em aberto da parcela (R$ 698.00).')
+    assert.equal(resultado.mensagem, 'O valor (R$ 9999,00) passa do saldo em aberto da parcela (R$ 698,00).')
     assert.deepEqual(resultado.detalhes, { valor: 9999, saldo: 698 })
   }
 })

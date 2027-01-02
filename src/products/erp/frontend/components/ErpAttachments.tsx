@@ -114,7 +114,7 @@ export function ErpPaymentReceipts({ payments, canManage }: {
   return <div className="grid gap-2">
     <label className="flex items-center gap-2 text-sm"><span className="text-gray-600">Comprovantes da baixa</span>
       <select aria-label="Baixa" className="h-9 rounded-md border border-[#dfdfdc] bg-white px-2 text-sm" value={selected} onChange={event => setSelected(event.target.value)}>
-        {options.map(payment => <option key={payment.id} value={String(payment.id)}>{payment.data_pagamento || ''} · parcela {payment.numero_parcela ?? '-'}{payment.estornado_em ? ' (estornada)' : ''}</option>)}
+        {options.map(payment => <option key={payment.id} value={String(payment.id)}>{payment.data_pagamento ? payment.data_pagamento.split('-').reverse().join('/') : ''} · parcela {payment.numero_parcela ?? '-'}{payment.estornado_em ? ' (estornada)' : ''}</option>)}
       </select>
     </label>
     {selected ? <ErpAttachments key={selected} documento="pagamento" registroId={selected} canManage={canManage} title="Comprovantes" /> : null}

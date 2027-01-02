@@ -80,7 +80,7 @@ export const proposalSchema = z.discriminatedUnion('tipo', [
     .refine(d=>d.tratamento!=='reembolso'||(d.categoria_id&&d.data_vencimento),'Reembolso exige categoria e vencimento.')}).strict(),
   z.object({tipo:z.literal('cancelar_venda'),dados:z.object({registro_id:z.number().int().positive(),motivo:z.string().trim().min(3).max(1000),somente_restante:z.boolean().optional().describe('true cancela só o que ainda não foi entregue de uma venda entregue em parte.')}).strict()}).strict(),
   ...(['receber_parcela','pagar_parcela'] as const).map(tipo=>z.object({tipo:z.literal(tipo),dados:z.object({registro_id:z.number().int().positive(),
-    valor:money.refine(v=>v>0),data_pagamento:requiredDate,conta_financeira_id:z.number().int().positive()}).strict()}).strict()),
+    valor:money.refine(v=>v>0),data_pagamento:requiredDate,conta_financeira_id:z.number().int().positive(),metodo_pagamento_id:z.number().int().positive().optional()}).strict()}).strict()),
   z.object({tipo:z.literal('estornar_pagamento'),dados:z.object({registro_id:z.number().int().positive(),motivo:z.string().trim().min(3).max(1000)}).strict()}).strict(),
 ])
 export type Proposal = z.infer<typeof proposalSchema>

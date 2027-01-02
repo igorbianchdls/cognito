@@ -1,10 +1,11 @@
 import { runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
 import { assertErpPeriodOpen } from '@/products/erp/server/contabilidade/periodRepository'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
-import { decimalNumber, decimalText, scaledDecimal } from '@/products/erp/shared/erpMoney'
+import { decimalNumber, decimalText, requireCents, scaledDecimal } from '@/products/erp/shared/erpMoney'
 import { exigirRegra } from '@/products/erp/server/core/exigirRegra'
 import { erpToday } from '@/products/erp/server/core/businessDate'
 import { validarDataBaixa } from '@/products/erp/regras/contas-receber'
+import { releaseReconciledMovement } from './reconciliationLinks'
 import { lockInstallments } from './installmentLock'
 import { requireOperationKey } from '@/products/erp/server/financeiro/settlementIdentity'
 
@@ -17,11 +18,11 @@ function side(value: unknown): Side {
 }
 function id(value: unknown, label: string) {
   const parsed = Number(value)
-  if (!Number.isSafeInteger(parsed) || parsed <= 0) throw new ErpDomainError('INVALID_REFERENCE', `${label} invalido.`)
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) throw new ErpDomainError('INVALID_REFERENCE', `${label} inválido.`)
   return parsed
 }
 function optionalId(value: unknown) {
-  return value == null || value === '' ? null : id(value, 'Referencia')
+  return value == null || value === '' ? null : id(value, 'Referência')
 }
 function text(value: unknown, label: string) {
   const result = String(value ?? '').trim()
@@ -32,16 +33,18 @@ function date(value: unknown, label: string) {
   const result = String(value ?? '')
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(result)
   if (!match || new Date(`${result}T12:00:00Z`).toISOString().slice(0, 10) !== result) {
-    throw new ErpDomainError('INVALID_DATE', `${label} invalida.`)
+    throw new ErpDomainError('INVALID_DATE', `${label} inválida.`)
   }
+  if (result < '2000-01-01' || result > '2100-12-31') throw new ErpDomainError('INVALID_DATE', `Confira o ano: ${label.toLowerCase()} ${result.split('-').reverse().join('/')}.`)
   return result
 }
 function databaseDate(value: unknown) {
   return value instanceof Date ? value.toISOString().slice(0, 10) : String(value ?? '').slice(0, 10)
 }
 function money(value: unknown, label = 'Valor', positive = true) {
+  requireCents(value)
   const cents = scaledDecimal(value, 2)
-  if ((positive && cents <= BigInt(0)) || (!positive && cents < BigInt(0))) throw new ErpDomainError('INVALID_AMOUNT', `${label} invalido.`)
+  if ((positive && cents <= BigInt(0)) || (!positive && cents < BigInt(0))) throw new ErpDomainError('INVALID_AMOUNT', `${label} inválido.`)
   return decimalNumber(decimalText(cents))
 }
 function stable(value: unknown): unknown {
@@ -174,6 +177,8 @@ export async function createAdvance(input: ActorInput & { idempotencyKey?: strin
   const movementType = String(input.values.tipo || 'constituicao')
   if (!['constituicao', 'devolucao', 'reversao'].includes(movementType)) throw new ErpDomainError('VALIDATION_ERROR', 'Tipo de adiantamento inválido.')
   const movementDate = date(input.values.data_movimento, 'Data do movimento')
+  // CR-19: dinheiro que ainda não entrou ou saiu não é adiantamento.
+  exigirRegra(validarDataBaixa({ data: movementDate, hoje: erpToday() }))
   return withTransaction(async (client) => {
     await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'financeiro', date: movementDate })
     const values = {
@@ -184,6 +189,8 @@ export async function createAdvance(input: ActorInput & { idempotencyKey?: strin
       data_credito: input.values.data_credito ? date(input.values.data_credito, 'Data do crédito') : null,
       valor: money(input.values.valor), motivo: text(input.values.motivo, 'Motivo'), chave_idempotencia: key,
     }
+    // CR-22: a linha do extrato ligada ao movimento revertido volta a pendente.
+    if (movementType === 'reversao' && values.reversao_de_id) await releaseReconciledMovement(client, { ...input, column: 'adiantamento_id', id: values.reversao_de_id })
     const resultId = await registerIdempotent(client, input.tenantId, 'adiantamentos', values)
     const result = await client.query(`SELECT id::text, tipo, lado, valor, data_movimento FROM erp.adiantamentos WHERE empresa_id=$1 AND id=$2`, [input.tenantId, resultId])
     return result.rows[0]
@@ -193,6 +200,7 @@ export async function createAdvance(input: ActorInput & { idempotencyKey?: strin
 export async function applyAdvance(input: ActorInput & { idempotencyKey?: string; values: Record<string, unknown> }) {
   const key = requireOperationKey(input.idempotencyKey || input.values.chave_idempotencia)
   const applicationDate = date(input.values.data_aplicacao, 'Data da aplicação')
+  exigirRegra(validarDataBaixa({ data: applicationDate, hoje: erpToday() }))
   return withTransaction(async (client) => {
     await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'financeiro', date: applicationDate })
     const financialSide = side(input.values.lado)
@@ -217,6 +225,7 @@ export async function reverseAdvanceApplication(input: ActorInput & { applicatio
     const original = originalResult.rows[0]
     if (!original || original.reversao_de_id) throw new ErpDomainError('NOT_FOUND', 'Aplicação original não encontrada.', 404)
     const applicationDate = date(input.values.data_aplicacao, 'Data da reversão')
+    exigirRegra(validarDataBaixa({ data: applicationDate, hoje: erpToday() }))
     await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'financeiro', date: applicationDate })
     const resultId = await registerIdempotent(client, input.tenantId, 'adiantamentos_aplicacoes', {
       adiantamento_id: original.adiantamento_id, conta_receber_parcela_id: original.conta_receber_parcela_id,
@@ -264,6 +273,13 @@ export async function replaceFinancialAllocations(input: ActorInput & { financia
     await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'financeiro', date: databaseDate(title.rows[0].data_competencia) })
     const total = allocations.reduce((sum, item) => sum + scaledDecimal(item.valor, 2), BigInt(0))
     if (allocations.length && total !== scaledDecimal(title.rows[0].valor_total, 2)) throw new ErpDomainError('VALIDATION_ERROR', 'O rateio precisa distribuir integralmente o valor do título.')
+    // CO-02: a mesma regra do título, categoria do lado certo e sem subcategorias.
+    const categoryIds = [...new Set(allocations.map(item => optionalId(item.categoria_id)).filter((value): value is number => value !== null))]
+    if (categoryIds.length) {
+      const valid = await client.query(`SELECT count(*)::int AS total FROM erp.categorias c WHERE c.empresa_id=$1 AND c.id=ANY($2::bigint[]) AND c.ativo AND c.excluido_em IS NULL AND c.tipo=$3
+        AND NOT EXISTS(SELECT 1 FROM erp.categorias f WHERE f.empresa_id=$1 AND f.categoria_pai_id=c.id AND f.ativo AND f.excluido_em IS NULL)`, [input.tenantId, categoryIds, input.financialSide === 'receber' ? 'receita' : 'despesa'])
+      if (Number(valid.rows[0]?.total) !== categoryIds.length) throw new ErpDomainError('VALIDATION_ERROR', `Escolha no rateio só categorias de ${input.financialSide === 'receber' ? 'receita' : 'despesa'}, ativas e sem subcategorias.`)
+    }
     await client.query(`UPDATE erp.rateios_financeiros SET excluido_em=now(),atualizado_por=$3 WHERE empresa_id=$1 AND conta_${input.financialSide}_id=$2 AND excluido_em IS NULL`, [input.tenantId, input.titleId, input.actorId])
     for (const allocation of allocations) {
       await client.query(`INSERT INTO erp.rateios_financeiros(empresa_id,tipo,conta_${input.financialSide}_id,categoria_id,centro_custo_id,valor,percentual,observacoes,criado_por,atualizado_por) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9)`, [input.tenantId, input.financialSide, input.titleId, optionalId(allocation.categoria_id), optionalId(allocation.centro_custo_id), money(allocation.valor), allocation.percentual == null ? null : money(allocation.percentual, 'Percentual', false), String(allocation.observacoes || '') || null, input.actorId])
@@ -329,7 +345,7 @@ export async function createRenegotiation(input: ActorInput & { idempotencyKey?:
     const existing = await client.query(`SELECT status FROM erp.renegociacoes WHERE empresa_id=$1 AND id=$2`, [input.tenantId, agreementId])
     if (existing.rows[0]?.status !== 'rascunho') return { id: agreementId, status: existing.rows[0]?.status }
     const links = await client.query(`SELECT count(*)::int total FROM erp.renegociacoes_parcelas WHERE empresa_id=$1 AND renegociacao_id=$2`, [input.tenantId, agreementId])
-    if (Number(links.rows[0]?.total) > 0) throw new ErpDomainError('OPERATION_UNCERTAIN', 'O acordo esta incompleto e precisa de revisão.', 409)
+    if (Number(links.rows[0]?.total) > 0) throw new ErpDomainError('OPERATION_UNCERTAIN', 'O acordo está incompleto e precisa de revisão.', 409)
     for (const [index, row] of origin.rows.entries()) await client.query(`INSERT INTO erp.renegociacoes_parcelas(empresa_id,renegociacao_id,papel,conta_${table}_parcela_id,valor,ordem) VALUES($1,$2,'origem',$3,$4,$5)`, [input.tenantId, agreementId, row.id, row.saldo, index + 1])
     const titleResult = await client.query(`INSERT INTO erp.contas_${table}(empresa_id,${financialSide === 'receber' ? 'cliente_id' : 'fornecedor_id'},descricao,numero_documento,data_competencia,data_emissao,valor_total,status,origem${financialSide === 'pagar' ? ',tipo_lancamento,efetivado_em' : ''},renegociacao_origem_id,criado_por,atualizado_por) VALUES($1,$2,$3,$4,$5,$5,$6,'aberto','api'${financialSide === 'pagar' ? ",'efetivo',now()" : ''},$7,$8,$8) RETURNING id`, [input.tenantId, entityId, `Renegociação ${number}`, number, agreementDate, decimalNumber(decimalText(destinationTotal)), agreementId, input.actorId])
     const titleId = titleResult.rows[0].id

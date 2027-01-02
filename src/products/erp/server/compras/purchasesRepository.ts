@@ -66,10 +66,10 @@ function normalizePurchaseItems(values: Record<string, unknown>): PurchaseItemIn
     const percentual = item.percentual_desconto == null || item.percentual_desconto === ''
       ? null
       : Number(String(item.percentual_desconto).replace(',', '.'))
-    if (!Number.isFinite(quantidade) || quantidade <= 0) throw new ErpDomainError('VALIDATION_ERROR', `Quantidade do item ${index + 1} invalida.`)
-    if (!Number.isFinite(valorUnitario) || valorUnitario < 0) throw new ErpDomainError('VALIDATION_ERROR', `Valor unitário do item ${index + 1} invalido.`)
+    if (!Number.isFinite(quantidade) || quantidade <= 0) throw new ErpDomainError('VALIDATION_ERROR', `Quantidade do item ${index + 1} inválida.`)
+    if (!Number.isFinite(valorUnitario) || valorUnitario < 0) throw new ErpDomainError('VALIDATION_ERROR', `Valor unitário do item ${index + 1} inválido.`)
     if (percentual != null && (!Number.isFinite(percentual) || percentual < 0 || percentual > 100)) {
-      throw new ErpDomainError('VALIDATION_ERROR', `Desconto percentual do item ${index + 1} invalido.`)
+      throw new ErpDomainError('VALIDATION_ERROR', `Desconto percentual do item ${index + 1} inválido.`)
     }
 
     const valorBruto = Number((quantidade * valorUnitario).toFixed(2))
@@ -96,11 +96,11 @@ function normalizePurchaseItems(values: Record<string, unknown>): PurchaseItemIn
 }
 function validatePurchaseInstallments(purchase: PurchaseRow, installments: NormalizedInstallment[]) {
   for (const installment of installments) {
-    if (!dateText(installment.dataVencimento)) throw new ErpDomainError('VALIDATION_ERROR', `Vencimento da parcela ${installment.numeroParcela} invalido.`)
-    if (money(installment.valor) <= 0) throw new ErpDomainError('VALIDATION_ERROR', `Valor da parcela ${installment.numeroParcela} invalido.`)
+    if (!dateText(installment.dataVencimento)) throw new ErpDomainError('VALIDATION_ERROR', `Vencimento da parcela ${installment.numeroParcela} inválido.`)
+    if (money(installment.valor) <= 0) throw new ErpDomainError('VALIDATION_ERROR', `Valor da parcela ${installment.numeroParcela} inválido.`)
   }
   // GE-11, GE-12 (regras/geral.ts)
-  exigirRegra(validarParcelas({ valores: installments.map(i => i.valor), numeros: installments.map(i => i.numeroParcela), total: money(purchase.total), documento: 'da compra' }))
+  exigirRegra(validarParcelas({ valores: installments.map(i => i.valor), numeros: installments.map(i => i.numeroParcela), vencimentos: installments.map(i => i.dataVencimento), total: money(purchase.total), documento: 'da compra' }))
   return installments
 }
 function normalizePurchaseInstallments(purchase: PurchaseRow): NormalizedInstallment[] {
@@ -110,8 +110,8 @@ function normalizePurchaseInstallments(purchase: PurchaseRow): NormalizedInstall
       const item = installment as Record<string, unknown>
       const value = positiveMoney(item.valor)
       const dueDate = dateText(item.data_vencimento)
-      if (!value) throw new ErpDomainError('VALIDATION_ERROR', `Valor da parcela ${index + 1} invalido.`)
-      if (!dueDate) throw new ErpDomainError('VALIDATION_ERROR', `Vencimento da parcela ${index + 1} invalido.`)
+      if (!value) throw new ErpDomainError('VALIDATION_ERROR', `Valor da parcela ${index + 1} inválido.`)
+      if (!dueDate) throw new ErpDomainError('VALIDATION_ERROR', `Vencimento da parcela ${index + 1} inválido.`)
 
       return {
         numeroParcela: Number(item.numero_parcela || index + 1),

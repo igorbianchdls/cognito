@@ -200,7 +200,7 @@ export function normalizedIdempotencyKey(value: unknown) {
 }
 export function numericId(value: unknown, label: string) {
   const parsed = Number(value)
-  if (!Number.isInteger(parsed) || parsed <= 0) throw new ErpDomainError('VALIDATION_ERROR', `${label} invalido.`)
+  if (!Number.isInteger(parsed) || parsed <= 0) throw new ErpDomainError('VALIDATION_ERROR', `${label} inválido.`)
   return parsed
 }
 export function optionalNumericId(value: unknown) {

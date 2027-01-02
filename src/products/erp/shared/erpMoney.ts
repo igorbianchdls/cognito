@@ -39,6 +39,13 @@ export function paymentTotal(principal: ErpDecimal, interest: ErpDecimal, fine: 
     - scaledDecimal(discount, 2) + (side === 'pagar' ? BigInt(1) : -BigInt(1)) * scaledDecimal(fee, 2)
   return decimalNumber(decimalText(cents))
 }
+/** Valor em reais digitado por alguém: no máximo 2 casas. Arredondar em silêncio gravaria um valor diferente do informado.
+ * Sobras de ponto flutuante (0.1 + 0.2) não contam como casa a mais. */
+export function requireCents(value: unknown): void {
+  if (value === undefined || value === null || value === '') return
+  const number = Number(String(value).trim().replace(',', '.'))
+  if (Number.isFinite(number) && Math.abs(number * 100 - Math.round(number * 100)) > 1e-4) throw new ErpDomainError('INVALID_AMOUNT', 'Informe o valor com no máximo 2 casas decimais (centavos).')
+}
 /** Total do item em reais: quantidade (4 casas) × preço unitário (4 casas, como é gravado), arredondado uma vez
  * para centavos (meio para cima), menos o desconto do item. */
 export function lineTotal(quantity: ErpDecimal, unitPrice: ErpDecimal, discount: ErpDecimal = 0): number {

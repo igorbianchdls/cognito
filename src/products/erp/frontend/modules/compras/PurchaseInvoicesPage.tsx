@@ -34,7 +34,7 @@ const numeric = (root: ParentNode, tag: string) => Number(textOf(root, tag) || 0
 function parseNfeXml(xml: string): ParsedInvoice {
   const document = new DOMParser().parseFromString(xml, 'application/xml')
   const parserError = document.querySelector('parsererror')
-  if (parserError) throw new Error('O arquivo XML esta inválido.')
+  if (parserError) throw new Error('O arquivo XML está inválido.')
   const info = document.querySelector('infNFe')
   if (!info) throw new Error('O arquivo não contem uma NF-e valida.')
   const issuer = info.querySelector('emit')

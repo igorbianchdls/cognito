@@ -38,6 +38,9 @@ export function normalizeErpError(error: unknown): ErpDomainError {
       if (/periodo.*fechado|período.*fechado/i.test(source.message || '')) return new ErpDomainError('PERIOD_CLOSED', revisada || 'O período está fechado. Reabra-o antes de alterar esta operação.', 409)
       return new ErpDomainError('BUSINESS_RULE_VIOLATION', revisada || 'Os dados não atendem às regras desta operação. Confira valores, vínculos e situação do documento.', 422)
     }
+    // Caractere nulo ou texto fora do UTF-8, que o banco não grava.
+    case '22021': case '22P05':
+      return new ErpDomainError('VALIDATION_ERROR', 'O texto tem um caractere inválido. Apague e digite de novo.', 422)
     case '42501':
       return new ErpDomainError('ACCESS_DENIED', 'Você não tem permissão para esta operação.', 403)
     case '57014':

@@ -7,7 +7,7 @@ export const erpIdempotencyKeySchema = z.string().trim().min(1).max(200).regex(/
 export const erpDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
   const date = new Date(value + 'T12:00:00Z')
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
-}, 'Data inválida.')
+}, 'Data inválida.').refine(value => value >= '1900-01-01' && value <= '2100-12-31', 'Confira o ano da data.')
 export const erpMoneySchema = z.union([z.string().min(1), z.number().finite()]).transform((value, ctx) => {
   try { return nonNegativeDecimal(value) } catch { ctx.addIssue({ code: 'custom', message: 'Valor monetário inválido.' }); return z.NEVER }
 })

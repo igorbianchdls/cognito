@@ -328,7 +328,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
         body: JSON.stringify({ accountId: ofxAccountId, fileName: ofxFile.name, content: await ofxFile.text() }),
       })
       const result = await parseResponse<{ imported?: number; ignored?: number }>(response)
-      setSuccess(`${result.imported || 0} transacao(oes) importada(s); ${result.ignored || 0} ignorada(s).`)
+      setSuccess(`${result.imported || 0} transação(ões) importada(s); ${result.ignored || 0} ignorada(s).`)
       setOfxOpen(false)
       setOfxFile(null)
       await load()

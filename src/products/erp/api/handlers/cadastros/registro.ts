@@ -1,4 +1,5 @@
 import { withErpHttp } from '@/products/erp/api/http/handler'
+import { assertKnownFields } from '@/products/erp/server/cadastros/knownFields'
 import { erpFailure } from "@/products/erp/api/http/responses"
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
@@ -31,6 +32,7 @@ const deleteSchema = z.object({ expectedVersion: erpVersionSchema }).strict()
   if (!tenant) return erpFailure('Acesso negado.', 403)
   try {
     const body = await parseErpBody(request, updateSchema)
+    assertKnownFields(entityId, body.values)
     const record = await updateErpEntityRecord({ tenantId: tenant.tenantId, actorId: tenant.sharedUserId,
       entityId, id, values: body.values, expectedVersion: body.expectedVersion })
     return NextResponse.json({ record })

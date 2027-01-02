@@ -1,5 +1,5 @@
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
-import { decimalText, scaledDecimal } from '@/products/erp/shared/erpMoney'
+import { decimalText, requireCents, scaledDecimal } from '@/products/erp/shared/erpMoney'
 import { erpDateSchema, erpIdempotencyKeySchema } from '@/products/erp/shared/erpTransport'
 
 export function settlementIdentity(side: 'receber' | 'pagar', installmentId: string | number, values: Record<string, unknown>) {
@@ -7,6 +7,7 @@ export function settlementIdentity(side: 'receber' | 'pagar', installmentId: str
     const value = values[key]
     if (value === undefined || value === null || value === '') return fallback
     if (/^-/.test(String(value).trim())) throw new ErpDomainError('INVALID_AMOUNT', 'O valor não pode ser negativo.')
+    requireCents(value)
     return decimalText(scaledDecimal(value, 2))
   }
   const id = (key: string) => {

@@ -99,7 +99,7 @@ try{
  })
  await passo('venda: NF-e emitida pela tela, com carta de correção e cancelamento',async()=>{
   const cliente=ok(await api('/api/erp/clientes',{method:'POST',body:JSON.stringify({values:{nome:'Loja da Tela Ltda',documento:'11222333000181',tipo_pessoa:'juridica',email:'loja@example.invalid',indicador_inscricao_estadual:'contribuinte',inscricao_estadual:'0321418140',cep:'50010000',logradouro:'Rua A',numero:'10',bairro:'Centro',cidade:'Recife',uf:'PE'}})}),'cliente').record
-  const produto=ok(await api('/api/erp/produtos',{method:'POST',body:JSON.stringify({values:{nome:'Cadeira da tela',sku:'CAD-T',preco_venda:250,controla_estoque:'nao',unidade_medida:'UN',ncm:'94017100',origem:'0',cfop:'5102',csosn:'102'}})}),'produto').record
+  const produto=ok(await api('/api/erp/produtos',{method:'POST',body:JSON.stringify({values:{nome:'Cadeira da tela',sku:'CAD-T',preco:250,controla_estoque:'nao',unidade_medida:'UN',ncm:'94017100',origem:'0',cfop:'5102',csosn:'102'}})}),'produto').record
   const v=ok(await api('/api/erp/vendas',{method:'POST',headers:{'Idempotency-Key':randomUUID()},body:JSON.stringify({values:{cliente_id:Number(cliente.id),data_venda:hoje,data_vencimento:hoje,categoria_id:102,conta_financeira_id:101,itens:[{tipo:'produto',item_id:Number(produto.id),quantidade:2,valor_unitario:250}]}})}),'venda').record
   ok(await api(`/api/erp/vendas/${v.id}/confirmar`,{method:'POST',body:JSON.stringify({values:{expectedVersion:Number(v.versao)}})}),'confirmar')
   await page.goto(base+'/erp/vendas/pedidos');await page.waitForLoadState('networkidle')

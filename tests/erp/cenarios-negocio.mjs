@@ -654,4 +654,100 @@ export async function cenariosNegocio({ check, call, db, assert }) {
     recusa(await fechar(futuro), /ainda não chegou/)
     assert.equal(ok(await fechar('2026-08')).total, 20)
   })
+
+  const financeiro = (operacao, chave, values) => post(`/api/erp/financeiro/${operacao}`, { values }, chave)
+  const estornarBaixa = (id, chave) => post(`/api/erp/pagamentos/${id}/estornar`, { motivo: 'Lançado errado' }, chave)
+  const importar = async (conta, linhas, arquivo) => post('/api/erp/bancos/importar-ofx', { accountId: conta, fileName: `${arquivo}.csv`, content: ['Data;Historico;Valor', ...linhas].join('\n'), format: 'csv',
+    mapping: { coluna_data: 'Data', coluna_descricao: 'Historico', coluna_valor: 'Valor', formato_data: 'dd/mm/aaaa', separador: ';' } })
+  const transacaoDe = async descricao => (await q('SELECT id::int, status FROM erp.transacoes_bancarias WHERE empresa_id=1 AND descricao=$1', [descricao]))[0]
+  const conciliar = (chave, values) => post('/api/erp/operacoes/conciliar-transacao', { values }, chave)
+  const desfazer = async descricao => ok(await post(`/api/erp/conciliacao/transacoes/${(await transacaoDe(descricao)).id}/desfazer`, {}))
+  const sugestoesDe = async descricao => { const { id } = await transacaoDe(descricao); return ok(await call('/api/erp/conciliacao/sugestoes')).records.filter(s => Number(s.transacao_id) === id) }
+  const receberAvulso = async (chave, valor, values = {}) => { ok(await baixarReceber(parcelaDe(await titulo('receber', chave, { descricao: chave, numero_documento: chave.toUpperCase(), valor_total: valor, parcelas: [{ data_vencimento: '2026-08-25', valor }] })), `${chave}-baixa`, { valor, data_pagamento: '2026-08-25', ...values })); return pagamentoDe(`${chave}-baixa`) }
+  const cartao = Number((await q("SELECT id FROM erp.metodos_pagamento WHERE empresa_id=1 AND nome='Crédito Cenários'"))[0].id)
+
+  await check('Cenário 40 — estornar recebimento no cartão cancela também a parcela da taxa', async () => {
+    const pagamento = await receberAvulso('c40', 200, { metodo_pagamento_id: cartao })
+    ok(await estornarBaixa(pagamento, 'c40-estorno'))
+    const taxa = await q("SELECT c.status, p.status AS parcela FROM erp.contas_pagar c JOIN erp.contas_pagar_parcelas p ON p.conta_pagar_id=c.id WHERE c.empresa_id=1 AND c.numero_documento=$1", [`CARTAO-${pagamento}`])
+    assert.deepEqual(taxa, [{ status: 'cancelado', parcela: 'cancelado' }])
+  })
+
+  await check('Cenário 41 — metade no cartão e metade no banco: a segunda baixa respeita a conta escolhida e não gera taxa', async () => {
+    const t = await titulo('receber', 'c41', { descricao: 'Cartão e banco', numero_documento: 'C41', valor_total: 100, parcelas: [{ data_vencimento: '2026-08-25', valor: 100 }] })
+    ok(await baixarReceber(parcelaDe(t), 'c41-cartao', { valor: 40, data_pagamento: '2026-08-25', metodo_pagamento_id: cartao }))
+    const [banco, maq] = [await saldo(2202), await saldo(maquininha)]
+    const resto = ok(await baixarReceber(parcelaDe(t), 'c41-banco', { valor: 60, data_pagamento: '2026-08-25', conta_financeira_id: 2202 }))
+    assert.equal(resto.cartao ?? null, null)
+    assert.deepEqual([dinheiro(await saldo(2202) - banco), dinheiro(await saldo(maquininha) - maq)], [60, 0])
+    for (const n of [0, 2.7, 25]) recusa(await baixarReceber(parcelaDe(await titulo('receber', `c41-${n}`, { descricao: 'x', numero_documento: `C41-${n}`, valor_total: 50, parcelas: [{ data_vencimento: '2026-08-25', valor: 50 }] })), `c41-b${n}`, { valor: 50, data_pagamento: '2026-08-25', metodo_pagamento_id: cartao, parcelas_cartao: n }), /parcelas/)
+  })
+
+  const adiantar = (chave, values) => financeiro('adiantamentos', chave, { lado: 'receber', tipo: 'constituicao', entidade_id: 2201, conta_financeira_id: 2201, valor: 70, data_movimento: '2026-08-26', motivo: 'Sinal', ...values })
+  await check('Cenário 42 — adiantamento com data futura é recusado; o de hoje concilia com o extrato e o estorno do vínculo devolve a pendência', async () => {
+    recusa(await adiantar('c42-futuro', { data_movimento: amanha }), /futura/)
+    recusa(await adiantar('c42-casas', { valor: 1.005 }), /2 casas decimais/)
+    const adiantamento = Number(ok(await adiantar('c42', {}), [200, 201]).id)
+    ok(await importar(2201, ['26/08/2026;SINAL C42;70,00'], 'c42'), 201)
+    assert.equal(String((await sugestoesDe('SINAL C42'))[0]?.adiantamento_id), String(adiantamento))
+    ok(await conciliar('c42-conciliar', { transacao_bancaria_id: (await transacaoDe('SINAL C42')).id, adiantamento_id: adiantamento }), [200, 201])
+    assert.equal((await transacaoDe('SINAL C42')).status, 'conciliada')
+    await desfazer('SINAL C42')
+    assert.equal((await transacaoDe('SINAL C42')).status, 'pendente')
+  })
+
+  await check('Cenário 43 — estornar pagamento conciliado devolve a linha do extrato para pendente', async () => {
+    const pagamento = await receberAvulso('c43', 31.07)
+    ok(await importar(2201, ['25/08/2026;PIX C43;31,07'], 'c43'), 201)
+    ok(await conciliar('c43-conciliar', { transacao_bancaria_id: (await transacaoDe('PIX C43')).id, pagamento_id: pagamento }), [200, 201])
+    ok(await estornarBaixa(pagamento, 'c43-estorno'))
+    assert.equal((await transacaoDe('PIX C43')).status, 'pendente')
+  })
+
+  await check('Cenário 44 — o mesmo recebimento não é sugerido para duas linhas; conciliação parcial se completa depois', async () => {
+    const pagamento = await receberAvulso('c44', 44.44)
+    ok(await importar(2201, ['25/08/2026;PIX C44 A;44,44', '25/08/2026;PIX C44 B;44,44'], 'c44'), 201)
+    const sugestoes = [...await sugestoesDe('PIX C44 A'), ...await sugestoesDe('PIX C44 B')]
+    assert.equal(sugestoes.filter(s => Number(s.pagamento_id) === pagamento).length, 1)
+    assert.ok(sugestoes.every(s => !s.segura), 'duas linhas iguais: nenhuma é segura')
+    const transacao_bancaria_id = (await transacaoDe('PIX C44 A')).id
+    ok(await conciliar('c44-parcial', { transacao_bancaria_id, pagamento_id: pagamento, valor_conciliado: 14.44 }), [200, 201])
+    assert.equal((await transacaoDe('PIX C44 A')).status, 'pendente')
+    ok(await conciliar('c44-resto', { transacao_bancaria_id, pagamento_id: pagamento }), [200, 201])
+    assert.equal((await transacaoDe('PIX C44 A')).status, 'conciliada')
+  })
+
+  await check('Cenário 45 — repasse do cartão não fecha com um crédito de valor muito diferente', async () => {
+    const pagamento = await receberAvulso('c45', 300, { metodo_pagamento_id: cartao })
+    const [repasse] = await q('SELECT id::int FROM erp.transferencias_financeiras WHERE pagamento_origem_id=$1', [pagamento])
+    ok(await importar(2201, ['24/09/2026;REPASSE C45 ERRADO;1,00', '24/09/2026;REPASSE C45;293,50'], 'c45'), 201)
+    recusa(await conciliar('c45-a', { transacao_bancaria_id: (await transacaoDe('REPASSE C45 ERRADO')).id, transferencia_financeira_id: repasse.id }), /muito diferente do repasse/)
+    ok(await conciliar('c45-b', { transacao_bancaria_id: (await transacaoDe('REPASSE C45')).id, transferencia_financeira_id: repasse.id }), [200, 201])
+  })
+
+  await check('Cenário 46 — extrato com linha ilegível ou data futura é recusado inteiro, dizendo a linha', async () => {
+    recusa(await importar(2201, ['20/08/2026;C46 BOA;10,00', '20/08/2026;C46 RUIM;dez reais'], 'c46'), /3/, 422)
+    assert.equal(await transacaoDe('C46 BOA'), undefined)
+    recusa(await importar(2201, ['20/08/2090;C46 FUTURA;10,00'], 'c46-b'), /futura/, 422)
+  })
+
+  await check('Cenário 47 — rateio só aceita categoria do mesmo lado do título', async () => {
+    const t = await titulo('pagar', 'c47', { descricao: 'Rateio', numero_documento: 'C47', valor_total: 100, parcelas: [{ data_vencimento: '2026-09-10', valor: 100 }] })
+    const ratear = (chave, categoria_id) => financeiro('rateios', chave, { conta_id: Number(t.record.id), lado: 'pagar', rateios: [{ categoria_id, valor: 100 }] })
+    recusa(await ratear('c47-a', cat.receita), /categoria/i)
+    ok(await ratear('c47-b', cat.comercial), [200, 201])
+  })
+
+  await check('Cenário 48 — baixa e estorno no mesmo mês deixam o Fluxo de caixa como estava', async () => {
+    const antes = await fluxoAgosto()
+    ok(await estornarBaixa(await receberAvulso('c48', 77.7), 'c48-estorno'))
+    const depois = await fluxoAgosto()
+    assert.deepEqual(['entradas_realizadas', 'saidas_realizadas'].map(k => dinheiro(depois[k])), ['entradas_realizadas', 'saidas_realizadas'].map(k => dinheiro(antes[k])))
+  })
+
+  await check('Cenário 49 — campo desconhecido, ano absurdo e caractere inválido são recusados com mensagem', async () => {
+    recusa(await post('/api/erp/produtos', { values: { nome: 'Campo errado', sku: 'C49', preco_venda: 10 } }, 'c49-a'), /use preco/, 422)
+    recusa(await post('/api/erp/titulos/receber', { values: { cliente_id: 2201, descricao: 'Ano', numero_documento: 'C49', valor_total: 10, data_competencia: '2026-08-10', data_emissao: '2026-08-10', conta_financeira_id: 2201, categoria_id: cat.receita, parcelas: [{ data_vencimento: '0206-09-10', valor: 10 }] } }, 'c49-b'), /ano|data/i)
+    recusa(await post('/api/erp/clientes', { values: { nome: 'Nulo\u0000', tipo: 'PJ', status: 'ativo' } }, 'c49-c'), /caractere/i, [400, 422])
+  })
 }

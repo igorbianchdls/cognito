@@ -81,19 +81,35 @@ export async function applyLaunchRules(input: Actor & { importId?: number; accou
           FOR UPDATE SKIP LOCKED`, [input.tenantId, transaction.id])
         if (!pending.rows.length) return false
         const side = transaction.tipo === 'debito' ? 'pagar' : 'receber', value = Number(transaction.valor)
-        const key = `extrato:${transaction.id}`
-        const titleId = Number(await createManualFinancialTitle(client, input.tenantId, input.actorId, side, {
+        // Depois de desfeito, o lançamento pode ser refeito: cada tentativa tem a sua identificação.
+        const base = `extrato:${transaction.id}`
+        const attempts = await client.query(
+          `SELECT (SELECT count(*) FROM erp.contas_${side} c WHERE c.empresa_id = $1 AND (c.chave_idempotencia = $2 OR starts_with(c.chave_idempotencia, $2 || ':')))
+             + (SELECT count(*) FROM erp.pagamentos p WHERE p.empresa_id = $1 AND starts_with(p.chave_idempotencia, $2 || ':'))
+             + (SELECT count(*) FROM erp.conciliacoes_bancarias_itens i WHERE i.empresa_id = $1 AND i.transacao_bancaria_id = $3) AS total`, [input.tenantId, base, transaction.id])
+        const attempt = Number(attempts.rows[0]?.total || 0)
+        const key = attempt ? `${base}:r${attempt}` : base
+        const reconcile = (paymentId: unknown) => createManagementOperation({ tenantId: input.tenantId, actorId: input.actorId, resource: 'conciliar-transacao', idempotencyKey: `${key}:conciliacao`,
+          values: { transacao_bancaria_id: Number(transaction.id), pagamento_id: Number(paymentId), origem_conciliacao: 'sugerida' } })
+        // CB-35: o título da tentativa anterior é aproveitado, para não lançar a mesma tarifa duas vezes. Pago, só religa; estornado, paga de novo.
+        const previous = attempt ? (await client.query(
+          `SELECT pp.id AS parcela_id, p.id AS pagamento_id FROM erp.contas_${side} c
+           JOIN erp.contas_${side}_parcelas pp ON pp.empresa_id = c.empresa_id AND pp.conta_${side}_id = c.id AND pp.excluido_em IS NULL AND pp.status <> 'cancelado'
+           LEFT JOIN erp.pagamentos p ON p.empresa_id = pp.empresa_id AND p.conta_${side}_parcela_id = pp.id AND p.estornado_em IS NULL AND p.estorno_de_pagamento_id IS NULL AND p.excluido_em IS NULL
+           WHERE c.empresa_id = $1 AND (c.chave_idempotencia = $2 OR starts_with(c.chave_idempotencia, $2 || ':')) AND c.excluido_em IS NULL AND c.status <> 'cancelado'
+           ORDER BY c.id DESC LIMIT 1`, [input.tenantId, base])).rows[0] : undefined
+        if (previous?.pagamento_id) { await reconcile(previous.pagamento_id); return true }
+        const titleId = previous ? null : Number(await createManualFinancialTitle(client, input.tenantId, input.actorId, side, {
           [side === 'pagar' ? 'fornecedor_id' : 'cliente_id']: Number(rule.entidade_id), descricao: transaction.descricao.slice(0, 200),
           valor_total: value, data_competencia: transaction.data, data_emissao: transaction.data, categoria_id: Number(rule.categoria_id),
           conta_financeira_id: Number(transaction.conta_financeira_id), observacoes: `Lançado pela regra "${rule.nome}" a partir do extrato.`,
           parcelas: [{ data_vencimento: transaction.data, valor: value }],
         }, key, 'api'))
-        const parcel = await client.query(`SELECT id FROM erp.contas_${side}_parcelas WHERE empresa_id = $1 AND conta_${side}_id = $2 ORDER BY numero_parcela LIMIT 1`, [input.tenantId, titleId])
+        const parcel = previous ? { rows: [{ id: previous.parcela_id }] } : await client.query(`SELECT id FROM erp.contas_${side}_parcelas WHERE empresa_id = $1 AND conta_${side}_id = $2 ORDER BY numero_parcela LIMIT 1`, [input.tenantId, titleId])
         const settle = side === 'pagar' ? settlePayableInstallment : settleReceivableInstallment
         const settled = await settle({ tenantId: input.tenantId, actorId: input.actorId, id: String(parcel.rows[0].id), idempotencyKey: `${key}:baixa`,
           values: { valor: value, data_pagamento: transaction.data, conta_financeira_id: Number(transaction.conta_financeira_id) } }) as unknown as { payment: { id: string } }
-        await createManagementOperation({ tenantId: input.tenantId, actorId: input.actorId, resource: 'conciliar-transacao', idempotencyKey: `${key}:conciliacao`,
-          values: { transacao_bancaria_id: Number(transaction.id), pagamento_id: Number(settled.payment.id), origem_conciliacao: 'sugerida' } })
+        await reconcile(settled.payment.id)
         return true
       }))
       if (didLaunch) launched += 1

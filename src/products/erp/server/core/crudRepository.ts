@@ -41,7 +41,7 @@ async function checkFinancialReferences(client:Pick<SQLClient,'query'>,tenantId:
   }
   const parts=values.parcelas as {valor:number;data_vencimento:string}[]
   // GE-11, GE-12 (regras/geral.ts)
-  exigirRegra(validarParcelas({valores:(parts||[]).map(p=>Number(p.valor)),total:Number(values.valor_total),documento:'do título'}))
+  exigirRegra(validarParcelas({valores:(parts||[]).map(p=>Number(p.valor)),total:Number(values.valor_total),vencimentos:(parts||[]).map(p=>String(p.data_vencimento)),documento:'do título'}))
 }
 async function financialPeriod(client:SQLClient,tenantId:number,values:Record<string,unknown>){
   const iso=(value:unknown)=>value instanceof Date?value.toISOString().slice(0,10):String(value).slice(0,10)

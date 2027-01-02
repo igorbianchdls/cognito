@@ -60,14 +60,14 @@ export function stockSerials(value: unknown): string[] | null {
 
 function requiredId(value: unknown, label: string) {
   const parsed = Number(value)
-  if (!Number.isInteger(parsed) || parsed <= 0) throw new ErpDomainError('STOCK_OPERATION_INVALID', `${label} invalido.`)
+  if (!Number.isInteger(parsed) || parsed <= 0) throw new ErpDomainError('STOCK_OPERATION_INVALID', `${label} inválido.`)
   return parsed
 }
 
 function decimal(value: unknown, label: string, allowZero = false) {
   if (value === null || value === undefined || String(value).trim() === '') throw new ErpDomainError('VALIDATION_ERROR', `${label} obrigatório.`, 422)
   const parsed = Number(String(value ?? '').replace(',', '.'))
-  if (!Number.isFinite(parsed) || (allowZero ? parsed < 0 : parsed <= 0)) throw new ErpDomainError('STOCK_OPERATION_INVALID', `${label} invalido.`)
+  if (!Number.isFinite(parsed) || (allowZero ? parsed < 0 : parsed <= 0)) throw new ErpDomainError('STOCK_OPERATION_INVALID', `${label} inválido.`)
   if (parsed >= 1e12) throw new ErpDomainError('STOCK_OPERATION_INVALID', `${label} excede o limite.`)
   return Number(parsed.toFixed(6))
 }
