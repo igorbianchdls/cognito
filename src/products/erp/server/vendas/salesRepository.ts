@@ -19,6 +19,7 @@ import {
     releaseStockForSale,
     reserveStockForSale, deliverLockedSale, returnDeliveredStock } from '@/products/erp/server/estoque/stockRepository'
 import { adjustSaleCommissions } from './commissionAdjustments'
+import { lockCommercialConversion, releaseSaleOrigin } from './saleOrigin'
 import { reduzirDocumento, travarTituloDoDocumento } from '../core/reducaoDocumento'
 import { assertCommercialReplay } from '@/products/erp/shared/commercialContracts'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
@@ -569,6 +570,7 @@ async function confirmLockedSale(client: SQLClient, input: ConfirmSaleInput, sal
 /** Cancela a venda (VD-41) ou, com `somenteRestante`, só o que ainda não foi entregue (VD-45). */
 export async function cancelErpSale(input: IdActionInput & { reason?: string | null; expectedVersion?: number; somenteRestante?: boolean }) {
   return withTransaction(async (client) => {
+    if (!input.somenteRestante) await lockCommercialConversion(client, input.tenantId)
     const saleResult = await client.query(
       `SELECT id, empresa_id, status, versao
        FROM erp.vendas
@@ -738,6 +740,7 @@ export async function cancelLockedSale(client: SQLClient, input: IdActionInput &
       JSON.stringify({ motivo: optionalText(input.reason) }), input.actorId],
   )
   await cancelSaleCommissions(client, input.tenantId, Number(sale.id), input.actorId)
+  await releaseSaleOrigin(client, { tenantId: input.tenantId, actorId: input.actorId, saleId: Number(sale.id) })
   return updated.rows[0]
 }
 export async function createSaleRecord(client: SQLClient, input: CreateInput) {

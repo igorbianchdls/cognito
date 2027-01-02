@@ -563,6 +563,71 @@ async function main(){
   await transfere(29,21);assert.equal(await fisico(326,29),0);assert.ok(!(await origens()).some(o=>/Loja antiga/.test(o.label)))
  })
 
+ // ---------------- teste completo de 01/01/2027 (noite): XML de compra, unidade, sugestão, origem da venda e relatórios
+ const xmlPurchases=load('@/products/erp/server/compras/purchasesRepository'),orders=load('@/products/erp/server/servicos/ordensServicoRepository'),deletion=load('@/products/erp/server/vendas/commercialDeletion')
+ const ator={tenantId:1,actorId:1}
+ await db.exec(`INSERT INTO erp.configuracoes_fiscais(empresa_id,cnpj,razao_social,provedor,ambiente) SELECT 1,'12345678000195','Empresa','nfeio','producao' WHERE NOT EXISTS (SELECT 1 FROM erp.configuracoes_fiscais WHERE empresa_id=1);
+  UPDATE erp.configuracoes_fiscais SET cnpj='12345678000195' WHERE empresa_id=1;
+  INSERT INTO erp.naturezas_operacao_compra(empresa_id,nome,codigo,atualiza_estoque,gera_financeiro_padrao) VALUES(1,'Revenda XML','RXML',true,true),(1,'Uso e consumo XML','UXML',false,true);
+  INSERT INTO erp.produtos(id,empresa_id,nome,sku,codigo_barras,unidade_medida,preco_venda,custo,ativo,estoque_minimo) VALUES(341,1,'Refrigerante','REF',null,'UN',9,0,true,0),(342,1,'Café Torrado','CAF','7891234567895','UN',9,0,true,0),(343,1,'Açúcar','ACU',null,'UN',9,0,true,0),(344,1,'Mínimo','MIN',null,'UN',9,0,true,10),(345,1,'Peça da OS','POS',null,'UN',30,5,true,0)`)
+ const natureza=async codigo=>Number((await one('SELECT id FROM erp.naturezas_operacao_compra WHERE codigo=$1',[codigo])).id)
+ let nota=0
+ const xml=itens=>{const chave=String(3526000000000000+ ++nota).padEnd(44,'1'),total=itens.reduce((s,i)=>s+i.q*i.v,0).toFixed(2)
+  return `<nfeProc><NFe><infNFe Id="NFe${chave}"><ide><nNF>${900+nota}</nNF><serie>1</serie><dhEmi>${hoje}T10:00:00-03:00</dhEmi><tpAmb>1</tpAmb></ide><emit><CNPJ>33444555000181</CNPJ><xNome>Fornecedor Peças</xNome></emit><dest><CNPJ>12345678000195</CNPJ></dest>${itens.map((i,n)=>`<det nItem="${n+1}"><prod><cProd>${i.c}</cProd><cEAN>${i.ean||'SEM GTIN'}</cEAN><xProd>${i.n}</xProd><NCM>12345678</NCM><CFOP>5102</CFOP><uCom>${i.u||'UN'}</uCom><qCom>${i.q}</qCom><vUnCom>${i.v}</vUnCom><vProd>${(i.q*i.v).toFixed(2)}</vProd></prod><imposto/></det>`).join('')}<total><ICMSTot><vProd>${total}</vProd><vFrete>0</vFrete><vDesc>0</vDesc><vNF>${total}</vNF></ICMSTot></total></infNFe></NFe><protNFe><infProt><cStat>100</cStat><chNFe>${chave}</chNFe><nProt>1</nProt></infProt></protNFe></nfeProc>`}
+ const importa=async(itens,values={})=>as(()=>xmlPurchases.importErpPurchaseInvoice({...ator,values:{xml:xml(itens),...values}}))
+ const itensDaCompra=id=>all('SELECT produto_id::int AS p,unidade AS u,quantidade::float AS q,valor_unitario::float AS v,total::float AS t,quantidade_recebida::float AS r FROM erp.compras_itens WHERE compra_id=$1 ORDER BY id',[Number(id)])
+ const situacaoCompra=async id=>(await one('SELECT status FROM erp.compras WHERE id=$1',[Number(id)])).status
+ const contas=id=>all("SELECT p.valor::float AS v,p.status FROM erp.contas_pagar c JOIN erp.contas_pagar_parcelas p ON p.conta_pagar_id=c.id AND p.excluido_em IS NULL WHERE c.compra_id=$1 AND c.excluido_em IS NULL ORDER BY p.numero_parcela",[Number(id)])
+ const revenda=await natureza('RXML')
+ await check('XML ligado a compra confirmada ou recebida em parte: mantém as parcelas e dá entrada só no que falta',async()=>{
+  for(const recebido of [0,4]){await conta(343,0);const c=await compra([[343,10,4]]);if(recebido)await recebe(c,[[0,recebido]])
+   const antes=await contas(c.id);const r=await importa([{c:'ACU-F',n:'Açúcar',q:10,v:4}],{compra_id:c.id,natureza_operacao_id:revenda})
+   assert.deepEqual(r.avisos,[]);assert.deepEqual(await contas(c.id),antes);assert.equal(await situacaoCompra(c.id),'recebida');assert.equal(await fisico(343),10)}
+ })
+ await check('XML sem natureza: a compra espera o recebimento, com aviso; natureza sem estoque também avisa',async()=>{
+  await conta(343,0);const nova=await importa([{c:'ACU-F',n:'Açúcar',q:3,v:7}]);assert.match(nova.avisos[0],/ainda não entrou no estoque/);assert.equal(await situacaoCompra(nova.purchase.id),'confirmada');assert.equal(await fisico(343),0)
+  await recebe({...nova.purchase,id:Number(nova.purchase.id),itens:(await all('SELECT id FROM erp.compras_itens WHERE compra_id=$1',[Number(nova.purchase.id)])).map(r=>Number(r.id))},[[0,3]]);assert.equal(await situacaoCompra(nova.purchase.id),'recebida');assert.equal(await fisico(343),3)
+  const c=await compra([[343,10,4]]);await recebe(c,[[0,4]]);await importa([{c:'ACU-F',n:'Açúcar',q:10,v:4}],{compra_id:c.id});assert.equal(await situacaoCompra(c.id),'parcialmente_recebida');assert.equal(await fisico(343),7)
+  const uso=await importa([{c:'ACU-F',n:'Açúcar',q:1,v:7}],{natureza_operacao_id:await natureza('UXML')});assert.match(uso.avisos[0],/não movimenta estoque/);assert.equal(await situacaoCompra(uso.purchase.id),'recebida');assert.equal(await fisico(343),7)
+ })
+ await check('XML usa o produto já cadastrado, pelo código de barras ou pelo nome, e avisa quando cria um novo',async()=>{
+  const total=async()=>Number((await one('SELECT count(*) AS n FROM erp.produtos WHERE empresa_id=1')).n),antes=await total()
+  const r=await importa([{c:'X1',n:'CAFE TORR 500G',ean:'7891234567895',q:2,v:10},{c:'X2',n:'  refrigerante ',q:1,v:3},{c:'X3',n:'Refrigerante',q:1,v:4}],{natureza_operacao_id:revenda})
+  assert.deepEqual((await itensDaCompra(r.purchase.id)).map(i=>i.p),[342,341,341]);assert.equal(await total(),antes);assert.deepEqual(r.avisos,[])
+  const novo=await importa([{c:'X9',n:'Produto inédito',q:1,v:3}],{natureza_operacao_id:revenda});assert.equal(await total(),antes+1);assert.match(novo.avisos.join(' '),/Produto novo no cadastro: Produto inédito/)
+ })
+ await check('caixa vira unidade na entrada, pelo XML e pela compra digitada; sem conversão o XML é recusado sem gravar nada',async()=>{
+  await conta(341,0);const caixa=[{c:'X2',n:'Refrigerante',u:'CX',q:2,v:60}],compras=async()=>Number((await one('SELECT count(*) AS n FROM erp.compras')).n),antes=await compras()
+  await assert.rejects(importa(caixa,{natureza_operacao_id:revenda}),/Cadastre a conversão de CX para UN/);assert.equal(await compras(),antes)
+  await operacao('conversoes-unidades',{produto_id:341,unidade_origem:'CX',unidade_destino:'UN',fator:12});await operacao('conversoes-unidades',{produto_id:341,unidade_origem:'FD',unidade_destino:'UN',fator:7})
+  const r=await importa(caixa,{natureza_operacao_id:revenda});assert.deepEqual(await itensDaCompra(r.purchase.id),[{p:341,u:'UN',q:24,v:5,t:120,r:24}]);assert.deepEqual([await fisico(341),await custo(341)],[24,5])
+  const c=await as(()=>load('@/lib/postgres').withTransaction(t=>xmlPurchases.createPurchaseRecord(t,{...ator,entityId:'pedidos-compra',idempotencyKey:randomUUID(),values:{fornecedor_id:401,data_compra:hoje,tipo_movimento:'cotacao',itens:[{produto_id:341,unidade:'fd',quantidade:3,valor_unitario:10,percentual_desconto:10}]}})))
+  const [item]=await itensDaCompra(c.id);assert.deepEqual([item.u,item.q,item.t],['UN',21,27]);assert.equal(Number((await one('SELECT total FROM erp.compras WHERE id=$1',[Number(c.id)])).total),27)
+ })
+ await check('sugestão de compra: fornecedor, custo e data da última compra comum',async()=>{
+  await recebe(await compra([[344,2,7.5]]),[[0,2]]);const item=(await as(()=>suggestions.listPurchaseSuggestions(1))).grupos.flatMap(g=>g.itens).find(i=>i.produto_id==='344')
+  assert.deepEqual([item.fornecedor_id,item.custo_unitario,item.ultima_compra_em],['401',7.5,hoje])
+ })
+ await check('orçamento e OS geram outra venda depois de a primeira ser excluída ou cancelada',async()=>{
+  await entra(345,50);const versao=async(tabela,id)=>Number((await one(`SELECT versao FROM erp.${tabela} WHERE id=$1`,[Number(id)])).versao)
+  const exclui=async id=>as(async()=>deletion.deleteCommercialDraft({...ator,type:'vendas',id:Number(id),expectedVersion:await versao('vendas',id),motivo:'Teste'}))
+  const acao=async(id,action)=>as(async()=>orders.runServiceOrderAction({...ator,orderId:Number(id),action,expectedVersion:await versao('ordens_servico',id),motivo:'Teste'}))
+  for(const comOrcamento of [false,true]){
+   const os=await as(()=>orders.createServiceOrder({...ator,idempotencyKey:randomUUID(),values:{cliente_id:101,status:'rascunho',data_inicio:hoje,desconto:0,itens:[{tipo:'produto',item_id:345,descricao:'Peça',quantidade:1,valor_unitario:30,desconto:0}]}}))
+   for(const a of ['aprovar','iniciar','concluir'])await acao(os.id,a)
+   const orcamento=comOrcamento?await acao(os.id,'gerar_orcamento'):null
+   const primeira=await acao(os.id,'gerar_venda');await exclui(primeira.id)
+   if(orcamento)assert.equal((await one('SELECT situacao FROM erp.vendas WHERE id=$1',[Number(orcamento.id)])).situacao,'aprovado')
+   const segunda=await acao(os.id,'gerar_venda');assert.ok(!segunda.reused&&segunda.id!==primeira.id);await confirm({id:segunda.id});await cancel({id:segunda.id})
+   const terceira=await acao(os.id,'gerar_venda');assert.ok(!terceira.reused&&terceira.id!==segunda.id);assert.ok((await acao(os.id,'gerar_venda')).reused)
+  }
+ })
+ await check('vendas por cliente, vendedor e produto descontam as devoluções',async()=>{
+  const ler=async()=>Promise.all(['vendas-clientes','vendas-vendedores','vendas-produtos'].map(async report=>(await as(()=>orders.listProfessionalReport({tenantId:1,report,from:hoje,to:hoje}))).reduce((s,r)=>s+Math.round(Number(r.total)*100),0)))
+  const antes=await ler();await entra(345,10);const sale=await newSale([[345,10]]);await confirm(sale);const total=Math.round(Number((await one('SELECT total FROM erp.vendas WHERE id=$1',[Number(sale.id)])).total)*100)
+  await giveBack(sale,[{venda_item_id:await firstItem(sale),quantidade:4}]);assert.deepEqual((await ler()).map((v,i)=>v-antes[i]),Array(3).fill(total*0.6))
+ })
+
  console.log(JSON.stringify({ok:true,checks:checks.length}))
 }
 main().catch(error=>{console.error(error);process.exitCode=1}).finally(async()=>{await db.close?.()})

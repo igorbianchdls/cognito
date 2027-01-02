@@ -17,6 +17,7 @@ import { processPurchaseRecurrences } from '../financeiro/recurrencesRepository'
 import { erpDateSchema } from '@/products/erp/shared/erpTransport'
 import { lineTotal, sumMoney } from '@/products/erp/shared/erpMoney'
 import { assertCommercialReplay } from '@/products/erp/shared/commercialContracts'
+import { lockCommercialConversion, releaseSaleOrigin } from '../vendas/saleOrigin'
 import { commercialRequest, assertCommercialReplay as assertDeliveryReplay } from '../vendas/commercialIdempotency'
 import { runQuery, runErpSystemEffects, withTransaction, type SQLClient } from "@/lib/postgres";
 import { processDueSalesContracts } from "@/products/erp/server/core/operationsRepository";
@@ -264,9 +265,6 @@ export async function createServiceOrder(
 // Transições da OS: regras/ordens-servico.ts → TRANSICOES_OS (OS-03).
 
 /** All entry points lock conversions before locking either source document. */
-export async function lockCommercialConversion(client: SQLClient, tenantId: number) {
-  await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`erp:commercial-conversion:${tenantId}`]);
-}
 // A OS aceita peças e serviços, e a venda também (VD-26): a OS gera um documento só, em orcamento_id/venda_id.
 // As colunas orcamento_produtos_id/venda_produtos_id ficam para OS antigas que geraram dois documentos.
 type OsDocumentGroup = { kind: 'produto' | 'servico'; items: Record<string, unknown>[]; subtotal: number; discount: number; column: string; key: string }
@@ -283,10 +281,15 @@ function serviceOrderGroups(order: Record<string, unknown>, items: Record<string
 async function convertServiceOrder(input: ActorInput & {orderId:number;documentType:'orcamento'|'venda';expectedVersion:number}) {
   return withTransaction(async client => {
     await lockCommercialConversion(client,input.tenantId);
-    const order=(await client.query('SELECT * FROM erp.ordens_servico WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL FOR UPDATE',[input.tenantId,input.orderId])).rows[0];
+    const readOrder=async()=>(await client.query('SELECT * FROM erp.ordens_servico WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL FOR UPDATE',[input.tenantId,input.orderId])).rows[0];
+    let order=await readOrder();
     if(!order)throw new ErpDomainError('SERVICE_ORDER_NOT_FOUND','Ordem não encontrada.',404);
     if(Number(order.versao)!==input.expectedVersion)throw new ErpDomainError('VERSION_CONFLICT','A ordem foi alterada por outra pessoa.',409);
     if(order.status==='cancelada')throw new ErpDomainError('INVALID_STATE','Ordem cancelada não pode ser convertida.',409);
+    // VD-65: documento cancelado ou excluído antes desta regra ainda prende a OS; solta aqui.
+    const gone=(await client.query("SELECT id FROM erp.vendas WHERE empresa_id=$1 AND id=ANY($2::bigint[]) AND (excluido_em IS NOT NULL OR (tipo_documento='venda' AND status='cancelada')) ORDER BY tipo_documento DESC,id",[input.tenantId,[order.venda_id,order.orcamento_id].filter(Boolean)])).rows;
+    for(const document of gone)await releaseSaleOrigin(client,{...input,saleId:Number(document.id)});
+    if(gone.length)order=await readOrder();
     const existingId=input.documentType==='orcamento'?order.orcamento_id:order.venda_id;
     const existingSecond=input.documentType==='orcamento'?order.orcamento_produtos_id:order.venda_produtos_id;
     if(existingId)return {id:String(existingId),documentos:[String(existingId),...(existingSecond?[String(existingSecond)]:[])],reused:true};
@@ -306,8 +309,8 @@ async function convertServiceOrder(input: ActorInput & {orderId:number;documentT
     if(!items.length)throw new ErpDomainError('INVALID_STATE','A ordem precisa de pelo menos um item ativo.',409);
     const ids:string[]=[];
     for(const group of serviceOrderGroups(order,items,input.documentType)){
-      // A venda anterior desta OS foi desfeita: a nova precisa de outra identificação.
-      if((await client.query("SELECT 1 FROM erp.vendas WHERE empresa_id=$1 AND chave_idempotencia=$2 AND desfazer_etapa='concluido'",[input.tenantId,group.key])).rows[0])group.key+=`:v${order.versao}`;
+      // O documento anterior desta OS foi cancelado, desfeito ou excluído: o novo precisa de outra identificação.
+      if((await client.query("SELECT 1 FROM erp.vendas WHERE empresa_id=$1 AND chave_idempotencia=$2 AND (status='cancelada' OR excluido_em IS NOT NULL)",[input.tenantId,group.key])).rows[0])group.key+=`:v${order.versao}`;
       const total=sumMoney([group.subtotal,-group.discount]);
       const record=await createSaleRecord(client,{tenantId:input.tenantId,actorId:input.actorId,entityId:'pedidos',idempotencyKey:group.key,values:{
         cliente_id:order.cliente_id,tipo_documento:input.documentType,tipo_item:group.kind,data_venda:erpToday(),
@@ -393,17 +396,27 @@ export async function runServiceOrderAction(
 async function convertQuoteWithClient(client:SQLClient,input:ActorInput&{quoteId:number;expectedVersion:number}) {
   // Lock OS before quote, also when conversion starts from the quote/API.
   const orders=(await client.query('SELECT * FROM erp.ordens_servico WHERE empresa_id=$1 AND (orcamento_id=$2 OR orcamento_produtos_id=$2) AND excluido_em IS NULL ORDER BY id FOR UPDATE',[input.tenantId,input.quoteId])).rows;
-  const quote=(await client.query('SELECT * FROM erp.vendas WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL FOR UPDATE',[input.tenantId,input.quoteId])).rows[0];
+  const readQuote=async()=>(await client.query('SELECT * FROM erp.vendas WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL FOR UPDATE',[input.tenantId,input.quoteId])).rows[0];
+  let quote=await readQuote();
   if(!quote||quote.tipo_documento!=='orcamento')throw new ErpDomainError('QUOTE_NOT_FOUND','Orçamento não encontrado.',404);
   if(Number(quote.versao)!==input.expectedVersion)throw new ErpDomainError('VERSION_CONFLICT','O orçamento foi alterado por outra pessoa.',409);
-  const existing=(await client.query("SELECT id::text FROM erp.vendas WHERE empresa_id=$1 AND venda_origem_id=$2 AND tipo_documento='venda' AND excluido_em IS NULL",[input.tenantId,input.quoteId])).rows[0];
+  const existing=(await client.query("SELECT id::text FROM erp.vendas WHERE empresa_id=$1 AND venda_origem_id=$2 AND tipo_documento='venda' AND status<>'cancelada' AND excluido_em IS NULL",[input.tenantId,input.quoteId])).rows[0];
   if(existing){await linkOrdersToSale(client,input,orders,String(existing.id));return {sale:existing,reused:true};}
+  // VD-65: a venda que saiu daqui foi cancelada ou excluída antes desta regra; solta aqui.
+  const gone=(await client.query("SELECT id FROM erp.vendas WHERE empresa_id=$1 AND venda_origem_id=$2 AND tipo_documento='venda' AND (status='cancelada' OR excluido_em IS NOT NULL) ORDER BY id",[input.tenantId,input.quoteId])).rows;
+  if(gone.length){
+    for(const sale of gone)await releaseSaleOrigin(client,{tenantId:input.tenantId,actorId:input.actorId,saleId:Number(sale.id)});
+    quote=await readQuote();
+    for(const order of orders)if(gone.some(sale=>String(sale.id)===String(order.venda_id)))order.venda_id=null;
+  }
+  const baseKey=`orcamento:${input.quoteId}:venda`;
+  const used=(await client.query('SELECT 1 FROM erp.vendas WHERE empresa_id=$1 AND chave_idempotencia=$2',[input.tenantId,baseKey])).rows[0];
   exigirRegra(validarConversaoOrcamento({situacao:quote.situacao,cancelado:quote.status==='cancelada',validade:quote.validade_em?date(quote.validade_em):null,hoje:erpToday()}));
   if(orders.some(order=>order.status==='cancelada'))throw new ErpDomainError('INVALID_STATE','A ordem de serviço de origem está cancelada.',409);
   const items=(await client.query('SELECT * FROM erp.vendas_itens WHERE empresa_id=$1 AND venda_id=$2 AND excluido_em IS NULL ORDER BY id',[input.tenantId,input.quoteId])).rows;
   const installments=(await client.query('SELECT * FROM erp.vendas_recebimentos_previstos WHERE empresa_id=$1 AND venda_id=$2 AND excluido_em IS NULL ORDER BY numero_parcela',[input.tenantId,input.quoteId])).rows;
   if(!items.length)throw new ErpDomainError('INVALID_STATE','O orçamento precisa de pelo menos um item ativo.',409);
-  const record=await createSaleRecord(client,{tenantId:input.tenantId,actorId:input.actorId,entityId:'pedidos',idempotencyKey:`orcamento:${input.quoteId}:venda`,values:{
+  const record=await createSaleRecord(client,{tenantId:input.tenantId,actorId:input.actorId,entityId:'pedidos',idempotencyKey:used?`${baseKey}:v${quote.versao}`:baseKey,values:{
     ...quote,tipo_documento:'venda',venda_origem_id:input.quoteId,numero:undefined,chave_idempotencia:undefined,
     data_venda:erpToday(),data_competencia:erpToday(),previsao_entrega:quote.previsao_entrega?date(quote.previsao_entrega):null,
     itens:items.map(item=>({tipo:item.produto_id?'produto':'servico',item_id:item.produto_id||item.servico_id,descricao:item.descricao,quantidade:item.quantidade,valor_unitario:item.valor_unitario,desconto:item.desconto})),
@@ -411,7 +424,7 @@ async function convertQuoteWithClient(client:SQLClient,input:ActorInput&{quoteId
     parcelas:installments.map(row=>({numero_parcela:row.numero_parcela,descricao:row.descricao,data_vencimento:[date(row.data_vencimento),erpToday()].sort()[1],valor:row.valor,conta_financeira_id:row.conta_financeira_id,metodo_pagamento_id:row.metodo_pagamento_id}))
   }});
   await client.query("UPDATE erp.vendas SET situacao='convertido',aprovada_em=coalesce(aprovada_em,now()),aprovada_por=coalesce(aprovada_por,$3),versao=versao+1,atualizado_por=$3 WHERE empresa_id=$1 AND id=$2",[input.tenantId,input.quoteId,input.actorId]);
-  await client.query(`INSERT INTO erp.vendas_eventos (empresa_id,venda_id,evento,status_anterior,status_novo,versao,dados,criado_por) VALUES ($1,$2,'convertido_em_venda',$3,'convertido',$4,$5::jsonb,$6)`,[input.tenantId,input.quoteId,quote.situacao,input.expectedVersion+1,json({venda_id:record.id}),input.actorId]);
+  await client.query(`INSERT INTO erp.vendas_eventos (empresa_id,venda_id,evento,status_anterior,status_novo,versao,dados,criado_por) VALUES ($1,$2,'convertido_em_venda',$3,'convertido',$4,$5::jsonb,$6)`,[input.tenantId,input.quoteId,quote.situacao,Number(quote.versao)+1,json({venda_id:record.id}),input.actorId]);
   await linkOrdersToSale(client,input,orders,String(record.id));
   return {sale:{id:String(record.id)},reused:false};
 }
@@ -1245,6 +1258,8 @@ export async function getProfessionalOverview(tenantId: number) {
   return rows[0] || {};
 }
 
+// Vendas menos devoluções, na data da venda, como na margem e na curva ABC.
+const RETURNED_BY_SALE = 'LEFT JOIN (SELECT venda_id, sum(valor_total) AS valor FROM erp.devolucoes WHERE empresa_id = $1 GROUP BY venda_id) devolvido ON devolvido.venda_id = vendas.id'
 export async function listProfessionalReport(input: {
   tenantId: number;
   report: string;
@@ -1276,9 +1291,9 @@ export async function listProfessionalReport(input: {
       SELECT 'receber'::text AS tipo, parcelas.status, composicao.saldo FROM erp.contas_receber_parcelas parcelas JOIN erp.contas_receber contas ON contas.empresa_id=parcelas.empresa_id AND contas.id=parcelas.conta_receber_id ${financialCompositionSql('receber')} WHERE parcelas.empresa_id = $1 AND contas.status<>'cancelado' AND contas.excluido_em IS NULL AND parcelas.status<>'cancelado' AND parcelas.data_vencimento BETWEEN $2 AND $3 AND parcelas.excluido_em IS NULL
       UNION ALL SELECT 'pagar'::text, parcelas.status, composicao.saldo FROM erp.contas_pagar_parcelas parcelas JOIN erp.contas_pagar contas ON contas.empresa_id=parcelas.empresa_id AND contas.id=parcelas.conta_pagar_id ${financialCompositionSql('pagar')} WHERE parcelas.empresa_id = $1 AND contas.tipo_lancamento='efetivo' AND contas.status<>'cancelado' AND contas.excluido_em IS NULL AND parcelas.status<>'cancelado' AND parcelas.data_vencimento BETWEEN $2 AND $3 AND parcelas.excluido_em IS NULL
       ) posicao GROUP BY tipo, status ORDER BY tipo, status`,
-    "vendas-clientes": `SELECT entidades.nome AS cliente, count(*)::int AS vendas, sum(vendas.total)::numeric(18,2) AS total FROM erp.vendas JOIN erp.entidades ON entidades.empresa_id = vendas.empresa_id AND entidades.id = vendas.cliente_id WHERE vendas.empresa_id = $1 AND vendas.data_venda BETWEEN $2 AND $3 AND vendas.status IN ('confirmada','faturada') AND vendas.tipo_documento = 'venda' AND vendas.excluido_em IS NULL GROUP BY entidades.id,entidades.nome ORDER BY total DESC`,
-    "vendas-vendedores": `SELECT COALESCE(vendedores.nome, 'Sem vendedor') AS vendedor, count(*)::int AS vendas, sum(vendas.total)::numeric(18,2) AS total FROM erp.vendas LEFT JOIN erp.entidades vendedores ON vendedores.empresa_id = vendas.empresa_id AND vendedores.id = vendas.vendedor_id WHERE vendas.empresa_id = $1 AND vendas.data_venda BETWEEN $2 AND $3 AND vendas.status IN ('confirmada','faturada') AND vendas.tipo_documento = 'venda' AND vendas.excluido_em IS NULL GROUP BY vendedores.id,vendedores.nome ORDER BY total DESC`,
-    "vendas-produtos": `SELECT itens.descricao AS produto, sum(itens.quantidade)::numeric(18,4) AS quantidade, sum(itens.total * vendas.total / NULLIF(vendas.subtotal,0))::numeric(18,2) AS total FROM erp.vendas_itens itens JOIN erp.vendas vendas ON vendas.empresa_id = itens.empresa_id AND vendas.id = itens.venda_id WHERE itens.empresa_id = $1 AND vendas.data_venda BETWEEN $2 AND $3 AND vendas.status IN ('confirmada','faturada') AND vendas.tipo_documento = 'venda' AND vendas.excluido_em IS NULL AND itens.excluido_em IS NULL GROUP BY itens.produto_id,itens.servico_id,itens.descricao ORDER BY total DESC`,
+    "vendas-clientes": `SELECT entidades.nome AS cliente, count(*)::int AS vendas, sum(coalesce(devolvido.valor, 0))::numeric(18,2) AS devolvido, sum(vendas.total - coalesce(devolvido.valor, 0))::numeric(18,2) AS total FROM erp.vendas ${RETURNED_BY_SALE} JOIN erp.entidades ON entidades.empresa_id = vendas.empresa_id AND entidades.id = vendas.cliente_id WHERE vendas.empresa_id = $1 AND vendas.data_venda BETWEEN $2 AND $3 AND vendas.status IN ('confirmada','faturada') AND vendas.tipo_documento = 'venda' AND vendas.excluido_em IS NULL GROUP BY entidades.id,entidades.nome ORDER BY total DESC`,
+    "vendas-vendedores": `SELECT COALESCE(vendedores.nome, 'Sem vendedor') AS vendedor, count(*)::int AS vendas, sum(coalesce(devolvido.valor, 0))::numeric(18,2) AS devolvido, sum(vendas.total - coalesce(devolvido.valor, 0))::numeric(18,2) AS total FROM erp.vendas ${RETURNED_BY_SALE} LEFT JOIN erp.entidades vendedores ON vendedores.empresa_id = vendas.empresa_id AND vendedores.id = vendas.vendedor_id WHERE vendas.empresa_id = $1 AND vendas.data_venda BETWEEN $2 AND $3 AND vendas.status IN ('confirmada','faturada') AND vendas.tipo_documento = 'venda' AND vendas.excluido_em IS NULL GROUP BY vendedores.id,vendedores.nome ORDER BY total DESC`,
+    "vendas-produtos": `SELECT itens.descricao AS produto, sum(itens.quantidade - coalesce(devolvido.quantidade, 0))::numeric(18,4) AS quantidade, sum(coalesce(devolvido.valor, 0))::numeric(18,2) AS devolvido, sum(coalesce(itens.total * vendas.total / NULLIF(vendas.subtotal,0), 0) - coalesce(devolvido.valor, 0))::numeric(18,2) AS total FROM erp.vendas_itens itens LEFT JOIN (SELECT venda_item_id, sum(valor) AS valor, sum(quantidade) AS quantidade FROM erp.devolucoes_itens WHERE empresa_id = $1 GROUP BY venda_item_id) devolvido ON devolvido.venda_item_id = itens.id JOIN erp.vendas vendas ON vendas.empresa_id = itens.empresa_id AND vendas.id = itens.venda_id WHERE itens.empresa_id = $1 AND vendas.data_venda BETWEEN $2 AND $3 AND vendas.status IN ('confirmada','faturada') AND vendas.tipo_documento = 'venda' AND vendas.excluido_em IS NULL AND itens.excluido_em IS NULL GROUP BY itens.produto_id,itens.servico_id,itens.descricao ORDER BY total DESC`,
     "compras-fornecedores": `SELECT entidades.nome AS fornecedor, count(*)::int AS compras, sum(compras.total)::numeric(18,2) AS total FROM erp.compras JOIN erp.entidades ON entidades.empresa_id = compras.empresa_id AND entidades.id = compras.fornecedor_id WHERE compras.empresa_id = $1 AND compras.data_compra BETWEEN $2 AND $3 AND compras.status IN ('confirmada','parcialmente_recebida','recebida') AND compras.tipo_movimento='compra' AND compras.excluido_em IS NULL GROUP BY entidades.id,entidades.nome ORDER BY total DESC`,
     "compras-categorias": `SELECT COALESCE(categorias.nome, 'Sem categoria') AS categoria, count(*)::int AS compras, sum(compras.total)::numeric(18,2) AS total FROM erp.compras LEFT JOIN erp.categorias ON categorias.empresa_id = compras.empresa_id AND categorias.id = compras.categoria_id WHERE compras.empresa_id = $1 AND compras.data_compra BETWEEN $2 AND $3 AND compras.status IN ('confirmada','parcialmente_recebida','recebida') AND compras.tipo_movimento='compra' AND compras.excluido_em IS NULL GROUP BY categorias.id,categorias.nome ORDER BY total DESC`,
     "valor-estoque": `SELECT produto, sku, local_estoque AS local, quantidade_fisica, custo_medio, valor_estoque FROM erp.vw_posicao_estoque WHERE empresa_id = $1 ORDER BY valor_estoque DESC`,
