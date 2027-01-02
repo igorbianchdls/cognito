@@ -86,7 +86,9 @@ aberturas AS (
 ),
 inicial AS (
   SELECT (SELECT coalesce(sum(c.saldo_inicial), 0) FROM contas c WHERE c.data_saldo_inicial IS NULL OR c.data_saldo_inicial < params.inicio)
-    + (SELECT coalesce(sum(v.valor), 0) FROM validos v WHERE v.data < params.inicio) AS valor
+    + (SELECT coalesce(sum(v.valor), 0) FROM validos v WHERE v.data < params.inicio)
+    -- O previsto entre hoje e o início do período também chega ao saldo: o acumulado de um mês não muda com o mês inicial.
+    + (SELECT coalesce(sum(pv.valor), 0) FROM previstos pv WHERE pv.data < params.inicio) AS valor
   FROM params
 ),
 linhas AS (

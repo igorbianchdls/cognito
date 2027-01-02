@@ -8,6 +8,7 @@ import { FileUp, Loader2, Plus, Scale, Trash2, Wand2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/products/erp/frontend/components/FormDialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { BankImportDialog, importMessages, loadBankAccounts, type BankImportResult } from './BankImportDialog'
 import {
   CatalogPicker, DialogActions, DialogError, Field, NativeSelect, currency, dateLabel, erpJson, errorMessage, inputClass, type Option,
 } from '@/products/erp/frontend/modules/vendas/commercialUi'
@@ -16,7 +17,7 @@ import {
 // conferir saldo extrato × ERP e regras que lançam tarifas, IOF e rendimentos automaticamente.
 type Balance = { conta: string; data_extrato: string | null; saldo_extrato: number | null; saldo_erp: number | null; diferenca: number | null; pendentes: number; conciliado_ate: string | null }
 type Rule = { id: string; nome: string; conta: string | null; descricao_contem: string; tipo_transacao: 'credito' | 'debito'; categoria: string; entidade: string; ativo: boolean }
-type ImportResult = { aviso?: string; imported?: number; ignored?: number; reused?: boolean; regras?: { lancadas: number; falhas: Array<{ motivo: string }> } }
+type BankImport = { id: string; arquivo: string; periodo_inicio: string | null; periodo_fim: string | null; criado_em: string; linhas: number; conciliadas: number; desfeita_em: string | null }
 
 export function BankStatementTools({ onChanged, refreshRevision = 0 }: { onChanged: () => Promise<void>; refreshRevision?: number }) {
   const confirmAction = useErpConfirmation()
@@ -25,6 +26,7 @@ export function BankStatementTools({ onChanged, refreshRevision = 0 }: { onChang
   const [account, setAccount] = useState('')
   const [balance, setBalance] = useState<Balance | null>(null)
   const [rules, setRules] = useState<Rule[]>([])
+  const [imports, setImports] = useState<BankImport[]>([])
   const [importing, setImporting] = useState(false)
   const [ruleOpen, setRuleOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -36,8 +38,8 @@ export function BankStatementTools({ onChanged, refreshRevision = 0 }: { onChang
     try { setRules((await erpJson<{ records: Rule[] }>('/api/erp/conciliacao/lancamentos')).records) } catch { setRules([]) }
   }, [])
   useEffect(() => {
-    erpJson<{ records: Array<{ value: string; label: string }> }>('/api/erp/operacoes/catalogos?resource=conciliacao-bancaria&source=accounts')
-      .then(body => { setAccounts(body.records.map(row => ({ id: row.value, nome: row.label }))); if (body.records[0]) setAccount(current => current || body.records[0].value) })
+    loadBankAccounts()
+      .then(list => { setAccounts(list); if (list[0]) setAccount(current => current || list[0].id) })
       .catch(() => setAccounts([]))
     void loadRules()
   }, [loadRules])
@@ -45,16 +47,30 @@ export function BankStatementTools({ onChanged, refreshRevision = 0 }: { onChang
     if (!account) return
     let active = true
     erpJson<Balance>(`/api/erp/conciliacao/lancamentos?saldo_conta=${account}`).then(body => { if (active) setBalance(body) }).catch(() => { if (active) setBalance(null) })
+    erpJson<{ records: BankImport[] }>(`/api/erp/bancos/importacoes?conta=${account}`).then(body => { if (active) setImports(body.records) }).catch(() => { if (active) setImports([]) })
     return () => { active = false }
   }, [account, message, refreshRevision])
 
   async function applyRules() {
-    setBusy(true); setError(null)
+    setBusy(true); setError(null); setWarning(null)
     try {
-      const result = await erpJson<{ lancadas: number; falhas: Array<{ motivo: string }> }>(`/api/erp/conciliacao/lancamentos?aplicar=1${account ? `&conta=${account}` : ''}`, { method: 'POST', body: {} })
+      const result = await erpJson<NonNullable<BankImportResult['regras']>>(`/api/erp/conciliacao/lancamentos?aplicar=1${account ? `&conta=${account}` : ''}`, { method: 'POST', body: {} })
       setMessage(`${result.lancadas} transação(ões) lançada(s) pelas regras.${result.falhas.length ? ` ${result.falhas.length} não puderam ser lançadas: ${result.falhas[0].motivo}` : ''}`)
+      const pending = result.para_conciliar ?? []
+      if (pending.length) setWarning(`${pending.length} linha(s) esperam conciliação, porque já existe lançamento parecido: ${pending[0].motivo}`)
       await onChanged()
     } catch (applyError) { setError(errorMessage(applyError, 'Não foi possível aplicar as regras.')) }
+    finally { setBusy(false) }
+  }
+  async function undoImport(item: BankImport) {
+    const removable = item.linhas - item.conciliadas
+    if (!(await confirmAction({ title: 'Desfazer importação', description: `Tirar ${removable} linha(s) do arquivo ${item.arquivo}?${item.conciliadas ? ` As ${item.conciliadas} já conciliadas ficam.` : ''} O arquivo poderá ser importado de novo.`, confirmLabel: 'Desfazer' }))) return
+    setBusy(true); setError(null)
+    try {
+      const result = await erpJson<{ removidas: number; aviso?: string }>(`/api/erp/bancos/importacoes/${item.id}/desfazer`, { method: 'POST', body: {} })
+      setMessage(`Importação de ${item.arquivo} desfeita: ${result.removidas} linha(s) retirada(s).`); setWarning(result.aviso || null)
+      await onChanged()
+    } catch (undoError) { setError(errorMessage(undoError, 'Não foi possível desfazer a importação.')) }
     finally { setBusy(false) }
   }
   async function removeRule(rule: Rule) {
@@ -84,6 +100,7 @@ export function BankStatementTools({ onChanged, refreshRevision = 0 }: { onChang
       <Metric label="Pendentes / conciliado até" value={`${balance.pendentes} · ${balance.conciliado_ate ? dateLabel(balance.conciliado_ate) : '—'}`} />
     </div> : null}
 
+    <ImportHistory items={imports} busy={busy} onUndo={item => void undoImport(item)} />
     <div className="rounded-md border">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
         <p className="text-sm font-medium">Regras de lançamento automático</p>
@@ -102,11 +119,10 @@ export function BankStatementTools({ onChanged, refreshRevision = 0 }: { onChang
           </TableRow>)}</TableBody>
       </Table>
     </div>
-    {importing ? <ImportDialog accounts={accounts} account={account} onClose={() => setImporting(false)} onDone={result => {
-      setImporting(false)
-      setMessage(result.reused ? 'Este arquivo já tinha sido importado.' : `${result.imported || 0} transação(ões) importada(s), ${result.ignored || 0} repetida(s) ignorada(s).${result.regras?.lancadas ? ` ${result.regras.lancadas} lançada(s) pelas regras.` : ''}`)
-      setWarning(result.aviso || null)
-      onChanged()
+    {importing ? <BankImportDialog accounts={accounts} account={account} onClose={() => setImporting(false)} onDone={(result, importedAccount) => {
+      const { message: done, warning: attention } = importMessages(result)
+      setImporting(false); setAccount(importedAccount); setMessage(done); setWarning(attention); setError(null)
+      void onChanged()
     }} /> : null}
     {ruleOpen ? <RuleDialog accounts={accounts} onClose={() => setRuleOpen(false)} onSaved={() => { setRuleOpen(false); void loadRules() }} /> : null}
   </section>
@@ -117,66 +133,21 @@ function Metric({ label, value, tone, icon }: { label: string; value: string; to
     <p className="mt-1 flex items-center gap-1 text-sm font-semibold">{icon ? <Scale className="size-4" /> : null}{value}</p></div>
 }
 
-function ImportDialog({ accounts, account, onClose, onDone }: { accounts: Option[]; account: string; onClose: () => void; onDone: (result: ImportResult) => void }) {
-  const [accountId, setAccountId] = useState(account)
-  const [file, setFile] = useState<File | null>(null)
-  const [preview, setPreview] = useState<string[]>([])
-  const [mapping, setMapping] = useState({ coluna_data: '', coluna_descricao: '', coluna_valor: '', coluna_credito: '', coluna_debito: '', coluna_documento: '', coluna_saldo: '', formato_data: 'dd/mm/aaaa', separador: '' })
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const csv = Boolean(file && /\.csv$/i.test(file.name))
-
-  async function choose(selected?: File) {
-    setFile(selected || null); setPreview([])
-    if (!selected || !/\.csv$/i.test(selected.name)) return
-    const header = (await selected.text()).replace(/^﻿/, '').split(/\r?\n/)[0] || ''
-    const separator = header.includes(';') ? ';' : ','
-    setPreview(header.split(separator).map(cell => cell.replace(/^"|"$/g, '').trim()).filter(Boolean))
-    setMapping(current => ({ ...current, separador: separator }))
-  }
-
-  async function submit() {
-    if (!file) return
-    setSaving(true); setError(null)
-    try {
-      const content = await file.text()
-      const columns = Object.fromEntries(Object.entries(mapping).filter(([, value]) => value))
-      const hasMapping = Boolean(mapping.coluna_data && mapping.coluna_descricao)
-      onDone(await erpJson<ImportResult>('/api/erp/bancos/importar-ofx', { method: 'POST', body: {
-        accountId: Number(accountId), fileName: file.name, content, format: csv ? 'csv' : 'ofx', ...(csv && hasMapping ? { mapping: columns } : {}),
-      } }))
-    } catch (importError) { setError(errorMessage(importError, 'Não foi possível importar o extrato.')) }
-    finally { setSaving(false) }
-  }
-
-  const columnSelect = (key: keyof typeof mapping, label: string) => <Field label={label}>
-    <select aria-label={label} className={inputClass} value={mapping[key]} onChange={event => setMapping(current => ({ ...current, [key]: event.target.value }))}>
-      <option value="">—</option>{preview.map(column => <option key={column} value={column}>{column}</option>)}
-    </select></Field>
-
-  return <Dialog open onOpenChange={value => { if (!value) onClose() }}><DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto">
-    <DialogHeader><DialogTitle>Importar extrato</DialogTitle></DialogHeader>
-    <div className="grid gap-4 py-2">
-      <Field label="Conta"><NativeSelect label="Conta" value={accountId} onChange={setAccountId} options={accounts} /></Field>
-      <Field label="Arquivo (OFX ou CSV)"><input type="file" accept=".ofx,.csv,text/csv,application/x-ofx" className="text-sm" onChange={event => void choose(event.target.files?.[0])} /></Field>
-      {csv ? <>
-        <p className="text-sm text-gray-600">Indique as colunas do CSV. O mapeamento fica salvo na conta; nas próximas importações deste banco pode deixar em branco.</p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {columnSelect('coluna_data', 'Data')}
-          {columnSelect('coluna_descricao', 'Descrição')}
-          {columnSelect('coluna_valor', 'Valor (com sinal)')}
-          {columnSelect('coluna_documento', 'Documento (opcional)')}
-          {columnSelect('coluna_credito', 'Ou: coluna de crédito')}
-          {columnSelect('coluna_debito', 'Ou: coluna de débito')}
-          {columnSelect('coluna_saldo', 'Saldo (opcional)')}
-          <Field label="Formato da data"><select aria-label="Formato da data" className={inputClass} value={mapping.formato_data} onChange={event => setMapping(current => ({ ...current, formato_data: event.target.value }))}>
-            <option value="dd/mm/aaaa">31/12/2026</option><option value="aaaa-mm-dd">2026-12-31</option></select></Field>
-        </div>
-      </> : null}
-      <DialogError error={error} />
-    </div>
-    <DialogActions onCancel={onClose} onConfirm={() => void submit()} saving={saving} label="Importar" disabled={!file || !accountId} />
-  </DialogContent></Dialog>
+/** Arquivos importados na conta. Desfazer tira as linhas ainda não conciliadas e libera o arquivo para importar de novo. */
+function ImportHistory({ items, busy, onUndo }: { items: BankImport[]; busy: boolean; onUndo: (item: BankImport) => void }) {
+  return <details className="rounded-md border">
+    <summary className="cursor-pointer px-3 py-2 text-sm font-medium">Arquivos importados ({items.length})</summary>
+    <div className="overflow-x-auto border-t"><Table>
+      <TableHeader><TableRow><TableHead>Arquivo</TableHead><TableHead>Período</TableHead><TableHead>Importado em</TableHead><TableHead>Linhas</TableHead><TableHead>Conciliadas</TableHead><TableHead className="w-24" /></TableRow></TableHeader>
+      <TableBody>{items.length === 0 ? <TableRow><TableCell colSpan={6} className="h-14 text-center text-sm text-gray-500">Nenhum extrato importado nesta conta.</TableCell></TableRow>
+        : items.map(item => <TableRow key={item.id}>
+          <TableCell className="font-medium">{item.arquivo}</TableCell><TableCell>{item.periodo_inicio ? `${dateLabel(item.periodo_inicio)} a ${dateLabel(item.periodo_fim || item.periodo_inicio)}` : '—'}</TableCell>
+          <TableCell>{dateLabel(item.criado_em)}</TableCell><TableCell>{item.linhas}</TableCell><TableCell>{item.conciliadas}</TableCell>
+          <TableCell className="text-right">{item.linhas > item.conciliadas ? <Button size="sm" variant="ghost" disabled={busy} onClick={() => onUndo(item)}>Desfazer</Button>
+            : item.desfeita_em ? <span className="text-xs text-gray-500">Desfeita</span> : null}</TableCell>
+        </TableRow>)}</TableBody>
+    </Table></div>
+  </details>
 }
 
 function RuleDialog({ accounts, onClose, onSaved }: { accounts: Option[]; onClose: () => void; onSaved: () => void }) {

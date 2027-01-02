@@ -180,6 +180,9 @@ export const ERP_OPERATION_CONFIGS: Record<string, ErpOperationConfig> = {
     rowAction: {
       label: 'Conciliar', resource: 'conciliar-transacao', fields: [
         { key: 'pagamento_id', label: 'Recebimento, pagamento, adiantamento ou transferência', type: 'select', optionSource: 'payments', required: true },
+        { key: 'diferenca_em', label: 'Se o valor do banco for diferente', type: 'select', options: [
+          { value: '', label: 'Deixar a diferença em aberto' }, { value: 'juros', label: 'Lançar a diferença como juros' }, { value: 'multa', label: 'Lançar a diferença como multa' },
+          { value: 'desconto', label: 'Lançar a diferença como desconto' }, { value: 'taxa', label: 'Lançar a diferença como taxa do banco' }] },
       ],
     },
   },

@@ -14,6 +14,7 @@ import { automationRunSchema, partialStockActionSchema, periodCloseSchema, perio
 import { serviceInvoiceCreateSchema, serviceInvoiceEditSchema } from '../../shared/serviceInvoiceContracts'
 import { erpVersionSchema } from '../../shared/erpTransport'
 import { bankImportBody } from '../contracts/bankImport'
+import { corpoCancelarTransferencia } from '../handlers/transferencias-financeiras/cancelar'
 import { contractExecutionBody, recurrenceExecutionBody, reversePaymentBody } from '../contracts/routineExecution'
 import { commercialDeleteBody } from '../contracts/commercialDeletion'
 import { financialTitleDeleteBody } from '../contracts/financialTitles'
@@ -440,6 +441,9 @@ function financeiro(): OperacaoErp[] {
     { id: 'transferencias.criar', grupo: 'Financeiro', titulo: 'Transferir entre contas', metodo: 'POST', caminho: '/transferencias', escopo: 'escrita', capacidade: 'erp.financeiro.gerenciar',
       descricao: 'Move dinheiro de uma conta para outra (não entra na DRE). Exige Idempotency-Key.', corpo: () => envelope(camposOperacao(ERP_OPERATION_CONFIGS['transferencias-financeiras'].fields), 'Campos da transferência.'),
       destino: { modulo: h('operacoes/resource'), params: () => ({ resource: 'transferencias-financeiras' }) }, ferramenta: { nome: 'transferir_entre_contas' } },
+    { id: 'transferencias.cancelar', grupo: 'Financeiro', titulo: 'Cancelar transferência entre contas', metodo: 'POST', caminho: '/transferencias/{id}/cancelar', escopo: 'escrita', capacidade: 'erp.financeiro.gerenciar',
+      descricao: 'Cancela uma transferência lançada errada: o valor volta para a conta de origem. Se já foi conciliada, desfaça antes. Repasse do cartão não se cancela por aqui.', parametros: pid('Transferência.'), corpo: () => corpoCancelarTransferencia,
+      destino: { modulo: h('transferencias-financeiras/cancelar'), params: comId } },
     { id: 'orcamento_anual.ler', grupo: 'Planejamento', titulo: 'Orçamento anual', metodo: 'GET', caminho: '/orcamento-anual', escopo: 'leitura', capacidade: 'erp.financeiro.visualizar',
       descricao: 'Os orçamentos anuais (por categoria e mês) e, com comparar, o realizado ao lado.', parametros: () => z.object({ id: id('Orçamento.').optional(), comparar: z.enum(['1', 'true']).optional().describe('Trazer o realizado.'),
         ate_mes: z.number().int().min(1).max(12).optional().describe('Comparar até este mês.') }).strict(), destino: { modulo: h('orcamentos-financeiros/index'), params: sem }, ferramenta: { nome: 'consultar_orcamento_anual', nova: true } },
@@ -474,9 +478,9 @@ function financeiro(): OperacaoErp[] {
     { id: 'conciliacao.sugestoes', grupo: 'Conciliação', titulo: 'Sugestões de conciliação', metodo: 'GET', caminho: '/conciliacao/sugestoes', escopo: 'leitura', capacidade: 'erp.financeiro.visualizar',
       descricao: 'Para cada transação do extrato, os lançamentos do ERP que combinam (valor e data).', destino: { modulo: h('conciliacao/sugestoes'), params: sem } },
     { id: 'conciliacao.concluidas', grupo: 'Conciliação', titulo: 'Conciliações feitas', metodo: 'GET', caminho: '/conciliacao/concluidas', escopo: 'leitura', capacidade: 'erp.financeiro.visualizar',
-      descricao: 'As transações já conciliadas e com o quê.', destino: { modulo: h('conciliacao/concluidas'), params: sem } },
+      descricao: 'As transações já conciliadas e com o quê, 50 por página.', parametros: () => z.object({ page: z.number().int().min(1).optional().describe('Página.'), query: z.string().max(120).optional().describe('Texto ou valor do extrato.') }).strict(), destino: { modulo: h('conciliacao/concluidas'), params: sem } },
     { id: 'conciliacao.conciliar', grupo: 'Conciliação', titulo: 'Conciliar transação', metodo: 'POST', caminho: '/conciliacao/conciliar', escopo: 'escrita', capacidade: 'erp.financeiro.gerenciar',
-      descricao: 'Liga uma transação do extrato a um pagamento do ERP (ou cria o lançamento). Exige Idempotency-Key.', corpo: () => envelope(z.record(z.unknown()), 'transacao_id e o pagamento ou os dados do lançamento.'),
+      descricao: 'Liga uma transação do extrato a um ou mais lançamentos do ERP já registrados (não cria lançamento). Exige Idempotency-Key.', corpo: () => envelope(z.record(z.unknown()), 'transacao_bancaria_id e um destes: pagamento_id, adiantamento_id, transferencia_financeira_id ou movimentos (lista, ex.: ["12", "transferencia:34"]). diferenca_em (juros, multa, desconto ou taxa) lança na baixa a diferença para o valor do banco.'),
       destino: { modulo: h('operacoes/resource'), params: () => ({ resource: 'conciliar-transacao' }) }, ferramenta: { nome: 'conciliar_movimentacao' } },
     { id: 'conciliacao.desfazer', grupo: 'Conciliação', titulo: 'Desfazer conciliação', metodo: 'POST', caminho: '/conciliacao/transacoes/{id}/desfazer', escopo: 'escrita', capacidade: 'erp.financeiro.gerenciar',
       descricao: 'A transação volta a ficar pendente.', parametros: pid('Transação do extrato.'), destino: { modulo: h('conciliacao/transacoes-desfazer'), params: comId } },
@@ -488,7 +492,11 @@ function financeiro(): OperacaoErp[] {
     { id: 'conciliacao.criar_regra', grupo: 'Conciliação', titulo: 'Criar regra de conciliação', metodo: 'POST', caminho: '/conciliacao/regras', escopo: 'escrita', capacidade: 'erp.financeiro.gerenciar',
       descricao: 'Cria uma regra automática de conciliação.', corpo: () => reconciliationRuleSchema, destino: { modulo: h('conciliacao/regras'), params: sem } },
     { id: 'bancos.importar_ofx', grupo: 'Conciliação', titulo: 'Importar extrato (OFX ou CSV)', metodo: 'POST', caminho: '/bancos/importar-extrato', escopo: 'escrita', capacidade: 'erp.financeiro.gerenciar',
-      descricao: 'Importa o extrato de uma conta (arquivo OFX ou CSV, até 4 MiB). Transações repetidas são ignoradas.', corpo: () => bankImportBody, destino: { modulo: h('bancos/importar-ofx'), params: sem } },
+      descricao: 'Importa o extrato de uma conta (arquivo OFX ou CSV, até 4 MiB). Transações repetidas são ignoradas. Se a conta do arquivo não é a do cadastro, responde BANK_ACCOUNT_MISMATCH (confirme com confirmAccount); se as linhas parecem já importadas, STATEMENT_OVERLAP (escolha em lookalikes: skip ou import).', corpo: () => bankImportBody, destino: { modulo: h('bancos/importar-ofx'), params: sem } },
+    { id: 'bancos.importacoes', grupo: 'Conciliação', titulo: 'Extratos importados', metodo: 'GET', caminho: '/bancos/importacoes', escopo: 'leitura', capacidade: 'erp.financeiro.visualizar',
+      descricao: 'Os arquivos de extrato já importados, com quantas linhas ainda existem e quantas estão conciliadas.', parametros: () => z.object({ conta: id('Conta financeira.').optional() }).strict(), destino: { modulo: h('bancos/importacoes'), params: sem } },
+    { id: 'bancos.desfazer_importacao', grupo: 'Conciliação', titulo: 'Desfazer importação de extrato', metodo: 'POST', caminho: '/bancos/importacoes/{id}/desfazer', escopo: 'escrita', capacidade: 'erp.financeiro.gerenciar',
+      descricao: 'Retira as linhas ainda não conciliadas do arquivo, que pode ser importado de novo. As conciliadas ficam.', parametros: pid('Importação.'), destino: { modulo: h('bancos/importacoes-desfazer'), params: comId } },
   ]
 }
 
@@ -612,6 +620,8 @@ function gestao(): OperacaoErp[] {
       descricao: 'Fecha a fatura do mês: gera uma conta a pagar ao emissor com o total, rateada pelas categorias dos lançamentos. Fatura fechada não aceita novos lançamentos.',
       corpo: () => descrito(cardInvoiceCloseSchema, { cartao_id: 'Cartão.', competencia: 'Mês da fatura (AAAA-MM).', total_banco: 'Total da fatura no banco, para conferir (opcional).' }),
       destino: { modulo: h('cartoes-corporativos/invoices'), params: sem }, ferramenta: { nome: 'fechar_fatura_cartao', nova: true } },
+    { id: 'cartoes.reabrir_fatura', grupo: 'Cartão de crédito', titulo: 'Reabrir fatura do cartão', metodo: 'POST', caminho: '/cartoes-corporativos/faturas/{id}/reabrir', escopo: 'escrita', capacidade: 'erp.financeiro.gerenciar',
+      descricao: 'Reabre uma fatura fechada e ainda não paga: exclui a conta a pagar dela e solta os lançamentos para corrigir e fechar de novo.', parametros: pid('Fatura.'), destino: { modulo: h('cartoes-corporativos/reopen'), params: comId } },
     { id: 'cartoes.importar_fatura', grupo: 'Cartão de crédito', titulo: 'Importar fatura do cartão (OFX/CSV)', metodo: 'POST', caminho: '/cartoes-corporativos/importar', escopo: 'escrita', capacidade: 'erp.financeiro.gerenciar',
       descricao: 'Importa o arquivo da fatura do banco (OFX ou CSV) na fatura aberta do mês: cada linha vira um lançamento, o pagamento da fatura anterior fica de fora e o mesmo arquivo de novo não duplica. simular:true só mostra o que entraria.',
       corpo: () => descrito(cardImportSchema, { cartao_id: 'Cartão.', competencia: 'Mês da fatura (AAAA-MM), ainda aberta.', formato: 'ofx ou csv.', conteudo: 'Conteúdo do arquivo (texto).',

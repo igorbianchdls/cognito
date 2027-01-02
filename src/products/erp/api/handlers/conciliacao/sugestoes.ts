@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server'
 
 import { erpErrorResponse } from '@/products/erp/api/http/responses'
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
-import { suggestBankReconciliations } from '@/products/erp/server/servicos/ordensServicoRepository'
+import { suggestBankReconciliations } from '@/products/erp/server/financeiro/reconciliationSuggestions'
 
  async function handleGET() {
   const tenant = await resolveErpAccess('erp.financeiro.visualizar')

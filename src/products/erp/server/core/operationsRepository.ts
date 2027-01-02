@@ -10,7 +10,9 @@ import { erpToday } from '@/products/erp/server/core/businessDate'
 import { exigirRegra } from '@/products/erp/server/core/exigirRegra'
 import { validarDataExtrato, validarRepasse, validarTransferencia } from '@/products/erp/regras/contas-bancarias'
 import { requireCents } from '@/products/erp/shared/erpMoney'
-import { CARD_TRANSFER_TOLERANCE, loadBankMovement, movementReference, undoLinks } from '@/products/erp/server/financeiro/reconciliationLinks'
+import { settleDifference } from '@/products/erp/server/financeiro/settlementDifference'
+import { CARD_TRANSFER_TOLERANCE, concludeCardTransfer, createLinks, distantDateWarning, loadBankMovement, movementReference, undoLinks } from '@/products/erp/server/financeiro/reconciliationLinks'
+import { movementReferences, reconcileGroup } from '@/products/erp/server/financeiro/groupReconciliation'
 
 type ActorInput = { tenantId: number; actorId: number }
 
@@ -74,6 +76,8 @@ export async function searchErpOperationsCatalog(input: {
   query?: string
   limit?: number
   transactionId?: number
+  /** Inclui os repasses previstos do cartão (para juntar vários numa linha do extrato). */
+  repasses?: boolean
 }) {
   const limit = Math.min(50, Math.max(10, Math.floor(Number(input.limit) || 20)))
   const params: unknown[] = [input.tenantId, input.query?.trim() || '', limit]
@@ -101,11 +105,12 @@ export async function searchErpOperationsCatalog(input: {
   if (input.transactionId !== undefined && (!Number.isSafeInteger(input.transactionId) || input.transactionId <= 0))
     throw new ErpDomainError('VALIDATION_ERROR', 'Transação inválida.', 422)
   const payments = await runQuery<{
-    value: string; tipo: string; data: string; valor: string; documento: string; entidade: string; conta: string
+    value: string; tipo: string; data: string; valor: string; falta: string; documento: string; entidade: string; conta: string
   }>(
     `SELECT pagamentos.id::text AS value,
        pagamentos.tipo, to_char(pagamentos.data_pagamento,'DD/MM/YYYY') AS data,
        pagamentos.valor_liquido::text AS valor, contas.nome AS conta,
+       (pagamentos.valor_liquido-coalesce((SELECT sum(i.valor_conciliado) FROM erp.conciliacoes_bancarias_itens i WHERE i.empresa_id=pagamentos.empresa_id AND i.pagamento_id=pagamentos.id AND i.desfeito_em IS NULL),0))::text AS falta,
        coalesce(receber.descricao,pagar.descricao,'') AS documento,
        coalesce(cliente.nome,fornecedor.nome,'') AS entidade
      FROM erp.pagamentos
@@ -125,36 +130,47 @@ export async function searchErpOperationsCatalog(input: {
          AND t.conta_financeira_id=pagamentos.conta_financeira_id
          AND (t.tipo='credito')=(pagamentos.tipo='receber')))
        AND ($2 = '' OR concat_ws(' ', pagamentos.id::text,pagamentos.tipo, pagamentos.origem, pagamentos.valor_liquido::text,receber.descricao,pagar.descricao,cliente.nome,fornecedor.nome,contas.nome) ILIKE '%' || $2 || '%')
-     ORDER BY pagamentos.data_pagamento DESC,pagamentos.id DESC LIMIT $3`,
+     -- Numa linha do extrato, primeiro os de mesmo valor e os de data mais próxima.
+     ORDER BY (SELECT abs(t.valor-pagamentos.valor_liquido)>0.005 FROM erp.transacoes_bancarias t WHERE t.empresa_id=pagamentos.empresa_id AND t.id=$4),
+       (SELECT abs(t.data_transacao-pagamentos.data_pagamento) FROM erp.transacoes_bancarias t WHERE t.empresa_id=pagamentos.empresa_id AND t.id=$4),
+       pagamentos.data_pagamento DESC,pagamentos.id DESC LIMIT $3`,
     [...params,input.transactionId ?? null],
   )
   // Adiantamentos e transferências também aparecem no extrato. O valor leva o tipo na frente (reconciliationLinks.ts).
-  const others = input.transactionId === undefined ? [] : await runQuery<{ value: string; titulo: string; data: string; valor: string; entidade: string; conta: string }>(
+  const others = input.transactionId === undefined ? [] : await runQuery<{ value: string; titulo: string; data: string; valor: string; falta: string; entidade: string; conta: string }>(
     `WITH t AS (SELECT * FROM erp.transacoes_bancarias WHERE empresa_id = $1 AND id = $4 AND status = 'pendente' AND excluido_em IS NULL),
      movimentos AS (
        SELECT 'adiantamento:' || a.id AS value, a.id, CASE WHEN a.tipo = 'devolucao' THEN 'Devolução de adiantamento' ELSE 'Adiantamento' END AS titulo,
-         a.data_movimento AS dia, a.valor, e.nome AS entidade
+         a.data_movimento AS dia, a.valor, a.valor - coalesce((SELECT sum(i.valor_conciliado) FROM erp.conciliacoes_bancarias_itens i WHERE i.empresa_id = a.empresa_id AND i.adiantamento_id = a.id AND i.desfeito_em IS NULL), 0) AS falta, e.nome AS entidade
        FROM erp.adiantamentos a JOIN t ON t.conta_financeira_id = a.conta_financeira_id JOIN erp.entidades e ON e.empresa_id = a.empresa_id AND e.id = a.entidade_id
        WHERE a.empresa_id = $1 AND a.tipo <> 'reversao' AND (t.tipo = 'credito') = ((a.lado = 'receber') = (a.tipo = 'constituicao'))
          AND NOT EXISTS (SELECT 1 FROM erp.adiantamentos r WHERE r.empresa_id = a.empresa_id AND r.reversao_de_id = a.id)
          AND coalesce((SELECT sum(i.valor_conciliado) FROM erp.conciliacoes_bancarias_itens i WHERE i.empresa_id = a.empresa_id AND i.adiantamento_id = a.id AND i.desfeito_em IS NULL), 0) < a.valor
        UNION ALL
-       SELECT 'transferencia:' || f.id, f.id, 'Transferência', f.data_transferencia, f.valor, concat_ws(' para ', origem.nome, destino.nome)
+       SELECT 'transferencia:' || f.id, f.id, 'Transferência', f.data_transferencia, f.valor,
+         f.valor - coalesce((SELECT sum(i.valor_conciliado) FROM erp.conciliacoes_bancarias_itens i JOIN erp.transacoes_bancarias o ON o.empresa_id = i.empresa_id AND o.id = i.transacao_bancaria_id
+           WHERE i.empresa_id = f.empresa_id AND i.transferencia_financeira_id = f.id AND i.desfeito_em IS NULL AND o.conta_financeira_id = t.conta_financeira_id), 0), concat_ws(' para ', origem.nome, destino.nome)
        FROM erp.transferencias_financeiras f JOIN t ON t.conta_financeira_id = CASE WHEN t.tipo = 'debito' THEN f.conta_origem_id ELSE f.conta_destino_id END
        JOIN erp.contas_financeiras origem ON origem.empresa_id = f.empresa_id AND origem.id = f.conta_origem_id
        JOIN erp.contas_financeiras destino ON destino.empresa_id = f.empresa_id AND destino.id = f.conta_destino_id
        WHERE f.empresa_id = $1 AND f.status = 'concluida' AND f.pagamento_origem_id IS NULL AND f.excluido_em IS NULL
          AND coalesce((SELECT sum(i.valor_conciliado) FROM erp.conciliacoes_bancarias_itens i JOIN erp.transacoes_bancarias o ON o.empresa_id = i.empresa_id AND o.id = i.transacao_bancaria_id
-           WHERE i.empresa_id = f.empresa_id AND i.transferencia_financeira_id = f.id AND i.desfeito_em IS NULL AND o.conta_financeira_id = t.conta_financeira_id), 0) < f.valor)
-     SELECT value, titulo, to_char(dia, 'DD/MM/YYYY') AS data, valor::text, entidade, '' AS conta FROM movimentos
+           WHERE i.empresa_id = f.empresa_id AND i.transferencia_financeira_id = f.id AND i.desfeito_em IS NULL AND o.conta_financeira_id = t.conta_financeira_id), 0) < f.valor
+       UNION ALL
+       SELECT 'transferencia:' || f.id, f.id, 'Repasse do cartão', f.data_transferencia, f.valor, f.valor, coalesce(f.descricao, '')
+       FROM erp.transferencias_financeiras f JOIN t ON t.conta_financeira_id = f.conta_destino_id AND t.tipo = 'credito'
+       WHERE $5::boolean AND f.empresa_id = $1 AND f.status = 'pendente' AND f.pagamento_origem_id IS NOT NULL AND f.excluido_em IS NULL
+         AND f.data_transferencia BETWEEN t.data_transacao - 31 AND t.data_transacao + 31)
+     SELECT value, titulo, to_char(dia, 'DD/MM/YYYY') AS data, valor::text, falta::text, entidade, '' AS conta FROM movimentos
      WHERE ($2 = '' OR concat_ws(' ', id::text, titulo, valor::text, entidade) ILIKE '%' || $2 || '%') ORDER BY dia DESC, id DESC LIMIT $3`,
-    [...params, input.transactionId])
+    [...params, input.transactionId, Boolean(input.repasses)])
   const money = (value: string) => new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(Number(value))
+  const partly = (row: { valor: string; falta: string }) => Number(row.falta) < Number(row.valor) ? `falta conciliar ${money(row.falta)}` : ''
   return [
-    ...payments.map(p => ({ value: p.value, label: [
-      `#${p.value} ${p.tipo === 'receber' ? 'Recebimento' : 'Pagamento'}`,p.data,money(p.valor),p.documento,p.entidade,p.conta,
+    ...payments.map(p => ({ value: p.value, valor: Number(p.falta), label: [
+      `#${p.value} ${p.tipo === 'receber' ? 'Recebimento' : 'Pagamento'}`,p.data,money(p.valor),partly(p),p.documento,p.entidade,p.conta,
     ].filter(Boolean).join(' · ') })),
-    ...others.map(m => ({ value: m.value, label: [`#${m.value.split(':')[1]} ${m.titulo}`, m.data, money(m.valor), m.entidade].filter(Boolean).join(' · ') })),
+    ...others.map(m => ({ value: m.value, valor: Number(m.falta), label: [`#${m.value.split(':')[1]} ${m.titulo}`, m.data, money(m.valor), partly(m), m.entidade].filter(Boolean).join(' · ') })),
   ]
 }
 
@@ -208,7 +224,7 @@ export async function listManagementOperation(tenantId: number, resource: string
     return listOperationPage(tenantId,
       `SELECT transferencias.id::text, transferencias.data_transferencia AS data,
          origem.nome AS origem, destino.nome AS destino, transferencias.valor,
-         transferencias.descricao, transferencias.status
+         transferencias.descricao, transferencias.status, transferencias.pagamento_origem_id IS NOT NULL AS repasse_cartao
        FROM erp.transferencias_financeiras AS transferencias
        JOIN erp.contas_financeiras AS origem ON origem.empresa_id = transferencias.empresa_id AND origem.id = transferencias.conta_origem_id
        JOIN erp.contas_financeiras AS destino ON destino.empresa_id = transferencias.empresa_id AND destino.id = transferencias.conta_destino_id
@@ -263,7 +279,17 @@ export async function createManagementOperation(input: ActorInput & {
         FROM erp.transacoes_bancarias WHERE empresa_id=$1 AND (metadata->'reconciliationRequests') ? $2::text LIMIT 1`,
         [input.tenantId, input.idempotencyKey])).rows[0]
       const replay = stored?.request as { hash: string; result: Record<string, unknown> } | undefined
-      if (replay) { assertCommercialReplay(replay.hash, reconciliationHash); return replay.result }
+      if (replay) {
+        assertCommercialReplay(replay.hash, reconciliationHash)
+        // A resposta guardada só vale enquanto a ligação existe: depois de desfeita, dizer "concluída" seria falso.
+        const references = movementReferences(input.values) ?? [movementReference(input.values)]
+        for (const reference of references) {
+          const active = await client.query(`SELECT 1 FROM erp.conciliacoes_bancarias_itens WHERE empresa_id = $1 AND transacao_bancaria_id = $2 AND ${reference.column} = $3 AND desfeito_em IS NULL LIMIT 1`,
+            [input.tenantId, requiredId(input.values.transacao_bancaria_id, 'Transação bancária'), reference.id])
+          if (!active.rows.length) throw new ErpDomainError('RECONCILIATION_UNDONE', 'Esta conciliação foi feita e depois desfeita. Nada foi gravado agora. Para conciliar de novo, envie o pedido com outra identificação.', 409)
+        }
+        return replay.result
+      }
       await client.query(`SELECT id FROM erp.transacoes_bancarias WHERE empresa_id=$1 AND id=$2 FOR UPDATE`,
         [input.tenantId, requiredId(input.values.transacao_bancaria_id, 'Transação bancária')])
     }
@@ -316,22 +342,20 @@ export async function createManagementOperation(input: ActorInput & {
     }
     if (input.resource === 'conciliar-transacao') {
       const transactionId = requiredId(input.values.transacao_bancaria_id, 'Transação bancária')
-      const reference = movementReference(input.values)
+      const group = movementReferences(input.values)
+      const reference = group ? group[0] : movementReference(input.values)
       const transaction = (await client.query(
         `SELECT * FROM erp.transacoes_bancarias WHERE empresa_id = $1 AND id = $2 AND status = 'pendente' AND excluido_em IS NULL FOR UPDATE`,
         [input.tenantId, transactionId])).rows[0]
       if (!transaction) throw new ErpDomainError('VALIDATION_ERROR', 'Transação bancária pendente não encontrada.')
       const accountId = Number(transaction.conta_financeira_id), transactionDate = databaseDateText(transaction.data_transacao)
       const origin = input.values.origem_conciliacao === 'sugerida' ? 'sugerida' : 'manual'
-      const link = async (value: number) => {
-        const reconciliation = await client.query(
-          `INSERT INTO erp.conciliacoes_bancarias (empresa_id, conta_financeira_id, periodo_inicio, periodo_fim, status, conciliado_em, criado_por, atualizado_por)
-           VALUES ($1, $2, $3, $3, 'concluida', now(), $4, $4) RETURNING id`, [input.tenantId, accountId, transactionDate, input.actorId])
-        await client.query(
-          `INSERT INTO erp.conciliacoes_bancarias_itens (empresa_id, conciliacao_id, transacao_bancaria_id, ${reference.column}, valor_conciliado, origem_conciliacao, criado_por)
-           VALUES ($1, $2, $3, $4, $5, $6, $7)`, [input.tenantId, reconciliation.rows[0].id, transactionId, reference.id, value, origin, input.actorId])
-        return String(reconciliation.rows[0].id)
+      if (group) {
+        await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'financeiro', date: transactionDate })
+        return rememberReconciliation(await reconcileGroup(client, { tenantId: input.tenantId, actorId: input.actorId, references: group, origin,
+          line: { id: transactionId, accountId, date: transactionDate, direction: transaction.tipo as 'credito' | 'debito', value: Number(transaction.valor) } }))
       }
+      const link = (value: number) => createLinks(client, { tenantId: input.tenantId, actorId: input.actorId, transactionId, accountId, date: transactionDate, origin, items: [{ ...reference, value }] })
 
       // Repasse da maquininha: o crédito no banco confirma a transferência pendente (data e valor do extrato).
       const transfer = reference.column !== 'transferencia_financeira_id' ? null : (await client.query(
@@ -345,12 +369,7 @@ export async function createManagementOperation(input: ActorInput & {
         const partial = await client.query(`SELECT 1 FROM erp.conciliacoes_bancarias_itens WHERE empresa_id = $1 AND transacao_bancaria_id = $2 AND desfeito_em IS NULL LIMIT 1`, [input.tenantId, transactionId])
         if (partial.rows.length) throw new ErpDomainError('VALIDATION_ERROR', 'Esta linha do extrato já tem parte conciliada. Desfaça antes de ligar ao repasse do cartão.')
         await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'financeiro', date: transactionDate })
-        // Valor diferente do previsto fica registrado; a diferença permanece no saldo da maquininha para conferência.
-        await client.query(
-          `UPDATE erp.transferencias_financeiras SET status = 'concluida', data_transferencia = $3, valor = $4, atualizado_por = $5,
-             metadata = metadata || jsonb_build_object('valor_previsto', $6::numeric, 'diferenca', $4::numeric - $6::numeric, 'data_prevista', data_transferencia)
-           WHERE empresa_id = $1 AND id = $2`,
-          [input.tenantId, reference.id, transactionDate, credited, input.actorId, expected])
+        await concludeCardTransfer(client, { tenantId: input.tenantId, actorId: input.actorId, id: reference.id, date: transactionDate, credited, expected })
         return rememberReconciliation({ id: await link(credited), status: 'concluida', valor_conciliado: credited, diferenca: Math.round((credited - expected) * 100) / 100 })
       }
 
@@ -364,6 +383,14 @@ export async function createManagementOperation(input: ActorInput & {
         `SELECT id, conciliacao_id, valor_conciliado, ${reference.column} AS movimento_id FROM erp.conciliacoes_bancarias_itens
          WHERE empresa_id = $1 AND transacao_bancaria_id = $2 AND desfeito_em IS NULL`, [input.tenantId, transactionId])).rows
       const cents = (value: unknown) => Math.round(Number(value) * 100)
+      const warning = distantDateWarning(transactionDate, [movement.date])
+      // CB-50: com o destino da diferença escolhido, a baixa passa a ter o valor do banco e os dois lados fecham.
+      if (input.values.diferenca_em) {
+        if (links.length) throw new ErpDomainError('VALIDATION_ERROR', 'Esta linha do extrato já tem parte conciliada. Desfaça antes de lançar a diferença.')
+        const value = Number(transaction.valor)
+        reference.id = await settleDifference(client, { tenantId: input.tenantId, actorId: input.actorId, transactionId, movement, bankValue: value, field: input.values.diferenca_em })
+        return rememberReconciliation({ id: await link(value), status: 'concluida', valor_conciliado: value, pagamento_id: reference.id, diferenca: (cents(value) - cents(movement.value)) / 100, diferenca_em: input.values.diferenca_em, ...(warning ? { aviso: warning } : {}) })
+      }
       const available = Math.min(cents(transaction.valor) - links.reduce((sum, row) => sum + cents(row.valor_conciliado), 0), cents(movement.value) - cents(movement.used))
       requireCents(input.values.valor_conciliado)
       const requested = input.values.valor_conciliado == null ? available : cents(amount(input.values.valor_conciliado, 'Valor conciliado'))
@@ -373,7 +400,13 @@ export async function createManagementOperation(input: ActorInput & {
       const previous = links.filter(row => Number(row.movimento_id) === reference.id)
       if (previous.length) await undoLinks(client, { ...input, items: previous as Array<{ id: unknown; conciliacao_id: unknown }> })
       const total = (requested + previous.reduce((sum, row) => sum + cents(row.valor_conciliado), 0)) / 100
-      return rememberReconciliation({ id: await link(total), status: 'concluida', valor_conciliado: total })
+      const id = await link(total)
+      // O que ficou em aberto de cada lado, para quem conciliou saber que ainda falta alguma coisa.
+      const lineLeft = (cents(transaction.valor) - links.reduce((sum, row) => sum + cents(row.valor_conciliado), 0) - requested) / 100, movementLeft = (cents(movement.value) - cents(movement.used) - requested) / 100
+      const reais = (value: number) => `R$ ${value.toFixed(2).replace('.', ',')}`
+      const open = lineLeft > 0 ? `Ainda faltam ${reais(lineLeft)} desta linha do extrato.` : movementLeft > 0 ? `O extrato fechou, e ainda faltam ${reais(movementLeft)} do lançamento.` : ''
+      const notice = [open, warning].filter(Boolean).join(' ')
+      return rememberReconciliation({ id, status: 'concluida', valor_conciliado: total, ...(lineLeft > 0 ? { falta_extrato: lineLeft } : {}), ...(movementLeft > 0 ? { falta_lancamento: movementLeft } : {}), ...(notice ? { aviso: notice } : {}) })
     }
     if (input.resource === 'transferencias-financeiras') {
       const originId = requiredId(input.values.conta_origem_id, 'Conta de origem')

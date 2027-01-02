@@ -9,7 +9,7 @@ import { ERP_TODAY_SQL, erpToday } from '@/products/erp/server/core/businessDate
 import { releaseReconciledMovement } from '@/products/erp/server/financeiro/reconciliationLinks'
 import { applyCardReceipt, cardInstallments, cancelCardReceipt, cardMethodConfig } from '@/products/erp/server/financeiro/cardReceipts'
 import { assertErpPeriodOpen } from '@/products/erp/server/contabilidade/periodRepository'
-import { ErpDomainError } from '@/products/erp/shared/erpErrors'
+import { ErpDomainError, mensagemDoBanco } from '@/products/erp/shared/erpErrors'
 import { nonNegativeDecimal, paymentTotal, sumMoney } from '@/products/erp/shared/erpMoney'
 import { erpListOrder } from '@/products/erp/shared/readQueries'
 import { financeKpiAggregates, financeKpiClause, financeSummaryColumns, kpiColumns } from './financeKpis'
@@ -1342,9 +1342,15 @@ export async function processErpFinancialRecurrences(input: {
     )
     let generated = 0
     const processed: Array<{ id: string; generated: number; next: string | null }> = []
+    const failures: RecurrenceFailure[] = []
 
+    // RC-04: cada ocorrência é gravada por si. A que não pode ser gerada para só a recorrência dela e fica na lista de falhas.
     for (const recurrence of recurrenceResult.rows) {
       if (generated >= limit) break
+      let competence: string | null = dateText(recurrence.proxima_competencia)
+      const before = generated
+      await client.query('SAVEPOINT recurrence')
+      try {
       const metadata = jsonObject(recurrence.metadata) as Record<string, unknown>
       const model = jsonObject(metadata.modelo) as Record<string, unknown>
       if (Object.keys(model).length === 0) throw new ErpDomainError('RECURRENCE_MODEL_MISSING',`Recorrência ${recurrence.id}: modelo ausente. Revise a configuração.`,422)
@@ -1364,7 +1370,11 @@ export async function processErpFinancialRecurrences(input: {
 
       // The calendar, not the count of surviving documents, identifies an occurrence.
       occurrence = recurrenceOccurrenceIndex(start,next || start,frequency,interval)
+      let blocked = false
       while (next && next <= throughDate && (!recurrence.termino_em || next <= dateText(recurrence.termino_em)!) && occurrence < maxOccurrences && generated < limit) {
+        competence = next
+        await client.query('SAVEPOINT recurrence_occurrence')
+        try {
         // RC-02 (antes no banco, BD-44): recorrência ativa, competência no período e no calendário, dentro da quantidade.
         exigirRegra(validarOcorrencia({ ativa: Boolean(recurrence.ativa), pausada: recurrence.pausada_em != null, encerrada: recurrence.encerrada_em != null,
           inicio: start, termino: dateText(recurrence.termino_em) || null,
@@ -1406,12 +1416,20 @@ export async function processErpFinancialRecurrences(input: {
           [input.tenantId, numericId(record.id, 'Parcela'), recurrence.id, input.actorId],
         )
         }
+        } catch (error) {
+          await client.query('ROLLBACK TO SAVEPOINT recurrence_occurrence')
+          failures.push(recurrenceFailure(recurrence, metadata.descricao, next, error))
+          blocked = true
+        }
+        await client.query('RELEASE SAVEPOINT recurrence_occurrence')
+        if (blocked) break
         generated += 1
         generatedForRecurrence += 1
         occurrence += 1
         next = occurrence < maxOccurrences ? shiftDate(start, frequency, interval, occurrence) : null
       }
 
+      if (blocked && !generatedForRecurrence) { await client.query('RELEASE SAVEPOINT recurrence'); continue }
       const endedByDate = Boolean(recurrence.termino_em && next && next > dateText(recurrence.termino_em)!)
       const ended = occurrence >= maxOccurrences || endedByDate
       await client.query(
@@ -1423,9 +1441,24 @@ export async function processErpFinancialRecurrences(input: {
           !ended, input.actorId],
       )
       processed.push({ id: String(recurrence.id), generated: generatedForRecurrence, next: ended ? null : next })
+      } catch (error) {
+        await client.query('ROLLBACK TO SAVEPOINT recurrence')
+        generated = before
+        failures.push(recurrenceFailure(recurrence, (jsonObject(recurrence.metadata) as Record<string, unknown>).descricao, competence, error))
+      }
+      await client.query('RELEASE SAVEPOINT recurrence')
     }
-    return { generated, throughDate, processed }
+    return { generated, throughDate, processed, falhas: failures }
   })
+}
+export type RecurrenceFailure = { id: string; descricao: string; competencia: string | null; motivo: string }
+/** O motivo é mostrado a quem usa: erro do sistema não expõe detalhe técnico, mas fica no registro do servidor. */
+export function recurrenceFailure(recurrence: Record<string, unknown>, description: unknown, competence: string | null, error: unknown): RecurrenceFailure {
+  const known = error instanceof ErpDomainError || (error instanceof Error && error.name === 'ErpDomainError')
+  if (!known) console.error(JSON.stringify({ scope: 'erp.recorrencias', recurrence: String(recurrence.id), error: error instanceof Error ? error.message.slice(0, 300) : 'erro' }))
+  const database = error instanceof Error ? mensagemDoBanco(error.message) : null
+  return { id: String(recurrence.id), descricao: optionalText(description) || `Recorrência ${recurrence.id}`, competencia: competence,
+    motivo: known ? (error as Error).message : database || 'Não foi possível gerar esta ocorrência. Revise o modelo da recorrência.' }
 }
 /** RC-01 (regras/recorrencias.ts): número da ocorrência que cai em `current`; recusa data fora do calendário. */
 export function recurrenceOccurrenceIndex(start:string,current:string,frequency:string,interval:number) {

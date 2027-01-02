@@ -8,7 +8,7 @@ import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 export const CARD_TRANSFER_TOLERANCE = 0.05
 
 export type MovementColumn = 'pagamento_id' | 'adiantamento_id' | 'transferencia_financeira_id'
-export type BankMovement = { column: MovementColumn; id: number; account: number; direction: 'credito' | 'debito'; value: number; used: number }
+export type BankMovement = { column: MovementColumn; id: number; account: number; direction: 'credito' | 'debito'; value: number; used: number; date: string }
 
 /**
  * O movimento escolhido para uma linha do extrato. A tela manda um campo só (`pagamento_id`), com prefixo quando não é
@@ -27,24 +27,25 @@ export function movementReference(values: Record<string, unknown>): { column: Mo
 /** Lê e trava o movimento, na visão da conta do extrato. Nulo quando não está disponível (estornado, revertido, cancelado). */
 export async function loadBankMovement(client: Pick<SQLClient, 'query'>, tenantId: number, reference: { column: MovementColumn; id: number }, accountId: number): Promise<BankMovement | null> {
   const { column, id } = reference
+  const day = (value: unknown) => value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10)
   let base: Omit<BankMovement, 'used'> | null = null
   if (column === 'pagamento_id') {
     const row = (await client.query(
-      `SELECT tipo, conta_financeira_id, valor_liquido FROM erp.pagamentos WHERE empresa_id = $1 AND id = $2 AND NOT conciliado AND excluido_em IS NULL
+      `SELECT tipo, conta_financeira_id, valor_liquido, data_pagamento::text AS dia FROM erp.pagamentos WHERE empresa_id = $1 AND id = $2 AND NOT conciliado AND excluido_em IS NULL
          AND estornado_em IS NULL AND estorno_de_pagamento_id IS NULL FOR UPDATE`, [tenantId, id])).rows[0]
-    if (row) base = { column, id, account: Number(row.conta_financeira_id), direction: row.tipo === 'receber' ? 'credito' : 'debito', value: Number(row.valor_liquido) }
+    if (row) base = { column, id, account: Number(row.conta_financeira_id), direction: row.tipo === 'receber' ? 'credito' : 'debito', value: Number(row.valor_liquido), date: day(row.dia) }
   } else if (column === 'adiantamento_id') {
     const row = (await client.query(
-      `SELECT a.lado, a.tipo, a.conta_financeira_id, a.valor FROM erp.adiantamentos a WHERE a.empresa_id = $1 AND a.id = $2 AND a.tipo <> 'reversao'
+      `SELECT a.lado, a.tipo, a.conta_financeira_id, a.valor, a.data_movimento::text AS dia FROM erp.adiantamentos a WHERE a.empresa_id = $1 AND a.id = $2 AND a.tipo <> 'reversao'
          AND NOT EXISTS (SELECT 1 FROM erp.adiantamentos r WHERE r.empresa_id = a.empresa_id AND r.reversao_de_id = a.id)`, [tenantId, id])).rows[0]
-    if (row) base = { column, id, account: Number(row.conta_financeira_id), direction: (row.lado === 'receber') === (row.tipo === 'constituicao') ? 'credito' : 'debito', value: Number(row.valor) }
+    if (row) base = { column, id, account: Number(row.conta_financeira_id), direction: (row.lado === 'receber') === (row.tipo === 'constituicao') ? 'credito' : 'debito', value: Number(row.valor), date: day(row.dia) }
   } else {
     const row = (await client.query(
-      `SELECT conta_origem_id, conta_destino_id, valor FROM erp.transferencias_financeiras WHERE empresa_id = $1 AND id = $2 AND status = 'concluida'
+      `SELECT conta_origem_id, conta_destino_id, valor, data_transferencia::text AS dia FROM erp.transferencias_financeiras WHERE empresa_id = $1 AND id = $2 AND status = 'concluida'
          AND pagamento_origem_id IS NULL AND excluido_em IS NULL FOR UPDATE`, [tenantId, id])).rows[0]
     if (row) {
       const origin = Number(row.conta_origem_id) === accountId
-      base = { column, id, account: origin ? accountId : Number(row.conta_destino_id), direction: origin ? 'debito' : 'credito', value: Number(row.valor) }
+      base = { column, id, account: origin ? accountId : Number(row.conta_destino_id), direction: origin ? 'debito' : 'credito', value: Number(row.valor), date: day(row.dia) }
     }
   }
   if (!base) return null
@@ -54,6 +55,35 @@ export async function loadBankMovement(client: Pick<SQLClient, 'query'>, tenantI
      JOIN erp.transacoes_bancarias t ON t.empresa_id = i.empresa_id AND t.id = i.transacao_bancaria_id
      WHERE i.empresa_id = $1 AND i.${column} = $2 AND i.desfeito_em IS NULL AND t.conta_financeira_id = $3`, [tenantId, id, accountId])
   return { ...base, used: Number(used.rows[0]?.valor || 0) }
+}
+
+/** Grava as ligações de uma linha do extrato numa conciliação só. */
+export async function createLinks(client: Pick<SQLClient, 'query'>, input: {
+  tenantId: number; actorId: number; transactionId: number; accountId: number; date: string; origin: 'sugerida' | 'manual'; items: Array<{ column: MovementColumn; id: number; value: number }>
+}) {
+  const reconciliation = await client.query(
+    `INSERT INTO erp.conciliacoes_bancarias (empresa_id, conta_financeira_id, periodo_inicio, periodo_fim, status, conciliado_em, criado_por, atualizado_por)
+     VALUES ($1, $2, $3, $3, 'concluida', now(), $4, $4) RETURNING id`, [input.tenantId, input.accountId, input.date, input.actorId])
+  for (const item of input.items) await client.query(
+    `INSERT INTO erp.conciliacoes_bancarias_itens (empresa_id, conciliacao_id, transacao_bancaria_id, ${item.column}, valor_conciliado, origem_conciliacao, criado_por)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)`, [input.tenantId, reconciliation.rows[0].id, input.transactionId, item.id, item.value, input.origin, input.actorId])
+  return String(reconciliation.rows[0].id)
+}
+
+/** O crédito do banco confirma o repasse previsto: data e valor do extrato. A diferença fica no saldo da maquininha para conferência. */
+export async function concludeCardTransfer(client: Pick<SQLClient, 'query'>, input: { tenantId: number; actorId: number; id: number; date: string; credited: number; expected: number }) {
+  await client.query(
+    `UPDATE erp.transferencias_financeiras SET status = 'concluida', data_transferencia = $3, valor = $4, atualizado_por = $5,
+       metadata = metadata || jsonb_build_object('valor_previsto', $6::numeric, 'diferenca', $4::numeric - $6::numeric, 'data_prevista', data_transferencia)
+     WHERE empresa_id = $1 AND id = $2`, [input.tenantId, input.id, input.date, input.credited, input.actorId, input.expected])
+}
+
+const dayText = (date: string) => date.split('-').reverse().join('/')
+/** CB-49 (aviso, não bloqueia): o lançamento está longe da data do extrato. Pode ser a parcela de outro mês. */
+export function distantDateWarning(lineDate: string, dates: string[]) {
+  const distance = (date: string) => Math.round(Math.abs(Date.parse(`${lineDate}T12:00:00Z`) - Date.parse(`${date}T12:00:00Z`)) / 86_400_000)
+  const far = [...dates].sort((a, b) => distance(b) - distance(a))[0]
+  return far && distance(far) > 30 ? `Atenção: a linha do extrato é de ${dayText(lineDate)} e o lançamento é de ${dayText(far)}, ${distance(far)} dias de diferença. Se não for o mesmo dinheiro, desfaça a conciliação.` : null
 }
 
 /** Desfaz as ligações indicadas e cancela a conciliação que ficar sem nenhuma. O status do extrato é recalculado pelo banco. */

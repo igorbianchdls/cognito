@@ -22,6 +22,7 @@ import { searchErpOperationsCatalog, type ErpOperationCatalogSource } from '@/pr
       source,
       query: params.get('q') || '',
       limit: Number(params.get('limit') || 20),
+      repasses: params.get('repasses') === '1',
       transactionId: params.has('transactionId') ? Number(params.get('transactionId')) : undefined,
     }) })
   } catch (error) {

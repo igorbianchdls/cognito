@@ -12,6 +12,7 @@ import { cartoesFinanceiros, cartoesVendas, cartoesListas, cartoesDevolucoesEFil
 import { cadastrosNovos } from './cadastros-novos.mjs'
 import { contadoresMenu, formularios } from './formularios.mjs'
 import { cenariosNegocio } from './cenarios-negocio.mjs'
+import { cenariosConciliacao } from './cenarios-conciliacao.mjs'
 
 // No .env reads, remote clients, or real identities. Only the pool transport and
 // external identity resolver are substituted. The ERP's pool wrapper runs unchanged.
@@ -1234,6 +1235,7 @@ try {
   await formularios({check,call,db,assert})
   await contadoresMenu({check,call,db,assert})
   await cenariosNegocio({check,call,db,assert})
+  await cenariosConciliacao({check,call,db,assert})
   await check('Saldos das parcelas: a soma de todas de uma vez (painéis e totais) bate com a conta parcela a parcela, com pagamentos, estornos, créditos e renegociações',async()=>{
     const {financialRows}=load('@/products/erp/server/core/readQueries')
     let parcelas=0

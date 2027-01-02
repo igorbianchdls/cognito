@@ -1,7 +1,7 @@
 import { runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
 import { readFiscalConfig } from '@/products/erp/server/fiscal/acesso'
-import { suggestBankReconciliations } from '@/products/erp/server/servicos/ordensServicoRepository'
-import { loadBankMovement } from '@/products/erp/server/financeiro/reconciliationLinks'
+import { suggestBankReconciliations } from '@/products/erp/server/financeiro/reconciliationSuggestions'
+import { distantDateWarning, loadBankMovement } from '@/products/erp/server/financeiro/reconciliationLinks'
 import { createManagementOperation } from '@/products/erp/server/core/operationsRepository'
 import { classifyExpenseWithClient } from '@/products/erp/server/core/crudRepository'
 import { createServiceInvoice, actOnServiceInvoice } from '@/products/erp/server/fiscal/nfse/serviceInvoiceRepository'
@@ -52,7 +52,7 @@ export async function captureWorkflowItem(client: Pick<SQLClient, 'query'>, comp
     const account = (await rows('SELECT id,nome FROM erp.contas_financeiras WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL' + share, [company, bank.conta_financeira_id]))[0]
     const side = target.tipo === 'receber' ? 'receber' : 'pagar'
     const linked = transfer ? null : advance ? (await rows('SELECT id,nome participante FROM erp.entidades WHERE empresa_id=$1 AND id=$2', [company, target.entidade_id]))[0] : (await rows(`SELECT title.id,title.descricao,party.nome participante FROM erp.contas_${side}_parcelas part JOIN erp.contas_${side} title ON title.empresa_id=$1 AND title.id=part.conta_${side}_id LEFT JOIN erp.entidades party ON party.empresa_id=$1 AND party.id=title.${side === 'pagar' ? 'fornecedor_id' : 'cliente_id'} WHERE part.empresa_id=$1 AND part.id=$2${lock ? ' FOR SHARE OF part,title' : ''}`, [company, target['conta_' + side + '_parcela_id'] || null]))[0]
-    return { snapshot: { bank, target, associated, account, linked }, preview: { registro_id: Number(bank.id), nome: String(bank.descricao), data: dateText(bank.data_transacao), valor: amount, valor_bancario: Number(bank.valor), saldo_bancario_restante: Math.round((Number(bank.valor) - bankUsed - amount) * 100) / 100, direcao: bank.tipo === 'credito' ? 'Entrada' : 'Saída', conta: account?.nome || 'Conta financeira', correspondencia: (transfer ? 'Transferência #' : advance ? 'Adiantamento #' : 'Pagamento #') + target.id, descricao_correspondencia: linked?.descricao || target.observacoes || target.descricao || target.motivo || null, participante: linked?.participante || null, valor_correspondencia: Number(transfer || advance ? target.valor : target.valor_liquido), data_correspondencia: dateText(transfer ? target.data_transferencia : advance ? target.data_movimento : target.data_pagamento), pagamento_id: input.pagamento_id, transferencia_financeira_id: input.transferencia_financeira_id, adiantamento_id: input.adiantamento_id, aviso: cardTransfer ? 'O repasse será concluído pela data e pelo valor creditados no extrato. Confira eventuais diferenças.' : 'Valores iguais não garantem que sejam a mesma transação. Confira a correspondência.' } }
+    return { snapshot: { bank, target, associated, account, linked }, preview: { registro_id: Number(bank.id), nome: String(bank.descricao), data: dateText(bank.data_transacao), valor: amount, valor_bancario: Number(bank.valor), saldo_bancario_restante: Math.round((Number(bank.valor) - bankUsed - amount) * 100) / 100, direcao: bank.tipo === 'credito' ? 'Entrada' : 'Saída', conta: account?.nome || 'Conta financeira', correspondencia: (transfer ? 'Transferência #' : advance ? 'Adiantamento #' : 'Pagamento #') + target.id, descricao_correspondencia: linked?.descricao || target.observacoes || target.descricao || target.motivo || null, participante: linked?.participante || null, valor_correspondencia: Number(transfer || advance ? target.valor : target.valor_liquido), data_correspondencia: dateText(transfer ? target.data_transferencia : advance ? target.data_movimento : target.data_pagamento), pagamento_id: input.pagamento_id, transferencia_financeira_id: input.transferencia_financeira_id, adiantamento_id: input.adiantamento_id, aviso: [cardTransfer ? 'O repasse será concluído pela data e pelo valor creditados no extrato. Confira eventuais diferenças.' : 'Valores iguais não garantem que sejam a mesma transação. Confira a correspondência.', movement && distantDateWarning(String(dateText(bank.data_transacao)), [movement.date])].filter(Boolean).join(' ') } }
   }
   if (kind === 'classificacao') {
     const title = (await rows('SELECT * FROM erp.contas_pagar WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL' + update, [company, input.registro_id]))[0]
@@ -118,10 +118,12 @@ export async function applyWorkflowItem(client: SQLClient, company: number, acto
 
 export async function listWorkflowCandidates(company: number, kind: WorkflowKind, input: Fields): Promise<Fields> {
   if (kind === 'conciliacao') {
-    const suggestions = await suggestBankReconciliations(company)
+    // O card concilia uma linha com um lançamento. As sugestões que somam vários ficam para a tela do ERP, com aviso.
+    const all = await suggestBankReconciliations(company), suggestions = all.filter(row => !row.movimentos), combined = all.length - suggestions.length
     const page = Math.min(Number(input.pagina || 1), Math.max(1, Math.ceil(suggestions.length / 5))), local = suggestions.length < 40
     const records = (local ? suggestions : suggestions.slice((page - 1) * 5, page * 5)).map(row => ({ ...row, registro_id: Number(row.transacao_id), valor: Number(row.valor), data: dateText(row.data) }))
-    return { workflow: kind, tela: 'selecao', records, total: suggestions.length, page, paginacao: { modo: local ? 'local' : 'servidor', por_pagina: 5 } }
+    return { workflow: kind, tela: 'selecao', records, total: suggestions.length, page, paginacao: { modo: local ? 'local' : 'servidor', por_pagina: 5 },
+      ...(combined ? { aviso: `${combined} linha(s) do extrato somam vários lançamentos. Concilie essas na tela Conciliação bancária do ERP.` } : {}) }
   }
   return withTransaction(async client => {
     await client.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY')

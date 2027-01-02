@@ -65,6 +65,11 @@ export async function createManualFinancialTitle(client:SQLClient,tenantId:numbe
     [tenantId,values[party+'_id'],values.descricao,values.numero_documento||null,values.valor_total,values.data_competencia,values.data_emissao,values.categoria_id,values.centro_custo_id||null,values.observacoes||null,key,actorId,values.tipo_lancamento==='previsao'?'previsao':'efetivo'])
   const id=Number(result.rows[0].id);await addInstallments(client,tenantId,actorId,side,id,values);await titleEvent(client,tenantId,actorId,side,id,'criada_'+source,values);return String(id)
 }
+/** Solta as compras de uma fatura de cartão; o registro da fatura fica no histórico como cancelado. */
+export async function releaseCardInvoice(client:Pick<SQLClient,'query'>,tenantId:number,invoiceId:number){
+  await client.query('UPDATE erp.cartoes_lancamentos SET fatura_id=NULL WHERE empresa_id=$1 AND fatura_id=$2',[tenantId,invoiceId])
+  await client.query(`UPDATE erp.cartoes_faturas SET status='cancelada' WHERE empresa_id=$1 AND id=$2`,[tenantId,invoiceId])
+}
 export async function changeManualFinancialTitle(client:SQLClient,tenantId:number,actorId:number,side:FinancialSide,id:number,values:Record<string,unknown>,remove=false,source:'plugin'|'api'='plugin'){
   const title=(await client.query(`SELECT * FROM erp.contas_${side} WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL FOR UPDATE`,[tenantId,id])).rows[0]
   if(!title)fail('Título não disponível nesta empresa.')
@@ -104,8 +109,12 @@ export async function changeManualFinancialTitle(client:SQLClient,tenantId:numbe
   await financialPeriod(client,tenantId,current)
   if(!remove){await validateFinancialReferences(client,tenantId,side,values);await financialPeriod(client,tenantId,values)}
   const rateio=await client.query(`SELECT id FROM erp.rateios_financeiros WHERE empresa_id=$1 AND conta_${side}_id=$2 LIMIT 1`,[tenantId,id])
-  if(rateio.rows[0])fail('Título com rateio exige edição no financeiro do ERP.')
+  // A fatura do cartão já nasce rateada por categoria: reabrir ou excluir a fatura desfaz tudo junto.
+  const invoice=side==='pagar'&&remove?(await client.query(`SELECT id FROM erp.cartoes_faturas WHERE empresa_id=$1 AND conta_pagar_id=$2 AND status<>'cancelada' FOR UPDATE`,[tenantId,id])).rows[0]:undefined
+  if(rateio.rows[0]&&!invoice)fail('Título com rateio exige edição no financeiro do ERP.')
   await client.query(`UPDATE erp.contas_${side}_parcelas SET status='cancelado',excluido_em=now(),atualizado_por=$3 WHERE empresa_id=$1 AND conta_${side}_id=$2 AND excluido_em IS NULL`,[tenantId,id,actorId])
+  // CB-25: sem a conta a pagar, a fatura volta a ficar aberta e as compras dela podem ser corrigidas e fechadas de novo.
+  if(invoice)await releaseCardInvoice(client,tenantId,Number(invoice.id))
   if(remove)await client.query(`UPDATE erp.contas_${side} SET status='cancelado',excluido_em=now(),cancelado_em=now(),motivo_cancelamento=$4,atualizado_por=$3,metadata=metadata||jsonb_build_object('exclusao_motivo',$4::text) WHERE empresa_id=$1 AND id=$2`,[tenantId,id,actorId,values.motivo])
   else{
     const party=side==='pagar'?'fornecedor':'cliente'

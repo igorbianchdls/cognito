@@ -12,8 +12,8 @@ async function handleGET(request: Request) {
   const input = { inicio: params.get('inicio') || `${today.slice(0, 4)}-01-01`, fim: params.get('fim') || today, visao: params.get('visao') || 'competencia' }
   if (params.has('categoria_id') || params.get('sem_categoria') === '1' || params.get('devolucoes') === '1' || params.has('baixas')) {
     const id = Number(params.get('categoria_id')), baixas = params.get('baixas')
-    return NextResponse.json({ records: await dreEntries(access.tenantId, { ...input, categoriaId: Number.isInteger(id) && id > 0 ? id : null, devolucoes: params.get('devolucoes') === '1',
-      baixas: baixas === 'receber' || baixas === 'pagar' ? baixas : null }) })
+    return NextResponse.json(await dreEntries(access.tenantId, { ...input, categoriaId: Number.isInteger(id) && id > 0 ? id : null, devolucoes: params.get('devolucoes') === '1',
+      baixas: baixas === 'receber' || baixas === 'pagar' ? baixas : null }))
   }
   return NextResponse.json(await dreReport(access.tenantId, input))
 }

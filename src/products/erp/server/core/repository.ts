@@ -21,7 +21,7 @@ import { activeFromStatus, assertRequired, booleanValue, dateText, editableModul
 import { createSaleRecord, listSaleRecords } from '../vendas/salesRepository'
 export { financialCompositionSql } from '../financeiro/financialComposition'
 export { cancelErpPurchase, confirmErpPurchase, createOrUpdatePurchasePayable, getErpPurchaseDetails, importErpPurchaseInvoice, listErpPurchaseCatalogs, listErpPurchaseInvoices, returnErpPurchase, updateErpPurchaseDraft } from '../compras/purchasesRepository'
-export { FINANCIAL_CATEGORY_LEAF_SQL, listErpPayments, listFinancialCategoryStructure, processErpFinancialRecurrences, recurrenceOccurrenceIndex, reverseErpPayment, settlePayableInstallment, settleReceivableInstallment } from '../financeiro/receivablesPayablesRepository'
+export { FINANCIAL_CATEGORY_LEAF_SQL, listErpPayments, listFinancialCategoryStructure, processErpFinancialRecurrences, recurrenceFailure, recurrenceOccurrenceIndex, reverseErpPayment, settlePayableInstallment, settleReceivableInstallment, type RecurrenceFailure } from '../financeiro/receivablesPayablesRepository'
 export { listErpCategoryOptions, listRegistrationCategoryRoots } from '../cadastros/registrationsRepository'
 export { shiftDate, type ConfirmErpSaleResult, type RegistrationCategoryType } from './repositoryCore'
 export { cancelErpSale, confirmErpSale, createSaleRecord, getErpSaleDetails, listErpSalesCatalogs, updateErpSaleDraft } from '../vendas/salesRepository'

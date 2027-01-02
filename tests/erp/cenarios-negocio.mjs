@@ -907,7 +907,7 @@ export async function cenariosNegocio({ check, call, db, assert }) {
     assert.deepEqual(await q("SELECT tipo, valor::text, descricao FROM erp.transacoes_bancarias WHERE id=$1", [id]), [{ tipo: 'credito', valor: '100.00', descricao: 'Pix original' }])
     assert.notEqual(ok(await linha({}, 2201), 201).record.id, id, 'em outra conta é outra transação')
     const ofx = linhas => `<OFX><BANKTRANLIST>${linhas.map(([f, v, m]) => `<STMTTRN><TRNTYPE>OTHER<DTPOSTED>20260828<TRNAMT>${v}<FITID>${f}<MEMO>${m}</STMTTRN>`).join('')}</BANKTRANLIST></OFX>`
-    const importar = async (nome, linhas) => ok(await post('/api/erp/bancos/importar-ofx', { accountId: 2202, fileName: nome, content: ofx(linhas), applyRules: false }), 201)
+    const importar = async (nome, linhas) => ok(await post('/api/erp/bancos/importar-ofx', { accountId: 2202, fileName: nome, content: ofx(linhas), applyRules: false, lookalikes: 'import' }), 201)
     assert.equal((await importar('c61-a.ofx', [['C61-1', '100.00', 'Pix A']])).aviso, undefined)
     const igual = await importar('c61-b.ofx', [['C61-1', '100.00', 'Pix A'], ['C61-2', '7.00', 'Novo']])
     assert.deepEqual([igual.imported, igual.ignored, igual.aviso], [1, 1, undefined], 'repetida igual não gera aviso')

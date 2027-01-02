@@ -73,7 +73,8 @@ export function AutomationWorkspacePage() {
           body: JSON.stringify({ tipo, competencia: date }),
         }),
       )
-      setMessage(`Execução: ${historyValue(response.result.status)}. Consulte o resultado abaixo.`)
+      if (response.result.erro) setError(String(response.result.erro))
+      else setMessage(`Execução: ${historyValue(response.result.status)}. Consulte o resultado abaixo.`)
       await load()
     } catch (e) {
       setError(

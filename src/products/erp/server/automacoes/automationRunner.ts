@@ -1,6 +1,7 @@
 import { runQuery, withTransaction, runWithErpTransactionClient } from '@/lib/postgres'
 import { ErpDomainError } from '../../shared/erpErrors'
 
+type Failure = { descricao: string; motivo: string }
 type Input = { tenantId: number; actorId: number; tipo: string; competencia: string }
 
 /** A claim survives worker termination; business effects and completion commit together. */
@@ -30,9 +31,14 @@ export async function runRecoverableErpAutomation(input: Input, work: () => Prom
         const result = await work()
         const contractResult = result as { skipped?: unknown[]; remaining?: number } | null
         const incomplete = input.tipo === 'contratos' && (Boolean(contractResult?.skipped?.length) || Number(contractResult?.remaining || 0) > 0)
+        // Recorrência com problema não impede as outras, mas a execução fica com falha para aparecer e poder ser repetida.
+        const recurrences = result as { financial?: { falhas?: Failure[] }; purchases?: { falhas?: Failure[] } } | null
+        const failures = input.tipo === 'recorrencias_financeiras' ? [...recurrences?.financial?.falhas ?? [], ...recurrences?.purchases?.falhas ?? []] : []
+        const error = failures.length ? `${failures.length} ${failures.length === 1 ? 'recorrência não foi gerada' : 'recorrências não foram geradas'}; as outras foram. ${failures.slice(0, 3).map(item => `${item.descricao}: ${item.motivo}`).join(' ')}`.slice(0, 1000)
+          : incomplete ? 'Há contratos pendentes. Confira o resultado e execute novamente para continuar o lote.' : null
         const completed = await client.query(`UPDATE erp.execucoes_automacao SET status=$5,resultado=$3::jsonb,
-          finalizado_em=now(),atualizado_por=$4,erro=$6 WHERE empresa_id=$1 AND id=$2 RETURNING id::text,status,resultado`,
-        [input.tenantId, execution.id, JSON.stringify(result ?? {}), input.actorId, incomplete ? 'falha' : 'concluida', incomplete ? 'Há contratos pendentes. Confira o resultado e execute novamente para continuar o lote.' : null])
+          finalizado_em=now(),atualizado_por=$4,erro=$6 WHERE empresa_id=$1 AND id=$2 RETURNING id::text,status,resultado,erro`,
+        [input.tenantId, execution.id, JSON.stringify(result ?? {}), input.actorId, error ? 'falha' : 'concluida', error])
         return completed.rows[0]
       })
     })
