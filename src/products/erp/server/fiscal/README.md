@@ -24,13 +24,13 @@ Há duas formas de emissão, na coluna `provedor`:
 | `pdf/` | PDF demonstrativo da NFS-e simulada (`serviceInvoicePdf.ts`), DANFSe (`danfse.ts`), DANFE da NF-e (`danfe.ts`) e cupom da NFC-e (`danfeNfce.ts`), os dois montados do XML (`notaLida.ts`, com o desenho em `desenho.ts`), e storage privado (bucket `erp-fiscal`). |
 | `nfe/nfeParser.ts` | Leitura de XML de NF-e (notas de compra). |
 | `nfe/nfePayload.ts` | Montagem pura do pedido da NF-e/NFC-e a partir da venda e dos cadastros (emitente, destinatário, itens com NCM/CFOP/CST ou CSOSN, IBS/CBS no regime normal, frete, cobrança e pagamento), com a lista do que falta. |
-| `nfe/productInvoiceRepository.ts` | Ciclo da NF-e de venda e da NF-e de devolução: prévia, rascunho (um por venda e modelo), emissão, consulta, cancelamento, carta de correção, exclusão do rascunho, `vendas.fiscal_status` e arquivos oficiais. |
+| `nfe/productInvoiceRepository.ts` | Ciclo da NF-e de venda e da NF-e de devolução: prévia, rascunho (um por venda e ambiente: NF-e ou NFC-e, nunca as duas), emissão, consulta, cancelamento, carta de correção, exclusão do rascunho, `vendas.fiscal_status` e arquivos oficiais. |
 | `nfe/emissorSefaz.ts`, `nfe/numeracao.ts`, `nfe/xmlNotas.ts`, `nfe/arquivosNota.ts` | Certificado e emitente para falar com a SEFAZ; próximo número por empresa, ambiente, modelo e série; XML guardados em `erp.notas_fiscais_xml`; e download do XML e do DANFE. |
 | `nfe/fiscalRules.ts` | Regras fiscais (cenários), função pura: escolhe a regra mais específica do item e calcula ICMS-ST, IPI, DIFAL e PIS/COFINS da regra. Tem os modelos prontos da tela. |
 | `nfe/fiscalRulesRepository.ts` | Cadastro das regras fiscais (`erp.regras_fiscais`): lista, cria, altera com versão e exclui. |
 | `nfe/receivedInvoicesRepository.ts` | Notas recebidas (`erp.notas_recebidas`): lê a distribuição nacional pelo cursor (NSU), manifestação do destinatário e importação como compra. |
 | `nfe/numberDisableRepository.ts` | Inutilização de numeração da NF-e/NFC-e na SEFAZ (faixa, protocolo, XML; pedido incerto pode ser repetido). |
-| `fiscalDocumentsRepository.ts` | Todas as notas numa lista (filtros e resumo), pacote mensal do contador (zip com os XML oficiais + `notas.csv`) e envio do PDF/XML por e-mail (Amazon SES, MIME com anexos). |
+| `fiscalDocumentsRepository.ts` | Todas as notas numa lista (filtros e resumo), pacote mensal do contador (zip com os XML oficiais + `notas.csv`; sem as notas de homologação; o XML que falta no armazenamento sai do banco ou do governo) e envio do PDF/XML por e-mail (Amazon SES, MIME com anexos). |
 | `nfe/productInvoiceBatch.ts` | Emissão de NF-e/NFC-e em lote (até 50 vendas, uma por vez, chave derivada lote + venda). |
 | `readiness.ts` | Situação fiscal (`fiscalSituation`: dados, forma de emissão e modo simulado/real em homologação/real em produção) e pendências para emitir (`fiscalReadiness`: o que bloqueia e o que conferir em empresa, emissão, serviços, produtos, clientes e venda). Base de `consultar_dados_fiscais` e `conferir_pendencias_fiscais`. |
 | `accountantPackageLinks.ts` | Link assinado (15 min) do pacote do contador para o conector (`pacote_contador`), aberto em `/api/public/pacote-contador/<token>` sem sessão. |
@@ -59,7 +59,8 @@ O relógio de minuto (`plataforma/server/relogio.ts`, parte `notas_fiscais`) e a
 
 Saem de uma venda confirmada (o simulador não emite). Ações da venda › "Nota fiscal (NF-e)" mostra a prévia montada dos cadastros e o que falta. A nota é montada de novo a cada envio, com os cadastros atuais: corrigir o produto e emitir de novo já vale, com o mesmo número.
 
-- Emissão em duas etapas: primeiro o número e o XML assinado são gravados; depois a nota vai à SEFAZ, fora da transação. Se a resposta se perder, a consulta pela chave resolve; se a SEFAZ não recebeu, o mesmo XML é reenviado.
+- A nota só é enviada no ambiente em que nasceu e com a empresa nele; rascunho de outro ambiente é recusado antes do envio. A nota de teste não conta para a venda em produção.
+- Emissão em duas etapas (a NFS-e segue o mesmo desenho, com a DPS no lugar do XML): primeiro o número e o XML assinado são gravados; depois a nota vai à SEFAZ, fora da transação. Se a resposta se perder, a consulta pela chave resolve; se a SEFAZ não recebeu, o mesmo XML é reenviado.
 - Autorizada na hora, com protocolo. Cancelamento até 24 horas (NF-e) ou 30 minutos (NFC-e). Carta de correção só na NF-e, até 20, em `resposta_provedor.correcoes`.
 - Exigências de cada estado, contingência, prazos e códigos de recusa: [sefaz/README.md](sefaz/README.md).
 

@@ -21,11 +21,11 @@ export const numaTransacao = <T>(fn: (client: SQLClient) => Promise<T>) => withT
 export async function estadoDoPdv(empresa: number) {
   const [row] = await runQuery<Linha>(
     `SELECT coalesce(c.pdv_liberado, false) AS liberado, c.pdv_uf_confirmada AS uf_confirmada, c.pdv_ativado_em, coalesce(c.reembolso_na_hora, true) AS reembolso_na_hora,
-       f.endereco_uf AS uf, coalesce(f.provedor, 'simulador_local') <> 'simulador_local' AS nota_real
+       f.endereco_uf AS uf, coalesce(f.provedor, 'simulador_local') <> 'simulador_local' AS nota_real, f.ambiente
      FROM (SELECT $1::bigint AS id) e LEFT JOIN erp.configuracoes_empresa c ON c.empresa_id = e.id
-     LEFT JOIN LATERAL (SELECT endereco_uf, provedor FROM erp.configuracoes_fiscais x WHERE x.empresa_id = $1 AND x.ativo AND x.excluido_em IS NULL ORDER BY x.padrao DESC, x.id LIMIT 1) f ON true`, [empresa])
+     LEFT JOIN LATERAL (SELECT endereco_uf, provedor, ambiente FROM erp.configuracoes_fiscais x WHERE x.empresa_id = $1 AND x.ativo AND x.excluido_em IS NULL ORDER BY x.padrao DESC, x.id LIMIT 1) f ON true`, [empresa])
   const uf = String(row.uf ?? '').trim().toUpperCase() || null
-  return { liberado: row.liberado === true, uf, uf_confirmada: row.uf_confirmada as string | null, reembolso_na_hora: row.reembolso_na_hora === true, nota_configurada: row.nota_real === true,
+  return { liberado: row.liberado === true, uf, uf_confirmada: row.uf_confirmada as string | null, reembolso_na_hora: row.reembolso_na_hora === true, nota_configurada: row.nota_real === true, ambiente: row.ambiente === 'producao' ? 'producao' : 'homologacao',
     ativo: validarPdvAtivo({ liberado: row.liberado === true, ufConfirmada: row.uf_confirmada as string | null, ufAtual: uf }).ok, aviso: avisoDoEstado(uf) }
 }
 /** Recusa quando a empresa não tem o PDV; com `ativo`, também quando ninguém confirmou a regra do estado. */

@@ -44,11 +44,16 @@ async function cancelamentoRegistrado(ambiente:AmbienteGoverno,certificado:Certi
 }
 // O GET /dps/{id} quer só os 42 dígitos do id (sem o prefixo "DPS"; com ele o governo responde 400, E2400).
 const idConsulta=(id:string)=>id.replace(/^DPS/,'')
-/** Resumo de uma DPS para saber se a nota achada pelo número é esta (e não outra que usou o mesmo número fora do ERP). */
+const ENTIDADES:Record<string,string>={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",'#34':'"','#39':"'"}
+/** Resumo de uma DPS para saber se a nota achada pelo número é esta (e não outra que usou o mesmo número). Inclui o
+ * serviço (descrição, local e observações): data, valor e cliente iguais não bastam, porque podem ser dois serviços. */
 function resumoDps(xml:string){
- const dps=/<infDPS[\s\S]*?<\/infDPS>/.exec(xml)?.[0]??xml,campo=(tag:string,trecho=dps)=>new RegExp(`<${tag}>([^<]*)</${tag}>`).exec(trecho)?.[1]?.trim()??''
+ const dps=/<infDPS[\s\S]*?<\/infDPS>/.exec(xml)?.[0]??xml
+ // O governo pode devolver o mesmo texto com outro espaçamento ou outro escape.
+ const campo=(tag:string,trecho=dps)=>(new RegExp(`<${tag}>([^<]*)</${tag}>`).exec(trecho)?.[1]??'').replace(/&(amp|lt|gt|quot|apos|#34|#39);/g,(_,nome:string)=>ENTIDADES[nome]).replace(/\s+/g,' ').trim()
  const toma=/<toma>[\s\S]*?<\/toma>/.exec(dps)?.[0]??''
- return [campo('dCompet'),Number(campo('vServ')||0).toFixed(2),campo('cTribNac'),campo('CNPJ',toma)||campo('CPF',toma)||campo('NIF',toma)].join('|')
+ return [campo('dCompet'),Number(campo('vServ')||0).toFixed(2),campo('cTribNac'),campo('CNPJ',toma)||campo('CPF',toma)||campo('NIF',toma),
+  campo('xDescServ'),campo('cLocPrestacao'),campo('xInfComp')].join('|')
 }
 /** A DPS (série e número) já virou nota? null: não; a chave quando é esta mesma DPS; 'alheia' quando o número foi
  * usado por outra nota (outro sistema ou o emissor web); ou o resultado a devolver (governo fora do ar, certificado). */

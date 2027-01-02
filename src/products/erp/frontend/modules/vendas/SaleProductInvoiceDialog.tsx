@@ -44,7 +44,9 @@ export function SaleProductInvoiceDialog({sale,devolucao=null,initialModel=55,ca
  useEffect(()=>{if(open){setMessage('');setIssues([]);void load()}else{setPreview(null);setAction(null)}},[open,load])
  const fail=(e:unknown,fallback:string)=>{setError(e instanceof Error?e.message:fallback);setIssues(issuesOf(e))}
  const tipo=devolucao?'nfe':modelo===65?'nfce':'nfe'
- const current=preview?.notas.find(note=>note.tipo===tipo&&!['cancelada'].includes(note.status))??null
+ // Só contam as notas do ambiente atual (a de teste não impede a de produção). Uma venda leva NF-e ou NFC-e: a do outro modelo também vale.
+ const atuais=preview?.notas.filter(note=>note.ambiente===preview.ambiente&&note.status!=='cancelada')??[]
+ const current=atuais.find(note=>note.tipo===tipo)??atuais.find(note=>!['falha','denegada'].includes(note.status))??null
  const history=preview?.notas.filter(note=>note!==current)??[]
 
  async function run(name:Action,note:Note,extra:Record<string,string>={}){
@@ -116,6 +118,7 @@ export function SaleProductInvoiceDialog({sale,devolucao=null,initialModel=55,ca
   {message&&<p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{message}</p>}
   {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}{list(issues,'red')}
   {preview&&!loading&&<>
+   {current&&current.tipo!==tipo&&<p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">Esta venda já tem {current.tipo==='nfce'?'NFC-e':'NF-e'}. Uma venda leva NF-e ou NFC-e, não as duas.</p>}
    {current?noteCard(current,true):<>
     {list(errorsList,'red')}{list(warnings,'amber')}
     <ErpFormSection title="Itens da nota"><div className="mb-4 overflow-x-auto">

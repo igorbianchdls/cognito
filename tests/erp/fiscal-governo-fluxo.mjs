@@ -233,6 +233,62 @@ async function main(){
   assert.equal(pdf.name,'NFSe-1-cancelada.pdf');assert.match(pdf.bytes.toString('latin1'),/\(CANCELADA\) Tj/)
  })
 
+ await check('rascunho de outro ambiente: com a empresa de volta à homologação, a NFS-e criada em produção não vai ao governo',async()=>{
+  const para=ambiente=>as(()=>settings.setFiscalProvider(1,1,{provedor:'governo_nacional',ambiente,confirmar_producao:true}))
+  await para('producao');const n=await create();assert.equal(n.ambiente,'producao')
+  await para('homologacao');const posts=gov.posts.length
+  await assert.rejects(act(n,'emitir'),/criada para produção.*Nada foi enviado/);assert.equal(gov.posts.length,posts)
+  const teste=await create();await para('producao');await assert.rejects(act(teste,'emitir'),/criada para homologação/);assert.equal(gov.posts.length,posts);await para('homologacao')
+ })
+
+ await check('número da DPS já usado por outro serviço com a mesma data, valor, código e cliente: a nota não assume a do outro',async()=>{
+  const modelo=(await act(await create(),'emitir')).record,xml=gov.posts.at(-1),proximo=Number(modelo.numero_dps)+1
+  const id=/<infDPS Id="([^"]+)"/.exec(xml)[1],outro=id.slice(0,-15)+String(proximo).padStart(15,'0'),chave=MUNICIPIO+'22'+CNPJ+'8'.repeat(13)+'2612000000001'+'5'
+  gov.dps.set(outro,chave);gov.nfse.set(chave,`<NFSe><infNFSe><nNFSe>98</nNFSe>${xml.replaceAll(id,outro).replace(`<nDPS>${modelo.numero_dps}<`,`<nDPS>${proximo}<`).replace('Manutenção preventiva','Instalação de equipamento')}</infNFSe></NFSe>`)
+  let n=(await act(await create(),'emitir')).record
+  assert.deepEqual([n.status,n.erro_codigo,n.chave_acesso],['falha','DPS_NUMERO_EM_USO',null])
+  n=(await act(n,'emitir')).record;assert.deepEqual([n.status,Number(n.numero_dps)],['emitida',proximo+1])
+ })
+
+ await check('a DPS é gravada antes do envio: se o ERP cair depois de o governo autorizar, a nota fica aguardando e a consulta a encontra, sem outra nota',async()=>{
+  let n=await create();const notas=gov.nfse.size
+  const gatilho=`CREATE OR REPLACE FUNCTION erp.cair_teste() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF NEW.status='emitida' THEN RAISE EXCEPTION 'queda simulada'; END IF; RETURN NEW; END$$;CREATE TRIGGER cair_teste BEFORE UPDATE ON erp.notas_fiscais FOR EACH ROW EXECUTE FUNCTION erp.cair_teste()`
+  await db.exec(gatilho)
+  try{await assert.rejects(act(n,'emitir'),/queda simulada/)}finally{await db.exec('DROP TRIGGER cair_teste ON erp.notas_fiscais;DROP FUNCTION erp.cair_teste()')}
+  assert.equal(gov.nfse.size,notas+1,'o governo autorizou')
+  n=(await as(()=>repo.getServiceInvoice(1,Number(n.id)))).record;assert.deepEqual([n.status,n.envio_incerto],['aguardando_retorno',true]);assert.ok(n.numero_dps)
+  n=(await act(n,'consultar')).record;assert.equal(n.status,'emitida');assert.equal(gov.nfse.size,notas+1)
+ })
+
+ await check('NFS-e da venda: a mesma venda não gera duas; parte da quantidade vale até o vendido; a recusada pode ser trocada; em produção a de teste não conta',async()=>{
+  const vender=async q=>{await db.query('BEGIN')
+   const v=await one(`INSERT INTO erp.vendas(empresa_id,cliente_id,numero,data_venda,status,tipo_documento,subtotal,total,frete,modalidade_frete) VALUES(1,101,$1,current_date,'rascunho','venda',$2,$2,0,'sem_frete') RETURNING id`,['S-'+randomBytes(3).toString('hex'),q*1000])
+   await db.query(`INSERT INTO erp.vendas_itens(empresa_id,venda_id,servico_id,descricao,quantidade,valor_unitario,desconto,total) VALUES(1,$1,301,'Manutenção',$2,1000,0,$3)`,[v.id,q,q*1000])
+   await db.query(`INSERT INTO erp.vendas_recebimentos_previstos(empresa_id,venda_id,numero_parcela,data_vencimento,valor) VALUES(1,$1,1,current_date+30,$2)`,[v.id,q*1000])
+   await db.query(`UPDATE erp.vendas SET status='confirmada',confirmada_em=now() WHERE id=$1`,[v.id]);await db.query('COMMIT');return Number(v.id)}
+  const nota=(venda_id,quantidade=1)=>as(()=>repo.createServiceInvoice(1,1,input({venda_id,itens:[{tipo:'servico',item_id:301,descricao:'Manutenção',quantidade,valor_unitario:1000,desconto:0}]}),randomBytes(8).toString('hex'))).then(r=>r.record)
+  const v=await vender(1),a=await nota(v);await assert.rejects(nota(v),/outra NFS-e \(rascunho\)/)
+  const e=(await act(a,'emitir')).record;assert.equal(e.status,'emitida')
+  await assert.rejects(nota(v),x=>/nº \S+, emitida/.test(x.message)&&String(x.details?.nota_id)===String(a.id))
+  const p=await vender(2);await act(await nota(p),'emitir');await act(await nota(p),'emitir');await assert.rejects(nota(p),/outra NFS-e/)
+  const r=await vender(1);let f=await nota(r);gov.next='E0312';f=(await act(f,'emitir')).record;assert.equal(f.status,'falha')
+  const troca=(await act(await nota(r),'emitir')).record;assert.equal(troca.status,'emitida');const posts=gov.posts.length
+  await assert.rejects(act(f,'emitir'),/outra NFS-e/);assert.equal(gov.posts.length,posts)
+  await as(()=>settings.setFiscalProvider(1,1,{provedor:'governo_nacional',ambiente:'producao',confirmar_producao:true}))
+  assert.equal((await nota(v)).ambiente,'producao');await as(()=>settings.setFiscalProvider(1,1,{provedor:'governo_nacional',ambiente:'homologacao'}))
+ })
+
+ await check('pacote do contador: XML da NFS-e que falta no armazenamento é buscado de novo no governo',async()=>{
+  const {buildAccountantPackage}=load('@/products/erp/server/fiscal/fiscalDocumentsRepository'),{unzipSync,strFromU8}=await import('fflate')
+  const n=(await act(await create(),'emitir')).record,mes=(await one(`SELECT to_char(now() AT TIME ZONE 'America/Sao_Paulo','YYYY-MM') AS m`)).m,copia=new Map(stored)
+  const trocar=(de,para)=>db.exec(`ALTER TABLE erp.notas_fiscais DISABLE TRIGGER USER;UPDATE erp.notas_fiscais SET ambiente='${para}' WHERE ambiente='${de}';ALTER TABLE erp.notas_fiscais ENABLE TRIGGER USER`)
+  for(const k of [...stored.keys()])if(k.includes(`/notas/${n.id}/`))stored.delete(k)
+  await trocar('homologacao','producao')
+  let pack;try{pack=await as(()=>buildAccountantPackage(1,mes))}finally{await trocar('producao','homologacao');for(const [k,v] of copia)stored.set(k,v)}
+  const zip=unzipSync(new Uint8Array(pack.bytes));assert.match(strFromU8(zip[`nfse-saida/NFSe-${n.numero}.xml`]),new RegExp(`<nNFSe>${n.numero}</nNFSe>`))
+  assert.doesNotMatch(strFromU8(zip['LEIA-ME.txt']),new RegExp(`NFSE ${n.numero}\\b`))
+ })
+
  await check('chave geral desligada (ERP_NFSE_GOVERNO_ATIVO=0): a nota não é criada nem enviada, com o motivo',async()=>{
   const n=await create(),posts=gov.posts.length;process.env.ERP_NFSE_GOVERNO_ATIVO='0'
   try{await assert.rejects(create(),/desligada no momento/);await assert.rejects(act(n,'emitir'),/desligada no momento/)}

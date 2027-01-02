@@ -6,6 +6,7 @@ import {z} from 'zod'
 import {runQuery} from '@/lib/postgres'
 import {getErpDatabaseContext} from '@/lib/erpDatabaseContext'
 import {ErpDomainError} from '../../../shared/erpErrors'
+import {ambienteDe,configEmissor} from './emissorSefaz'
 import {actOnProductInvoice,createProductInvoice} from './productInvoiceRepository'
 
 type Row=Record<string,unknown>
@@ -22,15 +23,16 @@ function context(company:number,actor?:number){
  if(!ctx||ctx.tenantId!==company||(actor!==undefined&&(ctx.userId!==actor||ctx.readOnly)))throw new ErpDomainError('FORBIDDEN','Contexto fiscal autenticado inválido.',403)
 }
 
-/** Vendas confirmadas sem NF-e/NFC-e real em aberto ou emitida (as que podem entrar no lote). */
+/** Vendas confirmadas sem NF-e/NFC-e real em aberto ou emitida no ambiente atual (as que podem entrar no lote). */
 export async function listBatchEligibleSales(company:number){
  context(company)
+ const ambiente=ambienteDe(await configEmissor(null,company)??{})
  const rows=await runQuery<Row>(`SELECT v.id::text,v.numero,v.data_venda,v.total,v.fiscal_status,COALESCE(e.nome,v.cliente_snapshot->>'nome') AS cliente
   FROM erp.vendas v LEFT JOIN erp.entidades e ON e.empresa_id=v.empresa_id AND e.id=v.cliente_id
   WHERE v.empresa_id=$1 AND v.excluido_em IS NULL AND v.tipo_documento='venda' AND v.status='confirmada'
    AND NOT EXISTS(SELECT 1 FROM erp.notas_fiscais n WHERE n.empresa_id=v.empresa_id AND n.venda_id=v.id AND n.tipo IN ('nfe','nfce') AND n.finalidade='normal'
-    AND n.direcao='saida' AND n.modo_operacao='real' AND n.excluido_em IS NULL AND n.status NOT IN ('falha','cancelada','rejeitada'))
-  ORDER BY v.data_venda DESC,v.id DESC LIMIT 200`,[company])
+    AND n.direcao='saida' AND n.modo_operacao='real' AND n.ambiente=$2 AND n.excluido_em IS NULL AND n.status NOT IN ('falha','cancelada','rejeitada'))
+  ORDER BY v.data_venda DESC,v.id DESC LIMIT 200`,[company,ambiente])
  return {records:rows.map(row=>({...row,total:Number(row.total??0)}))}
 }
 

@@ -68,7 +68,9 @@ export async function captureWorkflowItem(client: Pick<SQLClient, 'query'>, comp
   }
   const sale = (await rows('SELECT * FROM erp.vendas WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL' + update, [company, input.venda_id]))[0]
   if (!sale || sale.tipo_documento !== 'venda' || !['confirmada', 'faturada'].includes(String(sale.status))) return unavailable('Selecione uma venda confirmada ou faturada.')
-  const notes = await rows("SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND venda_id=$2 AND tipo='nfse' AND direcao='saida' AND excluido_em IS NULL ORDER BY id" + update, [company, sale.id])
+  const fiscal = await readFiscalConfig<Fields>(client, 'SELECT * FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id' + share, [company])
+  // A nota real de outro ambiente (a de teste, com a empresa em produção) não conta: a venda precisa da nota do ambiente atual.
+  const notes = (await rows("SELECT * FROM erp.notas_fiscais WHERE empresa_id=$1 AND venda_id=$2 AND tipo='nfse' AND direcao='saida' AND excluido_em IS NULL ORDER BY id" + update, [company, sale.id])).filter(note => note.modo_operacao !== 'real' || !fiscal[0] || note.ambiente === fiscal[0].ambiente)
   if (notes.length > 1 || notes.some(note => !['rascunho', 'falha'].includes(String(note.status)) )) return unavailable('A venda já possui nota enviada/finalizada ou múltiplas notas. Revise no ERP; não emita outra automaticamente.')
   const items = await rows('SELECT * FROM erp.vendas_itens WHERE empresa_id=$1 AND venda_id=$2 AND excluido_em IS NULL ORDER BY id' + share, [company, sale.id])
   if (!items.length || items.length > 50 || items.some(item => !item.servico_id || item.produto_id)) return unavailable('O lote aceita vendas exclusivamente de serviços, com até 50 itens completos.')
@@ -77,7 +79,6 @@ export async function captureWorkflowItem(client: Pick<SQLClient, 'query'>, comp
   const addresses = await rows('SELECT * FROM erp.entidades_enderecos WHERE empresa_id=$1 AND entidade_id=$2 AND ativo ORDER BY id' + share, [company, sale.cliente_id])
   const contacts = await rows('SELECT * FROM erp.entidades_contatos WHERE empresa_id=$1 AND entidade_id=$2 AND ativo ORDER BY id' + share, [company, sale.cliente_id])
   const services = await rows('SELECT * FROM erp.servicos WHERE empresa_id=$1 AND id=ANY($2::bigint[]) ORDER BY id' + share, [company, items.map(item => item.servico_id)])
-  const fiscal = await readFiscalConfig<Fields>(client, 'SELECT * FROM erp.configuracoes_fiscais WHERE empresa_id=$1 AND ativo AND excluido_em IS NULL ORDER BY padrao DESC,id' + share, [company])
   const note = notes[0] || null
   const noteItems = note ? await rows('SELECT * FROM erp.notas_fiscais_itens WHERE empresa_id=$1 AND nota_fiscal_id=$2 AND excluido_em IS NULL ORDER BY numero_item,id' + share, [company, note.id]) : []
   const noteTotals = note ? await rows('SELECT * FROM erp.notas_fiscais_totais WHERE empresa_id=$1 AND nota_fiscal_id=$2' + share, [company, note.id]) : []

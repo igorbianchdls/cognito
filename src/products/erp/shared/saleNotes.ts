@@ -2,12 +2,16 @@
 // para produtos, NFS-e para serviços) e a venda mista pede as duas.
 export type SaleNote = {
   id: string; tipo: 'nfse' | 'nfe' | 'nfce'; status: string; numero: string | null; modo: 'real' | 'simulacao'
-  erro: string | null; valor?: number; emitida_em?: string | null
+  erro: string | null; valor?: number; emitida_em?: string | null; ambiente?: string | null
 }
 export type SaleItemKinds = { tem_produto?: boolean; tem_servico?: boolean }
 export type SaleNoteSlot = { kind: 'produto' | 'servico'; note: SaleNote | null }
 
 const FINAL = ['cancelada', 'denegada']
+/** As notas que contam para a venda no ambiente atual da empresa: em produção, a de teste e a simulada não contam; em
+ * homologação, ficam de fora o rascunho e a recusada de produção, que não podem mais ser enviados. */
+export const notesInEnvironment = (notes: readonly SaleNote[], environment: string | null) => !environment ? [...notes] : notes.filter(note =>
+  environment === 'producao' ? note.modo === 'real' && note.ambiente !== 'homologacao' : note.modo !== 'real' || note.ambiente !== 'producao' || !['rascunho', 'falha'].includes(note.status))
 export const isServiceNote = (note: Pick<SaleNote, 'tipo'>) => note.tipo === 'nfse'
 
 /** A nota que vale para um tipo de item: a que não foi cancelada; se todas foram, a mais recente. As notas vêm da mais nova para a mais antiga. */
