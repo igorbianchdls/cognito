@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { excessoDeCredito, validarClienteLiberado, validarCredito, validarDescontoVendedor, validarEntrega, validarPrecoTabela, tipoDaVenda, validarEstoqueNaVenda, validarDataConfirmacao, validarReembolso, validarVencimentosDaVenda, valorDevolvidoCentavos } from './vendas'
+import { excessoDeCredito, validarClienteLiberado, validarCredito, validarDescontoVendedor, validarEntrega, validarPrecoTabela, tipoDaVenda, validarEstoqueNaVenda, validarDataConfirmacao, validarReembolso, validarVencimentosDaVenda, liquidosDosItens, valorDevolvidoCentavos } from './vendas'
 
 test('VD-30: venda confirmada com entrega pendente ou parcial pode ser atendida', () => {
   assert.equal(validarEntrega({ situacao: 'confirmada', entrega: 'pendente' }).ok, true)
@@ -96,13 +96,31 @@ test('VD-29: venda com data futura não confirma; a de contrato pode', () => {
   assert.equal(validarDataConfirmacao({ dataVenda: '2030-01-01', hoje: '2026-12-31', deContrato: true }).ok, true)
 })
 
-test('VD-52: devolver aos poucos soma o mesmo que devolver tudo', () => {
-  for (const [total, fator, quantidade] of [[275.47, 1, 3], [100, 0.9, 3], [10, 1, 7], [0.05, 1, 3]]) {
+const devolverTudo = (itens: { id: number; total: number; quantidade: number }[], total: number, frete = 0) => {
+  const subtotal = Number(itens.reduce((soma, item) => soma + item.total, 0).toFixed(2)), liquidos = liquidosDosItens({ itens, subtotal, total, frete })
+  let disponivel = Math.round((total - frete) * 100)
+  const porItem = itens.map(item => {
     let devolvido = 0
-    for (let jaDevolvida = 0; jaDevolvida < quantidade; jaDevolvida++) devolvido += valorDevolvidoCentavos({ total, fator, quantidade, devolvendo: 1, jaDevolvida, jaDevolvidoCentavos: devolvido })
-    assert.equal(devolvido, valorDevolvidoCentavos({ total, fator, quantidade, devolvendo: quantidade, jaDevolvida: 0, jaDevolvidoCentavos: 0 }))
-    assert.equal(devolvido, Math.round(total * fator * 100))
+    for (let jaDevolvida = 0; jaDevolvida < item.quantidade; jaDevolvida++) {
+      const valor = valorDevolvidoCentavos({ liquidoCentavos: liquidos.get(item.id)!, disponivelCentavos: disponivel, quantidade: item.quantidade, devolvendo: 1, jaDevolvida, jaDevolvidoCentavos: devolvido })
+      devolvido += valor; disponivel -= valor
+    }
+    return devolvido
+  })
+  return { porItem, liquidos: [...liquidos.values()], disponivel }
+}
+test('VD-52: devolver aos poucos soma o mesmo que devolver tudo, e tudo soma o que foi pago', () => {
+  for (const [total, pago, quantidade] of [[275.47, 275.47, 3], [100, 90, 3], [10, 10, 7], [0.05, 0.05, 3]]) {
+    const r = devolverTudo([{ id: 1, total, quantidade }], pago)
+    assert.deepEqual([r.porItem[0], r.disponivel], [Math.round(pago * 100), 0])
   }
+  // Três itens de R$ 10 com R$ 10 de desconto: antes, 3 × 6,67 = 20,01.
+  assert.deepEqual(devolverTudo([1, 2, 3].map(id => ({ id, total: 10, quantidade: 1 })), 20).porItem, [667, 666, 667])
+  const r = devolverTudo([{ id: 1, total: 33.33, quantidade: 3 }, { id: 2, total: 0, quantidade: 1 }, { id: 3, total: 19.99, quantidade: 2 }, { id: 4, total: 0.01, quantidade: 1 }], 62.34, 15)
+  assert.deepEqual([r.porItem, r.porItem[1], r.disponivel], [r.liquidos, 0, 0])
+})
+test('VD-52: devolução antiga com 1 centavo a mais é compensada na última', () => {
+  assert.equal(valorDevolvidoCentavos({ liquidoCentavos: 667, disponivelCentavos: 2000 - 1334, quantidade: 1, devolvendo: 1, jaDevolvida: 0, jaDevolvidoCentavos: 0 }), 666)
 })
 
 test('VD-58: reembolso não passa do que o cliente pagou', () => {

@@ -70,6 +70,9 @@ test('ES-13: a recusa mostra o saldo real de cada local', () => {
 test('ES-13: produto que aceita negativo fica no padrão quando nenhum local tem saldo', () => {
   assert.deepEqual(escolhidos([linha('a', 3, 1, true)], [local(1, {}), local(2, { 1: 1 })]), { a: 1 })
   assert.deepEqual(escolhidos([linha('a', 3, 1, true)], [local(1, {}), local(2, { 1: 3 })]), { a: 2 })
+  // Com uma divisão que cabe, nenhum local fica negativo; sem ela, fica devendo no padrão.
+  assert.deepEqual(escolhidos([linha('a', 3, 1, true), linha('b', 2, 1, true), linha('c', 2, 1, true)], [local(1, { 1: 4 }), local(2, { 1: 3 })]), { a: 2, b: 1, c: 1 })
+  assert.deepEqual(escolhidos([linha('a', 9, 1, true), linha('b', 2, 1, true)], [local(1, { 1: 4 }), local(2, { 1: 3 })]), { a: 1, b: 2 })
 })
 
 test('ES-25: lote, validade e série exigem o controle ligado no produto', () => {

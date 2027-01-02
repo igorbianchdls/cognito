@@ -826,7 +826,8 @@ export async function createSaleRecord(client: SQLClient, input: CreateInput) {
   for (const [index, raw] of rawItems.entries()) {
     const tipo = text(raw.tipo || raw.kind) === 'servico' ? 'servico' : 'produto'
     const itemId = numericId(raw.item_id || raw.produto_id || raw.servico_id, `Item ${index + 1}`)
-    const quantity = Number(raw.quantidade || 1)
+    // Só a quantidade não enviada vale 1; zero ou campo vazio é recusado, não vira uma unidade.
+    const quantity = Number(raw.quantidade ?? 1)
     const discount = money(raw.desconto)
     if (!Number.isFinite(quantity) || quantity <= 0) throw new ErpDomainError('VALIDATION_ERROR', `Quantidade do item ${index + 1} inválida.`)
     const catalog = await client.query(
@@ -837,10 +838,11 @@ export async function createSaleRecord(client: SQLClient, input: CreateInput) {
     )
     if (!catalog.rows[0]) throw new ErpDomainError('VALIDATION_ERROR', `Item ${index + 1} não encontrado.`)
     if (catalog.rows[0].formato === 'com_variacoes') throw new ErpDomainError('VALIDATION_ERROR', `Item ${index + 1}: escolha a variação (cor, tamanho) de "${catalog.rows[0].nome}".`)
-    // Sem valor informado, vale o preço da tabela (faixa de quantidade) ou o do cadastro.
+    // Sem valor informado, vale o preço da tabela (faixa de quantidade) ou o do cadastro. Zero informado é zero (garantia, brinde).
     const listed: TablePrice | null = await tablePrice(client, input.tenantId, priceTableId, tipo, itemId, quantity, Number(catalog.rows[0].preco_catalogo ?? 0))
-    const unitValue = positiveMoney(raw.valor_unitario) || (listed ? listed.preco : 0) || positiveMoney(catalog.rows[0].preco_catalogo)
-    if (!unitValue) throw new ErpDomainError('VALIDATION_ERROR', `Valor unitário do item ${index + 1} precisa ser maior que zero.`)
+    const informed = raw.valor_unitario !== undefined && raw.valor_unitario !== null && raw.valor_unitario !== ''
+    const unitValue = informed ? money(raw.valor_unitario) : (listed ? listed.preco : 0) || positiveMoney(catalog.rows[0].preco_catalogo) || 0
+    if (!informed && !unitValue) throw new ErpDomainError('VALIDATION_ERROR', `O item ${index + 1} não tem preço na tabela nem no cadastro. Informe o valor unitário.`)
     const gross = lineTotal(quantity, unitValue)
     if (discount > gross) throw new ErpDomainError('VALIDATION_ERROR', `Desconto do item ${index + 1} supera o valor bruto.`)
     assertTablePriceRules(index + 1, listed, quantity, gross, discount)
