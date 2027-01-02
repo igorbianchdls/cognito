@@ -3,7 +3,7 @@ import { lockInstallments } from '../financeiro/installmentLock'
 import { listKpiAggregates, listKpiClause } from '../core/listKpis'
 import { takeKpis } from '../financeiro/financeKpis'
 import { exigirRegra } from '../core/exigirRegra'
-import { validarAbatimentoDevolucao, validarPoliticaDeReembolso, validarQuantidadeDevolucao, validarReembolso, valorDevolvidoCentavos } from '../../regras/vendas'
+import { validarAbatimentoDevolucao, validarPoliticaDeReembolso, validarQuantidadeDevolucao, validarReembolso, liquidosDosItens, valorDevolvidoCentavos } from '../../regras/vendas'
 import { validarDataBaixa } from '../../regras/contas-receber'
 import { isErpDelegated, runErpSystemEffects, runQuery, runWithErpTransactionClient, withTransaction, type SQLClient } from '@/lib/postgres'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
@@ -43,6 +43,14 @@ async function settleWithoutCash(client: Query, input: Actor & { parcelaId: numb
        origem, devolucao_id, observacoes, chave_idempotencia, criado_por, atualizado_por, request_hash)
      VALUES ($1, 'receber', $2, $3, $4, $5, $5, 0, $6, $7, $8, $9, $10, $10, $11)`,
     [input.tenantId, input.parcelaId, input.contaId, input.data, input.valor, input.origem, input.devolucaoId, input.observacao, input.key, input.actorId, input.requestHash ?? null])
+}
+
+/** VD-52: o líquido de cada item da venda e quanto dela ainda não foi devolvido, em centavos. A prévia do chat usa o mesmo cálculo. */
+export async function valoresParaDevolver(client: Query, tenantId: number, saleId: number, sale: { subtotal: unknown; total: unknown; frete: unknown }) {
+  const { rows } = await client.query('SELECT id, total FROM erp.vendas_itens WHERE empresa_id = $1 AND venda_id = $2 AND excluido_em IS NULL ORDER BY id', [tenantId, saleId])
+  const { rows: [feitas] } = await client.query('SELECT coalesce(sum(valor_total), 0) AS valor FROM erp.devolucoes WHERE empresa_id = $1 AND venda_id = $2', [tenantId, saleId])
+  const liquidos = liquidosDosItens({ itens: rows.map(row => ({ id: Number(row.id), total: Number(row.total) })), subtotal: Number(sale.subtotal), total: Number(sale.total), frete: Number(sale.frete) })
+  return { liquidos, disponivel: Math.max(0, [...liquidos.values()].reduce((soma, valor) => soma + valor, 0) - cents(Number(feitas.valor))) }
 }
 
 export async function createSaleReturn(input: Actor & { saleId: number; idempotencyKey: string; values: SaleReturnValues }) {
@@ -86,8 +94,9 @@ export async function createSaleReturn(input: Actor & { saleId: number; idempote
       }
     }
 
-    // Valor unitário líquido do item, proporcional ao desconto do cabeçalho (o frete não é devolvido).
-    const factor = Number(sale.subtotal) > 0 ? Math.max(Number(sale.total) - Number(sale.frete), 0) / Number(sale.subtotal) : 0
+    // Líquido de cada item, com a parte dele no desconto do cabeçalho (o frete não é devolvido).
+    const paid = await valoresParaDevolver(client, input.tenantId, input.saleId, { subtotal: sale.subtotal, total: sale.total, frete: sale.frete })
+    let available = paid.disponivel
     const items: Array<{ vendaItemId: number; quantidade: number; valor: number; produtoId: number | null; custo: number }> = []
     const stockLines: Array<{ produtoId: number; localId: number; quantidade: number; custoUnitario: number; vendaItemId: number }> = []
     for (const [index, requested] of v.itens.entries()) {
@@ -115,8 +124,10 @@ export async function createSaleReturn(input: Actor & { saleId: number; idempote
       // Produto: só o que foi entregue; serviço: o que foi vendido. Sempre descontando devoluções anteriores.
       const limit = (item.produto_id ? Number(item.entregue) : Number(item.quantidade)) - Number(item.devolvido)
       exigirRegra(validarQuantidadeDevolucao({ posicao: index + 1, quantidade: requested.quantidade, limite: limit, ehProduto: Boolean(item.produto_id) }))
-      items.push({ vendaItemId: Number(item.id), quantidade: requested.quantidade, valor: fromCents(valorDevolvidoCentavos({ total: Number(item.total), fator: factor, quantidade: Number(item.quantidade),
-        devolvendo: requested.quantidade, jaDevolvida: Number(item.devolvido), jaDevolvidoCentavos: cents(Number(item.valor_devolvido)) })),
+      const value = valorDevolvidoCentavos({ liquidoCentavos: paid.liquidos.get(Number(item.id)) ?? 0, disponivelCentavos: available, quantidade: Number(item.quantidade),
+        devolvendo: requested.quantidade, jaDevolvida: Number(item.devolvido), jaDevolvidoCentavos: cents(Number(item.valor_devolvido)) })
+      available -= value
+      items.push({ vendaItemId: Number(item.id), quantidade: requested.quantidade, valor: fromCents(value),
         produtoId: item.produto_id ? Number(item.produto_id) : null, custo: Number(item.custo_unitario || 0) })
       // O que volta é o que saiu na venda (ES-12), e não o que o cadastro diz hoje: o kit costuma não ter estoque próprio,
       // e o produto pode ter sido pausado ou ter o controle desligado depois.

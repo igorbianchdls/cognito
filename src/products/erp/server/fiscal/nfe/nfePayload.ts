@@ -85,9 +85,12 @@ export function cfopFor(cfop:string,interestadual:boolean){
 export function spreadDiscount(gross:number[],discount:number){
  const total=gross.reduce((sum,value)=>sum+value,0)
  if(total<=0||discount<=0)return gross.map(()=>0)
+ // A sobra dos centavos fica no último item com valor: um item a R$ 0 não pode levar desconto.
  let left=money(discount)
+ const last=gross.findLastIndex(value=>value>0)
  return gross.map((value,index)=>{
-  if(index===gross.length-1)return money(left)
+  if(index>last)return 0
+  if(index===last)return money(left)
   const part=money(discount*value/total);left=money(left-part);return part
  })
 }

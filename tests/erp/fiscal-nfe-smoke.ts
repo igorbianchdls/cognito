@@ -166,6 +166,7 @@ async function main(){
  })
  await check('desconto repartido proporcional ao bruto, sobra no último',()=>{
   assert.deepEqual(spreadDiscount([100,200,100],10),[2.5,5,2.5]);assert.deepEqual(spreadDiscount([1,1,1],0.1),[0.03,0.03,0.04]);assert.deepEqual(spreadDiscount([10],0),[0])
+  assert.deepEqual(spreadDiscount([1,1,1,0],0.1),[0.03,0.03,0.04,0])
  })
  await check('regras fiscais: a mais específica vence (produto > NCM > UF > destino), empate pela prioridade; operação separa venda de devolução',()=>{
   const ctx={operacao:'venda' as const,interestadual:true,uf:'SP',contribuinte:false,ncm:'94036000',produtoId:7}

@@ -9,6 +9,7 @@ import { runWithErpDatabaseContext } from '../../src/lib/erpDatabaseContext'
 import { runQuery } from '../../src/lib/postgres'
 import { getPool } from '../../src/products/plataforma/server/pg'
 import { confirmErpSale, createErpEntityRecord } from '../../src/products/erp/server/core/repository'
+import { createServiceOrder, runServiceOrderAction } from '../../src/products/erp/server/servicos/ordensServicoRepository'
 import { createStockOperation } from '../../src/products/erp/server/estoque/stockRepository'
 import { settleReceivableInstallment } from '../../src/products/erp/server/financeiro/receivablesPayablesRepository'
 import { saveFiscalCertificate } from '../../src/products/erp/server/fiscal/certificados'
@@ -381,6 +382,47 @@ test('crédito de devolução: seis usos ao mesmo tempo gastam o crédito uma ve
   assert.equal(usos.filter(r => r.status === 'fulfilled').length, 1, JSON.stringify(usos.map(r => r.status === 'rejected' ? r.reason.message : 'ok')))
   for (const r of usos) if (r.status === 'rejected') assert.match(r.reason.message, /Crédito disponível: 0\.00/)
   assert.equal(Number((await um(`SELECT sum(valor) AS v FROM erp.pagamentos WHERE devolucao_id = $1 AND origem = 'credito_cliente'`, [credito.record.id])).v), 200)
+})
+
+const gravarVenda = async (itens: J[], mais: J = {}) => Number((await em(() => createErpEntityRecord({ tenantId: 1, actorId: 1, entityId: 'pedidos', idempotencyKey: randomUUID(), values: { cliente_id: cliente, categoria_id: receita, tipo_documento: 'venda', conta_financeira_id: 101, itens, ...mais } })) as J).id)
+const itensDe = (id: number) => sql('SELECT id::int, quantidade::float AS q, valor_unitario::float AS p FROM erp.vendas_itens WHERE venda_id = $1 ORDER BY id', [id])
+
+test('VD-10/VD-11: quantidade zero ou vazia é recusada; preço zero informado vale zero, e sem preço vale o do cadastro', async () => {
+  const servico = { tipo: 'servico', item_id: 401 }
+  for (const quantidade of [0, '0', '', -1]) await falha(gravarVenda([{ ...servico, quantidade, valor_unitario: 10 }]), /Quantidade do item 1 inválida/)
+  assert.deepEqual((await itensDe(await gravarVenda([{ ...servico, quantidade: 1, valor_unitario: 0 }, { ...servico, quantidade: 2 }]))).map(i => [i.q, i.p]), [[1, 0], [2, 200]])
+  await falha(gravarVenda([{ ...servico, quantidade: 1, valor_unitario: '0' }]), /Total da venda/)
+  // OS com peça em garantia: a venda sai pelo mesmo total da ordem, direto ou pelo orçamento.
+  for (const caminho of [['gerar_venda'], ['gerar_orcamento', 'gerar_venda']]) {
+    const os = await em(() => createServiceOrder({ tenantId: 1, actorId: 1, idempotencyKey: randomUUID(), values: { cliente_id: cliente, status: 'aprovada', data_inicio: '2026-01-02', desconto: 0, itens: [
+      { tipo: 'produto', item_id: 301, descricao: 'Peça em garantia', quantidade: 1, valor_unitario: 0, desconto: 0 }, { tipo: 'servico', item_id: 401, descricao: 'Conserto', quantidade: 1, valor_unitario: 100, desconto: 0 }] } } as J)) as J
+    const ordem = Number(os.record?.id ?? os.id)
+    for (const action of caminho) await em(async () => runServiceOrderAction({ tenantId: 1, actorId: 1, orderId: ordem, action, expectedVersion: Number((await um('SELECT versao FROM erp.ordens_servico WHERE id = $1', [ordem])).versao) }))
+    const vendas = await sql(`SELECT v.id::int, v.total::float AS total FROM erp.vendas v JOIN erp.ordens_servico o ON v.id IN (o.venda_id, o.venda_produtos_id) WHERE o.id = $1`, [ordem])
+    assert.equal(vendas.reduce((soma, v) => soma + v.total, 0), 100)
+  }
+})
+
+test('VD-52: devolver a venda inteira fecha com o que foi pago, mesmo com desconto que não divide certo', async () => {
+  for (const tratamento of ['credito', 'abater', 'reembolso'] as const) {
+    const id = await gravarVenda([1, 2, 3].map(() => ({ tipo: 'servico', item_id: 401, quantidade: 1, valor_unitario: 10 })), { desconto: 10 })
+    await em(() => confirmErpSale({ tenantId: 1, actorId: 1, saleId: id }))
+    if (tratamento !== 'abater') { const p = await um('SELECT x.id FROM erp.contas_receber_parcelas x JOIN erp.contas_receber c ON c.id = x.conta_receber_id WHERE c.venda_id = $1', [id])
+      await em(() => settleReceivableInstallment({ tenantId: 1, actorId: 1, id: Number(p.id), idempotencyKey: randomUUID(), values: { valor: 20, data_pagamento: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(), conta_financeira_id: 101 } })) }
+    const itens = (await itensDe(id)).map(i => ({ venda_item_id: i.id, quantidade: 1 })), valores: number[] = []
+    for (const parte of [itens.slice(0, 1), itens.slice(1)]) valores.push(Number((await em(() => createSaleReturn({ tenantId: 1, actorId: 1, saleId: id, idempotencyKey: randomUUID(), values: { tratamento, motivo: 'Desistiu', itens: parte, ...(tratamento === 'reembolso' ? { pagar_agora: true, categoria_id: despesa, conta_financeira_id: 101 } : {}) } })) as J).record.valor_total))
+    assert.deepEqual(valores, [6.67, 13.33], tratamento)
+  }
+})
+
+test('ES-13: produto que aceita negativo também acha a divisão que cabe nos dois depósitos', async () => {
+  await sql(`INSERT INTO erp.locais_estoque (id, empresa_id, nome, codigo, padrao) VALUES (22, 1, 'Depósito', 'DEP', false)`)
+  await sql(`INSERT INTO erp.produtos (id, empresa_id, nome, sku, unidade_medida, preco_venda, custo, ativo, controla_estoque, permite_estoque_negativo) VALUES (320, 1, 'Cabo', 'CABO', 'UN', 1, 1, true, true, true)`)
+  for (const [local_estoque_id, quantidade] of [[21, 4], [22, 3]]) await em(() => createStockOperation({ tenantId: 1, actorId: 1, resource: 'movimentacoes', idempotencyKey: randomUUID(), values: { tipo: 'entrada', produto_id: 320, local_estoque_id, quantidade, custo_unitario: 1, motivo: 'Saldo inicial' } }))
+  const id = await gravarVenda([3, 2, 2].map(quantidade => ({ tipo: 'produto', item_id: 320, quantidade, valor_unitario: 1 })))
+  await em(() => confirmErpSale({ tenantId: 1, actorId: 1, saleId: id }))
+  assert.deepEqual((await sql('SELECT local_estoque_id::int AS l, quantidade::float AS q FROM erp.reservas_estoque WHERE venda_id = $1 ORDER BY venda_item_id', [id])).map(r => [r.l, r.q]), [[22, 3], [21, 2], [21, 2]])
+  assert.equal((await um('SELECT min(quantidade_fisica - quantidade_reservada)::float AS m FROM erp.saldos_estoque WHERE produto_id = 320')).m, 0)
 })
 
 test('reenvio: o vencimento do crediário conta como mudança, e o vendedor preenchido pelo sistema não', async () => {

@@ -75,13 +75,21 @@ export function escolherLocaisDaVenda(dados: { linhas: LinhaReserva[]; locais: L
   }
   const resta = new Map(locais.map(local => [local.id, { ...local.disponivel }]))
   // As maiores primeiro: uma linha pequena não ocupa o único local em que a grande cabe.
-  const combinados = new Set<number>()
+  const combinados = new Set<number>(), semCombinacao = new Set<number>()
   for (const linha of [...linhas].sort((a, b) => b.quantidade - a.quantidade)) {
     if (combinados.has(linha.produtoId)) continue
-    const local = locais.find(item => (resta.get(item.id)![linha.produtoId] ?? 0) >= linha.quantidade) ?? (linha.permiteNegativo ? locais[0] : undefined)
+    const local = locais.find(item => (resta.get(item.id)![linha.produtoId] ?? 0) >= linha.quantidade)
     if (!local) {
-      const combinacao = combinarLocais(linhas.filter(item => item.produtoId === linha.produtoId), locais, linha.produtoId)
+      const combinacao = semCombinacao.has(linha.produtoId) ? null : combinarLocais(linhas.filter(item => item.produtoId === linha.produtoId), locais, linha.produtoId)
       if (combinacao) { for (const [id, destino] of combinacao) escolhidos.set(id, destino); combinados.add(linha.produtoId); continue }
+      semCombinacao.add(linha.produtoId)
+      // Sem combinação que caiba, o produto que aceita negativo fica devendo no local preferido.
+      if (linha.permiteNegativo && locais[0]) {
+        escolhidos.set(linha.id, locais[0].id)
+        const saldo = resta.get(locais[0].id)!
+        saldo[linha.produtoId] = quatro((saldo[linha.produtoId] ?? 0) - linha.quantidade)
+        continue
+      }
       const comSaldo = locais.filter(item => (item.disponivel[linha.produtoId] ?? 0) > 0)
       const total = quatro(comSaldo.reduce((soma, item) => soma + item.disponivel[linha.produtoId], 0))
       const vencido = quatro(locais.reduce((soma, item) => soma + (item.vencido?.[linha.produtoId] ?? 0), 0))

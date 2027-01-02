@@ -257,18 +257,35 @@ export function validarEstoqueNaVenda(itens: Array<{ posicao: number; nome: stri
 // ---------------------------------------------------------------- desfazer e reembolsar (com ou sem PDV)
 
 /**
+ * VD-52: quanto de cada item foi pago, em centavos, já com a parte dele no desconto da venda (sem frete). Divide pelo
+ * acumulado: a soma dos itens é exatamente o que os produtos e serviços custaram, e item de valor zero fica em zero.
+ */
+export function liquidosDosItens(dados: { itens: { id: number; total: number }[]; subtotal: number; total: number; frete: number }): Map<number, number> {
+  const c = (valor: number) => Math.round(valor * 100)
+  const subtotal = c(dados.subtotal), pago = Math.max(c(dados.total) - c(dados.frete), 0)
+  let bruto = 0, anterior = 0
+  return new Map(dados.itens.map(item => {
+    bruto += c(item.total)
+    const ate = subtotal > 0 ? Math.round(bruto * pago / subtotal) : 0, liquido = ate - anterior
+    anterior = ate
+    return [item.id, liquido]
+  }))
+}
+
+/**
  * VD-52: valor da devolução de um item, em centavos. Calcula pelo acumulado: devolver aos poucos soma exatamente o que
  * devolver tudo de uma vez somaria, sem perder centavo no arredondamento de cada devolução.
  */
 export function valorDevolvidoCentavos(item: {
-  /** Total do item e fator do desconto do cabeçalho (sem frete). */
-  total: number; fator: number
+  /** Líquido do item, de `liquidosDosItens()`. */
+  liquidoCentavos: number
+  /** O que ainda não foi devolvido da venda inteira: devoluções antigas podem ter passado 1 centavo em algum item. */
+  disponivelCentavos: number
   quantidade: number; devolvendo: number
   jaDevolvida: number; jaDevolvidoCentavos: number
 }): number {
-  const liquido = Math.round(Number((item.total * item.fator * 100).toFixed(6)))
-  const acumulado = Math.round(Number((liquido * (item.jaDevolvida + item.devolvendo) / item.quantidade).toFixed(6)))
-  return Math.max(0, acumulado - item.jaDevolvidoCentavos)
+  const acumulado = Math.round(Number((item.liquidoCentavos * (item.jaDevolvida + item.devolvendo) / item.quantidade).toFixed(6)))
+  return Math.max(0, Math.min(acumulado - item.jaDevolvidoCentavos, item.disponivelCentavos))
 }
 
 const dinheiro = (centavos: number) => `R$ ${(centavos / 100).toFixed(2).replace('.', ',')}`
