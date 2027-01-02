@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { decodeBankText } from '../../frontend/services/readTextFile'
-import { finalBalance, parseCsvTransactions, parseOfxTransactions, sameBankAccount } from './bankImportRepository'
+import { finalBalance, parseCsvTransactions, parseOfxBalance, parseOfxTransactions, sameBankAccount } from './bankImportRepository'
 import { partyMatch } from './partyMatch'
 
 test('CB-31: o nome do extrato reconhece a pessoa certa', () => {
@@ -41,4 +41,18 @@ test('Extrato em Windows-1252 é lido com acento', () => {
   const texto = 'Data;Histórico;Valor'
   assert.equal(decodeBankText(Buffer.from(texto, 'latin1')), texto)
   assert.equal(decodeBankText(Buffer.from(texto, 'utf8')), texto)
+})
+
+test('CB-52: OFX cortado é recusado; banco que não fecha as transações continua valendo', () => {
+  const linha = (valor: string, fim = '</STMTTRN>') => `<STMTTRN><DTPOSTED>20260803<TRNAMT>${valor}<FITID>${valor}<MEMO>M${fim}`
+  const valores = (texto: string) => parseOfxTransactions(texto).map(item => item.amount)
+  assert.deepEqual(valores(`<OFX><BANKTRANLIST>${linha('1.00', '')}${linha('2.00', '')}</BANKTRANLIST></OFX>`), [1, 2])
+  assert.deepEqual(valores(`<OFX><BANKTRANLIST>${linha('1.00')}${linha('2.00', '')}${linha('3.00')}</BANKTRANLIST></OFX>`), [1, 2, 3], 'uma no meio sem fechar não some')
+  for (const cortado of [`<OFX><BANKTRANLIST>${linha('1.00')}${linha('2.00', '')}`, `<OFX><BANKTRANLIST>${linha('1.00')}`, `<OFX><BANKTRANLIST>${linha('1.00')}</BANKTRANLIST>`, `${linha('1.00')}${linha('2.00', '')}`]) assert.throws(() => valores(cortado), /incompleto/)
+})
+
+test('CB-53: OFX sem valor de saldo fica sem saldo; zero informado vale', () => {
+  const saldo = (campo: string) => parseOfxBalance(`<LEDGERBAL>${campo}<DTASOF>20260803</LEDGERBAL>`)
+  assert.equal(saldo(''), null); assert.equal(saldo('<BALAMT>'), null); assert.equal(saldo('<BALAMT></BALAMT>'), null)
+  assert.deepEqual(saldo('<BALAMT>0.00'), { amount: 0, date: '2026-08-03' })
 })

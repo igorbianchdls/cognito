@@ -3,6 +3,7 @@ import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { createManualFinancialTitle } from '../core/crudRepository'
 import { createManagementOperation } from '../core/operationsRepository'
 import { settlePayableInstallment, settleReceivableInstallment } from '../core/repository'
+import { financialCompositionSql } from './financialComposition'
 
 // Fase 2C: regras de lançamento do extrato e conferência de saldo extrato × ERP.
 type Actor = { tenantId: number; actorId: number }
@@ -112,6 +113,13 @@ export async function applyLaunchRules(input: Actor & { importId?: number; accou
           toReconcile.push({ transacao_id: transaction.id, motivo: `"${transaction.descricao.slice(0, 40)}" de ${reais(value)} já tem ${known.descricao} registrado em ${dia(known.data)}. Concilie a linha com ele em vez de lançar outra vez.` })
           return false
         }
+        // CB-54: a conta já está lançada e em aberto: o banco acabou de pagá-la. Lançar outra dobraria a despesa.
+        const open = previous ? null : await openInstallment(client, input.tenantId, side, transaction, Number(rule.entidade_id), daysFor(transaction.conta_financeira_id), claimed)
+        if (open) {
+          claimed.push(open.chave)
+          toReconcile.push({ transacao_id: transaction.id, motivo: `"${transaction.descricao.slice(0, 40)}" de ${reais(value)} parece ser a conta a ${side} em aberto "${open.descricao.slice(0, 60)}", de ${open.participante}, com vencimento em ${dia(open.vencimento)}. Registre a baixa dela e concilie a linha. Se for outro lançamento, registre à mão.` })
+          return false
+        }
         if (previous?.pagamento_id) { await reconcile(previous.pagamento_id); return true }
         const titleId = previous ? null : Number(await createManualFinancialTitle(client, input.tenantId, input.actorId, side, {
           [side === 'pagar' ? 'fornecedor_id' : 'cliente_id']: Number(rule.entidade_id), descricao: transaction.descricao.slice(0, 200),
@@ -158,6 +166,27 @@ async function existingMovement(client: SQLClient, tenantId: number, line: { con
      ) m WHERE abs(m.data - $5::date) <= $6::int AND NOT (m.chave = ANY($7::text[])) ORDER BY abs(m.data - $5::date), m.chave LIMIT 1`,
     [tenantId, line.conta_financeira_id, line.tipo, line.valor, line.data, days, claimed])
   return found ? { chave: String(found.chave), descricao: String(found.descricao), data: found.data instanceof Date ? found.data.toISOString().slice(0, 10) : String(found.data).slice(0, 10) } : null
+}
+
+/** Dias entre o vencimento e o banco, para a conta em aberto do mesmo cadastro da regra: pode ter sido paga adiantada ou com atraso. */
+const SAME_PARTY_DAYS = 31
+
+/** Parcela em aberto com o mesmo saldo da linha: do cadastro da regra, ou de outro com vencimento perto da data. Previsão não conta. */
+async function openInstallment(client: SQLClient, tenantId: number, side: 'pagar' | 'receber', line: { data: string; valor: string }, partyId: number, days: number, claimed: string[]) {
+  const party = side === 'pagar' ? 'fornecedor_id' : 'cliente_id'
+  const { rows: [found] } = await client.query(
+    `SELECT 'c' || parcelas.id AS chave, c.descricao, e.nome AS participante, parcelas.data_vencimento::text AS vencimento
+     FROM erp.contas_${side}_parcelas parcelas
+     JOIN erp.contas_${side} c ON c.empresa_id = parcelas.empresa_id AND c.id = parcelas.conta_${side}_id
+     JOIN erp.entidades e ON e.empresa_id = c.empresa_id AND e.id = c.${party}
+     ${financialCompositionSql(side)}
+     WHERE parcelas.empresa_id = $1 AND parcelas.excluido_em IS NULL AND c.excluido_em IS NULL AND c.tipo_lancamento = 'efetivo'
+       AND parcelas.status IN ('aberto', 'parcial', 'vencido') AND composicao.saldo = $2::numeric
+       AND abs(parcelas.data_vencimento - $3::date) <= CASE WHEN c.${party} = $4 THEN greatest($5::int, ${SAME_PARTY_DAYS}) ELSE $5::int END
+       AND NOT ('c' || parcelas.id = ANY($6::text[]))
+     ORDER BY (c.${party} = $4) DESC, abs(parcelas.data_vencimento - $3::date), parcelas.id LIMIT 1`,
+    [tenantId, line.valor, line.data, partyId, days, claimed])
+  return found ? { chave: String(found.chave), descricao: String(found.descricao || 'sem descrição'), participante: String(found.participante), vencimento: String(found.vencimento) } : null
 }
 
 // Movimentos de dinheiro de uma conta ($1 empresa, $2 conta): pagamentos e estornos, transferências e adiantamentos.

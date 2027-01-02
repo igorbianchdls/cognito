@@ -199,4 +199,31 @@ export async function cenariosConciliacao({ check, call, db, assert }) {
     assert.equal(geradas['C76 101'], 2); assert.equal(geradas[`C76 ${excluido}`], 1)
     await q("UPDATE erp.recorrencias_financeiras SET status='encerrada' WHERE descricao LIKE 'C76 %'").catch(() => undefined)
   })
+
+  await check('Cenário 77 — OFX cortado é recusado inteiro, e OFX sem saldo não vira saldo zero', async () => {
+    const c = await conta(), inteiro = ofx([['F1', '2026-08-03', '50.00', 'PIX A'], ['F2', '2026-08-04', '-80.00', 'ALUGUEL']])
+    for (const corte of [inteiro.indexOf('ALUGUEL'), inteiro.indexOf('<MEMO>ALUGUEL') - 12, inteiro.indexOf('</BANKTRANLIST>'), inteiro.indexOf('</OFX>')]) recusa(await importar(c, inteiro.slice(0, corte)), /incompleto/)
+    assert.equal((await extrato(c)).length, 0)
+    const conferencia = async () => ok(await call(`/api/erp/conciliacao/lancamentos?saldo_conta=${c}`)).saldo_extrato
+    ok(await importar(c, inteiro.replace('</BANKTRANLIST>', '</BANKTRANLIST><LEDGERBAL><BALAMT><DTASOF>20260804</LEDGERBAL>')))
+    assert.equal((await extrato(c)).length, 2); assert.equal(await conferencia(), null)
+    ok(await importar(c, ofx([['F3', '2026-08-05', '30.00', 'PIX B']], ['0.00', '2026-08-05']))); assert.equal(await conferencia(), 0, 'o zero do banco vale')
+    const cartao = ok(await post('/api/erp/cartoes-corporativos', { nome: 'Cartão Cortado', emissor_id: 101, dia_fechamento: 10, dia_vencimento: 20, categoria_padrao_id: 101 }))
+    recusa(await post('/api/erp/cartoes-corporativos/importar', { cartao_id: Number(cartao.id ?? cartao.record?.id), competencia: '2026-08', formato: 'ofx', conteudo: inteiro.slice(0, -20), simular: true }), /incompleto/, 400)
+  })
+
+  await check('Cenário 78 — regra automática não lança a despesa que já está em contas a pagar; depois da baixa, a linha concilia', async () => {
+    const c = await conta(5000), outro = await pessoa('Fornecedor Cenário 78')
+    const doMesmo = await titulo('pagar', 781.13, '2026-07-20', c)
+    await titulo('pagar', 782.17, '2026-08-07', c, { fornecedor_id: outro })
+    await titulo('pagar', 783.19, '2026-07-10', c, { fornecedor_id: outro })
+    await titulo('pagar', 784.23, '2026-08-05', c, { tipo_lancamento: 'previsao' })
+    await regra('DEB C78', c)
+    const r = ok(await importar(c, ofx([['F1', '2026-08-05', '-781.13', 'DEB C78 A'], ['F2', '2026-08-05', '-782.17', 'DEB C78 B'], ['F3', '2026-08-05', '-783.19', 'DEB C78 C'], ['F4', '2026-08-05', '-784.23', 'DEB C78 D'], ['F5', '2026-08-05', '-781.13', 'DEB C78 E']]), { applyRules: true })).regras
+    assert.deepEqual([r.lancadas, r.falhas.length, r.para_conciliar.length], [3, 0, 2], JSON.stringify(r))
+    assert.match(r.para_conciliar[0].motivo, /conta a pagar em aberto .* vencimento em 20\/07\/2026/); assert.match(r.para_conciliar[1].motivo, /Fornecedor Cenário 78/)
+    assert.deepEqual((await extrato(c)).map(x => x.status), ['pendente', 'pendente', 'conciliada', 'conciliada', 'conciliada'], 'uma conta em aberto segura uma linha só')
+    const pagamento = await baixar('pagar', doMesmo.parcela, c, '2026-08-05', 781.13), [linha] = await extrato(c)
+    ok(await conciliar(linha, { pagamento_id: pagamento })); assert.equal((await extrato(c))[0].status, 'conciliada')
+  })
 }
