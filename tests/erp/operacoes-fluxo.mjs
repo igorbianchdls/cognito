@@ -718,6 +718,14 @@ async function main(){
    const situacao=async id=>(await as(()=>orders.getServiceOrder(1,Number(id)))).order.faturamento
    const antes=await resumo(),os=await conclui(await nova([mao(150)]))
    assert.equal(await situacao(os.id),'a_faturar');const depois=await resumo();assert.equal(Number(depois.a_faturar),Number(antes.a_faturar)+1);assert.equal(Number(depois.valor_a_faturar),Number(antes.valor_a_faturar)+150)
+   // O painel mostra o mesmo número da lista, e clicar nele abre as mesmas ordens.
+   const paineis=load('@/products/erp/server/relatorios/dashboards/dashboardService'),registros=load('@/products/erp/server/relatorios/dashboards/drilldownQueries'),{DASHBOARDS}=load('@/products/erp/shared/dashboardContracts')
+   const sessao={tenantId:1,sharedUserId:1,timeZone:'America/Sao_Paulo',capabilities:[...new Set(Object.values(DASHBOARDS).flatMap(d=>d.capabilities))]},periodo={from:dia(-30),to:hoje}
+   const metricas=painel=>as(()=>paineis.loadDashboard(sessao,painel,periodo)).then(r=>JSON.parse(JSON.stringify(r)))
+   const acha=(no,chave)=>no&&typeof no==='object'?(no.key===chave&&'value' in no?no:Object.values(no).map(v=>acha(v,chave)).find(Boolean)):undefined
+   const servicos=await metricas('servicos');assert.equal(acha(servicos,'a-faturar')?.value,Number(depois.a_faturar));assert.equal(acha(servicos,'valor-a-faturar')?.value,Number(depois.valor_a_faturar))
+   assert.ok(JSON.stringify(await metricas('visao-geral')).includes('a-faturar'))
+   const abertos=await as(()=>registros.loadDashboardRecords(sessao,'servicos',{source:'ordens',status:'a_faturar'}));assert.ok(JSON.stringify(abertos).includes(`"${os.id}"`))
    const venda=await acao(os.id,'gerar_venda');assert.equal(await situacao(os.id),'em_rascunho');assert.equal(Number((await resumo()).a_faturar),Number(antes.a_faturar)+1)
    await confirm({id:venda.id});assert.equal(await situacao(os.id),'faturada');assert.equal(Number((await resumo()).a_faturar),Number(antes.a_faturar))
    assert.ok((await as(()=>orders.serviceOrderPage({tenantId:1,faturamento:'faturada'}))).records.some(r=>String(r.id)===String(os.id)))
