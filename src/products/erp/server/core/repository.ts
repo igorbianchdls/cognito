@@ -20,7 +20,7 @@ import { REGISTRATION_CATEGORY_TYPES, appendRegistrationEvent, createCategoryRec
 import { activeFromStatus, assertRequired, booleanValue, dateText, editableModuleTables, money, normalizePersonType, normalizedPage, normalizedPageSize, numericId, optionalText, resolveCategoryId, saveEntityCategory, text, type CreateInput, type EditableModuleId, type IdActionInput, type ListInput, type UpdateInput } from './repositoryCore'
 import { createSaleRecord, listSaleRecords } from '../vendas/salesRepository'
 export { financialCompositionSql } from '../financeiro/financialComposition'
-export { cancelErpPurchase, confirmErpPurchase, createOrUpdatePurchasePayable, getErpPurchaseDetails, importErpPurchaseInvoice, listErpPurchaseCatalogs, listErpPurchaseInvoices, returnErpPurchase, updateErpPurchaseDraft } from '../compras/purchasesRepository'
+export { cancelErpPurchase, confirmErpPurchase, ensureEffectivePayable, getErpPurchaseDetails, importErpPurchaseInvoice, listErpPurchaseCatalogs, listErpPurchaseInvoices, returnErpPurchase, updateErpPurchaseDraft } from '../compras/purchasesRepository'
 export { FINANCIAL_CATEGORY_LEAF_SQL, listErpPayments, listFinancialCategoryStructure, processErpFinancialRecurrences, recurrenceFailure, recurrenceOccurrenceIndex, reverseErpPayment, settlePayableInstallment, settleReceivableInstallment, type RecurrenceFailure } from '../financeiro/receivablesPayablesRepository'
 export { listErpCategoryOptions, listRegistrationCategoryRoots } from '../cadastros/registrationsRepository'
 export { shiftDate, type ConfirmErpSaleResult, type RegistrationCategoryType } from './repositoryCore'

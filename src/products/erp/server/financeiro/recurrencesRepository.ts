@@ -102,6 +102,7 @@ export async function processPurchaseRecurrences(input: {
             tenantId: input.tenantId,
             actorId: input.actorId,
             entityId: 'pedidos-compra',
+            aceitaInativos: true,
             idempotencyKey: `compra-recorrente:${r.id}:${next}`,
             values: {
               ...model,

@@ -21,7 +21,7 @@ import { PurchaseEditorDialog } from './PurchaseEditorDialog';
 import { PurchaseReceiveDialog } from './PurchaseReceiveDialog';
 import { PurchaseReturnDialog, type PurchaseReturning } from './PurchaseReturnDialog';
 import { PurchasesTable } from './PurchasesTable';
-import { PurchaseCatalogs, PurchaseRecord, ReceiveItem, emptyCatalogs, formatCurrency, money, newItem, parseResponse, savedDiscount, today } from './purchaseWorkspaceModel';
+import { PurchaseCatalogs, PurchaseRecord, ReceiveItem, emptyCatalogs, formatCurrency, money, newItem, parseResponse, savedDiscount, serialList, today } from './purchaseWorkspaceModel';
 import { useOperationKey } from './useOperationKey';
 import { usePurchaseForm } from './usePurchaseForm';
 import { SaleProductInvoiceDialog, type ReturnInvoiceSource } from '../vendas/SaleProductInvoiceDialog';
@@ -335,6 +335,11 @@ export function PurchaseWorkspacePage() {
             pendente: balance,
             quantidade: String(balance),
             localEstoqueId: String(item.local_estoque_id || defaultLocation),
+            controlaLote: Boolean(item.controla_lote),
+            controlaSerie: Boolean(item.controla_serie),
+            lote: "",
+            validade: "",
+            series: "",
           };
         })
         .filter((item) => item.pendente > 0);
@@ -370,6 +375,8 @@ export function PurchaseWorkspacePage() {
             item_id: item.id,
             quantidade: item.quantidade,
             local_estoque_id: item.localEstoqueId,
+            ...(item.controlaLote ? { lote: item.lote, validade: item.validade || null } : {}),
+            ...(item.controlaSerie ? { series: serialList(item.series) } : {}),
           })),
       });
       await parseResponse(
@@ -410,7 +417,7 @@ export function PurchaseWorkspacePage() {
         version: Number(purchase.versao || 1),
       });
       setTipoCompra(purchase.tipo_compra === "servico" ? "servico" : "produto");
-      setTipoMovimento("cotacao");
+      setTipoMovimento(String(purchase.tipo_movimento || "cotacao"));
       setFornecedorId(String(purchase.fornecedor_id || ""));
       setNumero(String(purchase.numero || ""));
       setReference(String(purchase.codigo_referencia || ""));
@@ -428,7 +435,8 @@ export function PurchaseWorkspacePage() {
       setGeraFinanceiro(Boolean(purchase.gera_financeiro));
       setContaFinanceiraId(String(purchase.conta_financeira_id || ""));
       setMetodoPagamentoId(String(purchase.metodo_pagamento_id || ""));
-      setDesconto(String(purchase.desconto || 0));
+      // Desconto em percentual (vindo do chat ou da API) aparece em reais: é o que o campo da tela grava.
+      setDesconto(String(purchase.desconto_calculado ?? purchase.desconto ?? 0));
       setFrete(String(purchase.frete || 0));
       setSeguro(String(purchase.seguro || 0));
       setOutrasDespesas(String(purchase.outras_despesas || 0));
