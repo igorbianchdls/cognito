@@ -4,12 +4,14 @@ import { createdRangeOptions, valueRangeOptions } from '@/products/erp/shared/li
 import { useErpConfirmation } from '@/products/erp/frontend/components/ErpConfirmation';
 
 import { ErpMutation } from '@/products/erp/frontend/services/erpMutation';
+import { useAuth } from "@clerk/nextjs";
 import { Plus } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
     useCallback,
     useDeferredValue,
     useEffect,
+    useRef,
     useState
 } from "react";
 
@@ -30,6 +32,7 @@ import { SaleSummary } from './SaleSummary';
 import { useNoteEmail } from './useNoteEmail';
 import type { SaleHandlers } from './saleActions';
 import type { SaleNote } from '@/products/erp/shared/saleNotes';
+import { forgetPendingSale, isDefiniteRefusal, readPendingSale, rememberPendingSale, resumePendingSale, type SaleCreated } from './pendingSale';
 import { SaleFulfillDialog } from './SaleFulfillDialog';
 import { SalesTable } from './SalesTable';
 import { Catalogs, FulfillItem, addMonthsClamped, SaleRecord, currency, emptyCatalogs, emptySaleExtras, itemDescription, newItem, parseResponse, today } from './salesWorkspaceModel';
@@ -200,7 +203,37 @@ export function SalesWorkspacePage({
   }
 
 
-  const [createOperation] = useState(()=>new ErpMutation(undefined,true));
+  // Dono do pedido guardado: pessoa e empresa da sessão.
+  const { userId, orgId } = useAuth();
+  const owner = userId ? `${userId}:${orgId ?? ""}` : "";
+  const ownerRef = useRef(owner);
+  useEffect(() => { ownerRef.current = owner; }, [owner]);
+  const [createOperation] = useState(()=>new ErpMutation((url, init) => {
+    rememberPendingSale(ownerRef.current, (init?.headers as Record<string, string>)["Idempotency-Key"], String(init?.body));
+    return fetch(url, init);
+  },true));
+  // VD-64: a página foi recarregada no meio da gravação. Repete o mesmo pedido, sem criar outra venda.
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (!owner || resumed.current) return;
+    resumed.current = true;
+    const pending = readPendingSale(owner);
+    if (!pending) return;
+    void (async () => {
+      try {
+        const message = await resumePendingSale(pending);
+        forgetPendingSale();
+        setEditorOpen(false);
+        await loadData();
+        setNotice(message);
+      } catch (resumeError) {
+        const reason = resumeError instanceof Error ? resumeError.message : "";
+        if (isDefiniteRefusal(resumeError)) { forgetPendingSale(); setError(`A página foi recarregada enquanto uma venda era salva, e ela não foi gravada: ${reason}`); }
+        else setError("A página foi recarregada enquanto uma venda era salva, e não foi possível conferir se ela foi gravada. Recarregue a página antes de lançar de novo.");
+      }
+    })();
+  }, [owner, loadData]);
+  const changeEditorOpen = (open: boolean) => { if (!open) forgetPendingSale(); setEditorOpen(open); };
   // Desconto acima do limite do vendedor: em vez de só recusar, oferece salvar em andamento pedindo a liberação.
   const [releaseAvailable, setReleaseAvailable] = useState(false);
   async function saveSale(again = false, requestRelease = false) {
@@ -256,7 +289,7 @@ export function SalesWorkspacePage({
       }};
       if (editingSale) await parseResponse(await fetch(`/api/erp/vendas/${editingSale.id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,expectedVersion:editingSale.version})}));
       else {
-        const created = await createOperation.submit<{ record?: { id?: string; versao?: number }; id?: string; versao?: number }>('/api/erp/vendas',payload);
+        const created = await createOperation.submit<SaleCreated>('/api/erp/vendas',payload);
         // "Aprovado": confirma ao salvar (gera contas a receber e dá baixa no estoque, ou só reserva em "Entregar depois").
         const createdId = String(created?.record?.id ?? created?.id ?? '');
         if (!isQuote && !requestRelease && form.extras.situacao === 'aprovado' && createdId) {
@@ -264,16 +297,20 @@ export function SalesWorkspacePage({
             autoInvoiceNotice(await parseResponse<ConfirmResponse>(await fetch(`/api/erp/vendas/${createdId}/confirmar`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
               body: JSON.stringify({ values: { expectedVersion: Number(created?.record?.versao ?? created?.versao ?? 1), entregarDepois: form.extras.entregarDepois && items.some(item => item.tipo === 'produto') } }) })));
           } catch (confirmError) {
+            // Recarregar durante a confirmação também cai aqui: sem resposta do servidor, o pedido continua guardado.
+            if (isDefiniteRefusal(confirmError)) forgetPendingSale();
             setEditorOpen(false); await loadData();
             setError(`Venda salva em andamento, mas não confirmada: ${confirmError instanceof Error ? confirmError.message : 'confirme pela lista.'}`);
             return;
           }
         }
+        forgetPendingSale();
       }
       await loadData();
       if (again && !editingSale) { const type = editorType; resetForm(editorKind); setEditorType(type); return; }
       setEditorOpen(false);
     } catch (saveError) {
+      if (isDefiniteRefusal(saveError)) forgetPendingSale();
       const canRelease = !requestRelease && saveError instanceof Error && ((saveError as { code?: string }).code === 'DISCOUNT_LIMIT_EXCEEDED' || /acima do máximo permitido para você/.test(saveError.message));
       setReleaseAvailable(canRelease);
       if (canRelease) { setError(`${(saveError as Error).message} Para seguir, use "Salvar e pedir liberação do desconto" no menu ao lado de Salvar: a venda fica em andamento até um gestor aprovar.`); return; }
@@ -631,7 +668,7 @@ export function SalesWorkspacePage({
 
       {summaryId ? <SaleSummary saleId={summaryId} revision={summaryRevision} canManage={canManage} handlers={handlers} notice={notice} error={editorOpen ? null : error} onChanged={() => void loadData()} onCheckFiscal={record => void openFiscalPreflight(record)}
         onClose={() => { setSummaryId(null); if (vendaDoEndereco) router.replace(saleRoute('venda')); }} /> : null}
-      <SaleEditorDialog editorOpen={editorOpen} setEditorOpen={setEditorOpen} isQuote={isQuote} editingSale={editingSale} catalogs={catalogs} setCatalogs={setCatalogs} saving={saving} saveSale={saveSale} releaseAvailable={releaseAvailable} form={form} error={editorOpen ? error : null}
+      <SaleEditorDialog editorOpen={editorOpen} setEditorOpen={changeEditorOpen} isQuote={isQuote} editingSale={editingSale} catalogs={catalogs} setCatalogs={setCatalogs} saving={saving} saveSale={saveSale} releaseAvailable={releaseAvailable} form={form} error={editorOpen ? error : null}
         onChangeType={type => { if (type === 'recorrente') { setEditorOpen(false); router.push(`${saleRoute('contrato')}?novo=1`); return; } setEditorType(type); }} itemType={editorKind} />
       <SaleFulfillDialog fulfillOpen={fulfillOpen} setFulfillOpen={setFulfillOpen} fulfillSale={fulfillSale} fulfillItems={fulfillItems} setFulfillItems={setFulfillItems} saving={saving} fulfill={fulfill} />
       {undoing ? <UndoSaleDialog sale={{ id: undoing.id, numero: undoing.numero, cliente: undoing.cliente, total: undoing.total, versao: undoing.versao }} onClose={() => setUndoing(null)} onDone={message => { setUndoing(null); setNotice(message); void loadData(); }} /> : null}

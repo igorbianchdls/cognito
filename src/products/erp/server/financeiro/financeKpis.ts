@@ -40,21 +40,28 @@ export function takeKpis(record: Record<string, unknown>): Record<string, { valo
   return Object.keys(values).length ? values : null
 }
 
-// Contas a receber e a pagar: Vencidos, Vencem hoje, A vencer, Recebidos/Pagos e Total.
+// Contas a receber e a pagar: Vencidos, Vencem hoje, A vencer, Recebidos/Pagos, Previsões e Total.
+// CR-71: previsão não soma em nenhum cartão além do próprio; o Total mostra todas as linhas, mas soma só as efetivas.
 const ABERTA = `status NOT IN ('pago', 'cancelado', 'renegociado')`
+const EFETIVA = `tipo_lancamento IS DISTINCT FROM 'previsao'`
 const FINANCE: KpiDefinition<FinanceKpi> = {
   condicao: {
-    vencidos: `status = 'vencido'`,
-    hoje: `data_vencimento = ${ERP_TODAY_SQL} AND ${ABERTA}`,
-    a_vencer: `data_vencimento > ${ERP_TODAY_SQL} AND ${ABERTA}`,
+    vencidos: `status = 'vencido' AND ${EFETIVA}`,
+    hoje: `data_vencimento = ${ERP_TODAY_SQL} AND ${ABERTA} AND ${EFETIVA}`,
+    a_vencer: `data_vencimento > ${ERP_TODAY_SQL} AND ${ABERTA} AND ${EFETIVA}`,
     quitados: `valor_pago > 0`,
+    previsoes: `tipo_lancamento = 'previsao' AND ${ABERTA}`,
     todos: 'true',
   },
   valor: {
-    vencidos: 'saldo', hoje: 'saldo', a_vencer: 'saldo', quitados: 'valor_pago',
-    todos: `CASE WHEN status NOT IN ('cancelado', 'renegociado') THEN valor ELSE 0 END`,
+    vencidos: 'saldo', hoje: 'saldo', a_vencer: 'saldo', quitados: 'valor_pago', previsoes: 'saldo',
+    todos: `CASE WHEN status NOT IN ('cancelado', 'renegociado') AND ${EFETIVA} THEN valor ELSE 0 END`,
   },
 }
+
+/** Totais das linhas filtradas (`summary` da lista), com o mesmo critério dos cartões. */
+export const financeSummaryColumns = () => ([['overdue', 'vencidos'], ['due_today', 'hoje'], ['upcoming', 'a_vencer'], ['paid', 'quitados'], ['forecast', 'previsoes'], ['total', 'todos']] as Array<[string, FinanceKpi]>)
+  .map(([nome, kpi]) => `coalesce(sum(${FINANCE.valor[kpi]}) FILTER (WHERE ${FINANCE.condicao[kpi]}) OVER (), 0) AS __summary_${nome}`).join(',\n       ')
 
 export const financeKpiClause = (filters?: Record<string, string>) => kpiClause(FINANCE, financeKpi(filters?.kpi), 'todos')
 export const financeKpiAggregates = () => kpiAggregates(FINANCE, FINANCE_KPIS)

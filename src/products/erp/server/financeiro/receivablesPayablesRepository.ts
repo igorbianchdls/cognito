@@ -12,7 +12,7 @@ import { assertErpPeriodOpen } from '@/products/erp/server/contabilidade/periodR
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { nonNegativeDecimal, paymentTotal, sumMoney } from '@/products/erp/shared/erpMoney'
 import { erpListOrder } from '@/products/erp/shared/readQueries'
-import { financeKpiAggregates, financeKpiClause, kpiColumns } from './financeKpis'
+import { financeKpiAggregates, financeKpiClause, financeSummaryColumns, kpiColumns } from './financeKpis'
 import type { ErpEntityRecord } from '@/products/erp/shared/types'
 import { accountingLink } from '../contabilidade/accountingRepository'
 import { assertCommercialReplay as assertOperationReplay, commercialRequest } from '../vendas/commercialIdempotency'
@@ -265,11 +265,7 @@ export async function listReceivables(input: ListInput): Promise<ErpEntityRecord
      ), pagina AS (
      SELECT *,
        count(*) OVER ()::int AS __total,
-       sum(CASE WHEN status = 'vencido' THEN saldo ELSE 0 END) OVER () AS __summary_overdue,
-       sum(CASE WHEN data_vencimento = ${ERP_TODAY_SQL} AND status NOT IN ('pago', 'cancelado', 'renegociado') THEN saldo ELSE 0 END) OVER () AS __summary_due_today,
-       sum(CASE WHEN data_vencimento > ${ERP_TODAY_SQL} AND status NOT IN ('pago', 'cancelado', 'renegociado') THEN saldo ELSE 0 END) OVER () AS __summary_upcoming,
-       sum(valor_pago) OVER () AS __summary_paid,
-       sum(CASE WHEN status NOT IN ('cancelado', 'renegociado') THEN valor ELSE 0 END) OVER () AS __summary_total
+       ${financeSummaryColumns()}
      FROM base
      WHERE true${appendFinancialStatusFilter(params, input.filters)}${financeKpiClause(input.filters)}
      ORDER BY ${erpListOrder('financeiro', input.sort, 'data_vencimento ASC NULLS LAST')}, parcela_id DESC${appendPagination(params, input)}
@@ -313,6 +309,7 @@ export async function listReceivables(input: ListInput): Promise<ErpEntityRecord
     __summary_due_today: Number(row.__summary_due_today ?? 0),
     __summary_upcoming: Number(row.__summary_upcoming ?? 0),
     __summary_paid: Number(row.__summary_paid ?? 0),
+    __summary_forecast: Number(row.__summary_forecast ?? 0),
     __summary_total: Number(row.__summary_total ?? 0),
     __vazio: row.parcela_id == null,
     ...kpiColumns(row),
@@ -399,11 +396,7 @@ export async function listPayables(input: ListInput): Promise<ErpEntityRecord[]>
        valor_bruto, valor_liquido_previsto, juros_previstos, multa_prevista, desconto_previsto,
        taxa_prevista, parcela_prevista_id, status, fornecedor, entidade_id,
        categoria, centro_custo, conta_financeira, count(*) OVER ()::int AS __total,
-       sum(CASE WHEN status = 'vencido' THEN saldo ELSE 0 END) OVER () AS __summary_overdue,
-       sum(CASE WHEN data_vencimento = ${ERP_TODAY_SQL} AND status NOT IN ('pago', 'cancelado', 'renegociado') THEN saldo ELSE 0 END) OVER () AS __summary_due_today,
-       sum(CASE WHEN data_vencimento > ${ERP_TODAY_SQL} AND status NOT IN ('pago', 'cancelado', 'renegociado') THEN saldo ELSE 0 END) OVER () AS __summary_upcoming,
-       sum(valor_pago) OVER () AS __summary_paid,
-       sum(CASE WHEN status NOT IN ('cancelado', 'renegociado') THEN valor ELSE 0 END) OVER () AS __summary_total
+       ${financeSummaryColumns()}
      FROM base
      WHERE true${appendFinancialStatusFilter(params, input.filters)}${financeKpiClause(input.filters)}
      ORDER BY ${erpListOrder('financeiro', input.sort, 'data_vencimento ASC NULLS LAST')}, parcela_id DESC${appendPagination(params, input)}
@@ -448,6 +441,7 @@ export async function listPayables(input: ListInput): Promise<ErpEntityRecord[]>
     __summary_due_today: Number(row.__summary_due_today ?? 0),
     __summary_upcoming: Number(row.__summary_upcoming ?? 0),
     __summary_paid: Number(row.__summary_paid ?? 0),
+    __summary_forecast: Number(row.__summary_forecast ?? 0),
     __summary_total: Number(row.__summary_total ?? 0),
     __vazio: row.parcela_id == null,
     ...kpiColumns(row),

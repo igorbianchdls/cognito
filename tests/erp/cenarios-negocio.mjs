@@ -915,4 +915,59 @@ export async function cenariosNegocio({ check, call, db, assert }) {
     assert.deepEqual([outra.imported, outra.ignored, outra.total_divergentes], [0, 1, 1])
     assert.match(outra.aviso, /1 linha não entrou.*saída de R\$ 501,00.*já havia.*entrada de R\$ 100,00/)
   })
+
+  await check('Cenário 62 — listas de contas a receber e a pagar: previsão fora dos cartões, do total e do contador do menu, em cartão próprio', async () => {
+    const ontem = new Date(Date.parse(`${hoje}T12:00:00Z`) - 86400000).toISOString().slice(0, 10)
+    for (const lado of ['receber', 'pagar']) {
+      const ler = async () => { const r = ok(await call(`/api/erp/contas-a-${lado}?pageSize=100&query=C62-${lado}`)); return { r, k: Object.fromEntries(Object.entries(r.kpis).map(([id, v]) => [id, [v.valor, v.quantidade]])) } }
+      const contador = async () => ok(await call('/api/erp/menu/contadores'))[lado]
+      const antes = await contador()
+      const previsao = await tituloAberto(lado, `C62-${lado}-P`, 90, ontem, ontem, { tipo_lancamento: 'previsao' })
+      assert.equal(await contador(), antes, 'previsão não conta no menu')
+      await tituloAberto(lado, `C62-${lado}-E`, 30, ontem, ontem)
+      assert.equal(await contador(), antes + 1)
+      const { r, k } = await ler()
+      assert.deepEqual(k, { vencidos: [30, 1], hoje: [0, 0], a_vencer: [0, 0], quitados: [0, 0], previsoes: [90, 1], todos: [30, 2] })
+      assert.deepEqual(r.summary, { overdue: 30, dueToday: 0, upcoming: 0, paid: 0, forecast: 90, total: 30 })
+      const vencidas = ok(await call(`/api/erp/contas-a-${lado}?query=C62-${lado}&filter.status=vencido`))
+      assert.deepEqual(vencidas.records.map(x => Number(x.valor)), [30], 'o filtro Vencido não traz previsão')
+      ok(await post('/api/erp/financeiro/efetivar-previsao', { values: { conta_id: previsao.id, lado } }))
+      assert.deepEqual((await ler()).k, { vencidos: [120, 2], hoje: [0, 0], a_vencer: [0, 0], quitados: [0, 0], previsoes: [0, 0], todos: [120, 2] }, 'efetivada, passa a contar')
+    }
+  })
+
+  await check('Cenário 63 — "copiar realizado" traz o resultado da DRE do ano, com devoluções, CMV e juros, e o reajuste vale para tudo', async () => {
+    const ano = Number(hoje.slice(0, 4))
+    for (const base of new Set([2026, ano])) {
+      const relatorio = await dre(`${base}-01-01`, `${base}-12-31`)
+      const copiado = ok(await post('/api/erp/orcamentos-financeiros', { values: { ano: base, nome: `C63 ${base}`, copiar_realizado_de: base } }), 201)
+      const comparado = ok(await call(`/api/erp/orcamentos-financeiros?id=${copiado.id}&comparar=1&ate_mes=12`))
+      for (const l of comparado.linhas.filter(l => l.codigo !== 0)) assert.equal(l.desvio, 0, `${base}: ${l.grupo} orçado ${l.orcado}, realizado ${l.realizado}`)
+      assert.equal(dinheiro(comparado.resultado.orcado), dinheiro(relatorio.subtotais.lucro_liquido - relatorio.nao_classificado), 'sem os lançamentos sem categoria')
+      const lista = ok(await call('/api/erp/orcamentos-financeiros')).records.find(o => o.id === copiado.id)
+      assert.equal(dinheiro(lista.resultado_orcado), dinheiro(comparado.resultado.orcado), 'mesmo resultado na lista de orçamentos')
+    }
+    const detalhe = async id => ok(await call(`/api/erp/orcamentos-financeiros?id=${id}`))
+    const soma = (d, linha) => dinheiro(d.linhas.filter(l => l.linha === linha).reduce((s, l) => s + Number(l.valor), 0))
+    const maior = ok(await post('/api/erp/orcamentos-financeiros', { values: { ano: 2030, nome: 'C63 +10%', copiar_realizado_de: 2026, reajuste_percentual: 10 } }), 201)
+    const d = await detalhe(maior.id)
+    const [dev] = await q("SELECT sum(mes.v) v FROM (SELECT round(sum(valor_total)*1.1,2) v FROM erp.devolucoes WHERE empresa_id=1 AND extract(year FROM data_devolucao)=2026 GROUP BY extract(month FROM data_devolucao)) mes")
+    assert.ok(Number(dev.v) > 0); assert.equal(soma(d, 'devolucoes'), dinheiro(dev.v))
+    // A tela salva de volta as mesmas linhas, com um mês negativo permitido só nas linhas sem categoria.
+    const salvar = linhas => post('/api/erp/orcamentos-financeiros', { id: Number(maior.id), expectedVersion: 1, values: { ano: 2030, nome: 'C63 +10%', linhas } })
+    recusa(await salvar([{ categoria_id: cat.adm, mes: 1, valor: -5 }]), /positivos/, 422)
+    recusa(await salvar([{ categoria_id: cat.adm, linha: 'cmv', mes: 1, valor: 5 }]), /uma das duas/, 422); recusa(await salvar([{ mes: 1, valor: 5 }]), /uma das duas/, 422)
+    ok(await salvar([{ linha: 'cmv', mes: 1, valor: 200 }, { linha: 'encargos_receber', mes: 1, valor: -5 }, { categoria_id: cat.receita, mes: 1, valor: 1000 }]))
+    const novo = ok(await call(`/api/erp/orcamentos-financeiros?id=${maior.id}&comparar=1`))
+    assert.equal(novo.resultado.orcado, 795); assert.equal(novo.linhas.find(l => l.codigo === 3).orcado, -200); assert.equal(novo.linhas.find(l => l.codigo === 7).orcado, -5)
+  })
+
+  await check('Cenário 64 — fechar período que ainda não terminou é recusado; até ontem é aceito', async () => {
+    const dia = n => new Date(Date.parse(`${hoje}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10)
+    const fechar = (inicio, fim) => post('/api/erp/fechamentos', { modulo: 'compras', periodo_inicio: inicio, periodo_fim: fim })
+    for (const fim of [dia(0), dia(1), fimMesAtual, '2099-12-31']) recusa(await fechar(dia(-1), fim), /ainda não terminou/, 422)
+    assert.equal(Number((await q("SELECT count(*)::int n FROM erp.fechamentos_periodos WHERE empresa_id=1 AND modulo='compras' AND reaberto_em IS NULL"))[0].n), 0)
+    const feito = ok(await fechar(dia(-1), dia(-1)))
+    ok(await call('/api/erp/fechamentos', { method: 'PATCH', body: { id: Number(feito.record.id), motivo: 'Fim do cenário' } }))
+  })
 }

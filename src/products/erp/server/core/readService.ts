@@ -23,7 +23,7 @@ const fields: Record<string, string[]> = {
   pedidos: ['id','numero','cliente','data','total','status','tipo_documento','atendimento_status','fiscal_status'],
   'pedidos-compra': ['id','numero','fornecedor','data','total','status'],
   'contas-a-pagar': ['id','conta_id','descricao','fornecedor','parcela','vencimento','valor','valor_pago','saldo','status','tipo_lancamento'],
-  'contas-a-receber': ['id','conta_id','descricao','cliente','parcela','vencimento','valor','valor_pago','valor_devolvido','saldo','status'],
+  'contas-a-receber': ['id','conta_id','descricao','cliente','parcela','vencimento','valor','valor_pago','valor_devolvido','saldo','status','tipo_lancamento'],
 }
 /** Search text for ILIKE, with its wildcards taken literally. */
 const likeText=(text?:string)=>text?.trim()?text.trim().replace(/[\\%_]/g,match=>'\\'+match):null

@@ -24,7 +24,7 @@ import { ErpPagination } from '@/products/erp/frontend/components/ErpPagination'
 import { parseErpResponse } from '@/products/erp/frontend/services/erpProfessionalClient'
 import { FinancialInstallmentActions } from './FinancialInstallmentActions'
 import { DeleteFinancialTitleDialog, FinancialEntryForm } from './FinancialEntryForm'
-import { financeKpiCards, type FinanceKpi, type FinanceKpiValues } from '@/products/erp/shared/financeKpis'
+import { financeDisplayStatus, financeKpiCards, type FinanceKpi, type FinanceKpiValues } from '@/products/erp/shared/financeKpis'
 import { ErpActionBar, ErpRowActions, ErpFilterBar, monthBounds, ErpSelectField, ErpSelectionBar, ErpSelectionAction, ErpTotalsFooter, ErpMonthField, ErpSearchField, appendFilterParams, type ErpFilterValues, type ErpMoreFilter } from '@/products/erp/frontend/components/ErpListControls'
 import { FinancialRecurrences } from './FinancialRecurrences'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -242,7 +242,7 @@ export function PayablesWorkspacePage({ purchaseOnly = false }: { purchaseOnly?:
               <TableCell><ErpRecordIdentity name={record.descricao} category={record.categoria} identityKey={'pagar:' + record.conta_id} icon={<Banknote className="size-5" />} /></TableCell><TableCell><p className="font-medium text-[#252525]">{record.fornecedor}</p><p className="mt-0.5 text-[12px] text-[#7a7a7a]">Parcela {record.parcela}</p></TableCell>
               {tableColumns.visibility.natureza ? <TableCell><span className="text-[13px] text-[#5f5f5f]">{record.tipo_lancamento === 'previsao' ? 'Previsão' : 'Obrigação efetiva'}</span></TableCell> : null}
               {tableColumns.visibility.principal ? <TableCell className="text-right tabular-nums">{currency(record.valor)}</TableCell> : null}{tableColumns.visibility.dinheiro ? <TableCell className="text-right tabular-nums">{currency(record.valor_pago)}</TableCell> : null}{tableColumns.visibility.credito ? <TableCell className="text-right tabular-nums">{currency(record.credito)}</TableCell> : null}<TableCell className="text-right font-medium tabular-nums">{currency(record.saldo)}</TableCell>
-              <TableCell><ErpStatusBadge status={record.status} /></TableCell>
+              <TableCell><ErpStatusBadge status={financeDisplayStatus(record)} /></TableCell>
               <TableCell className="text-right"><ErpRowActions items={[
                 canSettle && record.tipo_lancamento === 'efetivo' && record.saldo > 0 && !['pago','cancelado','renegociado'].includes(record.status) && { label: 'Pagar', onClick: () => openPayment(record) },
                 canManage && record.tipo_lancamento === 'previsao' && { label: 'Efetivar', disabled: saving, onClick: () => void makeEffective(record) },
@@ -260,6 +260,7 @@ export function PayablesWorkspacePage({ purchaseOnly = false }: { purchaseOnly?:
         { label: 'Em aberto (Vence hoje)', value: currency(kpis.hoje.valor) },
         { label: 'Em aberto (Vencido)', value: currency(kpis.vencidos.valor) },
         { label: 'Pagos', value: currency(kpis.quitados.valor) },
+        { label: 'Previsões (fora do total)', value: currency(kpis.previsoes.valor) },
         { label: 'Total do período', value: currency(kpis.todos.valor) },
       ]} /> : null}
       <div className="px-5 py-3 md:px-8 lg:px-10"><ErpPagination page={page} pageSize={50} total={totalRecords} onPageChange={setPage} /></div>

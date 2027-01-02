@@ -734,6 +734,42 @@ try {
     assert.deepEqual([ficha.cidade, ficha.telefone], ['Campinas', '(19) 3333-0000'])
   })
 
+  await check('Recarregar a página enquanto a venda é salva não cria outra: a tela avisa que a primeira foi gravada', async () => {
+    const total = async () => (await api('/api/erp/vendas?pageSize=100')).data.total
+    const preencher = async () => {
+      await abrir('/erp/vendas'); await novo('Nova venda')
+      await escolher(page.getByPlaceholder('Buscar por nome ou código'), 'Parceiro', /Parceiro A/)
+      await page.locator('select').filter({ hasText: 'Receita A' }).first().selectOption({ label: 'Receita A' })
+      await escolher(page.getByPlaceholder('Selecione ou crie um novo item'), 'Produto', /Produto A/)
+      await page.getByText('R$ 20,00').first().waitFor()
+    }
+    const aviso = page.getByText(/A página foi recarregada enquanto/)
+    // Em que ponto a página é recarregada: o pedido ainda não saiu, o servidor já gravou, ou a venda está sendo confirmada.
+    for (const momento of ['antes de gravar', 'depois de gravar', 'ao confirmar']) {
+      const antes = await total(), chaves = []
+      await preencher()
+      let segurar = true, parado; const chegou = new Promise(done => { parado = done })
+      await page.route('**/api/erp/vendas**', async (route, request) => {
+        const { pathname } = new URL(request.url()), cria = pathname === '/api/erp/vendas'
+        if (request.method() !== 'POST') return route.continue()
+        if (cria) chaves.push(request.headers()['idempotency-key'])
+        if (!segurar || (cria && momento === 'ao confirmar')) return route.continue()
+        if (momento === 'depois de gravar') await route.fetch()
+        parado() // a tela fica sem resposta até recarregar
+      })
+      await page.route('**/api/erp/vendas/*/confirmar', async route => { if (segurar) parado(); else await route.continue() })
+      await salvar(); await chegou
+      segurar = false
+      await page.reload(); await aviso.waitFor()
+      assert.match(await aviso.innerText(), /não precisa lançar de novo.*em andamento/, momento)
+      assert.equal(await total(), antes + 1, momento + ': uma venda só')
+      assert.equal(chaves.length, 2, momento); assert.equal(new Set(chaves).size, 1, 'a mesma chave nas duas tentativas')
+      await page.reload(); await page.waitForLoadState('networkidle')
+      assert.equal(await aviso.count(), 0, 'o aviso não volta'); assert.equal(await total(), antes + 1)
+      await page.unrouteAll()
+    }
+  })
+
   await check('Venda sem cliente: a tela avisa e não salva', async () => {
     const antes = (await api('/api/erp/vendas?pageSize=100')).data.records.length
     await abrir('/erp/vendas/pedidos?novo=venda')

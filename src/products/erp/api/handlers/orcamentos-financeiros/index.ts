@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { budgetVsActual, getBudget, listBudgets, saveBudget } from '../../../server/contabilidade/budget'
+import { BUDGET_LINE_IDS } from '../../../shared/budgetLines'
 import { ErpDomainError } from '../../../shared/erpErrors'
 import { resolveErpApiAccess } from '../../http/access'
 import { parseErpBody } from '../../http/responses'
@@ -9,8 +10,9 @@ import { withErpHttp } from '../../http/handler'
 // Orçamento financeiro anual. GET lista (ou ?id= detalhe; ?id=&comparar=1&ate_mes= orçado × realizado).
 // POST cria ou, com id + expectedVersion, edita; linhas com mes 0 distribuem o valor anual nos 12 meses;
 // copiar_realizado_de + reajuste_percentual monta o orçamento a partir do realizado de um ano.
-const line = z.object({ categoria_id: z.number().int().positive(), centro_custo_id: z.number().int().positive().nullable().optional(),
-  mes: z.number().int().min(0).max(12), valor: z.number().min(0).max(1e12) }).strict()
+const line = z.object({ categoria_id: z.number().int().positive().nullable().optional().describe('Categoria financeira. Deixe em branco quando informar linha.'),
+  linha: z.enum(BUDGET_LINE_IDS).nullable().optional().describe('No lugar da categoria: devolucoes, cmv, encargos_receber ou encargos_pagar.'), centro_custo_id: z.number().int().positive().nullable().optional(),
+  mes: z.number().int().min(0).max(12), valor: z.number().min(-1e12).max(1e12) }).strict()
 /** Corpo aceito (também documenta a API v1). */
 export const bodySchema = z.object({
   id: z.number().int().positive().optional(), expectedVersion: z.number().int().positive().optional(),

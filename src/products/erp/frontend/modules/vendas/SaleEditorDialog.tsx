@@ -38,7 +38,7 @@ function tablePriceFor(item: SaleItem, table: PriceTable): number | null {
 }
 
 export function SaleEditorDialog({ editorOpen, setEditorOpen, isQuote, editingSale, catalogs, setCatalogs, saving, saveSale, releaseAvailable, form, onChangeType, error, itemType = 'produto' }: {
-  editorOpen: boolean; setEditorOpen: Dispatch<SetStateAction<boolean>>; isQuote: boolean; editingSale: { id: string; version: number } | null;
+  editorOpen: boolean; setEditorOpen: (open: boolean) => void; isQuote: boolean; editingSale: { id: string; version: number } | null;
   catalogs: Catalogs; setCatalogs: Dispatch<SetStateAction<Catalogs>>; saving: boolean; saveSale: (again?: boolean, requestRelease?: boolean) => Promise<void>; releaseAvailable?: boolean; form: SaleForm;
   /** Troca entre orçamento e venda avulsa; "recorrente" leva ao cadastro de contrato. */
   onChangeType: (type: 'orcamento' | 'venda' | 'recorrente') => void; error?: string | null;

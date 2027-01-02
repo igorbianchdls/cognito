@@ -24620,7 +24620,7 @@
    "column_name": "categoria_id",
    "data_type": "bigint",
    "udt_name": "int8",
-   "is_nullable": "NO",
+   "is_nullable": "YES",
    "column_default": null,
    "numeric_precision": 64,
    "numeric_scale": 0,
@@ -24692,6 +24692,20 @@
    "udt_name": "timestamptz",
    "is_nullable": "NO",
    "column_default": "now()",
+   "numeric_precision": null,
+   "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "orcamentos_financeiros_linhas",
+   "column_name": "linha",
+   "data_type": "text",
+   "udt_name": "text",
+   "is_nullable": "YES",
+   "column_default": null,
    "numeric_precision": null,
    "numeric_scale": null,
    "is_identity": "NO",
@@ -45552,7 +45566,7 @@
    "name": "orcamentos_financeiros_linhas_valor_check",
    "type": "c",
    "validated": true,
-   "definition": "CHECK ((valor >= (0)::numeric))"
+   "definition": "CHECK (((valor >= (0)::numeric) OR (linha IS NOT NULL)))"
   },
   {
    "schema": "erp",
@@ -50265,6 +50279,22 @@
    "type": "f",
    "validated": true,
    "definition": "FOREIGN KEY (vendedor_id) REFERENCES erp.entidades(id) ON DELETE SET NULL"
+  },
+  {
+   "schema": "erp",
+   "table_name": "orcamentos_financeiros_linhas",
+   "name": "orcamentos_linhas_linha_valida",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((linha = ANY (ARRAY['devolucoes'::text, 'cmv'::text, 'encargos_receber'::text, 'encargos_pagar'::text])))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "orcamentos_financeiros_linhas",
+   "name": "orcamentos_linhas_categoria_ou_linha",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((categoria_id IS NULL) <> (linha IS NULL)))"
   }
  ],
  "indexes": [
@@ -55013,6 +55043,13 @@
    "indexname": "usuarios_empresas_vendedor_idx",
    "tablespace": null,
    "indexdef": "CREATE INDEX usuarios_empresas_vendedor_idx ON shared.usuarios_empresas USING btree (vendedor_id) WHERE (vendedor_id IS NOT NULL)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "orcamentos_financeiros_linhas",
+   "indexname": "orcamentos_linhas_sem_categoria_unico",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX orcamentos_linhas_sem_categoria_unico ON erp.orcamentos_financeiros_linhas USING btree (orcamento_id, linha, COALESCE(centro_custo_id, (0)::bigint), mes) WHERE (linha IS NOT NULL)"
   }
  ],
  "policies": [
