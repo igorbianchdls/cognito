@@ -28,11 +28,17 @@ export async function finalizarVenda(ctx: Pdv, dados: VendaPdv): Promise<{ id: n
   return noPdv(ctx, () => numaTransacao(async client => {
     const turno = await travarTurno(client, ctx, false), chave = `pdv:${dados.chave}`
     await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`erp:${chave}:${ctx.empresa}`])
-    const feita = (await client.query(`SELECT p.id, p.total, p.criado_por, (SELECT count(*) FROM erp.vendas_itens i WHERE i.empresa_id = v.empresa_id AND i.venda_id = v.id AND i.excluido_em IS NULL) AS itens
+    const feita = (await client.query(`SELECT p.id, p.criado_por, p.documento_nota, v.cliente_id, v.vendedor_id, v.desconto,
+        (SELECT json_agg(json_build_array(i.produto_id, i.quantidade, i.valor_unitario, i.desconto)) FROM erp.vendas_itens i WHERE i.empresa_id = v.empresa_id AND i.venda_id = v.id AND i.excluido_em IS NULL) AS itens,
+        (SELECT json_agg(json_build_array(t.tipo, t.valor, t.parcelas)) FROM erp.pdv_transacoes t WHERE t.empresa_id = p.empresa_id AND t.pdv_venda_id = p.id AND t.sentido = 'entrada') AS pagamentos
       FROM erp.pdv_vendas p JOIN erp.vendas v ON v.empresa_id = p.empresa_id AND v.id = p.venda_id WHERE p.empresa_id = $1 AND v.chave_idempotencia = $2`, [ctx.empresa, chave])).rows[0]
     if (feita) {
-      const total = sumMoney(dados.pagamentos.map(p => p.valor))
-      if (n(feita.criado_por) !== ctx.pessoa || n(feita.itens) !== dados.itens.length || n(feita.total) !== total) throw new ErpDomainError('IDEMPOTENCY_CONFLICT', 'Esta venda já foi finalizada com outros dados. Confira nas últimas vendas do caixa.', 409)
+      // PDV-12: só é repetição se for a mesma venda inteira. Trocar um produto por outro de mesmo preço é outra venda.
+      const mesmos = (a: unknown, b: unknown[][]) => JSON.stringify(((a ?? []) as unknown[][]).map(x => x.map(String).join('|')).sort()) === JSON.stringify(b.map(x => x.map(String).join('|')).sort())
+      if (n(feita.criado_por) !== ctx.pessoa || n(feita.cliente_id) !== (dados.cliente_id || n(turno.cliente_padrao_id)) || n(feita.vendedor_id ?? 0) !== (dados.vendedor_id ?? 0) || n(feita.desconto) !== dados.desconto
+        || (feita.documento_nota ?? null) !== (dados.documento_nota ?? null)
+        || !mesmos(feita.itens, dados.itens.map(i => [i.produto_id, Number(i.quantidade.toFixed(4)), i.preco, i.desconto])) || !mesmos(feita.pagamentos, dados.pagamentos.map(p => [p.tipo, p.valor, p.parcelas])))
+        throw new ErpDomainError('IDEMPOTENCY_CONFLICT', 'Esta venda já foi finalizada com outros dados, e a mudança feita agora não foi registrada. Confira nas últimas vendas do caixa e descarte esta venda.', 409)
       return { id: n(feita.id), repetida: true }
     }
 

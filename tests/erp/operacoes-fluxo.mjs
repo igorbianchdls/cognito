@@ -628,6 +628,15 @@ async function main(){
   await giveBack(sale,[{venda_item_id:await firstItem(sale),quantidade:4}]);assert.deepEqual((await ler()).map((v,i)=>v-antes[i]),Array(3).fill(total*0.6))
  })
 
+ await check('recebimento: chave que é o começo de outra é outra operação, e repetir devolve todos os documentos',async()=>{
+  await db.exec("INSERT INTO erp.locais_estoque(id,empresa_id,nome,codigo) SELECT 2929,1,'Local do recebimento','LREC' WHERE NOT EXISTS (SELECT 1 FROM erp.locais_estoque WHERE id=2929)")
+  await conta(343,0);const c=await compra([[343,10,4]]),recebeCom=(chave,itens)=>as(()=>atendimento.receivePurchaseItems({tenantId:1,actorId:1,purchaseId:c.id,idempotencyKey:chave,values:{items:itens.map(([quantidade,local])=>({item_id:c.itens[0],quantidade,local_estoque_id:local}))}}))
+  assert.equal((await recebeCom('rec-10',[[4,21]])).reused,false);assert.equal((await recebeCom('rec-1',[[3,21]])).reused,false);assert.equal(await fisico(343),7)
+  const dois=await recebeCom('rec-2',[[1,21],[2,2929]]);assert.equal(dois.documents.length,2);assert.equal(dois.status,'recebida')
+  const outra=await recebeCom('rec-2',[[1,21],[2,2929]]);assert.deepEqual(outra.documents.map(d=>Number(d.id)),dois.documents.map(d=>Number(d.id)));assert.deepEqual([outra.reused,outra.status],[true,'recebida'])
+  await assert.rejects(recebeCom('rec-1',[[2,21]]),/outro conteúdo/)
+ })
+
  console.log(JSON.stringify({ok:true,checks:checks.length}))
 }
 main().catch(error=>{console.error(error);process.exitCode=1}).finally(async()=>{await db.close?.()})
