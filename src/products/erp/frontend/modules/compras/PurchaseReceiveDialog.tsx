@@ -17,7 +17,8 @@ import {
 import { Input } from "@/components/ui/input";
 
 import type { Dispatch, SetStateAction } from 'react';
-import { PurchaseCatalogs, PurchaseRecord, ReceiveItem } from './purchaseWorkspaceModel';
+import { ErpDateField } from '@/products/erp/frontend/components/ErpDateField';
+import { PurchaseCatalogs, PurchaseRecord, ReceiveItem, serialList } from './purchaseWorkspaceModel';
 
 // Dialog to receive the pending products of a purchase into stock.
 export function PurchaseReceiveDialog({ catalogs, receiveOpen, setReceiveOpen, receivePurchase, receiveItems, setReceiveItems, saving, receive, error }: {
@@ -31,6 +32,7 @@ export function PurchaseReceiveDialog({ catalogs, receiveOpen, setReceiveOpen, r
   receive: () => Promise<void>;
   error?: string | null;
 }) {
+  const update = (id: string, change: Partial<ReceiveItem>) => setReceiveItems((current) => current.map((row) => row.id === id ? { ...row, ...change } : row));
   return (
       <Dialog open={receiveOpen} onOpenChange={setReceiveOpen}>
         <DialogContent className="max-w-[min(820px,96vw)]">
@@ -43,6 +45,7 @@ export function PurchaseReceiveDialog({ catalogs, receiveOpen, setReceiveOpen, r
           <p className="text-sm text-gray-600">
             Informe somente as quantidades recebidas agora. O saldo restante
             continuará pendente.
+            {receiveItems.some((item) => item.controlaLote) ? " Chegaram dois lotes do mesmo produto? Receba um lote de cada vez." : ""}
           </p>
           <div className="grid max-h-[58vh] gap-2 overflow-y-auto">
             {receiveItems.map((item) => (
@@ -92,6 +95,23 @@ export function PurchaseReceiveDialog({ catalogs, receiveOpen, setReceiveOpen, r
                     </option>
                   ))}
                 </select>
+                {item.controlaLote && Number(item.quantidade) > 0 ? (
+                  <div className="grid gap-2 md:col-span-3 md:grid-cols-2">
+                    <label className="grid gap-1 text-xs text-gray-600">Lote
+                      <Input aria-label={`Lote de ${item.descricao}`} maxLength={60} value={item.lote} onChange={(event) => update(item.id, { lote: event.target.value })} />
+                    </label>
+                    <div className="grid gap-1 text-xs text-gray-600">Validade
+                      <ErpDateField label={`Validade de ${item.descricao}`} placeholder="Se tiver" clearable value={item.validade} onChange={(value) => update(item.id, { validade: value })} />
+                    </div>
+                  </div>
+                ) : null}
+                {item.controlaSerie && Number(item.quantidade) > 0 ? (
+                  <label className="grid gap-1 text-xs text-gray-600 md:col-span-3">
+                    Números de série, separados por vírgula ou um por linha ({serialList(item.series).length} de {Number(item.quantidade)})
+                    <textarea aria-label={`Números de série de ${item.descricao}`} rows={2} className="rounded-md border border-[#dfdfdc] bg-white px-3 py-2 text-sm text-[#252525]" value={item.series}
+                      onChange={(event) => update(item.id, { series: event.target.value })} />
+                  </label>
+                ) : null}
               </div>
             ))}
           </div>

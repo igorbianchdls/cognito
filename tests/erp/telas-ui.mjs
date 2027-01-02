@@ -700,6 +700,28 @@ try {
       assert.equal(await recebida(), 3); await acao(/REC-REDE/, 'Registrar recebimento'); await dialogo().locator('input[type=number]').fill('3'); await confirmar()
       await page.getByRole('heading', { name: /Receber produtos/ }).waitFor({ state: 'detached' }); assert.equal(await recebida(), 6)
     })
+
+    await check('Recebimento pede o lote e os números de série, e mostra o que falta', async () => {
+      const produto = async (sku, controle) => {
+        const r = await postApi('/api/erp/produtos', { values: { nome: `Rastreado ${sku}`, sku, unidade_medida: 'UN', preco: 10, controla_estoque: true, [controle]: 'sim' } }, `rastreado-${sku}`)
+        assert.equal(r.status, 201, JSON.stringify(r.data)); return r.data.record.id
+      }
+      const lote = await produto('LOTE-REC', 'controla_lote'), serie = await produto('SERIE-REC', 'controla_serie')
+      const criada = await postApi('/api/erp/compras', { values: { fornecedor_id: 101, tipo_movimento: 'compra', numero: 'REC-LOTE', data_compra: hoje, itens: [{ produto_id: lote, quantidade: 3, valor_unitario: 1 }, { produto_id: serie, quantidade: 2, valor_unitario: 1 }] } }, 'rec-lote')
+      assert.equal(criada.status, 201, JSON.stringify(criada.data)); const id = criada.data.record.id, confirmar = () => dialogo().getByRole('button', { name: 'Confirmar recebimento' }).click()
+      await abrir('/erp/compras/pedidos-compra'); await acao(/REC-LOTE/, 'Registrar recebimento'); await confirmar(); await dialogo().getByRole('alert').filter({ hasText: 'Informe o lote de Rastreado LOTE-REC' }).waitFor()
+      await dialogo().getByLabel('Lote de Rastreado LOTE-REC').fill('L-77'); await dialogo().getByLabel('Números de série de Rastreado SERIE-REC').fill('S-1, S-2'); await dialogo().getByText('(2 de 2)').waitFor()
+      await page.screenshot({ path: resolve(shots, 'recebimento-lote-serie.png') }); await confirmar(); await page.getByRole('heading', { name: /Receber produtos/ }).waitFor({ state: 'detached' })
+      assert.equal((await compra(id)).purchase.status, 'recebida')
+    })
+
+    await check('Pedido de compra: edita pela tela mantendo o tipo, e a previsão acompanha', async () => {
+      const criada = await postApi('/api/erp/compras', { values: { fornecedor_id: 101, tipo_movimento: 'pedido_compra', numero: 'PED-9', data_compra: hoje, itens: [{ produto_id: 101, quantidade: 2, valor_unitario: 10 }] } }, 'ped-9'), id = criada.data.record.id
+      const financeiro = async () => (await lista()).find(r => r.id === String(id)); assert.equal((await financeiro()).financeiro, 'Previsão')
+      await abrir('/erp/compras/pedidos-compra'); await acao(/PED-9/, 'Editar'); await page.getByRole('heading', { name: 'Editar pedido de compra' }).waitFor()
+      await dialogo().getByLabel('Quantidade', { exact: true }).fill('21.625'); await dialogo().getByLabel('Valor unitário').fill('34.12'); await page.getByRole('button', { name: 'Salvar alterações' }).click(); await fechou()
+      const salva = await financeiro(); assert.deepEqual([salva.tipo_movimento, salva.total, salva.financeiro], ['pedido_compra', 737.85, 'Previsão'])
+    })
   }
 
   await check('Produto: NCM inválido mostra a mensagem; corrigido, salva com NCM e código de barras', async () => {

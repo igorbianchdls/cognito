@@ -171,7 +171,9 @@ async function xmlCompleto(company:number,row:Row):Promise<{status:'ok';xml:stri
 
 async function importAsPurchase(company:number,actor:number,id:number,options:{gera_financeiro?:boolean;categoria_id?:number|null;data_vencimento?:string|null}){
  const row=await getRow(company,id)
- if(row.compra_id)return {record:await publicById(company,id),compra:{id:String(row.compra_id)},reaproveitada:true}
+ // Compra cancelada ou devolvida: a nota pode virar outra compra (CP-61).
+ const ligada=row.compra_id?(await runQuery<Row>('SELECT status FROM erp.compras WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL',[company,row.compra_id]))[0]:undefined
+ if(ligada&&ligada.status!=='cancelada')return {record:await publicById(company,id),compra:{id:String(row.compra_id)},reaproveitada:true}
  if(row.situacao==='cancelada')throw new ErpDomainError('INVALID_STATE','A nota foi cancelada pelo emitente: não dá para importar como compra.',409)
  if(['desconhecida','nao_realizada'].includes(String(row.manifestacao))&&row.manifestacao_status==='registrada')
   throw new ErpDomainError('INVALID_STATE','A operação desta nota foi negada na manifestação: não dá para importar como compra.',409)

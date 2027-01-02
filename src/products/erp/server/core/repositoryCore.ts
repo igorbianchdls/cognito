@@ -22,6 +22,8 @@ export type CreateInput = {
   values: Record<string, unknown>
   idempotencyKey?: string
   temporary?: boolean
+  /** Compra gerada pela recorrência: cadastro inativo não trava as outras (CP-15). */
+  aceitaInativos?: boolean
   /** Desconto acima do limite da pessoa já autorizado por um supervisor (PDV-07). */
   descontoAutorizado?: boolean
 }
