@@ -32,10 +32,34 @@ export function validarReservaEstoque(dados: { produto: string; disponivel: numb
 export type LinhaReserva = { id: string; produtoId: number; produto: string; quantidade: number; permiteNegativo: boolean }
 export type LocalVenda = { id: number; nome: string; disponivel: Record<number, number>; vencido?: Record<number, number> }
 
+/** Distribui linhas inteiras de um produto entre os locais, da maior para a menor; null quando nenhuma combinação cabe. */
+function combinarLocais(linhas: LinhaReserva[], locais: LocalVenda[], produtoId: number): Map<string, number> | null {
+  const inteiro = (valor: number) => Math.round(valor * 10000)
+  const ordem = [...linhas].sort((a, b) => b.quantidade - a.quantidade), resta = locais.map(local => Math.max(inteiro(local.disponivel[produtoId] ?? 0), 0))
+  const escolha: number[] = [], semSaida = new Set<string>()
+  let tentativas = 0
+  const encaixar = (indice: number): boolean => {
+    if (indice === ordem.length) return true
+    const situacao = `${indice}|${[...resta].sort((a, b) => a - b).join(',')}`
+    if (semSaida.has(situacao) || ++tentativas > 20000) return false
+    const quantidade = inteiro(ordem[indice].quantidade), vistos = new Set<number>()
+    for (let i = 0; i < resta.length; i++) {
+      if (resta[i] < quantidade || vistos.has(resta[i])) continue
+      vistos.add(resta[i]); resta[i] -= quantidade; escolha[indice] = i
+      if (encaixar(indice + 1)) return true
+      resta[i] += quantidade
+    }
+    semSaida.add(situacao)
+    return false
+  }
+  return encaixar(0) ? new Map(ordem.map((linha, i) => [linha.id, locais[escolha[i]].id])) : null
+}
+
 /**
  * ES-13: de que local sai cada linha da venda. `locais` vem na ordem de preferência (o padrão primeiro); com o local
  * escolhido na venda, vem só ele.
  * 1. O primeiro local que atende a venda inteira. 2. Senão, cada linha sai inteira do primeiro local que a atende.
+ *    Se a escolha direta não fecha, procura outra combinação das linhas do mesmo produto (4 e 3 atendem 3, 2 e 2).
  * Uma linha nunca é dividida sozinha entre locais: a recusa diz quanto há em cada um.
  */
 export function escolherLocaisDaVenda(dados: { linhas: LinhaReserva[]; locais: LocalVenda[] }): { resultado: Resultado; locais: Map<string, number> } {
@@ -51,9 +75,13 @@ export function escolherLocaisDaVenda(dados: { linhas: LinhaReserva[]; locais: L
   }
   const resta = new Map(locais.map(local => [local.id, { ...local.disponivel }]))
   // As maiores primeiro: uma linha pequena não ocupa o único local em que a grande cabe.
+  const combinados = new Set<number>()
   for (const linha of [...linhas].sort((a, b) => b.quantidade - a.quantidade)) {
+    if (combinados.has(linha.produtoId)) continue
     const local = locais.find(item => (resta.get(item.id)![linha.produtoId] ?? 0) >= linha.quantidade) ?? (linha.permiteNegativo ? locais[0] : undefined)
     if (!local) {
+      const combinacao = combinarLocais(linhas.filter(item => item.produtoId === linha.produtoId), locais, linha.produtoId)
+      if (combinacao) { for (const [id, destino] of combinacao) escolhidos.set(id, destino); combinados.add(linha.produtoId); continue }
       const comSaldo = locais.filter(item => (item.disponivel[linha.produtoId] ?? 0) > 0)
       const total = quatro(comSaldo.reduce((soma, item) => soma + item.disponivel[linha.produtoId], 0))
       const vencido = quatro(locais.reduce((soma, item) => soma + (item.vencido?.[linha.produtoId] ?? 0), 0))

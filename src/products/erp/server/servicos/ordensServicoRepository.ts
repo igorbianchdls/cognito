@@ -528,18 +528,21 @@ export async function receivePurchaseItems(
       [`erp:recebimento:${input.tenantId}:${input.idempotencyKey}`],
     );
     const requestHash = await commercialRequest(client, input.tenantId, 'recebimento', input.idempotencyKey, { purchaseId: String(input.purchaseId), values: input.values });
-    const duplicate = await client.query(
-      `SELECT id::text FROM erp.documentos_estoque WHERE empresa_id = $1 AND chave_idempotencia LIKE $2 LIMIT 1`,
-      [input.tenantId, `${input.idempotencyKey}%`],
-    );
-    if (duplicate.rows[0]) {
+    // Um documento por local, com a chave "<operação>:local:<local>:<ordem>". A comparação é exata: "rec-1" não é "rec-10".
+    const previous = (await client.query(
+      `SELECT id::int FROM erp.documentos_estoque WHERE empresa_id = $1 AND compra_id IS NOT NULL
+         AND (chave_idempotencia = $2 OR starts_with(chave_idempotencia, $2 || ':local:')
+           AND substr(chave_idempotencia, length($2) + 8) ~ '^[0-9]+:[0-9]+$') ORDER BY id`,
+      [input.tenantId, input.idempotencyKey],
+    )).rows;
+    if (previous.length) {
       // ES-07: a mesma chave com outro conteúdo é outra operação. Recebimentos antigos não guardam o conteúdo.
       const event = (await client.query(
-        `SELECT dados->>'recebimento_hash' AS hash FROM erp.compras_eventos WHERE empresa_id = $1 AND dados->>'recebimento_chave' = $2 LIMIT 1`,
+        `SELECT evento, dados->>'recebimento_hash' AS hash FROM erp.compras_eventos WHERE empresa_id = $1 AND dados->>'recebimento_chave' = $2 LIMIT 1`,
         [input.tenantId, input.idempotencyKey])).rows[0];
       if (event && event.hash !== requestHash)
         throw new ErpDomainError('IDEMPOTENCY_CONFLICT', 'Esta identificação já foi usada com outro conteúdo.', 409);
-      return { documents: [duplicate.rows[0]], reused: true };
+      return { documents: previous, ...(event ? { status: event.evento === 'recebida' ? 'recebida' : 'parcialmente_recebida' } : {}), reused: true };
     }
     const purchaseResult = await client.query(
       `SELECT * FROM erp.compras WHERE empresa_id = $1 AND id = $2 AND excluido_em IS NULL FOR UPDATE`,

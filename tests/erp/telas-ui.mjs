@@ -527,6 +527,29 @@ try {
     assert.equal(Number(depois.quantidade_fisica ?? depois.fisico), antes + 5, JSON.stringify(depois))
   })
 
+  await check('Movimentação de estoque: 1.5 e 10.50 valem 1,5 e 10,50, e a tela mostra o valor entendido antes de salvar', async () => {
+    await abrir('/erp/estoque/movimentacoes')
+    await page.getByRole('button', { name: 'Nova movimentação' }).first().click()
+    await page.getByRole('combobox', { name: 'Local de estoque' }).click()
+    await page.getByRole('option', { name: /Local A/ }).first().click()
+    await page.getByRole('button', { name: 'Próximo' }).click()
+    await escolher(page.getByPlaceholder('Buscar por nome ou código'), 'Produto', /Produto A/)
+    for (const [quantidade, custo] of [['1,5', '10,50'], ['1.5', '10.50']]) {
+      await page.getByLabel('Quantidade 1').fill(quantidade); await page.getByLabel('Custo 1').fill(custo); await page.getByLabel('Lote 1').focus()
+      await page.getByText(/Vai entrar: 1,5 a R\$\s10,50, total R\$\s15,75/).waitFor()
+      assert.equal(await page.getByLabel('Custo 1').inputValue(), '10,50')
+    }
+    await page.screenshot({ path: resolve(shots, 'movimentacao-decimal.png') })
+    const envio = page.waitForRequest(r => r.method() === 'POST' && r.url().endsWith('/api/erp/operacoes/movimentacoes'))
+    await salvar()
+    const [item] = (await envio).postDataJSON().values.itens
+    assert.deepEqual([item.quantidade, item.custo_unitario], [1.5, 10.5])
+    await page.getByRole('heading', { name: 'Nova movimentação de estoque' }).waitFor({ state: 'detached' })
+    // Devolve o saldo para os testes seguintes.
+    const saida = await postApi('/api/erp/operacoes/movimentacoes', { values: { tipo: 'saida', local_estoque_id: 101, produto_id: 101, quantidade: 1.5 } }, 'telas-decimal-volta')
+    assert.ok(saida.status < 300, JSON.stringify(saida.data))
+  })
+
   await check('Nova conta bancária: escolhe o tipo primeiro; os campos mudam com o tipo; salva', async () => {
     await abrir('/erp/financeiro/contas-financeiras')
     await page.getByRole('button', { name: 'Nova conta bancária' }).first().click()

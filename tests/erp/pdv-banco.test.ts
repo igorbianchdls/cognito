@@ -133,6 +133,10 @@ test('venda com dinheiro, Pix e crédito: baixa o estoque, recebe em cada conta,
   const ok = rs.filter(r => r.status === 'fulfilled') as J[]; assert.equal(ok.length, 3, JSON.stringify(rs.map((r: J) => r.reason?.message)))
   assert.equal(new Set(ok.map(r => r.value.id)).size, 1); assert.equal(ok.filter(r => !r.value.repetida).length, 1)
   await falha(no(ANA, c => finalizarVenda(c, { ...dados, itens: dados.itens.slice(1), pagamentos: [{ tipo: 'pix', valor: 33.33, parcelas: 1 }] })), /outros dados/)
+  // Mesma chave, mesma quantidade de itens e mesmo total, mas outra venda: recusa em vez de confirmar a antiga.
+  for (const mudanca of [{ itens: [{ ...dados.itens[0], produto_id: 303 }, dados.itens[1]] }, { itens: [{ ...dados.itens[0], quantidade: 1, preco: 100 }, dados.itens[1]] }, { vendedor_id: null }, { cliente_id: cliente },
+    { pagamentos: [dados.pagamentos[0], { ...dados.pagamentos[2], parcelas: 2 }, dados.pagamentos[1]] }]) await falha(no(ANA, c => finalizarVenda(c, { ...dados, ...mudanca })), /outros dados/)
+  assert.equal((await no(ANA, c => finalizarVenda(c, { ...dados, itens: [...dados.itens].reverse() }))).repetida, true)
   const { venda: v, itens } = await no(ANA, c => lerVenda(c, ok[0].value.id))
   assert.deepEqual([v.total, v.recebido, v.troco, v.status, itens.length, v.cliente], [133.33, 150, 16.67, 'confirmada', 2, 'Consumidor final'])
   assert.deepEqual([await estoque(301), await estoque(302)], [98, 99]); assert.equal(await saldo(Number(caixa.conta_dinheiro_id)), 133.33); assert.equal(reais(await saldo(101) - antes), 100)

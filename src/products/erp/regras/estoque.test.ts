@@ -49,6 +49,16 @@ test('ES-13: sem um local para tudo, cada linha sai inteira de um; a maior escol
   assert.deepEqual(escolhidos([linha('a', 4), linha('b', 6)], [local(1, { 1: 6 }), local(2, { 1: 4 })]), { a: 2, b: 1 })
 })
 
+test('ES-13: linhas repetidas do mesmo produto acham a combinação que cabe nos locais', () => {
+  assert.deepEqual(escolhidos([linha('a', 3), linha('b', 2), linha('c', 2)], [local(1, { 1: 4 }), local(2, { 1: 3 })]), { a: 2, b: 1, c: 1 })
+  assert.deepEqual(escolhidos([linha('a', 0.3), linha('b', 0.2), linha('c', 0.2), linha('d', 1, 2)], [local(1, { 1: 0.4, 2: 1 }), local(2, { 1: 0.3 })]), { a: 2, b: 1, c: 1, d: 1 })
+  assert.match(String(escolhidos([linha('a', 3), linha('b', 3), linha('c', 1)], [local(1, { 1: 5 }), local(2, { 1: 2 })])), /em um único local/)
+  // Muitas linhas sem solução: responde logo, com a recusa.
+  const inicio = Date.now()
+  assert.match(String(escolhidos(Array.from({ length: 50 }, (_, i) => linha(`l${i}`, 3)), Array.from({ length: 12 }, (_, i) => local(i + 1, { 1: 12.5 + i / 100 })))), /insuficiente/)
+  assert.ok(Date.now() - inicio < 2000)
+})
+
 test('ES-13: a recusa mostra o saldo real de cada local', () => {
   assert.equal(escolhidos([linha('a', 8)], [local(1, { 1: 6 }), local(2, { 1: 4 })]),
     'Estoque disponível insuficiente para P1 em um único local. Disponível: 10 (Local 1: 6; Local 2: 4). Transfira entre os locais ou separe o item em linhas que caibam em cada local.')

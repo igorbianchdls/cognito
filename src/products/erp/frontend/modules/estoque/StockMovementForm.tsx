@@ -8,7 +8,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { ErpAsyncCatalogSelect } from '@/products/erp/frontend/components/ErpAsyncCatalogSelect'
 import { ErpChoice } from '@/products/erp/frontend/components/ErpChoice'
 import { ErpDateField } from '@/products/erp/frontend/components/ErpDateField'
-import { ErpFormField, ErpFormGrid, ErpFormSection, ErpFormSegmented, ErpFullForm } from '@/products/erp/frontend/components/ErpFullForm'
+import { ErpFormField, ErpFormGrid, ErpFormSection, ErpFormSegmented, ErpFullForm, ErpMoneyInput } from '@/products/erp/frontend/components/ErpFullForm'
 import { ErpMutation } from '@/products/erp/frontend/services/erpMutation'
 import { parseErpResponse } from '@/products/erp/frontend/services/erpProfessionalClient'
 
@@ -20,7 +20,20 @@ const KINDS: Array<{ value: Kind; label: string; adjust: boolean }> = [
   { value: 'ajuste_custo', label: 'Ajuste de custo médio', adjust: true },
 ]
 const newLine = (): Line => ({ key: crypto.randomUUID(), produto_id: '', nome: '', quantidade: '', custo: '', lote: '', validade: '', series: '' })
-const number = (value: string) => Number(value.replace(/\./g, '').replace(',', '.'))
+// O campo já entrega o número com ponto decimal: "10.50" e "10,50" valem o mesmo, como nas outras telas do ERP (GE-10).
+const number = (value: string) => Number(value)
+const decimal = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 4 })
+const money = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 4 })
+/** O que a linha vai gravar, por extenso, para a pessoa conferir antes de salvar. */
+function understood(line: Line, kind: Kind) {
+  const cost = line.custo.trim() ? number(line.custo) : null
+  if (cost !== null && !Number.isFinite(cost)) return null
+  if (kind === 'ajuste_custo') return cost === null ? null : `Novo custo médio: ${money(cost)}`
+  const amount = number(line.quantidade)
+  if (!(amount > 0)) return null
+  if (kind === 'saida' || kind === 'ajuste_saida') return `Vai sair: ${decimal(amount)}`
+  return cost === null ? `Vai entrar: ${decimal(amount)}` : `Vai entrar: ${decimal(amount)} a ${money(cost)}, total ${money(amount * cost)}`
+}
 
 export function StockMovementForm({ open, onOpenChange, canMove, canAdjust, onSaved }: {
   open: boolean; onOpenChange: (open: boolean) => void; canMove: boolean; canAdjust: boolean; onSaved: () => void
@@ -66,6 +79,7 @@ export function StockMovementForm({ open, onOpenChange, canMove, canAdjust, onSa
     if (new Set(filled.map(line => line.produto_id)).size !== filled.length) { setError('Cada produto deve aparecer uma vez.'); return }
     for (const line of filled) {
       if (!costOnly && !(number(line.quantidade) > 0)) { setError(`Informe a quantidade de ${line.nome || 'cada produto'}.`); return }
+      if (!costOnly && asksCost && line.custo.trim() && !(number(line.custo) >= 0)) { setError(`Confira o custo de ${line.nome || 'cada produto'}.`); return }
       if (costOnly && !(number(line.custo) >= 0 && line.custo.trim())) { setError(`Informe o novo custo médio de ${line.nome || 'cada produto'}.`); return }
     }
     setSaving(true)
@@ -109,9 +123,10 @@ export function StockMovementForm({ open, onOpenChange, canMove, canAdjust, onSa
         <table className="erp-items-table w-full min-w-[1080px]">
           <thead><tr><th>Produto *</th>{costOnly ? null : <th className="w-40">Quantidade *</th>}{asksCost ? <th className="w-48">{costOnly ? 'Novo custo médio (R$) *' : 'Custo unitário (R$)'}</th> : null}{costOnly ? null : <><th className="w-32">Lote</th><th className="w-40">Validade</th><th className="w-44">Nº de série</th></>}<th className="w-12" /></tr></thead>
           <tbody>{lines.map((line, index) => <tr key={line.key}>
-            <td><ErpAsyncCatalogSelect label={`Produto ${index + 1}`} type="produto" value={line.produto_id} selectedLabel={line.nome} onChange={(value, record) => update(line.key, { produto_id: value, nome: String(record?.nome ?? '') })} /></td>
-            {costOnly ? null : <td><input aria-label={`Quantidade ${index + 1}`} className="erp-field erp-field-money" inputMode="decimal" value={line.quantidade} onChange={event => update(line.key, { quantidade: event.target.value })} /></td>}
-            {asksCost ? <td><input aria-label={`Custo ${index + 1}`} className="erp-field erp-field-money" inputMode="decimal" value={line.custo} placeholder={costOnly ? '' : 'Custo médio atual'} onChange={event => update(line.key, { custo: event.target.value })} /></td> : null}
+            <td><ErpAsyncCatalogSelect label={`Produto ${index + 1}`} type="produto" value={line.produto_id} selectedLabel={line.nome} onChange={(value, record) => update(line.key, { produto_id: value, nome: String(record?.nome ?? '') })} />
+              {line.produto_id && understood(line, kind) ? <p aria-live="polite" className="mt-1 text-[13px] text-[#5b6470]">{understood(line, kind)}</p> : null}</td>
+            {costOnly ? null : <td><ErpMoneyInput aria-label={`Quantidade ${index + 1}`} className="erp-field text-right" value={line.quantidade} onValue={quantidade => update(line.key, { quantidade })} /></td>}
+            {asksCost ? <td><ErpMoneyInput aria-label={`Custo ${index + 1}`} className="erp-field text-right" value={line.custo} placeholder={costOnly ? '' : 'Custo médio atual'} onValue={custo => update(line.key, { custo })} /></td> : null}
             {costOnly ? null : <>
               <td><input aria-label={`Lote ${index + 1}`} className="erp-field" maxLength={60} placeholder="Se tiver" value={line.lote} onChange={event => update(line.key, { lote: event.target.value })} /></td>
               <td><ErpDateField label={`Validade ${index + 1}`} placeholder="Se tiver" clearable value={line.validade} onChange={value => update(line.key, { validade: value })} /></td>
