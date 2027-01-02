@@ -32,3 +32,24 @@ export function validarFechamentoFatura(dados: { competencia: string; hoje: stri
   return dados.competencia <= dados.hoje.slice(0, 7) ? ok()
     : recusa('CB-24', `A fatura de ${dia(dados.competencia)} ainda não chegou ao mês dela. Feche a partir de 01/${dia(dados.competencia)}.`)
 }
+
+/**
+ * CB-33: o banco pode creditar um repasse do cartão com valor um pouco diferente do previsto (taxa real diferente da
+ * contratada). Acima da tolerância é outro crédito, ou a soma de vários repasses, e a ligação seria errada.
+ */
+export function validarRepasse(dados: { creditado: number; previsto: number; tolerancia: number }): Resultado {
+  const reais = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+  return Math.abs(dados.creditado - dados.previsto) <= dados.previsto * dados.tolerancia + 0.001 ? ok()
+    : recusa('CB-33', `O crédito de ${reais(dados.creditado)} é muito diferente do repasse previsto de ${reais(dados.previsto)}. A diferença aceita é de até ${Math.round(dados.tolerancia * 100)}%.`)
+}
+
+const somaDias = (data: string, dias: number) => new Date(Date.parse(`${data}T12:00:00Z`) + dias * 86_400_000).toISOString().slice(0, 10)
+/**
+ * CB-38: o extrato mostra o que já passou pelo banco. Aceita até 5 dias à frente, porque o banco lança o fim de semana e
+ * o feriado com a data do próximo dia útil. Ano fora do razoável é arquivo ou digitação errada.
+ */
+export function validarDataExtrato(dados: { data: string; hoje: string }): Resultado {
+  if (dados.data < '2000-01-01') return recusa('CB-38', `A data do extrato (${dia(dados.data)}) é antiga demais. Confira o ano.`)
+  return dados.data <= somaDias(dados.hoje, 5) ? ok()
+    : recusa('CB-38', `A data do extrato (${dia(dados.data)}) é futura. O extrato só tem o que já passou pelo banco.`)
+}

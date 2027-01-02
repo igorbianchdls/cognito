@@ -19,13 +19,15 @@ contas AS (
   FROM erp.contas_financeiras WHERE empresa_id = $1 AND excluido_em IS NULL AND tipo <> 'maquininha'
 ),
 maquininhas AS (SELECT id FROM erp.contas_financeiras WHERE empresa_id = $1 AND tipo = 'maquininha'),
+-- lado: 1 entrada, -1 saída, sempre o do movimento original. O estorno desconta do próprio lado, em vez de somar no outro.
 movimentos AS (
-  SELECT p.data_pagamento AS data, p.conta_financeira_id,
+  SELECT p.data_pagamento AS data, p.conta_financeira_id, CASE WHEN p.tipo = 'receber' THEN 1 ELSE -1 END AS lado,
     CASE WHEN p.tipo = 'receber' THEN 1 ELSE -1 END * CASE WHEN p.estorno_de_pagamento_id IS NULL THEN 1 ELSE -1 END * p.valor_liquido AS valor
   FROM erp.pagamentos p WHERE p.empresa_id = $1 AND p.excluido_em IS NULL AND coalesce(p.conta_financeira_id, 0) NOT IN (SELECT id FROM maquininhas)
   UNION ALL
   -- Repasse da maquininha concluído entra no caixa (e o caminho inverso sai).
   SELECT t.data_transferencia, CASE WHEN t.conta_origem_id IN (SELECT id FROM maquininhas) THEN t.conta_destino_id ELSE t.conta_origem_id END,
+    CASE WHEN t.conta_origem_id IN (SELECT id FROM maquininhas) THEN 1 ELSE -1 END,
     CASE WHEN t.conta_origem_id IN (SELECT id FROM maquininhas) THEN t.valor ELSE -t.valor END
   FROM erp.transferencias_financeiras t
   WHERE t.empresa_id = $1 AND t.status = 'concluida' AND t.excluido_em IS NULL
@@ -33,6 +35,7 @@ movimentos AS (
   UNION ALL
   -- Adiantamento de cliente entra e de fornecedor sai; devolucao inverte; reversao anula o movimento original.
   SELECT a.data_movimento, a.conta_financeira_id,
+    CASE WHEN a.lado = 'receber' THEN 1 ELSE -1 END * CASE coalesce(original.tipo, a.tipo) WHEN 'devolucao' THEN -1 ELSE 1 END,
     CASE WHEN a.lado = 'receber' THEN 1 ELSE -1 END
       * CASE coalesce(original.tipo, a.tipo) WHEN 'devolucao' THEN -1 ELSE 1 END
       * CASE WHEN a.tipo = 'reversao' THEN -1 ELSE 1 END * a.valor
@@ -42,7 +45,7 @@ movimentos AS (
 ),
 -- Movimentos anteriores ao saldo inicial de uma conta ja estão contidos nesse saldo.
 validos AS (
-  SELECT m.data, m.valor FROM movimentos m LEFT JOIN contas c ON c.id = m.conta_financeira_id
+  SELECT m.data, m.lado, m.valor FROM movimentos m LEFT JOIN contas c ON c.id = m.conta_financeira_id
   WHERE c.data_saldo_inicial IS NULL OR m.data >= c.data_saldo_inicial
 ),
 previstos AS (
@@ -70,7 +73,7 @@ meses AS (
   SELECT generate_series(date_trunc('month', inicio), date_trunc('month', fim), interval '1 month')::date AS mes FROM params
 ),
 realizado AS (
-  SELECT date_trunc('month', v.data)::date AS mes, sum(v.valor) FILTER (WHERE v.valor > 0) AS entradas, -sum(v.valor) FILTER (WHERE v.valor < 0) AS saidas
+  SELECT date_trunc('month', v.data)::date AS mes, sum(v.valor) FILTER (WHERE v.lado = 1) AS entradas, -sum(v.valor) FILTER (WHERE v.lado = -1) AS saidas
   FROM validos v CROSS JOIN params WHERE v.data BETWEEN params.inicio AND params.fim GROUP BY 1
 ),
 previsto AS (

@@ -36,6 +36,7 @@ type Suggestion = {
   pagamento_id: string | null;
   // Repasse previsto do cartão (maquininha → banco).
   transferencia_id?: string | null;
+  adiantamento_id?: string | null;
   data: string;
   descricao: string;
   valor: number;
@@ -46,7 +47,7 @@ type Suggestion = {
 };
 type Completed = {
   transacao_bancaria_id: string;
-  pagamento_id: string;
+  pagamento_id: string | null;
   origem_conciliacao: string;
   valor_conciliado: number;
   conciliado_em: string;
@@ -127,7 +128,7 @@ export function BankReconciliationPage() {
           body: JSON.stringify({
             values: {
               transacao_bancaria_id: suggestion.transacao_id,
-              ...(suggestion.transferencia_id ? { transferencia_financeira_id: suggestion.transferencia_id } : { pagamento_id: suggestion.pagamento_id }),
+              ...(suggestion.transferencia_id ? { transferencia_financeira_id: suggestion.transferencia_id } : suggestion.adiantamento_id ? { adiantamento_id: suggestion.adiantamento_id } : { pagamento_id: suggestion.pagamento_id }),
               origem_conciliacao: "sugerida",
             },
           }),
@@ -283,7 +284,7 @@ export function BankReconciliationPage() {
                     <TableCell className="text-right">
                       {formatErpCurrency(suggestion.valor)}
                     </TableCell>
-                    <TableCell>{suggestion.tipo === "repasse" ? "Repasse do cartão" : suggestion.tipo === "repasse_divergente" ? "Repasse do cartão (valor diferente)" : suggestion.tipo === "exata" ? "Exata" : suggestion.tipo === "aproximada" ? "Aproximada" : suggestion.tipo}</TableCell>
+                    <TableCell>{suggestion.tipo === "repasse" ? "Repasse do cartão" : suggestion.tipo === "repasse_divergente" ? "Repasse do cartão (valor diferente)" : `${suggestion.adiantamento_id ? "Adiantamento · " : suggestion.transferencia_id ? "Transferência · " : ""}${suggestion.tipo === "exata" ? "Exata" : "Aproximada"}`}</TableCell>
                     <TableCell>
                       {formatErpCurrency(suggestion.diferenca_valor)} /{" "}
                       {suggestion.diferenca_dias} dia(s)

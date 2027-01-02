@@ -52,7 +52,7 @@ Caminhos relativos a `src/products/erp/server/`. Legenda e camadas no [README](R
 | CR-16 | A mesma identificação de baixa não grava duas vezes (GE-31). | `settleReceivableInstallment()` | "Esta identificação já foi usada em outra baixa." | ❌ |
 | CR-17 | Registrar a baixa não movimenta banco: só registra o que o usuário informa que aconteceu. | descrição das ferramentas | — | — |
 | CR-18 | A data da baixa respeita período fechado (GE-40). | banco: `validar_periodo_comercial_financeiro` | "O período esta fechado …" | ❌ |
-| CR-19 | A data da baixa (e do abatimento, do uso de crédito e do acordo de renegociação) não pode ser depois de hoje (GE-01). Vale para receber e pagar. | `regras/contas-receber.ts` → `validarDataBaixa()` | "A data (X) é futura. Registre só o que já aconteceu; …" | ✅ `contas-receber.test.ts`, `cenarios-negocio.mjs` |
+| CR-19 | A data da baixa (e do abatimento, do uso de crédito e do acordo de renegociação) não pode ser depois de hoje (GE-01). Vale para receber e pagar. Datas antes de 2000 são erro de digitação. Vale também para criar, usar e devolver adiantamento. | `regras/contas-receber.ts` → `validarDataBaixa()` | "A data (X) é futura. Registre só o que já aconteceu; …" | ✅ `contas-receber.test.ts`, `cenarios-negocio.mjs` |
 
 ## Estornar
 
@@ -60,9 +60,10 @@ Caminhos relativos a `src/products/erp/server/`. Legenda e camadas no [README](R
 |---|---|---|---|---|
 | CR-20 | Estorno é do **pagamento** (não da parcela) e exige motivo. Recompõe o saldo da parcela. | `financeiro/receivablesPayablesRepository.ts` → `reverseErpPayment()` | "Pagamento não encontrado." / "Informe o motivo do estorno." | 🧪 parcela voltou a "aberto" com saldo integral |
 | CR-21 | Um estorno não pode ser estornado; estornar de novo um pagamento já estornado devolve o estorno existente. | idem | "Um estorno não pode ser estornado diretamente." | ❌ |
-| CR-22 | Pagamento conciliado com o extrato segue a regra de conciliação ao ser estornado. | banco: `pagamentos → validar_conciliacao` | — | ❌ |
+| CR-22 | Estornar pagamento, ou devolver adiantamento, já conciliado desfaz o vínculo com o extrato: a linha volta para pendente. | `financeiro/reconciliationLinks.ts` → `releaseReconciledMovement()` | — | ✅ `cenarios-negocio.mjs` (Cenário 43) |
 | CR-23 | O abatimento de uma devolução não é dinheiro e não pode ser estornado: a mercadoria já voltou e a dívida reapareceria. | `regras/contas-receber.ts` → `validarEstorno()` | "Este lançamento é o abatimento de uma devolução e não pode ser estornado: …" (`INVALID_STATE`) | ✅ `contas-receber.test.ts`, `cenarios-negocio.mjs` |
 | CR-24 | Baixa de parcela renegociada só se estorna depois de reverter o acordo: ele já levou o saldo que existia. | `regras/contas-receber.ts` → `validarEstorno()` | "Esta parcela foi renegociada em “X”. Reverta o acordo antes de estornar a baixa." (`INVALID_STATE`) | ✅ `contas-receber.test.ts`, `cenarios-negocio.mjs` (Cenário 38) |
+| CR-25 | Cada baixa usa a forma e a conta informadas nela. A forma cartão de uma baixa anterior não é herdada quando a nova baixa informa outra conta. Estornar recebimento no cartão cancela a taxa e a parcela dela. | `financeiro/receivablesPayablesRepository.ts` → `settleReceivableInstallment()`; `financeiro/cardReceipts.ts` → `cancelCardReceipt()` | — | ✅ `cenarios-negocio.mjs` (Cenários 40 e 41) |
 
 ## Crédito de devolução
 

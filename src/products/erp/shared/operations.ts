@@ -179,7 +179,7 @@ export const ERP_OPERATION_CONFIGS: Record<string, ErpOperationConfig> = {
     ],
     rowAction: {
       label: 'Conciliar', resource: 'conciliar-transacao', fields: [
-        { key: 'pagamento_id', label: 'Recebimento ou pagamento', type: 'select', optionSource: 'payments', required: true },
+        { key: 'pagamento_id', label: 'Recebimento, pagamento, adiantamento ou transferência', type: 'select', optionSource: 'payments', required: true },
       ],
     },
   },

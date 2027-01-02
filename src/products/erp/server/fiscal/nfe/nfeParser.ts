@@ -101,7 +101,7 @@ export function parseNfeXml(xmlValue: unknown): ParsedNfe {
   try {
     parsed = object(parser.parse(xml))
   } catch {
-    throw invalida('O arquivo XML da NF-e esta inválido.')
+    throw invalida('O arquivo XML da NF-e está inválido.')
   }
 
   const processNode = object(parsed.nfeProc)
@@ -113,7 +113,7 @@ export function parseNfeXml(xmlValue: unknown): ParsedNfe {
   const statusCode = string(protocolInfo.cStat)
   const statusReason = string(protocolInfo.xMotivo)
   if (statusCode !== '100') {
-    throw invalida(`A NF-e não esta autorizada pela SEFAZ${statusCode ? ` (${statusCode}${statusReason ? ` - ${statusReason}` : ''})` : ''}.`)
+    throw invalida(`A NF-e não está autorizada pela SEFAZ${statusCode ? ` (${statusCode}${statusReason ? ` - ${statusReason}` : ''})` : ''}.`)
   }
 
   const nfeNode = object(processNode.NFe)

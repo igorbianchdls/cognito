@@ -1,16 +1,31 @@
 import { createHash } from 'node:crypto'
 
 import { runQuery, withTransaction } from '@/lib/postgres'
+import { validarDataExtrato } from '@/products/erp/regras/contas-bancarias'
+import { erpToday } from '@/products/erp/server/core/businessDate'
+import { exigirRegra } from '@/products/erp/server/core/exigirRegra'
+import { ErpDomainError } from '@/products/erp/shared/erpErrors'
+
+/** Problema no arquivo ou na conta, dito a quem importa (não é erro do sistema). */
+const invalid = (message: string) => new ErpDomainError('VALIDATION_ERROR', message, 422)
 
 function tag(block: string, name: string) {
   const match = block.match(new RegExp(`<${name}>\\s*([^<\\r\\n]+)`, 'i'))
   return match?.[1]?.trim() || ''
 }
 
+/** Dia que existe no calendário (31/02 não). */
+function realDate(date: string) {
+  const parsed = new Date(`${date}T12:00:00Z`)
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date
+}
+
 function parseDate(value: string) {
   const digits = value.replace(/\D/g, '').slice(0, 8)
-  if (digits.length !== 8) throw new Error(`Data OFX inválida: ${value}`)
-  return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`
+  if (digits.length !== 8) throw invalid(`Data OFX inválida: ${value}`)
+  const date = `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`
+  if (!realDate(date)) throw invalid(`Data OFX inválida: ${value}`)
+  return date
 }
 
 export type BankTransaction = {
@@ -23,13 +38,14 @@ export function parseOfxTransactions(content: string): BankTransaction[] {
     || content.split(/<STMTTRN>/i).slice(1).map((part) => part.split(/<\/BANKTRANLIST>/i)[0])
   return blocks.map((block, index) => {
     const rawAmount = Number(tag(block, 'TRNAMT').replace(',', '.'))
-    if (!Number.isFinite(rawAmount) || rawAmount === 0) throw new Error(`Valor inválido na transacao ${index + 1}.`)
+    if (!Number.isFinite(rawAmount) || rawAmount === 0) throw invalid(`Valor inválido na transação ${index + 1}.`)
+    if (Math.abs(rawAmount * 100 - Math.round(rawAmount * 100)) > 1e-4) throw invalid(`O valor da transação ${index + 1} tem mais de 2 casas decimais.`)
     return {
       externalId: tag(block, 'FITID') || createHash('sha256').update(block).digest('hex'),
       date: parseDate(tag(block, 'DTPOSTED')),
       type: rawAmount >= 0 ? 'credito' : 'debito',
       amount: Math.abs(rawAmount),
-      description: tag(block, 'MEMO') || tag(block, 'NAME') || tag(block, 'TRNTYPE') || 'Transacao OFX',
+      description: tag(block, 'MEMO') || tag(block, 'NAME') || tag(block, 'TRNTYPE') || 'Transação OFX',
       counterpart: tag(block, 'NAME') || null,
       document: tag(block, 'CHECKNUM') || tag(block, 'REFNUM') || null,
     }
@@ -66,50 +82,61 @@ function splitCsvLine(line: string, separator: string) {
   return cells
 }
 
-function csvNumber(value: string, decimal: ',' | '.') {
-  let text = value.replace(/[R$\s]/g, '')
-  const negative = /^\(.*\)$/.test(text) || /-$/.test(text)
-  text = text.replace(/[()]/g, '').replace(/-$/, '')
-  text = decimal === ',' ? text.replace(/\./g, '').replace(',', '.') : text.replace(/,/g, '')
-  const parsed = Number(text)
-  if (!text || !Number.isFinite(parsed)) return null
-  return negative ? -Math.abs(parsed) : parsed
+/**
+ * Número de uma célula do banco. Vazia (ou só um traço) é sem valor: null. Aceita R$, sinal antes ou depois, parênteses e
+ * o indicador D/C (1.234,56 D). O que não dá para ler com certeza é NaN: quem chama recusa a linha, não a ignora.
+ */
+export function csvNumber(value: string, decimal: ',' | '.'): number | null {
+  let text = value.replace(/R\$/gi, '').replace(/[\s\u00a0]/g, '').replace(/\u2212/g, '-')
+  if (!text || /^-+$/.test(text)) return null
+  let sign = 1
+  const flag = text.match(/^(?:([DC])(?=[\d+-]))|(?<=[\d+-])([DC])$/i)
+  if (flag) { if ((flag[1] || flag[2]).toUpperCase() === 'D') sign = -1; text = text.replace(/^[DC]|[DC]$/i, '') }
+  if (/^\(.*\)$/.test(text) || /^-|-$/.test(text)) sign = -1
+  text = text.replace(/^\((.*)\)$/, '$1').replace(/^[+-]|[+-]$/g, '')
+  const pattern = decimal === ',' ? /^(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2}0*)?$/ : /^(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2}0*)?$/
+  if (!pattern.test(text)) return NaN
+  return sign * Number(decimal === ',' ? text.replace(/\./g, '').replace(',', '.') : text.replace(/,/g, ''))
 }
 
 function csvDate(value: string, format: CsvMapping['formato_data']) {
   const text = value.trim().slice(0, 10)
   const match = format === 'aaaa-mm-dd' ? text.match(/^(\d{4})-(\d{2})-(\d{2})$/) : text.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
   if (!match) return null
-  return format === 'aaaa-mm-dd' ? `${match[1]}-${match[2]}-${match[3]}` : `${match[3]}-${match[2]}-${match[1]}`
+  const date = format === 'aaaa-mm-dd' ? `${match[1]}-${match[2]}-${match[3]}` : `${match[3]}-${match[2]}-${match[1]}`
+  return realDate(date) ? date : null
 }
 
 export function parseCsvTransactions(content: string, mapping: CsvMapping) {
   const separator = mapping.separador || (content.split(/\r?\n/)[mapping.linhas_ignorar || 0]?.includes(';') ? ';' : ',')
   const decimal = mapping.decimal || (separator === ';' ? ',' : '.')
-  const lines = content.replace(/^﻿/, '').split(/\r?\n/).slice(mapping.linhas_ignorar || 0).filter(line => line.trim())
-  if (lines.length < 2) throw new Error('O CSV precisa de cabeçalho e ao menos uma linha.')
+  const lines = content.replace(/^\uFEFF/, '').split(/\r?\n/).slice(mapping.linhas_ignorar || 0).filter(line => line.trim())
+  if (lines.length < 2) throw invalid('O CSV precisa de cabeçalho e ao menos uma linha.')
   const header = splitCsvLine(lines[0], separator).map(cell => cell.toLowerCase())
   const column = (name?: string) => {
     if (!name) return -1
     const index = header.indexOf(name.trim().toLowerCase())
-    if (index < 0) throw new Error(`Coluna "${name}" não encontrada no CSV.`)
+    if (index < 0) throw invalid(`Coluna "${name}" não encontrada no CSV.`)
     return index
   }
   const dateCol = column(mapping.coluna_data), descCol = column(mapping.coluna_descricao)
   const valueCol = column(mapping.coluna_valor), creditCol = column(mapping.coluna_credito), debitCol = column(mapping.coluna_debito)
   const docCol = column(mapping.coluna_documento), balanceCol = column(mapping.coluna_saldo)
-  if (valueCol < 0 && (creditCol < 0 || debitCol < 0)) throw new Error('Informe a coluna de valor ou as colunas de crédito e débito.')
+  if (valueCol < 0 && (creditCol < 0 || debitCol < 0)) throw invalid('Informe a coluna de valor ou as colunas de crédito e débito.')
   const seen = new Map<string, number>()
   const transactions: BankTransaction[] = []
+  const unreadable: string[] = []
   lines.slice(1).forEach((line, index) => {
     const cells = splitCsvLine(line, separator)
     const date = csvDate(cells[dateCol] || '', mapping.formato_data || 'dd/mm/aaaa')
-    if (!date) throw new Error(`Data inválida na linha ${index + 2}.`)
+    if (!date) throw invalid(`Data inválida na linha ${index + 2}.`)
     let value = valueCol >= 0 ? csvNumber(cells[valueCol] || '', decimal) : null
     if (valueCol < 0) {
       const credit = csvNumber(cells[creditCol] || '', decimal), debit = csvNumber(cells[debitCol] || '', decimal)
-      value = credit ? Math.abs(credit) : debit ? -Math.abs(debit) : null
+      value = Number.isNaN(credit) || Number.isNaN(debit) ? NaN : credit ? Math.abs(credit) : debit ? -Math.abs(debit) : null
     }
+    // CB-39: valor que não dá para ler nunca é pulado em silêncio; faltaria dinheiro no extrato sem ninguém saber.
+    if (Number.isNaN(value)) { unreadable.push(`linha ${index + 2} ("${(valueCol >= 0 ? cells[valueCol] : cells[creditCol] || cells[debitCol]).slice(0, 30)}")`); return }
     if (!value) return // linhas de saldo ou sem movimento
     const description = (cells[descCol] || '').trim() || 'Transação CSV'
     // Identificador estável: mesma data, valor e descrição repetidos no arquivo recebem um sequencial.
@@ -120,9 +147,10 @@ export function parseCsvTransactions(content: string, mapping: CsvMapping) {
       externalId: 'csv:' + createHash('sha256').update(`${base}|${occurrence}`).digest('hex'),
       date, type: value > 0 ? 'credito' : 'debito', amount: Math.round(Math.abs(value) * 100) / 100,
       description, counterpart: null, document: docCol >= 0 ? cells[docCol] || null : null,
-      balance: balanceCol >= 0 ? csvNumber(cells[balanceCol] || '', decimal) : null,
+      balance: balanceCol >= 0 ? csvNumber(cells[balanceCol] || '', decimal) || null : null,
     })
   })
+  if (unreadable.length) throw invalid(`Não foi possível ler o valor de ${unreadable.length} ${unreadable.length === 1 ? 'linha' : 'linhas'}: ${unreadable.slice(0, 5).join(', ')}${unreadable.length > 5 ? ' e outras' : ''}. Nada foi importado. Corrija o arquivo ou confira a coluna de valor escolhida.`)
   return transactions
 }
 
@@ -135,8 +163,8 @@ export async function importErpBankStatement(input: {
   format?: 'ofx' | 'csv'
   mapping?: CsvMapping
 }) {
-  if (!Number.isInteger(input.accountId) || input.accountId <= 0) throw new Error('Conta financeira inválida.')
-  if (!input.content.trim()) throw new Error('Arquivo de extrato vazio.')
+  if (!Number.isInteger(input.accountId) || input.accountId <= 0) throw invalid('Conta financeira inválida.')
+  if (!input.content.trim()) throw invalid('Arquivo de extrato vazio.')
   const format = input.format === 'csv' ? 'csv' : 'ofx'
   let mapping = input.mapping
   if (format === 'csv' && !mapping) {
@@ -144,11 +172,12 @@ export async function importErpBankStatement(input: {
     const [saved] = await runQuery<{ mapeamento: CsvMapping | null }>(
       "SELECT metadata -> 'csv_mapeamento' AS mapeamento FROM erp.contas_financeiras WHERE empresa_id = $1 AND id = $2", [input.tenantId, input.accountId])
     mapping = saved?.mapeamento || undefined
-    if (!mapping) throw new Error('Informe o mapeamento das colunas do CSV (data, descrição e valor).')
+    if (!mapping) throw invalid('Informe o mapeamento das colunas do CSV (data, descrição e valor).')
   }
   const transactions = format === 'csv' ? parseCsvTransactions(input.content, mapping!) : parseOfxTransactions(input.content)
-  if (!transactions.length) throw new Error('Nenhuma transação foi encontrada no extrato.')
-  if (transactions.length > 10000) throw new Error('O extrato excede o limite de 10.000 transacoes.')
+  if (!transactions.length) throw invalid('Nenhuma transação foi encontrada no extrato.')
+  if (transactions.length > 10000) throw invalid('O extrato excede o limite de 10.000 transações.')
+  for (const transaction of transactions) exigirRegra(validarDataExtrato({ data: transaction.date, hoje: erpToday() }))
   const hash = createHash('sha256').update(input.content).digest('hex')
   const ofxBalance = format === 'ofx' ? parseOfxBalance(input.content) : null
   const lastWithBalance = [...transactions].reverse().find(transaction => transaction.balance != null)
@@ -160,7 +189,7 @@ export async function importErpBankStatement(input: {
        WHERE empresa_id = $1 AND id = $2 AND ativo AND excluido_em IS NULL FOR UPDATE`,
       [input.tenantId, input.accountId],
     )
-    if (!account.rows[0]) throw new Error('Conta financeira não encontrada ou inativa.')
+    if (!account.rows[0]) throw invalid('Conta financeira não encontrada ou inativa.')
     if (format === 'csv' && input.mapping) await client.query(
       "UPDATE erp.contas_financeiras SET metadata = metadata || jsonb_build_object('csv_mapeamento', $3::jsonb) WHERE empresa_id = $1 AND id = $2",
       [input.tenantId, input.accountId, JSON.stringify(input.mapping)])

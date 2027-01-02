@@ -30,7 +30,7 @@ import { appendPagination, appendRecordStatusFilter, appendSearch, dateText, jso
 
 function validateSaleInstallments(sale: SaleRow, installments: NormalizedInstallment[]) {
   // GE-11, GE-12 (regras/geral.ts)
-  exigirRegra(validarParcelas({ valores: installments.map(i => i.valor), numeros: installments.map(i => i.numeroParcela), total: money(sale.total), documento: 'da venda' }))
+  exigirRegra(validarParcelas({ valores: installments.map(i => i.valor), numeros: installments.map(i => i.numeroParcela), vencimentos: installments.map(i => i.dataVencimento), total: money(sale.total), documento: 'da venda' }))
   return installments
 }
 function normalizePaymentConditionInstallments(sale: SaleRow): NormalizedInstallment[] {
@@ -50,8 +50,8 @@ function normalizePaymentConditionInstallments(sale: SaleRow): NormalizedInstall
       const value = positiveMoney(item.valor)
       const dueDate = dateText(item.data_vencimento)
       const installmentNumber = Number(item.numero_parcela || index + 1)
-      if (!value) throw new ErpDomainError('VALIDATION_ERROR', `Valor da parcela ${index + 1} invalido.`)
-      if (!dueDate) throw new ErpDomainError('VALIDATION_ERROR', `Vencimento da parcela ${index + 1} invalido.`)
+      if (!value) throw new ErpDomainError('VALIDATION_ERROR', `Valor da parcela ${index + 1} inválido.`)
+      if (!dueDate) throw new ErpDomainError('VALIDATION_ERROR', `Vencimento da parcela ${index + 1} inválido.`)
 
       return {
         numeroParcela: installmentNumber,
@@ -147,7 +147,9 @@ export async function listErpSalesCatalogs(tenantId: number) {
     runQuery(`SELECT categorias.id::text, COALESCE(pai.nome || ' › ', '') || categorias.nome AS nome FROM erp.categorias categorias LEFT JOIN erp.categorias pai ON pai.empresa_id = categorias.empresa_id AND pai.id = categorias.categoria_pai_id WHERE categorias.empresa_id = $1 AND categorias.tipo = 'receita' AND categorias.ativo = true AND categorias.excluido_em IS NULL AND ${FINANCIAL_CATEGORY_LEAF_SQL} ORDER BY 2`, [tenantId]),
     runQuery(`SELECT id::text, nome FROM erp.centros_custo WHERE empresa_id = $1 AND ativo = true AND excluido_em IS NULL ORDER BY nome`, [tenantId]),
     runQuery(`SELECT id::text, nome, tipo, padrao FROM erp.contas_financeiras WHERE empresa_id = $1 AND ativo = true AND excluido_em IS NULL ORDER BY padrao DESC, nome`, [tenantId]),
-    runQuery(`SELECT id::text, nome, tipo FROM erp.metodos_pagamento WHERE empresa_id = $1 AND ativo = true AND excluido_em IS NULL ORDER BY nome`, [tenantId]),
+    runQuery(`SELECT m.id::text, m.nome, m.tipo, m.conta_maquininha_id::text, c.nome AS conta_maquininha FROM erp.metodos_pagamento m
+       LEFT JOIN erp.contas_financeiras c ON c.empresa_id = m.empresa_id AND c.id = m.conta_maquininha_id
+       WHERE m.empresa_id = $1 AND m.ativo = true AND m.excluido_em IS NULL ORDER BY m.nome`, [tenantId]),
   ])
   return { customers, responsibles, products, services, categories, costCenters, financialAccounts, paymentMethods }
 }
@@ -397,7 +399,7 @@ async function confirmLockedSale(client: SQLClient, input: ConfirmSaleInput, sal
   )
   const customer = customerResult.rows[0] as Record<string, unknown> | undefined
   if (!customer) {
-    throw new ErpDomainError('VALIDATION_ERROR', 'Cliente da venda não foi encontrado ou não esta marcado como cliente.')
+    throw new ErpDomainError('VALIDATION_ERROR', 'Cliente da venda não foi encontrado ou não está marcado como cliente.')
   }
 
   const itemsResult = await client.query(
@@ -811,7 +813,7 @@ export async function createSaleRecord(client: SQLClient, input: CreateInput) {
     const itemId = numericId(raw.item_id || raw.produto_id || raw.servico_id, `Item ${index + 1}`)
     const quantity = Number(raw.quantidade || 1)
     const discount = money(raw.desconto)
-    if (!Number.isFinite(quantity) || quantity <= 0) throw new ErpDomainError('VALIDATION_ERROR', `Quantidade do item ${index + 1} invalida.`)
+    if (!Number.isFinite(quantity) || quantity <= 0) throw new ErpDomainError('VALIDATION_ERROR', `Quantidade do item ${index + 1} inválida.`)
     const catalog = await client.query(
       tipo === 'servico'
         ? `SELECT nome, custo, preco AS preco_catalogo FROM erp.servicos WHERE empresa_id = $1 AND id = $2 AND ativo = true AND excluido_em IS NULL`
@@ -881,7 +883,7 @@ export async function createSaleRecord(client: SQLClient, input: CreateInput) {
   const installments = rawInstallments.map((raw, index) => {
     const value = positiveMoney(raw.valor)
     const dueDate = dateText(raw.data_vencimento)
-    if (!value || !dueDate) throw new ErpDomainError('VALIDATION_ERROR', `Parcela ${index + 1} invalida.`)
+    if (!value || !dueDate) throw new ErpDomainError('VALIDATION_ERROR', `Parcela ${index + 1} inválida.`)
     return {
       numero: Number(raw.numero_parcela || index + 1),
       descricao: optionalText(raw.descricao) || `Parcela ${index + 1}`,
@@ -892,7 +894,7 @@ export async function createSaleRecord(client: SQLClient, input: CreateInput) {
     }
   })
   // GE-11, GE-12 (regras/geral.ts)
-  exigirRegra(validarParcelas({ valores: installments.map(i => i.valor), numeros: installments.map(i => i.numero), total, documento: 'da venda' }))
+  exigirRegra(validarParcelas({ valores: installments.map(i => i.valor), numeros: installments.map(i => i.numero), vencimentos: installments.map(i => i.vencimento), total, documento: 'da venda' }))
   // A venda convertida de um orçamento tem a data de hoje e mantém os vencimentos combinados na proposta.
   if (!originId) exigirRegra(validarVencimentosDaVenda({ dataVenda: saleDate, vencimentos: installments.map(i => i.vencimento) }))
 

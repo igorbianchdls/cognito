@@ -6,7 +6,8 @@ import { indiceDaOcorrencia, validarCalendario, validarOcorrencia } from '../../
 import { exigirRegra } from '../core/exigirRegra'
 import { runQuery, withTransaction, type SQLClient } from '@/lib/postgres'
 import { ERP_TODAY_SQL, erpToday } from '@/products/erp/server/core/businessDate'
-import { applyCardReceipt, cancelCardReceipt, cardMethodConfig } from '@/products/erp/server/financeiro/cardReceipts'
+import { releaseReconciledMovement } from '@/products/erp/server/financeiro/reconciliationLinks'
+import { applyCardReceipt, cardInstallments, cancelCardReceipt, cardMethodConfig } from '@/products/erp/server/financeiro/cardReceipts'
 import { assertErpPeriodOpen } from '@/products/erp/server/contabilidade/periodRepository'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { nonNegativeDecimal, paymentTotal, sumMoney } from '@/products/erp/shared/erpMoney'
@@ -681,6 +682,8 @@ export async function settleReceivableInstallment(input: SettleInstallmentInput)
          parcelas.conta_financeira_id,
          parcelas.metodo_pagamento_id,
          contas.tipo_lancamento,
+         contas.status AS titulo_status,
+         (SELECT tipo FROM erp.contas_financeiras conta WHERE conta.empresa_id = parcelas.empresa_id AND conta.id = parcelas.conta_financeira_id) AS conta_tipo,
          composicao.credito,
          composicao.transferido,
          composicao.saldo,
@@ -708,17 +711,21 @@ export async function settleReceivableInstallment(input: SettleInstallmentInput)
     const remaining = money(installment.saldo)
     const amount = requestIdentity.amount === 'remaining' ? remaining : paymentAdjustment(input.values.valor)
     // CR-09, CR-11, CR-12 (regras/contas-receber.ts): a mesma regra para receber e pagar.
-    exigirRegra(validarBaixa({ situacao: String(installment.status), tipoLancamento: installment.tipo_lancamento as string | null, saldo: remaining, valor: amount }))
+    exigirRegra(validarBaixa({ situacao: installment.titulo_status === 'cancelado' ? 'cancelado' : String(installment.status), tipoLancamento: installment.tipo_lancamento as string | null, saldo: remaining, valor: amount }))
 
-    const methodId = paymentMethodId(input.values.metodo_pagamento_id || installment.metodo_pagamento_id)
     // Cartão pela maquininha: o recebimento entra na conta da maquininha (a taxa e os repasses vêm depois).
-    const card = await cardMethodConfig(client, input.tenantId, methodId)
+    let methodId = paymentMethodId(input.values.metodo_pagamento_id || installment.metodo_pagamento_id)
+    let card = await cardMethodConfig(client, input.tenantId, methodId)
+    // CR-25: a forma que a parcela já tinha é só uma sugestão. Se ela é de cartão e a baixa informa outra conta, vale a conta informada.
+    const chosenAccount = Number(input.values.conta_financeira_id || 0)
+    if (card && !input.values.metodo_pagamento_id && chosenAccount && chosenAccount !== card.conta_maquininha_id) { methodId = null; card = null }
+    if (input.values.parcelas_cartao !== undefined) cardInstallments(input.values.parcelas_cartao)
     if (card && (paymentAdjustment(input.values.taxa) || 0) > 0) throw new ErpDomainError('VALIDATION_ERROR', 'Com esta forma de pagamento a taxa do cartão é calculada pelo ERP; não informe a taxa.')
     const financialAccountId = card ? card.conta_maquininha_id : await ensureFinancialAccountId(
       client,
       input.tenantId,
       input.actorId,
-      input.values.conta_financeira_id || installment.conta_financeira_id,
+      input.values.conta_financeira_id || (installment.conta_tipo === 'maquininha' ? null : installment.conta_financeira_id),
     )
     const paymentDate = dateText(input.values.data_pagamento) || erpToday()
     exigirRegra(validarDataBaixa({ data: paymentDate, hoje: erpToday() }))
@@ -766,8 +773,9 @@ export async function settleReceivableInstallment(input: SettleInstallmentInput)
       ],
     )
 
-// Uma conta/método já iguais não devem atualizar o resumo antes do recálculo.
-    await client.query(
+    // Uma conta/método já iguais não devem atualizar o resumo antes do recálculo. CR-25: parte recebida no cartão não
+    // muda a conta e a forma do que falta receber.
+    if (!card || amount >= remaining) await client.query(
       `UPDATE erp.contas_receber_parcelas
        SET
          conta_financeira_id = $3,
@@ -825,6 +833,7 @@ export async function settlePayableInstallment(input: SettleInstallmentInput) {
          parcelas.conta_financeira_id,
          parcelas.metodo_pagamento_id,
          contas.tipo_lancamento,
+         contas.status AS titulo_status,
          composicao.credito,
          composicao.transferido,
          composicao.saldo,
@@ -852,7 +861,7 @@ export async function settlePayableInstallment(input: SettleInstallmentInput) {
     const remaining = money(installment.saldo)
     const amount = requestIdentity.amount === 'remaining' ? remaining : paymentAdjustment(input.values.valor)
     // CR-09, CR-11, CR-12 (regras/contas-receber.ts): a mesma regra para receber e pagar.
-    exigirRegra(validarBaixa({ situacao: String(installment.status), tipoLancamento: installment.tipo_lancamento as string | null, saldo: remaining, valor: amount }))
+    exigirRegra(validarBaixa({ situacao: installment.titulo_status === 'cancelado' ? 'cancelado' : String(installment.status), tipoLancamento: installment.tipo_lancamento as string | null, saldo: remaining, valor: amount }))
 
     const financialAccountId = await ensureFinancialAccountId(
       client,
@@ -1003,6 +1012,8 @@ export async function reverseErpPayment(input: ReversePaymentInput) {
     const idempotencyKey = requireOperationKey(input.idempotencyKey)
     const reason = optionalText(input.reason)
     if (!reason) throw new ErpDomainError('VALIDATION_ERROR', 'Informe o motivo do estorno.')
+    // CR-22: a linha do extrato ligada a este pagamento volta a pendente.
+    await releaseReconciledMovement(client, { tenantId: input.tenantId, actorId: input.actorId, column: 'pagamento_id', id: Number(payment.id) })
     await client.query(
       `UPDATE erp.pagamentos
        SET estornado_em = now(), atualizado_por = $3
@@ -1181,7 +1192,7 @@ export async function createManualPayableRecord(client: SQLClient, input: Create
     const row = raw as Record<string, unknown>
     const value = positiveMoney(row.valor)
     const dueDate = dateText(row.data_vencimento)
-    if (!value || !dueDate) throw new ErpDomainError('VALIDATION_ERROR', `Parcela ${index + 1} invalida.`)
+    if (!value || !dueDate) throw new ErpDomainError('VALIDATION_ERROR', `Parcela ${index + 1} inválida.`)
     return {
       numero: Number(row.numero_parcela || index + 1),
       descricao: optionalText(row.descricao) || `Parcela ${index + 1}`,
@@ -1191,7 +1202,7 @@ export async function createManualPayableRecord(client: SQLClient, input: Create
     }
   })
   // GE-11, GE-12 (regras/geral.ts)
-  exigirRegra(validarParcelas({ valores: installments.map(i => i.valor), numeros: installments.map(i => i.numero), total, documento: 'da despesa' }))
+  exigirRegra(validarParcelas({ valores: installments.map(i => i.valor), numeros: installments.map(i => i.numero), vencimentos: installments.map(i => String(i.vencimento)), total, documento: 'da despesa' }))
 
   const recurrence = jsonObject(input.values.recorrencia) as Record<string, unknown>
   const repeat = booleanValue(input.values.repetir) || Object.keys(recurrence).length > 0

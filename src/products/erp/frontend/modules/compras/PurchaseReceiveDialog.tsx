@@ -41,7 +41,7 @@ export function PurchaseReceiveDialog({ catalogs, receiveOpen, setReceiveOpen, r
           </DialogHeader>
           <p className="text-sm text-gray-600">
             Informe somente as quantidades recebidas agora. O saldo restante
-            continuara pendente.
+            continuará pendente.
           </p>
           <div className="grid max-h-[58vh] gap-2 overflow-y-auto">
             {receiveItems.map((item) => (

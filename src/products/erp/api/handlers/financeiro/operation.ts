@@ -21,7 +21,7 @@ import { erpCreateEnvelopeSchema, readErpIdempotencyKey } from '@/products/erp/s
 type Context = { params: Promise<{ operation: string }> }
 const numberId = (value: unknown, label: string) => {
   const parsed = Number(value)
-  if (!Number.isSafeInteger(parsed) || parsed <= 0) throw new ErpDomainError('INVALID_REFERENCE', `${label} invalido.`)
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) throw new ErpDomainError('INVALID_REFERENCE', `${label} inválido.`)
   return parsed
 }
 

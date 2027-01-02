@@ -55,10 +55,13 @@ export const MAXIMO_PARCELAS = 48
  * GE-11, GE-12: um documento tem de 1 a 48 parcelas, sem número repetido, e elas somam exatamente o total
  * (comparado em centavos). `documento` completa a mensagem: "da venda", "da compra", "da despesa", "do título".
  */
-export function validarParcelas(dados: { valores: number[]; numeros?: number[]; total: number; documento: string }): Resultado {
-  const { valores, numeros = [], total, documento } = dados
+export function validarParcelas(dados: { valores: number[]; numeros?: number[]; vencimentos?: string[]; total: number; documento: string }): Resultado {
+  const { valores, numeros = [], vencimentos = [], total, documento } = dados
   if (valores.length === 0) return recusa('GE-12', 'Informe pelo menos uma parcela.')
   if (valores.length > MAXIMO_PARCELAS) return recusa('GE-12', `A condição de pagamento aceita no máximo ${MAXIMO_PARCELAS} parcelas.`)
+  // Ano 0001 ou 2999 é engano de digitação: a parcela sumiria das listas e do fluxo de caixa.
+  const estranho = vencimentos.find(data => data < '2000-01-01' || data > '2100-12-31')
+  if (estranho) return recusa('GE-12', `Confira o ano do vencimento (${estranho.split('-').reverse().join('/')}).`)
   const vistos = new Set<number>()
   for (const numero of numeros) {
     if (!Number.isInteger(numero) || numero <= 0 || numero > MAXIMO_PARCELAS) return recusa('GE-12', 'Número de parcela inválido.')

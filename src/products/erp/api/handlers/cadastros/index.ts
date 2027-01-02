@@ -5,6 +5,7 @@ import { erpCreateEnvelopeSchema, readErpIdempotencyKey } from '@/products/erp/s
 
 import { erpErrorResponse, parseErpBody } from '@/products/erp/api/http/responses'
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
+import { assertKnownFields } from '@/products/erp/server/cadastros/knownFields'
 import { createErpEntityRecord, listErpEntityPage } from '@/products/erp/server/core/repository'
 import { getErpModuleCapability, isErpConnectedModuleId } from '@/products/erp/shared/moduleAccess'
 
@@ -65,6 +66,7 @@ function parseFilters(searchParams: URLSearchParams) {
 
   try {
     const body = await parseErpBody(request, createSchema)
+    assertKnownFields(entityId, body.values)
     const record = await createErpEntityRecord({
       actorId: tenant.sharedUserId,
       entityId,

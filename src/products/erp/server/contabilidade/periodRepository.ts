@@ -20,7 +20,7 @@ export async function assertErpPeriodOpen(
   if (result.rows[0])
     throw new ErpDomainError(
       "PERIOD_CLOSED",
-      `O período esta fechado para o módulo ${input.module}.`,
+      `O período está fechado para o módulo ${input.module}.`,
       409,
     );
 }

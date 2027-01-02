@@ -33,11 +33,20 @@ const addDays = (date: string, days: number) => {
 }
 const cents = (value: number) => Math.round(value * 100)
 
+/** Parcelas do cartão: de 1 a 24. Fora disso é engano de digitação, e ajustar em silêncio mudaria as datas dos repasses. */
+export function cardInstallments(value: unknown): number {
+  if (value === undefined || value === null || value === '') return 1
+  const count = Number(value)
+  if (!Number.isInteger(count) || count < 1 || count > 24) throw new ErpDomainError('VALIDATION_ERROR', 'Informe de 1 a 24 parcelas no cartão.', 422)
+  return count
+}
+
 export async function applyCardReceipt(client: SQLClient, input: {
   tenantId: number; actorId: number; paymentId: number; gross: number; date: string; installments?: unknown; config: CardConfig
   settlePayable: (args: { tenantId: number; actorId: number; id: string; idempotencyKey: string; values: Record<string, unknown> }) => Promise<unknown>
 }) {
   const { config } = input
+  const installments = cardInstallments(input.installments)
   const fee = Math.round((input.gross * config.taxa_percentual / 100 + config.taxa_fixa) * 100) / 100
   if (fee >= input.gross) throw new ErpDomainError('VALIDATION_ERROR', 'A taxa do cartão não pode ser maior que o recebimento.', 422)
   return runWithErpTransactionClient(client, async () => {
@@ -56,7 +65,7 @@ export async function applyCardReceipt(client: SQLClient, input: {
     }
     // Repasses: um só (antecipação) ou um por parcela do cartão, a cada 30 dias.
     const net = cents(input.gross - fee)
-    const count = config.repasse === 'parcelado' ? Math.min(24, Math.max(1, Math.floor(Number(input.installments) || 1))) : 1
+    const count = config.repasse === 'parcelado' ? installments : 1
     const transfers = []
     for (let index = 0; index < count; index++) {
       const value = index === count - 1 ? net - Math.floor(net / count) * (count - 1) : Math.floor(net / count)
@@ -96,6 +105,8 @@ export async function cancelCardReceipt(client: SQLClient, input: {
     for (const row of fee.rows) if (row.pagamento_id) await input.reversePayment({ tenantId: input.tenantId, actorId: input.actorId, id: String(row.pagamento_id),
       idempotencyKey: `cartao:${input.paymentId}:taxa:estorno`, reason: 'Estorno do recebimento no cartão' })
   })
+  // A parcela é cancelada junto: aberta, ela continuaria nos totais a pagar e aceitaria uma baixa.
+  for (const row of fee.rows) await client.query(`UPDATE erp.contas_pagar_parcelas SET status = 'cancelado', atualizado_por = $3 WHERE empresa_id = $1 AND conta_pagar_id = $2 AND excluido_em IS NULL`, [input.tenantId, row.conta_id, input.actorId])
   for (const row of fee.rows) await client.query(`UPDATE erp.contas_pagar SET status = 'cancelado', atualizado_por = $3 WHERE empresa_id = $1 AND id = $2`, [input.tenantId, row.conta_id, input.actorId])
   return { repasses_cancelados: transfers.rows.length }
 }

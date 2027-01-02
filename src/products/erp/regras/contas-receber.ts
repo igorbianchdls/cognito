@@ -2,8 +2,11 @@
 // a baixa a receber e a baixa a pagar usam a mesma regra. Funções puras.
 import { ok, primeiraRecusa, recusa, type Resultado } from './resultado'
 
+/** Antes disso, a data é engano de digitação (ano 0001, 0202...). */
+const DATA_MINIMA = '2000-01-01'
+
 const centavos = (valor: number) => Math.round(valor * 100)
-const reais = (valor: number) => (centavos(valor) / 100).toFixed(2)
+const reais = (valor: number) => (centavos(valor) / 100).toFixed(2).replace('.', ',')
 
 /**
  * CR-09, CR-11, CR-12: uma baixa (recebimento ou pagamento) só vale para parcela efetiva, nem cancelada nem paga,
@@ -57,6 +60,7 @@ export function avisoTituloParecidoComVenda(dados: { vendas: Array<{ numero: str
  * Vale para receber, pagar, abatimento, crédito e renegociação. O que ainda vai acontecer é o vencimento da parcela.
  */
 export function validarDataBaixa(dados: { data: string; hoje: string }): Resultado {
+  if (dados.data < DATA_MINIMA) return recusa('CR-19', `A data (${dados.data.split('-').reverse().join('/')}) é antiga demais. Confira o ano.`)
   return dados.data <= dados.hoje ? ok()
     : recusa('CR-19', `A data (${dados.data.split('-').reverse().join('/')}) é futura. Registre só o que já aconteceu; para agendar, altere o vencimento da parcela.`)
 }
