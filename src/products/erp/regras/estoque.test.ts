@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { custoMedioApos, escolherLocaisDaVenda, validarRastreio, validarQuantidadeSerie } from './estoque'
+import { custoDoEstorno, custoMedioApos, diferencaDaContagem, escolherKitsProntos, escolherLocaisDaVenda, validarRastreio, validarQuantidadeSerie, validarSaidaEstoque } from './estoque'
 
 const media = (quantidadeAtual: number, custoMedioAtual: number, quantidadeMovimento: number, custoEntrada: number, estornoEntrada = false) =>
   custoMedioApos({ quantidadeAtual, custoMedioAtual, quantidadeMovimento, custoEntrada, estornoEntrada })
@@ -82,4 +82,28 @@ test('ES-28: número de série pede quantidade inteira e números sem repetiçã
 test('ES-31: a recusa avisa das unidades vencidas', () => {
   assert.equal(escolhidos([linha('a', 6)], [local(1, { 1: 5 }, { 1: 4 })]),
     'Estoque disponível insuficiente para P1. Disponível: 5. Há 4 unidade(s) vencida(s), que não podem ser vendidas.')
+})
+
+test('ES-06: devolução de compra sai pelo custo do recebimento, ou pelo médio quando o resto ficaria com valor negativo', () => {
+  assert.equal(custoDoEstorno({ quantidadeAtual: 10, custoMedioAtual: 8, quantidade: 4, custoRecebido: 10 }), 10)
+  assert.equal(custoDoEstorno({ quantidadeAtual: 21, custoMedioAtual: 4, quantidade: 8, custoRecebido: 50 }), 4)
+  assert.equal(custoDoEstorno({ quantidadeAtual: 10, custoMedioAtual: 4, quantidade: 10, custoRecebido: 50 }), 50)
+})
+
+test('ES-03: entrada sobre saldo negativo é aceita mesmo com a permissão desligada; saída não', () => {
+  const valida = (fisicoAtual: number, fisicoDepois: number) => validarSaidaEstoque({ produto: 'X', fisicoAtual, fisicoDepois, reservado: 0 }).ok
+  assert.equal(valida(-4, -2), true); assert.equal(valida(-4, -5), false); assert.equal(valida(4, -1), false); assert.equal(valida(4, 0), true)
+})
+
+test('ES-21: a diferença da contagem é contra o saldo da hora em que se contou', () => {
+  const conta = (contado: number, sistemaNaContagem: number, sistemaAgora: number) => diferencaDaContagem({ produto: 'X', contado, sistemaNaContagem, sistemaAgora })
+  assert.equal(conta(10, 10, 7).diferenca, 0); assert.equal(conta(11, 10, 7).diferenca, 1); assert.equal(conta(7, 10, 10).diferenca, -3)
+  assert.equal(conta(2, 10, 1).resultado.ok, false); assert.equal(conta(0, 10, 10).resultado.ok, true)
+})
+
+test('ES-32: o kit sai pronto quando um local atende a linha inteira, sem usar o mesmo saldo duas vezes', () => {
+  const linhas = [{ id: 1, produtoId: 9, quantidade: 2 }, { id: 2, produtoId: 9, quantidade: 4 }]
+  assert.deepEqual(escolherKitsProntos({ linhas, saldos: [{ produtoId: 9, disponivel: 5 }] }), [2])
+  assert.deepEqual(escolherKitsProntos({ linhas, saldos: [{ produtoId: 9, disponivel: 3 }, { produtoId: 9, disponivel: 4 }] }), [2, 1])
+  assert.deepEqual(escolherKitsProntos({ linhas, saldos: [{ produtoId: 8, disponivel: 50 }] }), [])
 })

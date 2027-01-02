@@ -5,7 +5,7 @@ export type ErpOperationField = {
   required?: boolean
   placeholder?: string
   options?: Array<{ value: string; label: string }>
-  optionSource?: 'products' | 'services' | 'customers' | 'accounts' | 'locations' | 'payments'
+  optionSource?: 'products' | 'services' | 'customers' | 'accounts' | 'locations' | 'origin-locations' | 'payments'
 }
 
 export type ErpOperationColumn = {
@@ -101,7 +101,7 @@ export const ERP_OPERATION_CONFIGS: Record<string, ErpOperationConfig> = {
     ],
     fields: [
       { key: 'numero', label: 'Número', type: 'text', placeholder: 'Gerado automaticamente se vazio' },
-      { key: 'local_origem_id', label: 'Local de origem', type: 'select', optionSource: 'locations', required: true },
+      { key: 'local_origem_id', label: 'Local de origem', type: 'select', optionSource: 'origin-locations', required: true },
       { key: 'local_destino_id', label: 'Local de destino', type: 'select', optionSource: 'locations', required: true },
       { key: 'produto_id', label: 'Produto', type: 'select', optionSource: 'products', required: true },
       { key: 'quantidade', label: 'Quantidade', type: 'number', required: true },
