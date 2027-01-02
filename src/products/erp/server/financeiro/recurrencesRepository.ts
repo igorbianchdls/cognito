@@ -1,6 +1,6 @@
 import { runQuery, withTransaction } from '@/lib/postgres'
 import { ErpDomainError } from '../../shared/erpErrors'
-import { createErpEntityWithClient, shiftDate, recurrenceOccurrenceIndex } from '../core/repository'
+import { createErpEntityWithClient, shiftDate, recurrenceFailure, recurrenceOccurrenceIndex, type RecurrenceFailure } from '../core/repository'
 import { assertErpPeriodOpen } from '../contabilidade/periodRepository'
 import { exigirRegra } from '../core/exigirRegra'
 import { validarOcorrencia } from '../../regras/recorrencias'
@@ -22,8 +22,14 @@ export async function processPurchaseRecurrences(input: {
       [input.tenantId, through],
     )
     const generated: Array<{ recurrenceId: string; purchaseId: string; date: string }> = []
+    const failures: RecurrenceFailure[] = []
+    // RC-04: uma recorrência com problema (modelo cancelado, mês fechado) não impede as outras.
     for (const r of recurrences.rows) {
       if (generated.length >= 50) break
+      let competence: string | null = day(r.proxima_competencia), done = 0
+      const before = generated.length
+      await client.query('SAVEPOINT recurrence')
+      try {
       const model = (
         await client.query(
           `SELECT * FROM erp.compras WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL AND status<>'cancelada'`,
@@ -54,12 +60,16 @@ export async function processPurchaseRecurrences(input: {
         max = r.termino_tipo === 'ocorrencias' ? Number(r.quantidade_ocorrencias) : Infinity
       let next = day(r.proxima_competencia),
         index = recurrenceOccurrenceIndex(start, next, frequency, interval)
+      let blocked = false
       while (
         next <= through &&
         index < max &&
         (!r.termino_em || next <= day(r.termino_em)) &&
         generated.length < 50
       ) {
+        competence = next
+        await client.query('SAVEPOINT recurrence_occurrence')
+        try {
         const existing = (
           await client.query(
             `SELECT compra_id FROM erp.compras_recorrencias_geracoes WHERE empresa_id=$1 AND recorrencia_id=$2 AND competencia=$3`,
@@ -117,16 +127,31 @@ export async function processPurchaseRecurrences(input: {
             date: next,
           })
         }
+        } catch (error) {
+          await client.query('ROLLBACK TO SAVEPOINT recurrence_occurrence')
+          failures.push(recurrenceFailure(r, `Compra recorrente ${model.numero || r.id}`, next, error))
+          blocked = true
+        }
+        await client.query('RELEASE SAVEPOINT recurrence_occurrence')
+        if (blocked) break
+        done++
         index++
         next = shiftDate(start, frequency, interval, index)
       }
+      if (blocked && !done) { await client.query('RELEASE SAVEPOINT recurrence'); continue }
       const ended = index >= max || Boolean(r.termino_em && next > day(r.termino_em))
       await client.query(
         `UPDATE erp.compras_recorrencias SET proxima_competencia=$3,ativa=$4,atualizado_por=$5 WHERE empresa_id=$1 AND id=$2`,
         [input.tenantId, r.id, ended ? null : next, !ended, input.actorId],
       )
+      } catch (error) {
+        await client.query('ROLLBACK TO SAVEPOINT recurrence')
+        generated.length = before
+        failures.push(recurrenceFailure(r, `Compra recorrente ${r.id}`, competence, error))
+      }
+      await client.query('RELEASE SAVEPOINT recurrence')
     }
-    return { generated, total: generated.length }
+    return { generated, total: generated.length, falhas: failures }
   })
 }
 

@@ -6,6 +6,8 @@ import { ErpContractDetails } from './ErpContractDetails'
 import { ErpFormField, ErpFormGrid } from './ErpFullForm'
 import { ErpStockCountEditor } from './ErpStockCountEditor'
 import { ErpMutation } from '@/products/erp/frontend/services/erpMutation'
+import { BankImportDialog, importMessages } from '@/products/erp/frontend/modules/financeiro/BankImportDialog'
+import { useErpPrompt } from './ErpConfirmation'
 import { StockMovementForm } from '@/products/erp/frontend/modules/estoque/StockMovementForm'
 import { useErpAccess } from '@/products/erp/frontend/hooks/useErpAccess'
 import { useCallback, useDeferredValue, useEffect, useRef, useState } from 'react'
@@ -30,7 +32,7 @@ import { parseErpResponse } from '@/products/erp/frontend/services/erpProfession
 import type { ErpOperationConfig, ErpOperationField } from '@/products/erp/shared/operations'
 import { getErpOperationCapability } from '@/products/erp/shared/operationAccess'
 
-type OperationRecord = Record<string, unknown> & { id: string }
+export type OperationRecord = Record<string, unknown> & { id: string }
 type CatalogOption = { value: string; label: string }
 
 async function parseResponse<T>(response: Response): Promise<T> {
@@ -162,7 +164,11 @@ function FieldControl({ field, value, resource, onChange, transactionId }: {
   )
 }
 
-export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChanged }: { config: ErpOperationConfig; refreshRevision?: number; onChanged?: () => Promise<void> }) {
+export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChanged, rowActions }: {
+  config: ErpOperationConfig; refreshRevision?: number; onChanged?: () => Promise<void>
+  /** Ações da linha que só a tela que usa esta lista tem. */
+  rowActions?: (record: OperationRecord) => Parameters<typeof ErpRowActions>[0]['items']
+}) {
   const isSalesWorkspace = config.resource === 'contratos'
   const isStockWorkspace = getErpSection('estoque').modules.some(module => module.id === config.moduleId)
   const ownerSection = ERP_NAVIGATION.find(section => section.modules.some(module => module.id === config.moduleId))
@@ -188,14 +194,13 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
   const [selectedRecord, setSelectedRecord] = useState<OperationRecord | null>(null)
   const [values, setValues] = useState<Record<string, string>>({})
   const [ofxOpen, setOfxOpen] = useState(false)
-  const [ofxAccountId, setOfxAccountId] = useState('')
-  const [ofxFile, setOfxFile] = useState<File | null>(null)
+  const prompt = useErpPrompt()
   const loadRevision=useRef(0)
   const router = useRouter()
   // Cartões (contratos e situação do estoque), filtros de "Mais filtros" e período (movimentações).
   const kpiKind: ListKpiKind | null = config.resource === 'contratos' ? 'contratos' : config.resource === 'posicao-estoque' ? 'estoque' : config.resource === 'movimentacoes' ? 'movimentacoes' : config.resource === 'inventarios' ? 'inventarios' : config.resource === 'conciliacao-bancaria' ? 'conciliacao' : null
   const countOnly = kpiKind === 'estoque' || kpiKind === 'movimentacoes' || kpiKind === 'inventarios'
-  const hasRowActions = Boolean(config.rowAction) || config.resource === 'contratos' || config.resource === 'inventarios'
+  const hasRowActions = Boolean(config.rowAction) || config.resource === 'contratos' || config.resource === 'inventarios' || config.resource === 'transferencias-financeiras' || Boolean(rowActions)
   const hasPeriod = ['movimentacoes', 'inventarios', 'transferencias'].includes(config.resource)
   const [kpis, setKpis] = useState<KpiValues | null>(null)
   const [kpi, setKpi] = useState('todos')
@@ -291,7 +296,8 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
     try {
       const bodyValues: Record<string, unknown> = { ...values, ...additionalValues }
       if (dialogMode === 'row' && selectedRecord) bodyValues.transacao_bancaria_id = selectedRecord.id
-      await createOperation.submit(`/api/erp/operacoes/${encodeURIComponent(activeResource)}`,{values:bodyValues})
+      const saved = await createOperation.submit<{ record?: { aviso?: string } }>(`/api/erp/operacoes/${encodeURIComponent(activeResource)}`,{values:bodyValues})
+      setWarning(saved?.record?.aviso || '')
       setDialogOpen(false)
       setSuccess(dialogMode === 'row' ? (activeResource === 'conciliar-transacao' ? 'Transação conciliada.' : 'Operação concluída.') : additionalValues.salvar_para_depois ? 'Contagem salva. Continue pelo menu da linha quando quiser.' : 'Registro salvo.')
       await load()
@@ -319,25 +325,17 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
     }
   }
 
-  const importOfx = async () => {
-    if (!ofxFile || !ofxAccountId) { setError('Selecione a conta financeira e o arquivo OFX.'); return }
-    setSaving(true)
-    setError('')
+  // Transferência lançada errado: o dinheiro volta para a conta de origem e o registro fica como cancelado.
+  const cancelTransfer = async (record: OperationRecord) => {
+    const motivo = await prompt({ title: 'Cancelar transferência', description: `${formatValue(record.valor, 'currency')} de ${String(record.origem)} para ${String(record.destino)}, em ${formatValue(record.data, 'date')}. O valor volta para a conta de origem.`,
+      inputLabel: 'Motivo', defaultValue: '', type: 'text', minimumLength: 3, maximum: 300, confirmLabel: 'Cancelar transferência', destructive: true })
+    if (!motivo) return
+    setError(''); setSuccess('')
     try {
-      const response = await fetch('/api/erp/bancos/importar-ofx', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accountId: ofxAccountId, fileName: ofxFile.name, content: await ofxFile.text() }),
-      })
-      const result = await parseResponse<{ imported?: number; ignored?: number; aviso?: string }>(response)
-      setSuccess(`${result.imported || 0} transação(ões) importada(s); ${result.ignored || 0} ignorada(s).`)
-      setWarning(result.aviso || '')
-      setOfxOpen(false)
-      setOfxFile(null)
+      await parseResponse(await fetch(`/api/erp/transferencias-financeiras/${record.id}/cancelar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ motivo: motivo.trim() }) }))
+      setSuccess('Transferência cancelada.')
       await load()
-      await onChanged?.()
-    } catch (importError) {
-      setError(importError instanceof Error ? importError.message : 'Não foi possível importar o OFX.')
-    } finally { setSaving(false) }
+    } catch (cancelError) { setError(cancelError instanceof Error ? cancelError.message : 'Não foi possível cancelar a transferência.') }
   }
 
   const exportUrl = `/api/erp/operacoes/${encodeURIComponent(config.resource)}?format=csv&query=${encodeURIComponent(deferredQuery)}${Object.entries(config.fixedFilters ?? {}).map(([key, value]) => `&filter.${key}=${encodeURIComponent(value)}`).join('')}`
@@ -349,7 +347,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
       { label: 'Transferência', onClick: () => router.push('/erp/estoque/transferencias') },
     ] : []),
     ...(config.processAction && canCreate ? [{ label: config.processAction.label, icon: <Play className="size-4" />, onClick: () => void process(), disabled: saving }] : []),
-    ...(config.moduleId === 'conciliacao-bancaria' ? [{ label: 'Importar OFX', icon: <Upload className="size-4" />, onClick: () => { setError(''); setOfxOpen(true) } }] : []),
+    ...(config.moduleId === 'conciliacao-bancaria' ? [{ label: 'Importar extrato', icon: <Upload className="size-4" />, onClick: () => { setError(''); setOfxOpen(true) } }] : []),
     { label: 'Exportar', icon: <Download className="size-4" />, onClick: () => { const link = document.createElement('a'); link.href = exportUrl; link.download = ''; link.click() } },
     ...(isSalesWorkspace ? [{ label: 'Imprimir', onClick: () => window.print() }] : []),
   ]
@@ -401,6 +399,8 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
                     config.resource === 'contratos' && { label: 'Ver contrato', onClick: () => setContractId(String(record.id)) },
                     config.resource === 'inventarios' && { label: 'Continuar contagem', disabled: String(record.status) !== 'em_contagem' || !access.can('erp.estoque.ajustar'), onClick: () => void continueCount(record) },
                     config.rowAction && { label: config.rowAction.label, disabled: String(record.status) !== 'pendente' || !access.can(getErpOperationCapability(config.rowAction.resource, true)), onClick: () => openRowAction(record) },
+                    config.resource === 'transferencias-financeiras' && { label: 'Cancelar transferência', destructive: true, disabled: String(record.status) !== 'concluida' || record.repasse_cartao === true || !canCreate, onClick: () => void cancelTransfer(record) },
+                    ...(rowActions?.(record) ?? []),
                   ]} /></TableCell> : null}
                 </TableRow>
               )) : <TableRow><TableCell colSpan={config.columns.length + (hasRowActions ? 1 : 0)} className="h-32 text-center text-sm text-gray-500">Nenhum registro encontrado.</TableCell></TableRow>}
@@ -443,17 +443,11 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
       {movementOpen ? <StockMovementForm open={movementOpen} onOpenChange={setMovementOpen} canMove={access.can('erp.estoque.movimentar')} canAdjust={access.can('erp.estoque.ajustar')}
         onSaved={() => { setSuccess('Movimentação registrada.'); void load(); void onChanged?.() }} /> : null}
 
-      <Dialog open={ofxOpen} onOpenChange={setOfxOpen}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader><DialogTitle>Importar extrato OFX</DialogTitle><DialogDescription>Transações repetidas são identificadas automaticamente pelo banco e pelo arquivo.</DialogDescription></DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="space-y-2"><Label htmlFor="ofx-account">Conta financeira *</Label><AsyncCatalogSelect resource={config.resource} source="accounts" value={ofxAccountId} onChange={setOfxAccountId} required /></div>
-            <div className="space-y-2"><Label htmlFor="ofx-file">Arquivo OFX *</Label><Input id="ofx-file" type="file" accept=".ofx,application/x-ofx" onChange={(event) => setOfxFile(event.target.files?.[0] || null)} /></div>
-            {error ? <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div> : null}
-          </div>
-          <DialogFooter><Button variant="outline" onClick={() => setOfxOpen(false)} disabled={saving}>Cancelar</Button><Button onClick={() => void importOfx()} disabled={saving}>{saving ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}Importar</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {ofxOpen ? <BankImportDialog onClose={() => setOfxOpen(false)} onDone={result => {
+        const { message, warning: attention } = importMessages(result)
+        setOfxOpen(false); setSuccess(message); setWarning(attention || '')
+        void load(); void onChanged?.()
+      }} /> : null}
     {contractOpen ? <ContractForm tipo={config.moduleId === 'contratos-produtos' ? 'produto' : 'servico'} open onOpenChange={setContractOpen} onSaved={async () => { setSuccess('Contrato salvo.'); await load() }} /> : null}
   </div>
   )

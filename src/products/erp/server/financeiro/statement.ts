@@ -14,10 +14,12 @@ function sideSql(side: 'receber' | 'pagar') {
       parcelas.id::text AS parcela_id, contas.id::text AS conta_id, parcelas.numero_parcela, parcelas.data_vencimento AS data,
       contas.descricao, COALESCE(categorias.nome, '') AS categoria, entidades.nome AS entidade,
       parcelas.conta_financeira_id::text AS conta_financeira_id, COALESCE(financeiras.nome, '') AS conta_financeira,
-      composicao.valor, composicao.dinheiro AS realizado, composicao.saldo,
+      -- Parcela renegociada: o que foi recebido ou pago antes do acordo continua; o resto está nas parcelas novas.
+      CASE WHEN composicao.transferido > 0 THEN composicao.dinheiro + composicao.credito ELSE composicao.valor END AS valor,
+      composicao.dinheiro AS realizado, composicao.saldo,
       CASE
         WHEN contas.status = 'cancelado' OR parcelas.status = 'cancelado' THEN 'cancelado'
-        WHEN composicao.transferido > 0 THEN 'renegociado'
+        WHEN composicao.transferido > 0 AND composicao.dinheiro + composicao.credito = 0 THEN 'renegociado'
         WHEN composicao.saldo = 0 THEN 'pago'
         WHEN parcelas.data_vencimento < ${ERP_TODAY_SQL} THEN 'vencido'
         WHEN composicao.dinheiro + composicao.credito > 0 THEN 'parcial'
@@ -42,7 +44,7 @@ export async function listStatement(tenantId: number, input: { query?: string; f
   const accounts = String(f.conta_financeira_id ?? '').split(',').filter(id => /^\d+$/.test(id))
   const kinds = String(f.tipo ?? '').split(',').filter(kind => kind === 'receita' || kind === 'despesa')
   const query = String(input.query ?? '').trim()
-  // Cancelados e renegociados não entram no extrato (não são movimento a receber/pagar).
+  // Cancelados e renegociados sem nada recebido não entram no extrato (não são movimento a receber/pagar).
   const above = [
     ` AND status NOT IN ('cancelado', 'renegociado')`,
     start ? ` AND data >= $${params.push(start)}` : '',

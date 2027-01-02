@@ -20,9 +20,11 @@ import { applyLaunchRules } from '@/products/erp/server/financeiro/bankRules'
       content: String(body.content || ''),
       format: body.format,
       mapping: body.mapping,
+      confirmAccount: body.confirmAccount,
+      lookalikes: body.lookalikes,
     })
     // Regras de lançamento: tarifas, IOF, rendimentos etc. viram títulos pagos e conciliados.
-    const rules = result.reused || body.applyRules === false ? { lancadas: 0, falhas: [] } : await applyLaunchRules({ tenantId: tenant.tenantId, actorId: tenant.sharedUserId, importId: Number(result.id) })
+    const rules = result.reused || body.applyRules === false ? { lancadas: 0, falhas: [], para_conciliar: [] } : await applyLaunchRules({ tenantId: tenant.tenantId, actorId: tenant.sharedUserId, importId: Number(result.id) })
     return NextResponse.json({ ...result, regras: rules }, { status: result.reused ? 200 : 201 })
   } catch (error) {
     return erpFailureResponse(error)

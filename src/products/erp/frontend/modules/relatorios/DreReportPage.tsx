@@ -201,16 +201,17 @@ const SPECIAL_LINES: Record<string, 'devolucoes' | 'receber' | 'pagar' | undefin
 
 function EntriesDialog({ title, query, onClose }: { title: string; query: string; onClose: () => void }) {
   const [entries, setEntries] = useState<Entry[] | null>(null)
+  const [summary, setSummary] = useState({ total: 0, soma: 0 })
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
     let active = true
     const controller = new AbortController()
-    void fetch(`/api/erp/relatorios/dre?${query}`, { cache: 'no-store', signal: controller.signal }).then(response => parseErpResponse<{ records: Entry[] }>(response))
-      .then(body => { if (active) setEntries(body.records) })
+    void fetch(`/api/erp/relatorios/dre?${query}`, { cache: 'no-store', signal: controller.signal }).then(response => parseErpResponse<{ records: Entry[]; total: number; soma: number }>(response))
+      .then(body => { if (active) { setEntries(body.records); setSummary({ total: body.total, soma: body.soma }) } })
       .catch(loadError => { if (active) { setEntries([]); setError(loadError instanceof Error ? loadError.message : 'Não foi possível carregar os lançamentos.') } })
     return () => { active = false; controller.abort() }
   }, [query])
-  const total = (entries || []).reduce((sum, entry) => sum + Number(entry.valor), 0)
+  const cut = summary.total > (entries?.length ?? 0)
   return <Dialog open onOpenChange={value => { if (!value) onClose() }}><DialogContent className="max-h-[88vh] max-w-3xl overflow-y-auto">
     <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
     {error ? <p className="text-sm text-rose-700">{error}</p> : null}
@@ -224,7 +225,7 @@ function EntriesDialog({ title, query, onClose }: { title: string; query: string
             <TableCell>{entry.pessoa || '—'}</TableCell>
             <TableCell className={`text-right tabular-nums ${tone(Number(entry.valor))}`}>{money(Number(entry.valor))}</TableCell>
           </TableRow>)}
-        {entries.length ? <TableRow className="bg-[#fbfbfa]"><TableCell colSpan={3} className="font-medium">Total{entries.length >= 300 ? ' (primeiros 300 lançamentos)' : ''}</TableCell><TableCell className="text-right font-semibold tabular-nums">{money(total)}</TableCell></TableRow> : null}
+        {entries.length ? <TableRow className="bg-[#fbfbfa]"><TableCell colSpan={3} className="font-medium">Total{cut ? ` dos ${summary.total} lançamentos (a lista mostra os primeiros ${entries.length}; escolha um período menor para ver todos)` : ''}</TableCell><TableCell className="text-right font-semibold tabular-nums">{money(summary.soma)}</TableCell></TableRow> : null}
       </TableBody>
     </Table>}
   </DialogContent></Dialog>

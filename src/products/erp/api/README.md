@@ -172,8 +172,11 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/aprovacoes/[id]` | POST | session | 0.0625 MiB | `erp.configuracoes.gerenciar` |
 | `/api/erp/aprovacoes` | GET, PUT | session | 0.0625 MiB | `erp.compras.visualizar`, `erp.configuracoes.gerenciar`, `erp.financeiro.visualizar`, `erp.vendas.visualizar` |
 | `/api/erp/automacoes` | GET, POST | session | 1 MiB | `erp.configuracoes.gerenciar` |
+| `/api/erp/bancos/importacoes/[id]/desfazer` | POST | session | 1 MiB | `erp.financeiro.gerenciar` |
+| `/api/erp/bancos/importacoes` | GET | session | 1 MiB | `erp.financeiro.visualizar` |
 | `/api/erp/bancos/importar-ofx` | POST | session | 4 MiB | `erp.financeiro.gerenciar` |
 | `/api/erp/cartoes-corporativos/[id]` | PUT | session | 0.0625 MiB | `erp.financeiro.gerenciar` |
+| `/api/erp/cartoes-corporativos/faturas/[id]/reabrir` | POST | session | 0.0625 MiB | `erp.financeiro.gerenciar` |
 | `/api/erp/cartoes-corporativos/faturas/[id]` | PATCH | session | 0.0625 MiB | `erp.financeiro.gerenciar` |
 | `/api/erp/cartoes-corporativos/faturas` | POST | session | 0.0625 MiB | `erp.financeiro.gerenciar` |
 | `/api/erp/cartoes-corporativos/importar` | POST | session | 2.384185791015625 MiB | `erp.financeiro.gerenciar` |
@@ -322,6 +325,7 @@ Para adicionar uma operação: crie/estenda a regra em `server`, reutilize contr
 | `/api/erp/tabelas-preco` | GET, POST | session | 1 MiB | `erp.cadastros.gerenciar`, `erp.cadastros.visualizar` |
 | `/api/erp/titulos/[side]/[id]` | GET, PATCH, DELETE | session | 1 MiB | `erp.financeiro.gerenciar`, `erp.financeiro.visualizar` |
 | `/api/erp/titulos/[side]` | GET, POST | session | 1 MiB | `erp.financeiro.gerenciar`, `erp.financeiro.visualizar` |
+| `/api/erp/transferencias-financeiras/[id]/cancelar` | POST | session | 1 MiB | `erp.financeiro.gerenciar` |
 | `/api/erp/unidades-medida/[id]` | PATCH | session | 1 MiB | `erp.cadastros.gerenciar` |
 | `/api/erp/unidades-medida` | GET, POST | session | 1 MiB | `erp.cadastros.gerenciar`, `erp.cadastros.visualizar` |
 | `/api/erp/vendas/[id]/atender-parcial` | POST | session | 1 MiB | `erp.vendas.gerenciar` |

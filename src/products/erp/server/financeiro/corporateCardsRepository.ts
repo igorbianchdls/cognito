@@ -11,6 +11,7 @@ import { exigirRegra } from '../core/exigirRegra'
 import { erpToday } from '../core/businessDate'
 import { validarFechamentoFatura } from '../../regras/contas-bancarias'
 import { createManualPayableRecord } from './receivablesPayablesRepository'
+import { changeManualFinancialTitle, releaseCardInvoice } from '../core/crudRepository'
 import { parseCsvTransactions, parseOfxTransactions, type CsvMapping } from './bankImportRepository'
 
 type Row = Record<string, unknown>
@@ -247,4 +248,21 @@ export async function checkCardInvoice(company: number, actor: number, invoiceId
   const [row] = await runQuery<Row>('UPDATE erp.cartoes_faturas SET total_banco = $3 WHERE empresa_id = $1 AND id = $2 AND status <> \'cancelada\' RETURNING id, total', [company, invoiceId, totalBank])
   if (!row) throw new ErpDomainError('NOT_FOUND', 'Fatura não encontrada.', 404)
   return { id: String(row.id), diferenca: totalBank == null ? null : round(totalBank - Number(row.total)) }
+}
+
+/**
+ * CB-25: reabre a fatura fechada: exclui a conta a pagar dela e solta as compras, que podem ser corrigidas antes de fechar de
+ * novo. Com pagamento em vigor, a exclusão é recusada (estorne antes). Serve também à fatura cuja conta já tinha sido excluída.
+ */
+export async function reopenCardInvoice(company: number, actor: number, invoiceId: number) {
+  context(company, actor)
+  return withTransaction(async client => {
+    const invoice = (await client.query(`SELECT f.id, f.conta_pagar_id, cp.id AS conta FROM erp.cartoes_faturas f
+      LEFT JOIN erp.contas_pagar cp ON cp.empresa_id = f.empresa_id AND cp.id = f.conta_pagar_id AND cp.excluido_em IS NULL AND cp.status <> 'cancelado'
+      WHERE f.empresa_id = $1 AND f.id = $2 AND f.status <> 'cancelada' FOR UPDATE OF f`, [company, invoiceId])).rows[0] as Row | undefined
+    if (!invoice) throw new ErpDomainError('NOT_FOUND', 'Fatura não encontrada ou já reaberta.', 404)
+    if (invoice.conta != null) await changeManualFinancialTitle(client, company, actor, 'pagar', Number(invoice.conta), { motivo: 'Fatura do cartão reaberta' }, true, 'api')
+    else await releaseCardInvoice(client, company, invoiceId)
+    return { id: String(invoiceId), reaberta: true }
+  })
 }

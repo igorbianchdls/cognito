@@ -1,4 +1,4 @@
-import { runQuery, runWithErpTransactionClient, withTransaction } from '@/lib/postgres'
+import { runQuery, runWithErpTransactionClient, withTransaction, type SQLClient } from '@/lib/postgres'
 import { ErpDomainError } from '@/products/erp/shared/erpErrors'
 import { createManualFinancialTitle } from '../core/crudRepository'
 import { createManagementOperation } from '../core/operationsRepository'
@@ -55,17 +55,24 @@ export async function applyLaunchRules(input: Actor & { importId?: number; accou
   const rules = await runQuery<Rule>(
     `SELECT id::text, conta_financeira_id::text, nome, descricao_contem, tipo_transacao, categoria_id::text, entidade_id::text
      FROM erp.regras_lancamento_bancario WHERE empresa_id = $1 AND ativo AND excluido_em IS NULL ORDER BY length(descricao_contem) DESC, id`, [input.tenantId])
-  if (!rules.length) return { lancadas: 0, falhas: [] as Array<{ transacao_id: string; motivo: string }> }
-  const transactions = await runQuery<{ id: string; conta_financeira_id: string; data: string; tipo: 'credito' | 'debito'; valor: string; descricao: string }>(
+  type Note = { transacao_id: string; motivo: string }
+  const failures: Note[] = [], toReconcile: Note[] = []
+  if (!rules.length) return { lancadas: 0, falhas: failures, para_conciliar: toReconcile }
+  const toleranceDays = await runQuery<{ conta: string | null; dias: number }>(
+    'SELECT conta_financeira_id::text AS conta, tolerancia_dias AS dias FROM erp.regras_conciliacao_bancaria WHERE empresa_id = $1 AND ativo AND excluido_em IS NULL', [input.tenantId])
+  const daysFor = (account: string) => Number((toleranceDays.find(item => item.conta === account) ?? toleranceDays.find(item => !item.conta))?.dias ?? 5)
+  // Lê as pendentes em páginas: as que nenhuma regra alcança não podem esconder as mais novas.
+  const page = (after: { data: string; id: string } | null) => runQuery<{ id: string; conta_financeira_id: string; data: string; tipo: 'credito' | 'debito'; valor: string; descricao: string }>(
     `SELECT t.id::text, t.conta_financeira_id::text, t.data_transacao::text AS data, t.tipo, t.valor::text, t.descricao
      FROM erp.transacoes_bancarias t
      WHERE t.empresa_id = $1 AND t.status = 'pendente' AND t.excluido_em IS NULL
        AND ($2::bigint IS NULL OR t.importacao_bancaria_id = $2) AND ($3::bigint IS NULL OR t.conta_financeira_id = $3)
        AND NOT EXISTS (SELECT 1 FROM erp.conciliacoes_bancarias_itens i WHERE i.empresa_id = t.empresa_id AND i.transacao_bancaria_id = t.id AND i.desfeito_em IS NULL)
-     ORDER BY t.data_transacao, t.id LIMIT 2000`, [input.tenantId, input.importId ?? null, input.accountId ?? null])
+       AND ($4::date IS NULL OR (t.data_transacao, t.id) > ($4::date, $5::bigint))
+     ORDER BY t.data_transacao, t.id LIMIT 2000`, [input.tenantId, input.importId ?? null, input.accountId ?? null, after?.data ?? null, after?.id ?? null])
   let launched = 0
-  const failures: Array<{ transacao_id: string; motivo: string }> = []
-  for (const transaction of transactions) {
+  const claimed: string[] = []
+  for (let batch = await page(null); batch.length; batch = batch.length < 2000 ? [] : await page(batch[batch.length - 1])) for (const transaction of batch) {
     const description = transaction.descricao.toLowerCase()
     const rule = rules.find(item => item.tipo_transacao === transaction.tipo && (!item.conta_financeira_id || item.conta_financeira_id === transaction.conta_financeira_id)
       && description.includes(item.descricao_contem.toLowerCase()))
@@ -98,6 +105,13 @@ export async function applyLaunchRules(input: Actor & { importId?: number; accou
            LEFT JOIN erp.pagamentos p ON p.empresa_id = pp.empresa_id AND p.conta_${side}_parcela_id = pp.id AND p.estornado_em IS NULL AND p.estorno_de_pagamento_id IS NULL AND p.excluido_em IS NULL
            WHERE c.empresa_id = $1 AND (c.chave_idempotencia = $2 OR starts_with(c.chave_idempotencia, $2 || ':')) AND c.excluido_em IS NULL AND c.status <> 'cancelado'
            ORDER BY c.id DESC LIMIT 1`, [input.tenantId, base])).rows[0] : undefined
+        // CB-48: dinheiro já registrado à mão nesta conta (baixa, adiantamento ou transferência) não é lançado de novo; a linha espera a conciliação.
+        const known = previous ? null : await existingMovement(client, input.tenantId, transaction, daysFor(transaction.conta_financeira_id), claimed)
+        if (known) {
+          claimed.push(known.chave)
+          toReconcile.push({ transacao_id: transaction.id, motivo: `"${transaction.descricao.slice(0, 40)}" de ${reais(value)} já tem ${known.descricao} registrado em ${dia(known.data)}. Concilie a linha com ele em vez de lançar outra vez.` })
+          return false
+        }
         if (previous?.pagamento_id) { await reconcile(previous.pagamento_id); return true }
         const titleId = previous ? null : Number(await createManualFinancialTitle(client, input.tenantId, input.actorId, side, {
           [side === 'pagar' ? 'fornecedor_id' : 'cliente_id']: Number(rule.entidade_id), descricao: transaction.descricao.slice(0, 200),
@@ -117,7 +131,33 @@ export async function applyLaunchRules(input: Actor & { importId?: number; accou
       failures.push({ transacao_id: transaction.id, motivo: error instanceof Error ? error.message : 'Falha ao lançar.' })
     }
   }
-  return { lancadas: launched, falhas: failures }
+  return { lancadas: launched, falhas: failures, para_conciliar: toReconcile }
+}
+
+const reais = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+const dia = (date: string) => date.split('-').reverse().join('/')
+
+/** Movimento já registrado na conta, com o mesmo sentido e valor e ainda sem extrato, perto da data da linha. */
+async function existingMovement(client: SQLClient, tenantId: number, line: { conta_financeira_id: string; data: string; tipo: 'credito' | 'debito'; valor: string }, days: number, claimed: string[]) {
+  const { rows: [found] } = await client.query(
+    `SELECT * FROM (
+       SELECT 'p' || p.id AS chave, p.data_pagamento AS data, (CASE WHEN p.tipo = 'receber' THEN 'recebimento' ELSE 'pagamento' END) AS descricao
+       FROM erp.pagamentos p WHERE p.empresa_id = $1 AND p.conta_financeira_id = $2 AND p.tipo = (CASE WHEN $3 = 'credito' THEN 'receber' ELSE 'pagar' END) AND p.valor_liquido = $4::numeric
+         AND p.estornado_em IS NULL AND p.estorno_de_pagamento_id IS NULL AND p.excluido_em IS NULL
+         AND NOT EXISTS (SELECT 1 FROM erp.conciliacoes_bancarias_itens i WHERE i.empresa_id = p.empresa_id AND i.pagamento_id = p.id AND i.desfeito_em IS NULL)
+       UNION ALL
+       SELECT 'a' || a.id, a.data_movimento, 'adiantamento' FROM erp.adiantamentos a
+       WHERE a.empresa_id = $1 AND a.conta_financeira_id = $2 AND a.valor = $4::numeric AND a.tipo <> 'reversao' AND ((a.lado = 'receber') = (a.tipo = 'constituicao')) = ($3 = 'credito')
+         AND NOT EXISTS (SELECT 1 FROM erp.adiantamentos r WHERE r.empresa_id = a.empresa_id AND r.reversao_de_id = a.id)
+         AND NOT EXISTS (SELECT 1 FROM erp.conciliacoes_bancarias_itens i WHERE i.empresa_id = a.empresa_id AND i.adiantamento_id = a.id AND i.desfeito_em IS NULL)
+       UNION ALL
+       SELECT 't' || t.id, t.data_transferencia, 'transferência' FROM erp.transferencias_financeiras t
+       WHERE t.empresa_id = $1 AND (CASE WHEN $3 = 'credito' THEN t.conta_destino_id ELSE t.conta_origem_id END) = $2 AND t.valor = $4::numeric AND t.status = 'concluida' AND t.excluido_em IS NULL
+         AND NOT EXISTS (SELECT 1 FROM erp.conciliacoes_bancarias_itens i JOIN erp.transacoes_bancarias x ON x.empresa_id = i.empresa_id AND x.id = i.transacao_bancaria_id
+           WHERE i.empresa_id = t.empresa_id AND i.transferencia_financeira_id = t.id AND i.desfeito_em IS NULL AND x.conta_financeira_id = $2)
+     ) m WHERE abs(m.data - $5::date) <= $6::int AND NOT (m.chave = ANY($7::text[])) ORDER BY abs(m.data - $5::date), m.chave LIMIT 1`,
+    [tenantId, line.conta_financeira_id, line.tipo, line.valor, line.data, days, claimed])
+  return found ? { chave: String(found.chave), descricao: String(found.descricao), data: found.data instanceof Date ? found.data.toISOString().slice(0, 10) : String(found.data).slice(0, 10) } : null
 }
 
 // Movimentos de dinheiro de uma conta ($1 empresa, $2 conta): pagamentos e estornos, transferências e adiantamentos.
@@ -151,12 +191,12 @@ export async function bankBalanceCheck(tenantId: number, accountId: number) {
     `WITH conta AS (SELECT id, nome, saldo_inicial, data_saldo_inicial FROM erp.contas_financeiras WHERE empresa_id = $1 AND id = $2 AND excluido_em IS NULL),
      extrato AS (
        SELECT saldo, data FROM (
-         SELECT i.saldo_extrato AS saldo, i.saldo_extrato_data AS data, i.criado_em FROM erp.importacoes_bancarias i
+         SELECT i.saldo_extrato AS saldo, i.saldo_extrato_data AS data, i.criado_em, 0 AS ordem, i.id FROM erp.importacoes_bancarias i
          WHERE i.empresa_id = $1 AND i.conta_financeira_id = $2 AND i.saldo_extrato IS NOT NULL
          UNION ALL
-         SELECT t.saldo_apos, t.data_transacao, t.criado_em FROM erp.transacoes_bancarias t
+         SELECT t.saldo_apos, t.data_transacao, t.criado_em, 1, t.id FROM erp.transacoes_bancarias t
          WHERE t.empresa_id = $1 AND t.conta_financeira_id = $2 AND t.saldo_apos IS NOT NULL AND t.excluido_em IS NULL
-       ) s ORDER BY data DESC, criado_em DESC LIMIT 1),
+       ) s ORDER BY data DESC, criado_em DESC, ordem, id DESC LIMIT 1),
      movimentos AS (${MOVIMENTOS_DA_CONTA_SQL}),
      pendentes AS (
        SELECT t.data_transacao FROM erp.transacoes_bancarias t

@@ -166,17 +166,25 @@ export async function dreReport(tenantId: number, input: { inicio: string; fim: 
 }
 
 // Lançamentos de uma categoria (e das subcategorias dela) no período, para o detalhamento da DRE.
-export async function dreEntries(tenantId: number, input: { inicio: string; fim: string; visao?: string; categoriaId?: number | null; devolucoes?: boolean; baixas?: 'receber' | 'pagar' | null }) {
+/** Lançamentos mostrados de uma vez; o total e a soma são sempre da linha inteira, para conferir com a DRE. */
+const ENTRIES_LIMIT = 1000
+export async function dreEntries(tenantId: number, input: Parameters<typeof entryRows>[1]) {
+  const rows = await entryRows(tenantId, input)
+  return { records: rows.map(({ __total, __soma, ...row }) => row), total: Number(rows[0]?.__total || 0), soma: Number(rows[0]?.__soma || 0), limite: ENTRIES_LIMIT }
+}
+const COUNTED = (sql: string, order: string) => `SELECT lista.*, count(*) OVER ()::int AS __total, sum(valor) OVER ()::text AS __soma FROM (${sql}) lista ORDER BY ${order} LIMIT ${ENTRIES_LIMIT}`
+
+async function entryRows(tenantId: number, input: { inicio: string; fim: string; visao?: string; categoriaId?: number | null; devolucoes?: boolean; baixas?: 'receber' | 'pagar' | null }) {
   const view: DreView = input.visao === 'caixa' ? 'caixa' : 'competencia'
   if (!erpDateSchema.safeParse(input.inicio).success || !erpDateSchema.safeParse(input.fim).success || input.inicio > input.fim)
     throw new ErpDomainError('VALIDATION_ERROR', 'Informe um período válido.', 422)
   const params = [tenantId, input.inicio, input.fim, input.categoriaId ?? null]
-  if (input.devolucoes) return runQuery(
+  if (input.devolucoes) return runQuery<Record<string, unknown>>(COUNTED(
     `SELECT d.data_devolucao::text AS data, 'Devolução ' || d.numero AS descricao, e.nome AS pessoa, -d.valor_total AS valor, 'devolucao' AS origem, d.id::text AS id
      FROM erp.devolucoes d JOIN erp.entidades e ON e.empresa_id = d.empresa_id AND e.id = d.cliente_id
-     WHERE d.empresa_id = $1 AND d.data_devolucao BETWEEN $2::date AND $3::date ORDER BY d.data_devolucao, d.id LIMIT 300`, params.slice(0, 3))
+     WHERE d.empresa_id = $1 AND d.data_devolucao BETWEEN $2::date AND $3::date`, 'data, id'), params.slice(0, 3))
   // Diferença entre o dinheiro e o valor abatido do título em cada baixa (CO-07).
-  if (input.baixas) return runQuery(
+  if (input.baixas) return runQuery<Record<string, unknown>>(COUNTED(
     `SELECT j.data::text AS data, coalesce(cr.descricao, cp.descricao) AS descricao, coalesce(cli.nome, forn.nome) AS pessoa,
        (CASE WHEN j.lado = 'receber' THEN j.valor ELSE -j.valor END)::numeric(18,2) AS valor,
        CASE WHEN j.estorno THEN 'estorno' ELSE j.lado END AS origem, coalesce(cr.id, cp.id)::text AS id
@@ -187,13 +195,13 @@ export async function dreEntries(tenantId: number, input: { inicio: string; fim:
      LEFT JOIN erp.contas_pagar_parcelas pp ON j.lado = 'pagar' AND pp.empresa_id = $1 AND pp.id = j.parcela_id
      LEFT JOIN erp.contas_pagar cp ON cp.empresa_id = pp.empresa_id AND cp.id = pp.conta_pagar_id
      LEFT JOIN erp.entidades forn ON forn.empresa_id = $1 AND forn.id = cp.fornecedor_id
-     WHERE j.lado = $4 ORDER BY j.data, j.id LIMIT 300`, [...params.slice(0, 3), input.baixas])
+     WHERE j.lado = $4`, 'data, id'), [...params.slice(0, 3), input.baixas])
   // Categoria pedida e subcategorias dela; sem categoria ($4 nulo) = lançamentos sem categoria.
   const inCategory = (column: string) => `(CASE WHEN $4::bigint IS NULL THEN ${column} IS NULL ELSE ${column} IN (
     SELECT id FROM erp.categorias WHERE empresa_id = $1 AND (id = $4 OR categoria_pai_id = $4)) END)`
-  if (view === 'caixa') return runQuery(
+  if (view === 'caixa') return runQuery<Record<string, unknown>>(
     `${cashAllocationSql}
-     SELECT a.data_pagamento::text AS data, coalesce(cr.descricao, cp.descricao) AS descricao, coalesce(cli.nome, forn.nome) AS pessoa,
+     ${COUNTED(`SELECT a.data_pagamento::text AS data, coalesce(cr.descricao, cp.descricao) AS descricao, coalesce(cli.nome, forn.nome) AS pessoa,
        (a.amount * a.signal * CASE WHEN a.tipo = 'receber' THEN 1 ELSE -1 END)::numeric(18,2) AS valor,
        CASE WHEN a.signal < 0 THEN 'estorno' ELSE a.tipo END AS origem, coalesce(cr.id, cp.id)::text AS id
      FROM allocated a JOIN erp.pagamentos p ON p.empresa_id = $1 AND p.id = a.id
@@ -203,12 +211,11 @@ export async function dreEntries(tenantId: number, input: { inicio: string; fim:
      LEFT JOIN erp.contas_pagar_parcelas pp ON pp.empresa_id = p.empresa_id AND pp.id = p.conta_pagar_parcela_id
      LEFT JOIN erp.contas_pagar cp ON cp.empresa_id = pp.empresa_id AND cp.id = pp.conta_pagar_id
      LEFT JOIN erp.entidades forn ON forn.empresa_id = cp.empresa_id AND forn.id = cp.fornecedor_id
-     WHERE ${inCategory('a.categoria_id')} AND a.amount <> 0
-     ORDER BY a.data_pagamento, a.id LIMIT 300`, params)
-  return runQuery(
+     WHERE ${inCategory('a.categoria_id')} AND a.amount <> 0`, 'data, id')}`, params)
+  return runQuery<Record<string, unknown>>(
     `${accrualAllocationSql()}, detalhe AS (
        SELECT lado, id, data_competencia AS data, categoria_id, valor - estoque AS valor FROM partes WHERE valor <> estoque)
-     SELECT d.data::text AS data, coalesce(cr.descricao, cp.descricao) AS descricao, coalesce(cli.nome, forn.nome) AS pessoa,
+     ${COUNTED(`SELECT d.data::text AS data, coalesce(cr.descricao, cp.descricao) AS descricao, coalesce(cli.nome, forn.nome) AS pessoa,
        (CASE WHEN d.lado = 'receber' THEN d.valor ELSE -d.valor END)::numeric(18,2) AS valor, d.lado AS origem, d.id::text AS id
      FROM detalhe d
      LEFT JOIN erp.contas_receber cr ON d.lado = 'receber' AND cr.empresa_id = $1 AND cr.id = d.id
@@ -216,7 +223,12 @@ export async function dreEntries(tenantId: number, input: { inicio: string; fim:
      LEFT JOIN erp.contas_pagar cp ON d.lado = 'pagar' AND cp.empresa_id = $1 AND cp.id = d.id
      LEFT JOIN erp.entidades forn ON forn.empresa_id = $1 AND forn.id = cp.fornecedor_id
      WHERE ${inCategory('d.categoria_id')}
-     ORDER BY d.data, d.id LIMIT 300`, params)
+     UNION ALL
+     -- Encargos e descontos de renegociação entram na DRE pela data do acordo; aqui aparecem com o número dele.
+     SELECT a.data_acordo::text, CASE WHEN a.encargos >= a.desconto THEN 'Encargos' ELSE 'Desconto' END || ' da renegociação ' || a.numero, e.nome,
+       ((a.encargos - a.desconto) * CASE WHEN a.lado = 'receber' THEN 1 ELSE -1 END)::numeric(18,2), 'renegociacao', a.id::text
+     FROM erp.renegociacoes a JOIN erp.entidades e ON e.empresa_id = a.empresa_id AND e.id = a.entidade_id
+     WHERE a.empresa_id = $1 AND a.status = 'efetivada' AND a.data_acordo BETWEEN $2::date AND $3::date AND a.encargos <> a.desconto AND ${inCategory('a.categoria_ajuste_id')}`, 'data, id')}`, params)
 }
 
 // Versão para o chat: uma linha por grupo e subtotal, na ordem da DRE, com % sobre a receita líquida.

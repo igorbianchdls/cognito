@@ -1,4 +1,5 @@
-import { CARD_TRANSFER_TOLERANCE, undoLinks } from "@/products/erp/server/financeiro/reconciliationLinks";
+import { undoLinks } from "@/products/erp/server/financeiro/reconciliationLinks";
+import { revertDifferences } from "@/products/erp/server/financeiro/settlementDifference";
 import { serviceOrderKpiAggregates, serviceOrderKpiClause } from '../core/listKpis'
 import { takeKpis } from '../financeiro/financeKpis'
 import { validarAcaoOrcamento, validarConversaoOrcamento, situacaoAposAcaoOrcamento } from '../../regras/vendas';
@@ -1047,92 +1048,20 @@ export async function saveReconciliationRule(
   return result[0];
 }
 
-type ReconciliationCandidate = {
-  transacao_id: string; pagamento_id: string | null; adiantamento_id: string | null; transferencia_id: string | null
-  data: unknown; descricao: string; valor: unknown; data_pagamento: unknown; valor_liquido: unknown
-  diferenca_valor: unknown; diferenca_dias: number; repasse: boolean; sentido: string
-}
-
-/**
- * CB-31: cada linha pendente do extrato com o movimento mais parecido da mesma conta e do mesmo sentido: recebimento,
- * pagamento, adiantamento, transferência ou repasse previsto do cartão. Um movimento é sugerido para uma linha só, e a
- * sugestão é segura quando não há outro par igualmente bom, nem para a linha nem para o movimento.
- */
-export async function suggestBankReconciliations(tenantId: number) {
-  const candidates = await runQuery<ReconciliationCandidate>(
-    `WITH linhas AS (
-       SELECT t.id, t.conta_financeira_id, t.tipo, t.data_transacao, t.descricao, t.valor,
-         t.valor - coalesce((SELECT sum(i.valor_conciliado) FROM erp.conciliacoes_bancarias_itens i WHERE i.empresa_id = t.empresa_id AND i.transacao_bancaria_id = t.id AND i.desfeito_em IS NULL), 0) AS falta,
-         coalesce(regra.tolerancia_valor, 0) AS tolerancia_valor, coalesce(regra.tolerancia_dias, 5) AS tolerancia_dias
-       FROM erp.transacoes_bancarias t
-       -- Uma regra só por linha: a da conta vale antes da geral.
-       LEFT JOIN LATERAL (SELECT r.tolerancia_valor, r.tolerancia_dias FROM erp.regras_conciliacao_bancaria r
-         WHERE r.empresa_id = t.empresa_id AND (r.conta_financeira_id = t.conta_financeira_id OR r.conta_financeira_id IS NULL) AND r.ativo AND r.excluido_em IS NULL
-         ORDER BY r.conta_financeira_id NULLS LAST, r.id DESC LIMIT 1) regra ON true
-       WHERE t.empresa_id = $1 AND t.status = 'pendente' AND t.excluido_em IS NULL
-     ),
-     movimentos AS (
-       SELECT p.id AS pagamento_id, NULL::bigint AS adiantamento_id, NULL::bigint AS transferencia_id, p.conta_financeira_id,
-         CASE WHEN p.tipo = 'receber' THEN 'credito' ELSE 'debito' END AS tipo, p.data_pagamento AS data, p.valor_liquido AS valor, false AS repasse
-       FROM erp.pagamentos p WHERE p.empresa_id = $1 AND p.excluido_em IS NULL AND p.estornado_em IS NULL AND p.estorno_de_pagamento_id IS NULL AND NOT p.conciliado AND p.valor_liquido > 0
-         AND NOT EXISTS (SELECT 1 FROM erp.conciliacoes_bancarias_itens i WHERE i.empresa_id = p.empresa_id AND i.pagamento_id = p.id AND i.desfeito_em IS NULL)
-       UNION ALL
-       SELECT NULL, a.id, NULL, a.conta_financeira_id, CASE WHEN (a.lado = 'receber') = (a.tipo = 'constituicao') THEN 'credito' ELSE 'debito' END, a.data_movimento, a.valor, false
-       FROM erp.adiantamentos a WHERE a.empresa_id = $1 AND a.tipo <> 'reversao'
-         AND NOT EXISTS (SELECT 1 FROM erp.adiantamentos r WHERE r.empresa_id = a.empresa_id AND r.reversao_de_id = a.id)
-         AND NOT EXISTS (SELECT 1 FROM erp.conciliacoes_bancarias_itens i WHERE i.empresa_id = a.empresa_id AND i.adiantamento_id = a.id AND i.desfeito_em IS NULL)
-       UNION ALL
-       -- A transferência aparece nos dois extratos: saída na origem e entrada no destino.
-       SELECT NULL, NULL, f.id, ponta.conta, ponta.tipo, f.data_transferencia, f.valor, false
-       FROM erp.transferencias_financeiras f CROSS JOIN LATERAL (VALUES (f.conta_origem_id, 'debito'), (f.conta_destino_id, 'credito')) AS ponta(conta, tipo)
-       WHERE f.empresa_id = $1 AND f.status = 'concluida' AND f.pagamento_origem_id IS NULL AND f.excluido_em IS NULL
-         AND NOT EXISTS (SELECT 1 FROM erp.conciliacoes_bancarias_itens i JOIN erp.transacoes_bancarias o ON o.empresa_id = i.empresa_id AND o.id = i.transacao_bancaria_id
-           WHERE i.empresa_id = f.empresa_id AND i.transferencia_financeira_id = f.id AND i.desfeito_em IS NULL AND o.conta_financeira_id = ponta.conta)
-       UNION ALL
-       -- Repasses previstos da maquininha (cartão): crédito no banco de destino perto da data e do valor previstos.
-       SELECT NULL, NULL, f.id, f.conta_destino_id, 'credito', f.data_transferencia, f.valor, true
-       FROM erp.transferencias_financeiras f WHERE f.empresa_id = $1 AND f.status = 'pendente' AND f.pagamento_origem_id IS NOT NULL AND f.excluido_em IS NULL
-     ),
-     pares AS (
-       SELECT l.id AS transacao_id, m.*, l.data_transacao, l.descricao, l.valor AS valor_extrato,
-         abs(l.falta - m.valor) AS diferenca_valor, abs(l.data_transacao - m.data) AS diferenca_dias,
-         row_number() OVER (PARTITION BY l.id ORDER BY abs(l.falta - m.valor), abs(l.data_transacao - m.data), m.repasse, coalesce(m.pagamento_id, m.adiantamento_id, m.transferencia_id)) AS posicao
-       FROM linhas l JOIN movimentos m ON m.conta_financeira_id = l.conta_financeira_id AND m.tipo = l.tipo
-         AND abs(l.falta - m.valor) <= CASE WHEN m.repasse THEN m.valor * $2::numeric ELSE l.tolerancia_valor END
-         AND abs(l.data_transacao - m.data) <= CASE WHEN m.repasse THEN 5 ELSE l.tolerancia_dias END
-         AND (NOT m.repasse OR l.falta = l.valor)
-     )
-     SELECT transacao_id::text, pagamento_id::text, adiantamento_id::text, transferencia_id::text, data_transacao AS data, descricao, valor_extrato AS valor,
-       data AS data_pagamento, valor AS valor_liquido, diferenca_valor, diferenca_dias::int, repasse, tipo AS sentido
-     FROM pares WHERE posicao <= 50
-     ORDER BY diferenca_valor, diferenca_dias, repasse, transacao_id, posicao`,
-    [tenantId, CARD_TRANSFER_TOLERANCE],
-  );
-  const movementKey = (row: ReconciliationCandidate) => row.pagamento_id ? `p${row.pagamento_id}` : row.adiantamento_id ? `a${row.adiantamento_id}`
-    // Na transferência, cada ponta casa com o extrato da sua conta: o sentido da linha separa as duas.
-    : `t${row.transferencia_id}:${row.sentido}`;
-  const quality = (row: ReconciliationCandidate) => `${Number(row.diferenca_valor)}|${row.diferenca_dias}`;
-  const ties = new Map<string, number>();
-  for (const row of candidates) for (const key of [`l${row.transacao_id}|${quality(row)}`, `${movementKey(row)}|${quality(row)}`]) ties.set(key, (ties.get(key) || 0) + 1);
-  const usedLines = new Set<string>(), usedMovements = new Set<string>();
-  const suggestions: Array<Record<string, unknown>> = [];
-  for (const row of candidates) {
-    const movement = movementKey(row);
-    if (usedLines.has(row.transacao_id) || usedMovements.has(movement)) continue;
-    usedLines.add(row.transacao_id); usedMovements.add(movement);
-    const exactValue = Number(row.diferenca_valor) === 0;
-    const unique = ties.get(`l${row.transacao_id}|${quality(row)}`) === 1 && ties.get(`${movement}|${quality(row)}`) === 1;
-    const { repasse, sentido: _sentido, ...fields } = row;
-    suggestions.push({ ...fields,
-      tipo: repasse ? (exactValue ? "repasse" : "repasse_divergente") : exactValue && row.diferenca_dias === 0 ? "exata" : "aproximada",
-      segura: unique && (!repasse || exactValue) });
-  }
-  return suggestions.sort((a, b) => Number(a.transacao_id) - Number(b.transacao_id));
-}
-
 export async function setBankTransactionIgnored(
   input: ActorInput & { transactionId: number; ignored: boolean },
 ) {
+  // CB-36: linha com parte conciliada não pode ser ignorada; o resto do dinheiro ficaria sem explicação.
+  if (input.ignored) {
+    const [partial] = await runQuery<{ ligado: string | null; valor: string }>(
+      `SELECT sum(i.valor_conciliado)::text AS ligado, t.valor::text FROM erp.transacoes_bancarias t
+       LEFT JOIN erp.conciliacoes_bancarias_itens i ON i.empresa_id = t.empresa_id AND i.transacao_bancaria_id = t.id AND i.desfeito_em IS NULL
+       WHERE t.empresa_id = $1 AND t.id = $2 AND t.excluido_em IS NULL GROUP BY t.id`, [input.tenantId, input.transactionId]);
+    if (partial?.ligado != null) {
+      const reais = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+      throw new ErpDomainError("INVALID_STATE", `Esta linha já tem ${reais(Number(partial.ligado))} conciliados de ${reais(Number(partial.valor))}. Concilie o que falta ou desfaça a conciliação antes de ignorar.`, 409);
+    }
+  }
   const rows = await runQuery(
     `UPDATE erp.transacoes_bancarias SET status = $3,
        metadata = metadata || jsonb_build_object('ignorada_por', $4::bigint, 'ignorada_em', now()), atualizado_por = $4
@@ -1154,17 +1083,21 @@ export async function setBankTransactionIgnored(
   return rows[0];
 }
 
-export async function listCompletedBankReconciliations(tenantId: number) {
-  return runQuery<Record<string, unknown>>(
+/** As mais recentes primeiro; `total` diz quantas existem, para a tela avisar quando a lista está cortada. */
+export async function listCompletedBankReconciliations(tenantId: number, input: { page?: number; query?: string } = {}) {
+  const size = 50, page = Math.max(1, Math.floor(Number(input.page) || 1));
+  const rows = await runQuery<Record<string, unknown>>(
     `SELECT itens.transacao_bancaria_id::text, itens.pagamento_id::text, itens.adiantamento_id::text, itens.transferencia_financeira_id::text AS transferencia_id, itens.origem_conciliacao,
        itens.valor_conciliado, itens.criado_em AS conciliado_em,
-       transacoes.data_transacao AS data, transacoes.descricao
+       transacoes.data_transacao AS data, transacoes.descricao, count(*) OVER ()::int AS total
      FROM erp.conciliacoes_bancarias_itens itens
      JOIN erp.transacoes_bancarias transacoes ON transacoes.empresa_id = itens.empresa_id AND transacoes.id = itens.transacao_bancaria_id
      WHERE itens.empresa_id = $1 AND itens.desfeito_em IS NULL
-     ORDER BY itens.criado_em DESC LIMIT 100`,
-    [tenantId],
+       AND ($2 = '' OR transacoes.descricao ILIKE '%' || $2 || '%' OR transacoes.valor::text LIKE replace($2, ',', '.') || '%')
+     ORDER BY itens.criado_em DESC, itens.id DESC LIMIT ${size} OFFSET $3`,
+    [tenantId, String(input.query || '').trim(), (page - 1) * size],
   );
+  return { records: rows.map(({ total: _total, ...row }) => row), total: Number(rows[0]?.total || 0), page, pageSize: size };
 }
 
 export async function undoBankReconciliation(
@@ -1172,7 +1105,7 @@ export async function undoBankReconciliation(
 ) {
   return withTransaction(async (client) => {
     const current = await client.query(
-      `SELECT itens.id, itens.conciliacao_id, itens.transferencia_financeira_id, transacoes.data_transacao
+      `SELECT itens.id, itens.conciliacao_id, itens.pagamento_id, itens.transferencia_financeira_id, transacoes.data_transacao
        FROM erp.conciliacoes_bancarias_itens itens
        JOIN erp.transacoes_bancarias transacoes ON transacoes.empresa_id = itens.empresa_id AND transacoes.id = itens.transacao_bancaria_id
        WHERE itens.empresa_id = $1 AND itens.transacao_bancaria_id = $2 AND itens.desfeito_em IS NULL FOR UPDATE`,
@@ -1190,6 +1123,7 @@ export async function undoBankReconciliation(
       : String(items[0].data_transacao).slice(0, 10)
     await assertErpPeriodOpen(client, { tenantId: input.tenantId, module: 'financeiro', date: transactionDate })
     await undoLinks(client, { ...input, items: items as Array<{ id: unknown; conciliacao_id: unknown }> });
+    await revertDifferences(client, { ...input, paymentIds: items.map((item) => item.pagamento_id).filter(Boolean).map(Number) });
     // Repasse do cartão conciliado volta a ser previsto, com a data e o valor originais.
     const transfers = items.map((item) => item.transferencia_financeira_id).filter(Boolean).map(Number)
     if (transfers.length) await client.query(

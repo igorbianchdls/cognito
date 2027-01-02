@@ -588,7 +588,7 @@ try {
   // ---------------------------------------------------------------- Segunda leva: receber, compra, editar, cancelar e erros na tela
   const dialogo = () => page.getByRole('dialog').last()
   const linha = texto => page.getByRole('row', { name: texto }).first()
-  const acao = async (texto, item) => { await linha(texto).getByRole('button', { name: 'Ações' }).click(); await page.getByRole('menuitem', { name: item }).click() }
+  const acao = async (texto, item) => { await linha(texto).getByRole('button', { name: 'Ações' }).click(); await page.getByRole('menuitem', { name: item, exact: typeof item === 'string' }).click() }
   const mensagemDeErro = () => page.locator('[role=alert], [role=dialog] .text-red-700, [role=dialog] .text-rose-700').filter({ hasText: /\S/ }).first()
 
   await check('Nova receita em 2 parcelas pelo botão Novo: duas contas a receber de R$ 150', async () => {
@@ -658,7 +658,7 @@ try {
       await escolher(dialogo().locator('section').filter({ hasText: 'Itens da compra' }).getByPlaceholder('Buscar por nome ou código'), 'Produto', /Produto A/)
       await dialogo().getByLabel('Quantidade', { exact: true }).fill(quantidade); await dialogo().getByLabel('Valor unitário').fill(valor)
     }
-    const acao = async (texto, item) => { await page.getByRole('row', { name: texto }).first().getByRole('button', { name: 'Ações' }).click(); await page.getByRole('menuitem', { name: item }).click() }
+    const acao = async (texto, item) => { await page.getByRole('row', { name: texto }).first().getByRole('button', { name: 'Ações' }).click(); await page.getByRole('menuitem', { name: item, exact: typeof item === 'string' }).click() }
     const parcelasNaTela = () => dialogo().getByLabel(/^Valor da parcela/).evaluateAll(campos => campos.map(campo => campo.value))
     const fechou = () => page.getByRole('heading', { name: /Nova compra|Editar/ }).waitFor({ state: 'detached' })
     const compra = async id => (await api('/api/erp/compras/' + id)).data
@@ -1219,6 +1219,80 @@ try {
     assert.equal(transacao.status, 'conciliada')
     await linha(/PIX TELA/).getByText('Conciliada').waitFor()
     await page.screenshot({ path: resolve(shots, 'conciliacao-tela.png'), fullPage: true })
+  })
+
+  await check('Conciliação pela tela: importar Windows-1252 com linhas antes do cabeçalho, repetido, vários lançamentos, ignorar, revisar e desfazer a importação', async () => {
+    const br = hojeISO.split('-').reverse().join('/')
+    const receber = async (nome, valor) => {
+      await postApi('/api/erp/titulos/receber', { values: { cliente_id: 101, descricao: nome, valor_total: valor, data_competencia: hojeISO, data_emissao: hojeISO, categoria_id: 102, parcelas: [{ data_vencimento: hojeISO, valor }] } }, `t-${nome.replace(' ', '-')}`)
+      const [p] = (await api(`/api/erp/contas-a-receber?pageSize=5&query=${nome}`)).data.records
+      assert.equal((await postApi(`/api/erp/contas-receber-parcelas/${p.id}/baixar`, { values: { valor, conta_financeira_id: 101, data_pagamento: hojeISO } }, `b-${nome.replace(' ', '-')}`)).status, 200)
+    }
+    await receber('Soma Um', 1311.17); await receber('Soma Dois', 2422.29); await receber('Dif Tela', 3533.41)
+    assert.equal((await postApi('/api/erp/conciliacao/regras', { nome: 'Regra da conta', conta_financeira_id: 101, correspondencia_exata: true, correspondencia_aproximada: true, tolerancia_dias: 5, tolerancia_valor: 1 })).status, 200)
+    const arquivo = (nome, trocar = texto => texto) => ({ name: nome, mimeType: 'text/csv', buffer: Buffer.from(['Extrato da conta corrente', 'Período: agosto', 'Data;Histórico;Valor', `${br};DEPÓSITO SOMADO;3733,46`, `${br};CRÉDITO MENOR;3533,01`, `${br};LINHA IGNORADA;-77,77`].map(trocar).join('\n'), 'latin1') })
+    const importar = async (nome, trocar) => {
+      await page.getByRole('button', { name: 'Importar extrato' }).last().click()
+      await dialogo().getByLabel('Conta', { exact: true }).selectOption('101')
+      await dialogo().getByLabel('Arquivo do extrato').setInputFiles(arquivo(nome, trocar))
+      await dialogo().getByText('Cabeçalho lido: Data · Histórico · Valor').waitFor()
+      assert.equal(await dialogo().getByLabel('Linhas antes do cabeçalho').inputValue(), '2')
+      for (const [campo, coluna] of [['Data', 'Data'], ['Descrição', 'Histórico'], ['Valor (com sinal)', 'Valor']]) await dialogo().getByLabel(campo, { exact: true }).selectOption(coluna)
+      await dialogo().getByRole('button', { name: 'Importar', exact: true }).click()
+    }
+    await abrir('/erp/financeiro/conciliacao-bancaria')
+    await importar('tela-1252.csv')
+    await page.getByText('3 transação(ões) importada(s)').waitFor()
+    await importar('tela-1252-b.csv', texto => texto.replace('SOMADO', 'IDENTIFICADO'))
+    await dialogo().getByLabel('O que fazer com as linhas parecidas').waitFor()
+    await page.screenshot({ path: resolve(shots, 'importar-repetido.png') })
+    await dialogo().getByRole('button', { name: 'Cancelar' }).click()
+
+    // A soma dos dois recebimentos é sugerida; aqui a escolha é manual, pelo menu da linha.
+    await page.getByText('Soma de lançamentos').waitFor()
+    await page.screenshot({ path: resolve(shots, 'conciliacao-sugestoes.png'), fullPage: true })
+    await acao(/DEPÓSITO SOMADO/, 'Conciliar com vários')
+    await dialogo().getByText(/Soma Um/).click(); await dialogo().getByText(/Soma Dois/).click()
+    await dialogo().getByText('Fecha com o extrato.').waitFor()
+    await page.screenshot({ path: resolve(shots, 'conciliacao-varios.png') })
+    await dialogo().getByRole('button', { name: 'Conciliar', exact: true }).click(); await dialogo().waitFor({ state: 'detached' })
+    const situacao = async texto => (await api(`/api/erp/operacoes/conciliacao-bancaria?query=${encodeURIComponent(texto)}`)).data.records[0].status
+    assert.equal(await situacao('DEPÓSITO SOMADO'), 'conciliada')
+
+    // A diferença de R$ 0,40 vai para a taxa.
+    await page.getByRole('button', { name: 'Revisar' }).first().click()
+    await dialogo().getByLabel('O que fazer com a diferença').selectOption('taxa')
+    await page.screenshot({ path: resolve(shots, 'conciliacao-revisar.png') })
+    await dialogo().getByRole('button', { name: 'Conciliar', exact: true }).click(); await dialogo().waitFor({ state: 'detached' })
+    assert.equal(await situacao('CRÉDITO MENOR'), 'conciliada')
+
+    await acao(/LINHA IGNORADA/, 'Ignorar'); await page.getByRole('button', { name: 'Ignorar', exact: true }).last().click()
+    await linha(/LINHA IGNORADA/).getByText('Ignorada', { exact: true }).waitFor()
+    await acao(/LINHA IGNORADA/, 'Voltar a pendente')
+    await linha(/LINHA IGNORADA/).getByText('Pendente', { exact: true }).waitFor()
+
+    await page.getByText(/^Arquivos importados/).click()
+    await page.getByRole('row', { name: /tela-1252.csv/ }).getByRole('button', { name: 'Desfazer' }).click()
+    await page.screenshot({ path: resolve(shots, 'importacao-desfazer.png') })
+    await page.getByRole('button', { name: 'Desfazer', exact: true }).last().click()
+    await page.getByText('1 linha(s) retirada(s)').waitFor()
+    await page.getByRole('button', { name: 'Regras', exact: true }).click()
+    await dialogo().getByLabel('Vale para').selectOption('101')
+    await page.screenshot({ path: resolve(shots, 'conciliacao-regras.png') })
+    await dialogo().getByRole('button', { name: 'Salvar regra' }).click(); await dialogo().waitFor({ state: 'detached' })
+  })
+
+  await check('Transferência lançada errada é cancelada pelo menu da linha, com motivo', async () => {
+    await postApi('/api/erp/contas-financeiras', { values: { nome: 'Destino Errado', tipo: 'banco' } }, 'telas-destino')
+    const contas = (await api('/api/erp/operacoes/catalogos?resource=transferencias-financeiras&source=accounts')).data.records, destino = contas.find(c => c.value !== '101')
+    const r = await postApi('/api/erp/operacoes/transferencias-financeiras', { values: { conta_origem_id: 101, conta_destino_id: Number(destino.value), valor: 11.13, data: hojeISO, descricao: 'Transferência errada' } }, 'telas-transf')
+    assert.equal(r.status, 201, JSON.stringify(r.data))
+    await abrir('/erp/financeiro/transferencias-financeiras')
+    await acao(/11,13/, 'Cancelar transferência')
+    await page.getByLabel('Motivo').fill('Conta errada')
+    await page.getByRole('button', { name: 'Cancelar transferência' }).last().click()
+    await page.getByText('Transferência cancelada.').waitFor()
+    await linha(/11,13/).getByText('Cancelada').waitFor()
   })
 
   await check('Inventário concluído pela tela: revisar diferenças e confirmar ajusta o saldo', async () => {

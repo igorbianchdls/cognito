@@ -6,10 +6,11 @@ import { erpErrorResponse } from '@/products/erp/api/http/responses'
 import { resolveErpApiAccess as resolveErpAccess } from '@/products/erp/api/http/access'
 import { listCompletedBankReconciliations } from '@/products/erp/server/servicos/ordensServicoRepository'
 
- async function handleGET() {
+ async function handleGET(request: Request) {
   const tenant = await resolveErpAccess('erp.financeiro.visualizar')
   if (!tenant) return erpFailure('Acesso negado.', 403)
-  try { return NextResponse.json({ records: await listCompletedBankReconciliations(tenant.tenantId) }) }
+  const params = new URL(request.url).searchParams
+  try { return NextResponse.json(await listCompletedBankReconciliations(tenant.tenantId, { page: Number(params.get('page') || 1), query: params.get('query') || '' })) }
   catch (error) { return erpErrorResponse(error) }
 }
 

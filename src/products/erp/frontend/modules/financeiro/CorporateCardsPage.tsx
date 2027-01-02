@@ -1,5 +1,6 @@
 'use client'
 
+import { readTextFile } from '@/products/erp/frontend/services/readTextFile'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
 import Link from 'next/link'
@@ -71,6 +72,11 @@ export function CorporateCardsPage() {
   const withoutCategory = entries.filter(entry => !entry.categoria_id).length
   const history = (data?.faturas ?? []).filter(item => item.cartao_id === cardId)
 
+  async function reopenInvoice(item: Invoice) {
+    if (!(await confirm({ title: 'Reabrir fatura', description: `Reabrir a fatura de ${monthLabel(item.competencia)}? A conta a pagar dela é excluída e as compras voltam a ficar abertas para corrigir e fechar de novo.`, confirmLabel: 'Reabrir' }))) return
+    try { await erpJson(`/api/erp/cartoes-corporativos/faturas/${item.id}/reabrir`, { method: 'POST', body: {} }); setMonth(item.competencia); await load() }
+    catch (reopenError) { setError(errorMessage(reopenError, 'Não foi possível reabrir a fatura.')) }
+  }
   async function removeEntry(entry: Entry) {
     if (!(await confirm({ title: 'Excluir lançamento', description: entry.parcelas > 1 ? 'Excluir esta compra e todas as parcelas ainda não faturadas?' : 'Excluir este lançamento?', confirmLabel: 'Excluir' }))) return
     try { await erpJson(`/api/erp/cartoes-corporativos/lancamentos/${entry.id}`, { method: 'DELETE' }); void load() }
@@ -131,6 +137,7 @@ export function CorporateCardsPage() {
               <TableCell><ErpStatusBadge status={item.paga ? 'pago' : 'aberto'} label={item.paga ? 'Paga' : 'Em aberto'} tone={item.paga ? 'success' : 'warning'} /></TableCell>
               <TableCell className="text-right"><ErpRowActions items={[
                 { label: 'Conferir com o banco', onClick: () => setChecking(item) },
+                { label: 'Reabrir fatura', disabled: item.paga, onClick: () => void reopenInvoice(item) },
                 Boolean(item.conta_pagar_id) && { label: 'Abrir contas a pagar', onClick: () => router.push('/erp/financeiro/contas-a-pagar') },
               ]} /></TableCell>
             </TableRow>)}</TableBody>
@@ -292,7 +299,7 @@ function ImportDialog({ card, month, onClose, onDone }: { card: Card; month: str
   }
   async function pick(file: File | undefined) {
     if (!file) return
-    setFileName(file.name); setPreview(null); setContent(await file.text())
+    setFileName(file.name); setPreview(null); setContent(await readTextFile(file))
   }
   return <Dialog open onOpenChange={open => { if (!open) onClose() }}><DialogContent className="max-w-2xl">
     <DialogHeader><DialogTitle>Importar fatura de {monthLabel(month)} · {card.nome}</DialogTitle></DialogHeader>

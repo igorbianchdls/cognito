@@ -18,4 +18,8 @@ export const bankImportBody = z.object({
   mapping: csvMappingSchema.optional(),
   // Regras de lançamento (tarifa, IOF, rendimento…) aplicadas às transações novas; padrão: sim.
   applyRules: z.boolean().optional(),
+  // O número da conta no OFX é diferente do cadastro e a pessoa conferiu que é a mesma conta.
+  confirmAccount: z.boolean().optional(),
+  // Linhas que parecem já gravadas por outro arquivo: pular (skip) ou importar (import). Sem isso, a importação recusa e pergunta.
+  lookalikes: z.enum(['skip', 'import']).optional(),
 }).strict()

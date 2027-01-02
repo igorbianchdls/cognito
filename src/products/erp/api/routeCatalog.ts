@@ -167,6 +167,38 @@ export const ERP_API_ROUTES = [
     "transportOnlyFiscal": false
   },
   {
+    "path": "/api/erp/bancos/importacoes/[id]/desfazer",
+    "route": "src/app/api/erp/bancos/importacoes/[id]/desfazer/route.ts",
+    "handler": "src/products/erp/api/handlers/bancos/importacoes-desfazer.ts",
+    "methods": [
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.financeiro.gerenciar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/bancos/importacoes",
+    "route": "src/app/api/erp/bancos/importacoes/route.ts",
+    "handler": "src/products/erp/api/handlers/bancos/importacoes.ts",
+    "methods": [
+      "GET"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.financeiro.visualizar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
     "path": "/api/erp/bancos/importar-ofx",
     "route": "src/app/api/erp/bancos/importar-ofx/route.ts",
     "handler": "src/products/erp/api/handlers/bancos/importar-ofx.ts",
@@ -188,6 +220,22 @@ export const ERP_API_ROUTES = [
     "handler": "src/products/erp/api/handlers/cartoes-corporativos/detail.ts",
     "methods": [
       "PUT"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 65536,
+    "capabilities": [
+      "erp.financeiro.gerenciar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/cartoes-corporativos/faturas/[id]/reabrir",
+    "route": "src/app/api/erp/cartoes-corporativos/faturas/[id]/reabrir/route.ts",
+    "handler": "src/products/erp/api/handlers/cartoes-corporativos/reopen.ts",
+    "methods": [
+      "POST"
     ],
     "authentication": "session",
     "maxBodyBytes": 65536,
@@ -2681,6 +2729,22 @@ export const ERP_API_ROUTES = [
     ],
     "permissionRule": "Capabilities vary by method; see handler.",
     "idempotency": "Required for one or more writes; see handler.",
+    "transportOnlyFiscal": false
+  },
+  {
+    "path": "/api/erp/transferencias-financeiras/[id]/cancelar",
+    "route": "src/app/api/erp/transferencias-financeiras/[id]/cancelar/route.ts",
+    "handler": "src/products/erp/api/handlers/transferencias-financeiras/cancelar.ts",
+    "methods": [
+      "POST"
+    ],
+    "authentication": "session",
+    "maxBodyBytes": 1048576,
+    "capabilities": [
+      "erp.financeiro.gerenciar"
+    ],
+    "permissionRule": "Capabilities vary by method; see handler.",
+    "idempotency": "Business-operation rules; see handler.",
     "transportOnlyFiscal": false
   },
   {
