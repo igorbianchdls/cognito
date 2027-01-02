@@ -2,7 +2,7 @@
 // the role `authenticated` and the same token claims the browser sends (Clerk user and organization), so the database
 // policies (supabase/migrations/20261121130000_editor_social_roles.sql) decide exactly what the editor itself allows.
 import { Pool } from 'pg'
-import { buildPostgresPoolConfig } from '@/lib/postgres'
+import { buildPostgresPoolConfig, watchPool } from '@/lib/postgres'
 import { PluginError, type PluginCompany, type PluginPrincipal } from '../../../shared/contracts'
 
 export type Db = { query<Row = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<Row[]> }
@@ -12,7 +12,7 @@ let pool: InstanceType<typeof Pool> | undefined
 function getPool() {
   if (!pool) {
     if (!process.env.SUPABASE_DB_URL) throw new PluginError('CONFIGURATION_REQUIRED', 'Configure a conexão do banco.', 503)
-    pool = new Pool({ ...buildPostgresPoolConfig(process.env.SUPABASE_DB_URL), max: 5, connectionTimeoutMillis: 5000 })
+    pool = watchPool(new Pool({ ...buildPostgresPoolConfig(process.env.SUPABASE_DB_URL), max: 5, connectionTimeoutMillis: 5000 }))
   }
   return pool
 }

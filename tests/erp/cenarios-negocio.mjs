@@ -750,4 +750,38 @@ export async function cenariosNegocio({ check, call, db, assert }) {
     recusa(await post('/api/erp/titulos/receber', { values: { cliente_id: 2201, descricao: 'Ano', numero_documento: 'C49', valor_total: 10, data_competencia: '2026-08-10', data_emissao: '2026-08-10', conta_financeira_id: 2201, categoria_id: cat.receita, parcelas: [{ data_vencimento: '0206-09-10', valor: 10 }] } }, 'c49-b'), /ano|data/i)
     recusa(await post('/api/erp/clientes', { values: { nome: 'Nulo\u0000', tipo: 'PJ', status: 'ativo' } }, 'c49-c'), /caractere/i, [400, 422])
   })
+
+  await check('Cenário 50 — compra com meio centavo na conta (21,625 × 34,12) é aceita e arredonda para cima', async () => {
+    const criada = ok(await post('/api/erp/compras', { values: { fornecedor_id: 2202, data_compra: '2026-08-10', categoria_id: cat.comercial, conta_financeira_id: 2201, local_estoque_id: 101, tipo_movimento: 'compra', gera_financeiro: true,
+      itens: [{ produto_id: 2101, quantidade: 21.625, valor_unitario: 34.12 }, { produto_id: 2101, quantidade: 16.25, valor_unitario: 17.02 }] } }, 'c50'), 201)
+    // 737,845 → 737,85; 276,575 → 276,58.
+    assert.deepEqual((await q('SELECT total::text AS t FROM erp.compras_itens WHERE compra_id=$1 ORDER BY id', [criada.record.id])).map(r => r.t), ['737.85', '276.58'])
+    assert.equal((await q('SELECT total::text AS t FROM erp.compras WHERE id=$1', [criada.record.id]))[0].t, '1014.43')
+  })
+
+  await check('Cenário 51 — orçamento convertido depois do vencimento: a parcela vencida passa a vencer hoje e a futura não muda', async () => {
+    const dia = n => new Date(new Date(`${hoje}T12:00:00Z`).getTime() + n * 86400000).toISOString().slice(0, 10)
+    const orcamento = Number(ok(await post('/api/erp/vendas', { values: { cliente_id: 2201, data_venda: dia(-20), tipo_documento: 'orcamento', categoria_id: cat.receita, conta_financeira_id: 2201, local_estoque_id: 101,
+      itens: [{ tipo: 'servico', item_id: 2101, quantidade: 1, valor_unitario: 100 }], parcelas: [{ data_vencimento: dia(-10), valor: 50 }, { data_vencimento: dia(20), valor: 50 }] } }, 'c51'), 201).record.id)
+    const venda = Number(ok(await post(`/api/erp/orcamentos/${orcamento}/converter`, { expectedVersion: await versaoVenda(orcamento) })).sale.id)
+    ok(await acaoVenda(venda, 'confirmar'))
+    assert.deepEqual((await parcelasReceber(venda)).map(p => [p.data_vencimento, p.valor]), [[hoje, '50.00'], [dia(20), '50.00']])
+    // Confirmar de novo (clique repetido) diz que já está confirmada, e não que outra pessoa mexeu.
+    recusa(await post(`/api/erp/vendas/${venda}/confirmar`, { values: { expectedVersion: 1 } }), /já está confirmada/, 409)
+  })
+
+  await check('Cenário 52 — ordem de serviço: cancelar exige motivo, que fica no histórico; previsão antes do início é recusada com o porquê', async () => {
+    const nova = (chave, values) => post('/api/erp/ordens-servico', { cliente_id: 2201, data_inicio: '2026-08-10', itens: [{ tipo: 'servico', item_id: 2101, descricao: 'Serviço', quantidade: 1, valor_unitario: 100 }], ...values }, chave)
+    recusa(await nova('c52-a', { previsao_entrega: '2026-08-01' }), /previsão de entrega não pode ser antes/, 422)
+    const id = Number(ok(await nova('c52-b'), 201).record.id)
+    recusa(await post(`/api/erp/ordens-servico/${id}/acao`, { action: 'cancelar', expectedVersion: 1 }), /motivo do cancelamento/, 422)
+    ok(await post(`/api/erp/ordens-servico/${id}/acao`, { action: 'cancelar', expectedVersion: 1, motivo: 'Cliente desistiu' }))
+    const [evento] = await q("SELECT dados->>'motivo' AS motivo FROM erp.ordens_servico_eventos WHERE ordem_servico_id=$1 AND status_novo='cancelada'", [id])
+    assert.equal(evento.motivo, 'Cliente desistiu')
+  })
+
+  await check('Cenário 53 — regra de comissão com vigência invertida e meta em mês que não existe são recusadas dizendo o campo', async () => {
+    recusa(await post('/api/erp/comissoes/regras', { values: { nome: 'C53', percentual: 5, vigencia_inicio: '2026-08-10', vigencia_fim: '2026-08-01' } }, 'c53-a'), /vigencia.fim/, 422)
+    recusa(await post('/api/erp/metas-vendas', { values: { mes: '2026-13', valor: 100 } }, 'c53-b'), /mês da meta/, 422)
+  })
 }

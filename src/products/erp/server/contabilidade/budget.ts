@@ -113,7 +113,7 @@ export async function budgetVsActual(tenantId: number, id: number, untilMonth?: 
 
 export async function saveSalesGoal(input: Actor & { values: { vendedor_id?: number | null; mes: string; valor: number } }) {
   const month = String(input.values.mes || '').slice(0, 7)
-  if (!/^\d{4}-\d{2}$/.test(month)) throw new ErpDomainError('VALIDATION_ERROR', 'Informe o mês da meta (AAAA-MM).', 422)
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new ErpDomainError('VALIDATION_ERROR', 'Informe o mês da meta (AAAA-MM).', 422)
   if (!(input.values.valor > 0)) throw new ErpDomainError('VALIDATION_ERROR', 'A meta deve ser maior que zero.', 422)
   return withTransaction(async client => {
     if (input.values.vendedor_id) {

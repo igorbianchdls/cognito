@@ -51,6 +51,7 @@ export const commissionRuleSchema = z.object({
   vigencia_fim: optionalDate,
 }).strict().refine(v => [v.produto_id, v.servico_id, v.categoria_id].filter(x => x != null).length <= 1,
   { message: 'A regra vale para um produto, um serviço ou uma categoria (no máximo um).', path: ['produto_id'] })
+  .refine(v => !v.vigencia_inicio || !v.vigencia_fim || v.vigencia_fim >= v.vigencia_inicio, { message: 'Fim da vigência antes do início.', path: ['vigencia_fim'] })
 export type CommissionRuleValues = z.infer<typeof commissionRuleSchema>
 
 export const commissionReportSchema = z.object({

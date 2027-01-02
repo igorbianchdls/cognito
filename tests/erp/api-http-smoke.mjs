@@ -33,6 +33,7 @@ globalThis.fetch=async(input,init={})=>{
 }
 class LocalPool {
   constructor(config) { assert.equal(new URL(config.connectionString).hostname,'127.0.0.1') }
+  on(){}
   async connect() {
     const previous=tail; let unlock, released=false
     tail=new Promise(resolve=>{unlock=resolve}); await previous

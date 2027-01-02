@@ -61,6 +61,8 @@ export const serviceOrderCreateSchema = z.object({
 export const serviceOrderActionSchema = z.object({
   action: z.enum(['aprovar', 'iniciar', 'concluir', 'cancelar', 'gerar_orcamento', 'gerar_venda']),
   expectedVersion: z.coerce.number().int().positive(),
+  /** Obrigatório ao cancelar (OS-04). */
+  motivo: z.string().trim().min(3).max(1000).optional(),
 })
 
 export const quoteConvertSchema = z.object({

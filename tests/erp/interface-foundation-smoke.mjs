@@ -113,7 +113,7 @@ async function main() {
   await test('transacao aplica contexto no commit e reverte falha diferida', async()=>{
     const trace=[];let fail=false,context={tenantId:1,userId:1},releases=0
     const raw={query:async(sql)=>{trace.push(sql);if(sql==='COMMIT'&&fail)throw Object.assign(new Error('constraint'),{code:'23514'});return {rows:[]}},release:()=>{releases++}}
-    class Pool{async connect(){return raw}async end(){}}
+    class Pool{on(){}async connect(){return raw}async end(){}}
     const local=loader({'pg':{Pool},'@/lib/erpDatabaseContext':{getErpDatabaseContext:()=>context}})
     const pg=local('@/lib/postgres')
     const previous=process.env.SUPABASE_DB_URL;process.env.SUPABASE_DB_URL='postgresql://127.0.0.1/offline_fake'

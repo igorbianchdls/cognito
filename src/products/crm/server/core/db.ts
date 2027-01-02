@@ -1,7 +1,7 @@
 // Database access for the Inbox server: the service connection (webhook, sending) and "as the person" transactions,
 // where the same row level security as the screens decides what a request may see or change.
 import { Pool } from 'pg'
-import { buildPostgresPoolConfig } from '@/lib/postgres'
+import { buildPostgresPoolConfig, watchPool } from '@/lib/postgres'
 
 export class InboxError extends Error {
   constructor(public code: string, message: string, public status = 400) { super(message) }
@@ -37,7 +37,7 @@ export function makeDb(getPool: () => InstanceType<typeof Pool>): Db {
 let pool: InstanceType<typeof Pool> | undefined
 export const appDb = makeDb(() => {
   if (!process.env.SUPABASE_DB_URL) throw new InboxError('DB_UNAVAILABLE', 'Banco de dados indisponível.', 503)
-  pool ??= new Pool({ ...buildPostgresPoolConfig(process.env.SUPABASE_DB_URL), max: 4, connectionTimeoutMillis: 5000 })
+  pool ??= watchPool(new Pool({ ...buildPostgresPoolConfig(process.env.SUPABASE_DB_URL), max: 4, connectionTimeoutMillis: 5000 }))
   return pool
 })
 

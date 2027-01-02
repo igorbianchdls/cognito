@@ -2,7 +2,7 @@
 // pessoa (empresa, usuário e se vê o prontuário): as regras de acesso do banco conferem cada linha, então um filtro
 // esquecido no código não mostra dados de outra empresa nem o prontuário para quem não pode.
 import { Pool, types } from 'pg'
-import { buildPostgresPoolConfig } from '@/lib/postgres'
+import { buildPostgresPoolConfig, watchPool } from '@/lib/postgres'
 import type { Papel } from '../../shared/regras'
 
 export class ClinicaError extends Error {
@@ -70,7 +70,7 @@ export function traduzir(e: unknown): unknown {
 let pool: InstanceType<typeof Pool> | undefined
 export const banco = criarBanco(() => {
   if (!process.env.SUPABASE_DB_URL) throw new ClinicaError('Banco de dados indisponível.', 503, 'BANCO')
-  pool ??= new Pool({ ...buildPostgresPoolConfig(process.env.SUPABASE_DB_URL), max: 3, connectionTimeoutMillis: 8000, types: tipos })
+  pool ??= watchPool(new Pool({ ...buildPostgresPoolConfig(process.env.SUPABASE_DB_URL), max: 3, connectionTimeoutMillis: 8000, types: tipos }))
   return pool
 })
 /** Só para testes: fecha as conexões. */
