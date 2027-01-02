@@ -11,6 +11,8 @@ export type CatalogItem = {
   codigo?: string;
   documento?: string;
   unidade?: string;
+  /** Outras unidades em que o produto é comprado (Estoque › Conversões de unidades). */
+  unidades_compra?: string[];
   valor_padrao?: string | number;
   gera_financeiro_padrao?: boolean;
 };

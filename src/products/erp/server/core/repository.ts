@@ -475,7 +475,8 @@ export async function searchErpCatalog(input: {
   }
   if (input.type === 'produto') {
     return runQuery(
-      `SELECT id::text, nome, COALESCE(sku, codigo, '') AS codigo, coalesce(nullif(trim(unidade_medida), ''), 'UN') AS unidade, preco_venda AS valor_padrao
+      `SELECT id::text, nome, COALESCE(sku, codigo, '') AS codigo, coalesce(nullif(trim(unidade_medida), ''), 'UN') AS unidade, preco_venda AS valor_padrao,
+         (SELECT coalesce(json_agg(c.unidade_origem ORDER BY c.unidade_origem), '[]'::json) FROM erp.conversoes_unidades_produto c WHERE c.empresa_id = produtos.empresa_id AND c.produto_id = produtos.id AND c.ativo AND c.excluido_em IS NULL AND lower(c.unidade_destino) = lower(coalesce(nullif(trim(produtos.unidade_medida), ''), 'UN'))) AS unidades_compra
        FROM erp.produtos WHERE empresa_id = $1 AND ativo = true AND excluido_em IS NULL AND formato <> 'com_variacoes'
          AND concat_ws(' ', nome, sku, codigo, codigo_barras) ILIKE $2
        ORDER BY nome LIMIT $3`, [input.tenantId, query, limit],

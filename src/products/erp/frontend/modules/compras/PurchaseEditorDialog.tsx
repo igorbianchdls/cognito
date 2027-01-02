@@ -28,6 +28,9 @@ export function PurchaseEditorDialog({ catalogs, setCatalogs, editorOpen, setEdi
   form: PurchaseForm;
 }) {
   const { tipoCompra, setTipoCompra, tipoMovimento, setTipoMovimento, fornecedorId, setFornecedorId, numero, setNumero, dataCompra, setDataCompra, dataCompetencia, setDataCompetencia, dataEntrega, setDataEntrega, categoriaId, setCategoriaId, centroCustoId, setCentroCustoId, naturezaId, setNaturezaId, geraFinanceiro, setGeraFinanceiro, contaFinanceiraId, setContaFinanceiraId, metodoPagamentoId, setMetodoPagamentoId, items, setItems, desconto, setDesconto, frete, setFrete, seguro, setSeguro, outrasDespesas, setOutrasDespesas, impostosRetidos, setImpostosRetidos, installments, setInstallments, observacoes, setObservacoes, subtotal, total, changeInstallmentCount, selectItem } = form;
+  // A coluna Unidade só aparece quando algum produto escolhido tem conversão cadastrada (caixa, fardo).
+  const unitsOf = (itemId: string) => tipoCompra === "produto" ? itemCatalog.find((catalogItem) => catalogItem.id === itemId)?.unidades_compra ?? [] : [];
+  const hasUnits = items.some((item) => unitsOf(item.itemId).length > 0);
   return (
       <ErpFullForm open={editorOpen} onOpenChange={setEditorOpen} title={editingPurchase ? "Editar cotação" : tipoMovimento === 'cotacao' ? 'Nova cotação de compra' : tipoMovimento.includes('pedido') ? 'Novo pedido de compra' : 'Nova compra'}
         number={numero || null} saving={saving} error={error} onSubmit={() => savePurchase(false)} saveLabel={editingPurchase ? 'Salvar alterações' : 'Salvar'}
@@ -122,7 +125,7 @@ export function PurchaseEditorDialog({ catalogs, setCatalogs, editorOpen, setEdi
 
         <ErpFormSection title="Itens da compra">
           <div className="overflow-x-auto"><table className="erp-items-table min-w-[960px]">
-            <thead><tr><th>{tipoCompra === "servico" ? "Serviço" : "Produto"} <span className="text-rose-600">*</span></th><th>Detalhes do item</th><th className="w-[110px]">Quantidade <span className="text-rose-600">*</span></th>
+            <thead><tr><th>{tipoCompra === "servico" ? "Serviço" : "Produto"} <span className="text-rose-600">*</span></th><th>Detalhes do item</th><th className="w-[110px]">Quantidade <span className="text-rose-600">*</span></th>{hasUnits ? <th className="w-[90px]">Unidade</th> : null}
               <th className="w-[150px]">Valor unitário <span className="text-rose-600">*</span></th><th className="w-[120px]">Desconto (%)</th><th className="w-[130px] text-right">Total</th><th className="w-10" /></tr></thead>
             <tbody>{items.map((item) => {
               const updateRow = (patch: Partial<typeof item>) => setItems((current) => current.map((row) => row.rowId === item.rowId ? { ...row, ...patch } : row));
@@ -142,6 +145,9 @@ export function PurchaseEditorDialog({ catalogs, setCatalogs, editorOpen, setEdi
                 /></td>
                 <td><input className="erp-field" value={item.detalhes} placeholder="Opcional" onChange={(event) => updateRow({ detalhes: event.target.value })} /></td>
                 <td><ErpMoneyInput aria-label="Quantidade" className="erp-field text-right" value={item.quantidade} onValue={(quantidade) => updateRow({ quantidade })} /></td>
+                {hasUnits ? <td>{unitsOf(item.itemId).length ? <select aria-label="Unidade" className="erp-field" value={item.unidade} onChange={(event) => updateRow({ unidade: event.target.value })}>
+                  {[...new Set([item.unidade, itemCatalog.find((catalogItem) => catalogItem.id === item.itemId)?.unidade || "UN", ...unitsOf(item.itemId)])].map((unit) => <option key={unit} value={unit}>{unit}</option>)}
+                </select> : <span className="block pt-2.5 text-sm text-gray-600">{item.itemId ? item.unidade : ""}</span>}</td> : null}
                 <td><div className="erp-field-money"><span>R$</span><ErpMoneyInput aria-label="Valor unitário" className="erp-field text-right" value={item.valorUnitario} onValue={(valorUnitario) => updateRow({ valorUnitario })} /></div></td>
                 <td><ErpMoneyInput aria-label="Desconto (%)" className="erp-field text-right" value={item.percentualDesconto} onValue={(percentualDesconto) => updateRow({ percentualDesconto })} /></td>
                 <td className="pt-4 text-right font-medium tabular-nums">{formatCurrency((Number(item.quantidade) || 0) * (Number(item.valorUnitario) || 0) * (1 - (Number(item.percentualDesconto) || 0) / 100))}</td>

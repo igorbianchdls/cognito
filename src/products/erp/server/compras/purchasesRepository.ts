@@ -24,6 +24,7 @@ import { financialCompositionSql } from '../financeiro/financialComposition'
 import { FINANCIAL_CATEGORY_LEAF_SQL, paymentMethodId } from '../financeiro/receivablesPayablesRepository'
 import { appendPagination, appendRecordStatusFilter, appendSearch, booleanValue, dateText, jsonObject, money, normalizedIdempotencyKey, numericId, optionalNumericId, optionalText, positiveMoney, text, type ConfirmErpPurchaseResult, type CreateInput, type IdActionInput, type InstallmentRow, type ListInput, type NormalizedInstallment, type PurchaseItemInput, type PurchaseRow, type ReceivableRow } from '../core/repositoryCore'
 import { requireOperationKey } from '../financeiro/settlementIdentity'
+import { toStockUnit, type PurchaseLine } from './purchaseUnits'
 import { reduzirDocumento, travarTituloDoDocumento } from '../core/reducaoDocumento'
 
 function purchaseType(value: unknown) {
@@ -346,7 +347,7 @@ function mapConfirmPurchaseResult(
 export async function listErpPurchaseCatalogs(tenantId: number) {
   const [suppliers, products, services, categories, costCenters, financialAccounts, paymentMethods, operationNatures, locations, purchaseCandidates] = await Promise.all([
     runQuery(`SELECT id::text, nome, documento FROM erp.entidades WHERE empresa_id = $1 AND eh_fornecedor = true AND ativo = true AND excluido_em IS NULL ORDER BY nome LIMIT 50`, [tenantId]),
-    runQuery(`SELECT id::text, nome, COALESCE(sku, codigo, '') AS codigo, COALESCE(unidade_medida, 'UN') AS unidade, custo AS valor_padrao FROM erp.produtos WHERE empresa_id = $1 AND ativo = true AND excluido_em IS NULL AND formato <> 'com_variacoes' ORDER BY nome LIMIT 50`, [tenantId]),
+    runQuery(`SELECT id::text, nome, COALESCE(sku, codigo, '') AS codigo, COALESCE(unidade_medida, 'UN') AS unidade, custo AS valor_padrao, (SELECT coalesce(json_agg(c.unidade_origem ORDER BY c.unidade_origem), '[]'::json) FROM erp.conversoes_unidades_produto c WHERE c.empresa_id = produtos.empresa_id AND c.produto_id = produtos.id AND c.ativo AND c.excluido_em IS NULL AND lower(c.unidade_destino) = lower(coalesce(nullif(trim(produtos.unidade_medida), ''), 'UN'))) AS unidades_compra FROM erp.produtos WHERE empresa_id = $1 AND ativo = true AND excluido_em IS NULL AND formato <> 'com_variacoes' ORDER BY nome LIMIT 50`, [tenantId]),
     runQuery(`SELECT id::text, nome, COALESCE(codigo, '') AS codigo, 'UN'::text AS unidade, custo AS valor_padrao FROM erp.servicos WHERE empresa_id = $1 AND ativo = true AND excluido_em IS NULL ORDER BY nome LIMIT 50`, [tenantId]),
     runQuery(`SELECT categorias.id::text, COALESCE(pai.nome || ' › ', '') || categorias.nome AS nome FROM erp.categorias categorias LEFT JOIN erp.categorias pai ON pai.empresa_id = categorias.empresa_id AND pai.id = categorias.categoria_pai_id WHERE categorias.empresa_id = $1 AND categorias.tipo = 'despesa' AND categorias.ativo = true AND categorias.excluido_em IS NULL AND ${FINANCIAL_CATEGORY_LEAF_SQL} ORDER BY 2`, [tenantId]),
     runQuery(`SELECT id::text, nome FROM erp.centros_custo WHERE empresa_id = $1 AND ativo = true AND excluido_em IS NULL ORDER BY nome`, [tenantId]),
@@ -443,6 +444,10 @@ export async function getErpPurchaseDetails(tenantId: number, idValue: string | 
   if (!purchases[0]) throw new ErpDomainError('VALIDATION_ERROR', 'Compra não encontrada.')
   return { purchase: purchases[0], items, installments, events, invoices }
 }
+/** O que veio escrito no documento, antes da conversão para a unidade de estoque. */
+function conversionNote(unidade: string | null, quantidade: unknown, line: PurchaseLine) {
+  return { unidade_original: unidade, quantidade_original: Number(quantidade), fator_conversao: line.fator }
+}
 export async function importErpPurchaseInvoice(input: {
   tenantId: number
   actorId: number
@@ -513,6 +518,8 @@ export async function importErpPurchaseInvoice(input: {
     if (items.length === 0) throw new ErpDomainError('VALIDATION_ERROR', 'A NF-e não possui itens válidos.')
     const generatePurchase = booleanValue(input.values.gerar_compra ?? true)
     const generateFinancial = booleanValue(input.values.gera_financeiro ?? true)
+    const requestedNature = optionalNumericId(input.values.natureza_operacao_id)
+    const warnings: string[] = []
     const additionalTaxes = Math.max(0, Number((
       total - money(values.valor_produtos) + money(values.desconto) - money(values.frete)
     ).toFixed(2)))
@@ -566,6 +573,7 @@ export async function importErpPurchaseInvoice(input: {
         for (const rawItem of items) {
           const code = optionalText(rawItem.codigo)
           const description = optionalText(rawItem.descricao) || 'Item importado da NF-e'
+          const gtin = text(rawItem.gtin)
           let productResult = await client.query(
             `SELECT produtos.id, produtos.nome, produtos.unidade_medida
              FROM erp.fornecedores_produtos AS vinculos
@@ -578,7 +586,16 @@ export async function importErpPurchaseInvoice(input: {
              LIMIT 1`,
             [input.tenantId, supplier.id, code],
           )
+          // CP-53: antes de criar, procura o produto já cadastrado pelo código de barras e depois pelo nome. Só vale se um único bater.
+          for (const [condition, value] of [["regexp_replace(coalesce(codigo_barras, ''), '\\D', '', 'g') = $2", gtin.length >= 8 ? gtin : ''],
+            ["lower(regexp_replace(trim(nome), '\\s+', ' ', 'g')) = lower(regexp_replace(trim($2), '\\s+', ' ', 'g'))", description]]) {
+            if (productResult.rows[0] || !value) continue
+            const found = await client.query(`SELECT id, nome, unidade_medida FROM erp.produtos WHERE empresa_id = $1 AND ${condition}
+              AND ativo AND excluido_em IS NULL AND formato <> 'com_variacoes' LIMIT 2`, [input.tenantId, value])
+            if (found.rows.length === 1) productResult = found
+          }
           if (!productResult.rows[0]) {
+            warnings.push(`Produto novo no cadastro: ${description}.`)
             productResult = await client.query(
               `INSERT INTO erp.produtos (
                  empresa_id, nome, codigo, sku, unidade_medida, ncm, custo, preco_venda,
@@ -590,9 +607,14 @@ export async function importErpPurchaseInvoice(input: {
           }
           const product = productResult.rows[0]
           const itemTotal = money(rawItem.valor_total)
-          const quantity = Number(rawItem.quantidade || 1)
-          const unitValue = money(rawItem.valor_unitario)
-          if (code) {
+          const noteUnit = optionalText(rawItem.unidade) || 'UN'
+          const line = await toStockUnit(client, input.tenantId, { produtoId: Number(product.id), unidade: noteUnit, exigir: true,
+            quantidade: Number(rawItem.quantidade || 1), valorUnitario: Number(rawItem.valor_unitario || 0), bruto: itemTotal, total: itemTotal })
+          // Um produto tem um vínculo por fornecedor. Se ele já tem outro código lá, só o último custo muda.
+          const linked = code ? await client.query(`UPDATE erp.fornecedores_produtos SET ultimo_custo = $4, ultima_compra_em = $5, atualizado_por = $6
+            WHERE empresa_id = $1 AND fornecedor_id = $2 AND produto_id = $3 AND ativo AND excluido_em IS NULL AND lower(codigo_fornecedor) <> lower($7) RETURNING id`,
+            [input.tenantId, supplier.id, product.id, line.valorUnitario, issueDate, input.actorId, code]) : null
+          if (code && !linked?.rows[0]) {
             await client.query(
               `INSERT INTO erp.fornecedores_produtos (
                  empresa_id, fornecedor_id, produto_id, codigo_fornecedor,
@@ -608,17 +630,18 @@ export async function importErpPurchaseInvoice(input: {
                  ultima_compra_em = EXCLUDED.ultima_compra_em,
                  ativo = true,
                  atualizado_por = EXCLUDED.atualizado_por`,
-              [input.tenantId, supplier.id, product.id, code, description, optionalText(rawItem.unidade) || 'UN', unitValue, issueDate, input.actorId],
+              [input.tenantId, supplier.id, product.id, code, description, noteUnit, line.valorUnitario, issueDate, input.actorId],
             )
           }
           await client.query(
             `INSERT INTO erp.compras_itens (
                empresa_id, compra_id, produto_id, descricao, unidade, quantidade,
-               valor_unitario, valor_bruto, valor_liquido, total, item_codigo_snapshot,
+               valor_unitario, valor_desconto, valor_bruto, valor_liquido, total, item_codigo_snapshot,
                item_descricao_snapshot, item_unidade_snapshot, criado_por, atualizado_por,
                metadata
-             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, $8, $9, $4, $5, $10, $10, $11::jsonb)`,
-            [input.tenantId, purchase.id, product.id, description, optionalText(rawItem.unidade) || 'UN', quantity, unitValue, itemTotal, code, input.actorId, JSON.stringify({ ncm: rawItem.ncm, cfop: rawItem.cfop })],
+             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $12, $13, $8, $8, $9, $4, $5, $10, $10, $11::jsonb)`,
+            [input.tenantId, purchase.id, product.id, description, line.unidade, line.quantidade, line.valorUnitario, itemTotal, code, input.actorId,
+              JSON.stringify({ ncm: rawItem.ncm, cfop: rawItem.cfop, ...(line.fator !== 1 ? conversionNote(noteUnit, rawItem.quantidade, line) : {}) }), line.valorDesconto, line.valorBruto],
           )
         }
         await client.query(
@@ -628,11 +651,14 @@ export async function importErpPurchaseInvoice(input: {
           [input.tenantId, purchase.id, dateText(values.data_vencimento) || issueDate, total, input.actorId],
         )
       } else {
+        // A natureza escolhida na importação vale para a compra. A situação sai do que entrou no estoque, logo abaixo.
         const updatedPurchase = await client.query(
-          `UPDATE erp.compras SET status = 'recebida', tipo_movimento = 'compra', origem = 'xml',
-             gera_financeiro = $3, recebida_em = COALESCE(recebida_em, now()), atualizado_por = $4
+          `UPDATE erp.compras SET tipo_movimento = 'compra', origem = 'xml', status = CASE WHEN status = 'rascunho' THEN 'confirmada' ELSE status END,
+             natureza_operacao_id = COALESCE($5, natureza_operacao_id), confirmada_em = COALESCE(confirmada_em, now()),
+             gera_financeiro = $3 OR EXISTS (SELECT 1 FROM erp.contas_pagar c WHERE c.empresa_id = compras.empresa_id AND c.compra_id = compras.id AND c.tipo_lancamento = 'efetivo' AND c.status <> 'cancelado' AND c.excluido_em IS NULL),
+             versao = versao + 1, atualizado_por = $4
            WHERE empresa_id = $1 AND id = $2 RETURNING *`,
-          [input.tenantId, purchase.id, generateFinancial, input.actorId],
+          [input.tenantId, purchase.id, generateFinancial, input.actorId, requestedNature],
         )
         purchase = updatedPurchase.rows[0] as PurchaseRow
       }
@@ -643,9 +669,24 @@ export async function importErpPurchaseInvoice(input: {
             WHERE n.empresa_id=$1 AND n.id=compras.natureza_operacao_id),atualiza_estoque)
           WHERE empresa_id=$1 AND id=$2`, [input.tenantId,purchase.id,optionalNumericId(input.values.local_estoque_id)])
         await receiveStockForPurchase(client, {tenantId:input.tenantId,actorId:input.actorId,purchaseId:Number(purchase.id)})
+        // CP-55: sem natureza, ninguém disse se a mercadoria entra no estoque: a compra espera o recebimento, com aviso, em vez de virar "recebida".
+        const stock = (await client.query(
+          `SELECT c.natureza_operacao_id, count(*) FILTER (WHERE p.controla_estoque AND i.quantidade_recebida < i.quantidade)::int AS pendentes, coalesce(sum(i.quantidade_recebida), 0)::float AS recebido
+           FROM erp.compras c JOIN erp.compras_itens i ON i.empresa_id = c.empresa_id AND i.compra_id = c.id AND i.excluido_em IS NULL
+           LEFT JOIN erp.produtos p ON p.empresa_id = i.empresa_id AND p.id = i.produto_id
+           WHERE c.empresa_id = $1 AND c.id = $2 GROUP BY c.natureza_operacao_id`, [input.tenantId, purchase.id])).rows[0]
+        const waiting = Number(stock?.pendentes) > 0 && (!stock.natureza_operacao_id || Number(stock.recebido) > 0)
+        purchase = (await client.query(
+          `UPDATE erp.compras SET status = $3, recebida_em = CASE WHEN $3 = 'recebida' THEN COALESCE(recebida_em, now()) END, atualizado_por = $4
+           WHERE empresa_id = $1 AND id = $2 RETURNING *`,
+          [input.tenantId, purchase.id, !waiting ? 'recebida' : Number(stock.recebido) > 0 ? 'parcialmente_recebida' : 'confirmada', input.actorId])).rows[0] as PurchaseRow
+        if (waiting) warnings.unshift('A mercadoria ainda não entrou no estoque. Abra a compra e use Receber quando ela chegar.')
+        else if (Number(stock?.pendentes) > 0) warnings.unshift('A natureza da operação escolhida não movimenta estoque: a mercadoria desta nota não entrou no saldo.')
       }
       const imported = purchase
-      if (generateFinancial && imported) await runErpSystemEffects(client, 'erp.compras.gerenciar', () => createOrUpdatePurchasePayable(client, imported, input.actorId, 'efetivo'))
+      // A conta a pagar que a compra já tinha fica como está, com as parcelas e os pagamentos dela.
+      const payable = imported ? await fetchPayableForPurchase(client, input.tenantId, imported.id) : null
+      if (generateFinancial && imported && payable?.payable.tipo_lancamento !== 'efetivo') await runErpSystemEffects(client, 'erp.compras.gerenciar', () => createOrUpdatePurchasePayable(client, imported, input.actorId, 'efetivo'))
     }
 
     const invoiceResult = await client.query(
@@ -689,7 +730,7 @@ export async function importErpPurchaseInvoice(input: {
           fiscalItem.numero_item, fiscalItem.codigo, fiscalItem.unidade, fiscalItem.desconto, JSON.stringify(fiscalItem.tributos)],
       )
     }
-    return { invoice, purchase: purchase ? { id: String(purchase.id), numero: purchase.numero } : null, reused: false }
+    return { invoice, purchase: purchase ? { id: String(purchase.id), numero: purchase.numero } : null, avisos: warnings, reused: false }
   })
 }
 export async function listPurchaseRecords(input: ListInput): Promise<ErpEntityRecord[]> {
@@ -1129,7 +1170,14 @@ export async function createPurchaseRecord(client: SQLClient, input: CreateInput
     if (existing.rows[0]) return { id: String(existing.rows[0].id) }
   }
   const supplierId = numericId(input.values.fornecedor_id, 'Fornecedor')
-  const items = normalizePurchaseItems(input.values)
+  const items: Array<PurchaseItemInput & { metadata?: Record<string, unknown> }> = normalizePurchaseItems(input.values)
+  for (const item of items) {
+    if (!item.produtoId || !item.unidade) continue
+    const line = await toStockUnit(client, input.tenantId, { produtoId: item.produtoId, unidade: item.unidade, quantidade: item.quantidade, valorUnitario: item.valorUnitario, bruto: item.valorBruto, total: item.valorLiquido }) // CP-54
+    if (line.fator === 1) continue
+    Object.assign(item, { metadata: conversionNote(item.unidade, item.quantidade, line), unidade: line.unidade, quantidade: line.quantidade, valorUnitario: line.valorUnitario,
+      percentualDesconto: null, valorDesconto: line.valorDesconto, valorBruto: line.valorBruto })
+  }
   const subtotal = Number(items.reduce((sum, item) => sum + item.valorLiquido, 0).toFixed(2))
   const discount = money(input.values.desconto)
   const freight = money(input.values.frete)
@@ -1269,9 +1317,9 @@ export async function createPurchaseRecord(client: SQLClient, input: CreateInput
          empresa_id, compra_id, produto_id, servico_id, descricao, detalhes, unidade,
          quantidade, valor_unitario, percentual_desconto, valor_desconto, valor_bruto,
          valor_liquido, total, item_descricao_snapshot, item_unidade_snapshot,
-         criado_por, atualizado_por
+         criado_por, atualizado_por, metadata
        )
-       SELECT $1, $2, $3, $4, d.descricao, $6, $7, $8, $9, $10, $11, $12, $13, $13, d.descricao, $7, $14, $14
+       SELECT $1, $2, $3, $4, d.descricao, $6, $7, $8, $9, $10, $11, $12, $13, $13, d.descricao, $7, $14, $14, $15::jsonb
        FROM (SELECT coalesce(nullif($5::text, ''),
          (SELECT nome FROM erp.produtos WHERE empresa_id = $1 AND id = $3),
          (SELECT nome FROM erp.servicos WHERE empresa_id = $1 AND id = $4),
@@ -1291,6 +1339,7 @@ export async function createPurchaseRecord(client: SQLClient, input: CreateInput
         item.valorBruto,
         item.valorLiquido,
         input.actorId,
+        JSON.stringify(item.metadata || {}),
       ],
     )
   }

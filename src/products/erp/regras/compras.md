@@ -65,3 +65,13 @@ Confirmar gera a conta a pagar; **receber** é que aumenta o estoque. São etapa
 |---|---|---|---|---|
 | CP-50 | A NF-e precisa ter sido emitida para o CNPJ configurado na empresa (configurar o CNPJ antes). | `compras/purchasesRepository.ts` → `importErpPurchaseInvoice()` | "Configure o CNPJ da empresa antes de importar NF-e de entrada." / "A NF-e não foi emitida para o CNPJ configurado neste tenant." | ❌ |
 | CP-51 | Fornecedor e itens da NF-e precisam ser válidos; ao vincular a uma compra existente, fornecedor, total e subtotal precisam conferir. | `importErpPurchaseInvoice()` | "A compra escolhida não pertence ao fornecedor ou possui total diferente da NF-e." / "O subtotal da compra escolhida não confere …" | ❌ |
+| CP-52 | **Vincular a nota a uma compra já cadastrada** mantém a conta a pagar, as parcelas e os pagamentos que ela já tinha; só cria a conta se ainda não existir. A natureza escolhida na importação vale para a compra, e entra no estoque só o que faltava receber. | `importErpPurchaseInvoice()` | — | 🧪 `operacoes-fluxo.mjs` |
+| CP-53 | Item da nota sem vínculo com o fornecedor usa o produto já cadastrado: primeiro pelo código de barras, depois pelo nome igual, só quando um único produto ativo bate. Senão, cria o produto e avisa. | `importErpPurchaseInvoice()` | "Produto novo no cadastro: X." | 🧪 `operacoes-fluxo.mjs` |
+| CP-54 | **A compra guarda o item na unidade de estoque do produto.** Comprado em outra unidade com conversão cadastrada, a quantidade e o preço são convertidos e o total não muda (2 CX de 12 a R$ 60 = 24 UN a R$ 5). Na nota, unidade diferente e sem conversão é recusada antes de gravar qualquer coisa (UN, UND, UNID e PC são a mesma unidade). | `compras/purchaseUnits.ts` → `toStockUnit()`, em `createPurchaseRecord()` e `importErpPurchaseInvoice()` | "O produto X é controlado em UN, e a nota veio em CX. Cadastre a conversão …" | 🧪 `operacoes-fluxo.mjs` |
+| CP-55 | Nota importada sem natureza da operação não dá entrada: a compra fica confirmada (ou recebida em parte), esperando o recebimento, com aviso. Com natureza que não movimenta estoque, fica recebida, também com aviso. | `importErpPurchaseInvoice()` | "A mercadoria ainda não entrou no estoque. …" | 🧪 `operacoes-fluxo.mjs` |
+
+## Sugestão de compra
+
+| # | Regra | Onde | Mensagem | Teste |
+|---|---|---|---|---|
+| CP-60 | O fornecedor e o custo sugeridos são os da última compra confirmada do produto (preço com o desconto do item, sem frete), de fornecedor ativo; sem compra, os do vínculo do fornecedor. | `compras/purchaseSuggestionsRepository.ts` → `listPurchaseSuggestions()` | — | 🧪 `operacoes-fluxo.mjs` |
