@@ -26,6 +26,8 @@ export type CreateInput = {
   aceitaInativos?: boolean
   /** Desconto acima do limite da pessoa já autorizado por um supervisor (PDV-07). */
   descontoAutorizado?: boolean
+  /** Ordens que geram esta venda: as peças que elas já separaram contam como disponíveis para ela (VD-27). */
+  ordensDeServico?: number[]
 }
 export type UpdateInput = CreateInput & {
   id: string | number

@@ -227,7 +227,7 @@ function comerciais(): OperacaoErp[] {
       descricao: 'Define (ou troca) a meta de um mês, da empresa ou de um vendedor.', corpo: () => metas_vendas_index_bodySchema,
       destino: { modulo: h('metas-vendas/index'), params: sem }, ferramenta: { nome: 'definir_meta_venda', nova: true } },
     { id: 'comissoes.listar', grupo: 'Preços e comissões', titulo: 'Comissões', metodo: 'GET', caminho: '/comissoes', escopo: 'leitura', capacidade: 'erp.vendas.visualizar',
-      descricao: 'Comissões por vendedor: previstas, liberadas (venda recebida) e pagas.', parametros: () => lista({ ...periodo('inicio', 'fim'), vendedor_id: id('Vendedor.').optional() }),
+      descricao: 'Comissões por vendedor: previstas, liberadas (venda recebida) e pagas. Sem período, traz o mês atual até hoje; `periodo` diz as datas usadas.', parametros: () => lista({ ...periodo('inicio', 'fim'), vendedor_id: id('Vendedor.').optional() }),
       destino: { modulo: h('comissoes/index'), params: sem }, ferramenta: { nome: 'listar_comissoes', nova: true } },
     { id: 'comissoes.pagar', grupo: 'Preços e comissões', titulo: 'Pagar comissões', metodo: 'POST', caminho: '/comissoes/pagar', escopo: 'escrita', capacidade: 'erp.financeiro.gerenciar',
       descricao: 'Gera a conta a pagar das comissões liberadas de um vendedor. Exige Idempotency-Key.', corpo: () => z.object({ values: commissionPaymentSchema.describe('Vendedor, comissões e vencimento.') }).strict(),
@@ -244,7 +244,8 @@ function comerciais(): OperacaoErp[] {
     // Ordens de serviço e contratos
     { id: 'ordens.listar', grupo: 'Serviços e contratos', titulo: 'Listar ordens de serviço', metodo: 'GET', caminho: '/ordens-servico', escopo: 'leitura', capacidade: 'erp.vendas.visualizar',
       descricao: 'Ordens de serviço com situação, cliente e equipamento.', parametros: () => z.object({ pagina: z.number().int().min(1).optional().describe('Página.'), por_pagina: z.number().int().min(1).max(100).optional().describe('Itens por página.'),
-        query: z.string().max(500).optional().describe('Busca.'), status: z.string().max(40).optional().describe('Situação.') }).strict(), destino: { modulo: h('ordens-servico/index'), params: sem }, ferramenta: { nome: 'listar_ordens_servico' } },
+        query: z.string().max(500).optional().describe('Busca.'), status: z.string().max(40).optional().describe('Situação.'),
+        faturamento: z.enum(['a_faturar', 'em_rascunho', 'faturada']).optional().describe('Concluídas sem venda, com a venda em rascunho ou já faturadas.') }).strict(), destino: { modulo: h('ordens-servico/index'), params: sem }, ferramenta: { nome: 'listar_ordens_servico' } },
     { id: 'ordens.criar', grupo: 'Serviços e contratos', titulo: 'Criar ordem de serviço', metodo: 'POST', caminho: '/ordens-servico', escopo: 'escrita', capacidade: 'erp.vendas.gerenciar',
       descricao: 'Abre uma ordem de serviço.', corpo: () => serviceOrderCreateSchema, destino: { modulo: h('ordens-servico/index'), params: sem }, ferramenta: { nome: 'criar_ordem_servico' } },
     { id: 'ordens.ler', grupo: 'Serviços e contratos', titulo: 'Ler ordem de serviço', metodo: 'GET', caminho: '/ordens-servico/{id}', escopo: 'leitura', capacidade: 'erp.vendas.visualizar',

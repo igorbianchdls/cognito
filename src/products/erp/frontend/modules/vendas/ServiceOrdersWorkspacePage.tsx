@@ -5,6 +5,7 @@ import { ErpCommercialDocumentButtons } from '../../components/ErpCommercialDocu
 import { ErpPagination } from '../../components/ErpPagination';
 import { ErpHistoryPanel } from '@/products/erp/frontend/components/ErpHistoryPanel';
 
+import { FATURAMENTO_OS, type FaturamentoOS, type PecaEmFalta } from '@/products/erp/regras/ordens-servico';
 import { lineTotal, sumMoney } from '@/products/erp/shared/erpMoney';
 import { useErpPrompt } from '@/products/erp/frontend/components/ErpConfirmation';
 import { ErpMutation } from '@/products/erp/frontend/services/erpMutation';
@@ -67,6 +68,7 @@ type ServiceOrder = {
   total: number;
   itens: number;
   versao: number;
+  faturamento?: FaturamentoOS | null;
   venda_id?: string | null;
   orcamento_id?: string | null;
   venda_produtos_id?: string | null;
@@ -118,6 +120,10 @@ export function ServiceOrdersWorkspacePage() {
   const [records, setRecords] = useState<ServiceOrder[]>([]);
   const [catalogs, setCatalogs] = useState<Catalogs>(emptyCatalogs);
   const [query, setQuery] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [unbilled, setUnbilled] = useState({ quantidade: 0, valor: 0 });
+  // O aviso de faturamento mostra a empresa toda: a ordem esquecida costuma ser de um mês anterior.
+  const [showUnbilled, setShowUnbilled] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -162,14 +168,19 @@ export function ServiceOrdersWorkspacePage() {
       const params = new URLSearchParams({pagina:String(page),por_pagina:'50'});
       if (query.trim()) params.set("query", query.trim());
       const range = monthBounds(period);
-      params.set("data_inicio", range.start); params.set("data_fim", range.end);
-      if (moreFilters.status?.[0]) params.set("status", moreFilters.status[0]);
+      if (showUnbilled) params.set("kpi", "a_faturar");
+      else {
+        params.set("data_inicio", range.start); params.set("data_fim", range.end);
+        if (moreFilters.status?.[0]) params.set("status", moreFilters.status[0]);
+        if (moreFilters.faturamento?.[0]) params.set("faturamento", moreFilters.faturamento[0]);
+      }
       if (moreFilters.responsavel_id?.[0]) params.set("responsavel_id", moreFilters.responsavel_id[0]);
       const [ordersResponse, catalogsResponse] = await Promise.all([
         fetch(`/api/erp/ordens-servico?${params}`, { cache: "no-store" }),
         fetch("/api/erp/vendas/catalogos", { cache: "no-store" }),
       ]);
-      const payload=await parseErpResponse<{records:ServiceOrder[];total:number}>(ordersResponse);
+      const payload=await parseErpResponse<{records:ServiceOrder[];total:number;summary?:{a_faturar?:number;valor_a_faturar?:number|string}}>(ordersResponse);
+      setUnbilled({quantidade:Number(payload.summary?.a_faturar||0),valor:Number(payload.summary?.valor_a_faturar||0)});
       setRecords(payload.records);setRecordCount(payload.total);
       setCatalogs(await parseErpResponse<Catalogs>(catalogsResponse));
     } catch (loadError) {
@@ -181,7 +192,7 @@ export function ServiceOrdersWorkspacePage() {
     } finally {
       setLoading(false);
     }
-  }, [query, page, period, moreFilters]);
+  }, [query, page, period, moreFilters, showUnbilled]);
 
   useEffect(() => {
     const timer = setTimeout(() => void load(), 250);
@@ -324,14 +335,18 @@ export function ServiceOrdersWorkspacePage() {
     }
     setLoading(true);
     setError(null);
+    setNotice(null);
     try {
-      await parseErpResponse(
+      const { result } = await parseErpResponse<{ result: { pecas_em_falta?: PecaEmFalta[] } }>(
         await fetch(`/api/erp/ordens-servico/${record.id}/acao`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action, expectedVersion: record.versao, ...(motivo ? { motivo } : {}) }),
         }),
       );
+      if (result?.pecas_em_falta?.length) setNotice(`Ordem ${record.numero}: faltam peças no estoque para reservar. ${result.pecas_em_falta.map(peca => `${peca.produto}: falta ${formatErpValue(peca.falta)}`).join('; ')}. A ordem só pode ser concluída com todas disponíveis.`);
+      else if (action === 'concluir' && Number(record.total) > 0 && record.faturamento !== 'faturada') setNotice(`Ordem ${record.numero} concluída. Para cobrar o cliente, gere a venda e confirme.`);
+      else if (action === 'gerar_venda') setNotice(`Venda da ordem ${record.numero} criada em rascunho, com vencimento hoje. Abra a venda, ajuste as parcelas se precisar e confirme para gerar a conta a receber.`);
       await load();
     } catch (actionError) {
       setError(
@@ -346,6 +361,7 @@ export function ServiceOrdersWorkspacePage() {
 
   const orderFilters: ErpMoreFilter[] = [
     { id: "status", label: "Situação", options: Object.entries(statusLabels) },
+    { id: "faturamento", label: "Faturamento", options: Object.entries(FATURAMENTO_OS) },
     ...(catalogs.responsibles.length ? [{ id: "responsavel_id", label: "Responsável", options: catalogs.responsibles.map(option => [option.id, option.nome] as [string, string]) }] : []),
   ];
 
@@ -356,14 +372,27 @@ export function ServiceOrdersWorkspacePage() {
         ...(canManage ? [{ label: "Nova ordem de serviço", primary: true, icon: <Plus className="size-4" />, onClick: () => { reset(); setEditorOpen(true); } }] : []),
         { label: "Imprimir", onClick: () => window.print() },
       ]} />
-      <ErpFilterBar more={{ filters: orderFilters, values: moreFilters, onChange: values => { setMoreFilters(values); setPage(1); } }}>
-        <ErpMonthField label="Período (início)" month={period} onChange={month => { setPeriod(month); setPage(1); }} />
+      <ErpFilterBar more={{ filters: orderFilters, values: moreFilters, onChange: values => { setMoreFilters(values); setShowUnbilled(false); setPage(1); } }}>
+        <ErpMonthField label="Período (início)" month={period} onChange={month => { setPeriod(month); setShowUnbilled(false); setPage(1); }} />
         <ErpSearchField value={query} onChange={value => { setQuery(value); setPage(1); }} placeholder="Número, cliente ou equipamento" />
       </ErpFilterBar>
       <div className="erp-tablebar"><span>{recordCount ? (page - 1) * 50 + 1 : 0}–{Math.min(page * 50, recordCount)} de {recordCount}</span></div>
       {error && !editorOpen ? (
         <div role="alert" className="mx-5 mt-4 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 md:mx-8 lg:mx-10">
           {error}
+        </div>
+      ) : null}
+      {unbilled.quantidade || showUnbilled ? (
+        <div role="status" className="mx-5 my-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 md:mx-8 lg:mx-10">
+          <span>{unbilled.quantidade
+            ? `${unbilled.quantidade === 1 ? '1 ordem concluída ainda não foi faturada' : `${unbilled.quantidade} ordens concluídas ainda não foram faturadas`} (${formatErpCurrency(unbilled.valor)}). Sem a venda confirmada, o valor não entra no contas a receber.`
+            : 'Nenhuma ordem concluída está sem faturamento.'}</span>
+          <button type="button" className="font-medium underline" onClick={() => { setShowUnbilled(!showUnbilled); setPage(1); }}>{showUnbilled ? 'Voltar ao mês' : 'Ver ordens a faturar'}</button>
+        </div>
+      ) : null}
+      {notice ? (
+        <div role="status" className="mx-5 my-4 flex items-start justify-between gap-3 rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900 md:mx-8 lg:mx-10">
+          <span>{notice}</span><button type="button" className="font-medium underline" onClick={() => setNotice(null)}>Fechar</button>
         </div>
       ) : null}
       <div className="min-h-[300px] min-w-0 flex-1 overflow-x-auto">
@@ -410,6 +439,7 @@ export function ServiceOrdersWorkspacePage() {
                   <TableCell>{record.responsavel || "—"}</TableCell>
                   <TableCell>
                     <ErpStatusBadge status={record.status} label={statusLabels[record.status]} />
+                    {record.faturamento ? <p className={`mt-0.5 text-[12px] ${record.faturamento === 'faturada' ? 'text-[#7a7a7a]' : 'font-medium text-amber-700'}`}>{FATURAMENTO_OS[record.faturamento]}</p> : null}
                   </TableCell>
                   <TableCell className="text-right font-medium tabular-nums">
                     {formatErpCurrency(record.total)}

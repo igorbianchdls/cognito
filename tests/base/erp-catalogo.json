@@ -1,5 +1,5 @@
 {
- "date": "2027-01-02T08:56:16.577Z",
+ "date": "2027-01-02T09:10:54.660Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -8076,6 +8076,34 @@
    "column_default": "true",
    "numeric_precision": null,
    "numeric_scale": null,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_empresa",
+   "column_name": "categoria_venda_produto_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "configuracoes_empresa",
+   "column_name": "categoria_venda_servico_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
    "is_identity": "NO",
    "is_generated": "NEVER",
    "generation_expression": null
@@ -30556,7 +30584,7 @@
    "column_name": "venda_id",
    "data_type": "bigint",
    "udt_name": "int8",
-   "is_nullable": "NO",
+   "is_nullable": "YES",
    "column_default": null,
    "numeric_precision": 64,
    "numeric_scale": 0,
@@ -30570,7 +30598,7 @@
    "column_name": "venda_item_id",
    "data_type": "bigint",
    "udt_name": "int8",
-   "is_nullable": "NO",
+   "is_nullable": "YES",
    "column_default": null,
    "numeric_precision": 64,
    "numeric_scale": 0,
@@ -30694,6 +30722,34 @@
    "table_schema": "erp",
    "table_name": "reservas_estoque",
    "column_name": "atualizado_por",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "reservas_estoque",
+   "column_name": "ordem_servico_id",
+   "data_type": "bigint",
+   "udt_name": "int8",
+   "is_nullable": "YES",
+   "column_default": null,
+   "numeric_precision": 64,
+   "numeric_scale": 0,
+   "is_identity": "NO",
+   "is_generated": "NEVER",
+   "generation_expression": null
+  },
+  {
+   "table_schema": "erp",
+   "table_name": "reservas_estoque",
+   "column_name": "ordem_servico_item_id",
    "data_type": "bigint",
    "udt_name": "int8",
    "is_nullable": "YES",
@@ -39183,6 +39239,22 @@
    "type": "t",
    "validated": true,
    "definition": "TRIGGER DEFERRABLE INITIALLY DEFERRED"
+  },
+  {
+   "schema": "erp",
+   "table_name": "configuracoes_empresa",
+   "name": "configuracoes_categoria_produto_fk",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, categoria_venda_produto_id) REFERENCES erp.categorias(empresa_id, id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "configuracoes_empresa",
+   "name": "configuracoes_categoria_servico_fk",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, categoria_venda_servico_id) REFERENCES erp.categorias(empresa_id, id) ON DELETE RESTRICT"
   },
   {
    "schema": "erp",
@@ -48243,6 +48315,30 @@
   {
    "schema": "erp",
    "table_name": "reservas_estoque",
+   "name": "reservas_estoque_ordem_fk",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, ordem_servico_id) REFERENCES erp.ordens_servico(empresa_id, id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "reservas_estoque",
+   "name": "reservas_estoque_ordem_item_fk",
+   "type": "f",
+   "validated": true,
+   "definition": "FOREIGN KEY (empresa_id, ordem_servico_item_id) REFERENCES erp.ordens_servico_itens(empresa_id, id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "reservas_estoque",
+   "name": "reservas_estoque_origem_chk",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((((venda_id IS NOT NULL) AND (venda_item_id IS NOT NULL) AND (ordem_servico_id IS NULL) AND (ordem_servico_item_id IS NULL)) OR ((venda_id IS NULL) AND (venda_item_id IS NULL) AND (ordem_servico_id IS NOT NULL) AND (ordem_servico_item_id IS NOT NULL))))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "reservas_estoque",
    "name": "reservas_estoque_pkey",
    "type": "p",
    "validated": true,
@@ -54273,6 +54369,20 @@
    "indexname": "reservas_estoque_ativas_idx",
    "tablespace": null,
    "indexdef": "CREATE INDEX reservas_estoque_ativas_idx ON erp.reservas_estoque USING btree (empresa_id, produto_id, local_estoque_id) WHERE (status = 'ativa'::text)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "reservas_estoque",
+   "indexname": "reservas_estoque_ordem_idx",
+   "tablespace": null,
+   "indexdef": "CREATE INDEX reservas_estoque_ordem_idx ON erp.reservas_estoque USING btree (empresa_id, ordem_servico_id) WHERE (ordem_servico_id IS NOT NULL)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "reservas_estoque",
+   "indexname": "reservas_estoque_ordem_item_ativa",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX reservas_estoque_ordem_item_ativa ON erp.reservas_estoque USING btree (empresa_id, ordem_servico_item_id, produto_id) WHERE ((ordem_servico_item_id IS NOT NULL) AND (status = ANY (ARRAY['ativa'::text, 'atendida'::text])))"
   },
   {
    "schemaname": "erp",
@@ -68815,6 +68925,9 @@
   },
   {
    "version": "20270113100000"
+  },
+  {
+   "version": "20270114100000"
   },
   {
    "version": "m4b.sql"

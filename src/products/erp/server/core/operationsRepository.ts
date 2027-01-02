@@ -1,3 +1,4 @@
+import { situacaoDoContratoSql } from '../vendas/situacaoDoContrato'
 import type { OperationKpiOptions } from './operationPagination'
 import { commercialRequest, assertCommercialReplay } from '../vendas/commercialIdempotency'
 import { isRetiredErpOperationReport } from '@/products/erp/shared/reportCatalog'
@@ -176,7 +177,7 @@ export async function listManagementOperation(tenantId: number, resource: string
     return listOperationPage(tenantId,
       `SELECT contratos.id::text, contratos.numero, entidades.nome AS cliente, contratos.descricao,
          contratos.data_inicio, contratos.data_fim, contratos.periodicidade,
-         contratos.proxima_geracao_em, contratos.status, contratos.tipo_item,
+         contratos.proxima_geracao_em, ${situacaoDoContratoSql('contratos')} AS status, contratos.tipo_item,
          COALESCE(sum(itens.total), 0) AS valor,
          round(COALESCE(sum(itens.total), 0) / CASE contratos.periodicidade WHEN 'trimestral' THEN 3 WHEN 'semestral' THEN 6 WHEN 'anual' THEN 12 ELSE 1 END, 2) AS valor_mensal
        FROM erp.contratos_vendas AS contratos

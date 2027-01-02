@@ -96,6 +96,14 @@ export function validarVencimentosDaVenda(dados: { dataVenda: string; vencimento
     : recusa('VD-63', `A parcela ${posicao + 1} vence em ${dia(dados.vencimentos[posicao])}, antes da data da venda (${dia(dados.dataVenda)}).`)
 }
 
+/** VD-66 e CT-15: a categoria que classifica uma venda ou um contrato é de receita, ativa e sem subcategorias. */
+export function validarCategoriaDeReceita(dados: { encontrada: boolean; tipo: string | null; serve: boolean }): Resultado {
+  if (dados.serve) return ok()
+  return recusa('VD-66', !dados.encontrada ? 'Categoria não encontrada nesta empresa.'
+    : dados.tipo !== 'receita' ? 'Escolha uma categoria de receita. Com uma de despesa, a venda sairia das receitas na DRE.'
+      : 'Escolha uma categoria de receita ativa e que não tenha subcategorias.', { codigo: 'INVALID_REFERENCE' })
+}
+
 // ---------------------------------------------------------------- orçamento (etapa 4)
 
 /** Situações comerciais do orçamento (proposta). */

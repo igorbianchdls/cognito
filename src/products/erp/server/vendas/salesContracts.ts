@@ -1,5 +1,6 @@
 import { validarAcaoContrato, validarAtivacaoContrato, validarCicloContrato, validarEfetivacaoVersao, validarVigenciaRetomada, situacaoAposAcaoContrato } from '../../regras/contratos';
 import { exigirRegra } from '../core/exigirRegra';
+import { categoriaDaVendaDoContrato, exigirCategoriaDeReceita } from '../core/companySettings';
 import { tipoDaVenda } from '../../regras/vendas';
 import { erpToday } from '@/products/erp/server/core/businessDate'
 import { nextDocumentNumber } from '@/products/erp/server/core/documentNumbers'
@@ -120,6 +121,7 @@ export async function createSalesContract(
     const ref = await client.query(`SELECT 1 FROM erp.${table} WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL`, [input.tenantId, v[field]]);
     if (!ref.rows[0]) throw new ErpDomainError("INVALID_REFERENCE", `${label} não encontrada nesta empresa.`);
   }
+  if (v.categoria_id) await exigirCategoriaDeReceita(client, input.tenantId, Number(v.categoria_id)); // CT-15
   if (v.vendedor_id) {
     const seller = await client.query("SELECT 1 FROM erp.entidades WHERE empresa_id=$1 AND id=$2 AND eh_vendedor AND excluido_em IS NULL", [input.tenantId, v.vendedor_id]);
     if (!seller.rows[0]) throw new ErpDomainError("INVALID_REFERENCE", "Vendedor não encontrado nesta empresa.");
@@ -189,7 +191,7 @@ export async function createSalesContract(
 
 export async function getSalesContract(tenantId: number, id: number) {
   const records = await runQuery(
-    "SELECT id::text,numero,descricao,status,versao,proxima_geracao_em,cliente_snapshot,metadata->'alteracoes_situacao' AS alteracoes_situacao FROM erp.contratos_vendas WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL",
+    "SELECT id::text,numero,descricao,status,data_fim,(data_fim<erp.hoje() AND status IN ('ativo','pausado')) AS vencido,versao,proxima_geracao_em,cliente_snapshot,metadata->'alteracoes_situacao' AS alteracoes_situacao FROM erp.contratos_vendas WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL",
     [tenantId, id],
   );
   if (!records[0])
@@ -353,6 +355,13 @@ export async function reviseSalesContract(
   });
 }
 
+/** CT-17: o número da venda mostra o número do contrato que a pessoa conhece. Se alguém já usou esse número, entra o identificador interno. */
+async function contractSaleNumber(client: SQLClient, tenantId: number, contract: Record<string, unknown>, start: string) {
+  const suffix = start.replaceAll("-", ""), number = `${contract.numero}-${suffix}`;
+  const used = (await client.query("SELECT 1 FROM erp.vendas WHERE empresa_id=$1 AND numero=$2 AND excluido_em IS NULL", [tenantId, number])).rows[0];
+  return used ? `${number}-${contract.id}` : number;
+}
+
 export async function generateContractSales(input: Actor & { until?: string }) {
   const parsedUntil = erpDateSchema.safeParse(
     input.until || erpToday(),
@@ -425,9 +434,9 @@ export async function generateContractSales(input: Actor & { until?: string }) {
         [
           input.tenantId,
           c.cliente_id,
-          `CTR-${c.id}-${start.replaceAll("-", "")}`,
+          await contractSaleNumber(client, input.tenantId, c, start),
           start,
-          v.categoria_id,
+          await categoriaDaVendaDoContrato(client, input.tenantId, v.categoria_id, String(c.tipo_item)),
           v.centro_custo_id,
           v.conta_financeira_id,
           v.metodo_pagamento_id,
@@ -446,7 +455,8 @@ export async function generateContractSales(input: Actor & { until?: string }) {
       const saleId = sale.rows[0].id;
       for (const i of items.rows)
         await client.query(
-          `INSERT INTO erp.vendas_itens(empresa_id,venda_id,produto_id,servico_id,descricao,quantidade,valor_unitario,desconto,total,criado_por,atualizado_por) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$10)`,
+          `INSERT INTO erp.vendas_itens(empresa_id,venda_id,produto_id,servico_id,descricao,quantidade,valor_unitario,desconto,total,criado_por,atualizado_por,custo_unitario)
+           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$10,coalesce((SELECT custo FROM erp.produtos WHERE empresa_id=$1 AND id=$3::bigint),(SELECT custo FROM erp.servicos WHERE empresa_id=$1 AND id=$4::bigint),0))`,
           [
             input.tenantId,
             saleId,

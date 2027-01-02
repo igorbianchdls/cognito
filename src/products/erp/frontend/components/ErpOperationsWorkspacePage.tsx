@@ -356,7 +356,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
   const workspaceFilters: ErpMoreFilter[] = config.resource === 'contratos' ? [
     { id: 'tipo_item', label: 'Tipo de item', options: [['produto', 'Produtos'], ['servico', 'Serviços']] },
     { id: 'periodicidade', label: 'Periodicidade', options: [['mensal', 'Mensal'], ['trimestral', 'Trimestral'], ['semestral', 'Semestral'], ['anual', 'Anual']] },
-    { id: 'status', label: 'Situação', options: [['rascunho', 'Rascunho'], ['ativo', 'Ativo'], ['pausado', 'Pausado'], ['encerrado', 'Encerrado'], ['cancelado', 'Cancelado']] },
+    { id: 'status', label: 'Situação', options: [['rascunho', 'Rascunho'], ['ativo', 'Ativo'], ['pausado', 'Pausado'], ['vencido', 'Vencido'], ['encerrado', 'Encerrado'], ['cancelado', 'Cancelado']] },
   ] : config.resource === 'posicao-estoque' ? (locations.length ? [{ id: 'local_estoque_id', label: 'Local de estoque', options: locations.map(option => [option.value, option.label] as [string, string]) }] : [])
     : config.resource === 'movimentacoes' ? [{ id: 'tipo', label: 'Tipo', multiple: true, options: [['entrada', 'Entrada'], ['saida', 'Saída'], ['ajuste', 'Ajuste'], ['transferencia', 'Transferência'], ['estorno', 'Estorno']] }]
     : config.resource === 'conciliacao-bancaria' ? [{ id: 'tipo', label: 'Tipo', options: [['credito', 'Crédito (entrada)'], ['debito', 'Débito (saída)']] }] : []

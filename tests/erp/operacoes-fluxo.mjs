@@ -663,6 +663,103 @@ async function main(){
   await assert.rejects(recebeCom('rec-1',[[2,21]]),/outro conteúdo/)
  })
 
+ // ---------------- correções da auditoria de vendas e ordens de serviço (02/01/2027)
+ {
+  const settings=load('@/products/erp/server/core/companySettings'),contracts=load('@/products/erp/server/vendas/salesContracts'),readiness=load('@/products/erp/server/fiscal/readiness')
+  const {referenciaDaCobranca}=load('@/products/erp/server/financeiro/collectionReminders')
+  const dia=n=>new Date(new Date(`${hoje}T12:00:00Z`).getTime()+n*86400000).toISOString().slice(0,10)
+  const versaoOS=async id=>Number((await one('SELECT versao FROM erp.ordens_servico WHERE id=$1',[Number(id)])).versao)
+  const acao=async(id,action)=>as(async()=>orders.runServiceOrderAction({...ator,orderId:Number(id),action,expectedVersion:await versaoOS(id),motivo:'Teste'}))
+  const peca=(id,quantidade,valor=30,desconto=0)=>({tipo:'produto',item_id:id,descricao:'Peça',quantidade,valor_unitario:valor,desconto})
+  const mao=(valor=100)=>({tipo:'servico',item_id:951,descricao:'Conserto',quantidade:1,valor_unitario:valor,desconto:0})
+  const nova=(itens,extra={})=>as(()=>orders.createServiceOrder({...ator,idempotencyKey:randomUUID(),values:{cliente_id:101,status:'rascunho',data_inicio:dia(-15),desconto:0,itens,...extra}}))
+  const conclui=async os=>{for(const a of ['aprovar','iniciar','concluir'])await acao(os.id,a);return os}
+  const saldo=async(id,local=21)=>{const s=await one('SELECT quantidade_fisica::float AS f,quantidade_reservada::float AS r FROM erp.saldos_estoque WHERE empresa_id=1 AND produto_id=$1 AND local_estoque_id=$2',[id,local]);return [s?.f??0,s?.r??0]}
+  await db.exec(`INSERT INTO erp.produtos(id,empresa_id,nome,sku,unidade_medida,preco_venda,custo,ativo,controla_lote,controla_serie) VALUES(951,1,'Tela','TELA','UN',30,5,true,false,false),(952,1,'Bateria','BAT','UN',30,5,true,false,false),(953,1,'Cola','COLA','UN',30,5,true,true,false),(954,1,'Placa','PLACA','UN',30,5,true,false,true);
+   INSERT INTO erp.servicos(id,empresa_id,nome,codigo,preco,custo,ativo) VALUES(951,1,'Conserto','CONS',100,40,true)`)
+  const categoria=async(nome,tipo)=>Number((await one(`INSERT INTO erp.categorias(empresa_id,nome,tipo) VALUES(1,$1,$2) RETURNING id`,[nome,tipo])).id)
+  const receitaProdutos=await categoria('Venda de peças','receita'),receitaServicos=await categoria('Serviços prestados','receita'),despesa=await categoria('Aluguel da loja','despesa')
+
+  await check('OS: a venda vence hoje mesmo com previsão de entrega passada, e não nasce vencida',async()=>{
+   const os=await conclui(await nova([mao()],{previsao_entrega:dia(-10)})),venda=await acao(os.id,'gerar_venda');await confirm({id:venda.id})
+   const parcelas=await all('SELECT p.data_vencimento::text AS dia FROM erp.contas_receber_parcelas p JOIN erp.contas_receber c ON c.empresa_id=p.empresa_id AND c.id=p.conta_receber_id WHERE c.venda_id=$1',[Number(venda.id)])
+   assert.deepEqual(parcelas.map(p=>p.dia),[hoje])
+  })
+  await check('OS: aprovar reserva a peça, cancelar solta; duas ordens não levam a mesma peça',async()=>{
+   await entra(951,1);const a=await nova([peca(951,1)]),b=await nova([peca(951,1)])
+   assert.deepEqual((await acao(a.id,'aprovar')).pecas_em_falta,[]);assert.deepEqual(await saldo(951),[1,1])
+   const segunda=await acao(b.id,'aprovar');assert.deepEqual(segunda.pecas_em_falta.map(p=>[p.produto,Number(p.falta)]),[['Tela',1]])
+   await acao(b.id,'iniciar');await assert.rejects(acao(b.id,'concluir'),e=>/Tela/.test(e.message)&&/saem do estoque quando a ordem é concluída/.test(e.message))
+   assert.equal((await one('SELECT status FROM erp.ordens_servico WHERE id=$1',[Number(b.id)])).status,'em_execucao')
+   await acao(a.id,'cancelar');assert.deepEqual(await saldo(951),[1,0])
+   await acao(b.id,'concluir');assert.deepEqual(await saldo(951),[0,0])
+  })
+  await check('OS: concluir baixa a peça uma vez só; a venda confirmada não baixa de novo e, cancelada, a peça continua usada na OS',async()=>{
+   await entra(952,5);const os=await conclui(await nova([mao(),peca(952,2)]));assert.deepEqual(await saldo(952),[3,0])
+   const venda=await acao(os.id,'gerar_venda');await assert.rejects(confirm({id:venda.id},{entregarDepois:true}),/já saíram do estoque/);assert.deepEqual(await saldo(952),[3,0])
+   await confirm({id:venda.id});assert.deepEqual(await saldo(952),[3,0])
+   const entregue=await one('SELECT sum(CASE WHEN tipo=\'saida\' THEN quantidade ELSE 0 END)::float AS q FROM erp.movimentacoes_estoque WHERE empresa_id=1 AND produto_id=952 AND origem_tipo LIKE \'venda%\'');assert.equal(Math.abs(entregue.q),2)
+   await cancel({id:venda.id});assert.deepEqual(await saldo(952),[3,0])
+   const outra=await acao(os.id,'gerar_venda');await confirm({id:outra.id});assert.deepEqual(await saldo(952),[3,0])
+  })
+  await check('OS: venda gerada antes de concluir também não baixa duas vezes',async()=>{
+   const antes=(await saldo(952))[0],os=await nova([peca(952,1)]);await acao(os.id,'aprovar');assert.deepEqual(await saldo(952),[antes,1])
+   const venda=await acao(os.id,'gerar_venda');await confirm({id:venda.id});assert.deepEqual(await saldo(952),[antes-1,0])
+   await acao(os.id,'iniciar');await acao(os.id,'concluir');assert.deepEqual(await saldo(952),[antes-1,0])
+  })
+  await check('OS: peça com lote e peça com número de série saem na conclusão e ficam certas depois da venda',async()=>{
+   await entra(953,2,{lote:'L1',validade:dia(5)});await entra(953,2,{lote:'L2',validade:dia(50)});await entra(954,2,{series:['S1','S2']})
+   const livres=()=>series(954,'em_estoque')
+   const os=await conclui(await nova([peca(953,3),peca(954,1)]));assert.deepEqual(await lotes(953),{L2:1});assert.equal(await livres(),'S2')
+   const venda=await acao(os.id,'gerar_venda');await confirm({id:venda.id});assert.deepEqual([await lotes(953),await livres(),await saldo(953),await saldo(954)],[{L2:1},'S2',[1,0],[1,0]])
+  })
+  await check('OS: concluída fica "a faturar" até a venda ser confirmada, e o aviso vale para qualquer mês',async()=>{
+   const resumo=async()=>(await as(()=>orders.serviceOrderPage({tenantId:1,dataInicio:dia(300),dataFim:dia(301)}))).summary
+   const situacao=async id=>(await as(()=>orders.getServiceOrder(1,Number(id)))).order.faturamento
+   const antes=await resumo(),os=await conclui(await nova([mao(150)]))
+   assert.equal(await situacao(os.id),'a_faturar');const depois=await resumo();assert.equal(Number(depois.a_faturar),Number(antes.a_faturar)+1);assert.equal(Number(depois.valor_a_faturar),Number(antes.valor_a_faturar)+150)
+   // O painel mostra o mesmo número da lista, e clicar nele abre as mesmas ordens.
+   const paineis=load('@/products/erp/server/relatorios/dashboards/dashboardService'),registros=load('@/products/erp/server/relatorios/dashboards/drilldownQueries'),{DASHBOARDS}=load('@/products/erp/shared/dashboardContracts')
+   const sessao={tenantId:1,sharedUserId:1,timeZone:'America/Sao_Paulo',capabilities:[...new Set(Object.values(DASHBOARDS).flatMap(d=>d.capabilities))]},periodo={from:dia(-30),to:hoje}
+   const metricas=painel=>as(()=>paineis.loadDashboard(sessao,painel,periodo)).then(r=>JSON.parse(JSON.stringify(r)))
+   const acha=(no,chave)=>no&&typeof no==='object'?(no.key===chave&&'value' in no?no:Object.values(no).map(v=>acha(v,chave)).find(Boolean)):undefined
+   const servicos=await metricas('servicos');assert.equal(acha(servicos,'a-faturar')?.value,Number(depois.a_faturar));assert.equal(acha(servicos,'valor-a-faturar')?.value,Number(depois.valor_a_faturar))
+   assert.ok(JSON.stringify(await metricas('visao-geral')).includes('a-faturar'))
+   const abertos=await as(()=>registros.loadDashboardRecords(sessao,'servicos',{source:'ordens',status:'a_faturar'}));assert.ok(JSON.stringify(abertos).includes(`"${os.id}"`))
+   const venda=await acao(os.id,'gerar_venda');assert.equal(await situacao(os.id),'em_rascunho');assert.equal(Number((await resumo()).a_faturar),Number(antes.a_faturar)+1)
+   await confirm({id:venda.id});assert.equal(await situacao(os.id),'faturada');assert.equal(Number((await resumo()).a_faturar),Number(antes.a_faturar))
+   assert.ok((await as(()=>orders.serviceOrderPage({tenantId:1,faturamento:'faturada'}))).records.some(r=>String(r.id)===String(os.id)))
+  })
+  await check('OS com peça e serviço e desconto: a venda fecha com o total da ordem',async()=>{
+   await entra(952,3);const os=await conclui(await nova([mao(100),peca(952,1,33.33)],{desconto:10.01})),total=Number((await one('SELECT total FROM erp.ordens_servico WHERE id=$1',[Number(os.id)])).total)
+   const venda=await acao(os.id,'gerar_venda');assert.equal(Number((await one('SELECT total FROM erp.vendas WHERE id=$1',[Number(venda.id)])).total),total);assert.equal(total,123.32)
+  })
+  await check('categoria padrão: só aceita receita e classifica a venda criada sem categoria',async()=>{
+   const atual=(await as(()=>settings.getCompanySettings(1))).config
+   await assert.rejects(as(()=>settings.saveCompanySettings(1,1,{...atual,categoria_venda_produto_id:despesa})),/categoria de receita/)
+   const salvo=await as(()=>settings.saveCompanySettings(1,1,{...atual,categoria_venda_produto_id:receitaProdutos,categoria_venda_servico_id:receitaServicos}));assert.equal(salvo.config.categoria_venda_servico_id,receitaServicos)
+   const os=await conclui(await nova([mao()])),venda=await acao(os.id,'gerar_venda');const cat=async id=>Number((await one('SELECT categoria_id FROM erp.vendas WHERE id=$1',[Number(id)])).categoria_id)
+   assert.equal(await cat(venda.id),receitaServicos);await entra(952,2);assert.equal(await cat((await newSale([[952,1]])).id),receitaProdutos)
+  })
+  await check('contrato: recusa categoria de despesa; a venda sai com número do contrato e custo; vencido aparece como vencido',async()=>{
+   const cria=(values,key=randomUUID())=>as(()=>withTransaction(client=>contracts.createSalesContract(client,{...ator,idempotencyKey:key,values:{cliente_id:101,numero:'CT-AUD',descricao:'Manutenção',servico_id:951,quantidade:1,valor_unitario:100,data_inicio:hoje,periodicidade:'mensal',dia_vencimento:10,...values}})))
+   await assert.rejects(cria({categoria_id:despesa}),/categoria de receita/)
+   const contrato=await cria({categoria_id:receitaServicos});await as(()=>contracts.generateContractSales({...ator}))
+   const venda=await one('SELECT v.numero,v.categoria_id::int AS cat,i.custo_unitario::float AS custo FROM erp.contratos_vendas_geracoes g JOIN erp.vendas v ON v.id=g.venda_id JOIN erp.vendas_itens i ON i.venda_id=v.id WHERE g.contrato_id=$1',[Number(contrato.id)])
+   assert.deepEqual(venda,{numero:`CT-AUD-${hoje.replaceAll('-','')}`,cat:receitaServicos,custo:40})
+   const velho=await cria({numero:'CT-VELHO',data_inicio:dia(-90),data_fim:dia(-5)});const lista=await as(()=>load('@/products/erp/server/core/operationsRepository').listManagementOperation(1,'contratos',{query:'CT-VELHO'}))
+   assert.equal((lista.records??lista).find(r=>String(r.id)===String(velho.id))?.status,'vencido')
+  })
+  await check('lista de vendas: o filtro de produto ou serviço olha os itens',async()=>{
+   const os=await conclui(await nova([mao()])),soServico=await acao(os.id,'gerar_venda');const ids=async tipo_item=>(await as(()=>reads.commercialPage(1,'vendas',{page:1,pageSize:100,filters:{tipo_item}}))).records.map(r=>String(r.id))
+   assert.ok((await ids('servico')).includes(String(soServico.id)));assert.ok(!(await ids('produto')).includes(String(soServico.id)))
+  })
+  await check('pendências fiscais: serviço sem código só bloqueia quando nenhum tem; a cobrança diz de que venda e OS ela é',async()=>{
+   const gravidade=async()=>(await as(()=>readiness.fiscalReadiness(1))).pendencias.find(p=>p.area==='servicos'&&/código/i.test(p.mensagem))?.gravidade
+   assert.equal(await gravidade(),'bloqueia');await db.exec(`INSERT INTO erp.servicos(id,empresa_id,nome,codigo,preco,ativo,codigo_tributacao_nacional) VALUES(952,1,'Visita','VIS',50,true,'140101')`);assert.equal(await gravidade(),'conferir')
+   assert.equal(referenciaDaCobranca({titulo:'Venda VEN-1',parcela:'Parcela 1',ordens:'OS-9'}),'Venda VEN-1 · ordem de serviço OS-9 · Parcela 1');assert.equal(referenciaDaCobranca({titulo:'Aluguel'}),'Aluguel')
+  })
+ }
  // ---------------- 14 erros médios e menores de compras (02/01/2027)
  const digita=(values={},idempotencyKey=randomUUID())=>as(()=>load('@/lib/postgres').withTransaction(t=>xmlPurchases.createPurchaseRecord(t,{...ator,entityId:'pedidos-compra',idempotencyKey,values:{fornecedor_id:401,data_compra:hoje,tipo_movimento:'cotacao',itens:[{produto_id:343,quantidade:10,valor_unitario:10}],...values}})))
  const edita=async(id,values={})=>as(async()=>xmlPurchases.updateErpPurchaseDraft({...ator,id,expectedVersion:Number((await one('SELECT versao FROM erp.compras WHERE id=$1',[Number(id)])).versao),values:{fornecedor_id:401,data_compra:hoje,itens:[{produto_id:343,quantidade:10,valor_unitario:10}],...values}}))

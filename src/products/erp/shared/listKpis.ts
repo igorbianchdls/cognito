@@ -9,9 +9,11 @@ export const LIST_KPIS = {
   // OS: o Conta Azul não tem cartões nessa lista; o servidor continua calculando (API e conector usam).
   'ordens-servico': [
     { id: 'em_aberto', label: 'Em aberto', tone: 'warning' },
+    { id: 'aprovadas', label: 'Aprovadas' },
     { id: 'em_execucao', label: 'Em execução' },
     { id: 'atrasadas', label: 'Atrasadas', tone: 'danger' },
     { id: 'concluidas', label: 'Concluídas', tone: 'success' },
+    { id: 'a_faturar', label: 'A faturar', tone: 'warning' },
     { id: 'todos', label: 'Total do período', tone: 'info' },
   ],
   contratos: [

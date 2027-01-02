@@ -863,6 +863,30 @@ try {
     if (msg) throw new Error('A tela recusou: ' + await mensagemDeErro().innerText())
   })
 
+  await check('Ordem concluída sem venda: a tela avisa, mostra o que falta faturar e filtra; categoria padrão das vendas salva', async () => {
+    const servico = await postApi('/api/erp/servicos', { values: { nome: 'Conserto', preco: 250 } }, 'servico-a-faturar-tela')
+    const criada = await postApi('/api/erp/ordens-servico', { cliente_id: 101, status: 'rascunho', data_inicio: '2025-01-10', desconto: 0,
+      itens: [{ tipo: 'servico', item_id: Number(servico.data.record?.id), descricao: 'Conserto', quantidade: 1, valor_unitario: 250, desconto: 0 }] }, 'os-a-faturar-tela')
+    const id = criada.data.record?.id; assert.ok(id, JSON.stringify(criada).slice(0, 400))
+    for (const acaoOS of ['aprovar', 'iniciar', 'concluir']) {
+      const atual = (await api(`/api/erp/ordens-servico/${id}`)).data.order
+      const feito = await postApi(`/api/erp/ordens-servico/${id}/acao`, { action: acaoOS, expectedVersion: Number(atual.versao) })
+      assert.equal(feito.data.result?.pecas_em_falta?.length, 0, JSON.stringify(feito).slice(0, 400))
+    }
+    await abrir('/erp/vendas/ordens-servico')
+    await page.getByText(/1 ordem concluída ainda não foi faturada \(R\$\s250,00\)/).waitFor()
+    await page.getByRole('button', { name: 'Ver ordens a faturar' }).click()
+    await page.getByText('Falta gerar a venda').first().waitFor()
+    await page.screenshot({ path: resolve(shots, 'ordens-a-faturar.png') })
+    await page.getByRole('button', { name: 'Voltar ao mês' }).click()
+    await abrir('/configuracoes?secao=vendas')
+    const categoria = page.getByLabel('Categoria: Vendas só de serviços')
+    await categoria.selectOption({ index: 1 }); const escolhida = await categoria.inputValue()
+    await page.getByRole('button', { name: 'Salvar categorias' }).click(); await page.waitForTimeout(800)
+    await page.screenshot({ path: resolve(shots, 'configuracoes-categoria-padrao.png'), fullPage: true })
+    await abrir('/configuracoes?secao=vendas'); assert.equal(await categoria.inputValue(), escolhida)
+  })
+
   // ---------------------------------------------------------------- Editar e excluir lançamentos
   await check('Editar despesa pela tela: abre preenchida, muda descrição e valor, salva por cima', async () => {
     await abrir('/erp/financeiro/contas-a-pagar')

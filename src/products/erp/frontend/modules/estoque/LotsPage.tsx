@@ -18,7 +18,7 @@ const SITUATION: Record<string, { label: string; tone: 'danger' | 'warning' | 's
   vencido: { label: 'Vencido', tone: 'danger' }, vencendo: { label: 'Vence logo', tone: 'warning' }, ok: { label: 'No prazo', tone: 'success' },
   sem_lote: { label: 'Sem lote', tone: 'default' }, sem_validade: { label: 'Sem validade', tone: 'default' },
 }
-const ORIGIN: Record<string, string> = { compra: 'Compra', venda: 'Venda', manual: 'Manual', transferencia: 'Transferência', inventario: 'Inventário', documento_estoque: 'Documento' }
+const ORIGIN: Record<string, string> = { compra: 'Compra', venda: 'Venda', ordem_servico: 'Ordem de serviço', manual: 'Manual', transferencia: 'Transferência', inventario: 'Inventário', documento_estoque: 'Documento' }
 const qty = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 3 })
 
 // Lotes e validade: saldo por lote e local, avisos de vencimento e identificação do que entrou sem lote.
