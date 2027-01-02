@@ -179,6 +179,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [warning, setWarning] = useState('')
   const [query, setQuery] = useState('')
   const deferredQuery = useDeferredValue(query)
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -327,8 +328,9 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ accountId: ofxAccountId, fileName: ofxFile.name, content: await ofxFile.text() }),
       })
-      const result = await parseResponse<{ imported?: number; ignored?: number }>(response)
+      const result = await parseResponse<{ imported?: number; ignored?: number; aviso?: string }>(response)
       setSuccess(`${result.imported || 0} transação(ões) importada(s); ${result.ignored || 0} ignorada(s).`)
+      setWarning(result.aviso || '')
       setOfxOpen(false)
       setOfxFile(null)
       await load()
@@ -378,6 +380,7 @@ export function ErpOperationsWorkspacePage({ config, refreshRevision = 0, onChan
 
       {error && !dialogOpen ? <div role="alert" className={`mx-5 mt-4 md:mx-8 lg:mx-10 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700`}>{error}</div> : null}
       {success ? <div role="status" className={`mx-5 mt-4 md:mx-8 lg:mx-10 flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700`}><CheckCircle2 className="size-4" />{success}</div> : null}
+      {warning ? <div role="alert" className="mx-5 mt-4 md:mx-8 lg:mx-10 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{warning}</div> : null}
 
 
       {loading ? (

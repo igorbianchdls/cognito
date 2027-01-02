@@ -86,3 +86,13 @@ Caminhos relativos a `src/products/erp/server/`. Legenda e camadas no [README](R
 |---|---|---|---|---|
 | CR-60 | Rateio por categoria/centro de custo distribui exatamente o valor do título. | `financeiro/financeRepository.ts` → `replaceFinancialAllocations()` | "O rateio precisa distribuir integralmente o valor do título." | ❌ |
 | CR-61 | Recebimento recorrente exige cliente válido, valor > 0 e parcelas que somam o valor; as ocorrências seguem o calendário da recorrência. | `financeiro/receivablesPayablesRepository.ts` → `createRecurringReceivable()`, `processErpFinancialRecurrences()` | "Modelo recorrente exige cliente válido e valor positivo." / "Parcelas devem distribuir integralmente o valor da recorrência." | ❌ |
+
+## Posição em aberto e previsões nos totais
+
+Regras aprovadas por Igor em 02/01/2027. Valem igual para contas a pagar.
+
+| # | Regra | Onde | Mensagem | Teste |
+|---|---|---|---|---|
+| CR-70 | "Contas em atraso" mostra a posição da data final: o título conta a partir da **emissão**, e só descontam o saldo os pagamentos, créditos e acordos feitos até ela. Estornado, revertido, cancelado ou excluído não conta em dia nenhum, como no fluxo de caixa. | `relatorios/financialReports.ts` → `agingSql()`; `financeiro/financialComposition.ts` (parâmetro `ate`) | — | ✅ `cenarios-negocio.mjs` (Cenário 57) |
+| CR-71 | Previsões ficam **fora** de "a receber", "a pagar" e vencidos, dos dois lados, e aparecem separadas (resumo, painel gerencial, posição financeira e dashboards). Nos dashboards, só entram nos totais ao marcar "Incluir previsões". | `core/repository.ts` → `getErpOverview()`; `servicos/ordensServicoRepository.ts`; `relatorios/dashboards/` | — | ✅ `cenarios-negocio.mjs` (Cenário 58) |
+| CR-72 | Repetir a mesma baixa com outra quantidade de parcelas no cartão é recusado. | `financeiro/settlementIdentity.ts` | "Esta identificação já foi usada com outro conteúdo …" | ✅ `cenarios-negocio.mjs` (Cenário 60) |

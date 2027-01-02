@@ -108,7 +108,11 @@ SELECT linhas.mes AS competencia,
 FROM linhas CROSS JOIN inicial
 ORDER BY linhas.mes`
 
-/** Saldos em aberto por cliente ou fornecedor e faixa de atraso na data final do período. */
+/**
+ * CR-70: saldos em aberto por cliente ou fornecedor e faixa de atraso, na posição da data final do período. O título conta a
+ * partir da emissão, e só descontam o saldo os recebimentos, créditos e acordos feitos até essa data. Sem previsões,
+ * cancelados ou excluídos.
+ */
 export function agingSql(side: 'receber' | 'pagar') {
   const entity = side === 'receber' ? 'cliente' : 'fornecedor'
   return `SELECT coalesce(e.nome, min(x.nome_snapshot), 'Sem ${entity}') AS ${entity},
@@ -124,9 +128,9 @@ export function agingSql(side: 'receber' | 'pagar') {
     SELECT c.${entity}_id AS entidade_id, c.${entity}_nome_snapshot AS nome_snapshot, composicao.saldo, ($3::date - p.data_vencimento) AS atraso
     FROM erp.contas_${side}_parcelas p
     JOIN erp.contas_${side} c ON c.empresa_id = p.empresa_id AND c.id = p.conta_${side}_id
-    ${financialCompositionSql(side, 'p')}
-    WHERE p.empresa_id = $1 AND p.excluido_em IS NULL AND c.excluido_em IS NULL AND p.status <> 'cancelado'
-      AND composicao.saldo > 0 AND $2::date <= $3::date AND c.tipo_lancamento IS DISTINCT FROM 'previsao'
+    ${financialCompositionSql(side, 'p', '$3::date')}
+    WHERE p.empresa_id = $1 AND p.excluido_em IS NULL AND c.excluido_em IS NULL AND p.status <> 'cancelado' AND c.status <> 'cancelado'
+      AND c.data_emissao <= $3::date AND composicao.saldo > 0 AND $2::date <= $3::date AND c.tipo_lancamento IS DISTINCT FROM 'previsao'
   ) x
   LEFT JOIN erp.entidades e ON e.empresa_id = $1 AND e.id = x.entidade_id
   GROUP BY x.entidade_id, e.nome

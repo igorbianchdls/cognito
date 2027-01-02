@@ -10,7 +10,7 @@ Caminhos relativos a `src/products/erp/server/`. Legenda no [README](README.md).
 | CB-01 | Conta tem nome, tipo (caixa, banco, carteira, cartão, outro, maquininha) e data do saldo inicial. | `financeiro/receivablesPayablesRepository.ts` → `createFinancialAccountRecord()`; chat: `schemas/actionContracts.ts` | — | 🧪 |
 | CB-02 | Só uma conta é a padrão; marcar outra como padrão desmarca a anterior; a primeira conta da empresa já nasce padrão. | `createFinancialAccountRecord()` | — | ❌ |
 | CB-03 | Saldo inicial e data inicial não se editam depois de criados. | chat: `editar_cadastro` (variante conta); tela | — | ❌ |
-| CB-04 | Lançamentos e baixas só em conta ativa (CR-13). | `financeiro/receivablesPayablesRepository.ts` → `ensureFinancialAccountId()` | "Conta financeira inválida ou inativa." | 🧪 |
+| CB-04 | Lançamentos, baixas, transferências e linhas manuais do extrato só em conta ativa (CR-13). Para retirar o saldo de uma conta inativa: reativar, transferir e desativar de novo (Igor, 02/01/2027). | `financeiro/receivablesPayablesRepository.ts` → `ensureFinancialAccountId()`; `core/operationsRepository.ts` → `requireActiveAccounts()` | "Conta financeira inválida ou inativa." / "Escolha duas contas financeiras ativas. …" | ✅ `cenarios-negocio.mjs` (Cenário 59) |
 
 ## Transferências entre contas
 
@@ -47,3 +47,5 @@ Caminhos relativos a `src/products/erp/server/`. Legenda no [README](README.md).
 | CB-37 | Conciliação parcial pode ser completada depois com o mesmo lançamento, até o valor disponível. | `core/operationsRepository.ts` → `createManagementOperation()` | — | ✅ `cenarios-negocio.mjs` (Cenário 44) |
 | CB-38 | Data do extrato: de 2000 até 5 dias à frente (o banco lança fim de semana e feriado no próximo dia útil). | `regras/contas-bancarias.ts` → `validarDataExtrato()` | "A data do extrato (X) é futura. …" | ✅ `cenarios-negocio.mjs` (Cenário 46) |
 | CB-39 | Importar extrato é tudo ou nada: linha com data ou valor ilegível recusa o arquivo e a mensagem diz quais linhas. | `financeiro/bankImportRepository.ts` → `parseCsvTransactions()`, `csvNumber()` | — | ✅ `cenarios-negocio.mjs` (Cenário 46) |
+| CB-41 | Repetir a mesma identificação numa linha manual do extrato devolve a já gravada só se for igual; diferente é recusada e nada muda. A identificação vale por conta. | `core/operationsRepository.ts` → `createManagementOperation()` | "Esta identificação já foi usada em outra transação do extrato. Nada foi alterado." | ✅ `cenarios-negocio.mjs` (Cenário 61) |
+| CB-42 | Na importação, linha com identificação já usada na conta e outra data, tipo ou valor não entra, mas é avisada (`aviso`, `divergentes`). | `financeiro/bankImportRepository.ts` | "Atenção: 1 linha não entrou porque o banco repetiu a identificação …" | ✅ `cenarios-negocio.mjs` (Cenário 61) |

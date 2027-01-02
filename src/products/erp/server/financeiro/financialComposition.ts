@@ -1,4 +1,9 @@
-export function financialCompositionSql(financialSide: 'receber' | 'pagar', installmentAlias = 'parcelas') {
+/**
+ * Composição do saldo de uma parcela. Com `ate` (expressão SQL de data, ex.: `$3::date`), é a posição daquele dia: só contam
+ * pagamentos, créditos e acordos feitos até ele. O que foi estornado ou revertido não conta em dia nenhum, como no fluxo de
+ * caixa (o estorno anula o valor na data do lançamento original).
+ */
+export function financialCompositionSql(financialSide: 'receber' | 'pagar', installmentAlias = 'parcelas', ate?: string) {
   const installmentColumn = `conta_${financialSide}_parcela_id`
   return `CROSS JOIN LATERAL (
     SELECT somas.valor, somas.dinheiro, somas.credito, somas.transferido,
@@ -7,14 +12,15 @@ export function financialCompositionSql(financialSide: 'receber' | 'pagar', inst
       SELECT ${installmentAlias}.valor,
         COALESCE((SELECT sum(valor) FROM erp.pagamentos pagamento
           WHERE pagamento.empresa_id=${installmentAlias}.empresa_id AND pagamento.${installmentColumn}=${installmentAlias}.id
-            AND pagamento.estorno_de_pagamento_id IS NULL AND pagamento.estornado_em IS NULL AND pagamento.excluido_em IS NULL),0) AS dinheiro,
+            AND pagamento.estorno_de_pagamento_id IS NULL AND pagamento.estornado_em IS NULL AND pagamento.excluido_em IS NULL${ate ? ` AND pagamento.data_pagamento<=${ate}` : ''}),0) AS dinheiro,
         COALESCE((SELECT sum(CASE WHEN aplicacao.reversao_de_id IS NULL THEN aplicacao.valor ELSE -aplicacao.valor END)
           FROM erp.adiantamentos_aplicacoes aplicacao WHERE aplicacao.empresa_id=${installmentAlias}.empresa_id
-            AND aplicacao.${installmentColumn}=${installmentAlias}.id),0) AS credito,
+            AND aplicacao.${installmentColumn}=${installmentAlias}.id${ate ? ` AND aplicacao.data_aplicacao<=${ate} AND aplicacao.reversao_de_id IS NULL
+            AND NOT EXISTS (SELECT 1 FROM erp.adiantamentos_aplicacoes reversao WHERE reversao.empresa_id=aplicacao.empresa_id AND reversao.reversao_de_id=aplicacao.id)` : ''}),0) AS credito,
         COALESCE((SELECT sum(link.valor) FROM erp.renegociacoes_parcelas link
           JOIN erp.renegociacoes acordo ON acordo.empresa_id=link.empresa_id AND acordo.id=link.renegociacao_id
           WHERE link.empresa_id=${installmentAlias}.empresa_id AND link.${installmentColumn}=${installmentAlias}.id
-            AND link.papel='origem' AND acordo.status='efetivada'),0) AS transferido
+            AND link.papel='origem' AND acordo.status='efetivada'${ate ? ` AND acordo.data_acordo<=${ate}` : ''}),0) AS transferido
       OFFSET 0
     ) somas
   ) composicao`

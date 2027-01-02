@@ -43,7 +43,7 @@ const deps:ExecutionDependencies={reserve:async()=>randomUUID(),finish:async()=>
   sale:async(_c:number,id:number)=>({sale:{id:String(id),numero:id===2?'ORC-002':'VEN-001',cliente_nome:evil,status:'rascunho',situacao:id===2?'enviada':null,tipo_documento:id===2?'orcamento':'venda',total:150,data_venda:'2026-10-01'},items:[{descricao:'Farinha',quantidade:2,valor_unitario:75,total:150}],totalItems:1,itemsTruncated:false,installments:[{data_vencimento:'2026-10-31',valor:150}],installmentsTruncated:false}),
   registration:async(_c:number,_t:string,id:number)=>({record:{id:String(id),nome:'Padaria Central',documento:'12.345.678/0001-90'}}),
   analysis:async(_c:number,tipo:string,inicio:string,fim:string)=>({tipo,inicio,fim,criterio:'Confirmadas',summary:{quantidade:3,valor_total:900,valor_medio:300},records:[{periodo:'2026-08',quantidade:1,valor:200},{periodo:'2026-09',quantidade:2,valor:700}]}),
-  overview:async()=>({saldoReceber:1200,saldoPagar:800,receberVencido:100,vendasRascunho:2,comprasAbertas:1,clientesAtivos:40}),
+  overview:async()=>({saldoReceber:1200,saldoPagar:800,receberVencido:100,previsaoReceber:50,previsaoPagar:30,vendasRascunho:2,comprasAbertas:1,clientesAtivos:40}),
   report:async(_c:number,report:string,from:string,to:string)=>({report,from,to,page:1,pageSize:20,hasMore:false,records:report==='fluxo-de-caixa'
     ?[{competencia:'2026-10-01',entradas_realizadas:500,saidas_realizadas:300,entradas_previstas:200,saidas_previstas:900,saldo_inicial_contas:0,saldo_mes:-500,saldo_acumulado:-200}]
     :[{cliente:'Padaria Central',parcelas:2,a_vencer:100,vencido_1_30:50,vencido_31_60:0,vencido_61_90:0,vencido_mais_90:25,vencido:75,total:175}]}),

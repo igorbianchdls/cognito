@@ -16,7 +16,7 @@ import {
 // conferir saldo extrato × ERP e regras que lançam tarifas, IOF e rendimentos automaticamente.
 type Balance = { conta: string; data_extrato: string | null; saldo_extrato: number | null; saldo_erp: number | null; diferenca: number | null; pendentes: number; conciliado_ate: string | null }
 type Rule = { id: string; nome: string; conta: string | null; descricao_contem: string; tipo_transacao: 'credito' | 'debito'; categoria: string; entidade: string; ativo: boolean }
-type ImportResult = { imported?: number; ignored?: number; reused?: boolean; regras?: { lancadas: number; falhas: Array<{ motivo: string }> } }
+type ImportResult = { aviso?: string; imported?: number; ignored?: number; reused?: boolean; regras?: { lancadas: number; falhas: Array<{ motivo: string }> } }
 
 export function BankStatementTools({ onChanged, refreshRevision = 0 }: { onChanged: () => Promise<void>; refreshRevision?: number }) {
   const confirmAction = useErpConfirmation()
@@ -29,6 +29,7 @@ export function BankStatementTools({ onChanged, refreshRevision = 0 }: { onChang
   const [ruleOpen, setRuleOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  const [warning, setWarning] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const loadRules = useCallback(async () => {
@@ -74,6 +75,7 @@ export function BankStatementTools({ onChanged, refreshRevision = 0 }: { onChang
       </div>
     </div>
     {message ? <div role="status" className="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">{message}</div> : null}
+    {warning ? <div role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{warning}</div> : null}
     {error ? <div role="alert" className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div> : null}
     {balance ? <div className="grid gap-px overflow-hidden rounded-md border bg-gray-200 sm:grid-cols-4">
       <Metric label={`Saldo no extrato${balance.data_extrato ? ` (${dateLabel(balance.data_extrato)})` : ''}`} value={balance.saldo_extrato == null ? 'Sem saldo importado' : currency(balance.saldo_extrato)} />
@@ -103,6 +105,7 @@ export function BankStatementTools({ onChanged, refreshRevision = 0 }: { onChang
     {importing ? <ImportDialog accounts={accounts} account={account} onClose={() => setImporting(false)} onDone={result => {
       setImporting(false)
       setMessage(result.reused ? 'Este arquivo já tinha sido importado.' : `${result.imported || 0} transação(ões) importada(s), ${result.ignored || 0} repetida(s) ignorada(s).${result.regras?.lancadas ? ` ${result.regras.lancadas} lançada(s) pelas regras.` : ''}`)
+      setWarning(result.aviso || null)
       onChanged()
     }} /> : null}
     {ruleOpen ? <RuleDialog accounts={accounts} onClose={() => setRuleOpen(false)} onSaved={() => { setRuleOpen(false); void loadRules() }} /> : null}
