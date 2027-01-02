@@ -153,7 +153,6 @@ export function BankReconciliationPage() {
   }
 
   async function reconcile(suggestion: Suggestion, difference = "") {
-    if (suggestion.tipo === "repasse_divergente" && !(await confirmAction(`O banco creditou ${formatErpCurrency(suggestion.valor)}, diferente do repasse previsto (diferença de ${formatErpCurrency(suggestion.diferenca_valor)}). Conciliar assim mesmo? A diferença fica no saldo da maquininha para conferência.`))) return;
     setBusy(suggestion.transacao_id);
     setError(null);
     setNotice(null);
@@ -349,8 +348,8 @@ export function BankReconciliationPage() {
                     </TableCell>
                     <TableCell>
                       <div className="flex justify-end gap-1">
-                        {(suggestion.segura &&
-                        Number(suggestion.diferenca_valor) <= 0.01) || ["repasse", "repasse_divergente"].includes(suggestion.tipo) ? (
+                        {suggestion.segura &&
+                        Number(suggestion.diferenca_valor) <= 0.01 ? (
                           <Button
                             size="icon"
                             variant="ghost"
@@ -523,6 +522,7 @@ function SuggestedMovement({ suggestion }: { suggestion: Suggestion }) {
 function ReviewDialog({ suggestion, saving, error, onClose, onConfirm }: { suggestion: Suggestion; saving: boolean; error: string | null; onClose: () => void; onConfirm: (difference: string) => void }) {
   const [difference, setDifference] = useState("");
   const settles = Boolean(suggestion.pagamento_id) && Number(suggestion.diferenca_valor) > 0.005;
+  const cardDifference = ["repasse_divergente", "repasses"].includes(suggestion.tipo) && Number(suggestion.diferenca_valor) > 0.005;
   const receiving = suggestion.sentido === "credito", more = Number(suggestion.valor) > Number(suggestion.valor_disponivel);
   // Recebimento maior é juros ou multa; menor é taxa ou desconto. Pagamento maior pode ser taxa; menor, só desconto.
   const fields = [...(more ? [["juros", "juros"], ["multa", "multa"]] : [["desconto", "desconto"]]), ...(receiving !== more ? [["taxa", "taxa do banco"]] : [])];
@@ -536,6 +536,7 @@ function ReviewDialog({ suggestion, saving, error, onClose, onConfirm }: { sugge
           <option value="">Deixar em aberto</option>
           {fields.map(([value, label]) => <option key={value} value={value}>Lançar como {label}</option>)}
         </select></Field> : null}
+      {cardDifference ? <p>O banco creditou {formatErpCurrency(suggestion.valor)}, diferente do repasse previsto (diferença de {formatErpCurrency(suggestion.diferenca_valor)}). A diferença fica no saldo da maquininha para conferência.</p> : null}
       <DialogError error={error} />
     </div>
     <DialogActions onCancel={onClose} onConfirm={() => onConfirm(difference)} saving={saving} label="Conciliar" />
