@@ -1,5 +1,6 @@
 import type { OperationFilterOptions, OperationKpiOptions } from '../core/operationPagination'
 import { validarEntrega } from '../../regras/vendas'
+import { fatorCustoCompra } from '../../regras/compras'
 import { exigirRegra } from '../core/exigirRegra'
 import { validarDataMovimento, validarReservaEstoque, validarSaidaEstoque, custoMedioApos, custoDoEstorno, diferencaDaContagem, escolherLocaisDaVenda, escolherKitsProntos, validarRastreio, validarQuantidadeSerie, type LinhaReserva } from '../../regras/estoque'
 import { runQuery, runErpSystemEffects, withTransaction, type SQLClient } from '@/lib/postgres'
@@ -619,9 +620,10 @@ export async function returnDeliveredStock(client: SQLClient, input: ActorInput 
       items: rows.filter(row => Number(row.local_estoque_id) === local).map(row => ({ produtoId: Number(row.produto_id), quantidade: Number(row.quantidade), custoUnitario: Number(row.custo) })) })
 }
 
-export async function receiveStockForPurchase(client: Pick<SQLClient, 'query'>, input: ActorInput & { purchaseId: number }) {
+/** `lotes`: lotes que a nota traz, por item da compra. Item com lote ou série sem esses dados fica para o recebimento (CP-23). */
+export async function receiveStockForPurchase(client: Pick<SQLClient, 'query'>, { lotes, ...input }: ActorInput & { purchaseId: number; lotes?: Map<number, Array<{ lote: string; quantidade: number; validade: string | null }>> }) {
   const purchaseResult = await client.query(
-    `SELECT id, fornecedor_id, local_estoque_id, atualiza_estoque, subtotal, total
+    `SELECT *
      FROM erp.compras WHERE empresa_id = $1 AND id = $2 AND excluido_em IS NULL`,
     [input.tenantId, input.purchaseId],
   )
@@ -639,14 +641,17 @@ export async function receiveStockForPurchase(client: Pick<SQLClient, 'query'>, 
   )
   const itemsResult = await client.query(
     `SELECT itens.id, itens.produto_id, itens.quantidade - itens.quantidade_recebida AS quantidade,
-       itens.total / NULLIF(itens.quantidade,0) AS custo_unitario
+       itens.total / NULLIF(itens.quantidade,0) AS custo_unitario, produtos.controla_lote, produtos.controla_serie
      FROM erp.compras_itens AS itens
      JOIN erp.produtos AS produtos ON produtos.empresa_id = itens.empresa_id AND produtos.id = itens.produto_id
      WHERE itens.empresa_id = $1 AND itens.compra_id = $2 AND itens.excluido_em IS NULL
        AND produtos.controla_estoque AND itens.quantidade > itens.quantidade_recebida`,
     [input.tenantId, input.purchaseId],
   )
-  if (itemsResult.rows.length === 0) return null
+  const lotesDo = (item: Record<string, unknown>) => item.controla_lote ? lotes?.get(Number(item.id)) ?? [] : []
+  const received = itemsResult.rows.filter(item => !item.controla_serie && (!item.controla_lote || lotesDo(item).length > 0))
+  if (received.length === 0) return null
+  const fator = fatorCustoCompra(purchase)
   const document = await createFinalStockDocument(client, {
     ...input,
     tipo: 'entrada',
@@ -656,16 +661,14 @@ export async function receiveStockForPurchase(client: Pick<SQLClient, 'query'>, 
     motivo: `Recebimento da compra ${input.purchaseId}`,
     chaveIdempotencia: `compra:${input.purchaseId}:recebimento`,
     originType: 'compra',
-    items: itemsResult.rows.map((item) => ({
-      produtoId: Number(item.produto_id),
-      quantidade: Number(item.quantidade),
-      custoUnitario: Number(item.custo_unitario || 0) * (Number(purchase.subtotal) > 0 ? Number(purchase.total) / Number(purchase.subtotal) : 1),
-      compraItemId: Number(item.id),
-    })),
+    items: received.flatMap((item) => {
+      const line = { produtoId: Number(item.produto_id), quantidade: Number(item.quantidade), custoUnitario: Number(item.custo_unitario || 0) * fator, compraItemId: Number(item.id) }
+      return item.controla_lote ? lotesDo(item).map(lote => ({ ...line, ...lote })) : [line]
+    }),
   })
   await client.query(`UPDATE erp.compras_itens SET quantidade_recebida=quantidade,local_estoque_id=$3,atualizado_por=$4
     WHERE empresa_id=$1 AND compra_id=$2 AND id=ANY($5::bigint[])`,
-    [input.tenantId,input.purchaseId,localEstoqueId,input.actorId,itemsResult.rows.map(item=>item.id)])
+    [input.tenantId,input.purchaseId,localEstoqueId,input.actorId,received.map(item=>item.id)])
   return document
 }
 

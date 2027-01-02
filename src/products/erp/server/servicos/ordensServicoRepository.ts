@@ -4,7 +4,7 @@ import { takeKpis } from '../financeiro/financeKpis'
 import { validarAcaoOrcamento, validarConversaoOrcamento, situacaoAposAcaoOrcamento } from '../../regras/vendas';
 import { proximaSituacaoOS } from '../../regras/ordens-servico';
 import { validarEntrega } from '../../regras/vendas';
-import { validarRecebimentoCompra } from '../../regras/compras';
+import { fatorCustoCompra, validarDataRecebimento, validarRastreioRecebimento, validarRecebimentoCompra } from '../../regras/compras';
 import { exigirRegra } from '../core/exigirRegra';
 import { ERP_TODAY_SQL } from '@/products/erp/server/core/businessDate'
 import { erpToday } from '@/products/erp/server/core/businessDate'
@@ -25,7 +25,7 @@ import { runQuery, runErpSystemEffects, withTransaction, type SQLClient } from "
 import { processDueSalesContracts } from "@/products/erp/server/core/operationsRepository";
 import {
   createSaleRecord,
-  createOrUpdatePurchasePayable,
+  ensureEffectivePayable,
   getErpSaleDetails,
   processErpFinancialRecurrences,
   financialCompositionSql,
@@ -576,6 +576,8 @@ export async function receivePurchaseItems(
         404,
       );
     exigirRegra(validarRecebimentoCompra({ situacao: String(purchase.status) })); // CP-20
+    const receivedOn = input.values.data || erpToday();
+    exigirRegra(validarDataRecebimento({ data: receivedOn, dataCompra: date(purchase.data_compra), hoje: erpToday() })); // CP-24
 
     const groups = new Map<
       number,
@@ -591,7 +593,7 @@ export async function receivePurchaseItems(
     >();
     for (const requested of input.values.items) {
       const itemResult = await client.query(
-        `SELECT itens.*, produtos.controla_estoque
+        `SELECT itens.*, produtos.controla_estoque, produtos.controla_lote, produtos.controla_serie
          FROM erp.compras_itens itens
          LEFT JOIN erp.produtos produtos ON produtos.empresa_id = itens.empresa_id AND produtos.id = itens.produto_id
          WHERE itens.empresa_id = $1 AND itens.compra_id = $2 AND itens.id = $3 AND itens.excluido_em IS NULL FOR UPDATE OF itens`,
@@ -612,6 +614,8 @@ export async function receivePurchaseItems(
           `Quantidade excede o saldo pendente de ${String(item.descricao)}.`,
           422,
         );
+      exigirRegra(validarRastreioRecebimento({ produto: String(item.descricao), quantidade: requested.quantidade,
+        controlaLote: Boolean(item.controla_lote), controlaSerie: Boolean(item.controla_serie), lote: requested.lote, series: requested.series })); // CP-23
       const locationId = await resolveStockLocation(client, {
         tenantId: input.tenantId,
         actorId: input.actorId,
@@ -626,11 +630,7 @@ export async function receivePurchaseItems(
         produtoId: Number(item.produto_id),
         quantidade: requested.quantidade,
         custoUnitario: Number(item.total || 0) / Number(item.quantidade) *
-          (Number(purchase.subtotal) > 0
-            ? (Number(purchase.subtotal) - Number(purchase.desconto_calculado ?? purchase.desconto ?? 0)
-              + Number(purchase.frete || 0) + Number(purchase.seguro || 0)
-              + Number(purchase.outras_despesas || 0) + Number(purchase.impostos_adicionais || 0)) / Number(purchase.subtotal)
-            : 1),
+          fatorCustoCompra(purchase),
         compraItemId: Number(item.id),
         lote: requested.lote || null, validade: requested.validade || null, series: requested.series?.length ? requested.series : null,
       });
@@ -696,19 +696,7 @@ export async function receivePurchaseItems(
     if (complete && purchase.gera_financeiro) {
       // Confirmation already creates the obligation; receiving must preserve its installments and payments.
       await runErpSystemEffects(client, 'erp.compras.gerenciar', async () => {
-        const existingPayable = await client.query(
-          `SELECT id FROM erp.contas_pagar WHERE empresa_id=$1 AND compra_id=$2
-           AND tipo_lancamento='efetivo' AND excluido_em IS NULL LIMIT 1`,
-          [input.tenantId, input.purchaseId],
-        );
-        if (!existingPayable.rows.length) {
-          await createOrUpdatePurchasePayable(
-            client,
-            updatedPurchase.rows[0] as never,
-            input.actorId,
-            "efetivo",
-          );
-        }
+        await ensureEffectivePayable(client, updatedPurchase.rows[0] as never, input.actorId);
       });
     }
     await client.query(
@@ -718,7 +706,7 @@ export async function receivePurchaseItems(
         input.tenantId,
         input.purchaseId,
         complete ? "recebida" : "recebimento_parcial",
-        json({ documents, recebimento_chave: input.idempotencyKey, recebimento_hash: requestHash }),
+        json({ documents, data: receivedOn, recebimento_chave: input.idempotencyKey, recebimento_hash: requestHash }),
         input.actorId,
       ],
     );

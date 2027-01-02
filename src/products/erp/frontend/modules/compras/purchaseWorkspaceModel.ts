@@ -3,6 +3,7 @@
 
 
 import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone';
+import { discountAmount, lineTotal } from '@/products/erp/shared/erpMoney';
 
 
 export type CatalogItem = {
@@ -76,6 +77,12 @@ export type ReceiveItem = {
   pendente: number;
   quantidade: string;
   localEstoqueId: string;
+  controlaLote: boolean;
+  controlaSerie: boolean;
+  lote: string;
+  validade: string;
+  /** Números de série como digitados: um por linha ou separados por vírgula. */
+  series: string;
 };
 
 export const emptyCatalogs: PurchaseCatalogs = {
@@ -107,15 +114,25 @@ export function savedDiscount(item: PurchaseItem) {
     : null;
 }
 
-/** Total da linha, com o desconto gravado ou o percentual digitado. */
+/** Arredonda para centavos. */
+export const cents = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+
+/** Total da linha, com o desconto gravado ou o percentual digitado. É a mesma conta do servidor, em centavos exatos; linha incompleta vale 0. */
 export function lineAmount(item: PurchaseItem) {
-  const gross = money(item.quantidade) * money(item.valorUnitario);
-  return gross - (savedDiscount(item) ?? (gross * money(item.percentualDesconto)) / 100);
+  try {
+    const gross = lineTotal(item.quantidade || 0, item.valorUnitario || 0);
+    return cents(gross - (savedDiscount(item) ?? discountAmount(gross, item.percentualDesconto || 0, "percentual")));
+  } catch {
+    return 0;
+  }
 }
+
+/** Números de série digitados, um por linha ou separados por vírgula. */
+export const serialList = (value: string) => value.split(/[\n,;]+/).map((item) => item.trim()).filter(Boolean);
 
 /** Divide o total em parcelas iguais; a sobra de centavos vai na última. */
 export function splitInstallments(total: number, count: number) {
-  const base = Math.floor((total * 100) / count) / 100;
+  const base = Math.floor(Math.round(total * 100) / count) / 100;
   return Array.from({ length: count }, (_, index) =>
     (index === count - 1 ? total - base * (count - 1) : base).toFixed(2));
 }
@@ -154,7 +171,7 @@ export function datePlusMonths(dateText: string, months: number) {
 export function movementLabel(value: string) {
   return (
     {
-      cotacao: "Cotacao",
+      cotacao: "Cotação",
       pedido_recorrente: "Pedido recorrente",
       pedido_compra: "Pedido de compra",
       compra: "Compra",

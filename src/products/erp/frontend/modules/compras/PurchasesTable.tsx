@@ -71,7 +71,7 @@ export function PurchasesTable({ canManage, canReturn, records, page, setPage, t
                   <TableCell className="text-right">
                     <ErpRowActions items={[
                       { label: "Ver detalhes", onClick: () => void openDetails(record) },
-                      canManage && record.tipo_movimento === "cotacao" && { label: "Editar", onClick: () => void openEdit(record) },
+                      canManage && (record.tipo_movimento === "cotacao" || ["pedido_compra", "pedido_recorrente"].includes(record.tipo_movimento) && record.status === "confirmada") && { label: "Editar", onClick: () => void openEdit(record) },
                       canManage && !["compra", "cancelada"].includes(record.tipo_movimento) && { label: "Confirmar compra", onClick: () => void runAction(record, "confirmar") },
                       canManage && record.tipo_movimento === "compra" && ["confirmada", "parcialmente_recebida"].includes(record.status) && { label: "Registrar recebimento", onClick: () => void openReceive(record) },
                       canManage && canReturn && record.tipo_movimento === 'compra' && ['recebida', 'parcialmente_recebida'].includes(record.status) && record.tipo_compra === 'produto' && { label: "Devolver ao fornecedor", onClick: () => void returnPurchase(record) },

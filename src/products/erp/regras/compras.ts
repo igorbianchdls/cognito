@@ -63,10 +63,56 @@ export function validarNotaDeCompra(nota: { tipo_operacao: string; finalidade: s
   return motivo ? recusa('CP-57', `${motivo}, não uma compra. Ela não gera estoque nem conta a pagar. Para só guardar a nota, desligue "Gerar ou vincular compra" na importação do XML.`) : ok()
 }
 
-/** CP-13: só compra efetiva gera conta a pagar; cotação e pedido precisam ser confirmados antes. (Antes no banco, BD-42.) */
-export function validarContaPagarDaCompra(dados: { tipoMovimento: string }): Resultado {
-  return dados.tipoMovimento === 'compra' ? ok()
+/**
+ * CP-13: só compra efetiva gera conta a pagar; cotação e pedido precisam ser confirmados antes. (Antes no banco, BD-42.)
+ * CP-14: o pedido gera só a previsão, que vira conta a pagar na confirmação.
+ */
+export function validarContaPagarDaCompra(dados: { tipoMovimento: string; previsao?: boolean }): Resultado {
+  return dados.tipoMovimento === 'compra' || (dados.previsao && ehPedidoDeCompra(dados.tipoMovimento)) ? ok()
     : recusa('CP-13', 'Só compra confirmada gera conta a pagar. Confirme a cotação ou o pedido antes.', { codigo: 'INVALID_STATE', status: 409 })
+}
+
+export const ehPedidoDeCompra = (tipoMovimento: unknown) => tipoMovimento === 'pedido_compra' || tipoMovimento === 'pedido_recorrente'
+
+/** CP-07: cotação em rascunho e pedido ainda sem recebimento podem ser editados. */
+export function validarEdicaoCompra(dados: { situacao: string; tipoMovimento: string; temRecebimento: boolean }): Resultado {
+  if (dados.situacao === 'rascunho' && dados.tipoMovimento === 'cotacao') return ok()
+  if (ehPedidoDeCompra(dados.tipoMovimento) && dados.situacao === 'confirmada' && !dados.temRecebimento) return ok()
+  return recusa('CP-07', 'Só dá para editar cotação e pedido de compra que ainda não foram confirmados nem recebidos.', { codigo: 'INVALID_STATE', status: 409 })
+}
+
+/** CP-15: compra nova só com fornecedor, produtos e serviços ativos. */
+export function validarCadastroAtivo(dados: { tipo: 'fornecedor' | 'produto' | 'serviço'; nome: string; ativo: boolean }): Resultado {
+  return dados.ativo ? ok() : recusa('CP-15', `O ${dados.tipo} ${dados.nome} está inativo. Reative o cadastro para comprar.`)
+}
+
+/** CP-23: a mercadoria entra com o lote, ou com um número de série por unidade, quando o produto tem esse controle. */
+export function validarRastreioRecebimento(dados: { produto: string; quantidade: number; controlaLote: boolean; controlaSerie: boolean; lote?: string | null; series?: string[] | null }): Resultado {
+  if (dados.controlaLote && !dados.lote?.trim()) return recusa('CP-23', `Informe o lote de ${dados.produto}.`)
+  if (!dados.controlaSerie) return ok()
+  const numeros = (dados.series ?? []).map(numero => numero.trim()).filter(Boolean)
+  if (!Number.isInteger(dados.quantidade)) return recusa('CP-23', `${dados.produto} controla número de série. Use quantidades inteiras.`)
+  if (numeros.length !== dados.quantidade) return recusa('CP-23', `${dados.produto}: informe ${dados.quantidade} número(s) de série, um por unidade. Foram informados ${numeros.length}.`)
+  if (new Set(numeros).size !== numeros.length) return recusa('CP-23', `${dados.produto}: há número de série repetido.`)
+  return ok()
+}
+
+/** CP-24: a data do recebimento não é futura nem anterior à compra. Receber hoje sempre vale, mesmo com a compra datada para a frente. */
+export function validarDataRecebimento(dados: { data: string; dataCompra: string; hoje: string }): Resultado {
+  if (dados.data > dados.hoje) return recusa('CP-24', 'A data do recebimento não pode ser futura.')
+  if (dados.data < dados.dataCompra && dados.data !== dados.hoje) return recusa('CP-24', 'A data do recebimento não pode ser anterior à data da compra.')
+  return ok()
+}
+
+/**
+ * CP-22: do total líquido de um item, quanto vira custo. Desconto do cabeçalho reduz; frete, seguro, despesas e impostos
+ * somados aumentam. Imposto retido não muda o custo: ele é pago ao governo em vez de ao fornecedor.
+ */
+export function fatorCustoCompra(compra: Record<string, unknown>): number {
+  const valor = (campo: string) => Number(compra[campo] || 0), subtotal = valor('subtotal')
+  if (!(subtotal > 0)) return 1
+  const desconto = Number(compra.desconto_calculado ?? compra.desconto ?? 0)
+  return (subtotal - desconto + valor('frete') + valor('seguro') + valor('outras_despesas') + valor('impostos_adicionais')) / subtotal
 }
 
 /** CP-20: só se recebe mercadoria de compra confirmada; rascunho (cotação ou compra não confirmada) e cancelada não. */

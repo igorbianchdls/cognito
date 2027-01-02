@@ -32,7 +32,7 @@ export function PurchaseEditorDialog({ catalogs, setCatalogs, editorOpen, setEdi
   const unitsOf = (itemId: string) => tipoCompra === "produto" ? itemCatalog.find((catalogItem) => catalogItem.id === itemId)?.unidades_compra ?? [] : [];
   const hasUnits = items.some((item) => unitsOf(item.itemId).length > 0);
   return (
-      <ErpFullForm open={editorOpen} onOpenChange={setEditorOpen} title={editingPurchase ? "Editar cotação" : tipoMovimento === 'cotacao' ? 'Nova cotação de compra' : tipoMovimento.includes('pedido') ? 'Novo pedido de compra' : 'Nova compra'}
+      <ErpFullForm open={editorOpen} onOpenChange={setEditorOpen} title={editingPurchase ? (tipoMovimento.includes("pedido") ? "Editar pedido de compra" : "Editar cotação") : tipoMovimento === 'cotacao' ? 'Nova cotação de compra' : tipoMovimento.includes('pedido') ? 'Novo pedido de compra' : 'Nova compra'}
         number={numero || null} saving={saving} error={error} onSubmit={() => savePurchase(false)} saveLabel={editingPurchase ? 'Salvar alterações' : 'Salvar'}
         saveMenu={editingPurchase ? [] : [{ label: 'Salvar e criar outra', onSelect: () => void savePurchase(true) }]}
         subtitle={tipoMovimento === "compra" ? "Gera despesa efetiva" : tipoMovimento.includes("pedido") ? "Gera previsão financeira" : "Sem impacto financeiro"}>
@@ -49,7 +49,7 @@ export function PurchaseEditorDialog({ catalogs, setCatalogs, editorOpen, setEdi
                     ["pedido_recorrente", "Pedido recorrente"],
                     ["pedido_compra", "Pedido de compra"],
                     ["compra", "Compra"],
-                  ]}
+                  ].filter(([id]) => !editingPurchase || id === tipoMovimento)}
                 />
             <ErpFormField label="Fornecedor" required span={2}>
               <ErpAsyncCatalogSelect

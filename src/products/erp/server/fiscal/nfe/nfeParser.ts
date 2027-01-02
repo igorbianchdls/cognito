@@ -60,6 +60,8 @@ export type ParsedNfe = {
     valor_unitario: number
     valor_total: number
     desconto: number
+    /** Grupo rastro: lotes que compõem a quantidade do item. */
+    lotes: Array<{ lote: string; quantidade: number; validade: string }>
     tributos: XmlNode
   }>
   xml: string
@@ -120,7 +122,8 @@ export function parseNfeXml(xmlValue: unknown): ParsedNfe {
 
   const statusCode = string(protocolInfo.cStat)
   const statusReason = string(protocolInfo.xMotivo)
-  if (statusCode !== '100') {
+  // 150: autorizada fora do prazo (contingência). Vale como a 100.
+  if (statusCode !== '100' && statusCode !== '150') {
     throw invalida(`A NF-e não está autorizada pela SEFAZ${statusCode ? ` (${statusCode}${statusReason ? ` - ${statusReason}` : ''})` : ''}.`)
   }
 
@@ -169,6 +172,7 @@ export function parseNfeXml(xmlValue: unknown): ParsedNfe {
       valor_unitario: unitValue,
       valor_total: itemTotal,
       desconto: number(product.vDesc),
+      lotes: array(product.rastro).map(object).map(item => ({ lote: string(item.nLote), quantidade: number(item.qLote), validade: dateOf(item.dVal) })),
       tributos: object(detail.imposto),
     }
   })

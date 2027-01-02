@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 
 import { type ErpCatalogRecord } from "@/products/erp/frontend/components/ErpAsyncCatalogSelect";
 
-import { CatalogItem, PlannedInstallment, PurchaseCatalogs, PurchaseItem, datePlusMonths, lineAmount, money, newItem, splitInstallments, today } from './purchaseWorkspaceModel';
+import { CatalogItem, PlannedInstallment, PurchaseCatalogs, PurchaseItem, cents, datePlusMonths, lineAmount, money, newItem, splitInstallments, today } from './purchaseWorkspaceModel';
 
 // State of the purchase editor: fields, items, extra costs, installments and the totals derived from them.
 export function usePurchaseForm({ catalogs }: { catalogs: PurchaseCatalogs }) {
@@ -37,17 +37,17 @@ export function usePurchaseForm({ catalogs }: { catalogs: PurchaseCatalogs }) {
 
   const subtotal = useMemo(
     () =>
-      items.reduce((sum, item) => sum + lineAmount(item), 0),
+      cents(items.reduce((sum, item) => sum + lineAmount(item), 0)),
     [items],
   );
   const total = Math.max(
     0,
-    subtotal -
+    cents(subtotal -
       money(desconto) +
       money(frete) +
       money(seguro) +
       money(outrasDespesas) -
-      money(impostosRetidos),
+      money(impostosRetidos)),
   );
 
   // Whenever the total changes (and on the first render), spread it across the installments again.
