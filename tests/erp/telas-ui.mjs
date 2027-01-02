@@ -651,6 +651,57 @@ try {
     assert.equal(ligado === 'true', aPagar.length > 0, `interruptor ${ligado}, contas a pagar geradas: ${aPagar.length}`)
   })
 
+  {
+    const nova = async (quantidade, valor) => {
+      await abrir('/erp/compras/pedidos-compra'); await page.getByRole('button', { name: 'Nova compra' }).first().click()
+      await escolher(page.getByPlaceholder('Buscar por nome ou código').first(), 'Parceiro', /Parceiro A/)
+      await escolher(dialogo().locator('section').filter({ hasText: 'Itens da compra' }).getByPlaceholder('Buscar por nome ou código'), 'Produto', /Produto A/)
+      await dialogo().getByLabel('Quantidade', { exact: true }).fill(quantidade); await dialogo().getByLabel('Valor unitário').fill(valor)
+    }
+    const acao = async (texto, item) => { await page.getByRole('row', { name: texto }).first().getByRole('button', { name: 'Ações' }).click(); await page.getByRole('menuitem', { name: item }).click() }
+    const parcelasNaTela = () => dialogo().getByLabel(/^Valor da parcela/).evaluateAll(campos => campos.map(campo => campo.value))
+    const fechou = () => page.getByRole('heading', { name: /Nova compra|Editar/ }).waitFor({ state: 'detached' })
+    const compra = async id => (await api('/api/erp/compras/' + id)).data
+    const lista = async () => (await api('/api/erp/compras?pageSize=50')).data.records
+    const hoje = new Date().toISOString().slice(0, 10)
+    // A primeira chamada chega ao servidor, mas a resposta se perde.
+    const perdeResposta = async (rota, metodo) => { let vezes = 0; await page.route(rota, async r => { if (r.request().method() === metodo && vezes++ === 0) { await r.fetch(); return r.abort() } return r.continue() }) }
+
+    await check('Compra parcelada: mudar a quantidade de parcelas divide o total e salva', async () => {
+      await nova('10', '10'); await dialogo().getByLabel('Quantidade de parcelas').fill('3')
+      assert.deepEqual(await parcelasNaTela(), ['33,33', '33,33', '33,34'])
+      const antes = new Set((await lista()).map(r => r.id)); await salvar(); await fechou()
+      const criada = (await lista()).find(r => !antes.has(r.id)); assert.deepEqual((await compra(criada.id)).installments.map(i => Number(i.valor)), [33.33, 33.33, 33.34])
+    })
+
+    await check('Editar cotação mantém as parcelas combinadas e o desconto em reais; mudar o total divide de novo', async () => {
+      const criada = await postApi('/api/erp/compras', { values: { fornecedor_id: 101, tipo_movimento: 'cotacao', numero: 'COT-3070', data_compra: hoje, itens: [{ produto_id: 101, quantidade: 1, valor_unitario: 98765.43, valor_desconto: 1234.56 }],
+        parcelas: [{ numero_parcela: 1, data_vencimento: hoje, valor: 30000 }, { numero_parcela: 2, data_vencimento: '2027-03-01', valor: 67530.87 }] } }, 'cot-3070')
+      assert.equal(criada.status, 201, JSON.stringify(criada.data)); const id = criada.data.record.id, valores = async () => (await compra(id)).installments.map(i => [Number(i.valor), String(i.data_vencimento).slice(0, 10)])
+      const antes = await valores()
+      await abrir('/erp/compras/pedidos-compra'); await acao(/COT-3070/, 'Editar'); await dialogo().getByLabel('Valor da parcela 2').waitFor()
+      assert.equal((await parcelasNaTela()).length, 2); await page.getByRole('button', { name: 'Salvar alterações' }).click(); await fechou()
+      assert.deepEqual(await valores(), antes); const salva = await compra(id); assert.equal(Number(salva.items[0].valor_desconto), 1234.56); assert.equal(Number(salva.purchase.versao), 2)
+      await acao(/COT-3070/, 'Editar'); await dialogo().getByLabel('Valor da parcela 2').waitFor(); await dialogo().getByLabel('Desconto (%)').fill('0'); await dialogo().getByLabel('Valor unitário').fill('50')
+      assert.deepEqual(await parcelasNaTela(), ['25,00', '25,00'])
+    })
+
+    await check('Compra: a rede cai depois de gravar e salvar de novo não duplica; outra compra igual continua possível', async () => {
+      await nova('1', '77'); const antes = (await lista()).length; await perdeResposta('**/api/erp/compras', 'POST')
+      await salvar(); await page.getByRole('alert').first().waitFor(); await salvar(); await fechou(); await page.unrouteAll({ behavior: 'ignoreErrors' })
+      assert.equal((await lista()).length, antes + 1); await nova('1', '77'); await salvar(); await fechou(); assert.equal((await lista()).length, antes + 2)
+    })
+
+    await check('Recebimento parcial: a rede cai, a janela mostra o erro e confirmar de novo não recebe duas vezes', async () => {
+      const id = (await postApi('/api/erp/compras', { values: { fornecedor_id: 101, tipo_movimento: 'compra', numero: 'REC-REDE', data_compra: hoje, itens: [{ produto_id: 101, quantidade: 10, valor_unitario: 1 }] } }, 'rec-rede')).data.record.id
+      const recebida = async () => Number((await compra(id)).items[0].quantidade_recebida), confirmar = () => dialogo().getByRole('button', { name: 'Confirmar recebimento' }).click()
+      await abrir('/erp/compras/pedidos-compra'); await acao(/REC-REDE/, 'Registrar recebimento'); await dialogo().locator('input[type=number]').fill('3'); await perdeResposta('**/receber', 'POST')
+      await confirmar(); await dialogo().getByRole('alert').waitFor(); await confirmar(); await page.getByRole('heading', { name: /Receber produtos/ }).waitFor({ state: 'detached' }); await page.unrouteAll({ behavior: 'ignoreErrors' })
+      assert.equal(await recebida(), 3); await acao(/REC-REDE/, 'Registrar recebimento'); await dialogo().locator('input[type=number]').fill('3'); await confirmar()
+      await page.getByRole('heading', { name: /Receber produtos/ }).waitFor({ state: 'detached' }); assert.equal(await recebida(), 6)
+    })
+  }
+
   await check('Produto: NCM inválido mostra a mensagem; corrigido, salva com NCM e código de barras', async () => {
     await abrir('/erp/cadastros/produtos?novo=1')
     await page.getByRole('heading', { name: 'Novo produto' }).waitFor()

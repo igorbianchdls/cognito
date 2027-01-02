@@ -572,9 +572,9 @@ async function main(){
   INSERT INTO erp.produtos(id,empresa_id,nome,sku,codigo_barras,unidade_medida,preco_venda,custo,ativo,estoque_minimo) VALUES(341,1,'Refrigerante','REF',null,'UN',9,0,true,0),(342,1,'Café Torrado','CAF','7891234567895','UN',9,0,true,0),(343,1,'Açúcar','ACU',null,'UN',9,0,true,0),(344,1,'Mínimo','MIN',null,'UN',9,0,true,10),(345,1,'Peça da OS','POS',null,'UN',30,5,true,0)`)
  const natureza=async codigo=>Number((await one('SELECT id FROM erp.naturezas_operacao_compra WHERE codigo=$1',[codigo])).id)
  let nota=0
- const xml=itens=>{const chave=String(3526000000000000+ ++nota).padEnd(44,'1'),total=itens.reduce((s,i)=>s+i.q*i.v,0).toFixed(2)
-  return `<nfeProc><NFe><infNFe Id="NFe${chave}"><ide><nNF>${900+nota}</nNF><serie>1</serie><dhEmi>${hoje}T10:00:00-03:00</dhEmi><tpAmb>1</tpAmb></ide><emit><CNPJ>33444555000181</CNPJ><xNome>Fornecedor Peças</xNome></emit><dest><CNPJ>12345678000195</CNPJ></dest>${itens.map((i,n)=>`<det nItem="${n+1}"><prod><cProd>${i.c}</cProd><cEAN>${i.ean||'SEM GTIN'}</cEAN><xProd>${i.n}</xProd><NCM>12345678</NCM><CFOP>5102</CFOP><uCom>${i.u||'UN'}</uCom><qCom>${i.q}</qCom><vUnCom>${i.v}</vUnCom><vProd>${(i.q*i.v).toFixed(2)}</vProd></prod><imposto/></det>`).join('')}<total><ICMSTot><vProd>${total}</vProd><vFrete>0</vFrete><vDesc>0</vDesc><vNF>${total}</vNF></ICMSTot></total></infNFe></NFe><protNFe><infProt><cStat>100</cStat><chNFe>${chave}</chNFe><nProt>1</nProt></infProt></protNFe></nfeProc>`}
- const importa=async(itens,values={})=>as(()=>xmlPurchases.importErpPurchaseInvoice({...ator,values:{xml:xml(itens),...values}}))
+ const xml=(itens,o={})=>{const chave=String(3526000000000000+ ++nota).padEnd(44,'1'),total=itens.reduce((s,i)=>s+i.q*i.v,0).toFixed(2)
+  return `<nfeProc><NFe><infNFe Id="NFe${chave}"><ide><nNF>${o.numero??900+nota}</nNF><serie>1</serie><tpNF>${o.tpNF??1}</tpNF><finNFe>${o.fin??1}</finNFe><dhEmi>${hoje}T10:00:00-03:00</dhEmi><tpAmb>1</tpAmb></ide><emit><CNPJ>${o.cnpj??'33444555000181'}</CNPJ><xNome>${o.cnpj?'Outro fornecedor':'Fornecedor Peças'}</xNome></emit><dest><CNPJ>12345678000195</CNPJ></dest>${itens.map((i,n)=>`<det nItem="${n+1}"><prod><cProd>${i.c}</cProd><cEAN>${i.ean||'SEM GTIN'}</cEAN><xProd>${i.n}</xProd><NCM>12345678</NCM><CFOP>5102</CFOP><uCom>${i.u||'UN'}</uCom><qCom>${i.q}</qCom><vUnCom>${i.v}</vUnCom><vProd>${(i.q*i.v).toFixed(2)}</vProd></prod><imposto/></det>`).join('')}<total><ICMSTot><vProd>${total}</vProd><vFrete>0</vFrete><vDesc>0</vDesc><vNF>${total}</vNF></ICMSTot></total>${o.dups?`<cobr>${o.dups.map(([d,v],n)=>`<dup><nDup>00${n+1}</nDup><dVenc>${d}</dVenc><vDup>${v}</vDup></dup>`).join('')}</cobr>`:''}</infNFe></NFe><protNFe><infProt><cStat>100</cStat><chNFe>${chave}</chNFe><nProt>1</nProt></infProt></protNFe></nfeProc>`}
+ const importa=async(itens,values={},o={})=>as(()=>xmlPurchases.importErpPurchaseInvoice({...ator,values:{xml:xml(itens,o),...values}}))
  const itensDaCompra=id=>all('SELECT produto_id::int AS p,unidade AS u,quantidade::float AS q,valor_unitario::float AS v,total::float AS t,quantidade_recebida::float AS r FROM erp.compras_itens WHERE compra_id=$1 ORDER BY id',[Number(id)])
  const situacaoCompra=async id=>(await one('SELECT status FROM erp.compras WHERE id=$1',[Number(id)])).status
  const contas=id=>all("SELECT p.valor::float AS v,p.status FROM erp.contas_pagar c JOIN erp.contas_pagar_parcelas p ON p.conta_pagar_id=c.id AND p.excluido_em IS NULL WHERE c.compra_id=$1 AND c.excluido_em IS NULL ORDER BY p.numero_parcela",[Number(id)])
@@ -603,6 +603,32 @@ async function main(){
   const r=await importa(caixa,{natureza_operacao_id:revenda});assert.deepEqual(await itensDaCompra(r.purchase.id),[{p:341,u:'UN',q:24,v:5,t:120,r:24}]);assert.deepEqual([await fisico(341),await custo(341)],[24,5])
   const c=await as(()=>load('@/lib/postgres').withTransaction(t=>xmlPurchases.createPurchaseRecord(t,{...ator,entityId:'pedidos-compra',idempotencyKey:randomUUID(),values:{fornecedor_id:401,data_compra:hoje,tipo_movimento:'cotacao',itens:[{produto_id:341,unidade:'fd',quantidade:3,valor_unitario:10,percentual_desconto:10}]}})))
   const [item]=await itensDaCompra(c.id);assert.deepEqual([item.u,item.q,item.t],['UN',21,27]);assert.equal(Number((await one('SELECT total FROM erp.compras WHERE id=$1',[Number(c.id)])).total),27)
+ })
+ await check('XML com várias duplicatas gera uma parcela para cada; se a soma não fecha, uma só, com aviso',async()=>{
+  const dups=[['2027-02-01','33.33'],['2027-03-01','33.33'],['2027-04-01','33.33']],lidas=id=>all("SELECT p.data_vencimento::text AS d,p.valor::float AS v FROM erp.contas_pagar c JOIN erp.contas_pagar_parcelas p ON p.conta_pagar_id=c.id AND p.excluido_em IS NULL WHERE c.compra_id=$1 ORDER BY p.numero_parcela",[Number(id)])
+  const r=await importa([{c:'ACU-F',n:'Açúcar',q:10,v:10}],{natureza_operacao_id:revenda},{dups});assert.deepEqual(r.avisos,[])
+  assert.deepEqual(await lidas(r.purchase.id),[{d:'2027-02-01',v:33.33},{d:'2027-03-01',v:33.33},{d:'2027-04-01',v:33.34}])
+  const parcial=await importa([{c:'ACU-F',n:'Açúcar',q:10,v:20}],{natureza_operacao_id:revenda},{dups});assert.match(parcial.avisos.join(' '),/somam R\$.99,99, e a nota vale R\$.200,00/);assert.deepEqual(await lidas(parcial.purchase.id),[{d:'2027-02-01',v:200}])
+ })
+ await check('notas com o mesmo número, de fornecedores ou séries diferentes, entram; o número da nota fica na referência e na conta a pagar',async()=>{
+  const item=[{c:'ACU-F',n:'Açúcar',q:1,v:10}],ids=[]
+  for(const o of [{numero:7777},{numero:7777,cnpj:'99888777000166'},{numero:7777}])ids.push(Number((await importa(item,{natureza_operacao_id:revenda},o)).purchase.id))
+  const rows=await all('SELECT c.numero,c.codigo_referencia AS ref,p.numero_documento AS doc FROM erp.compras c JOIN erp.contas_pagar p ON p.compra_id=c.id WHERE c.id=ANY($1::bigint[])',[ids])
+  assert.equal(new Set(rows.map(r=>r.numero)).size,3);for(const r of rows){assert.match(r.numero,/^COM-/);assert.deepEqual([r.ref,r.doc],['7777','7777'])}
+  assert.equal((await as(()=>xmlPurchases.listPurchaseRecords({tenantId:1,entityId:'pedidos-compra',query:'7777'}))).length,3)
+ })
+ await check('nota de devolução ou de entrada do próprio emitente não vira compra; dá para guardar só a nota',async()=>{
+  const item=[{c:'ACU-F',n:'Açúcar',q:1,v:10}],n=async()=>Number((await one('SELECT count(*) AS n FROM erp.compras')).n),antes=await n()
+  await assert.rejects(importa(item,{natureza_operacao_id:revenda},{fin:4}),/nota de devolução, não uma compra/);await assert.rejects(importa(item,{},{tpNF:0}),/entrada do próprio emitente/)
+  const r=await importa(item,{gerar_compra:false},{fin:4});assert.equal(r.purchase,null);assert.equal(await n(),antes)
+  assert.equal((await one('SELECT finalidade FROM erp.notas_fiscais WHERE id=$1',[Number(r.invoice.id)])).finalidade,'devolucao')
+ })
+ await check('XML ligado a compra acima do limite exige a aprovação dela; aprovada, liga normalmente',async()=>{
+  const limite=v=>as(()=>approvals.saveApprovalConfig(1,1,{pagamento_limite:null,compra_limite:v})),item=[{c:'ACU-F',n:'Açúcar',q:10,v:10}]
+  await limite(50);const c=await as(()=>load('@/lib/postgres').withTransaction(t=>xmlPurchases.createPurchaseRecord(t,{...ator,entityId:'pedidos-compra',idempotencyKey:randomUUID(),values:{fornecedor_id:401,data_compra:hoje,tipo_movimento:'cotacao',itens:[{produto_id:343,quantidade:10,valor_unitario:10}]}})))
+  await assert.rejects(importa(item,{compra_id:c.id,natureza_operacao_id:revenda}),/ainda não foi aprovada/);assert.equal(await situacaoCompra(c.id),'rascunho');assert.deepEqual(await contas(c.id),[])
+  const pedido=await one("SELECT id FROM erp.aprovacoes WHERE tipo='compra' AND documento_id=$1 AND status='pendente'",[Number(c.id)]);await as(()=>approvals.decideApproval(1,2,Number(pedido.id),{decisao:'aprovar'}),2)
+  await importa(item,{compra_id:c.id,natureza_operacao_id:revenda});assert.equal(await situacaoCompra(c.id),'recebida');assert.equal((await contas(c.id)).length,1);await limite(null)
  })
  await check('sugestão de compra: fornecedor, custo e data da última compra comum',async()=>{
   await recebe(await compra([[344,2,7.5]]),[[0,2]]);const item=(await as(()=>suggestions.listPurchaseSuggestions(1))).grupos.flatMap(g=>g.itens).find(i=>i.produto_id==='344')

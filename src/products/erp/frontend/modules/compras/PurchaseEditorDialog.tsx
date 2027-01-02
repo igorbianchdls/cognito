@@ -7,7 +7,7 @@ import { ErpAsyncCatalogSelect } from "@/products/erp/frontend/components/ErpAsy
 
 import { FieldInput, FieldSelect } from '@/products/erp/frontend/components/ErpFormFields';
 import type { Dispatch, SetStateAction } from 'react';
-import { CatalogItem, PurchaseCatalogs, formatCurrency, newItem } from './purchaseWorkspaceModel';
+import { CatalogItem, PurchaseCatalogs, formatCurrency, lineAmount, newItem } from './purchaseWorkspaceModel';
 import type { PurchaseForm } from './usePurchaseForm';
 
 // Dialog to create or edit a purchase.
@@ -150,7 +150,7 @@ export function PurchaseEditorDialog({ catalogs, setCatalogs, editorOpen, setEdi
                 </select> : <span className="block pt-2.5 text-sm text-gray-600">{item.itemId ? item.unidade : ""}</span>}</td> : null}
                 <td><div className="erp-field-money"><span>R$</span><ErpMoneyInput aria-label="Valor unitário" className="erp-field text-right" value={item.valorUnitario} onValue={(valorUnitario) => updateRow({ valorUnitario })} /></div></td>
                 <td><ErpMoneyInput aria-label="Desconto (%)" className="erp-field text-right" value={item.percentualDesconto} onValue={(percentualDesconto) => updateRow({ percentualDesconto })} /></td>
-                <td className="pt-4 text-right font-medium tabular-nums">{formatCurrency((Number(item.quantidade) || 0) * (Number(item.valorUnitario) || 0) * (1 - (Number(item.percentualDesconto) || 0) / 100))}</td>
+                <td className="pt-4 text-right font-medium tabular-nums">{formatCurrency(lineAmount(item))}</td>
                 <td><button type="button" aria-label="Remover linha" title="Remover linha" disabled={items.length === 1} className="mt-2.5 text-[#5f6670] disabled:opacity-30" onClick={() => setItems((current) => current.filter((row) => row.rowId !== item.rowId))}><Trash2 className="size-4" /></button></td>
               </tr>;
             })}</tbody>

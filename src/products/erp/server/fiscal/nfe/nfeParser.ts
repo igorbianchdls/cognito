@@ -15,6 +15,12 @@ export type ParsedNfe = {
   serie: string
   data_emissao: string
   data_vencimento: string
+  /** Duplicatas da cobrança, na ordem da nota; vazio quando a nota não traz. */
+  duplicatas: Array<{ vencimento: string; valor: number }>
+  /** tpNF: 'entrada' é a nota em que o próprio emitente registra uma entrada (não é venda para a empresa). */
+  tipo_operacao: 'entrada' | 'saida'
+  /** finNFe 4: devolução de mercadoria. */
+  finalidade: 'normal' | 'complementar' | 'ajuste' | 'devolucao'
   destinatario_documento: string
   fornecedor: { nome: string; documento: string }
   ambiente?: 'homologacao' | 'producao'
@@ -127,7 +133,7 @@ export function parseNfeXml(xmlValue: unknown): ParsedNfe {
   const recipient = object(info.dest)
   const total = object(object(info.total).ICMSTot)
   const billing = object(info.cobr)
-  const firstInstallment = object(array(billing.dup)[0])
+  const duplicates = array(billing.dup).map(object).map(item => ({ vencimento: dateOf(item.dVenc), valor: number(item.vDup) }))
   const accessKey = string(info['@_Id'] || protocolInfo.chNFe)
     .replace(/^NFe/, '')
     .replace(/[^0-9A-Z]/g, '') // a chave leva o CNPJ do emitente, que pode ter letras
@@ -181,7 +187,10 @@ export function parseNfeXml(xmlValue: unknown): ParsedNfe {
     numero: string(ide.nNF),
     serie: string(ide.serie),
     data_emissao: issueDate,
-    data_vencimento: dateOf(firstInstallment.dVenc) || issueDate,
+    data_vencimento: duplicates[0]?.vencimento || issueDate,
+    duplicatas: duplicates,
+    tipo_operacao: string(ide.tpNF) === '0' ? 'entrada' : 'saida',
+    finalidade: ({ '2': 'complementar', '3': 'ajuste', '4': 'devolucao' } as const)[string(ide.finNFe)] ?? 'normal',
     destinatario_documento: recipientDocument,
     fornecedor: { nome: supplierName, documento: supplierDocument },
     ambiente: string(ide.tpAmb) === '1' ? 'producao' : string(ide.tpAmb) === '2' ? 'homologacao' : undefined,

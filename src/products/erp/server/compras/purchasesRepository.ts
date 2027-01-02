@@ -2,7 +2,7 @@ import { listKpiClause, listWithKpisSql } from '../core/listKpis'
 import { createdRangeClause, valueRangeClause } from '../../shared/listRangeFilters'
 import { kpiColumns } from '../financeiro/financeKpis'
 // Part of the ERP repository, split by area from erpRepository.ts. erpRepository.ts re-exports the public names.
-import { validarCancelamentoCompra, validarCancelamentoRestanteCompra, validarConfirmacaoCompra, validarContaPagarDaCompra, validarDevolucaoCompra, validarQuantidadeDevolucaoCompra } from '../../regras/compras'
+import { validarCancelamentoCompra, validarCancelamentoRestanteCompra, validarConfirmacaoCompra, validarContaPagarDaCompra, validarDevolucaoCompra, validarNotaDeCompra, validarQuantidadeDevolucaoCompra } from '../../regras/compras'
 import { conferirVersao, versaoMudou } from '../../regras/geral'
 import { validarParcelas } from '../../regras/geral'
 import { exigirRegra } from '../core/exigirRegra'
@@ -25,6 +25,7 @@ import { financialCompositionSql } from '../financeiro/financialComposition'
 import { FINANCIAL_CATEGORY_LEAF_SQL, paymentMethodId } from '../financeiro/receivablesPayablesRepository'
 import { appendPagination, appendRecordStatusFilter, appendSearch, booleanValue, dateText, jsonObject, money, normalizedIdempotencyKey, numericId, optionalNumericId, optionalText, positiveMoney, text, type ConfirmErpPurchaseResult, type CreateInput, type IdActionInput, type InstallmentRow, type ListInput, type NormalizedInstallment, type PurchaseItemInput, type PurchaseRow, type ReceivableRow } from '../core/repositoryCore'
 import { requireOperationKey } from '../financeiro/settlementIdentity'
+import { parcelasDaNota } from './parcelasDaNota'
 import { toStockUnit, type PurchaseLine } from './purchaseUnits'
 import { reduzirDocumento, travarTituloDoDocumento } from '../core/reducaoDocumento'
 
@@ -166,6 +167,7 @@ export async function createOrUpdatePurchasePayable(
   purchase: PurchaseRow,
   actorId: number,
   type: 'previsao' | 'efetivo',
+  numeroDocumento: unknown = purchase.numero,
 ) {
   if (!purchase.gera_financeiro || money(purchase.total) <= 0) return null
   exigirRegra(validarContaPagarDaCompra({ tipoMovimento: String(purchase.tipo_movimento) })) // CP-13 (antes no banco, BD-42)
@@ -207,7 +209,7 @@ export async function createOrUpdatePurchasePayable(
         existing.payable.id,
         type,
         `${type === 'previsao' ? 'Previsao' : 'Compra'} ${purchase.numero || purchase.id}`,
-        purchase.numero,
+        numeroDocumento,
         dateText(purchase.data_competencia) || dateText(purchase.data_compra),
         dateText(purchase.data_compra),
         money(purchase.total),
@@ -241,7 +243,7 @@ export async function createOrUpdatePurchasePayable(
         purchase.fornecedor_id,
         purchase.id,
         `${type === 'previsao' ? 'Previsao' : 'Compra'} ${purchase.numero || purchase.id}`,
-        purchase.numero,
+        numeroDocumento,
         dateText(purchase.data_competencia) || dateText(purchase.data_compra),
         dateText(purchase.data_compra),
         money(purchase.total),
@@ -428,7 +430,7 @@ export async function getErpPurchaseDetails(tenantId: number, idValue: string | 
          AND itens.excluido_em IS NULL ORDER BY itens.id`, [tenantId, id],
     ),
     runQuery<Record<string, unknown>>(
-      `SELECT id::text, numero_parcela, descricao, data_vencimento, valor,
+      `SELECT id::text, numero_parcela, descricao, data_vencimento, valor, observacoes,
          conta_financeira_id::text, metodo_pagamento_id::text
        FROM erp.compras_parcelas_previstas WHERE empresa_id = $1 AND compra_id = $2
          AND excluido_em IS NULL ORDER BY numero_parcela`, [tenantId, id],
@@ -508,7 +510,7 @@ export async function importErpPurchaseInvoice(input: {
          RETURNING id, nome, documento`,
         [input.tenantId, supplierName, supplierDocument, input.actorId, JSON.stringify({ origem: 'xml_nfe' })],
       )
-    } else if (!Boolean((supplierResult.rows[0] as Record<string, unknown>).eh_fornecedor)) {
+    } else if (parsedNfe.finalidade !== 'devolucao' && !Boolean((supplierResult.rows[0] as Record<string, unknown>).eh_fornecedor)) { // quem devolve é cliente
       await client.query(
         `UPDATE erp.entidades SET eh_fornecedor = true, atualizado_por = $3 WHERE empresa_id = $1 AND id = $2`,
         [input.tenantId, supplierResult.rows[0].id, input.actorId],
@@ -520,6 +522,7 @@ export async function importErpPurchaseInvoice(input: {
     if (items.length === 0) throw new ErpDomainError('VALIDATION_ERROR', 'A NF-e não possui itens válidos.')
     const generatePurchase = booleanValue(input.values.gerar_compra ?? true)
     const generateFinancial = booleanValue(input.values.gera_financeiro ?? true)
+    if (generatePurchase) exigirRegra(validarNotaDeCompra(parsedNfe)) // CP-57
     const requestedNature = optionalNumericId(input.values.natureza_operacao_id)
     const warnings: string[] = []
     const additionalTaxes = Math.max(0, Number((
@@ -551,6 +554,8 @@ export async function importErpPurchaseInvoice(input: {
       }
 
       if (!purchase) {
+        const { parcelas: installments, aviso } = parcelasDaNota({ duplicatas: parsedNfe.duplicatas, total, emissao: issueDate }) // CP-56
+        if (aviso && generateFinancial) warnings.push(aviso)
         const purchaseResult = await client.query(
           `INSERT INTO erp.compras (
              empresa_id, fornecedor_id, numero, data_compra, data_competencia,
@@ -562,11 +567,12 @@ export async function importErpPurchaseInvoice(input: {
              $7, $8, $9, $10, $11, $12, $13, $14, $15::jsonb, now(), now(), $16, $16)
            RETURNING *`,
           [
-            input.tenantId, supplier.id, optionalText(values.numero) || `NFE-${key.slice(-8)}`,
+            // CP-58: fornecedores diferentes repetem números; a compra tem o número dela e guarda o da nota na referência.
+            input.tenantId, supplier.id, await nextDocumentNumber(client, input.tenantId, 'compra', issueDate),
             issueDate, supplier.nome, supplier.documento, optionalNumericId(input.values.categoria_id),
             optionalNumericId(input.values.natureza_operacao_id), money(values.valor_produtos) || total,
             money(values.desconto), money(values.frete), additionalTaxes, total, generateFinancial,
-            JSON.stringify({ parcelas: [{ numero_parcela: 1, descricao: 'Parcela 1', data_vencimento: dateText(values.data_vencimento) || issueDate, valor: total }] }),
+            JSON.stringify({ parcelas: installments.map((item, index) => ({ numero_parcela: index + 1, descricao: `Parcela ${index + 1}`, data_vencimento: item.vencimento, valor: item.valor })) }),
             input.actorId,
           ],
         )
@@ -646,16 +652,17 @@ export async function importErpPurchaseInvoice(input: {
               JSON.stringify({ ncm: rawItem.ncm, cfop: rawItem.cfop, ...(line.fator !== 1 ? conversionNote(noteUnit, rawItem.quantidade, line) : {}) }), line.valorDesconto, line.valorBruto],
           )
         }
-        await client.query(
+        for (const [index, installment] of installments.entries()) await client.query(
           `INSERT INTO erp.compras_parcelas_previstas (
              empresa_id, compra_id, numero_parcela, descricao, data_vencimento, valor, criado_por, atualizado_por
-           ) VALUES ($1, $2, 1, 'Parcela 1', $3, $4, $5, $5)`,
-          [input.tenantId, purchase.id, dateText(values.data_vencimento) || issueDate, total, input.actorId],
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $7)`,
+          [input.tenantId, purchase.id, index + 1, `Parcela ${index + 1}`, installment.vencimento, installment.valor, input.actorId],
         )
       } else {
         // A natureza escolhida na importação vale para a compra. A situação sai do que entrou no estoque, logo abaixo.
+        // A origem não muda: o banco isenta da aprovação a compra criada pela nota, e esta foi digitada (CP-59).
         const updatedPurchase = await client.query(
-          `UPDATE erp.compras SET tipo_movimento = 'compra', origem = 'xml', status = CASE WHEN status = 'rascunho' THEN 'confirmada' ELSE status END,
+          `UPDATE erp.compras SET tipo_movimento = 'compra', status = CASE WHEN status = 'rascunho' THEN 'confirmada' ELSE status END,
              natureza_operacao_id = COALESCE($5, natureza_operacao_id), confirmada_em = COALESCE(confirmada_em, now()),
              gera_financeiro = $3 OR EXISTS (SELECT 1 FROM erp.contas_pagar c WHERE c.empresa_id = compras.empresa_id AND c.compra_id = compras.id AND c.tipo_lancamento = 'efetivo' AND c.status <> 'cancelado' AND c.excluido_em IS NULL),
              versao = versao + 1, atualizado_por = $4
@@ -666,10 +673,10 @@ export async function importErpPurchaseInvoice(input: {
       }
 
       if (purchase) {
-        await client.query(`UPDATE erp.compras SET local_estoque_id=COALESCE(local_estoque_id,$3),
+        await client.query(`UPDATE erp.compras SET codigo_referencia=COALESCE(nullif(codigo_referencia,''),$4), local_estoque_id=COALESCE(local_estoque_id,$3),
           atualiza_estoque=COALESCE((SELECT n.atualiza_estoque FROM erp.naturezas_operacao_compra n
             WHERE n.empresa_id=$1 AND n.id=compras.natureza_operacao_id),atualiza_estoque)
-          WHERE empresa_id=$1 AND id=$2`, [input.tenantId,purchase.id,optionalNumericId(input.values.local_estoque_id)])
+          WHERE empresa_id=$1 AND id=$2`, [input.tenantId,purchase.id,optionalNumericId(input.values.local_estoque_id),optionalText(values.numero)])
         await receiveStockForPurchase(client, {tenantId:input.tenantId,actorId:input.actorId,purchaseId:Number(purchase.id)})
         // CP-55: sem natureza, ninguém disse se a mercadoria entra no estoque: a compra espera o recebimento, com aviso, em vez de virar "recebida".
         const stock = (await client.query(
@@ -688,7 +695,7 @@ export async function importErpPurchaseInvoice(input: {
       const imported = purchase
       // A conta a pagar que a compra já tinha fica como está, com as parcelas e os pagamentos dela.
       const payable = imported ? await fetchPayableForPurchase(client, input.tenantId, imported.id) : null
-      if (generateFinancial && imported && payable?.payable.tipo_lancamento !== 'efetivo') await runErpSystemEffects(client, 'erp.compras.gerenciar', () => createOrUpdatePurchasePayable(client, imported, input.actorId, 'efetivo'))
+      if (generateFinancial && imported && payable?.payable.tipo_lancamento !== 'efetivo') await runErpSystemEffects(client, 'erp.compras.gerenciar', () => createOrUpdatePurchasePayable(client, imported, input.actorId, 'efetivo', optionalText(values.numero) || imported.numero))
     }
 
     const invoiceResult = await client.query(
@@ -697,14 +704,14 @@ export async function importErpPurchaseInvoice(input: {
          numero, serie, chave_acesso, protocolo, valor_produtos, valor_total, emitida_em,
          xml_hash, destinatario_documento, codigo_status_sefaz, motivo_status_sefaz,
          payload_enviado, criado_por, atualizado_por, modelo_emissao, ambiente, emitente_snapshot, destinatario_snapshot
-       ) VALUES ($1, $2, $3, 'nfe', 'entrada', 'normal', 'emitida', $4, $5, $6,
+       ) VALUES ($1, $2, $3, 'nfe', 'entrada', $20, 'emitida', $4, $5, $6,
          $7, $8, $9, $10, $11, $12, $13, $14, $15::jsonb, $16, $16, 'nfe', $17, $18::jsonb, $19::jsonb)
        RETURNING id::text, compra_id::text, status, chave_acesso`,
       [input.tenantId, purchase?.id || null, supplier.id, optionalText(values.numero), optionalText(values.serie), key,
         parsedNfe.protocolo, money(values.valor_produtos), total, issueDate, parsedNfe.xml_hash,
         recipientDocument, parsedNfe.codigo_status_sefaz, parsedNfe.motivo_status_sefaz,
         JSON.stringify({ xml: parsedNfe.xml }), input.actorId, parsedNfe.ambiente ?? null,
-        JSON.stringify(parsedNfe.emitente_snapshot), JSON.stringify(parsedNfe.destinatario_snapshot)],
+        JSON.stringify(parsedNfe.emitente_snapshot), JSON.stringify(parsedNfe.destinatario_snapshot), parsedNfe.finalidade],
     )
     const invoice = invoiceResult.rows[0]
 
@@ -782,7 +789,7 @@ export async function listPurchaseRecords(input: ListInput): Promise<ErpEntityRe
          COALESCE(categorias.nome, '') AS categoria,
          (SELECT string_agg(notas.numero, ', ' ORDER BY notas.id) FROM erp.notas_fiscais AS notas
            WHERE notas.empresa_id = compras.empresa_id AND notas.compra_id = compras.id AND notas.excluido_em IS NULL) AS nota_fiscal,
-         concat_ws(' ', compras.numero, entidades.nome, compras.status, compras.tipo_movimento, resumo.primeiro_item, categorias.nome, CASE WHEN compras.metadata ? 'devolucao_fornecedor' THEN 'Devolvida ao fornecedor' WHEN compras.metadata ? 'devolucoes_parciais' THEN 'Devolvida em parte ao fornecedor' END) AS searchable
+         concat_ws(' ', compras.numero, compras.codigo_referencia, entidades.nome, compras.status, compras.tipo_movimento, resumo.primeiro_item, categorias.nome, CASE WHEN compras.metadata ? 'devolucao_fornecedor' THEN 'Devolvida ao fornecedor' WHEN compras.metadata ? 'devolucoes_parciais' THEN 'Devolvida em parte ao fornecedor' END) AS searchable
        FROM erp.compras AS compras
        JOIN erp.entidades AS entidades
          ON entidades.empresa_id = compras.empresa_id

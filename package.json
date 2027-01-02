@@ -15,7 +15,7 @@
     "erp:professional-smoke": "node tests/erp/professional-smoke.mjs",
     "erp:typecheck": "tsc -p tsconfig.erp.json --pretty false",
     "erp:atualizar-ncm": "node --use-env-proxy scripts/erp/atualizar-ncm.mjs",
-    "erp:regras": "tsx --test 'src/products/erp/regras/**/*.test.ts' src/products/erp/server/core/exigirRegra.test.ts src/products/erp/server/core/publicLookups.test.ts src/products/erp/server/financeiro/lancamentos.test.ts src/products/erp/server/fiscal/sefaz/impostos.test.ts",
+    "erp:regras": "tsx --test 'src/products/erp/regras/**/*.test.ts' src/products/erp/server/core/exigirRegra.test.ts src/products/erp/server/core/publicLookups.test.ts src/products/erp/server/compras/parcelasDaNota.test.ts src/products/erp/server/financeiro/lancamentos.test.ts src/products/erp/server/fiscal/sefaz/impostos.test.ts",
     "erp:business-date-smoke": "tsx tests/erp/business-date-smoke.ts",
     "erp:person-type-smoke": "tsx tests/erp/person-type-smoke.ts",
     "erp:financial-title-type-smoke": "tsx tests/erp/financial-title-type-smoke.ts",

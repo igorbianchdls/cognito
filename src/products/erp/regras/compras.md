@@ -23,6 +23,7 @@ Confirmar gera a conta a pagar; **receber** é que aumenta o estoque. São etapa
 | CP-05 | Fornecedor precisa existir na empresa. | `createPurchaseRecord()` | "Fornecedor não encontrado." | 🧪 |
 | CP-06 | Item sem descrição recebe o nome do cadastro do produto/serviço. | `createPurchaseRecord()` (insert dos itens) | — | 🧪 (até 2026-11-24 gravava "Produto 101") |
 | CP-07 | Só cotação em rascunho é editável; versão antiga é recusada (GE-30). | `compras/purchasesRepository.ts` → `updateErpPurchaseDraft()` | "Somente cotacoes em rascunho podem ser editadas." / "CONFLITO_VERSAO: esta compra foi alterada por outra pessoa." | 🧪 |
+| CP-09 | Salvar ou receber de novo com o mesmo conteúdo, depois de uma falha de rede, repete a identificação da operação e não grava outra vez. Ao editar, as parcelas gravadas ficam como estão até o total mudar. | `frontend/modules/compras/useOperationKey.ts`; `usePurchaseForm.ts` | — | 🧪 `telas-ui.mjs` |
 | CP-08 | Excluir só rascunho sem financeiro, estoque ou nota (mesma regra de VD-19). | `core/crudRepository.ts` → `archiveCommercialDraft()` | "Somente documentos em rascunho podem ser excluídos. …" | 🧪 |
 
 ## Confirmar
@@ -69,6 +70,11 @@ Confirmar gera a conta a pagar; **receber** é que aumenta o estoque. São etapa
 | CP-53 | Item da nota sem vínculo com o fornecedor usa o produto já cadastrado: primeiro pelo código de barras, depois pelo nome igual, só quando um único produto ativo bate. Senão, cria o produto e avisa. | `importErpPurchaseInvoice()` | "Produto novo no cadastro: X." | 🧪 `operacoes-fluxo.mjs` |
 | CP-54 | **A compra guarda o item na unidade de estoque do produto.** Comprado em outra unidade com conversão cadastrada, a quantidade e o preço são convertidos e o total não muda (2 CX de 12 a R$ 60 = 24 UN a R$ 5). Na nota, unidade diferente e sem conversão é recusada antes de gravar qualquer coisa (UN, UND, UNID e PC são a mesma unidade). | `compras/purchaseUnits.ts` → `toStockUnit()`, em `createPurchaseRecord()` e `importErpPurchaseInvoice()` | "O produto X é controlado em UN, e a nota veio em CX. Cadastre a conversão …" | 🧪 `operacoes-fluxo.mjs` |
 | CP-55 | Nota importada sem natureza da operação não dá entrada: a compra fica confirmada (ou recebida em parte), esperando o recebimento, com aviso. Com natureza que não movimenta estoque, fica recebida, também com aviso. | `importErpPurchaseInvoice()` | "A mercadoria ainda não entrou no estoque. …" | 🧪 `operacoes-fluxo.mjs` |
+
+| CP-56 | **As parcelas da conta a pagar são as duplicatas da nota**, com os vencimentos e valores delas. Sem duplicatas, uma parcela na emissão. Se faltar data ou valor, ou se a soma não fechar com o total da nota (diferença acima de 5 centavos), entra uma parcela só, com aviso. | `compras/parcelasDaNota.ts` → `parcelasDaNota()` | "As parcelas da nota somam X, e a nota vale Y. …" | ✅ `compras/parcelasDaNota.test.ts` · `operacoes-fluxo.mjs` |
+| CP-57 | Nota de devolução e nota de entrada do próprio emitente não viram compra; dá para guardar só a nota. | `regras/compras.ts` → `validarNotaDeCompra()` | "Esta é uma nota de devolução, não uma compra. …" | ✅ `compras/parcelasDaNota.test.ts` · `operacoes-fluxo.mjs` |
+| CP-58 | A compra criada pela nota tem número próprio (COM-ano-sequência). O número da nota fica na referência da compra e no documento da conta a pagar: fornecedores diferentes, ou séries diferentes, podem repetir o mesmo número. | `importErpPurchaseInvoice()` | — | 🧪 `operacoes-fluxo.mjs` |
+| CP-59 | Vincular a nota a uma compra acima do limite de aprovação exige a aprovação dela, como confirmar. | `importErpPurchaseInvoice()`; gatilho `erp.aprovacao_compra()` | "Esta compra passa do limite de aprovação e ainda não foi aprovada. …" | 🧪 `operacoes-fluxo.mjs` |
 
 ## Sugestão de compra
 
