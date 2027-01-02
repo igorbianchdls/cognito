@@ -1,5 +1,5 @@
 {
- "date": "2027-01-02T01:30:13.849Z",
+ "date": "2027-01-02T07:57:21.806Z",
  "scope": "catalogos erp/shared; sem dados comerciais",
  "columns": [
   {
@@ -45579,10 +45579,26 @@
   {
    "schema": "erp",
    "table_name": "orcamentos_financeiros_linhas",
+   "name": "orcamentos_linhas_categoria_ou_linha",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK (((categoria_id IS NULL) <> (linha IS NULL)))"
+  },
+  {
+   "schema": "erp",
+   "table_name": "orcamentos_financeiros_linhas",
    "name": "orcamentos_linhas_centro_fk",
    "type": "f",
    "validated": true,
    "definition": "FOREIGN KEY (empresa_id, centro_custo_id) REFERENCES erp.centros_custo(empresa_id, id) ON DELETE RESTRICT"
+  },
+  {
+   "schema": "erp",
+   "table_name": "orcamentos_financeiros_linhas",
+   "name": "orcamentos_linhas_linha_valida",
+   "type": "c",
+   "validated": true,
+   "definition": "CHECK ((linha = ANY (ARRAY['devolucoes'::text, 'cmv'::text, 'encargos_receber'::text, 'encargos_pagar'::text])))"
   },
   {
    "schema": "erp",
@@ -50279,22 +50295,6 @@
    "type": "f",
    "validated": true,
    "definition": "FOREIGN KEY (vendedor_id) REFERENCES erp.entidades(id) ON DELETE SET NULL"
-  },
-  {
-   "schema": "erp",
-   "table_name": "orcamentos_financeiros_linhas",
-   "name": "orcamentos_linhas_linha_valida",
-   "type": "c",
-   "validated": true,
-   "definition": "CHECK ((linha = ANY (ARRAY['devolucoes'::text, 'cmv'::text, 'encargos_receber'::text, 'encargos_pagar'::text])))"
-  },
-  {
-   "schema": "erp",
-   "table_name": "orcamentos_financeiros_linhas",
-   "name": "orcamentos_linhas_categoria_ou_linha",
-   "type": "c",
-   "validated": true,
-   "definition": "CHECK (((categoria_id IS NULL) <> (linha IS NULL)))"
   }
  ],
  "indexes": [
@@ -53521,6 +53521,13 @@
   {
    "schemaname": "erp",
    "tablename": "orcamentos_financeiros_linhas",
+   "indexname": "orcamentos_linhas_sem_categoria_unico",
+   "tablespace": null,
+   "indexdef": "CREATE UNIQUE INDEX orcamentos_linhas_sem_categoria_unico ON erp.orcamentos_financeiros_linhas USING btree (orcamento_id, linha, COALESCE(centro_custo_id, (0)::bigint), mes) WHERE (linha IS NOT NULL)"
+  },
+  {
+   "schemaname": "erp",
+   "tablename": "orcamentos_financeiros_linhas",
    "indexname": "orcamentos_linhas_unico",
    "tablespace": null,
    "indexdef": "CREATE UNIQUE INDEX orcamentos_linhas_unico ON erp.orcamentos_financeiros_linhas USING btree (orcamento_id, categoria_id, COALESCE(centro_custo_id, (0)::bigint), mes)"
@@ -55043,13 +55050,6 @@
    "indexname": "usuarios_empresas_vendedor_idx",
    "tablespace": null,
    "indexdef": "CREATE INDEX usuarios_empresas_vendedor_idx ON shared.usuarios_empresas USING btree (vendedor_id) WHERE (vendedor_id IS NOT NULL)"
-  },
-  {
-   "schemaname": "erp",
-   "tablename": "orcamentos_financeiros_linhas",
-   "indexname": "orcamentos_linhas_sem_categoria_unico",
-   "tablespace": null,
-   "indexdef": "CREATE UNIQUE INDEX orcamentos_linhas_sem_categoria_unico ON erp.orcamentos_financeiros_linhas USING btree (orcamento_id, linha, COALESCE(centro_custo_id, (0)::bigint), mes) WHERE (linha IS NOT NULL)"
   }
  ],
  "policies": [
@@ -68809,6 +68809,9 @@
   },
   {
    "version": "20270111100000"
+  },
+  {
+   "version": "20270112100000"
   },
   {
    "version": "m4b.sql"
