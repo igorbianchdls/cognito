@@ -76,7 +76,7 @@ export function ReceivedInvoicesPage() {
 
   async function act(row: Received, body: Record<string, unknown>, done: string) {
     setBusy(row.id); setError(null); setNotice(null)
-    try { await erpJson(`/api/erp/notas-recebidas/${row.id}`, { method: 'POST', body }); setNotice(done); await load() }
+    try { const result = await erpJson<{ avisos?: string[] }>(`/api/erp/notas-recebidas/${row.id}`, { method: 'POST', body }); setNotice([done, ...(result.avisos ?? [])].join(' ')); await load() }
     catch (actError) { setError(errorMessage(actError, 'Não foi possível concluir a ação.')); await load() }
     finally { setBusy(null) }
   }

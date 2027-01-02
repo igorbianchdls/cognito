@@ -1142,6 +1142,25 @@ try {
     await page.keyboard.press('Escape')
   })
 
+  await check('Compra em caixa: a coluna Unidade aparece para produto com conversão e a compra grava em unidade', async () => {
+    const conversao = await postApi('/api/erp/operacoes/conversoes-unidades', { values: { produto_id: 101, unidade_origem: 'CX', unidade_destino: 'UN', fator: 12 } }, 'telas-conversao')
+    assert.ok(conversao.status < 300, JSON.stringify(conversao.data))
+    await abrir('/erp/compras/pedidos-compra'); await page.getByRole('button', { name: 'Nova compra' }).click()
+    assert.equal(await dialogo().getByLabel('Unidade', { exact: true }).count(), 0, 'sem produto, sem coluna')
+    await escolher(page.getByPlaceholder('Buscar por nome ou código').first(), 'Parceiro', /Parceiro A/)
+    await page.locator('select').filter({ hasText: 'Despesa A' }).first().selectOption({ label: 'Despesa A' })
+    await escolher(dialogo().locator('section').filter({ hasText: 'Itens da compra' }).getByPlaceholder('Buscar por nome ou código'), 'Produto', /Produto A/)
+    await dialogo().getByLabel('Unidade', { exact: true }).selectOption('CX')
+    await dialogo().getByLabel('Quantidade', { exact: true }).fill('2'); await dialogo().getByLabel('Valor unitário').fill('60')
+    await dialogo().getByLabel('Unidade', { exact: true }).scrollIntoViewIfNeeded()
+    await page.screenshot({ path: resolve(shots, 'compra-em-caixa.png') })
+    await salvar(); await page.getByRole('heading', { name: 'Nova compra' }).waitFor({ state: 'detached' })
+    const compra = (await api('/api/erp/compras?pageSize=50')).data.records.find(c => Number(c.total) === 120)
+    assert.ok(compra, 'compra de R$ 120,00')
+    const texto = JSON.stringify((await api('/api/erp/compras/' + compra.id)).data)
+    assert.match(texto, /"quantidade":"?24(\.0+)?"?[,}]/); assert.match(texto, /"valor_unitario":"?5(\.0+)?"?[,}]/)
+  })
+
   for (const [perfil, gruposEsperados, novosEsperados, semAcesso] of [
     ['financeiro', ['Financeiro', 'Compras', 'Cadastros', 'Configurações'], ['Nova receita', 'Nova despesa'], ['/erp/estoque/posicao-estoque', 'Estoque']],
     ['compras', ['Compras', 'Estoque', 'Cadastros', 'Configurações'], ['Nova compra', 'Novo cliente', 'Novo produto'], ['/erp/financeiro/contas-a-pagar', 'Financeiro']],

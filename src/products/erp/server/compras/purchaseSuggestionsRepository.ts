@@ -41,14 +41,21 @@ export async function listPurchaseSuggestions(company: number) {
       SELECT produto_id, -sum(quantidade) AS saidas FROM erp.movimentacoes_estoque
       WHERE empresa_id = $1 AND tipo = 'saida' AND coalesce(data_operacional, ocorrido_em::date) >= erp.hoje() - 90 GROUP BY produto_id
     ), fornecedor AS (
-      SELECT DISTINCT ON (fp.produto_id) fp.produto_id, fp.fornecedor_id, fp.ultimo_custo, fp.ultima_compra_em, e.nome AS fornecedor_nome
-      FROM erp.fornecedores_produtos fp JOIN erp.entidades e ON e.empresa_id = fp.empresa_id AND e.id = fp.fornecedor_id AND e.excluido_em IS NULL
-      WHERE fp.empresa_id = $1 AND fp.excluido_em IS NULL AND fp.ativo
-      ORDER BY fp.produto_id, fp.ultima_compra_em DESC NULLS LAST, fp.id DESC
+      -- CP-60: a última compra confirmada do produto; sem compra, o vínculo do cadastro. Preço já com o desconto do item, sem frete.
+      SELECT DISTINCT ON (o.produto_id) o.produto_id, o.fornecedor_id, o.ultimo_custo, o.ultima_compra_em, e.nome AS fornecedor_nome
+      FROM (
+        SELECT i.produto_id, c.fornecedor_id, round(i.total / i.quantidade, 4) AS ultimo_custo, c.data_compra AS ultima_compra_em, 1 AS prioridade, i.id
+        FROM erp.compras_itens i JOIN erp.compras c ON c.empresa_id = i.empresa_id AND c.id = i.compra_id
+        WHERE i.empresa_id = $1 AND i.produto_id IS NOT NULL AND i.excluido_em IS NULL AND c.excluido_em IS NULL
+          AND c.tipo_movimento = 'compra' AND c.status IN ('confirmada', 'parcialmente_recebida', 'recebida')
+        UNION ALL
+        SELECT produto_id, fornecedor_id, ultimo_custo, ultima_compra_em, 2, id FROM erp.fornecedores_produtos WHERE empresa_id = $1 AND excluido_em IS NULL AND ativo
+      ) o JOIN erp.entidades e ON e.empresa_id = $1 AND e.id = o.fornecedor_id AND e.excluido_em IS NULL AND e.ativo
+      ORDER BY o.produto_id, o.ultima_compra_em DESC NULLS LAST, o.prioridade, o.id DESC
     )
     SELECT p.id, p.nome, p.codigo, p.unidade_medida, p.custo, p.estoque_minimo, p.estoque_maximo, p.ponto_reposicao,
       coalesce(s.disponivel, 0) AS disponivel, coalesce(a.em_compra, 0) AS em_compra, coalesce(co.saidas, 0) AS consumo_90d,
-      f.fornecedor_id, f.fornecedor_nome, f.ultimo_custo, f.ultima_compra_em
+      f.fornecedor_id, f.fornecedor_nome, f.ultimo_custo, f.ultima_compra_em::text AS ultima_compra_em
     FROM erp.produtos p
     LEFT JOIN saldo s ON s.produto_id = p.id
     LEFT JOIN aberto a ON a.produto_id = p.id

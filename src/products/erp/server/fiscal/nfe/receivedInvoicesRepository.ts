@@ -182,5 +182,5 @@ async function importAsPurchase(company:number,actor:number,id:number,options:{g
  const invoice=imported.invoice as Row,purchaseId=invoice.compra_id??(imported as {purchase?:{id:string}|null}).purchase?.id??null
  await runQuery(`UPDATE erp.notas_recebidas SET nota_fiscal_id=$3,compra_id=$4,importada_em=now(),nivel_detalhe='completo',xml=COALESCE(xml,$6),atualizado_em=now(),atualizado_por=$5 WHERE empresa_id=$1 AND id=$2`,
   [company,id,invoice.id,purchaseId,actor,file.xml])
- return {record:await publicById(company,id),compra:purchaseId?{id:String(purchaseId)}:null,reaproveitada:Boolean(imported.reused)}
+ return {record:await publicById(company,id),compra:purchaseId?{id:String(purchaseId)}:null,reaproveitada:Boolean(imported.reused),avisos:(imported as {avisos?:string[]}).avisos??[]}
 }

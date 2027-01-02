@@ -3,6 +3,7 @@ import {exigirRegra} from './exigirRegra'
 import { runErpSystemEffects, type SQLClient } from '@/lib/postgres'
 import { assertErpPeriodOpen } from '../contabilidade/periodRepository'
 import { ErpDomainError } from '../../shared/erpErrors'
+import { lockCommercialConversion, releaseSaleOrigin } from '../vendas/saleOrigin'
 
 export type FinancialSide='pagar'|'receber'
 export async function classifyExpenseWithClient(client:SQLClient,tenantId:number,actorId:number,id:number,categoryId:number){
@@ -153,6 +154,7 @@ export async function archiveRegistration(client:SQLClient,tenantId:number,actor
   return String(id)
 }
 export async function archiveCommercialDraft(client:SQLClient,tenantId:number,actorId:number,type:'vendas'|'compras',id:number,reason:string){
+  if(type==='vendas')await lockCommercialConversion(client,tenantId)
   const row=(await client.query(`SELECT * FROM erp.${type} WHERE empresa_id=$1 AND id=$2 AND excluido_em IS NULL FOR UPDATE`,[tenantId,id])).rows[0]
   if(!row||row.status!=='rascunho')fail('Somente documentos em rascunho podem ser excluídos. Use cancelamento para documentos confirmados.')
   const financial=type==='vendas'?'receber':'pagar',foreign=type==='vendas'?'venda_id':'compra_id'
@@ -168,5 +170,6 @@ export async function archiveCommercialDraft(client:SQLClient,tenantId:number,ac
   await client.query(`UPDATE erp.${type} SET excluido_em=now(),versao=versao+1,atualizado_por=$3 WHERE empresa_id=$1 AND id=$2`,[tenantId,id,actorId])
   if(type==='vendas')await client.query(`INSERT INTO erp.vendas_eventos(empresa_id,venda_id,evento,status_anterior,status_novo,versao,dados,criado_por) VALUES($1,$2,'excluida','rascunho','rascunho',$3,$4::jsonb,$5)`,[tenantId,id,Number(row.versao)+1,JSON.stringify({motivo:reason}),actorId])
   else await client.query(`INSERT INTO erp.compras_eventos(empresa_id,compra_id,evento,dados,criado_por) VALUES($1,$2,'excluida',$3::jsonb,$4)`,[tenantId,id,JSON.stringify({motivo:reason}),actorId])
+  if(type==='vendas')await releaseSaleOrigin(client,{tenantId,actorId,saleId:id})
   return String(id)
 }

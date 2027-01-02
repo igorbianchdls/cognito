@@ -61,9 +61,6 @@ async function reverter(client: SQLClient, entrada: EntradaDesfazer, venda: Row,
   await returnDeliveredStock(client, { ...autor, saleId: id, customerId: Number(venda.cliente_id), motivo: `Venda ${venda.numero} desfeita: ${motivo}` })
   await entrada.aoConcluir?.(client, desfeitos)
   await cancelLockedSale(client, { ...autor, id, reason: motivo, desfazendo: true, ensaio }, { id, status: String(venda.status) })
-  // OS sem proposta: volta a poder gerar a venda. A que veio de uma proposta segue ligada a ela (a proposta já foi usada).
-  await client.query(`UPDATE erp.ordens_servico SET venda_id = NULL, versao = versao + 1, atualizado_por = $3
-    WHERE empresa_id = $1 AND venda_id = $2 AND orcamento_id IS NULL AND excluido_em IS NULL`, [empresa, id, pessoa])
   await client.query(`UPDATE erp.vendas SET desfazer_etapa = 'concluido' WHERE empresa_id = $1 AND id = $2`, [empresa, id])
   return desfeitos
 }

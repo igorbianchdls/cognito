@@ -44,6 +44,8 @@ export type ParsedNfe = {
   itens: Array<{
     numero_item: number
     codigo: string
+    /** Código de barras da unidade comercial; vazio em "SEM GTIN". */
+    gtin: string
     descricao: string
     ncm: string
     cfop: string
@@ -152,6 +154,7 @@ export function parseNfeXml(xmlValue: unknown): ParsedNfe {
     return {
       numero_item: Number(detail['@_nItem']) || index + 1,
       codigo: string(product.cProd),
+      gtin: string(product.cEAN).replace(/\D/g, ''),
       descricao: string(product.xProd),
       ncm: string(product.NCM),
       cfop: string(product.CFOP),
