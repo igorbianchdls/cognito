@@ -1243,9 +1243,9 @@ try {
     assert.equal(await situacao('CRÉDITO MENOR'), 'conciliada')
 
     await acao(/LINHA IGNORADA/, 'Ignorar'); await page.getByRole('button', { name: 'Ignorar', exact: true }).last().click()
-    await linha(/LINHA IGNORADA/).getByText('Ignorada').waitFor()
+    await linha(/LINHA IGNORADA/).getByText('Ignorada', { exact: true }).waitFor()
     await acao(/LINHA IGNORADA/, 'Voltar a pendente')
-    await linha(/LINHA IGNORADA/).getByText('Pendente').waitFor()
+    await linha(/LINHA IGNORADA/).getByText('Pendente', { exact: true }).waitFor()
 
     await page.getByText(/^Arquivos importados/).click()
     await page.getByRole('row', { name: /tela-1252.csv/ }).getByRole('button', { name: 'Desfazer' }).click()
