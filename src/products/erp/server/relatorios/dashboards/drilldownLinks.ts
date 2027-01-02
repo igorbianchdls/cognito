@@ -46,6 +46,8 @@ export function attachDrilldownLinks(content: DashboardContent, filters: Dashboa
           'entradas',
           'saidas',
           'atrasadas',
+          'valor-a-faturar',
+          'a-faturar',
           'concluidas',
           'abertas',
           'mensal',
@@ -61,7 +63,7 @@ export function attachDrilldownLinks(content: DashboardContent, filters: Dashboa
     if (m.href?.includes('movimentacoes')) extra.status = key === 'entradas' ? 'entrada' : 'saida'
     if (m.href?.includes('ordens-servico'))
       extra.status =
-        key === 'atrasadas' ? 'vencido' : key === 'concluidas' ? 'concluida' : 'abertas'
+        key.endsWith('a-faturar') ? 'a_faturar' : key === 'atrasadas' ? 'vencido' : key === 'concluidas' ? 'concluida' : 'abertas'
     if (key === 'mensal' && m.href?.includes('/contratos')) extra.status = 'mensal'
     if (m.href?.includes('dre-caixa') && ['recebimentos', 'pagamentos'].includes(key))
       extra.status = key === 'recebimentos' ? 'receber' : 'pagar'
@@ -71,6 +73,7 @@ export function attachDrilldownLinks(content: DashboardContent, filters: Dashboa
     const extra: Record<string, string> = {}
     if (list.key === 'reposicao') extra.status = 'reposicao'
     if (list.key === 'ordens') extra.status = 'abertas'
+    if (list.key === 'ordens-a-faturar') extra.status = 'a_faturar'
     list.href = convert(list.href, extra)
     for (const row of list.rows) {
       const original = row.href,

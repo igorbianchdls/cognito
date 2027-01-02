@@ -84,18 +84,18 @@ export async function financialTitle(tenantId:number,side:'pagar'|'receber',id:n
     WHERE pagamentos.empresa_id=$1 AND parcelas.conta_${side}_id=$2 AND pagamentos.excluido_em IS NULL ORDER BY pagamentos.id DESC LIMIT 101`,[tenantId,id])
   return {record,installments:parts.slice(0,100),installmentsTruncated:parts.length>100,history:history.slice(0,100),historyTruncated:history.length>100}
 }
-function commercialRows(type:'vendas'|'compras', document?:string) {
+function commercialRows(type:'vendas'|'compras', document?:string, kind?:string) {
   const sale=type==='vendas',date=sale?'data_venda':'data_compra',party=sale?'cliente':'fornecedor'
   return `SELECT documentos.id, documentos.numero, documentos.${date} AS data, documentos.total, documentos.status,
     entidades.nome AS ${party}${sale?', documentos.tipo_documento, documentos.situacao, documentos.validade_em, documentos.atendimento_status, documentos.fiscal_status, (SELECT coalesce(sum(dv.valor_total),0) FROM erp.devolucoes dv WHERE dv.empresa_id=documentos.empresa_id AND dv.venda_id=documentos.id) AS valor_devolvido':", documentos.tipo_movimento, (documentos.metadata ? 'devolucao_fornecedor') AS devolvida"},
     concat_ws(' ',documentos.numero,entidades.nome,documentos.status${sale?'':',documentos.tipo_movimento'}) AS searchable
     FROM erp.${type} documentos JOIN erp.entidades entidades ON entidades.empresa_id=documentos.empresa_id AND entidades.id=documentos.${party}_id
-    WHERE documentos.empresa_id=$1 AND documentos.excluido_em IS NULL${sale?(document==='orcamento'?" AND documentos.tipo_documento='orcamento'":" AND documentos.tipo_documento IN ('venda','pedido')"):''}`
+    WHERE documentos.empresa_id=$1 AND documentos.excluido_em IS NULL${sale?(document==='orcamento'?" AND documentos.tipo_documento='orcamento'":" AND documentos.tipo_documento IN ('venda','pedido')"):''}${sale&&(kind==='produto'||kind==='servico')?` AND EXISTS (SELECT 1 FROM erp.vendas_itens itens WHERE itens.empresa_id=documentos.empresa_id AND itens.venda_id=documentos.id AND itens.excluido_em IS NULL AND itens.${kind}_id IS NOT NULL)`:''}`
 }
 export async function commercialPage(tenantId:number,type:'vendas'|'compras',input:PageQuery) {
   const params:unknown[]=[tenantId],where=filtered(params,input,'data'),order=`${erpListOrder('comercial',input.sort,'data DESC')},id DESC`
   const limit=input.limit,limited=limit!==undefined
-  let cte=`WITH rows AS (${commercialRows(type,input.filters?.tipo_documento)}), filtered AS (SELECT * FROM rows ${where})`
+  let cte=`WITH rows AS (${commercialRows(type,input.filters?.tipo_documento,input.filters?.tipo_item)}), filtered AS (SELECT * FROM rows ${where})`
   if(limited) {
     if(!Number.isInteger(limit)||limit<1||limit>50)throw new ErpDomainError('VALIDATION_ERROR','O limite deve ser um inteiro de 1 a 50.',400)
     params.push(limit)

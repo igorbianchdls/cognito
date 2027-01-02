@@ -17,6 +17,8 @@ import { processPurchaseRecurrences } from '../financeiro/recurrencesRepository'
 import { erpDateSchema } from '@/products/erp/shared/erpTransport'
 import { lineTotal, sumMoney } from '@/products/erp/shared/erpMoney'
 import { assertCommercialReplay } from '@/products/erp/shared/commercialContracts'
+import { faturamentoDaOrdemSql } from './faturamentoDaOrdem'
+import { ajustarEstoqueDaOrdem } from '../estoque/estoqueDaOrdem'
 import { lockCommercialConversion, releaseSaleOrigin } from '../vendas/saleOrigin'
 import { commercialRequest, assertCommercialReplay as assertDeliveryReplay } from '../vendas/commercialIdempotency'
 import { runQuery, runErpSystemEffects, withTransaction, type SQLClient } from "@/lib/postgres";
@@ -61,7 +63,7 @@ function json(value: unknown) {
   return JSON.stringify(value ?? {});
 }
 
-export async function serviceOrderPage(input:{tenantId:number;query?:string;status?:string;page?:number;pageSize?:number;dataInicio?:string;dataFim?:string;responsavelId?:string;kpi?:string}) {
+export async function serviceOrderPage(input:{tenantId:number;query?:string;status?:string;page?:number;pageSize?:number;dataInicio?:string;dataFim?:string;responsavelId?:string;kpi?:string;faturamento?:string}) {
   const page=Math.max(1,Math.min(10000,Math.trunc(input.page||1))),pageSize=Math.max(1,Math.min(100,Math.trunc(input.pageSize||20)));
   const params:unknown[]=[input.tenantId,`%${String(input.query||'').trim()}%`];
   const date=(v?:string)=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||''))?String(v):'';
@@ -70,23 +72,28 @@ export async function serviceOrderPage(input:{tenantId:number;query?:string;stat
   const above=[start?` AND ordens.data_inicio>=$${params.push(start)}`:'',end?` AND ordens.data_inicio<=$${params.push(end)}`:'',responsible?` AND ordens.responsavel_id=$${params.push(responsible)}`:''].join('');
   const status=stringValue(input.status);
   // Situação e cartão escolhido valem só para a tabela.
-  const rowFilter=(status?` AND status=$${params.push(status)}`:'')+serviceOrderKpiClause(input.kpi);
+  const rowFilter=(status?` AND status=$${params.push(status)}`:'')+serviceOrderKpiClause(input.kpi)
+    +(['a_faturar','em_rascunho','faturada'].includes(String(input.faturamento))?` AND faturamento=$${params.push(input.faturamento)}`:'');
   const base=`WITH base AS (SELECT ordens.id::text,ordens.numero,ordens.status,ordens.data_inicio,ordens.previsao_entrega,
       ordens.equipamento,ordens.marca,ordens.modelo,ordens.total,ordens.versao,ordens.venda_id::text,ordens.orcamento_id::text,ordens.venda_produtos_id::text,ordens.orcamento_produtos_id::text,clientes.nome AS cliente,responsaveis.nome AS responsavel,
+      ${faturamentoDaOrdemSql('ordens')} AS faturamento,
       (SELECT count(*)::int FROM erp.ordens_servico_itens i WHERE i.empresa_id=ordens.empresa_id AND i.ordem_servico_id=ordens.id AND i.excluido_em IS NULL) AS itens
     FROM erp.ordens_servico ordens JOIN erp.entidades clientes ON clientes.empresa_id=ordens.empresa_id AND clientes.id=ordens.cliente_id
     LEFT JOIN erp.entidades responsaveis ON responsaveis.empresa_id=ordens.empresa_id AND responsaveis.id=ordens.responsavel_id
     WHERE ordens.empresa_id=$1 AND ordens.excluido_em IS NULL
     AND ($2='%%' OR concat_ws(' ',ordens.numero,clientes.nome,ordens.equipamento,ordens.numero_serie) ILIKE $2)${above})`;
-  const [records,summary]=await Promise.all([
+  const [records,summary,[pendentes]]=await Promise.all([
     runQuery<Record<string,unknown>>(`${base} SELECT * FROM base WHERE true${rowFilter} ORDER BY data_inicio DESC,id DESC LIMIT $${params.length+1} OFFSET $${params.length+2}`,[...params,pageSize,(page-1)*pageSize]),
     runQuery<Record<string,unknown>>(`${base}, filtradas AS (SELECT * FROM base WHERE true${rowFilter})
       SELECT (SELECT count(*)::int FROM filtradas) AS quantidade,(SELECT coalesce(sum(total),0) FROM filtradas) AS valor_total,
       count(*) FILTER(WHERE status IN ('rascunho','orcamento_pendente'))::int AS pendentes,
       count(*) FILTER(WHERE status='em_execucao')::int AS em_execucao,count(*) FILTER(WHERE status='concluida')::int AS concluidas,
-      ${serviceOrderKpiAggregates()} FROM base`,params)
+      ${serviceOrderKpiAggregates()} FROM base`,params),
+    // OS-13: o aviso da tela conta a empresa toda, fora do mês escolhido: a ordem esquecida costuma ser a do mês passado.
+    runQuery<Record<string,unknown>>(`SELECT count(*)::int AS quantidade,coalesce(sum(total),0) AS valor FROM (SELECT ordens.total,${faturamentoDaOrdemSql('ordens')} AS faturamento
+      FROM erp.ordens_servico ordens WHERE ordens.empresa_id=$1 AND ordens.status='concluida' AND ordens.excluido_em IS NULL) o WHERE faturamento IN ('a_faturar','em_rascunho')`,[input.tenantId])
   ]);
-  const row={...summary[0]};
+  const row:Record<string,unknown>={...summary[0],a_faturar:Number(pendentes.quantidade),valor_a_faturar:pendentes.valor};
   const kpis=takeKpis(row);
   const total=Number(row.quantidade);
   return {records,total,page,pageSize,hasMore:page*pageSize<total,summary:row,kpis};
@@ -98,7 +105,7 @@ export async function listServiceOrders(input:{tenantId:number;query?:string;sta
 export async function getServiceOrder(tenantId: number, orderId: number) {
   const [orders, items, events] = await Promise.all([
     runQuery<Record<string, unknown>>(
-      `SELECT ordens.*, COALESCE(ordens.cliente_snapshot->>'nome',clientes.nome) AS cliente_nome, responsaveis.nome AS responsavel_nome
+      `SELECT ordens.*, ${faturamentoDaOrdemSql('ordens')} AS faturamento, COALESCE(ordens.cliente_snapshot->>'nome',clientes.nome) AS cliente_nome, responsaveis.nome AS responsavel_nome
        FROM erp.ordens_servico ordens
        JOIN erp.entidades clientes ON clientes.empresa_id = ordens.empresa_id AND clientes.id = ordens.cliente_id
        LEFT JOIN erp.entidades responsaveis ON responsaveis.empresa_id = ordens.empresa_id AND responsaveis.id = ordens.responsavel_id
@@ -258,6 +265,9 @@ export async function createServiceOrder(
         input.orderId ? 'atualizada' : 'criada',
       ],
     );
+    // A ordem que já nasce aprovada ou em execução reserva as peças na hora (OS-05).
+    if (!input.orderId && ['aprovada', 'em_execucao'].includes(input.values.status))
+      return { ...order, pecas_em_falta: await ajustarEstoqueDaOrdem(client, { tenantId: input.tenantId, actorId: input.actorId, orderId: Number(order.id) }) };
     return order;
   });
 }
@@ -276,6 +286,12 @@ function serviceOrderGroups(order: Record<string, unknown>, items: Record<string
     subtotal: items.reduce((sum, item) => sum + totalCents(item.total), 0) / 100, discount: totalCents(order.desconto) / 100,
     column: documentType === 'orcamento' ? 'orcamento_id' : 'venda_id', key: `os:${String(order.id)}:${documentType}`,
   }]
+}
+
+/** O responsável da OS leva a venda (e a comissão) quando é vendedor. Técnico que não vende não vira vendedor da venda. */
+async function sellerOfOrder(client:SQLClient,tenantId:number,responsibleId:unknown){
+  if(!responsibleId)return null;
+  return (await client.query('SELECT id FROM erp.entidades WHERE empresa_id=$1 AND id=$2 AND eh_vendedor AND ativo AND excluido_em IS NULL',[tenantId,responsibleId])).rows[0]?.id??null;
 }
 
 async function convertServiceOrder(input: ActorInput & {orderId:number;documentType:'orcamento'|'venda';expectedVersion:number}) {
@@ -312,14 +328,14 @@ async function convertServiceOrder(input: ActorInput & {orderId:number;documentT
       // O documento anterior desta OS foi cancelado, desfeito ou excluído: o novo precisa de outra identificação.
       if((await client.query("SELECT 1 FROM erp.vendas WHERE empresa_id=$1 AND chave_idempotencia=$2 AND (status='cancelada' OR excluido_em IS NOT NULL)",[input.tenantId,group.key])).rows[0])group.key+=`:v${order.versao}`;
       const total=sumMoney([group.subtotal,-group.discount]);
-      const record=await createSaleRecord(client,{tenantId:input.tenantId,actorId:input.actorId,entityId:'pedidos',idempotencyKey:group.key,values:{
-        cliente_id:order.cliente_id,tipo_documento:input.documentType,tipo_item:group.kind,data_venda:erpToday(),
+      const record=await createSaleRecord(client,{tenantId:input.tenantId,actorId:input.actorId,entityId:'pedidos',idempotencyKey:group.key,ordensDeServico:[input.orderId],values:{
+        cliente_id:order.cliente_id,vendedor_id:await sellerOfOrder(client,input.tenantId,order.responsavel_id),tipo_documento:input.documentType,tipo_item:group.kind,data_venda:erpToday(),
         // Prazo de entrega e validade comercial são conceitos independentes.
         previsao_entrega:order.previsao_entrega?date(order.previsao_entrega):null,
         observacoes:order.observacoes_publicas,desconto:group.discount,
         itens:group.items.map(item=>({tipo:item.produto_id!=null?'produto':'servico',item_id:item.produto_id||item.servico_id,descricao:item.descricao,quantidade:item.quantidade,valor_unitario:item.valor_unitario,desconto:item.desconto})),
-        // VD-63: serviço com prazo já passado vence hoje, na data da venda.
-        parcelas:[{numero_parcela:1,data_vencimento:[date(order.previsao_entrega||order.data_inicio),erpToday()].sort()[1],valor:total}]
+        // VD-63: à vista, na data do faturamento. A previsão de entrega do serviço não é prazo de pagamento; outro prazo se combina nas parcelas do rascunho.
+        parcelas:[{numero_parcela:1,data_vencimento:erpToday(),valor:total}]
       }});
       await client.query(`UPDATE erp.ordens_servico SET ${group.column}=$3,versao=versao+1,atualizado_por=$4 WHERE empresa_id=$1 AND id=$2`,[input.tenantId,input.orderId,Number(record.id),input.actorId]);
       await client.query(`INSERT INTO erp.ordens_servico_eventos (empresa_id,ordem_servico_id,evento,dados,criado_por) VALUES ($1,$2,$3,$4::jsonb,$5)`,[input.tenantId,input.orderId,`gerou_${input.documentType}`,json({documento_id:record.id,tipo_item:group.kind}),input.actorId]);
@@ -344,6 +360,8 @@ export async function runServiceOrderAction(
     });
   }
   return withTransaction(async (client) => {
+    // Mesma ordem de travas do cancelamento da venda da OS: conversão, ordem e só então o estoque.
+    await lockCommercialConversion(client, input.tenantId);
     const current = await client.query(
       `SELECT id, status, versao FROM erp.ordens_servico WHERE empresa_id = $1 AND id = $2 AND excluido_em IS NULL FOR UPDATE`,
       [input.tenantId, input.orderId],
@@ -375,6 +393,8 @@ export async function runServiceOrderAction(
        WHERE empresa_id = $1 AND id = $2 RETURNING id::text, status, versao`,
       [input.tenantId, input.orderId, next, input.actorId],
     );
+    // OS-05: aprovar e iniciar reservam as peças, concluir dá a baixa e cancelar solta a reserva.
+    const pecasEmFalta = await ajustarEstoqueDaOrdem(client, { tenantId: input.tenantId, actorId: input.actorId, orderId: input.orderId });
     await client.query(
       `INSERT INTO erp.ordens_servico_eventos
          (empresa_id, ordem_servico_id, evento, status_anterior, status_novo, dados, criado_por)
@@ -386,10 +406,10 @@ export async function runServiceOrderAction(
         order.status,
         next,
         input.actorId,
-        json({motivo: stringValue(input.motivo)}),
+        json({motivo: stringValue(input.motivo), ...(pecasEmFalta.length ? { pecas_em_falta: pecasEmFalta } : {})}),
       ],
     );
-    return updated.rows[0];
+    return { ...(updated.rows[0] as { id: string; status: string; versao: number; documentos?: string[]; reused?: boolean }), pecas_em_falta: pecasEmFalta };
   });
 }
 
@@ -416,7 +436,7 @@ async function convertQuoteWithClient(client:SQLClient,input:ActorInput&{quoteId
   const items=(await client.query('SELECT * FROM erp.vendas_itens WHERE empresa_id=$1 AND venda_id=$2 AND excluido_em IS NULL ORDER BY id',[input.tenantId,input.quoteId])).rows;
   const installments=(await client.query('SELECT * FROM erp.vendas_recebimentos_previstos WHERE empresa_id=$1 AND venda_id=$2 AND excluido_em IS NULL ORDER BY numero_parcela',[input.tenantId,input.quoteId])).rows;
   if(!items.length)throw new ErpDomainError('INVALID_STATE','O orçamento precisa de pelo menos um item ativo.',409);
-  const record=await createSaleRecord(client,{tenantId:input.tenantId,actorId:input.actorId,entityId:'pedidos',idempotencyKey:used?`${baseKey}:v${quote.versao}`:baseKey,values:{
+  const record=await createSaleRecord(client,{tenantId:input.tenantId,actorId:input.actorId,entityId:'pedidos',ordensDeServico:orders.map(order=>Number(order.id)),idempotencyKey:used?`${baseKey}:v${quote.versao}`:baseKey,values:{
     ...quote,tipo_documento:'venda',venda_origem_id:input.quoteId,numero:undefined,chave_idempotencia:undefined,
     data_venda:erpToday(),data_competencia:erpToday(),previsao_entrega:quote.previsao_entrega?date(quote.previsao_entrega):null,
     itens:items.map(item=>({tipo:item.produto_id?'produto':'servico',item_id:item.produto_id||item.servico_id,descricao:item.descricao,quantidade:item.quantidade,valor_unitario:item.valor_unitario,desconto:item.desconto})),

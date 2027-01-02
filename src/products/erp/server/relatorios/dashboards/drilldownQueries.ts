@@ -1,3 +1,4 @@
+import { faturamentoDaOrdemSql } from '../../servicos/faturamentoDaOrdem'
 import { erpToday } from '@/products/erp/server/core/businessDate'
 import { withTransaction } from '@/lib/postgres'
 import { getErpDatabaseContext } from '@/lib/erpDatabaseContext'
@@ -176,8 +177,8 @@ function definition(input: DashboardRecordsFilters): Definition {
     }
   if (source === 'ordens')
     return {
-      sql: `SELECT o.id::text id,o.numero label,coalesce(o.problema_informado,'Ordem de serviço') detail,${input.status === 'concluida' ? "(o.concluida_em AT TIME ZONE coalesce(nullif(current_setting('app.erp_time_zone',true),''),'America/Sao_Paulo'))::date" : 'o.previsao_entrega'} date,o.status,o.total value FROM erp.ordens_servico o WHERE o.empresa_id=$1 AND o.excluido_em IS NULL ${input.status === 'concluida' ? "AND o.status='concluida'" : "AND o.status NOT IN ('concluida','cancelada')"}${input.status === 'vencido' ? ' AND o.previsao_entrega<$4::date' : ''}`,
-      statuses: ['abertas', 'vencido', 'concluida'],
+      sql: `SELECT o.id::text id,o.numero label,coalesce(o.problema_informado,'Ordem de serviço') detail,${input.status === 'concluida' || input.status === 'a_faturar' ? "(o.concluida_em AT TIME ZONE coalesce(nullif(current_setting('app.erp_time_zone',true),''),'America/Sao_Paulo'))::date" : 'o.previsao_entrega'} date,o.status,o.total value FROM erp.ordens_servico o WHERE o.empresa_id=$1 AND o.excluido_em IS NULL ${input.status === 'concluida' ? "AND o.status='concluida'" : input.status === 'a_faturar' ? `AND ${faturamentoDaOrdemSql('o')} IN ('a_faturar','em_rascunho')` : input.status === 'vencido' ? "AND o.status IN ('aprovada','em_execucao') AND o.previsao_entrega<$4::date" : "AND o.status NOT IN ('concluida','cancelada')"}`,
+      statuses: ['abertas', 'vencido', 'concluida', 'a_faturar'],
     }
   return {
     sql: `SELECT c.id::text id,c.numero label,c.descricao||' · '||v.periodicidade detail,c.proxima_geracao_em date,c.status,coalesce((SELECT sum(i.total) FROM erp.contratos_vendas_itens i WHERE i.empresa_id=$1 AND i.contrato_versao_id=v.id),0) value FROM erp.contratos_vendas c JOIN LATERAL(SELECT * FROM erp.contratos_vendas_versoes v WHERE v.empresa_id=$1 AND v.contrato_id=c.id AND v.status='efetivada' AND v.vigencia_inicio<=$4::date AND (v.vigencia_fim IS NULL OR v.vigencia_fim>=$4::date) ORDER BY v.vigencia_inicio DESC,v.numero DESC LIMIT 1) v ON true WHERE c.empresa_id=$1 AND c.excluido_em IS NULL AND c.status='ativo' AND c.data_inicio<=$4::date AND (c.data_fim IS NULL OR c.data_fim>=$4::date) ${input.status === 'mensal' ? "AND v.periodicidade='mensal'" : ''}`,
@@ -221,7 +222,7 @@ export async function loadDashboardRecords(
       'WHERE ($2::date IS NULL OR r.date>=$2::date) AND ($3::date IS NULL OR r.date<=$3::date)'
   if (
     input.status &&
-    !['previsao', 'reposicao', 'reservas', 'produtos', 'abertas', 'mensal'].includes(
+    !['previsao', 'reposicao', 'reservas', 'produtos', 'abertas', 'a_faturar', 'mensal'].includes(
       input.status,
     ) &&
     !(input.source === 'ordens' && input.status === 'vencido')

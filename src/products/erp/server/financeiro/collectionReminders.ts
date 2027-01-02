@@ -95,7 +95,8 @@ export async function saveReminderConfig(company: number, actor: number, input: 
 }
 
 type Installment = { parcela_id: string; conta_id: string; descricao: string; cliente: string; vencimento: string; valor: number; email: string | null; telefone: string | null }
-const OPEN_SQL = `SELECT p.id::text AS parcela_id, cr.id::text AS conta_id, coalesce(nullif(p.descricao, ''), cr.descricao) AS descricao,
+const OPEN_SQL = `SELECT p.id::text AS parcela_id, cr.id::text AS conta_id, nullif(p.descricao, '') AS parcela_descricao, cr.descricao AS titulo,
+    (SELECT string_agg(o.numero, ', ' ORDER BY o.id) FROM erp.ordens_servico o WHERE o.empresa_id = cr.empresa_id AND cr.venda_id IN (o.venda_id, o.venda_produtos_id) AND o.excluido_em IS NULL) AS ordens,
     coalesce(e.nome, cr.cliente_nome_snapshot, 'cliente') AS cliente, p.data_vencimento::text AS vencimento,
     greatest(p.valor - coalesce(p.valor_pago, 0), 0) AS valor, cr.cobranca_emails, cr.cobranca_whatsapp, e.contato_cobranca_emails, e.contato_cobranca_whatsapp, e.email, e.celular, e.telefone
   FROM erp.contas_receber_parcelas p
@@ -104,7 +105,14 @@ const OPEN_SQL = `SELECT p.id::text AS parcela_id, cr.id::text AS conta_id, coal
   LEFT JOIN erp.entidades e ON e.empresa_id = cr.empresa_id AND e.id = cr.cliente_id
   WHERE p.empresa_id = $1 AND p.excluido_em IS NULL AND p.status IN ('aberto', 'parcial', 'vencido')
     AND p.data_vencimento BETWEEN $2::date - 90 AND $2::date + 30`
-const toInstallment = (row: Row): Installment => ({ parcela_id: String(row.parcela_id), conta_id: String(row.conta_id), descricao: String(row.descricao ?? ''), cliente: String(row.cliente),
+/** O que o cliente lê em "Referência": o título (com o número da venda), a ordem de serviço e a parcela. Só "Parcela 1" não diz do que é a conta. */
+export function referenciaDaCobranca(dados: { titulo?: unknown; parcela?: unknown; ordens?: unknown }) {
+  const texto = (valor: unknown) => String(valor ?? '').trim()
+  const titulo = texto(dados.titulo), parcela = texto(dados.parcela), ordens = texto(dados.ordens)
+  const ordem = ordens && !titulo.includes(ordens) ? `ordem de serviço ${ordens}` : ''
+  return [titulo, ordem, parcela && !titulo.includes(parcela) ? parcela : ''].filter(Boolean).join(' · ')
+}
+const toInstallment = (row: Row): Installment => ({ parcela_id: String(row.parcela_id), conta_id: String(row.conta_id), descricao: referenciaDaCobranca({ titulo: row.titulo, parcela: row.parcela_descricao, ordens: row.ordens }), cliente: String(row.cliente),
   vencimento: String(row.vencimento), valor: Number(row.valor), email: firstEmail(row.cobranca_emails, row.contato_cobranca_emails, row.email),
   telefone: firstPhone(row.cobranca_whatsapp, row.contato_cobranca_whatsapp, row.celular, row.telefone) })
 

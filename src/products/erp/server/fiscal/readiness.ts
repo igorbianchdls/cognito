@@ -74,6 +74,7 @@ export async function fiscalReadiness(company: number, input: z.infer<typeof fis
 
   const [counts] = await runQuery<Row>(`SELECT
       (SELECT count(*) FROM erp.servicos s WHERE s.empresa_id = e.empresa_id AND s.ativo AND s.excluido_em IS NULL)::int AS servicos,
+      (SELECT count(*) FROM erp.servicos s WHERE s.empresa_id = e.empresa_id AND s.ativo AND s.excluido_em IS NULL AND s.codigo_tributacao_nacional ~ '^\\d{6}$')::int AS servicos_com_codigo,
       (SELECT count(*) FROM erp.produtos p WHERE p.empresa_id = e.empresa_id AND p.ativo AND p.excluido_em IS NULL)::int AS produtos,
       (SELECT count(*) FROM erp.produtos p WHERE p.empresa_id = e.empresa_id AND p.ativo AND p.excluido_em IS NULL AND coalesce(p.ncm, '') !~ '^\\d{8}$')::int AS produtos_sem_ncm,
       (SELECT count(*) FROM erp.produtos p WHERE p.empresa_id = e.empresa_id AND p.ativo AND p.excluido_em IS NULL AND coalesce(p.cfop, '') !~ '^\\d{4}$')::int AS produtos_sem_cfop,
@@ -83,7 +84,7 @@ export async function fiscalReadiness(company: number, input: z.infer<typeof fis
     FROM (SELECT $1::bigint AS empresa_id) e`, [company])
   const servicosSemCodigo = await runQuery<Row>(`SELECT s.id::text, s.nome FROM erp.servicos s WHERE s.empresa_id = $1 AND s.ativo AND s.excluido_em IS NULL
     AND coalesce(s.codigo_tributacao_nacional, '') !~ '^\\d{6}$' ORDER BY s.nome LIMIT 20`, [company])
-  if (servicosSemCodigo.length) add('servicos', 'nfse', 'bloqueia', `${servicosSemCodigo.length === 20 ? '20 ou mais' : servicosSemCodigo.length} serviço(s) sem código de tributação nacional (6 dígitos): ${servicosSemCodigo.map(s => `${s.nome} (id ${s.id})`).join(', ')}.`)
+  if (servicosSemCodigo.length) add('servicos', 'nfse', Number(counts.servicos_com_codigo) ? 'conferir' : 'bloqueia', `${servicosSemCodigo.length === 20 ? '20 ou mais' : servicosSemCodigo.length} serviço(s) sem código de tributação nacional (6 dígitos): ${servicosSemCodigo.map(s => `${s.nome} (id ${s.id})`).join(', ')}. A nota deles não sai; a dos outros serviços sai normalmente.`)
   // IBS/CBS na NFS-e do governo (NS-35): o que falta em cada serviço e se já impede a emissão pela data de hoje.
   if (situation.provedor.real && gov?.notas_novas === 'governo') {
     const servicos = await runQuery<Row>(`SELECT s.id::text, s.nome, coalesce(s.codigo_tributacao_nacional, '') AS codigo, coalesce(s.codigo_nbs, '') AS nbs,
@@ -101,7 +102,7 @@ export async function fiscalReadiness(company: number, input: z.infer<typeof fis
       const chave = gravidade + desde, grupo = grupos.get(chave) ?? { gravidade, desde, nomes: [] }
       grupo.nomes.push(`${s.nome} (id ${s.id}: ${falta.join(', ')})`); grupos.set(chave, grupo)
     }
-    for (const { gravidade, desde, nomes } of grupos.values()) add('servicos', 'nfse', gravidade,
+    for (const { gravidade, desde, nomes } of grupos.values()) add('servicos', 'nfse', gravidade === 'bloqueia' && nomes.length < servicos.length ? 'conferir' : gravidade,
       `${nomes.length} serviço(s) com dados do IBS/CBS faltando${gravidade === 'bloqueia' ? ': a nota deles não sai' : regime === 'mei' ? '; confirme com o contador se o MEI precisa informar em 2027' : `, obrigatórios a partir de ${desde.split('-').reverse().join('/')}`}: ${nomes.slice(0, 20).join('; ')}${nomes.length > 20 ? '…' : ''}.`)
   }
   if (Number(counts.produtos_sem_ncm)) add('produtos', 'nfe', 'bloqueia', `${counts.produtos_sem_ncm} de ${counts.produtos} produto(s) sem NCM (8 dígitos).`)

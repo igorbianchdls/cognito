@@ -29,7 +29,7 @@ const listSpecs={
   consultar_estoque:{columns:()=>['produto','local','quantidade_disponivel','quantidade_reservada','quantidade_fisica'],primary:'produto',secondary:()=>'local',amount:'quantidade_disponivel',noun:['item','itens']},
   listar_pagamentos:{columns:()=>['data_pagamento','contraparte','descricao_titulo','valor_liquido','estornado_em'],primary:'contraparte',secondary:()=>'descricao_titulo',amount:'valor_liquido',date:'data_pagamento',noun:['pagamento','pagamentos'],period:['inicio','fim']},
   listar_contratos:{columns:()=>['numero','cliente','periodicidade','proxima_geracao_em','status'],primary:'numero',secondary:()=>'cliente',date:'proxima_geracao_em',noun:['contrato','contratos'],
-    statuses:[['ativo','Ativos'],['pausado','Pausados'],['rascunho','Rascunho'],['encerrado','Encerrados'],['cancelado','Cancelados']],
+    statuses:[['ativo','Ativos'],['pausado','Pausados'],['vencido','Vencidos'],['rascunho','Rascunho'],['encerrado','Encerrados'],['cancelado','Cancelados']],
     detail:row=>({tool:'obter_contrato',args:{registro_id:Number(row.id)}})},
   buscar_cadastros:{columns:(args,rows)=>['nome','documento','sku','preco','cidade','email','telefone','status'].filter(k=>rows.some(r=>r[k]!==undefined&&r[k]!==null&&r[k]!=='')).slice(0,4),
     primary:'nome',secondary:(args,row)=>['documento','sku','cidade','email'].find(k=>row&&row[k]),amount:'preco',noun:args=>registrationNouns[args.tipo]||['cadastro','cadastros'],

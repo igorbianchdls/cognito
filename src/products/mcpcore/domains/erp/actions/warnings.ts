@@ -23,7 +23,11 @@ export async function proposalWarnings(tenantId: number, proposal: Proposal): Pr
   if (proposal.tipo === 'venda' || proposal.tipo === 'editar_venda' || proposal.tipo === 'confirmar_venda') {
     // Sem categoria a receita entra na DRE como "Não classificado"; venda com data futura não confirma antes do dia (VD-29).
     const [venda] = dados.registro_id ? await runQuery<{ categoria_id: string | null; data_venda: unknown }>('SELECT categoria_id, data_venda::text AS data_venda FROM erp.vendas WHERE empresa_id=$1 AND id=$2', [tenantId, dados.registro_id]) : []
-    if (!(dados.categoria_id ?? venda?.categoria_id)) avisos.push('Venda sem categoria: a receita vai aparecer como "Não classificado" na DRE. Informe categoria_id (categoria de receita) na venda.')
+    // VD-66: a venda nova sem categoria usa a padrão da empresa, se houver.
+    const itens = Array.isArray(dados.itens) ? dados.itens as Array<{ tipo?: string }> : []
+    const coluna = itens.length && itens.every(item => item.tipo === 'servico') ? 'categoria_venda_servico_id' : 'categoria_venda_produto_id'
+    const padrao = proposal.tipo === 'venda' && !dados.categoria_id ? (await runQuery<{ id: string | null }>(`SELECT ${coluna} AS id FROM erp.configuracoes_empresa WHERE empresa_id=$1`, [tenantId]))[0]?.id : null
+    if (!(dados.categoria_id ?? venda?.categoria_id ?? padrao)) avisos.push('Venda sem categoria: a receita vai aparecer como "Não classificado" na DRE. Informe categoria_id (categoria de receita) na venda.')
     if (proposal.tipo !== 'confirmar_venda' && String(dados.data_venda ?? venda?.data_venda ?? '') > erpToday()) avisos.push('A data da venda é futura: ela só poderá ser confirmada a partir desse dia.')
   }
   if (proposal.tipo === 'transferencia_financeira') {

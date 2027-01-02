@@ -1,6 +1,7 @@
 import { getErpOverview, getErpSaleDetails, getErpPurchaseDetails, getErpEntityRecord,listErpEntityPage } from '@/products/erp/server/core/repository'
 import { dreReportRecords } from '../contabilidade/dreReport'
 import { getSalesContract } from '../vendas/salesContracts'
+import { situacaoDoContratoSql } from '../vendas/situacaoDoContrato'
 import { attachmentDownload, listAttachments, type AttachmentDocument } from './attachments'
 import { budgetVsActual, salesGoalsReport } from '../contabilidade/budget'
 import { commissionReport } from '@/products/erp/server/vendas/commercialRepository'
@@ -36,12 +37,12 @@ export const erpReadService = {
   async contracts(tenantId:number,input:{busca?:string;status?:string;page:number;pageSize:number}) {
     const params=[tenantId,input.status||null,likeText(input.busca)]
     const from=`FROM erp.contratos_vendas c LEFT JOIN erp.entidades e ON e.empresa_id=c.empresa_id AND e.id=c.cliente_id
-      WHERE c.empresa_id=$1 AND c.excluido_em IS NULL AND ($2::text IS NULL OR c.status=$2)
+      WHERE c.empresa_id=$1 AND c.excluido_em IS NULL AND ($2::text IS NULL OR ${situacaoDoContratoSql('c')}=$2)
         AND ($3::text IS NULL OR concat_ws(' ',c.numero,c.descricao,coalesce(e.nome,c.cliente_snapshot->>'nome')) ILIKE '%'||$3||'%')`
     const [count]=await runQuery<{n:number}>(`SELECT count(*)::int n ${from}`,params)
-    const records=await runQuery(`SELECT c.id::text,c.numero,c.descricao,c.status,c.periodicidade,c.dia_vencimento,c.data_inicio,c.data_fim,c.proxima_geracao_em,
+    const records=await runQuery(`SELECT c.id::text,c.numero,c.descricao,${situacaoDoContratoSql('c')} AS status,c.periodicidade,c.dia_vencimento,c.data_inicio,c.data_fim,c.proxima_geracao_em,
       c.cliente_id::text,coalesce(e.nome,c.cliente_snapshot->>'nome') AS cliente,c.versao ${from}
-      ORDER BY (c.status='ativo') DESC,c.proxima_geracao_em NULLS LAST,c.id DESC LIMIT $4 OFFSET $5`,[...params,input.pageSize,(input.page-1)*input.pageSize])
+      ORDER BY (${situacaoDoContratoSql('c')}='ativo') DESC,c.proxima_geracao_em NULLS LAST,c.id DESC LIMIT $4 OFFSET $5`,[...params,input.pageSize,(input.page-1)*input.pageSize])
     return {records,total:count.n,page:input.page,pageSize:input.pageSize,hasMore:input.page*input.pageSize<count.n}
   },
   serviceOrders:serviceOrderPage,

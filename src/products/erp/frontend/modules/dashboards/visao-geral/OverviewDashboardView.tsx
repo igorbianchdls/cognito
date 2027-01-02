@@ -161,6 +161,12 @@ export function OverviewDashboardView({ data }: { data: DashboardResponse }) {
       label: "Ordens atrasadas",
       urgent: false,
     },
+    {
+      key: "erp.vendas.visualizar-a-faturar",
+      icon: Wrench,
+      label: "Ordens a faturar",
+      urgent: false,
+    },
   ].flatMap((item) => {
     const metric = data.metrics.find((m) => m.key === item.key);
     return metric ? [{ ...item, metric }] : [];
@@ -202,7 +208,7 @@ export function OverviewDashboardView({ data }: { data: DashboardResponse }) {
                       {dashboardValue(metric.value, metric.format)}
                       {metric.key.endsWith("-repor")
                         ? metric.value === 1 ? " produto" : " produtos"
-                        : metric.key.endsWith("-atrasadas")
+                        : metric.key.endsWith("-atrasadas") || metric.key.endsWith("-a-faturar")
                           ? metric.value === 1 ? " ordem" : " ordens"
                           : ""}
                     </span>

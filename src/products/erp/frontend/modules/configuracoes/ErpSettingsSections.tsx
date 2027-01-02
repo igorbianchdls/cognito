@@ -18,13 +18,15 @@ type Config = {
   verificar_estoque_venda: boolean;
   estoque_negativo_padrao?: boolean;
   reembolso_na_hora?: boolean;
+  categoria_venda_produto_id?: number | null;
+  categoria_venda_servico_id?: number | null;
   numeracao?: { venda?: number; orcamento?: number };
   email_venda_assunto: string;
   email_venda_mensagem: string;
   email_venda_responder_para: string | null;
 };
 type Numero = { prefixo: string; ano: number; proximo: number; exemplo: string };
-type Estado = { config: Config; numeracao: { venda: Numero; orcamento: Numero }; email_ligado: boolean; variaveis: string[] };
+type Estado = { config: Config; numeracao: { venda: Numero; orcamento: Numero }; email_ligado: boolean; variaveis: string[]; categorias_receita?: Array<{ id: string; nome: string }> };
 type Salvando = "idle" | "saving" | "saved" | "error";
 
 const LINKS: Record<Exclude<ErpSettingsSectionId, "vendas" | "estoque">, { titulo: string; descricao: string; itens: Array<[string, string, string]> }> = {
@@ -219,6 +221,27 @@ function FormularioErp({ secao }: { secao: "vendas" | "estoque" }) {
         ))}
       </div>
     </Bloco>
+    <Bloco
+      titulo="Categoria padrão das vendas"
+      descricao="Usada quando a venda é criada sem categoria, inclusive a que vem de uma ordem de serviço ou de um contrato. Sem ela, a receita aparece como “Não classificado” na DRE."
+      rodape={<>
+        <Situacao estado={bloco === "categorias" ? salvando : "idle"} erro={erro} />
+        <Button type="button" variant="outline" disabled={salvando === "saving"} onClick={() => void salvar(config, "categorias")}>Salvar categorias</Button>
+      </>}
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        {([["categoria_venda_produto_id", "Vendas com produtos"], ["categoria_venda_servico_id", "Vendas só de serviços"]] as const).map(([campo, rotulo]) => (
+          <label key={campo} className="grid gap-1.5 text-sm">
+            <span className="font-medium text-slate-900">{rotulo}</span>
+            <select aria-label={`Categoria: ${rotulo}`} className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" value={config[campo] ?? ""}
+              onChange={(e) => setConfig({ ...config, [campo]: e.target.value ? Number(e.target.value) : null })}>
+              <option value="">Sem categoria padrão</option>
+              {(estado.categorias_receita ?? []).map((categoria) => <option key={categoria.id} value={categoria.id}>{categoria.nome}</option>)}
+            </select>
+          </label>
+        ))}
+      </div>
+    </Bloco>
     <Bloco titulo="Devolução de dinheiro" descricao="Vale para a devolução de venda e para a frente de caixa.">
       <label className="flex items-start justify-between gap-6">
         <span>
@@ -270,7 +293,7 @@ function FormularioErp({ secao }: { secao: "vendas" | "estoque" }) {
 
 const TITULOS: Record<ErpSettingsSectionId, [string, string]> = {
   notas: ["Notas fiscais", "Dados fiscais, certificado e regras de emissão."],
-  vendas: ["Vendas", "Numeração e o e-mail das vendas e dos orçamentos."],
+  vendas: ["Vendas", "Numeração, categoria padrão e o e-mail das vendas e dos orçamentos."],
   estoque: ["Estoque", "Regras do estoque nas vendas e nos produtos novos."],
   financeiro: ["Financeiro", "Aprovações, cobrança e formas de pagamento."],
   contabilidade: ["Contabilidade", "Plano de contas e fechamentos."],

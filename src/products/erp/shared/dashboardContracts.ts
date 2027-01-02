@@ -150,6 +150,7 @@ export const dashboardRecordsSchema = z
         'parcialmente_recebida',
         'concluida',
         'abertas',
+        'a_faturar',
         'vencido',
         'previsao',
         'reposicao',

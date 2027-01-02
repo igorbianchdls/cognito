@@ -158,7 +158,7 @@ export async function resolveStockLocation(
   return Number(result.rows[0].id)
 }
 
-async function lockStockBalance(
+export async function lockStockBalance(
   client: Pick<SQLClient, 'query'>,
   tenantId: number,
   produtoId: number,
@@ -388,14 +388,14 @@ export async function createFinalStockDocument(
   return { id: documentId }
 }
 
-/** ES-13: local de saída de cada linha. Sem local na venda, procura o saldo nos locais que permitem venda, com o padrão primeiro. */
-async function chooseSaleLocations(client: Pick<SQLClient, 'query'>, input: ActorInput, saleLocation: number | null, lines: LinhaReserva[]) {
+/** ES-13: local de saída de cada linha. Sem local na venda, procura o saldo nos locais que permitem venda, com o preferido e o padrão primeiro. */
+export async function chooseSaleLocations(client: Pick<SQLClient, 'query'>, input: ActorInput, saleLocation: number | null, lines: LinhaReserva[], preferido?: number | null) {
   if (!lines.length) return new Map<string, number>()
   if (saleLocation) await resolveStockLocation(client, { ...input, localEstoqueId: saleLocation, use: 'venda' })
   const query = () => client.query(
     `SELECT id, nome FROM erp.locais_estoque
      WHERE empresa_id = $1 AND ativo AND permite_venda AND excluido_em IS NULL AND ($2::bigint IS NULL OR id = $2)
-     ORDER BY padrao DESC, id`, [input.tenantId, saleLocation])
+     ORDER BY (id = $3) DESC NULLS LAST, padrao DESC, id`, [input.tenantId, saleLocation, preferido ?? null])
   let locations = (await query()).rows
   // Empresa sem nenhum local de venda: cria o padrão, ou explica por que o que existe não serve.
   if (!locations.length) { await resolveStockLocation(client, { ...input, use: 'venda' }); locations = (await query()).rows }
@@ -409,16 +409,24 @@ async function chooseSaleLocations(client: Pick<SQLClient, 'query'>, input: Acto
   return new Map(lines.map(line => [line.id, chosen.locais.get(line.id)!]))
 }
 
+/** De onde vêm as peças: a venda ou a ordem de serviço (OS-05). Nomes fixos de tabela e coluna, nunca texto de fora. */
+type OrigemDasPecas = { tipo: 'venda' | 'ordem_servico'; id: number }
+const ITENS_DA_ORIGEM = {
+  venda: { itens: 'erp.vendas_itens', documento: 'venda_id', item: 'venda_item_id', valendo: '' },
+  ordem_servico: { itens: 'erp.ordens_servico_itens', documento: 'ordem_servico_id', item: 'ordem_servico_item_id', valendo: ` AND r.status IN ('ativa', 'atendida')` },
+} as const
+
 /** ES-32: linhas de kit que saem prontas, do saldo do próprio kit. Uma linha que já tem reserva continua como foi reservada. */
-async function readyMadeKits(client: Pick<SQLClient, 'query'>, input: ActorInput & { saleId: number }, saleLocation: number | null) {
+async function readyMadeKits(client: Pick<SQLClient, 'query'>, input: ActorInput, origem: OrigemDasPecas, saleLocation: number | null) {
+  const nomes = ITENS_DA_ORIGEM[origem.tipo]
   const { rows } = await client.query(
     `SELECT i.id, i.produto_id, i.quantidade,
-       EXISTS (SELECT 1 FROM erp.reservas_estoque r WHERE r.empresa_id = i.empresa_id AND r.venda_item_id = i.id) AS reservada,
-       EXISTS (SELECT 1 FROM erp.reservas_estoque r WHERE r.empresa_id = i.empresa_id AND r.venda_item_id = i.id AND r.produto_id = i.produto_id) AS reservada_pronta
-     FROM erp.vendas_itens i
+       EXISTS (SELECT 1 FROM erp.reservas_estoque r WHERE r.empresa_id = i.empresa_id AND r.${nomes.item} = i.id${nomes.valendo}) AS reservada,
+       EXISTS (SELECT 1 FROM erp.reservas_estoque r WHERE r.empresa_id = i.empresa_id AND r.${nomes.item} = i.id AND r.produto_id = i.produto_id${nomes.valendo}) AS reservada_pronta
+     FROM ${nomes.itens} i
      JOIN erp.produtos p ON p.empresa_id = i.empresa_id AND p.id = i.produto_id AND p.controla_estoque
      JOIN erp.kits_produtos k ON k.empresa_id = i.empresa_id AND k.produto_id = i.produto_id AND k.ativo AND k.excluido_em IS NULL
-     WHERE i.empresa_id = $1 AND i.venda_id = $2 AND i.excluido_em IS NULL`, [input.tenantId, input.saleId])
+     WHERE i.empresa_id = $1 AND i.${nomes.documento} = $2 AND i.excluido_em IS NULL`, [input.tenantId, origem.id])
   if (!rows.length) return []
   const balances = (await client.query(
     `SELECT s.local_estoque_id, s.produto_id, s.quantidade_fisica - s.quantidade_reservada - erp.quantidade_vencida(s.empresa_id, s.produto_id, s.local_estoque_id) AS disponivel
@@ -431,23 +439,17 @@ async function readyMadeKits(client: Pick<SQLClient, 'query'>, input: ActorInput
   return [...rows.filter(row => row.reservada_pronta).map(row => Number(row.id)), ...prontos]
 }
 
-export async function reserveStockForSale(client: Pick<SQLClient, 'query'>, input: ActorInput & { saleId: number }) {
-  await stockLock(client, input.tenantId)
-  const saleResult = await client.query(
-    `SELECT id, local_estoque_id FROM erp.vendas
-     WHERE empresa_id = $1 AND id = $2 AND excluido_em IS NULL`,
-    [input.tenantId, input.saleId],
-  )
-  if (!saleResult.rows[0]) throw new ErpDomainError('STOCK_OPERATION_INVALID', 'Venda não encontrada para reservar estoque.')
-  const saleLocation = Number(saleResult.rows[0].local_estoque_id || 0) || null
-  const kitsProntos = await readyMadeKits(client, input, saleLocation)
-  const itemsResult = await client.query(
-    `SELECT itens.id AS venda_item_id,
+/** O que cada linha da venda ou da OS tira do estoque: o próprio produto, ou os componentes quando o kit não sai pronto. */
+export async function linhasDeEstoque(client: Pick<SQLClient, 'query'>, input: ActorInput, origem: OrigemDasPecas, saleLocation: number | null) {
+  const nomes = ITENS_DA_ORIGEM[origem.tipo]
+  const kitsProntos = await readyMadeKits(client, input, origem, saleLocation)
+  const { rows } = await client.query(
+    `SELECT itens.id AS item_id,
        COALESCE(componentes.produto_componente_id, itens.produto_id) AS produto_id,
        itens.quantidade * COALESCE(componentes.quantidade, 1) AS quantidade,
        COALESCE(componente.nome, produtos.nome) AS produto,
        COALESCE(componente.permite_estoque_negativo, produtos.permite_estoque_negativo) AS permite_negativo
-     FROM erp.vendas_itens AS itens
+     FROM ${nomes.itens} AS itens
      JOIN erp.produtos AS produtos
        ON produtos.empresa_id = itens.empresa_id AND produtos.id = itens.produto_id
      LEFT JOIN erp.kits_produtos AS kits
@@ -457,19 +459,31 @@ export async function reserveStockForSale(client: Pick<SQLClient, 'query'>, inpu
        ON componentes.empresa_id = kits.empresa_id AND componentes.kit_id = kits.id
      LEFT JOIN erp.produtos AS componente
        ON componente.empresa_id = componentes.empresa_id AND componente.id = componentes.produto_componente_id
-     WHERE itens.empresa_id = $1 AND itens.venda_id = $2 AND itens.excluido_em IS NULL
+     WHERE itens.empresa_id = $1 AND itens.${nomes.documento} = $2 AND itens.excluido_em IS NULL
        -- A kit usually has no stock of its own: what decides is whether the product that moves (the component) controls stock.
        AND COALESCE(componente.controla_estoque, produtos.controla_estoque) ORDER BY produto_id, itens.id`,
-    [input.tenantId, input.saleId, kitsProntos],
+    [input.tenantId, origem.id, kitsProntos],
   )
+  return rows.map(row => ({ itemId: Number(row.item_id), produtoId: Number(row.produto_id), quantidade: Number(Number(row.quantidade).toFixed(4)), produto: String(row.produto), permiteNegativo: Boolean(row.permite_negativo) }))
+}
+
+export async function reserveStockForSale(client: Pick<SQLClient, 'query'>, input: ActorInput & { saleId: number; localPreferido?: number | null }) {
+  await stockLock(client, input.tenantId)
+  const saleResult = await client.query(
+    `SELECT id, local_estoque_id FROM erp.vendas
+     WHERE empresa_id = $1 AND id = $2 AND excluido_em IS NULL`,
+    [input.tenantId, input.saleId],
+  )
+  if (!saleResult.rows[0]) throw new ErpDomainError('STOCK_OPERATION_INVALID', 'Venda não encontrada para reservar estoque.')
+  const saleLocation = Number(saleResult.rows[0].local_estoque_id || 0) || null
+  const itens = await linhasDeEstoque(client, input, { tipo: 'venda', id: input.saleId }, saleLocation)
 
   const reserved = new Set((await client.query(
     `SELECT venda_item_id, produto_id FROM erp.reservas_estoque WHERE empresa_id = $1 AND venda_id = $2`, [input.tenantId, input.saleId],
   )).rows.map(row => `${row.venda_item_id}:${row.produto_id}`))
-  const lineId = (item: Record<string, unknown>) => `${item.venda_item_id}:${item.produto_id}`
-  const pending = itemsResult.rows.filter(item => !reserved.has(lineId(item)))
-  const locations = await chooseSaleLocations(client, input, saleLocation, pending.map(item => ({
-    id: lineId(item), produtoId: Number(item.produto_id), produto: String(item.produto), quantidade: Number(item.quantidade), permiteNegativo: Boolean(item.permite_negativo) })))
+  const lineId = (item: { itemId: number; produtoId: number }) => `${item.itemId}:${item.produtoId}`
+  const pending = itens.filter(item => !reserved.has(lineId(item)))
+  const locations = await chooseSaleLocations(client, input, saleLocation, pending.map(item => ({ ...item, id: lineId(item) })), input.localPreferido)
   // A venda guarda um local: o escolhido nela ou o da primeira linha. A reserva de cada linha é que manda na entrega (VD-33).
   await client.query(
     `UPDATE erp.vendas SET local_estoque_id = COALESCE(local_estoque_id, $3), atualizado_por = $4
@@ -478,8 +492,7 @@ export async function reserveStockForSale(client: Pick<SQLClient, 'query'>, inpu
   )
 
   for (const item of pending) {
-    const produtoId = Number(item.produto_id)
-    const quantidade = Number(item.quantidade)
+    const { produtoId, quantidade } = item
     const localEstoqueId = locations.get(lineId(item))!
     const { product, balance } = await lockStockBalance(client, input.tenantId, produtoId, localEstoqueId)
     const vencido = Number(balance.quantidade_vencida || 0) // ES-31
@@ -496,7 +509,7 @@ export async function reserveStockForSale(client: Pick<SQLClient, 'query'>, inpu
       `INSERT INTO erp.reservas_estoque
          (empresa_id, produto_id, local_estoque_id, venda_id, venda_item_id, quantidade, criado_por, atualizado_por)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $7)`,
-      [input.tenantId, produtoId, localEstoqueId, input.saleId, item.venda_item_id, quantidade, input.actorId],
+      [input.tenantId, produtoId, localEstoqueId, input.saleId, item.itemId, quantidade, input.actorId],
     )
   }
 }

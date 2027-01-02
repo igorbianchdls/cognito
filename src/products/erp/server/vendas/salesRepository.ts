@@ -11,7 +11,9 @@ import { exigirRegra } from '../core/exigirRegra'
 import { runQuery, runErpSystemEffects, withTransaction, type SQLClient } from '@/lib/postgres'
 import { erpToday } from '@/products/erp/server/core/businessDate'
 import { syncDiscountApproval } from '../core/approvalsRepository'
-import { assertSaleStock } from '../core/companySettings'
+import { assertSaleStock, categoriaPadraoDaVenda } from '../core/companySettings'
+import { ajustarEstoqueDaOrdem, ordensDaVenda, passarEstoqueParaVenda, separadoPelasOrdens } from '../estoque/estoqueDaOrdem'
+import { validarEntregaDaVendaDeOS } from '../../regras/ordens-servico'
 import { assertCustomerCredit, assertDiscountLimit, assertTablePriceRules, cancelSaleCommissions, generateSaleCommissions, resolvePriceTable, saleSeller, saleDelivery, saleTransport, sellerRules, tablePrice, type TablePrice } from '@/products/erp/server/vendas/commercialRules'
 import { nextDocumentNumber } from '@/products/erp/server/core/documentNumbers'
 import { assertErpPeriodOpen } from '@/products/erp/server/contabilidade/periodRepository'
@@ -455,10 +457,14 @@ async function confirmLockedSale(client: SQLClient, input: ConfirmSaleInput, sal
     [input.tenantId, sale.id, input.actorId, Number(itemsResult.rows[0]?.produtos || 0)],
   )
   const updatedSale = updatedSaleResult.rows[0] as SaleRow
+  // OS-05: as peças que a ordem de serviço segurou ou usou passam para a venda, que dá a baixa uma vez só.
+  const daOrdem = await passarEstoqueParaVenda(client, { tenantId: input.tenantId, actorId: input.actorId, saleId: Number(sale.id) })
+  exigirRegra(validarEntregaDaVendaDeOS({ entregarDepois: input.entregarDepois === true, pecasJaUsadas: daOrdem.baixadas }))
   await reserveStockForSale(client, {
     tenantId: input.tenantId,
     actorId: input.actorId,
     saleId: Number(sale.id),
+    localPreferido: daOrdem.local,
   })
   await client.query(
     `INSERT INTO erp.vendas_eventos (empresa_id, venda_id, evento, status_anterior, status_novo, versao, dados, criado_por)
@@ -740,7 +746,10 @@ export async function cancelLockedSale(client: SQLClient, input: IdActionInput &
       JSON.stringify({ motivo: optionalText(input.reason) }), input.actorId],
   )
   await cancelSaleCommissions(client, input.tenantId, Number(sale.id), input.actorId)
+  const ordens = sale.status === 'confirmada' ? await ordensDaVenda(client, input.tenantId, Number(sale.id)) : []
   await releaseSaleOrigin(client, { tenantId: input.tenantId, actorId: input.actorId, saleId: Number(sale.id) })
+  // OS-05: sem a venda, as peças voltam a ser da ordem: reservadas se ela está aberta, fora do estoque se já foi concluída.
+  for (const orderId of ordens) await ajustarEstoqueDaOrdem(client, { tenantId: input.tenantId, actorId: input.actorId, orderId, semRecusar: true })
   return updated.rows[0]
 }
 export async function createSaleRecord(client: SQLClient, input: CreateInput) {
@@ -854,7 +863,8 @@ export async function createSaleRecord(client: SQLClient, input: CreateInput) {
   exigirRegra(saleKind)
   const itemKind = saleKind.ok ? saleKind.tipo : 'produto'
   // VD-27: com "Verificar estoque ao criar venda" ligado (Configurações › Estoque), a venda não passa do disponível.
-  if (documentType !== 'orcamento') await assertSaleStock(client, input.tenantId, optionalNumericId(input.values.local_estoque_id), items)
+  if (documentType !== 'orcamento') await assertSaleStock(client, input.tenantId, optionalNumericId(input.values.local_estoque_id), items,
+    await separadoPelasOrdens(client, input.tenantId, input.ordensDeServico ?? []))
   const subtotal = sumMoney(items.map(item => item.total))
   const discount = money(input.values.desconto)
   const freight = money(input.values.frete)
@@ -947,7 +957,7 @@ export async function createSaleRecord(client: SQLClient, input: CreateInput) {
       saleDate,
       dateText(input.values.data_competencia) || saleDate,
       documentType,
-      optionalNumericId(input.values.categoria_id),
+      optionalNumericId(input.values.categoria_id) ?? await categoriaPadraoDaVenda(client, input.tenantId, itemKind),
       optionalNumericId(input.values.centro_custo_id),
       optionalNumericId(input.values.conta_financeira_id),
       optionalNumericId(input.values.metodo_pagamento_id),

@@ -10,22 +10,26 @@ const DEFINITIONS: Record<ListKpiKind, KpiDefinition<string>> = {
   'ordens-servico': {
     condicao: {
       em_aberto: `status IN ('rascunho', 'orcamento_pendente')`,
-      em_execucao: `status IN ('aprovada', 'em_execucao')`,
-      atrasadas: `status NOT IN ('concluida', 'cancelada') AND previsao_entrega < ${ERP_TODAY_SQL}`,
+      aprovadas: `status = 'aprovada'`,
+      em_execucao: `status = 'em_execucao'`,
+      // OS-14: proposta que o cliente ainda não aceitou não está atrasada; o prazo só conta depois de aprovada.
+      atrasadas: `status IN ('aprovada', 'em_execucao') AND previsao_entrega < ${ERP_TODAY_SQL}`,
       concluidas: `status = 'concluida'`,
+      a_faturar: `faturamento IN ('a_faturar', 'em_rascunho')`,
       todos: 'true',
     },
-    valor: { em_aberto: 'total', em_execucao: 'total', atrasadas: 'total', concluidas: 'total', todos: `CASE WHEN status = 'cancelada' THEN 0 ELSE total END` },
+    valor: { em_aberto: 'total', aprovadas: 'total', em_execucao: 'total', atrasadas: 'total', concluidas: 'total', a_faturar: 'total', todos: `CASE WHEN status = 'cancelada' THEN 0 ELSE total END` },
   },
   contratos: {
     condicao: {
-      encerrados: `status IN ('encerrado', 'cancelado')`,
+      // "vencido" é o contrato que passou da data final sem ser encerrado (CT-16); não gera mais vendas.
+      encerrados: `status IN ('encerrado', 'cancelado', 'vencido')`,
       terminando: `status = 'ativo' AND data_fim IS NOT NULL AND data_fim >= ${ERP_TODAY_SQL} AND data_fim <= ${ERP_TODAY_SQL} + ${CONTRACT_ENDING_DAYS}`,
       ativos: `status = 'ativo'`,
       todos: 'true',
     },
     // Valor por mês: o valor de cada cobrança dividido pelos meses da periodicidade.
-    valor: { encerrados: 'valor_mensal', terminando: 'valor_mensal', ativos: 'valor_mensal', todos: `CASE WHEN status IN ('encerrado', 'cancelado') THEN 0 ELSE valor_mensal END` },
+    valor: { encerrados: 'valor_mensal', terminando: 'valor_mensal', ativos: 'valor_mensal', todos: `CASE WHEN status IN ('encerrado', 'cancelado', 'vencido') THEN 0 ELSE valor_mensal END` },
   },
   // Compras: um cartão por tipo de movimento (como no Conta Azul), só com a quantidade; o valor é o total.
   compras: {

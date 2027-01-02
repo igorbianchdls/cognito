@@ -18,7 +18,7 @@ export async function visaoGeralQueries(ctx: DashboardContext, sections?: Partia
     [['erp.vendas.visualizar'], vendasQueries, ['vendas']],
     [['erp.compras.visualizar'], comprasQueries, ['compras']],
     [['erp.estoque.visualizar'], estoqueQueries, ['repor']],
-    [['erp.vendas.visualizar'], servicosQueries, ['abertas', 'atrasadas']],
+    [['erp.vendas.visualizar'], servicosQueries, ['abertas', 'atrasadas', 'a-faturar']],
     [['erp.relatorios.visualizar', 'erp.financeiro.visualizar'], resultadosQueries, ['resultado']],
   ] as const
   for (const [capabilities, query, keys] of areas) {

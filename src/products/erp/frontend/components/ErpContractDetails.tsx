@@ -10,7 +10,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/products/erp/frontend/components/FormDialog";
-import { parseErpResponse } from "@/products/erp/frontend/services/erpProfessionalClient";
+import { formatErpValue, parseErpResponse } from "@/products/erp/frontend/services/erpProfessionalClient";
 import { useErpAccess } from "@/products/erp/frontend/hooks/useErpAccess";
 import { useErpPrompt } from './ErpConfirmation';
 type Item = {
@@ -20,7 +20,7 @@ type Item = {
   valor_unitario: number;
 };
 type Detail = {
-  record: { numero: string; versao: number; status: string; proxima_geracao_em: string | null; alteracoes_situacao?: Array<{acao:string;motivo:string}> };
+  record: { numero: string; versao: number; status: string; proxima_geracao_em: string | null; vencido?: boolean; data_fim?: string | null; alteracoes_situacao?: Array<{acao:string;motivo:string}> };
   versions: Array<{
     numero: number;
     vigencia_inicio: string;
@@ -132,7 +132,7 @@ export function ErpContractDetails({
           <p>Carregando contrato…</p>
         ) : (
           <>
-            <p className="text-sm">Situação: {({ativo:'Ativo',pausado:'Suspenso',encerrado:'Encerrado'} as Record<string,string>)[detail.record.status] || detail.record.status}</p>
+            <p className="text-sm">Situação: {({ativo:'Ativo',pausado:'Suspenso',encerrado:'Encerrado'} as Record<string,string>)[detail.record.status] || detail.record.status}{detail.record.vencido ? ` · vencido em ${formatErpValue(detail.record.data_fim)}: não gera mais vendas` : ''}</p>
             {access.can('erp.vendas.gerenciar') && <div className="flex flex-wrap gap-2">
               {detail.record.status === 'ativo' && <Button disabled={saving} variant="outline" onClick={() => void changeState('suspender')}>Suspender contrato</Button>}
               {detail.record.status === 'pausado' && <Button disabled={saving} variant="outline" onClick={() => void changeState('retomar')}>Retomar contrato</Button>}
