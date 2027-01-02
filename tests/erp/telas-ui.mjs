@@ -540,6 +540,15 @@ try {
       assert.equal(await page.getByLabel('Custo 1').inputValue(), '10,50')
     }
     await page.screenshot({ path: resolve(shots, 'movimentacao-decimal.png') })
+    // Formato americano: o campo fica vermelho, o salvar não envia nada e a tela diz como escrever.
+    let enviados = 0; const contar = r => { if (r.method() === 'POST' && r.url().endsWith('/api/erp/operacoes/movimentacoes')) enviados++ }
+    page.on('request', contar)
+    await page.getByLabel('Quantidade 1').fill('1,000.50'); await page.getByLabel('Lote 1').focus()
+    assert.equal(await page.getByLabel('Quantidade 1').inputValue(), '1,000.50'); assert.equal(await page.getByLabel('Quantidade 1').getAttribute('aria-invalid'), 'true')
+    await salvar(); await page.getByRole('alert').filter({ hasText: 'Não entendi este número' }).waitFor()
+    await page.screenshot({ path: resolve(shots, 'numero-americano.png') })
+    assert.equal(enviados, 0); page.off('request', contar)
+    await page.getByLabel('Quantidade 1').fill('1,5'); await page.getByText(/Vai entrar: 1,5 a/).waitFor()
     const envio = page.waitForRequest(r => r.method() === 'POST' && r.url().endsWith('/api/erp/operacoes/movimentacoes'))
     await salvar()
     const [item] = (await envio).postDataJSON().values.itens
@@ -1280,6 +1289,29 @@ try {
     await dialogo().getByLabel('Vale para').selectOption('101')
     await page.screenshot({ path: resolve(shots, 'conciliacao-regras.png') })
     await dialogo().getByRole('button', { name: 'Salvar regra' }).click(); await dialogo().waitFor({ state: 'detached' })
+  })
+
+  await check('Repasse do cartão ambíguo passa pela revisão antes de conciliar', async () => {
+    const criar = async (path, values, chave) => { const r = await postApi(path, { values }, chave); assert.ok([200, 201].includes(r.status), JSON.stringify(r.data).slice(0, 300)); return Number(r.data.id ?? r.data.record.id) }
+    const maquina = await criar('/api/erp/contas-financeiras', { nome: 'Maquininha Tela', tipo: 'maquininha' }, 'telas-maquininha')
+    const forma = await criar('/api/erp/financeiro/formas-pagamento', { nome: 'Cartão Tela', tipo: 'cartao_credito', taxa_percentual: 0, prazo_repasse_dias: 0, repasse: 'unico', conta_maquininha_id: maquina, conta_destino_id: 101, categoria_taxa_id: 101, adquirente_id: 101 }, 'telas-forma')
+    for (const nome of ['Cartão Gêmeo Um', 'Cartão Gêmeo Dois']) {
+      await criar('/api/erp/titulos/receber', { cliente_id: 101, descricao: nome, valor_total: 4644.57, data_competencia: hojeISO, data_emissao: hojeISO, categoria_id: 102, parcelas: [{ data_vencimento: hojeISO, valor: 4644.57 }] }, `t-${nome.length}`)
+      const [p] = (await api(`/api/erp/contas-a-receber?pageSize=5&query=${encodeURIComponent(nome)}`)).data.records
+      const baixa = await postApi(`/api/erp/contas-receber-parcelas/${p.id}/baixar`, { values: { valor: 4644.57, metodo_pagamento_id: forma, conta_financeira_id: 101, data_pagamento: hojeISO } }, `b-${nome.length}`)
+      assert.equal(baixa.status, 200, JSON.stringify(baixa.data).slice(0, 300))
+    }
+    const importado = await api('/api/erp/bancos/importar-ofx', { method: 'POST', body: JSON.stringify({ accountId: 101, fileName: 'gemeos.csv', content: `Data;Histórico;Valor\n${hojeISO.split('-').reverse().join('/')};CIELO GEMEO;4644,57`, format: 'csv', mapping: { coluna_data: 'Data', coluna_descricao: 'Histórico', coluna_valor: 'Valor', formato_data: 'dd/mm/aaaa', separador: ';' } }) })
+    assert.ok([200, 201].includes(importado.status), JSON.stringify(importado.data).slice(0, 300))
+    await abrir('/erp/financeiro/conciliacao-bancaria')
+    const sugestao = page.getByRole('row', { name: /CIELO GEMEO/ }).filter({ hasText: 'Há outra combinação' })
+    await sugestao.waitFor()
+    assert.equal(await sugestao.getByRole('button', { name: 'Conciliar', exact: true }).count(), 0, 'sem conciliação direta')
+    await sugestao.getByRole('button', { name: 'Revisar' }).click()
+    await dialogo().getByText('Há outra combinação com o mesmo valor').waitFor()
+    await page.screenshot({ path: resolve(shots, 'conciliacao-repasse-ambiguo.png') })
+    await dialogo().getByRole('button', { name: 'Conciliar', exact: true }).click(); await dialogo().waitFor({ state: 'detached' })
+    assert.equal((await api('/api/erp/operacoes/conciliacao-bancaria?query=CIELO GEMEO')).data.records[0].status, 'conciliada')
   })
 
   await check('Transferência lançada errada é cancelada pelo menu da linha, com motivo', async () => {

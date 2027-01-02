@@ -137,6 +137,9 @@ test('venda com dinheiro, Pix e crédito: baixa o estoque, recebe em cada conta,
   // Mesma chave, mesma quantidade de itens e mesmo total, mas outra venda: recusa em vez de confirmar a antiga.
   for (const mudanca of [{ itens: [{ ...dados.itens[0], produto_id: 303 }, dados.itens[1]] }, { itens: [{ ...dados.itens[0], quantidade: 1, preco: 100 }, dados.itens[1]] }, { vendedor_id: null }, { cliente_id: cliente },
     { pagamentos: [dados.pagamentos[0], { ...dados.pagamentos[2], parcelas: 2 }, dados.pagamentos[1]] }]) await falha(no(ANA, c => finalizarVenda(c, { ...dados, ...mudanca })), /outros dados/)
+  // Troco, bandeira e código de autorização também são da venda.
+  for (const [i, mudanca] of [[0, { recebido: 100 }], [2, { bandeira: '02' }], [2, { autorizacao: 'B2' }]] as const)
+    await falha(no(ANA, c => finalizarVenda(c, { ...dados, pagamentos: dados.pagamentos.map((p, j) => j === i ? { ...p, ...mudanca } : p) })), /outros dados/)
   assert.equal((await no(ANA, c => finalizarVenda(c, { ...dados, itens: [...dados.itens].reverse() }))).repetida, true)
   const { venda: v, itens } = await no(ANA, c => lerVenda(c, ok[0].value.id))
   assert.deepEqual([v.total, v.recebido, v.troco, v.status, itens.length, v.cliente], [133.33, 150, 16.67, 'confirmada', 2, 'Consumidor final'])
@@ -420,4 +423,18 @@ test('ES-13: produto que aceita negativo também acha a divisão que cabe nos do
   await em(() => confirmErpSale({ tenantId: 1, actorId: 1, saleId: id }))
   assert.deepEqual((await sql('SELECT local_estoque_id::int AS l, quantidade::float AS q FROM erp.reservas_estoque WHERE venda_id = $1 ORDER BY venda_item_id', [id])).map(r => [r.l, r.q]), [[22, 3], [21, 2], [21, 2]])
   assert.equal((await um('SELECT min(quantidade_fisica - quantidade_reservada)::float AS m FROM erp.saldos_estoque WHERE produto_id = 320')).m, 0)
+})
+
+test('reenvio: o vencimento do crediário conta como mudança, e o vendedor preenchido pelo sistema não', async () => {
+  await sql('UPDATE erp.entidades SET limite_credito = NULL WHERE id = $1', [cliente])
+  const itens = [{ produto_id: 302, quantidade: 1, preco: 33.33 }]
+  const fiado = venda({ cliente_id: cliente, itens, pagamentos: [{ tipo: 'crediario', valor: 33.33 }] }), feita = await no(ANA, c => finalizarVenda(c, fiado))
+  assert.deepEqual(await no(ANA, c => finalizarVenda(c, fiado)), { id: feita.id, repetida: true })
+  await falha(no(ANA, c => finalizarVenda(c, { ...fiado, pagamentos: [{ ...fiado.pagamentos[0], primeiro_vencimento: '2099-06-01' }] })), /outros dados/)
+  await sql('UPDATE shared.usuarios_empresas SET vendedor_id = $1 WHERE usuario_id = $2', [vendedor, ANA.pessoa])
+  try {
+    const dados = venda({ itens, pagamentos: [{ tipo: 'pix', valor: 33.33 }] }), uma = await no(ANA, c => finalizarVenda(c, dados))
+    assert.equal(Number((await sql('SELECT v.vendedor_id FROM erp.pdv_vendas p JOIN erp.vendas v ON v.id = p.venda_id WHERE p.id = $1', [uma.id]))[0].vendedor_id), vendedor)
+    assert.deepEqual(await no(ANA, c => finalizarVenda(c, dados)), { id: uma.id, repetida: true })
+  } finally { await sql('UPDATE shared.usuarios_empresas SET vendedor_id = NULL WHERE usuario_id = $1', [ANA.pessoa]) }
 })

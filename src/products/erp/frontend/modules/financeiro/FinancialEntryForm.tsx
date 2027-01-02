@@ -10,14 +10,15 @@ import { uploadErpAttachment } from '@/products/erp/frontend/components/ErpAttac
 import { ErpFormField, ErpFormGrid, ErpFormSection, ErpFormToggle, ErpFullForm } from '@/products/erp/frontend/components/ErpFullForm'
 import { ErpMutation } from '@/products/erp/frontend/services/erpMutation'
 import { parseErpResponse } from '@/products/erp/frontend/services/erpProfessionalClient'
+import { AVISO_NUMERO_DIGITADO, lerNumeroDigitado } from '@/products/erp/shared/numeroDigitado'
 import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone'
 
 type Option = { id: string; nome: string; padrao?: boolean }
 export type FinancialEntryCatalogs = { categories: Option[]; costCenters: Option[]; financialAccounts: Option[]; paymentMethods: Option[] }
 type Split = { categoria_id: string; centro_custo_id: string; valor: string }
 
-/** Aceita 1.234,56 · 1234,56 · 1234.56. */
-const parseMoney = (value: string) => { const v = String(value || '').trim(); return Math.round((Number(v.includes(',') ? v.replace(/\./g, '').replace(',', '.') : v) || 0) * 100) / 100 }
+/** Aceita 1.234,56 · 1234,56 · 1234.56; o formato americano vale zero, e salvar avisa. */
+const parseMoney = (value: string) => { const v = String(value || '').trim(); return Math.round((Number(lerNumeroDigitado(v)) || 0) * 100) / 100 }
 const brl = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
 function addMonths(date: string, months: number) {
@@ -84,6 +85,7 @@ export function FinancialEntryForm({ side, open, onOpenChange, catalogs, onSaved
   function validate() {
     if (!form.partyId) return `Escolha o ${receita ? 'cliente' : 'fornecedor'}.`
     if (!form.description.trim()) return 'Informe a descrição.'
+    if ([form.amount, ...(form.split ? form.splits.map(row => row.valor) : [])].some(v => lerNumeroDigitado(String(v || '').trim()) === null)) return AVISO_NUMERO_DIGITADO
     if (!(total > 0)) return 'Informe um valor maior que zero.'
     if (!form.split && !form.categoryId) return 'Escolha a categoria.'
     if (form.split) {

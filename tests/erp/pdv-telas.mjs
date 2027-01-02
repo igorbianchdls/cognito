@@ -67,7 +67,7 @@ try{
   await page.keyboard.press('F3');await dialogo().getByLabel('CPF ou CNPJ na nota (opcional)').fill('529.982.247-25');await dialogo().getByRole('button',{name:'Confirmar'}).click();await page.getByText(/52998224725/).waitFor()
   if((await page.evaluate(()=>JSON.stringify(localStorage))).includes('52998224725'))throw new Error('o CPF ficou guardado no navegador')
   await page.keyboard.press('F9');await dialogo().getByRole('radio',{name:'Pix'}).click();await dialogo().getByLabel('Valor em Pix (R$)').fill('60');await dialogo().getByRole('button',{name:'Lançar e continuar'}).click()
-  await dialogo().getByRole('radio',{name:'Dinheiro'}).click();await dialogo().getByLabel('Quanto o cliente entregou (R$)').fill('100');await dialogo().getByLabel('Troco').getByText('R$ 50,00').waitFor();await shot('receber')
+  await dialogo().getByRole('radio',{name:'Dinheiro'}).click();await dialogo().getByLabel('Quanto o cliente entregou (R$)').fill('1,000.50');await dialogo().getByRole('alert').filter({hasText:'Não entendi este número'}).waitFor();await dialogo().getByLabel('Quanto o cliente entregou (R$)').fill('100');await dialogo().getByLabel('Troco').getByText('R$ 50,00').waitFor();await shot('receber')
   await page.keyboard.press('Enter');await page.getByRole('heading',{name:/concluída/}).waitFor({timeout:20000});await page.getByText('R$ 50,00').waitFor();await page.getByText('Emitindo a nota').waitFor({state:'detached',timeout:30000});await shot('concluida');await novaVenda()
  })
  await passo('desconto acima do limite: o supervisor autoriza da tela dele',async()=>{

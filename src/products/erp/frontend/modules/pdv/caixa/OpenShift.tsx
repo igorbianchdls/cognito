@@ -7,7 +7,7 @@ import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { SessaoPdv } from '@/products/erp/server/pdv/sessao'
 import { DialogError, Field, erpJson, errorMessage, inputClass } from '../../vendas/commercialUi'
-import { codigoDoErro, lerValor } from '../comum'
+import { AvisoValor, codigoDoErro, lerValor } from '../comum'
 
 export function OpenShift({ sessao, onOpened }: { sessao: SessaoPdv; onOpened: () => void }) {
   const livres = sessao.caixas.filter(c => c.ativo && !c.turno_id), ocupados = sessao.caixas.filter(c => c.ativo && c.turno_id)
@@ -33,7 +33,7 @@ export function OpenShift({ sessao, onOpened }: { sessao: SessaoPdv; onOpened: (
         {livres.map(c => <label key={c.id} className={`flex cursor-pointer items-center gap-3 rounded-md border px-4 py-3 text-[15px] ${caixa === c.id ? 'border-[#111] bg-[#fafaf8] font-medium' : 'border-[#dfdfdc]'}`}>
           <input type="radio" name="caixa" checked={caixa === c.id} onChange={() => { setCaixa(c.id); recontar() }} />{c.nome}</label>)}
       </fieldset>
-      <Field label="Dinheiro na gaveta agora (R$)"><input className={`${inputClass} h-12 text-lg`} inputMode="decimal" autoFocus placeholder="0,00" value={valor} onChange={e => { setValor(e.target.value); recontar() }} /></Field>
+      <Field label="Dinheiro na gaveta agora (R$)"><input className={`${inputClass} h-12 text-lg`} inputMode="decimal" autoFocus placeholder="0,00" value={valor} onChange={e => { setValor(e.target.value); recontar() }} /></Field><AvisoValor texto={valor} />
       {motivo !== null ? <Field label="Motivo da diferença"><input className={inputClass} value={motivo} maxLength={500} onChange={e => setMotivo(e.target.value)} /></Field> : null}
       <DialogError error={erro} />
       <Button type="submit" className="h-12 text-base" disabled={!caixa || contado === null || enviando || (motivo !== null && !motivo.trim())}>{enviando ? <Loader2 className="size-4 animate-spin" /> : null}Abrir o caixa</Button>

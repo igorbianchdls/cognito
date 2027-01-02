@@ -63,9 +63,24 @@ export function sameBankAccount(registered: string[], fileNumber: string) {
   return registered.map(digits).filter(Boolean).some(number => file === number || (number.length >= 4 && file.endsWith(number)) || (file.length >= 4 && number.endsWith(file)))
 }
 
+/**
+ * CB-52: download interrompido. O arquivo abre o documento, a lista de transações ou uma transação e não fecha: pode faltar
+ * dinheiro no fim, e não dá para saber quanto. Há bancos que nunca fecham as transações; aí vale o fim da lista.
+ */
+function assertCompleteOfx(content: string) {
+  const unclosed = (name: string) => new RegExp(`<${name}>`, 'i').test(content) && !new RegExp(`</${name}\\s*>`, 'i').test(content)
+  const last = content.split(/<STMTTRN>/i).slice(1).pop()
+  const cut = last !== undefined && !/<\/(STMTTRN|BANKTRANLIST)\s*>/i.test(last)
+  if (unclosed('OFX') || unclosed('BANKTRANLIST') || cut) throw invalid('O arquivo OFX está incompleto: ele termina antes do fim do extrato, e podem faltar transações. Nada foi importado. Baixe o extrato de novo no banco e importe o arquivo inteiro.')
+}
+
+/** Um bloco por transação, mesmo que alguma não esteja fechada. */
+const ofxBlocks = (content: string) => (content.match(/<STMTTRN>(?:(?!<STMTTRN>)[\s\S])*/gi) || []).map(part =>
+  part.match(/^[\s\S]*?<\/STMTTRN>/i)?.[0] ?? part.slice('<STMTTRN>'.length).split(/<\/BANKTRANLIST>/i)[0])
+
 export function parseOfxTransactions(content: string): BankTransaction[] {
-  const blocks = content.match(/<STMTTRN>[\s\S]*?<\/STMTTRN>/gi)
-    || content.split(/<STMTTRN>/i).slice(1).map((part) => part.split(/<\/BANKTRANLIST>/i)[0])
+  assertCompleteOfx(content)
+  const blocks = ofxBlocks(content)
   const seen = new Map<string, { same: number; content: string }>()
   return blocks.map((block, index) => {
     const rawAmount = Number(tag(block, 'TRNAMT').replace(',', '.'))
@@ -86,9 +101,10 @@ export function parseOfxTransactions(content: string): BankTransaction[] {
 export function parseOfxBalance(content: string) {
   const ledger = content.match(/<LEDGERBAL>[\s\S]*?(<\/LEDGERBAL>|$)/i)?.[0]
   if (!ledger) return null
-  const amount = Number(tag(ledger, 'BALAMT').replace(',', '.'))
+  // CB-53: campo ausente ou vazio é "sem saldo", não saldo zero.
+  const value = tag(ledger, 'BALAMT'), amount = Number(value.replace(',', '.'))
   const date = tag(ledger, 'DTASOF')
-  if (!Number.isFinite(amount) || !date) return null
+  if (!value || !Number.isFinite(amount) || !date) return null
   return { amount: Math.round(amount * 100) / 100, date: parseDate(date) }
 }
 
@@ -375,6 +391,7 @@ export async function importErpBankStatement(input: {
     mapping = saved?.mapeamento || undefined
     if (!mapping) throw invalid('Informe o mapeamento das colunas do CSV (data, descrição e valor).')
   }
+  if (format === 'ofx') assertCompleteOfx(input.content)
   const source = format === 'ofx' ? await ofxSection(input) : { content: input.content, learn: null }
   const transactions = format === 'csv' ? parseCsvTransactions(input.content, mapping!) : parseOfxTransactions(source.content)
   if (!transactions.length) throw invalid('Nenhuma transação foi encontrada no extrato.')

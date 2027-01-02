@@ -9,7 +9,7 @@ import type { TipoPagamentoPdv } from '@/products/erp/regras/pdv'
 import type { TurnoPdv } from '@/products/erp/shared/pdv'
 import { useLista } from '../ecommerce/comum'
 import { DialogActions, DialogError, Field, currency, erpJson, errorMessage, inputClass } from '../vendas/commercialUi'
-import { codigoDoErro, detalhesDoErro, lerValor, nomeForma } from './comum'
+import { AvisoValor, codigoDoErro, detalhesDoErro, lerValor, nomeForma } from './comum'
 import { imprimirFechamento } from './recibo'
 
 export type Conferencia = { id: string; tipo: TipoPagamentoPdv; esperado: number; informado: number; diferenca: number; justificativa: string | null; pagamento_ajuste_id: string | null }
@@ -37,7 +37,7 @@ export function CloseShiftDialog({ turno, titulo, aberta, onClose, onDone }: { t
       <p className="text-sm text-gray-600">Conte o dinheiro da gaveta e some os comprovantes da maquininha. O valor esperado aparece depois.</p>
       {aberta ? <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">Há uma venda aberta ou em espera nesta tela. Ela será apagada.</p> : null}
       {data.pendencias.notas || data.pendencias.estornos ? <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">Ficam para resolver: {[data.pendencias.notas && `${data.pendencias.notas} nota(s) não emitida(s)`, data.pendencias.estornos && `${data.pendencias.estornos} estorno(s) a confirmar`].filter(Boolean).join(' e ')}.</p> : null}
-      {formas.map((f, i) => <div key={f} className="grid gap-2"><Field label={`${f === 'dinheiro' ? 'Dinheiro na gaveta' : f === 'crediario' ? 'Vendido no crediário' : `Total em ${nomeForma(f)}`} (R$)`}><input autoFocus={i === 0} className={`${inputClass} h-11`} inputMode="decimal" placeholder="0,00" value={valores[f] ?? ''} onChange={e => { setValores({ ...valores, [f]: e.target.value }); setDiferencas(d => { const n = { ...d }; delete n[f]; return n }) }} /></Field>
+      {formas.map((f, i) => <div key={f} className="grid gap-2"><Field label={`${f === 'dinheiro' ? 'Dinheiro na gaveta' : f === 'crediario' ? 'Vendido no crediário' : `Total em ${nomeForma(f)}`} (R$)`}><input autoFocus={i === 0} className={`${inputClass} h-11`} inputMode="decimal" placeholder="0,00" value={valores[f] ?? ''} onChange={e => { setValores({ ...valores, [f]: e.target.value }); setDiferencas(d => { const n = { ...d }; delete n[f]; return n }) }} /></Field><AvisoValor texto={valores[f] ?? ''} />
         {diferencas[f] !== undefined ? <Field label={`${diferencas[f] < 0 ? 'Faltam' : 'Sobram'} ${currency(Math.abs(diferencas[f]))}. Conte de novo ou explique`}><input className={inputClass} maxLength={500} value={motivos[f] ?? ''} onChange={e => setMotivos({ ...motivos, [f]: e.target.value })} /></Field> : null}</div>)}
       <Field label="Observação (opcional)"><input className={inputClass} maxLength={1000} value={observacao} onChange={e => setObservacao(e.target.value)} /></Field><DialogError error={erro} /></div>}
     <DialogActions onCancel={onClose} onConfirm={() => void fechar()} saving={salvando} label="Fechar o caixa" disabled={!pronto} />

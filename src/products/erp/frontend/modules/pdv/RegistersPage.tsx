@@ -13,7 +13,7 @@ import type { SessaoPdv } from '@/products/erp/server/pdv/sessao'
 import { CONFIGURACAO_PADRAO, type CaixaPdv, type ConfiguracaoCaixa } from '@/products/erp/shared/pdv'
 import { Aviso, Tabela, useLista } from '../ecommerce/comum'
 import { DialogActions, DialogError, ErrorBanner, Field, NativeSelect, erpJson, errorMessage, inputClass, type Option } from '../vendas/commercialUi'
-import { lerValor, nomeForma, textoValor } from './comum'
+import { AvisoValor, lerValor, nomeForma, textoValor } from './comum'
 
 type Opcoes = { contas: (Option & { tipo: string })[]; locais: Option[]; categorias: (Option & { tipo: string })[]; tabelas: Option[]; metodos: (Option & { tipo: string })[] }
 const UFS = ['AC', 'AL', 'AM', 'AP', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MG', 'MS', 'MT', 'PA', 'PB', 'PE', 'PI', 'PR', 'RJ', 'RN', 'RO', 'RR', 'RS', 'SC', 'SE', 'SP', 'TO']
@@ -78,7 +78,7 @@ function Formulario({ caixa, opcoes, onClose, onDone }: { caixa: CaixaPdv | null
           {f ? <NativeSelect label={`Forma do ERP para ${nomeForma(tipo)}`} value={f.metodo_pagamento_id ? String(f.metodo_pagamento_id) : ''} placeholder="Sem taxa" options={metodos(tipo)} onChange={x => mudar({ tipo, metodo_pagamento_id: num(x) })} /> : null}</div> })}</fieldset>
       <div className="grid gap-4 sm:grid-cols-2"><Field label="Nota fiscal"><select className={inputClass} value={c.emitir_nota} onChange={e => setC({ ...c, emitir_nota: e.target.value as 'sempre' })}><option value="sempre">Emitir em toda venda</option><option value="perguntar">O operador escolhe em cada venda</option></select></Field>
         <Field label="Como o Pix é recebido (vai na nota)"><select className={inputClass} value={c.pix_codigo} onChange={e => setC({ ...c, pix_codigo: e.target.value as '17' })}><option value="20">Chave ou placa fixa</option><option value="17">QR Code gerado em cada venda</option></select></Field>
-        <Field label="Sugerir sangria acima de (R$)"><input className={inputClass} inputMode="decimal" placeholder="Não avisar" value={limite} onChange={e => setLimite(e.target.value)} /></Field></div><DialogError error={erro} /></div>
+        <Field label="Sugerir sangria acima de (R$)"><input className={inputClass} inputMode="decimal" placeholder="Não avisar" value={limite} onChange={e => setLimite(e.target.value)} /></Field><AvisoValor texto={limite} /></div><DialogError error={erro} /></div>
     <DialogActions onCancel={onClose} onConfirm={() => void salvar()} saving={salvando} label="Salvar" disabled={!v.nome.trim() || !v.conta_recebimentos_id || !c.formas.length || (limite.trim() !== '' && lerValor(limite) === null)} />
   </DialogContent></Dialog>
 }

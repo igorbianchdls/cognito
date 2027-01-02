@@ -4,6 +4,7 @@ import { limparDocumento } from '@/products/erp/shared/cpfCnpj'
 import { runQuery, withTransaction, runWithErpReadSnapshot } from '@/lib/postgres'
 import { createErpEntityWithClient, listErpEntityRecords } from '@/products/erp/server/core/repository'
 import { ErpDomainError } from '../../shared/erpErrors'
+import { AVISO_NUMERO_DIGITADO, lerNumeroDigitado } from '../../shared/numeroDigitado'
 import type { ErpConnectedModuleId } from '@/products/erp/shared/moduleAccess'
 
 type ImportType = 'clientes' | 'fornecedores' | 'produtos' | 'servicos'
@@ -33,7 +34,8 @@ function first(row: Record<string, unknown>, keys: string[], fallback: unknown =
 function decimal(value: unknown) {
   const raw = String(value ?? '0').trim().replace(/\s/g, '')
   if (!raw) return 0
-  const normalized = raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw
+  const normalized = lerNumeroDigitado(raw)
+  if (normalized === null) throw new ErpDomainError('VALIDATION_ERROR', `Número "${raw.slice(0, 40)}": ${AVISO_NUMERO_DIGITADO}`, 422)
   const parsed = Number(normalized)
   if (!Number.isFinite(parsed)) throw new ErpDomainError('VALIDATION_ERROR','Informe um valor numérico válido.',422)
   return parsed
