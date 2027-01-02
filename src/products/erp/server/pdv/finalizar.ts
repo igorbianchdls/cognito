@@ -1,3 +1,4 @@
+import type { SQLClient } from '@/lib/postgres'
 import { ErpDomainError } from '../../shared/erpErrors'
 import { discountAmount, lineTotal, sumMoney } from '../../shared/erpMoney'
 import type { ConfiguracaoCaixa, VendaPdv } from '../../shared/pdv'
@@ -6,6 +7,7 @@ import { erpToday } from '../core/businessDate'
 import { exigirRegra } from '../core/exigirRegra'
 import { attendStockForSale } from '../estoque/stockRepository'
 import { settleReceivableInstallment } from '../financeiro/receivablesPayablesRepository'
+import { commercialRequest } from '../vendas/commercialIdempotency'
 import { sellerRules } from '../vendas/commercialRules'
 import { confirmErpSale, createSaleRecord } from '../vendas/salesRepository'
 import { n, noPdv, numaTransacao, travarTurno, type Linha, type Pdv } from './acesso'
@@ -21,6 +23,20 @@ const maisMeses = (data: string, meses: number) => {
 const dividir = (valor: number, partes: number) => { const c = Math.round(valor * 100), base = Math.floor(c / partes); return Array.from({ length: partes }, (_, i) => (base + (i ? 0 : c - base * partes)) / 100) }
 
 /**
+ * PDV-12: assinatura de tudo o que a tela enviou, para saber se um reenvio é a mesma venda. Compara o pedido, e não a venda
+ * gravada, porque o servidor completa campos (o vendedor ligado ao usuário, o vencimento padrão). A ordem não importa, e a
+ * autorização do supervisor fica de fora: ela não muda a venda.
+ */
+function assinaturaDaVenda(client: SQLClient, ctx: Pdv, chave: string, clientePadrao: number, dados: VendaPdv) {
+  const ordenar = (linhas: unknown[][]) => linhas.map(x => JSON.stringify(x)).sort()
+  return commercialRequest(client, ctx.empresa, 'pdv_venda', chave, {
+    pessoa: ctx.pessoa, cliente: dados.cliente_id || clientePadrao, vendedor: dados.vendedor_id ?? null, desconto: dados.desconto, documento: dados.documento_nota ?? null,
+    itens: ordenar(dados.itens.map(i => [i.produto_id, i.quantidade, i.preco, i.desconto])),
+    pagamentos: ordenar(dados.pagamentos.map(p => [p.tipo, p.valor, p.recebido ?? p.valor, p.parcelas, p.primeiro_vencimento ?? null, p.autorizacao ?? null, p.bandeira ?? null])),
+  })
+}
+
+/**
  * Venda do caixa numa transação só: confere preço e pagamento, cria e confirma a venda, baixa o estoque e recebe. A nota
  * sai depois, fora dela (nota.ts). Repetir com a mesma chave devolve a venda já feita.
  */
@@ -28,17 +44,11 @@ export async function finalizarVenda(ctx: Pdv, dados: VendaPdv): Promise<{ id: n
   return noPdv(ctx, () => numaTransacao(async client => {
     const turno = await travarTurno(client, ctx, false), chave = `pdv:${dados.chave}`
     await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`erp:${chave}:${ctx.empresa}`])
-    const feita = (await client.query(`SELECT p.id, p.criado_por, p.documento_nota, v.cliente_id, v.vendedor_id, v.desconto,
-        (SELECT json_agg(json_build_array(i.produto_id, i.quantidade, i.valor_unitario, i.desconto)) FROM erp.vendas_itens i WHERE i.empresa_id = v.empresa_id AND i.venda_id = v.id AND i.excluido_em IS NULL) AS itens,
-        (SELECT json_agg(json_build_array(t.tipo, t.valor, t.parcelas)) FROM erp.pdv_transacoes t WHERE t.empresa_id = p.empresa_id AND t.pdv_venda_id = p.id AND t.sentido = 'entrada') AS pagamentos
-      FROM erp.pdv_vendas p JOIN erp.vendas v ON v.empresa_id = p.empresa_id AND v.id = p.venda_id WHERE p.empresa_id = $1 AND v.chave_idempotencia = $2`, [ctx.empresa, chave])).rows[0]
+    const pedido = await assinaturaDaVenda(client, ctx, chave, n(turno.cliente_padrao_id), dados)
+    const feita = (await client.query(`SELECT p.id, v.metadata->>'pdv_pedido' AS pedido FROM erp.pdv_vendas p JOIN erp.vendas v ON v.empresa_id = p.empresa_id AND v.id = p.venda_id
+      WHERE p.empresa_id = $1 AND v.chave_idempotencia = $2`, [ctx.empresa, chave])).rows[0]
     if (feita) {
-      // PDV-12: só é repetição se for a mesma venda inteira. Trocar um produto por outro de mesmo preço é outra venda.
-      const mesmos = (a: unknown, b: unknown[][]) => JSON.stringify(((a ?? []) as unknown[][]).map(x => x.map(String).join('|')).sort()) === JSON.stringify(b.map(x => x.map(String).join('|')).sort())
-      if (n(feita.criado_por) !== ctx.pessoa || n(feita.cliente_id) !== (dados.cliente_id || n(turno.cliente_padrao_id)) || n(feita.vendedor_id ?? 0) !== (dados.vendedor_id ?? 0) || n(feita.desconto) !== dados.desconto
-        || (feita.documento_nota ?? null) !== (dados.documento_nota ?? null)
-        || !mesmos(feita.itens, dados.itens.map(i => [i.produto_id, Number(i.quantidade.toFixed(4)), i.preco, i.desconto])) || !mesmos(feita.pagamentos, dados.pagamentos.map(p => [p.tipo, p.valor, p.parcelas])))
-        throw new ErpDomainError('IDEMPOTENCY_CONFLICT', 'Esta venda já foi finalizada com outros dados, e a mudança feita agora não foi registrada. Confira nas últimas vendas do caixa e descarte esta venda.', 409)
+      if (feita.pedido !== pedido) throw new ErpDomainError('IDEMPOTENCY_CONFLICT', 'Esta venda já foi finalizada com outros dados, e a mudança feita agora não foi registrada. Confira nas últimas vendas do caixa e descarte esta venda.', 409)
       return { id: n(feita.id), repetida: true }
     }
 
@@ -78,7 +88,7 @@ export async function finalizarVenda(ctx: Pdv, dados: VendaPdv): Promise<{ id: n
       itens: dados.itens.map(i => ({ tipo: 'produto', item_id: i.produto_id, quantidade: i.quantidade, valor_unitario: i.preco, desconto: i.desconto })),
       parcelas: parcelas.map((p, i) => ({ numero_parcela: i + 1, descricao: NOME_PAGAMENTO_PDV[dados.pagamentos[p.pagamento].tipo], data_vencimento: p.vencimento, valor: p.valor, conta_financeira_id: conta(turno, dados.pagamentos[p.pagamento].tipo), metodo_pagamento_id: p.metodo })),
     } })).id)
-    await client.query(`UPDATE erp.vendas SET origem = 'pdv', presenca_comprador = 1 WHERE empresa_id = $1 AND id = $2`, [ctx.empresa, venda])
+    await client.query(`UPDATE erp.vendas SET origem = 'pdv', presenca_comprador = 1, metadata = metadata || jsonb_build_object('pdv_pedido', $3::text) WHERE empresa_id = $1 AND id = $2`, [ctx.empresa, venda, pedido])
     await confirmErpSale({ ...autor, saleId: venda, entregarDepois: true, valorNoCredito: sumMoney(dados.pagamentos.filter(p => p.tipo === 'crediario').map(p => p.valor)) })
     if ((await client.query('SELECT atendimento_status FROM erp.vendas WHERE empresa_id = $1 AND id = $2', [ctx.empresa, venda])).rows[0]?.atendimento_status !== 'nao_aplicavel') await attendStockForSale({ ...autor, saleId: venda })
 

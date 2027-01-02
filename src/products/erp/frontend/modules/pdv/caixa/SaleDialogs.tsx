@@ -9,7 +9,7 @@ import { limparDocumento, validCnpj, validCpf } from '@/products/erp/shared/cpfC
 import { discountAmount } from '@/products/erp/shared/erpMoney'
 import { DialogActions, DialogError, Field, currency, erpJson, errorMessage, inputClass, useCommercialMutation } from '../../vendas/commercialUi'
 import { dataHora } from '../../ecommerce/comum'
-import { lerValor, textoValor } from '../comum'
+import { AvisoValor, lerValor, textoValor } from '../comum'
 import { totais, type Carrinho } from './carrinho'
 
 export function CustomerDialog({ cliente, documento, onClose, onSave }: { cliente: Carrinho['cliente']; documento: string; onClose: () => void; onSave: (cliente: Carrinho['cliente'], documento: string) => void }) {
@@ -59,8 +59,8 @@ export function DiscountDialog({ carrinho, produto, limite, onClose, onSave }: {
   return <Dialog open onOpenChange={v => { if (!v) onClose() }}><DialogContent className="max-w-sm"><DialogHeader><DialogTitle>{item ? `Desconto em ${item.nome}` : 'Desconto na venda'}</DialogTitle></DialogHeader>
     <form className="grid gap-4" onSubmit={e => { e.preventDefault(); if (valor !== null) onSave(valor) }}>
       <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tipo de desconto">{(['percentual', 'valor'] as const).map(t => <button key={t} type="button" role="radio" aria-checked={tipo === t} onClick={() => { setTipo(t); setTexto('') }} className={`h-10 rounded-md border text-sm ${tipo === t ? 'border-[#111] font-medium' : 'border-[#dfdfdc] text-gray-600'}`}>{t === 'percentual' ? 'Em %' : 'Em R$'}</button>)}</div>
-      <Field label={tipo === 'percentual' ? 'Desconto (%)' : 'Desconto (R$)'}><input autoFocus className={`${inputClass} h-12 text-lg`} inputMode="decimal" value={texto} placeholder="0" onChange={e => setTexto(e.target.value)} /></Field>
-      <p className="text-sm text-gray-600">{depois ? <>De {currency(depois.bruto)} por <strong>{currency(depois.total)}</strong>.</> : 'O desconto é maior que o valor.'}{depois && limite !== null && depois.percentual > limite + 1e-6 ? ` Acima do seu limite de ${String(limite).replace('.', ',')}%: o supervisor autoriza na hora de receber.` : ''}</p>
+      <Field label={tipo === 'percentual' ? 'Desconto (%)' : 'Desconto (R$)'}><input autoFocus className={`${inputClass} h-12 text-lg`} inputMode="decimal" value={texto} placeholder="0" onChange={e => setTexto(e.target.value)} /></Field><AvisoValor texto={texto} />
+      <p className="text-sm text-gray-600">{depois ? <>De {currency(depois.bruto)} por <strong>{currency(depois.total)}</strong>.</> : lido === null ? '' : 'O desconto é maior que o valor.'}{depois && limite !== null && depois.percentual > limite + 1e-6 ? ` Acima do seu limite de ${String(limite).replace('.', ',')}%: o supervisor autoriza na hora de receber.` : ''}</p>
       <div className="erp-dialog-actions"><Button type="button" variant="outline" onClick={onClose}>Cancelar</Button><Button type="submit" disabled={valor === null}>Aplicar</Button></div>
     </form></DialogContent></Dialog>
 }
@@ -85,7 +85,7 @@ export function MovementDialog({ onClose, onDone }: { onClose: () => void; onDon
   return <Dialog open onOpenChange={v => { if (!v) onClose() }}><DialogContent className="max-w-md"><DialogHeader><DialogTitle>Sangria e suprimento</DialogTitle></DialogHeader>
     <div className="grid gap-4 py-1"><div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tipo">{([['sangria', 'Sangria', 'Tirar da gaveta para o cofre'], ['suprimento', 'Suprimento', 'Pôr troco do cofre na gaveta']] as const).map(([id, nome, ajuda]) =>
       <button key={id} type="button" role="radio" aria-checked={tipo === id} onClick={() => setTipo(id)} className={`rounded-md border p-3 text-left ${tipo === id ? 'border-[#111] bg-[#fafaf8]' : 'border-[#dfdfdc]'}`}><span className="block text-sm font-medium">{nome}</span><span className="text-xs text-gray-500">{ajuda}</span></button>)}</div>
-      <Field label="Valor (R$)"><input autoFocus className={`${inputClass} h-12 text-lg`} inputMode="decimal" placeholder="0,00" value={texto} onChange={e => setTexto(e.target.value)} /></Field>
+      <Field label="Valor (R$)"><input autoFocus className={`${inputClass} h-12 text-lg`} inputMode="decimal" placeholder="0,00" value={texto} onChange={e => setTexto(e.target.value)} /></Field><AvisoValor texto={texto} />
       <Field label="Motivo"><input className={inputClass} maxLength={500} value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Ex.: depósito no banco" /></Field><DialogError error={erro} /></div>
     <DialogActions onCancel={onClose} onConfirm={() => void salvar()} saving={salvando} label="Registrar" disabled={!valor || motivo.trim().length < 3} />
   </DialogContent></Dialog>

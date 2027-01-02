@@ -4,12 +4,13 @@
 // cartões (as opcionais recolhíveis), campos com asterisco e ajuda, e rodapé fixo com "Cancelar" à esquerda e
 // "Salvar ▾" à direita (com "Salvar e criar outro" e outras ações no menu).
 import * as DialogPrimitive from '@radix-ui/react-dialog'
-import { cloneElement, isValidElement, useId, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactElement, type ReactNode } from 'react'
+import { cloneElement, isValidElement, useEffect, useId, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactElement, type ReactNode } from 'react'
 import { ChevronDown, CircleHelp, Loader2, X } from 'lucide-react'
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+import { AVISO_NUMERO_DIGITADO, lerNumeroDigitado } from '@/products/erp/shared/numeroDigitado'
 
 export type ErpFormSaveAction = { label: string; onSelect: () => void; disabled?: boolean }
 
@@ -41,7 +42,11 @@ export function ErpFullForm({
   onCancel?: () => void
 }) {
   const saveButton = useRef<HTMLButtonElement>(null)
-  const save = () => { if (!saving && !saveDisabled) void onSubmit() }
+  // Número recusado (formato americano): nenhuma ação de salvar sai da tela até a pessoa corrigir.
+  const [recusado, setRecusado] = useState(false)
+  const liberado = () => { const invalido = focarNumeroRecusado(); setRecusado(invalido); return !invalido }
+  const aviso = error || (recusado ? AVISO_NUMERO_DIGITADO : null)
+  const save = () => { if (!saving && !saveDisabled && liberado()) void onSubmit() }
   const submit = (event: FormEvent) => {
     event.preventDefault()
     // Só o botão Salvar (ou Enter, que o navegador atribui a ele) envia: um botão de dentro do formulário sem `type` não salva.
@@ -54,7 +59,7 @@ export function ErpFullForm({
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/30" />
       <DialogPrimitive.Content aria-describedby={undefined} className="erp-fullform fixed inset-0 z-50 flex flex-col bg-[#f1f4f8] outline-none"
         onInteractOutside={event => event.preventDefault()}>
-        <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col" noValidate>
+        <form onSubmit={submit} onChange={() => { if (recusado) setRecusado(false) }} className="flex min-h-0 flex-1 flex-col" noValidate>
           <header className="flex items-center gap-4 border-b border-[#dfe3e8] bg-white px-5 py-4 md:px-8">
             <DialogPrimitive.Title className="min-w-0 truncate text-[22px] font-semibold text-[#1f2328]">
               {title}{number != null && number !== '' ? <span className="ml-2">{number}</span> : null}
@@ -73,14 +78,14 @@ export function ErpFullForm({
             <button type="button" className="erp-fullform-cancel" disabled={saving} onClick={() => (onCancel ? onCancel() : onOpenChange(false))}>{cancelLabel}</button>
             {footerExtra}
             {/* O erro também aparece aqui, ao lado do Salvar: no fim da página ele pode estar fora de vista. */}
-            {error ? <p role="alert" title={error} className="ml-auto min-w-0 flex-1 basis-40 truncate text-right text-[13px] font-medium text-rose-700">{error}</p> : null}
-            {saveLabel === null ? null : <div className={cn('flex', !error && 'ml-auto')}>
+            {aviso ? <p role="alert" title={aviso} className="ml-auto min-w-0 flex-1 basis-40 truncate text-right text-[13px] font-medium text-rose-700">{aviso}</p> : null}
+            {saveLabel === null ? null : <div className={cn('flex', !aviso && 'ml-auto')}>
               <button ref={saveButton} type={enterSaves ? 'submit' : 'button'} onClick={enterSaves ? undefined : save} className={cn('erp-fullform-save', menu.length && 'rounded-r-none')} disabled={saving || saveDisabled}>
                 {saving ? <Loader2 className="size-4 animate-spin" /> : null}{saveLabel}
               </button>
               {menu.length ? <DropdownMenu>
                 <DropdownMenuTrigger asChild><button type="button" aria-label="Mais opções de salvar" className="erp-fullform-save rounded-l-none border-l border-white/30 px-2.5" disabled={saving || saveDisabled}><ChevronDown className="size-4" /></button></DropdownMenuTrigger>
-                <DropdownMenuContent align="end" side="top">{menu.map(item => <DropdownMenuItem key={item.label} disabled={item.disabled} onSelect={item.onSelect}>{item.label}</DropdownMenuItem>)}</DropdownMenuContent>
+                <DropdownMenuContent align="end" side="top">{menu.map(item => <DropdownMenuItem key={item.label} disabled={item.disabled} onSelect={() => { if (liberado()) item.onSelect() }}>{item.label}</DropdownMenuItem>)}</DropdownMenuContent>
               </DropdownMenu> : null}
             </div>}
           </footer>
@@ -172,9 +177,25 @@ export function ErpFormTotals({ title, items }: { title: string; items: Array<{ 
 // Número no formato brasileiro (valores em reais, quantidades, percentuais): mostra com vírgula ("20,00") e aceita
 // "1.234,56"; entrega com ponto ("1234.56"), que é o que o servidor e os cálculos usam. Enquanto o campo está em foco,
 // mostra exatamente o que a pessoa digitou (para "1," não virar "1" no meio da digitação).
-export function ErpMoneyInput({ value, onValue, onBlur, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'> & { value: string | number | null | undefined; onValue: (value: string) => void }) {
-  const [draft, setDraft] = useState<string | null>(null)
-  return <input {...props} type="text" inputMode="decimal" value={draft ?? String(value ?? '').replace('.', ',')}
-    onBlur={event => { setDraft(null); onBlur?.(event) }}
-    onChange={event => { const raw = event.target.value.replace(/[^\d,.-]/g, ''); setDraft(raw); onValue(raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw) }} />
+// O formato americano ("1,000.50") é recusado: o campo fica vermelho, mantém o texto e entrega vazio.
+export function ErpMoneyInput({ value, onValue, onBlur, className, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'> & { value: string | number | null | undefined; onValue: (value: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null), input = useRef<HTMLInputElement>(null)
+  // Se a tela preencher o campo por conta própria (preço do produto escolhido), o texto recusado dá lugar ao valor novo.
+  const recusado = draft !== null && lerNumeroDigitado(draft) === null && !Number(value)
+  useEffect(() => {
+    input.current?.setCustomValidity(recusado ? AVISO_NUMERO_DIGITADO : '')
+    if (recusado && document.activeElement === input.current) input.current?.reportValidity()
+  }, [recusado])
+  return <input {...props} ref={input} type="text" inputMode="decimal" aria-invalid={recusado || undefined} data-numero-recusado={recusado || undefined} title={recusado ? AVISO_NUMERO_DIGITADO : props.title}
+    className={cn(className, recusado && '!border-rose-500 !text-rose-700 ring-1 ring-rose-500')}
+    value={draft !== null && (recusado || lerNumeroDigitado(draft) !== null) ? draft : String(value ?? '').replace('.', ',')}
+    onBlur={event => { if (!recusado) setDraft(null); onBlur?.(event) }}
+    onChange={event => { const raw = event.target.value.replace(/[^\d,.-]/g, ''); setDraft(raw); onValue(lerNumeroDigitado(raw) ?? '') }} />
+}
+
+/** Há um número recusado na janela aberta? Se houver, leva a pessoa até ele. */
+export function focarNumeroRecusado() {
+  const campo = [...document.querySelectorAll<HTMLInputElement>('input[data-numero-recusado]')].at(-1)
+  campo?.reportValidity()
+  return Boolean(campo)
 }

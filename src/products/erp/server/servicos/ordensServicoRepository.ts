@@ -549,11 +549,11 @@ export async function receivePurchaseItems(
       [`erp:recebimento:${input.tenantId}:${input.idempotencyKey}`],
     );
     const requestHash = await commercialRequest(client, input.tenantId, 'recebimento', input.idempotencyKey, { purchaseId: String(input.purchaseId), values: input.values });
-    // Um documento por local, com a chave "<operação>:local:<local>:<ordem>". A comparação é exata: "rec-1" não é "rec-10".
+    // Um documento por local, com a chave "<operação>:local:<local>:<ordem>". Só vale o que vem
+    // depois dela: "rec-1" não é "rec-10", e uma operação chamada "rec-1:local:21:0" não é o documento de "rec-1".
     const previous = (await client.query(
       `SELECT id::int FROM erp.documentos_estoque WHERE empresa_id = $1 AND compra_id IS NOT NULL
-         AND (chave_idempotencia = $2 OR starts_with(chave_idempotencia, $2 || ':local:')
-           AND substr(chave_idempotencia, length($2) + 8) ~ '^[0-9]+:[0-9]+$') ORDER BY id`,
+         AND starts_with(chave_idempotencia, $2 || ':local:') AND substr(chave_idempotencia, length($2) + 8) ~ '^[0-9]+:[0-9]+$' ORDER BY id`,
       [input.tenantId, input.idempotencyKey],
     )).rows;
     if (previous.length) {

@@ -661,6 +661,10 @@ async function main(){
   const dois=await recebeCom('rec-2',[[1,21],[2,2929]]);assert.equal(dois.documents.length,2);assert.equal(dois.status,'recebida')
   const outra=await recebeCom('rec-2',[[1,21],[2,2929]]);assert.deepEqual(outra.documents.map(d=>Number(d.id)),dois.documents.map(d=>Number(d.id)));assert.deepEqual([outra.reused,outra.status],[true,'recebida'])
   await assert.rejects(recebeCom('rec-1',[[2,21]]),/outro conteúdo/)
+  // Uma operação nova cujo nome é igual ao código interno de um documento anterior também é outra operação.
+  const c2=await compra([[343,5,4]]),antes=await fisico(343),recebe2=(chave,quantidade)=>as(()=>atendimento.receivePurchaseItems({tenantId:1,actorId:1,purchaseId:c2.id,idempotencyKey:chave,values:{items:[{item_id:c2.itens[0],quantidade,local_estoque_id:21}]}}))
+  await recebe2('rec-9',2);assert.equal((await recebe2('rec-9:local:21:0',3)).reused,false);assert.equal(await fisico(343),antes+5)
+  assert.equal((await recebe2('rec-9',2)).documents.length,1);assert.equal((await recebe2('rec-9:local:21:0',3)).reused,true);assert.equal(await fisico(343),antes+5)
  })
 
  // ---------------- correções da auditoria de vendas e ordens de serviço (02/01/2027)
