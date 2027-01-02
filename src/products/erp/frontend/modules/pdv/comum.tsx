@@ -5,15 +5,18 @@ import { Loader2 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { NOME_PAGAMENTO_PDV, type TipoPagamentoPdv } from '@/products/erp/regras/pdv'
+import { AVISO_NUMERO_DIGITADO, lerNumeroDigitado } from '@/products/erp/shared/numeroDigitado'
 import type { EventoPdv, NotaPdv, PedirAutorizacao } from '@/products/erp/shared/pdv'
 import { ErpRequestError } from '../../services/erpProfessionalClient'
 import { DialogError, currency, erpJson, errorMessage } from '../vendas/commercialUi'
 
-/** "1.234,56", "1234,56" ou "1234.56" em reais; null quando não é um valor. */
+/** "1.234,56", "1234,56" ou "1234.56" em reais; null quando não é um valor (o formato americano também não é). */
 export function lerValor(texto: string): number | null {
-  const limpo = texto.trim().replace(/^R\$\s*/, ''), normal = limpo.includes(',') ? limpo.replace(/\./g, '').replace(',', '.') : limpo
+  const limpo = texto.trim().replace(/^R\$\s*/, ''), normal = lerNumeroDigitado(limpo) ?? ''
   return /^\d+(\.\d+)?$/.test(normal) ? Math.round(Number(normal) * 100) / 100 : null
 }
+/** Aviso embaixo do campo quando o que foi digitado não é um valor. */
+export const AvisoValor = ({ texto }: { texto: string }) => texto.trim() && lerValor(texto) === null ? <p role="alert" className="text-sm text-red-700">{AVISO_NUMERO_DIGITADO}</p> : null
 export const textoValor = (valor: number) => valor.toFixed(2).replace('.', ',')
 export const codigoDoErro = (error: unknown) => error instanceof ErpRequestError ? error.code : ''
 export const detalhesDoErro = <T,>(error: unknown) => (error instanceof ErpRequestError ? error.details ?? {} : {}) as Partial<T>

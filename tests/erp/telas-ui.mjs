@@ -540,6 +540,15 @@ try {
       assert.equal(await page.getByLabel('Custo 1').inputValue(), '10,50')
     }
     await page.screenshot({ path: resolve(shots, 'movimentacao-decimal.png') })
+    // Formato americano: o campo fica vermelho, o salvar não envia nada e a tela diz como escrever.
+    let enviados = 0; const contar = r => { if (r.method() === 'POST' && r.url().endsWith('/api/erp/operacoes/movimentacoes')) enviados++ }
+    page.on('request', contar)
+    await page.getByLabel('Quantidade 1').fill('1,000.50'); await page.getByLabel('Lote 1').focus()
+    assert.equal(await page.getByLabel('Quantidade 1').inputValue(), '1,000.50'); assert.equal(await page.getByLabel('Quantidade 1').getAttribute('aria-invalid'), 'true')
+    await salvar(); await page.getByRole('alert').filter({ hasText: 'Não entendi este número' }).waitFor()
+    await page.screenshot({ path: resolve(shots, 'numero-americano.png') })
+    assert.equal(enviados, 0); page.off('request', contar)
+    await page.getByLabel('Quantidade 1').fill('1,5'); await page.getByText(/Vai entrar: 1,5 a/).waitFor()
     const envio = page.waitForRequest(r => r.method() === 'POST' && r.url().endsWith('/api/erp/operacoes/movimentacoes'))
     await salvar()
     const [item] = (await envio).postDataJSON().values.itens

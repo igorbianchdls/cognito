@@ -1,6 +1,6 @@
 'use client'
 
-import { ErpMoneyInput } from '@/products/erp/frontend/components/ErpFullForm'
+import { ErpMoneyInput, focarNumeroRecusado } from '@/products/erp/frontend/components/ErpFullForm'
 import { createdRangeOptions, recurrenceOptions, valueRangeOptions } from '@/products/erp/shared/listRangeFilters'
 import { useErpConfirmation } from '@/products/erp/frontend/components/ErpConfirmation'
 
@@ -156,7 +156,7 @@ export function PayablesWorkspacePage({ purchaseOnly = false }: { purchaseOnly?:
   }
 
   async function savePayment() {
-    if (!canSettle) return
+    if (!canSettle || focarNumeroRecusado()) return
     if (!selected) return
     setSaving(true); setError(null)
     try {

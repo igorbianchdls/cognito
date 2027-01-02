@@ -10,7 +10,7 @@ import type { SessaoPdv } from '@/products/erp/server/pdv/sessao'
 import { sumMoney } from '@/products/erp/shared/erpMoney'
 import type { VendaDoPdv, VendaPdvEnvio } from '@/products/erp/shared/pdv'
 import { DialogError, Field, NativeSelect, currency, erpJson, errorMessage, inputClass } from '../../vendas/commercialUi'
-import { EsperaAutorizacao, codigoDoErro, detalhesDoErro, lerValor, nomeForma, semResposta, textoValor } from '../comum'
+import { AvisoValor, EsperaAutorizacao, codigoDoErro, detalhesDoErro, lerValor, nomeForma, semResposta, textoValor } from '../comum'
 import { totais, type Carrinho } from './carrinho'
 
 type Pagamento = VendaPdvEnvio['pagamentos'][number]
@@ -70,7 +70,7 @@ export function ReceiveDialog({ sessao, carrinho, documento, onClose, onPrecos, 
         <button type="button" disabled={enviando || Boolean(incerta)} aria-label={`Retirar ${nomeForma(p.tipo)}`} onClick={() => setPagos(pagos.filter(x => x !== p))}><X className="size-4" /></button></li>)}</ul> : null}
       {!incerta && falta > 0 ? <fieldset disabled={enviando} className="grid gap-4">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Forma de pagamento">{formas.map(f => <button key={f} type="button" role="radio" aria-checked={tipo === f} onClick={() => escolher(f)} className={`h-12 rounded-md border px-2 text-sm ${tipo === f ? 'border-[#111] bg-[#111] font-medium text-white' : 'border-[#dfdfdc] hover:bg-[#fafaf8]'}`}>{nomeForma(f)}</button>)}</div>
-        <Field label={tipo === 'dinheiro' ? 'Quanto o cliente entregou (R$)' : `Valor em ${nomeForma(tipo)} (R$)`}><input key={tipo} autoFocus className={`${inputClass} h-14 text-2xl tabular-nums`} inputMode="decimal" placeholder={textoValor(falta)} value={texto} onChange={e => { setTexto(e.target.value); setErro(null) }} /></Field>
+        <Field label={tipo === 'dinheiro' ? 'Quanto o cliente entregou (R$)' : `Valor em ${nomeForma(tipo)} (R$)`}><input key={tipo} autoFocus className={`${inputClass} h-14 text-2xl tabular-nums`} inputMode="decimal" placeholder={textoValor(falta)} value={texto} onChange={e => { setTexto(e.target.value); setErro(null) }} /></Field><AvisoValor texto={texto} />
         {tipo === 'cartao_credito' || tipo === 'crediario' ? <div className="grid gap-3 sm:grid-cols-2"><Field label="Parcelas"><select className={inputClass} value={parcelas} onChange={e => setParcelas(e.target.value)}>{Array.from({ length: 24 }, (_, i) => <option key={i} value={i + 1}>{i + 1}x{valor ? ` de ${currency(valor / (i + 1))}` : ''}</option>)}</select></Field>
           {tipo === 'crediario' ? <Field label="Primeiro vencimento (padrão: 1 mês)"><input type="date" className={inputClass} value={vencimento} onChange={e => setVencimento(e.target.value)} /></Field> : null}</div> : null}
         {cartao(tipo) || tipo === 'pix' ? <><p className="rounded-md bg-[#f4f4f1] px-3 py-2 text-sm">{cartao(tipo) ? 'Passe o cartão na maquininha' : 'Receba o Pix'} e só conclua depois de <strong>aprovado</strong>. O Otto não fala com a maquininha: ele registra o que você informar.</p>
