@@ -251,7 +251,9 @@ export function appendRecordStatusFilter(params: unknown[], filters?: Record<str
 /** Contas a pagar e a receber: "pendente" é tudo o que ainda tem saldo (em aberto, parcial ou vencido). */
 export const EM_ABERTO_SQL = "status IN ('aberto','parcial','vencido')"
 export function appendFinancialStatusFilter(params: unknown[], filters?: Record<string, string>) {
-  return text(filters?.status) === 'pendente' ? ` AND ${EM_ABERTO_SQL}` : appendRecordStatusFilter(params, filters)
+  if (text(filters?.status) === 'pendente') return ` AND ${EM_ABERTO_SQL}`
+  // CR-71: previsão com a data passada não é conta vencida.
+  return appendRecordStatusFilter(params, filters) + (text(filters?.status) === 'vencido' ? " AND tipo_lancamento IS DISTINCT FROM 'previsao'" : '')
 }
 export function normalizedPage(input: ListInput) {
   const page = Number(input.page)

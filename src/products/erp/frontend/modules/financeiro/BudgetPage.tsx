@@ -7,15 +7,18 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/products/erp
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ErpStatusBadge, ErpWorkspaceHeader } from '@/products/erp/frontend/components/ErpWorkspaceChrome'
 import { ErpActionBar, ErpFilterBar, ErpFilterField, ErpSelectField, type ErpAction } from '@/products/erp/frontend/components/ErpListControls'
+import { BUDGET_LINES, BUDGET_LINE_IDS, type BudgetLineId } from '@/products/erp/shared/budgetLines'
 import { erpClientToday } from '@/products/erp/frontend/services/erpTimeZone'
 import {
   DialogActions, DialogError, ErrorBanner, Field, currency, erpJson, errorMessage, inputClass, toNumber, type Option,
 } from '@/products/erp/frontend/modules/vendas/commercialUi'
 
 type Budget = { id: string; ano: number; nome: string; status: 'rascunho' | 'aprovado'; versao: number; resultado_orcado: string }
-type Line = { categoria_id: string; categoria: string; tipo: string; mes: number; valor: string }
+type Line = { categoria_id: string | null; linha?: BudgetLineId | null; categoria: string; tipo: string; mes: number; valor: string }
 type Comparison = { orcamento: Budget; ate_mes: number; linhas: Array<{ codigo: number; grupo: string; orcado: number; realizado: number; desvio: number; desvio_percentual: number | null }>; resultado: { orcado: number; realizado: number; desvio: number } }
 const MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']
+
+const isBudgetLine = (key: string): key is BudgetLineId => key in BUDGET_LINES
 
 // Orçamento anual por categoria e mês (Fase 2E) e o comparativo orçado × realizado pela estrutura da DRE.
 export function BudgetPage({ comparisonOnly = false }: { comparisonOnly?: boolean }) {
@@ -61,11 +64,14 @@ export function BudgetPage({ comparisonOnly = false }: { comparisonOnly?: boolea
   const grid = useMemo(() => {
     const rows = new Map<string, { categoria: string; tipo: string; meses: number[] }>()
     for (const category of categories) rows.set(category.id, { categoria: category.nome, tipo: category.tipo, meses: Array(12).fill(0) })
+    for (const id of BUDGET_LINE_IDS) rows.set(id, { categoria: BUDGET_LINES[id].nome, tipo: BUDGET_LINES[id].sinal > 0 ? 'receita' : 'despesa', meses: Array(12).fill(0) })
     for (const line of lines) {
-      const row = rows.get(String(line.categoria_id)) || { categoria: line.categoria, tipo: line.tipo, meses: Array(12).fill(0) }
-      row.meses[Number(line.mes) - 1] = Number(line.valor); rows.set(String(line.categoria_id), row)
+      const key = line.linha || String(line.categoria_id)
+      const row = rows.get(key) || { categoria: line.categoria, tipo: line.tipo, meses: Array(12).fill(0) }
+      row.meses[Number(line.mes) - 1] = Number(line.valor); rows.set(key, row)
     }
-    return [...rows.entries()].sort((a, b) => (a[1].tipo === b[1].tipo ? a[1].categoria.localeCompare(b[1].categoria) : a[1].tipo === 'receita' ? -1 : 1))
+    // As linhas sem categoria ficam no fim, na ordem da DRE.
+    return [...rows.entries()].sort((a, b) => Number(isBudgetLine(a[0])) - Number(isBudgetLine(b[0])) || (isBudgetLine(a[0]) ? 0 : a[1].tipo === b[1].tipo ? a[1].categoria.localeCompare(b[1].categoria) : a[1].tipo === 'receita' ? -1 : 1))
   }, [categories, lines])
   const cell = (categoryId: string, month: number, saved: number) => edits[`${categoryId}|${month}`] ?? (saved ? String(saved) : '')
 
@@ -73,8 +79,8 @@ export function BudgetPage({ comparisonOnly = false }: { comparisonOnly?: boolea
     if (!budget) return
     setSaving(true); setError(null)
     try {
-      const payload = grid.flatMap(([categoryId, row]) => row.meses.map((saved, index) => ({ categoria_id: Number(categoryId), mes: index + 1, valor: toNumber(cell(categoryId, index + 1, saved)) ?? 0 })))
-        .filter(line => line.valor > 0)
+      const payload = grid.flatMap(([categoryId, row]) => row.meses.map((saved, index) => ({ ...(isBudgetLine(categoryId) ? { linha: categoryId } : { categoria_id: Number(categoryId) }), mes: index + 1, valor: toNumber(cell(categoryId, index + 1, saved)) ?? 0 })))
+        .filter(line => line.valor > 0 || ('linha' in line && line.valor !== 0))
       await erpJson('/api/erp/orcamentos-financeiros', { method: 'POST', body: { id: Number(budget.id), expectedVersion: budget.versao, values: { ano: budget.ano, nome: budget.nome, linhas: payload } } })
       await load()
       setSelected(budget.id)
@@ -119,6 +125,7 @@ export function BudgetPage({ comparisonOnly = false }: { comparisonOnly?: boolea
     </section> : null}
     {!comparisonOnly && budget ? <section className="px-5 pb-6 md:px-8 lg:px-10">
       <h2 className="mb-2 text-sm font-semibold">Valores orçados por categoria (positivos; a categoria define se soma ou subtrai)</h2>
+      <p className="mb-2 text-xs text-gray-500">As últimas linhas não são categorias: devoluções, CMV e juros, multas e descontos das baixas, como na DRE por competência.</p>
       <div className="overflow-x-auto rounded-md border"><Table className="min-w-[1200px]">
         <TableHeader><TableRow className="bg-[#fbfbfa]"><TableHead className="min-w-[200px]">Categoria</TableHead>{MONTHS.map(month => <TableHead key={month} className="w-24 text-right">{month}</TableHead>)}<TableHead className="text-right">Ano</TableHead></TableRow></TableHeader>
         <TableBody>{grid.map(([categoryId, row]) => <TableRow key={categoryId}>

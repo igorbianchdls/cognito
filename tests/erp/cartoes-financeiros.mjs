@@ -1,6 +1,6 @@
 // Cartões de contas a receber e a pagar (valor e quantidade). Cada cartão tem que bater exatamente com as linhas
 // que ele filtra, não pode mudar quando outro cartão ou situação é escolhido, e não some quando o filtro não acha nada.
-const CARTOES = ['vencidos', 'hoje', 'a_vencer', 'quitados', 'todos']
+const CARTOES = ['vencidos', 'hoje', 'a_vencer', 'quitados', 'previsoes', 'todos']
 const centavos = v => Math.round(Number(v) * 100)
 
 export async function cartoesFinanceiros({ check, call, db, assert }) {
@@ -28,9 +28,11 @@ export async function cartoesFinanceiros({ check, call, db, assert }) {
           if (linhas.length >= r.total || r.records.length === 0) { assert.equal(r.total, geral.kpis[cartao].quantidade, `${lado}/${cartao}: total da lista`); break }
         }
         assert.equal(linhas.length, geral.kpis[cartao].quantidade, `${lado}/${cartao}: quantidade`)
-        const campo = r => cartao === 'quitados' ? r.valor_pago : cartao === 'todos' ? (['cancelado', 'renegociado'].includes(r.status) ? 0 : r.valor) : r.saldo
+        const campo = r => cartao === 'quitados' ? r.valor_pago : cartao === 'todos' ? (['cancelado', 'renegociado'].includes(r.status) || r.tipo_lancamento === 'previsao' ? 0 : r.valor) : r.saldo
         assert.equal(linhas.reduce((s, r) => s + centavos(campo(r)), 0), centavos(geral.kpis[cartao].valor), `${lado}/${cartao}: valor`)
         if (cartao === 'vencidos') assert.ok(linhas.every(r => r.status === 'vencido' && r.vencimento < hoje))
+        if (['vencidos', 'hoje', 'a_vencer'].includes(cartao)) assert.ok(linhas.every(r => r.tipo_lancamento !== 'previsao'))
+        if (cartao === 'previsoes') assert.ok(linhas.every(r => r.tipo_lancamento === 'previsao'))
         if (cartao === 'hoje') assert.ok(linhas.every(r => r.vencimento === hoje && !['pago', 'cancelado', 'renegociado'].includes(r.status)))
         if (cartao === 'a_vencer') assert.ok(linhas.every(r => r.vencimento > hoje && !['pago', 'cancelado', 'renegociado'].includes(r.status)))
       }

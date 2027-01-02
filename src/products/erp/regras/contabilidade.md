@@ -29,6 +29,7 @@ Caminhos relativos a `src/products/erp/server/`. Legenda no [README](README.md).
 | CO-21 | Período fechado bloqueia qualquer alteração com data dentro dele (GE-40). | `assertErpPeriodOpen()`; banco | "O período esta fechado para o módulo X." | ❌ |
 | CO-22 | Reabrir exige motivo e fica registrado; só reabre fechamento ativo. | `contabilidade/periodRepository.ts` → `reopenErpPeriod()` | "Fechamento ativo não encontrado." | ❌ |
 | CO-23 | Fechar com transações de extrato não conciliadas no período gera aviso, não bloqueio. | `closeErpPeriod()` | aviso | ❌ |
+| CO-24 | Só fecha período que já terminou: a data final precisa ser anterior a hoje. | `contabilidade/periodRepository.ts` → `closeErpPeriod()` | "Este período ainda não terminou. Escolha uma data final anterior a hoje." | ✅ `cenarios-negocio.mjs` (Cenário 64) |
 
 ## Orçamento anual e metas
 
@@ -37,3 +38,4 @@ Caminhos relativos a `src/products/erp/server/`. Legenda no [README](README.md).
 | CO-30 | Orçamento anual por categoria e mês; valores positivos (o tipo da categoria define se soma ou subtrai); versão antiga é recusada. | `contabilidade/budget.ts` → `saveBudget()` | "Valores do orçamento são positivos …" / "O orçamento foi alterado por outra pessoa. …" | ❌ |
 | CO-31 | Meta de vendas por vendedor e mês (AAAA-MM), maior que zero. O vendido desconta as devoluções, no mês da venda. | `contabilidade/budget.ts` → `saveSalesGoal()`, `salesGoalsReport()`; `vendas/sellerDashboard.ts` | "Informe o mês da meta (AAAA-MM)." / "A meta deve ser maior que zero." | 🧪 cenário 56 |
 | CO-32 | "Orçado × realizado" usa o ano do início e acumula até o mês do fim. | `relatorios/financialReports.ts` | — | ❌ |
+| CO-33 | "Copiar realizado" traz o mesmo resultado da DRE por competência do ano: títulos por categoria, devoluções, CMV e juros, multas e descontos das baixas. O que não tem categoria fica em linha própria do orçamento, que pode ser negativa. Lançamento sem categoria não é copiado. | `contabilidade/budget.ts` → `saveBudget()`; `shared/budgetLines.ts` | "Informe a categoria ou a linha do orçamento, uma das duas." | ✅ `cenarios-negocio.mjs` (Cenário 63) |

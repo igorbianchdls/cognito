@@ -58,7 +58,7 @@ export async function getErpOverview(tenantId: number) {
 export async function listErpEntityRecords(input: ListInput): Promise<ErpEntityRecord[]> {
   return (await listErpEntityRows(input)).filter((row) => !row.__vazio).map(cleanListRecord)
 }
-const LIST_METADATA = ['__total', '__vazio', '__summary_overdue', '__summary_due_today', '__summary_upcoming', '__summary_paid', '__summary_total']
+const LIST_METADATA = ['__total', '__vazio', '__summary_overdue', '__summary_due_today', '__summary_upcoming', '__summary_paid', '__summary_forecast', '__summary_total']
 function cleanListRecord(rawRecord: ErpEntityRecord) {
   const record: Record<string, unknown> = { ...rawRecord }
   for (const key of LIST_METADATA) delete record[key]
@@ -128,6 +128,7 @@ export async function listErpEntityPage(input: ListInput) {
     dueToday: Number(summaryRecord.__summary_due_today ?? 0),
     upcoming: Number(summaryRecord.__summary_upcoming ?? 0),
     paid: Number(summaryRecord.__summary_paid ?? 0),
+    forecast: Number(summaryRecord.__summary_forecast ?? 0),
     total: Number(summaryRecord.__summary_total ?? 0),
   }
   const kpis = metadataRecords[0] ? takeKpis({ ...metadataRecords[0] }) : null

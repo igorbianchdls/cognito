@@ -1,5 +1,6 @@
 import { runQuery, withTransaction, type SQLClient } from "@/lib/postgres";
 import { ErpDomainError } from "@/products/erp/shared/erpErrors";
+import { erpToday } from "../core/businessDate";
 
 type PeriodModule = "financeiro" | "estoque" | "vendas" | "compras" | "todos";
 
@@ -41,6 +42,13 @@ export async function closeErpPeriod(input: {
   periodo_fim: string;
   motivo?: string | null;
 }) {
+  // CO-24: só fecha período terminado, para não travar lançamentos de hoje em diante.
+  if (input.periodo_fim >= erpToday())
+    throw new ErpDomainError(
+      "PERIOD_NOT_FINISHED",
+      "Este período ainda não terminou. Escolha uma data final anterior a hoje.",
+      422,
+    );
   return withTransaction(async (client) => {
     await client.query(
       `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`,

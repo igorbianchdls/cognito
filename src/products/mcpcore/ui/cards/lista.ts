@@ -8,7 +8,7 @@ const financialStatuses=[['aberto','Em aberto'],['vencido','Vencidas'],['parcial
 function party(args){return args.tipo==='receber'?'cliente':'fornecedor'}
 const listSpecs={
   listar_ordens_servico:{columns:()=>['numero','cliente','equipamento','previsao_entrega','total','status'],primary:'numero',secondary:()=>'cliente',amount:'total',date:'previsao_entrega',noun:['ordem de serviço','ordens de serviço'],metrics:['valor_total'],statuses:[['rascunho','Rascunho'],['orcamento_pendente','Orçamento pendente'],['aprovada','Aprovadas'],['em_execucao','Em execução'],['concluida','Concluídas'],['cancelada','Canceladas']],detail:row=>({tool:'obter_ordem_servico',args:{registro_id:Number(row.id)}})},
-  consultar_financeiro:{columns:args=>['vencimento','descricao',party(args),'saldo','status'],primary:'descricao',secondary:args=>party(args),amount:'saldo',date:'vencimento',due:true,metrics:['em_aberto','vencidas','vence_em_7_dias'],
+  consultar_financeiro:{columns:args=>['vencimento','descricao',party(args),'saldo','status'],primary:'descricao',secondary:args=>party(args),amount:'saldo',date:'vencimento',due:true,metrics:['em_aberto','vencidas','vence_em_7_dias','previsoes'],
     noun:['conta','contas'],period:['vencimento_inicio','vencimento_fim'],statuses:financialStatuses,
     sorts:[['vencimento','Vencimento mais próximo'],['-vencimento','Vencimento mais distante'],['-saldo','Maior saldo']],
     detail:(row,args)=>({tool:'obter_parcela_financeira',args:{tipo:args.tipo||'pagar',parcela_id:Number(row.id)}})},

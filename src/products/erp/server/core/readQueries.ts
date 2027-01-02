@@ -15,6 +15,7 @@ export function financialRows(side: 'pagar'|'receber', leitura: 'todas'|'poucas'
   return `SELECT parcelas.id, contas.id AS conta_id, contas.descricao, contas.numero_documento,
     entidades.nome AS ${party}, parcelas.numero_parcela AS parcela, parcelas.data_vencimento AS vencimento,
     composicao.valor, ${side==='receber'?`composicao.dinheiro-${returnedAmountSql()} AS valor_pago, ${returnedAmountSql()} AS valor_devolvido`:'composicao.dinheiro AS valor_pago, 0::numeric AS valor_devolvido'}, composicao.credito, composicao.transferido AS renegociado, composicao.saldo,
+    (contas.tipo_lancamento IS NOT DISTINCT FROM 'previsao') AS previsao,
     CASE WHEN contas.status='cancelado' OR parcelas.status='cancelado' THEN 'cancelado'
       WHEN composicao.transferido>0 THEN 'renegociado' WHEN composicao.saldo=0 THEN 'pago'
       WHEN parcelas.data_vencimento<${ERP_TODAY_SQL} THEN 'vencido'
@@ -30,6 +31,8 @@ function filtered(params:unknown[], input:PageQuery, dateColumn:string) {
   if(input.query?.trim()) sql+=` AND searchable ILIKE $${params.push('%'+input.query.trim()+'%')}`
   if(input.filters?.status==='pendente'&&dateColumn==='vencimento') sql+=` AND ${EM_ABERTO_SQL}`
   else if(input.filters?.status) sql+=` AND status=$${params.push(input.filters.status)}`
+  // CR-71: previsão com a data passada não é conta vencida.
+  if(input.filters?.status==='vencido'&&dateColumn==='vencimento') sql+=' AND NOT previsao'
   if(input.filters?.situacao) sql+=` AND situacao=$${params.push(input.filters.situacao)}`
   const start=input.filters?.vencimento_inicio || input.filters?.inicio
   const end=input.filters?.vencimento_fim || input.filters?.fim
@@ -41,16 +44,17 @@ export async function financialSummary(tenantId:number, side:'pagar'|'receber', 
   const params:unknown[]=[tenantId], where=filtered(params,input,'vencimento')
   const [row]=await runQuery(`WITH rows AS (${financialRows(side,'todas')}), filtered AS (SELECT * FROM rows ${where})
     SELECT ${ERP_TODAY_SQL}::text AS referencia, count(*)::int AS quantidade,
-      COALESCE(sum(saldo) FILTER (WHERE status NOT IN ('cancelado','renegociado','pago')),0) AS em_aberto,
-      COALESCE(sum(saldo) FILTER (WHERE status='vencido'),0) AS vencidas,
-      COALESCE(sum(saldo) FILTER (WHERE vencimento>=${ERP_TODAY_SQL} AND vencimento<=${ERP_TODAY_SQL}+7 AND status NOT IN ('cancelado','renegociado','pago')),0) AS vence_em_7_dias,
-      COALESCE(sum(valor),0) AS valor_total FROM filtered`,params)
+      COALESCE(sum(saldo) FILTER (WHERE NOT previsao AND status NOT IN ('cancelado','renegociado','pago')),0) AS em_aberto,
+      COALESCE(sum(saldo) FILTER (WHERE NOT previsao AND status='vencido'),0) AS vencidas,
+      COALESCE(sum(saldo) FILTER (WHERE NOT previsao AND vencimento>=${ERP_TODAY_SQL} AND vencimento<=${ERP_TODAY_SQL}+7 AND status NOT IN ('cancelado','renegociado','pago')),0) AS vence_em_7_dias,
+      COALESCE(sum(saldo) FILTER (WHERE previsao AND status NOT IN ('cancelado','renegociado','pago')),0) AS previsoes,
+      COALESCE(sum(valor) FILTER (WHERE NOT previsao),0) AS valor_total FROM filtered`,params)
   return row
 }
 export async function installmentDetails(tenantId:number, side:'pagar'|'receber', id:number) {
   const [raw]=await runQuery(`WITH rows AS (${financialRows(side)}) SELECT * FROM rows WHERE id=$2`,[tenantId,id])
   if(!raw)throw new ErpDomainError('NOT_FOUND','Parcela não disponível nesta empresa.',404)
-  const record={...raw}; delete record.searchable
+  const record={...raw}; delete record.searchable; delete record.previsao
   // Conta sugerida para registrar a baixa: a da parcela ou a padrão da empresa.
   const [account]=await runQuery(`SELECT f.id::text,f.nome FROM erp.contas_financeiras f WHERE f.empresa_id=$1 AND f.ativo AND f.excluido_em IS NULL AND (f.id=(SELECT p.conta_financeira_id FROM erp.contas_${side}_parcelas p WHERE p.empresa_id=$1 AND p.id=$2) OR f.padrao) ORDER BY (f.id=(SELECT p.conta_financeira_id FROM erp.contas_${side}_parcelas p WHERE p.empresa_id=$1 AND p.id=$2)) DESC NULLS LAST,f.padrao DESC LIMIT 1`,[tenantId,id])
   Object.assign(record,{lado:side,conta_financeira_sugerida:account||null})
@@ -114,7 +118,7 @@ export async function analysis(tenantId:number,type:'vendas'|'compras'|'pagar'|'
   const financial=type==='pagar'||type==='receber',date=financial?'vencimento':'data',amount=financial?'saldo':'total'
   // The period goes inside the materialized rows: balances are computed only for installments due in it.
   const rows=financial?`${financialRows(type,'todas')} AND parcelas.data_vencimento BETWEEN $2::date AND $3::date`:commercialRows(type)
-  const valid=financial?"status NOT IN ('cancelado','renegociado','pago')":type==='vendas'?"status IN ('confirmada','faturada') AND tipo_documento='venda'":"status IN ('confirmada','parcialmente_recebida','recebida') AND tipo_movimento='compra'"
+  const valid=financial?"NOT previsao AND status NOT IN ('cancelado','renegociado','pago')":type==='vendas'?"status IN ('confirmada','faturada') AND tipo_documento='venda'":"status IN ('confirmada','parcialmente_recebida','recebida') AND tipo_movimento='compra'"
   const params=[tenantId,from,to]
   // Financial balance expressions are evaluated once, and both totals and months
   // share one scan. Inlining and two separate queries repeated the RLS work.
@@ -125,5 +129,5 @@ export async function analysis(tenantId:number,type:'vendas'|'compras'|'pagar'|'
   const total=aggregates.find(row=>row.periodo===null)!
   const summary={quantidade:total.quantidade,valor_total:total.valor,valor_medio:total.valor_medio}
   const groups=aggregates.filter(row=>row.periodo!==null).map(row=>({periodo:row.periodo,quantidade:row.quantidade,valor:row.valor}))
-  return {tipo:type,inicio:from,fim:to,criterio:financial?'Saldo pendente por vencimento; exclui pagos, cancelados e renegociados.':'Documentos confirmados por data; exclui rascunhos, cancelados e orçamentos.',summary,records:groups}
+  return {tipo:type,inicio:from,fim:to,criterio:financial?'Saldo pendente por vencimento; exclui pagos, cancelados, renegociados e previsões.':'Documentos confirmados por data; exclui rascunhos, cancelados e orçamentos.',summary,records:groups}
 }

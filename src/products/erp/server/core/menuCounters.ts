@@ -16,9 +16,9 @@ async function financialCounters(tenantId: number) {
   const [row] = await runQuery<{ receber: number; pagar: number; conciliar: number }>(
     `SELECT
        (SELECT count(*)::int FROM erp.contas_receber_parcelas p JOIN erp.contas_receber c ON c.empresa_id = p.empresa_id AND c.id = p.conta_receber_id
-         WHERE p.empresa_id = $1 AND p.excluido_em IS NULL AND c.excluido_em IS NULL AND p.status IN ('aberto', 'parcial', 'vencido') AND p.data_vencimento <= $2::date) AS receber,
+         WHERE p.empresa_id = $1 AND p.excluido_em IS NULL AND c.excluido_em IS NULL AND c.tipo_lancamento IS DISTINCT FROM 'previsao' AND p.status IN ('aberto', 'parcial', 'vencido') AND p.data_vencimento <= $2::date) AS receber,
        (SELECT count(*)::int FROM erp.contas_pagar_parcelas p JOIN erp.contas_pagar c ON c.empresa_id = p.empresa_id AND c.id = p.conta_pagar_id
-         WHERE p.empresa_id = $1 AND p.excluido_em IS NULL AND c.excluido_em IS NULL AND p.status IN ('aberto', 'parcial', 'vencido') AND p.data_vencimento <= $2::date) AS pagar,
+         WHERE p.empresa_id = $1 AND p.excluido_em IS NULL AND c.excluido_em IS NULL AND c.tipo_lancamento IS DISTINCT FROM 'previsao' AND p.status IN ('aberto', 'parcial', 'vencido') AND p.data_vencimento <= $2::date) AS pagar,
        (SELECT count(*)::int FROM erp.transacoes_bancarias t WHERE t.empresa_id = $1 AND t.status = 'pendente' AND t.excluido_em IS NULL) AS conciliar`,
     [tenantId, today],
   )
